@@ -61,16 +61,9 @@ export function rewriteFidelity(
     (playoffFinish === scenario.realPlayoffFinish ||
       Math.abs(record.wins - scenario.realWins) <= scenario.fidelityMarginWins);
   const grade = rewrote ? 'rewrote' : matched ? 'matched' : 'fell-short';
-  let directiveMet: boolean;
-  if (scenario.realChampion) {
-    directiveMet = champion;
-  } else if (scenario.id === '2015-16-warriors') {
-    directiveMet = record.wins > 73 || champion;
-  } else if (scenario.id === '2023-24-spurs') {
-    directiveMet = record.wins > 22 || champion;
-  } else {
-    directiveMet = champion || record.wins > scenario.realWins || finishRank > realFinishRank;
-  }
+  const directiveMet = scenario.realChampion
+    ? champion
+    : champion || record.wins > scenario.realWins || finishRank > realFinishRank;
   const dominantPostseason = champion && playoff.wins >= 12 && playoff.pointDifferential >= 75;
   const explanation =
     grade === 'rewrote'

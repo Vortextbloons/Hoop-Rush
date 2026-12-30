@@ -42,11 +42,17 @@
   }
   .choices {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: 1fr;
     gap: 8px;
+  }
+  @media (min-width: 520px) {
+    .choices {
+      grid-template-columns: 1fr 1fr;
+    }
   }
   button {
     min-width: 0;
+    min-height: 2.75rem;
     padding: 12px 11px;
     border: 1px solid var(--ui-field-border, var(--color-line-soft));
     border-radius: var(--ui-control-radius, 0.625rem);
@@ -80,7 +86,7 @@
   small {
     display: block;
     color: var(--color-muted-foreground);
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 5px;
   }
 </style>

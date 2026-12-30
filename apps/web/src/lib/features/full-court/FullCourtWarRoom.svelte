@@ -159,7 +159,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <SegmentedControl
         label="War Room sections"
-        class="w-full max-w-full max-sm:grid max-sm:grid-cols-3 max-sm:[&>button]:min-h-11 sm:w-auto sm:flex-wrap"
+        class="w-full max-w-full max-sm:grid max-sm:grid-cols-2 max-sm:[&>button]:min-h-11 sm:w-auto sm:flex-wrap"
         value={shownTab}
         onchange={(next) => (activeTab = next)}
         options={warRoomTabOptions}
@@ -259,7 +259,7 @@
 
       {#if leagueFilmRecord !== null}
         <div
-          class="mt-3 grid max-h-[26rem] gap-2 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-4"
+          class="mt-3 grid max-h-[26rem] gap-2 overflow-y-auto pr-1 max-sm:max-h-none max-sm:overflow-visible sm:grid-cols-2 lg:grid-cols-4"
         >
           {#each displayedOpponentWeaknesses as opponent, idx (opponent.teamId)}
             {@const oppIdentity = art === null ? null : art.teamFor(opponent.teamId)}

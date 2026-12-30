@@ -25,7 +25,7 @@
 
 {#if franchises !== null}
   <section
-    class="grid grid-cols-2 gap-2"
+    class="grid grid-cols-1 gap-2 min-[380px]:grid-cols-2"
     aria-label="Assigned franchises"
     data-franchise-reveal={animate ? 'true' : 'false'}
   >
@@ -48,7 +48,7 @@
           />
         {:else}
           <span
-            class="grid h-8 w-8 shrink-0 place-items-center rounded bg-surface-3 font-display text-[10px] font-extrabold text-muted-foreground"
+            class="grid h-8 w-8 shrink-0 place-items-center rounded bg-surface-3 font-display text-[11px] font-extrabold text-muted-foreground"
             aria-hidden="true"
           >
             {initialsOf(franchise.displayName)}
@@ -56,7 +56,7 @@
         {/if}
         <div class="min-w-0">
           <p
-            class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
+            class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
           >
             {seat === localSeat ? 'Your franchise' : `${seatLabel(seat)} franchise`}
           </p>

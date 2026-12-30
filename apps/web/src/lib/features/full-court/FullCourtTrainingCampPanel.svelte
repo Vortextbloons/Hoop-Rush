@@ -6,6 +6,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import { FULL_COURT_CAMP_FOCUS_PRESENTATION } from './full-court-perks.js';
@@ -75,7 +76,7 @@
     {/snippet}
   </SectionHeading>
 
-  <p class="mt-2 font-mono text-[10px] text-muted-foreground uppercase">
+  <p class="mt-2 font-mono text-[11px] text-muted-foreground uppercase">
     Before game 1 · sandbox scrimmage
   </p>
 
@@ -94,16 +95,17 @@
       {#if practiceOpen}
         <div class="flex flex-wrap items-center gap-2">
           {#if opponents.length > 0}
-            <select
-              aria-label="Training camp opponent"
+            <Select
+              class="min-w-48"
+              label="Training camp opponent"
+              hideLabel
               bind:value={selectedOpponentId}
-              class="h-9 rounded-lg border border-line-strong bg-surface-1 px-2.5 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="random">Random opponent</option>
               {#each opponents as opponent (opponent.teamId)}
                 <option value={opponent.teamId}>{opponent.displayName}</option>
               {/each}
-            </select>
+            </Select>
           {/if}
           <Button
             size="sm"
@@ -131,11 +133,11 @@
         >
           <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
             <p class="ui-label text-muted-foreground">Scrimmage · not official</p>
-            <p class="font-mono text-[10px] font-bold tabular-nums">
+            <p class="font-mono text-[11px] font-bold tabular-nums">
               {practice.score.user}–{practice.score.opponent} vs {practice.opponentTeamName}
             </p>
           </div>
-          <p class="mt-1 font-mono text-[9px] text-muted-foreground uppercase">
+          <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">
             {minutesText(practice.totalSeconds / 60)} minutes
             {#if practice.overtimePeriods > 0}
               · {practice.overtimePeriods} OT
@@ -148,16 +150,16 @@
               <li class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px]">
                 <FullCourtPortrait {player} {art} size="sm" />
                 <span class="min-w-0 flex-1 truncate font-semibold">{player.displayName}</span>
-                <span class="shrink-0 font-mono text-[8px] font-bold text-primary uppercase">
+                <span class="shrink-0 font-mono text-[11px] font-bold text-primary uppercase">
                   {player.kind === 'clone' ? 'Clone' : player.starter ? 'Starter' : 'Bench'}
                 </span>
-                <span class="shrink-0 font-mono text-[9px] text-muted-foreground tabular-nums">
+                <span class="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                   {minutesText(player.minutes)} min · target {minutesText(player.plannedMinutes)}
                 </span>
-                <span class="shrink-0 font-mono text-[9px] font-bold tabular-nums">
+                <span class="shrink-0 font-mono text-[11px] font-bold tabular-nums">
                   {percentText(player.energyRemaining)} energy
                 </span>
-                <span class="shrink-0 font-mono text-[9px] text-muted-foreground tabular-nums">
+                <span class="shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums">
                   {player.points} pts · {player.stints} stints
                 </span>
               </li>
@@ -165,11 +167,11 @@
           </ul>
 
           <div class="mt-2 grid gap-2 border-t border-line-soft pt-2 sm:grid-cols-2">
-            <p class="font-mono text-[10px] text-muted-foreground">
+            <p class="font-mono text-[11px] text-muted-foreground">
               Bench: {practice.bench.playersUsed} used ·
               {minutesText(practice.bench.minutes)} min · {practice.bench.points} pts
             </p>
-            <p class="font-mono text-[10px] text-muted-foreground">
+            <p class="font-mono text-[11px] text-muted-foreground">
               Fatigue: {practice.fatigue.tiredPlayers} tired · lowest
               {percentText(practice.fatigue.lowestEnergy)} energy
             </p>

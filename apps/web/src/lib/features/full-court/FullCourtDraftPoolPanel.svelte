@@ -173,7 +173,7 @@
     />
   {:else}
     <ul
-      class="grid grid-cols-1 gap-2 p-2.5 min-[360px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] sm:gap-2.5 sm:p-3"
+      class="grid grid-cols-1 gap-2 p-2.5 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))] sm:gap-2.5 sm:p-3"
     >
       {#each candidateRows as { row, bucket } (row.player.playerVersionId)}
         <li class="min-w-0">

@@ -331,6 +331,51 @@
           </Badge>
           <strong class="box-score">{panel.team.box.points}</strong>
         </header>
+        <ul class="box-cards" aria-label={`${panel.label} player card stats`}>
+          {#each rowsOf(panel) as row (row.playerId)}
+            <li data-role="player-row">
+              <div class="box-card-head">
+                {#if manifest && playerOf(row.playerId)?.playerExternalId}
+                  <PlayerFace
+                    player={{
+                      playerId: row.playerId,
+                      playerExternalId: playerOf(row.playerId)?.playerExternalId ?? '',
+                      altIds: playerOf(row.playerId)?.altIds,
+                    }}
+                    {manifest}
+                    size="sm"
+                    fallbackInitials={initialsOf(nameOf(row.playerId))}
+                  />
+                {:else}
+                  <span class="ui-stats-player-fallback">{initialsOf(nameOf(row.playerId))}</span>
+                {/if}
+                <span class="min-w-0 flex-1">
+                  <span class="block truncate font-display text-sm font-extrabold">
+                    {nameOf(row.playerId)}
+                  </span>
+                  <span class="ui-micro">
+                    {SLOT_LABELS[row.slotIndex] ?? ''}
+                    {#if panel.topPoints > 0 && row.points === panel.topPoints}
+                      · Top scorer{/if}
+                  </span>
+                </span>
+                <strong class="font-display text-lg font-extrabold tabular-nums">
+                  {row.points} PTS
+                </strong>
+              </div>
+              <dl class="box-card-grid">
+                {#each boxColumns as column (column.key)}
+                  {#if column.key !== 'points'}
+                    <div>
+                      <dt>{column.label}</dt>
+                      <dd>{column.value(row)}</dd>
+                    </div>
+                  {/if}
+                {/each}
+              </dl>
+            </li>
+          {/each}
+        </ul>
         <div class="box-scroll">
           <PlayerStatsTable
             columns={boxColumns}
@@ -539,6 +584,60 @@
 
   .box-scroll {
     overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+  .box-cards {
+    display: none;
+    margin: 0;
+    padding: 0.6rem;
+    list-style: none;
+  }
+  .box-cards li {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    border: 1px solid var(--color-line-soft);
+    border-radius: 0.5rem;
+    background: var(--color-surface-1);
+  }
+  .box-cards li + li {
+    margin-top: 0.5rem;
+  }
+  .box-card-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .box-card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem 0.5rem;
+    margin: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--color-line-soft);
+  }
+  .box-card-grid dt {
+    color: var(--color-muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .box-card-grid dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @media (max-width: 860px) {
+    .box-scroll {
+      display: none;
+    }
+    .box-cards {
+      display: block;
+    }
   }
 
   .ready {
@@ -568,7 +667,7 @@
     gap: 0.35rem;
     margin: 0.15rem 0 0;
     font-family: var(--font-mono);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     color: var(--color-muted-foreground);
   }
 

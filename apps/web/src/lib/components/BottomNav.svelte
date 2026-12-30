@@ -3,6 +3,7 @@
   import { page } from '$app/state';
   import type { RouteId } from '$app/types';
   import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { MoreHorizontal, X } from '@lucide/svelte';
   let {
     items,
@@ -28,6 +29,7 @@
 
 <nav
   aria-label={label}
+  use:trackBottomChrome
   class="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom,0px)] md:hidden"
 >
   <div
@@ -42,7 +44,7 @@
           onpointerenter={() => intent(item.id)}
           onfocus={() => intent(item.id)}
           ontouchstart={() => intent(item.id)}
-          class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[10px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
+          class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[11px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
             ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]'
             : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         >
@@ -58,7 +60,7 @@
         type="button"
         aria-expanded={overflowOpen}
         aria-controls="bottom-nav-overflow"
-        class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[10px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
+        class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[11px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
           ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]'
           : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         onclick={() => (overflowOpen = !overflowOpen)}

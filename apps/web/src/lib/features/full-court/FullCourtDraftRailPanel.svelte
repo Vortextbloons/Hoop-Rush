@@ -27,7 +27,7 @@
   } from './full-court-draft-presentation.js';
   import type { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
-  import FullCourtRating from './FullCourtRating.svelte';
+  import RatingBadge from '#lib/components/RatingBadge.svelte';
   import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
   import FullCourtTeamMeta from './FullCourtTeamMeta.svelte';
 
@@ -91,7 +91,7 @@
   }
 </script>
 
-<div class="space-y-3 lg:sticky lg:top-4">
+<div class="space-y-3 lg:sticky lg:top-[calc(var(--ui-header-height-desktop,4rem)+1rem)]">
   <div
     bind:this={inspectorPanel}
     tabindex="-1"
@@ -144,12 +144,12 @@
               <h3 class="font-display min-w-0 truncate text-lg font-extrabold tracking-tight">
                 {row.player.displayName}
               </h3>
-              <FullCourtRating value={row.player.originalOverall} size="sm" layout="stacked" />
+              <RatingBadge value={row.player.originalOverall} size="sm" layout="stacked" />
             </div>
             <FullCourtTeamMeta player={row.player} {art} class="mt-0.5" />
             <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
               <span
-                class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
+                class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
               >
                 {row.player.positions.join('/')}
               </span>
@@ -290,14 +290,14 @@
                   />
                 </div>
                 <div class="shrink-0 text-right">
-                  <FullCourtRating
+                  <RatingBadge
                     value={pick.player.originalOverall}
                     size="sm"
                     layout="inline"
                     align="right"
                   />
                   <p
-                    class="mt-0.5 font-mono text-[10px] font-bold tabular-nums text-muted-foreground"
+                    class="mt-0.5 font-mono text-[11px] font-bold tabular-nums text-muted-foreground"
                   >
                     {formatMillions(pick.salaryDollars)}
                   </p>

@@ -407,7 +407,9 @@
         <EmptyState kind="loading" title="Loading players…" message="Getting rosters ready." />
       </div>
     {:else}
-      <div class="mt-10 flex flex-col gap-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <div
+        class="mt-10 flex flex-col gap-6 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:pb-4"
+      >
         <div class="border-t-2 border-primary bg-card px-3 py-4 sm:px-4">
           <RosterFilters
             {manifest}

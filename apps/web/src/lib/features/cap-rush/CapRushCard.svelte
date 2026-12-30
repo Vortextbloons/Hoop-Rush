@@ -129,7 +129,7 @@
           <RatingBadge value={player.originalOverall} size="sm" class="shrink-0" />
         </div>
         <p
-          class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[8px] text-muted-foreground"
+          class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
         >
           {#if team !== null && art !== null}
             <TeamLogo
@@ -149,14 +149,14 @@
 
     <div class="flex w-full flex-wrap items-center gap-1">
       <span
-        class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.06em] {bucketClass(
+        class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] {bucketClass(
           card.bucket,
         )}"
       >
         {bucketLabel(card.bucket)}
       </span>
       <span
-        class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
+        class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[11px] font-bold uppercase tracking-[0.06em] text-muted-foreground"
       >
         {player.positions.join('/')}
       </span>
@@ -165,7 +165,7 @@
 
   <button
     type="button"
-    class="mx-2 flex min-h-8 items-center justify-between gap-2 rounded border border-line-soft bg-surface-1 px-1.5 font-mono text-[8px] font-bold uppercase tracking-[0.07em] text-muted-foreground outline-none transition-colors hover:border-line-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:mx-2.5"
+    class="mx-2 flex min-h-11 items-center justify-between gap-2 rounded border border-line-soft bg-surface-1 px-1.5 font-mono text-[11px] font-bold uppercase tracking-[0.07em] text-muted-foreground outline-none transition-colors hover:border-line-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:mx-2.5"
     aria-expanded={expanded}
     aria-controls={`${card.cardId}-playstyle`}
     onclick={() => (expanded = !expanded)}
@@ -181,14 +181,14 @@
   {#if expanded}
     <div id={`${card.cardId}-playstyle`} class="mx-2 mt-1.5 grid shrink-0 gap-2 sm:mx-2.5">
       <p
-        class="w-full truncate font-mono text-[8px] font-bold uppercase tracking-[0.08em] text-accent"
+        class="w-full truncate font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-accent"
       >
         {profile.archetype}
       </p>
       <PlayerTraitChips {profile} />
       <button
         type="button"
-        class="min-h-0 justify-self-center rounded border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[7.5px] leading-tight font-bold uppercase tracking-[0.07em] text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring"
+        class="inline-flex min-h-11 items-center justify-self-center rounded border border-accent/40 bg-accent/10 px-3 font-mono text-[11px] leading-tight font-bold uppercase tracking-[0.07em] text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring"
         onclick={() => openSheet('ratings')}
       >
         All attributes
@@ -206,11 +206,11 @@
       <CapStatusBadge
         {status}
         shortLabel={capStatusShortLabel(status)}
-        class="shrink-0 px-1.5 py-0.5 text-[8px]"
+        class="shrink-0 px-1.5 py-0.5 text-[11px]"
       />
     </div>
     {#if entry.signing.legal && entry.signing.projectedPayroll !== null}
-      <p class="mt-1 font-mono text-[8px] leading-snug text-muted-foreground">
+      <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">
         Legal finish
         <span class="font-semibold text-foreground tabular-nums">
           {formatMillions(entry.signing.projectedPayroll)}
@@ -221,7 +221,7 @@
 
   {#if apronStrip !== null}
     <p
-      class="mx-2 mb-1 rounded border border-accent/35 bg-accent/[0.08] px-1.5 py-1 font-mono text-[8px] font-bold uppercase leading-snug tracking-[0.03em] text-accent sm:mx-2.5"
+      class="mx-2 mb-1 rounded border border-accent/35 bg-accent/[0.08] px-1.5 py-1 font-mono text-[11px] font-bold uppercase leading-snug tracking-[0.03em] text-accent sm:mx-2.5"
     >
       {apronStrip}
     </p>
@@ -229,7 +229,7 @@
 
   {#if reason !== null}
     <p
-      class="mx-2 mb-1 rounded border px-1.5 py-1 text-[9px] leading-snug sm:mx-2.5 {protectMode
+      class="mx-2 mb-1 rounded border px-1.5 py-1 text-[11px] leading-snug sm:mx-2.5 {protectMode
         ? 'border-accent/30 bg-accent/5 text-accent'
         : 'border-line-soft bg-surface-1 text-muted-foreground'}"
     >
@@ -241,7 +241,7 @@
     {#if protectMode}
       <button
         type="button"
-        class="inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-accent/60 bg-accent/10 px-2 py-1.5 text-xs font-bold text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        class="inline-flex min-h-11 w-full items-center justify-center rounded-lg border border-accent/60 bg-accent/10 px-2 py-1.5 text-xs font-bold text-accent outline-none transition-colors hover:bg-accent/20 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
         {disabled}
         onclick={() => onProtect(card.cardId)}
       >
@@ -250,7 +250,7 @@
     {:else}
       <button
         type="button"
-        class="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+        class="inline-flex min-h-11 w-full items-center justify-center rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
         aria-label={`Sign ${player.displayName}`}
         disabled={!canSign}
         onclick={() => onSign(card.cardId)}

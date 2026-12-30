@@ -240,7 +240,7 @@
   .sim-eyebrow {
     margin: 0;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.1em;
     color: var(--sim-lime);
@@ -262,7 +262,7 @@
     flex-wrap: wrap;
     gap: 0.35rem 0.85rem;
     font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--sim-muted);
@@ -309,7 +309,7 @@
     border-radius: 0.22rem;
     background: color-mix(in oklab, var(--sim-bg) 96%, transparent);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.07em;
     color: var(--sim-ink);

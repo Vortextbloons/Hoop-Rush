@@ -196,7 +196,7 @@
           >
             <Badge
               tone="positive"
-              class="border-[rgb(139_216_180/0.35)] bg-[rgb(139_216_180/0.08)] text-[0.54rem] text-[#4ade80]"
+              class="border-[rgb(139_216_180/0.35)] bg-[rgb(139_216_180/0.08)] text-[0.6875rem] text-[#4ade80]"
             >
               <BadgeCheck size={13} aria-hidden="true" /> Native system
             </Badge>
@@ -224,7 +224,7 @@
       </div>
       <div>
         <div
-          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
         >
           <span>Identity Fit</span>
           <strong>{Math.round(displayFit)}%</strong>
@@ -243,7 +243,7 @@
       </div>
       <div class="mt-3.5 border-t border-white/[0.07] pt-3.5">
         <div
-          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
         >
           <span>Playbook Mastery / Peak Form</span>
           <strong>{Math.round(displayMastery)}%</strong>
@@ -303,12 +303,12 @@
               {system.name}
             </strong>
             {#if native}<em
-                class="rounded-full bg-[rgb(139_216_180/0.12)] px-1.5 py-0.5 font-mono text-[0.5rem] font-bold tracking-[0.05em] text-[#4ade80] not-italic uppercase"
+                class="rounded-full bg-[rgb(139_216_180/0.12)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-bold tracking-[0.05em] text-[#4ade80] not-italic uppercase"
               >
                 Native
               </em>{/if}
           </span>
-          <span class="text-[0.68rem] leading-[1.35] text-[#899aa9]">{system.tagline}</span>
+          <span class="text-[0.6875rem] leading-[1.35] text-[#899aa9]">{system.tagline}</span>
         </button>
       {/each}
     </div>
@@ -375,7 +375,7 @@
             >
               {slider.label}
             </label>
-            <span class="font-mono text-[0.68rem] font-bold text-[#f8f9fb]">
+            <span class="font-mono text-[0.6875rem] font-bold text-[#f8f9fb]">
               {slider.value} / 4
             </span>
           </div>
@@ -392,7 +392,7 @@
             oninput={(event) => setSlider(slider.id, Number(event.currentTarget.value))}
           />
           <div
-            class="flex justify-between gap-3 font-mono text-[0.55rem] font-bold tracking-[0.04em] text-[#737b8b] uppercase"
+            class="flex justify-between gap-3 font-mono text-[0.6875rem] font-bold tracking-[0.04em] text-[#737b8b] uppercase"
             aria-hidden="true"
           >
             <span>{slider.lowLabel}</span>
@@ -474,7 +474,7 @@
             <Button
               tone="ghost"
               size="sm"
-              class="min-h-8 border-0 bg-transparent font-mono text-[0.62rem] font-bold tracking-[0.06em] text-[#b2b8c4] uppercase underline underline-offset-[3px] hover:text-white"
+              class="min-h-11 border-0 bg-transparent font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[#b2b8c4] uppercase underline underline-offset-[3px] hover:text-white"
               onclick={() => void onSetEmphasis(null)}
             >
               Clear override
@@ -487,12 +487,12 @@
             <strong class="text-[#f8f9fb]">{emphasisLabel(effectiveEmphasis)}</strong>
             {#if overrideActive}
               <Badge
-                class="border-transparent bg-[color-mix(in_oklab,var(--rw-accent)_28%,#1d1f28)] text-[0.52rem] text-white"
+                class="border-transparent bg-[color-mix(in_oklab,var(--rw-accent)_28%,#1d1f28)] text-[0.6875rem] text-white"
               >
                 one-game override
               </Badge>
             {:else}
-              <Badge class="border-transparent bg-[#252834] text-[0.52rem] text-[#9ca3b0]">
+              <Badge class="border-transparent bg-[#252834] text-[0.6875rem] text-[#9ca3b0]">
                 from default
               </Badge>
             {/if}
@@ -505,7 +505,7 @@
             {#each REWRITE_EMPHASIS_OPTIONS as option (option.value)}
               <button
                 type="button"
-                class="min-h-8 cursor-pointer rounded-[0.4rem] border border-white/15 bg-[#1d1f28] px-2 py-1 font-display text-[0.84rem] font-bold tracking-[0.03em] text-[#b2b8c4] uppercase transition-colors outline-none hover:border-white/35 hover:text-[#f8f9fb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] disabled:opacity-50 data-[active=true]:border-[#d4f536] data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
+                class="min-h-11 cursor-pointer rounded-[0.4rem] border border-white/15 bg-[#1d1f28] px-3 py-1 font-display text-[0.84rem] font-bold tracking-[0.03em] text-[#b2b8c4] uppercase transition-colors outline-none hover:border-white/35 hover:text-[#f8f9fb] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-ring)] disabled:opacity-50 data-[active=true]:border-[#d4f536] data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
                 aria-pressed={overrideActive && effectiveEmphasis === option.value}
                 data-active={overrideActive && effectiveEmphasis === option.value
                   ? 'true'
@@ -572,7 +572,7 @@
 
       <div class="mt-3.5 rounded-[0.2rem] border border-white/10 bg-[#111218] px-3 py-3">
         <div
-          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.62rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
+          class="mb-1.5 flex flex-wrap items-baseline justify-between gap-2 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-[#c4cfd9] uppercase [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:tracking-normal [&>strong]:text-[#f8f9fb]"
         >
           <span>Cumulative training load · {focusLabel(draft.trainingFocus)}</span>
           <strong>{Math.round(trainingLoad)} / 100</strong>
@@ -632,11 +632,11 @@
   </div>
 
   <div
-    class="sticky bottom-3 z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-white/15 bg-[rgb(16_17_22/0.95)] px-3.5 py-3 shadow-[0_16px_36px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md data-[dirty=true]:border-[color-mix(in_oklab,var(--rw-accent)_58%,rgb(255_255_255/0.14))]"
+    class="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-[5] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-white/15 bg-[rgb(16_17_22/0.95)] px-3.5 py-3 shadow-[0_16px_36px_-20px_rgb(0_0_0/0.8)] backdrop-blur-md data-[dirty=true]:border-[color-mix(in_oklab,var(--rw-accent)_58%,rgb(255_255_255/0.14))]"
     data-dirty={dirty ? 'true' : undefined}
   >
     <div
-      class="flex items-center gap-1.5 font-mono text-[0.64rem] font-bold tracking-[0.04em] text-[#b2b8c4] uppercase"
+      class="flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.04em] text-[#b2b8c4] uppercase"
     >
       {#if dirty}
         <span

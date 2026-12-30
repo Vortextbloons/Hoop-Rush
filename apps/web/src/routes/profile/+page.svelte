@@ -137,15 +137,17 @@
           class="mt-5 grid grid-cols-3 divide-x divide-border border-y border-border text-center"
         >
           <div class="px-2 py-3">
-            <strong class="text-stat text-3xl font-extrabold">{profile.wins}</strong>
+            <strong class="text-stat text-2xl font-extrabold sm:text-3xl">{profile.wins}</strong>
             <p class="ui-micro mt-0.5">Wins</p>
           </div>
           <div class="px-2 py-3">
-            <strong class="text-stat text-3xl font-extrabold">{profile.games}</strong>
+            <strong class="text-stat text-2xl font-extrabold sm:text-3xl">{profile.games}</strong>
             <p class="ui-micro mt-0.5">Games</p>
           </div>
           <div class="px-2 py-3">
-            <strong class="text-stat text-3xl font-extrabold">{profile.bestStreak}</strong>
+            <strong class="text-stat text-2xl font-extrabold sm:text-3xl"
+              >{profile.bestStreak}</strong
+            >
             <p class="ui-micro mt-0.5">Best streak</p>
           </div>
         </div>

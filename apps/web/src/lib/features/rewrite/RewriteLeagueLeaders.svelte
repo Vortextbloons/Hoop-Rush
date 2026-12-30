@@ -37,7 +37,7 @@
 <!-- Full-Width Balanced Leaderboard Grid with #1 Portrait Spotlight! -->
 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
   <span
-    class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-muted)] uppercase"
+    class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[var(--rw-muted)] uppercase"
   >
     {visibleBoards.length} boards · top 10 qualified leaders
   </span>
@@ -63,7 +63,9 @@
         <h3 class="m-0 font-display text-[1.12rem] font-extrabold tracking-[0.03em] uppercase">
           {board.label}
         </h3>
-        <span class="font-mono text-[0.5rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]">
+        <span
+          class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+        >
           {board.group === 'team' ? 'TEAM' : board.group.toUpperCase()}
         </span>
       </header>
@@ -95,7 +97,7 @@
           </div>
           <div class="grid min-w-0 flex-1 leading-[1.15]">
             <span
-              class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-real)]"
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-real)]"
             >
               #1 LEADER · {topTeam?.abbreviation ?? ''}
             </span>
@@ -105,7 +107,7 @@
               {top.name}
             </strong>
             <span
-              class="overflow-hidden font-mono text-[0.52rem] whitespace-nowrap text-ellipsis text-[var(--rw-muted)]"
+              class="overflow-hidden font-mono text-[0.6875rem] whitespace-nowrap text-ellipsis text-[var(--rw-muted)]"
             >
               {top.secondary}
             </span>
@@ -123,7 +125,7 @@
           {#each entries.slice(1) as entry (entry.rank)}
             <li data-user={entry.teamId === scenario.teamId ? 'true' : undefined}>
               <span
-                class="text-center font-mono text-[0.58rem] font-extrabold text-[var(--rw-dim)]"
+                class="text-center font-mono text-[0.6875rem] font-extrabold text-[var(--rw-dim)]"
               >
                 {entry.rank}
               </span>
@@ -138,12 +140,12 @@
                   {entry.name}
                 </strong>
                 <em
-                  class="overflow-hidden font-mono text-[0.5rem] whitespace-nowrap text-ellipsis text-[var(--rw-dim)] not-italic"
+                  class="overflow-hidden font-mono text-[0.6875rem] whitespace-nowrap text-ellipsis text-[var(--rw-dim)] not-italic"
                 >
                   {entry.secondary}
                 </em>
               </span>
-              <span class="font-mono text-[0.66rem] font-extrabold tabular-nums text-[#f8f9fb]">
+              <span class="font-mono text-[0.6875rem] font-extrabold tabular-nums text-[#f8f9fb]">
                 {entry.displayValue}
               </span>
             </li>

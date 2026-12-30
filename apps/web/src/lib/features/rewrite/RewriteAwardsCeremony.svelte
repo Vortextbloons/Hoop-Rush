@@ -35,7 +35,7 @@
         </h2>
       </div>
       <span
-        class="inline-flex items-center gap-1.5 font-mono text-[0.6rem] font-bold tracking-[0.07em] text-[#9ca3b0] uppercase"
+        class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-[#9ca3b0] uppercase"
       >
         <Award size={14} aria-hidden="true" />
         {awards.length} awards
@@ -80,7 +80,7 @@
               {/if}
               <div class="min-w-0">
                 <span
-                  class="inline-flex items-center gap-1.5 font-mono text-[0.54rem] font-bold tracking-[0.08em] text-[#f5b82e] uppercase"
+                  class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[#f5b82e] uppercase"
                 >
                   <TeamLogo
                     team={winnerTeam}
@@ -96,7 +96,7 @@
                   {award.winner.displayName}
                 </p>
                 <p
-                  class="mt-1 mb-0 font-mono text-[0.62rem] leading-[1.45] text-[#dcdfe6] tabular-nums"
+                  class="mt-1 mb-0 font-mono text-[0.6875rem] leading-[1.45] text-[#dcdfe6] tabular-nums"
                 >
                   {award.winner.statLine}
                 </p>
@@ -108,7 +108,7 @@
             {#if award.finalists.length > 1}
               <div class="mt-2.5 border-t border-white/[0.07] pt-2">
                 <span
-                  class="font-mono text-[0.52rem] font-bold tracking-[0.08em] text-[#7c8494] uppercase"
+                  class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[#7c8494] uppercase"
                 >
                   Finalists
                 </span>
@@ -119,11 +119,11 @@
                     {@const finalistPlayer =
                       findPlayer(scenario, finalist.playerId)?.player ?? null}
                     <li>
-                      <span class="font-mono text-[0.58rem] text-[#737b8b]">{rank + 2}</span>
+                      <span class="font-mono text-[0.6875rem] text-[#737b8b]">{rank + 2}</span>
                       {#if finalistPlayer !== null}
                         <PlayerFace player={finalistPlayer} size="xs" legacyMask class="rw-face" />
                       {:else}
-                        <span class="font-mono text-[0.58rem] text-[#737b8b]" aria-hidden="true">
+                        <span class="font-mono text-[0.6875rem] text-[#737b8b]" aria-hidden="true">
                           ·
                         </span>
                       {/if}
@@ -134,9 +134,9 @@
                           >
                             {finalist.displayName}
                           </span>
-                          <span class="text-[0.66rem] text-[#8c93a1]">{finalist.teamName}</span>
+                          <span class="text-[0.6875rem] text-[#8c93a1]">{finalist.teamName}</span>
                         </span>
-                        <span class="font-mono text-[0.56rem] leading-[1.4] text-[#7c8494]">
+                        <span class="font-mono text-[0.6875rem] leading-[1.4] text-[#7c8494]">
                           {finalist.statLine}
                         </span>
                       </span>
@@ -163,7 +163,7 @@
         </h2>
       </div>
       <span
-        class="inline-flex items-center gap-1.5 font-mono text-[0.6rem] font-bold tracking-[0.07em] text-[#9ca3b0] uppercase"
+        class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-[#9ca3b0] uppercase"
       >
         <Star size={14} aria-hidden="true" /> G · G · F · F · C
       </span>
@@ -188,7 +188,7 @@
                 {@const lineupPlayer = findPlayer(scenario, candidate.playerId)?.player ?? null}
                 <li data-user={candidate.isUserTeam ? 'true' : undefined}>
                   <span
-                    class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.56rem] font-extrabold text-[#f5b82e]"
+                    class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.6875rem] font-extrabold text-[#f5b82e]"
                   >
                     {SLOT_LABELS[index] ?? ''}
                   </span>
@@ -202,7 +202,7 @@
                     />
                   {:else}
                     <span
-                      class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.56rem] font-extrabold text-[#f5b82e]"
+                      class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.6875rem] font-extrabold text-[#f5b82e]"
                       aria-hidden="true"
                     >
                       ·
@@ -215,12 +215,12 @@
                       {candidate.displayName}
                     </strong>
                     <span
-                      class="overflow-hidden font-mono text-[0.55rem] whitespace-nowrap text-ellipsis text-[#8c93a1]"
+                      class="overflow-hidden font-mono text-[0.6875rem] whitespace-nowrap text-ellipsis text-[#8c93a1]"
                     >
                       {candidate.teamName} · {candidate.statLine}
                     </span>
                   </span>
-                  <span class="font-mono text-[0.6rem] text-[#b2b8c4] tabular-nums">
+                  <span class="font-mono text-[0.6875rem] text-[#b2b8c4] tabular-nums">
                     {candidate.score.toFixed(1)}
                   </span>
                 </li>

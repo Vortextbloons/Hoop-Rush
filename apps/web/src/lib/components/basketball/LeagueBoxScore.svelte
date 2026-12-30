@@ -21,7 +21,7 @@
     identity: identitySnippet,
     cell: cellSnippet = null,
     rowAttributes = null,
-    tableClass = 'min-w-[44rem] text-[10px]',
+    tableClass = 'min-w-[44rem] text-[11px]',
   }: {
     label: string;
     teams: readonly LeagueBoxTeam<Row>[];
@@ -76,7 +76,7 @@
         </span>
       </div>
       {#if overtimePeriods > 0}
-        <p class="mt-1 text-center font-mono text-[9px] text-muted-foreground uppercase">
+        <p class="mt-1 text-center font-mono text-[11px] text-muted-foreground uppercase">
           {overtimePeriods > 1 ? `${overtimePeriods} overtimes` : 'Overtime'}
         </p>
       {/if}
@@ -88,7 +88,7 @@
       <table class="w-full min-w-[26rem] border-collapse text-left">
         <caption class="sr-only">{label} scoring by period</caption>
         <thead>
-          <tr class="font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
+          <tr class="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
             <th scope="col" class="sticky left-0 z-10 bg-card px-3 py-2 font-bold">Team</th>
             {#each periodNumbers as period (period)}
               <th scope="col" class="px-2 py-2 text-right font-bold">
@@ -111,7 +111,7 @@
                 {team.displayName}
               </th>
               {#each periodNumbers as period (period)}
-                <td class="px-2 py-1.5 text-right font-mono text-[10px] tabular-nums">
+                <td class="px-2 py-1.5 text-right font-mono text-[11px] tabular-nums">
                   {team.periods?.[period - 1] ?? '—'}
                 </td>
               {/each}
@@ -131,7 +131,7 @@
         <div class="flex flex-wrap items-baseline justify-between gap-2 px-4 py-2 sm:px-5">
           <h3 class="text-sm font-bold {teamClass(team)}">{team.displayName}</h3>
           {#if team.footnotes !== undefined && team.footnotes.length > 0}
-            <p class="font-mono text-[9px] text-muted-foreground uppercase">
+            <p class="font-mono text-[11px] text-muted-foreground uppercase">
               {team.footnotes.join(' · ')}
             </p>
           {/if}
@@ -162,7 +162,7 @@
           </PlayerStatsTable>
         </div>
         {#if team.footer !== undefined && team.footer !== null}
-          <p class="px-4 py-2 font-mono text-[9px] text-muted-foreground uppercase sm:px-5">
+          <p class="px-4 py-2 font-mono text-[11px] text-muted-foreground uppercase sm:px-5">
             {team.footer}
           </p>
         {/if}

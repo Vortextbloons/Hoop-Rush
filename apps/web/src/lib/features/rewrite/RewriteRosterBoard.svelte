@@ -190,7 +190,7 @@
     <h3 id="rw-pos-title" class="m-0 font-display text-[1.12rem] font-extrabold tracking-wide">
       MINUTES PER POSITION
     </h3>
-    <span class="font-mono text-[0.54rem] font-bold tracking-[0.08em] text-[var(--rw-dim)]">
+    <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[var(--rw-dim)]">
       TARGET: 48 MIN PRIMARY
     </span>
   </div>
@@ -213,13 +213,10 @@
           <i class="absolute -top-[0.2rem] -bottom-[0.2rem] w-0.5 bg-white/55" style:left="66.6%"
           ></i>
         </div>
-        <span class="text-right font-mono text-[0.68rem] font-extrabold text-white">
+        <span class="text-right font-mono text-[0.6875rem] font-extrabold text-white">
           {p.primary}
         </span>
-        <span
-          class="text-right font-mono text-[0.52rem] text-[var(--rw-dim)]"
-          title="Secondary eligible minutes"
-        >
+        <span class="text-right font-mono text-[0.6875rem] text-[var(--rw-dim)]">
           {p.secondary} SEC
         </span>
       </div>
@@ -233,7 +230,10 @@
     class="mb-3 flex items-start justify-between gap-3 [&_h3]:mt-0.5 [&_h3]:font-display [&_h3]:text-[1.35rem] [&_h3]:leading-none [&_h3]:font-extrabold [&_h3]:uppercase"
   >
     <div>
-      <p class="bcast-kicker">DRAG, TYPE, OR TAP – / + (HOLD TO REPEAT) · APPLIES INSTANTLY</p>
+      <p class="bcast-kicker">
+        DRAG, TYPE, OR TAP – / +
+        <span class="rw-hold-hint">(HOLD TO REPEAT)</span> · APPLIES INSTANTLY
+      </p>
       <h3
         id="rw-roster-table-title"
         class="mt-0.5 font-display text-[1.35rem] leading-none font-extrabold uppercase"
@@ -243,7 +243,7 @@
     </div>
     <div class="flex flex-col items-end gap-1.5">
       <p
-        class="m-0 flex flex-wrap items-center justify-end gap-1.5 font-mono text-[0.56rem] font-extrabold tracking-[0.06em] uppercase"
+        class="m-0 flex flex-wrap items-center justify-end gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.06em] uppercase"
         aria-live="polite"
       >
         {#if pinnedCount > 0}
@@ -306,7 +306,7 @@
 
   <div class="overflow-x-auto rounded-[0.22rem] border border-[var(--rw-line)]">
     <table
-      class="rw-roster-table w-full min-w-202 border-collapse text-[0.76rem] [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-2 [&_tbody_th]:py-1.5 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-2 [&_thead_th]:py-2 [&_thead_th]:font-mono [&_thead_th]:text-[0.54rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
+      class="rw-roster-table w-full min-w-202 border-collapse text-[0.76rem] [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-2 [&_tbody_th]:py-1.5 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-2 [&_thead_th]:py-2 [&_thead_th]:font-mono [&_thead_th]:text-[0.6875rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
     >
       <thead>
         <tr>
@@ -344,12 +344,12 @@
                   <span class="inline-flex items-center gap-1 font-bold leading-[1.15]">
                     {row.player.displayName}
                     {#if row.player.isRookie}<em
-                        class="grid h-3.5 w-3.5 place-items-center rounded-[0.14rem] bg-[#272a36] font-mono text-[0.5rem] font-extrabold text-[#d4f536] not-italic"
+                        class="grid h-3.5 w-3.5 place-items-center rounded-[0.14rem] bg-[#272a36] font-mono text-[0.6875rem] font-extrabold text-[#d4f536] not-italic"
                       >
                         R
                       </em>{/if}
                   </span>
-                  <span class="font-mono text-[0.54rem] text-[var(--rw-muted)]">
+                  <span class="font-mono text-[0.6875rem] text-[var(--rw-muted)]">
                     age {row.player.age}
                     {#if row.injuryGames > 0}
                       · <b class="text-[var(--rw-bad)]">
@@ -360,13 +360,19 @@
                 </div>
               </div>
             </th>
-            <td class="font-mono text-[0.64rem] font-extrabold text-[var(--rw-muted)]">
+            <td
+              data-label="Pos"
+              class="font-mono text-[0.6875rem] font-extrabold text-[var(--rw-muted)]"
+            >
               {row.player.positions.playable[0] ?? 'SF'}
             </td>
-            <td class="text-center font-display text-[1.12rem] font-extrabold tabular-nums">
+            <td
+              data-label="OVR"
+              class="text-center font-display text-[1.12rem] font-extrabold tabular-nums"
+            >
               {row.player.summaryRatings.overallRating}
             </td>
-            <td>
+            <td data-label="Tier">
               <div
                 class="rw-tier-group"
                 role="group"
@@ -389,7 +395,7 @@
                 {/each}
               </div>
             </td>
-            <td>
+            <td data-label="Minutes">
               <div role="presentation" onclick={(event) => event.stopPropagation()}>
                 <div class="rw-min-ctrl" data-pinned={isPinned ? 'true' : undefined}>
                   {#if onSetMinutes}
@@ -415,10 +421,7 @@
                       step="1"
                       inputmode="numeric"
                       value={displayMinutes(row)}
-                      aria-label={`Minutes for ${row.player.displayName}`}
-                      title={isPinned
-                        ? 'Pinned target — type a number to change it'
-                        : 'Auto-allocated — type a number to pin an exact target'}
+                      aria-label={`Minutes for ${row.player.displayName}${isPinned ? ', pinned target' : ', auto-allocated'}`}
                       disabled={busy}
                       onfocus={(event) => event.currentTarget.select()}
                       oninput={(event) =>
@@ -469,28 +472,25 @@
                         style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
                       ></span>
                     </div>
-                    <strong
-                      class="rw-min-val"
-                      title={isPinned ? 'Pinned target' : 'Auto-allocated'}
-                    >
+                    <strong class="rw-min-val">
                       {currentMin}{#if isPinned}<i class="rw-pin-dot" aria-hidden="true"></i>{/if}
                     </strong>
                   {/if}
                   {#if delta > 1}
                     <span
-                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-good)]"
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.6875rem] font-extrabold text-[var(--rw-good)]"
                     >
                       <ArrowUp size={10} />{delta}
                     </span>
                   {:else if delta < -1}
                     <span
-                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-bad)]"
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.6875rem] font-extrabold text-[var(--rw-bad)]"
                     >
                       <ArrowDown size={10} />{Math.abs(delta)}
                     </span>
                   {:else}
                     <span
-                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold invisible"
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.6875rem] font-extrabold invisible"
                       aria-hidden="true"
                     ></span>
                   {/if}
@@ -527,10 +527,13 @@
                 {/if}
               </div>
             </td>
-            <td class="text-right font-mono text-[0.62rem] font-bold text-[var(--rw-real)]">
+            <td
+              data-label="Real"
+              class="text-right font-mono text-[0.6875rem] font-bold text-[var(--rw-real)]"
+            >
               {row.realMinutes.toFixed(1)}
             </td>
-            <td>
+            <td data-label="Fatigue">
               <div class="grid min-w-22 gap-1">
                 <Meter
                   value={row.fatigue}
@@ -541,7 +544,7 @@
                   valueText={`${freshnessLabel(row.fatigue)} ${Math.round(row.fatigue)}%`}
                 />
                 <span
-                  class="inline-flex items-center gap-1 font-mono text-[0.52rem] font-extrabold tracking-[0.04em] uppercase [&>i]:inline-block [&>i]:h-1.5 [&>i]:w-1.5 [&>i]:rounded-full [&>i]:bg-current data-[tone=accent]:text-[var(--rw-warn)] data-[tone=negative]:text-[var(--rw-bad)] data-[tone=positive]:text-[var(--rw-good)] data-[tone=warning]:text-[var(--rw-warn)]"
+                  class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.04em] uppercase [&>i]:inline-block [&>i]:h-1.5 [&>i]:w-1.5 [&>i]:rounded-full [&>i]:bg-current data-[tone=accent]:text-[var(--rw-warn)] data-[tone=negative]:text-[var(--rw-bad)] data-[tone=positive]:text-[var(--rw-good)] data-[tone=warning]:text-[var(--rw-warn)]"
                   data-tone={fatigueTone(row.fatigue)}
                 >
                   <i aria-hidden="true"></i>
@@ -549,7 +552,9 @@
                 </span>
               </div>
             </td>
-            <td class="text-right font-display text-[0.96rem] font-extrabold">{row.fit}%</td>
+            <td data-label="Fit" class="text-right font-display text-[0.96rem] font-extrabold">
+              {row.fit}%
+            </td>
           </tr>
         {/each}
       </tbody>
@@ -882,7 +887,7 @@
     background: transparent;
     color: var(--rw-muted);
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -933,7 +938,7 @@
     background: rgb(212 245 54 / 0.1);
     color: #d4f536;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -965,5 +970,120 @@
     border-color: #d4f536;
     background: #d4f536;
     color: #0b0d10;
+  }
+  .rw-hold-hint {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .rw-hold-hint {
+      display: inline;
+    }
+  }
+  .rw-min-step {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .rw-min-num {
+    min-height: 2.25rem;
+  }
+  .rw-min-quick button {
+    min-height: 2.25rem;
+  }
+  .rw-tier-pill {
+    min-height: 2.25rem;
+  }
+  .rw-preset-btn {
+    min-height: 2.25rem;
+  }
+  @media (pointer: coarse), (max-width: 900px) {
+    .rw-min-step {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .rw-min-num {
+      width: 3.25rem;
+      min-height: 2.75rem;
+    }
+    .rw-min-slider {
+      height: 2.75rem;
+    }
+    .rw-min-slider::-webkit-slider-thumb {
+      width: 1.4rem;
+      height: 1.4rem;
+      margin-top: -0.5rem;
+    }
+    .rw-min-slider::-moz-range-thumb {
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+    .rw-min-quick button,
+    .rw-tier-pill,
+    .rw-preset-btn {
+      min-height: 2.75rem;
+    }
+  }
+  @media (max-width: 900px) {
+    .rw-roster-table {
+      min-width: 0;
+      border-collapse: separate;
+      border-spacing: 0 0.65rem;
+      padding: 0 0.65rem;
+    }
+    .rw-roster-table thead {
+      display: none;
+    }
+    .rw-roster-table,
+    .rw-roster-table tbody,
+    .rw-roster-table tr,
+    .rw-roster-table th,
+    .rw-roster-table td {
+      display: block;
+      width: 100%;
+    }
+    .rw-roster-table tbody tr {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.55rem 0.85rem;
+      padding: 0.85rem;
+      border: 1px solid rgb(255 255 255 / 0.14);
+      border-radius: 0.3rem;
+    }
+    .rw-roster-table tbody th {
+      grid-column: 1 / -1;
+      padding: 0 !important;
+    }
+    .rw-roster-table tbody td {
+      min-width: 0;
+      padding: 0 !important;
+      text-align: left !important;
+    }
+    .rw-roster-table tbody td::before {
+      content: attr(data-label);
+      display: block;
+      margin-bottom: 0.2rem;
+      color: var(--rw-dim, #6e7584);
+      font-family: var(--font-mono);
+      font-size: 0.6875rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .rw-roster-table tbody td[data-label='Minutes'],
+    .rw-roster-table tbody td[data-label='Tier'],
+    .rw-roster-table tbody td[data-label='Fatigue'] {
+      grid-column: 1 / -1;
+    }
+    .rw-roster-table tbody tr[data-selected='true'] {
+      border-color: #d4f536;
+    }
+    .rw-roster-table tbody tr[data-selected='true'] td::before {
+      color: rgb(11 13 16 / 0.7) !important;
+    }
+    .rw-min-ctrl {
+      min-width: 0;
+    }
+    .rw-min-quick {
+      flex-wrap: wrap;
+    }
   }
 </style>

@@ -11,6 +11,8 @@
 </script>
 
 <script lang="ts" generics="T extends string">
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
+
   let {
     label,
     value,
@@ -62,7 +64,8 @@
 </script>
 
 <div
-  class={['ui-tabs', className]}
+  use:trackScrollEdges
+  class={['ui-tabs scroll-fade-x', className]}
   data-variant={variant}
   data-full={fullWidth ? 'true' : undefined}
   role="tablist"
@@ -212,7 +215,7 @@
     padding: 0.05rem 0.4rem;
     border-radius: 999px;
     background: color-mix(in oklab, currentColor 14%, transparent);
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     line-height: 1.4;
   }
 

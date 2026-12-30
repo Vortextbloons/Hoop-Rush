@@ -2,7 +2,7 @@
   import { browser } from '$app/env';
   import { asset, resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
+  import { ArrowLeft, Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
   import '../app.css';
   import BottomNav from '#lib/components/BottomNav.svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
@@ -76,7 +76,8 @@
 </svelte:head>
 
 <header
-  class="app-header border-b"
+  class="app-header sticky top-0 z-30 border-b"
+  style="padding-top: env(safe-area-inset-top, 0px)"
   class:havoc-theme={isHavoc}
   class:havoc-header={isHavoc}
   data-shell-mode={shellMode}
@@ -84,23 +85,39 @@
   <div
     class="mx-auto flex h-[var(--ui-header-height,3.5rem)] w-full max-w-[var(--shell-max-width,80rem)] items-center justify-between px-3.5 sm:px-6 md:h-[var(--ui-header-height-desktop,4rem)]"
   >
-    <a
-      href={homeHref}
-      class="flex items-center gap-2.5 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <img
-        src={asset('app-icon-96.png')}
-        alt=""
-        class="h-8 w-8 rounded-[var(--ui-control-radius-sm,0.5rem)] object-contain md:h-9 md:w-9"
-        width="36"
-        height="36"
-        fetchpriority="high"
-        decoding="async"
-      />
-      <span class="font-display text-xl font-extrabold tracking-tight uppercase md:text-2xl">
-        Hoop <span class="text-primary">Rush</span>
-      </span>
-    </a>
+    <div class="flex min-w-0 items-center gap-1 sm:gap-2.5">
+      {#if !showBottomNav}
+        <a
+          href={homeHref}
+          aria-label="Back to modes"
+          class="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-1 rounded-[var(--ui-control-radius-sm,0.5rem)] px-1 text-muted-foreground outline-none transition-colors hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:px-2"
+        >
+          <ArrowLeft class="h-4 w-4" aria-hidden="true" />
+          <span class="hidden font-mono text-xs font-bold tracking-wide uppercase sm:inline">
+            Modes
+          </span>
+        </a>
+      {/if}
+      <a
+        href={homeHref}
+        class="flex min-w-0 items-center gap-2 text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5"
+      >
+        <img
+          src={asset('app-icon-96.png')}
+          alt=""
+          class="h-8 w-8 rounded-[var(--ui-control-radius-sm,0.5rem)] object-contain md:h-9 md:w-9"
+          width="36"
+          height="36"
+          fetchpriority="high"
+          decoding="async"
+        />
+        <span
+          class="truncate font-display text-xl font-extrabold tracking-tight uppercase md:text-2xl"
+        >
+          Hoop <span class="text-primary">Rush</span>
+        </span>
+      </a>
+    </div>
     <div class="flex shrink-0 items-center gap-2">
       <LiteModeToggle />
       {#if showBottomNav}

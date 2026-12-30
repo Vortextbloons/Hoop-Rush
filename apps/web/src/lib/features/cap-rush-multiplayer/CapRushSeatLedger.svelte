@@ -35,14 +35,14 @@
 <Panel as="section" padding="none" class="flex min-w-0 flex-col gap-3 p-4 sm:p-5">
   <header class="flex items-start justify-between gap-3">
     <div class="min-w-0">
-      <p class="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
+      <p class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
         Signed payroll
       </p>
       <p class="font-display text-3xl font-extrabold tracking-tight tabular-nums">
         {money(summary.signedPayrollDollars)}
       </p>
     </div>
-    <CapStatusBadge status={summary.status} class="shrink-0 px-2 py-1 text-[9px]" />
+    <CapStatusBadge status={summary.status} class="shrink-0 px-2 py-1 text-[11px]" />
   </header>
 
   <div class="flex flex-col gap-1">
@@ -55,7 +55,7 @@
       valueText={`${money(summary.payrollDollars)} committed of ${money(CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS)} limit`}
       size="lg"
     />
-    <p class="flex justify-between gap-2 font-mono text-[10px] text-muted-foreground tabular-nums">
+    <p class="flex justify-between gap-2 font-mono text-[11px] text-muted-foreground tabular-nums">
       <span>Cap {money(CAP_RUSH_CAP_LINE_DOLLARS)}</span>
       <span>Limit {money(CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS)}</span>
     </p>
@@ -63,7 +63,7 @@
 
   {#if summary.bindingBidDollars !== null}
     <div class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-2">
-      <p class="font-mono text-[9px] font-bold tracking-[0.12em] text-accent uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
         Highest winning offer · not signed yet
       </p>
       <p class="mt-0.5 flex flex-wrap items-baseline justify-between gap-x-2 text-sm">

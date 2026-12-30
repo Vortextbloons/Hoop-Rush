@@ -144,7 +144,7 @@
   as="section"
   width="full"
   padding="none"
-  class="pb-24 sm:pb-24 md:pb-12"
+  class="pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-12"
   aria-label="Hoop Rush home"
 >
   <section class="home-hero" data-tone={selectedTone} aria-label="Hoop Rush modes">
@@ -473,7 +473,7 @@
   }
 
   .home-copy :global(.home-mode-badge) {
-    font-size: 0.65rem;
+    font-size: 0.6875rem;
     padding: 0.25rem 0.65rem;
   }
 
@@ -645,7 +645,7 @@
     padding-bottom: 0.5rem;
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     line-height: 1.7;
     letter-spacing: 0.04em;
   }
@@ -709,8 +709,9 @@
   }
 
   @media (max-width: 480px) {
-    .home-hero-actions :global(a.home-cta) {
-      flex: 1 1 auto;
+    .home-hero-actions :global(a.home-cta),
+    .home-hero-actions :global(a.home-secondary-cta) {
+      flex: 1 1 100%;
       justify-content: center;
     }
   }

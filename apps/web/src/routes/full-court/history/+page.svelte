@@ -65,14 +65,14 @@
           </span>
         {/snippet}
         {#snippet badges()}
-          <Badge tone={entry.playoffTone} class="px-2 py-0.5 text-[9px]">
+          <Badge tone={entry.playoffTone} class="px-2 py-0.5 text-[11px]">
             {entry.playoffLabel}
           </Badge>
-          <Badge class="px-2 py-0.5 text-[9px] {entry.capStatusClass}">
+          <Badge class="px-2 py-0.5 text-[11px] {entry.capStatusClass}">
             {entry.capStatusLabel}
           </Badge>
           {#if entry.achievements.length > 0}
-            <Badge tone="accent" class="px-2 py-0.5 text-[9px]">
+            <Badge tone="accent" class="px-2 py-0.5 text-[11px]">
               {entry.achievements.length} award{entry.achievements.length === 1 ? '' : 's'}
             </Badge>
           {/if}
@@ -85,7 +85,7 @@
         {/snippet}
         {#snippet trailing()}
           <span
-            class="inline-flex rounded-[var(--ui-control-radius-sm,0.5rem)] border border-line-soft bg-surface-2 px-3 py-2 font-mono text-[10px] font-bold text-foreground uppercase"
+            class="inline-flex rounded-[var(--ui-control-radius-sm,0.5rem)] border border-line-soft bg-surface-2 px-3 py-2 font-mono text-[11px] font-bold text-foreground uppercase"
           >
             Open report →
           </span>

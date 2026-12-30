@@ -14,7 +14,7 @@
   import FullCourtMeter from './FullCourtMeter.svelte';
   import FullCourtPlayerPicker from './FullCourtPlayerPicker.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
-  import FullCourtSelect from './FullCourtSelect.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
 
   let {
     groups,
@@ -71,7 +71,7 @@
     muted: 'text-muted-foreground',
   } as const;
   const STEP_CLASS =
-    'grid size-8 shrink-0 place-items-center rounded-md border border-line-soft bg-surface-2 text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40';
+    'grid size-11 shrink-0 place-items-center rounded-md border border-line-soft bg-surface-2 text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40';
   const CLOSING_SLOTS = [0, 1, 2, 3, 4] as const;
   const SHARE_TRACK_STYLE =
     'background-image: repeating-linear-gradient(to right, transparent 0 calc(25% - 1px), color-mix(in srgb, var(--color-line-soft) 85%, transparent) calc(25% - 1px) 25%)';
@@ -208,7 +208,7 @@
                         ? 'bg-accent'
                         : 'bg-positive'}
                   <span
-                    class="mt-0.5 flex items-center gap-1 overflow-hidden font-mono text-[9px] whitespace-nowrap text-muted-foreground"
+                    class="mt-0.5 flex items-center gap-1 overflow-hidden font-mono text-[11px] whitespace-nowrap text-muted-foreground"
                     aria-label={`Projected ${String(projection.minutes)} minutes and ${String(Math.round(projection.energy * 100))} percent energy for ${row.player.displayName}`}
                   >
                     <span class="shrink-0 tracking-wide uppercase">Proj</span>
@@ -223,15 +223,13 @@
                       fillClass={energyFill}
                       ariaHidden
                     />
-                    <span
-                      class="shrink-0 rounded-full bg-negative/15 px-1.5 py-px text-[8px] font-bold tracking-wide text-negative uppercase {projection.capped
-                        ? ''
-                        : 'invisible'}"
-                      title="Fatigue and substitutions keep this player below the target"
-                      aria-hidden={projection.capped ? undefined : 'true'}
-                    >
-                      capped
-                    </span>
+                    {#if projection.capped}
+                      <span
+                        class="shrink-0 rounded-full bg-negative/15 px-1.5 py-px text-[11px] font-bold tracking-wide text-negative uppercase"
+                      >
+                        capped
+                      </span>
+                    {/if}
                   </span>
                 {/if}
               </div>
@@ -261,7 +259,7 @@
                       min="0"
                       max={FULL_COURT_MAX_PLAYER_MINUTES}
                       step="1"
-                      class="min-h-8 w-12 border-b border-line-soft bg-transparent text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      class="min-h-11 w-14 border-b border-line-soft bg-transparent text-center font-mono text-sm tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
                       value={row.minutes}
                       disabled={locked}
                       oninput={(event) =>
@@ -303,11 +301,10 @@
 
               <div class="flex items-center gap-1">
                 <select
-                  class="min-h-9 max-w-20 rounded-md border border-line-soft bg-surface-2 px-1 text-[11px] text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  class="min-h-11 max-w-24 rounded-md border border-line-soft bg-surface-2 px-2 text-[11px] text-muted-foreground outline-none hover:border-primary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
                   value=""
                   disabled={locked}
                   aria-label={`Quick minute preset for ${row.player.displayName}`}
-                  title="Quick set minutes"
                   onchange={(event) => {
                     const raw = event.currentTarget.value;
                     if (raw === '') return;
@@ -322,7 +319,7 @@
                 </select>
                 <button
                   type="button"
-                  class="grid size-9 shrink-0 place-items-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 {isLocked
+                  class="grid size-11 shrink-0 place-items-center rounded-full border outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 {isLocked
                     ? 'border-accent/60 bg-accent/15 text-accent'
                     : 'border-line-soft bg-surface-2 text-muted-foreground hover:text-foreground'}"
                   disabled={locked}
@@ -330,9 +327,6 @@
                   aria-label={isLocked
                     ? `Unlock minutes for ${row.player.displayName}`
                     : `Lock minutes for ${row.player.displayName}`}
-                  title={isLocked
-                    ? 'Keep this minute target when rebalancing'
-                    : 'Lock this minute target'}
                   onclick={() => onToggleLock(row.player.playerId)}
                 >
                   {#if isLocked}
@@ -407,19 +401,21 @@
     {#if closingFive !== null && onClosingFiveChange !== undefined}
       <div class="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {#each CLOSING_SLOTS as slot (slot)}
-          <FullCourtSelect
+          <Select
             label={`Closer ${slot + 1}`}
             value={closingFive[slot] ?? ''}
             disabled={locked}
-            onchange={(playerId) =>
-              onClosingFiveChange?.(replaceFullCourtLineupSlot(closingFive, slot, playerId))}
+            onchange={(event) =>
+              onClosingFiveChange?.(
+                replaceFullCourtLineupSlot(closingFive, slot, event.currentTarget.value),
+              )}
           >
             {#each roster as player (player.playerId)}
               <option value={player.playerId}>
                 {player.displayName} · {formatPositions(player.positions)}
               </option>
             {/each}
-          </FullCourtSelect>
+          </Select>
         {/each}
       </div>
     {/if}

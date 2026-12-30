@@ -52,12 +52,12 @@
       <p class="text-xs font-semibold text-foreground">
         {mutationNameOf(entry.mutationId)}
         {#if entry.sampledHeightDelta !== undefined}
-          <span class="font-mono text-[10px] text-muted-foreground">
+          <span class="font-mono text-[11px] text-muted-foreground">
             +{entry.sampledHeightDelta} in sampled
           </span>
         {/if}
         {#if entry.specialistCategory !== undefined}
-          <span class="font-mono text-[10px] text-muted-foreground">
+          <span class="font-mono text-[11px] text-muted-foreground">
             {havocSpecialistCategoryLabel(entry.specialistCategory)}
           </span>
         {/if}

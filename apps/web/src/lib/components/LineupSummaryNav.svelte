@@ -1,5 +1,6 @@
 <script lang="ts">
   import { SLOT_LABELS, SLOT_NAMES } from '#lib/player-positions.js';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   let {
     slots,
     pickedCount,
@@ -17,6 +18,7 @@
 
 <nav
   aria-label="Lineup summary"
+  use:trackBottomChrome
   class="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80"
 >
   <div
@@ -29,7 +31,7 @@
       >
         Your five
       </a>
-      <span class="font-mono text-[10px] text-muted-foreground">{mobileCount}</span>
+      <span class="font-mono text-[11px] text-muted-foreground">{mobileCount}</span>
     </div>
     <div class="mt-2 flex items-center justify-between gap-1 sm:mt-0 sm:gap-3">
       <a
@@ -45,7 +47,7 @@
           <a
             href="#court-slot-{slotIndex}"
             aria-label={`${SLOT_NAMES[slotIndex]} slot: ${slots[slotIndex]?.displayName ?? 'empty'}`}
-            class="grid h-11 min-w-11 flex-1 place-items-center rounded-md text-[10px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-w-8 sm:w-8 sm:flex-none {slots[
+            class="grid h-11 min-w-11 flex-1 place-items-center rounded-md text-[11px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-w-8 sm:w-8 sm:flex-none {slots[
               slotIndex
             ]
               ? 'bg-primary text-primary-foreground'

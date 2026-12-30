@@ -41,6 +41,7 @@
     text-transform: var(--ui-control-transform);
     cursor: pointer;
     outline: none;
+    touch-action: manipulation;
     transition:
       transform 150ms ease,
       filter 150ms ease,
@@ -168,18 +169,24 @@
 
   @media (pointer: coarse) {
     .ui-range {
-      height: 1.85rem;
+      height: 2.75rem;
     }
 
     .ui-range::-webkit-slider-thumb {
-      width: 1.15rem;
-      height: 1.15rem;
-      margin-top: calc((0.4rem - 1.15rem) / 2);
+      width: 1.4rem;
+      height: 1.4rem;
+      margin-top: calc((0.4rem - 1.4rem) / 2);
     }
 
     .ui-range::-moz-range-thumb {
-      width: 1.15rem;
-      height: 1.15rem;
+      width: 1.4rem;
+      height: 1.4rem;
+    }
+
+    .ui-segmented button {
+      min-height: 2.75rem;
+      min-width: 2.75rem;
+      padding: 0.45rem 0.65rem;
     }
   }
 
@@ -194,7 +201,7 @@
     background: var(--ui-badge-bg, var(--color-surface-2));
     color: var(--ui-badge-fg, var(--color-muted-foreground));
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     line-height: 1.4;
@@ -239,7 +246,7 @@
     border-radius: var(--ui-control-radius-sm, 0.625rem);
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -334,7 +341,7 @@
 
   @media (pointer: coarse) {
     .ui-chip {
-      min-height: var(--ui-chip-height-touch, 2.5rem);
+      min-height: var(--ui-chip-height-touch, 2.75rem);
       padding-inline: 0.95rem;
     }
   }

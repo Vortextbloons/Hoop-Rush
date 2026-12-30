@@ -8,6 +8,7 @@
   import { Dialog } from 'bits-ui';
   import DialogShell from './DialogShell.svelte';
   import PlayerFace from './PlayerFace.svelte';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   let {
     selected,
     manifest,
@@ -134,10 +135,11 @@
 
 {#if selected.length > 0}
   <div
+    use:trackBottomChrome
     class="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-primary/35 bg-card/95 p-3 shadow-2xl shadow-black/25 backdrop-blur sm:sticky sm:inset-x-auto sm:bottom-5 sm:mt-4 sm:flex sm:items-center sm:gap-4"
   >
     <div class="min-w-0 flex-1">
-      <p class="font-mono text-[10px] font-bold tracking-[0.14em] text-primary uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.14em] text-primary uppercase">
         Compare tray · {selected.length}/2
       </p>
       <div class="mt-2 flex min-w-0 flex-wrap gap-2">
@@ -215,14 +217,14 @@
           />
           <div class="min-w-0">
             <h3 class="truncate text-sm font-bold">{displayName(player)}</h3>
-            <p class="font-mono text-[10px] text-muted-foreground">
+            <p class="font-mono text-[11px] text-muted-foreground">
               {teamLabelFor(manifest, player.franchiseId, player.eraId)} · {eraLabel.get(
                 player.eraId,
               ) ?? player.eraId}
             </p>
           </div>
         </div>
-        <div class="mt-3 flex flex-wrap gap-1.5 font-mono text-[10px]">
+        <div class="mt-3 flex flex-wrap gap-1.5 font-mono text-[11px]">
           <span class="rounded bg-primary/10 px-1.5 py-0.5 font-bold text-primary">
             Overall {player.overall}
           </span>
@@ -276,7 +278,7 @@
 
   <div class="mt-4 overflow-hidden rounded-lg border border-border">
     <div
-      class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] bg-surface-2 font-mono text-[10px] font-bold uppercase"
+      class="grid grid-cols-[minmax(6rem,0.8fr)_minmax(0,1fr)_minmax(0,1fr)] bg-surface-2 font-mono text-[11px] font-bold uppercase"
     >
       <div class="px-2.5 py-2 text-muted-foreground">Stat</div>
       {#each selected as player (selectionKey(player))}

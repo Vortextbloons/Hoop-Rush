@@ -75,7 +75,7 @@
           <RarityTierBadge tier={latestReceipt.tier} size="sm" />
         </div>
         <p class="mt-1 min-w-0 text-sm font-bold">
-          <span class="font-mono text-[10px] text-primary">{latestReceipt.slot}</span>
+          <span class="font-mono text-[11px] text-primary">{latestReceipt.slot}</span>
           <span class="break-words">{latestReceipt.name}</span>
         </p>
         <p class="ui-micro mt-0.5">
@@ -110,7 +110,7 @@
               />
             {:else}
               <span
-                class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-[10px] font-extrabold text-muted-foreground"
+                class="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-[11px] font-extrabold text-muted-foreground"
                 aria-hidden="true"
               >
                 {initialsOf(receipt.name)}
@@ -118,7 +118,7 @@
             {/if}
             <span class="min-w-0 flex-1">
               <span class="flex min-w-0 items-center gap-1.5">
-                <span class="shrink-0 font-mono text-[10px] font-bold text-primary">
+                <span class="shrink-0 font-mono text-[11px] font-bold text-primary">
                   {receipt.slot}
                 </span>
                 <span class="truncate text-xs font-bold">{receipt.name}</span>
@@ -127,7 +127,7 @@
                 {capRushSpinPurchaseLabel(receipt.purchase)} &middot;
                 {formatMoney(receipt.priceDollars)}
               </span>
-              <span class="mt-0.5 block truncate text-[10px] text-primary">
+              <span class="mt-0.5 block truncate text-[11px] text-primary">
                 {receipt.mutationNames}
               </span>
             </span>

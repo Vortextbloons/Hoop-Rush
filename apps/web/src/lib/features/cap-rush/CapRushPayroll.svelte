@@ -36,7 +36,7 @@
           {formatMillions(payroll)}
         </p>
       </div>
-      <CapStatusBadge status={view.status} class="shrink-0 px-2.5 py-1 text-[9px] lg:mt-1" />
+      <CapStatusBadge status={view.status} class="shrink-0 px-2.5 py-1 text-[11px] lg:mt-1" />
     </div>
 
     <div class="min-w-0">
@@ -50,7 +50,7 @@
         size="lg"
       />
       <div
-        class="mt-1.5 flex font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[9px]"
+        class="mt-1.5 flex font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[11px]"
       >
         <span class="flex justify-between" style:width={`${capPct}%`}>
           <span>$0</span><span>{formatMillions(CAP_RUSH_CAP_LINE_DOLLARS)}</span>
@@ -64,7 +64,7 @@
       </div>
     </div>
 
-    <StatGrid columns={3} mobile={3}>
+    <StatGrid columns={3} mobile={2}>
       <StatTile
         label="Room"
         size="sm"
@@ -98,12 +98,12 @@
     {:else}
       <p class="text-[11px] font-bold">{apronPenaltyTitle(view.status)}</p>
       {#if view.status === 'first-apron' || view.status === 'second-apron'}
-        <span class="font-mono text-[10px] text-muted-foreground">
+        <span class="font-mono text-[11px] text-muted-foreground">
           {apronPressurePercent(view.payrollDollars)}% pressure
         </span>
       {/if}
       {#if penaltyRows.length > 0}
-        <details class="text-[10px] text-muted-foreground">
+        <details class="text-[11px] text-muted-foreground">
           <summary
             class="flex min-h-11 cursor-pointer items-center font-mono tracking-[0.08em] uppercase outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -112,7 +112,7 @@
           <ul class="mt-1 flex flex-wrap gap-1.5">
             {#each penaltyRows as row (row.label)}
               <li
-                class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[9px] font-semibold"
+                class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] font-semibold"
               >
                 {row.label} <span class="text-primary">−{row.reduction}</span>
               </li>
@@ -120,7 +120,7 @@
           </ul>
         </details>
       {:else}
-        <p class="hidden text-[10px] text-muted-foreground sm:block">
+        <p class="hidden text-[11px] text-muted-foreground sm:block">
           Every player keeps their original ratings.
         </p>
       {/if}

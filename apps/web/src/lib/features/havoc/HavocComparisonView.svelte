@@ -98,7 +98,7 @@
         <table class="w-full min-w-[34rem] text-xs" data-havoc-comparison-mutations>
           <thead>
             <tr
-              class="border-b border-border/70 font-mono text-[10px] tracking-[0.1em] text-muted-foreground uppercase"
+              class="border-b border-border/70 font-mono text-[11px] tracking-[0.1em] text-muted-foreground uppercase"
             >
               <th scope="col" class="px-2 py-1.5 text-left font-medium">Mutation</th>
               <th scope="col" class="px-2 py-1.5 text-right font-medium">Owners</th>

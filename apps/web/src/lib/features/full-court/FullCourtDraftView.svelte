@@ -14,6 +14,10 @@
   } from '@hoop-rush/data-contracts';
   import { fullCourtSalaryDollarsOf, type FullCourtCatalogIndex } from '@hoop-rush/engine';
   import { onMount, untrack } from 'svelte';
+  import { Dialog } from 'bits-ui';
+  import DialogShell from '#lib/components/DialogShell.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
@@ -72,6 +76,8 @@
   let pageIndex = $state(0);
   let selectedVersionId = $state<string | null>(null);
   let inspectorPanel = $state<HTMLDivElement>();
+  let mobileInspectorPanel = $state<HTMLDivElement>();
+  let mobileInspectorOpen = $state(false);
   let profileVersionId = $state<string | null>(null);
   let profileTab = $state<ProfileTab>('details');
   let previousPickCount = untrack(() => draft.picks.length);
@@ -217,7 +223,12 @@
 
   function selectPlayer(versionId: string): void {
     selectedVersionId = versionId;
-    if (isNarrowViewport()) inspectorPanel?.focus();
+    if (isNarrowViewport()) mobileInspectorOpen = true;
+  }
+
+  function closeMobileInspector(): void {
+    mobileInspectorOpen = false;
+    scrollToSelectedCard();
   }
 
   function teamLabel(player: CapRushSourcePlayer): string {
@@ -235,7 +246,7 @@
 <PageShell
   width="full"
   padding="none"
-  class="px-3 pt-4 pb-10 sm:px-6"
+  class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 lg:pb-10"
   aria-busy={busy ? 'true' : undefined}
 >
   <header class="flex flex-wrap items-end justify-between gap-4">
@@ -330,24 +341,48 @@
         {onRerollDraftOffer}
       />
 
-      <FullCourtDraftRailPanel
-        bind:inspectorPanel
-        {draft}
-        {summary}
-        {maxRosterSize}
-        {isSandbox}
-        {inspectedRow}
-        {inspectedProfile}
-        {art}
-        {busy}
-        {scoutingOwned}
-        {draftScoutingLocked}
-        {onPick}
-        {onRemove}
-        {onFinish}
-        onOpenProfile={openProfile}
-        onBackToPlayers={scrollToSelectedCard}
-      />
+      <div class="hidden lg:block">
+        <FullCourtDraftRailPanel
+          bind:inspectorPanel
+          {draft}
+          {summary}
+          {maxRosterSize}
+          {isSandbox}
+          {inspectedRow}
+          {inspectedProfile}
+          {art}
+          {busy}
+          {scoutingOwned}
+          {draftScoutingLocked}
+          onPick={(versionId) => {
+            mobileInspectorOpen = false;
+            onPick(versionId);
+          }}
+          {onRemove}
+          {onFinish}
+          onOpenProfile={openProfile}
+          onBackToPlayers={scrollToSelectedCard}
+        />
+      </div>
+    </div>
+
+    <div
+      use:trackBottomChrome
+      class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line-strong bg-card/95 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur lg:hidden"
+    >
+      <div class="min-w-0 flex-1">
+        <p class="ui-micro">Budget · Roster</p>
+        <p class="truncate font-display text-base font-extrabold tabular-nums">
+          {formatMillions(summary.warChestDollars)} · {summary.rosterCount}/{maxRosterSize}
+        </p>
+      </div>
+      <Button
+        tone="primary"
+        disabled={inspectedRow === null}
+        onclick={() => (mobileInspectorOpen = true)}
+      >
+        Review pick
+      </Button>
     </div>
 
     {#if onAbandon !== undefined}
@@ -357,6 +392,46 @@
     {/if}
   </div>
 </PageShell>
+
+<DialogShell
+  open={mobileInspectorOpen && inspectedRow !== null}
+  onOpenChange={(open) => {
+    mobileInspectorOpen = open;
+  }}
+  layout="sheet"
+  size="md"
+  grabHandle
+  closeLabel="Close player inspector"
+  contentClass="max-h-[85dvh] overflow-y-auto"
+  headerClass="mb-3"
+>
+  {#snippet header()}
+    <Dialog.Title class="font-display text-xl font-extrabold tracking-tight uppercase">
+      {inspectedRow?.player.displayName ?? 'Player details'}
+    </Dialog.Title>
+  {/snippet}
+  <FullCourtDraftRailPanel
+    bind:inspectorPanel={mobileInspectorPanel}
+    {draft}
+    {summary}
+    {maxRosterSize}
+    {isSandbox}
+    {inspectedRow}
+    {inspectedProfile}
+    {art}
+    {busy}
+    {scoutingOwned}
+    {draftScoutingLocked}
+    onPick={(versionId) => {
+      mobileInspectorOpen = false;
+      onPick(versionId);
+    }}
+    {onRemove}
+    {onFinish}
+    onOpenProfile={openProfile}
+    onBackToPlayers={closeMobileInspector}
+  />
+</DialogShell>
 
 {#if selectedProfile !== null}
   <!-- No apron tab: Cap Rush's apron view keys off its fixed cap constants, not this draft's pinned money. -->

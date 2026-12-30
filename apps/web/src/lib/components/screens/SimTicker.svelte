@@ -153,7 +153,7 @@
   .sim-tick-meta {
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
@@ -197,7 +197,7 @@
 
   .sim-tick-abbr {
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.02em;
     overflow: hidden;

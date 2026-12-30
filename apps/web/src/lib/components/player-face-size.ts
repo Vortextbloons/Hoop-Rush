@@ -3,7 +3,7 @@ export type PlayerFaceSize = 'xs' | 'sm' | 'md' | 'court' | 'xl' | 'fill';
 /** Shared face-frame sizing for PlayerFace and portrait fallbacks. */
 export function playerFaceSizeClass(size: PlayerFaceSize): string {
   return size === 'xs'
-    ? 'h-6 w-6 rounded-full text-[9px]'
+    ? 'h-6 w-6 rounded-full text-[11px]'
     : size === 'sm'
       ? 'h-9 w-9 rounded-md text-xs'
       : size === 'court'

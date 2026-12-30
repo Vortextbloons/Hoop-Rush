@@ -9,6 +9,7 @@
   import { Search } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
   import TextField from './TextField.svelte';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
 
   let {
     search = $bindable(''),
@@ -50,7 +51,12 @@
   </TextField>
 
   {#if options.length > 0 && onchange !== undefined}
-    <div class="ui-chip-strip ui-filter-pills" role="group" aria-label={optionsLabel}>
+    <div
+      use:trackScrollEdges
+      class="ui-chip-strip scroll-fade-x ui-filter-pills"
+      role="group"
+      aria-label={optionsLabel}
+    >
       {#each options as option (option.value)}
         {@const active = value === option.value}
         <button

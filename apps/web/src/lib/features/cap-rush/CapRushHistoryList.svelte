@@ -42,14 +42,14 @@
         {/snippet}
         {#snippet badges()}
           {#if entry.perfectSeason}
-            <Badge tone="accent" class="px-2 py-0.5 text-[9px]">82–0</Badge>
+            <Badge tone="accent" class="px-2 py-0.5 text-[11px]">82–0</Badge>
           {/if}
           {#if entry.postseason !== undefined}
-            <Badge class="px-2 py-0.5 text-[9px] {postseasonResultClass(entry.postseason)}">
+            <Badge class="px-2 py-0.5 text-[11px] {postseasonResultClass(entry.postseason)}">
               {postseasonOutcomeLabel(entry.postseason)}
             </Badge>
           {/if}
-          <Badge class="px-2 py-0.5 text-[9px] {capStatusClass(entry.payrollStatus)}">
+          <Badge class="px-2 py-0.5 text-[11px] {capStatusClass(entry.payrollStatus)}">
             {capStatusShortLabel(entry.payrollStatus)}
           </Badge>
         {/snippet}
@@ -68,7 +68,7 @@
         {/snippet}
         {#snippet trailing()}
           <span
-            class="inline-flex rounded-[var(--ui-control-radius-sm,0.5rem)] border border-line-soft bg-surface-2 px-3 py-2 font-mono text-[10px] font-bold text-foreground uppercase"
+            class="inline-flex rounded-[var(--ui-control-radius-sm,0.5rem)] border border-line-soft bg-surface-2 px-3 py-2 font-mono text-[11px] font-bold text-foreground uppercase"
           >
             Open report →
           </span>

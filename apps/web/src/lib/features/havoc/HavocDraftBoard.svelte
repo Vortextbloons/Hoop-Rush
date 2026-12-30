@@ -50,7 +50,7 @@
     </ol>
   </header>
   {#if !complete}
-    <div class="h-actions">
+    <div class="h-actions mb-3">
       <Button
         tone="secondary"
         data-havoc-reroll
@@ -61,6 +61,21 @@
       </Button><span class="h-copy text-xs" data-havoc-rerolls-remaining>
         {draft.rerollUsed ? 0 : 1} of {HAVOC_REROLL_LIMIT} reroll{draft.rerollUsed ? 's' : ''} left
       </span>
+      <div class="h-actions ml-auto" role="group" aria-label="Attribute view">
+        <Button
+          tone="secondary"
+          aria-pressed={mode === 'effective'}
+          onclick={() => (mode = 'effective')}
+        >
+          Effective
+        </Button><Button
+          tone="secondary"
+          aria-pressed={mode === 'original'}
+          onclick={() => (mode = 'original')}
+        >
+          Original
+        </Button>
+      </div>
     </div>
     <section aria-label="Current offer">
       <ul class="h-cards">
@@ -76,24 +91,6 @@
           </li>{/each}
       </ul>
     </section>
-    <details class="mt-4">
-      <summary>Compare original player ratings</summary>
-      <div class="h-actions" role="group" aria-label="Attribute view">
-        <Button
-          tone="secondary"
-          aria-pressed={mode === 'effective'}
-          onclick={() => (mode = 'effective')}
-        >
-          Effective
-        </Button><Button
-          tone="secondary"
-          aria-pressed={mode === 'original'}
-          onclick={() => (mode = 'original')}
-        >
-          Original
-        </Button>
-      </div>
-    </details>
   {/if}
   {#if slots.length > 0}<div class="mt-6">
       <HavocLineupLock {slots} title={complete ? 'Your starting five' : 'Your squad so far'} />

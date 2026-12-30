@@ -14,7 +14,7 @@
   .ui-page-eyebrow {
     color: var(--color-primary);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -48,7 +48,7 @@
   .ui-label {
     color: var(--color-primary);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.14em;
     line-height: 1.4;
@@ -66,7 +66,7 @@
   .ui-micro {
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     line-height: 1.4;
@@ -345,7 +345,8 @@
     width: 100%;
     min-width: 0;
     margin-inline: auto;
-    padding: 0.875rem 0.875rem;
+    padding: 0.875rem max(0.875rem, env(safe-area-inset-right)) 0.875rem
+      max(0.875rem, env(safe-area-inset-left));
   }
 
   .ui-shell[data-width='sm'] {

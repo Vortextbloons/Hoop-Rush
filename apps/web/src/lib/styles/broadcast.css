@@ -24,7 +24,7 @@
 :where(.broadcast-root) {
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: clip;
   padding: clamp(0.75rem, 1.8vw, 1.35rem);
   border: 1px solid var(--bcast-line, rgb(255 255 255 / 0.11));
   border-radius: 0.5rem;
@@ -296,7 +296,7 @@
   margin: 0;
   color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.1em;
   line-height: 1.4;
@@ -335,7 +335,7 @@
   gap: 0.35rem;
   color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -362,7 +362,7 @@
   background: var(--bcast-bg-hover, #242731);
   color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
-  font-size: 0.52rem;
+  font-size: 0.6875rem;
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -418,7 +418,7 @@
 .broadcast-root .ui-comparison tbody th {
   color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.07em;
   text-transform: uppercase;
@@ -451,7 +451,7 @@
     var(--bcast-bg-elev, #16171d)
   );
   color: #c4c9d4;
-  font-size: 0.48rem;
+  font-size: 0.6875rem;
   letter-spacing: 0.05em;
   text-transform: uppercase;
 }

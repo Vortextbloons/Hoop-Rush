@@ -514,7 +514,9 @@
         {/if}
       </div>
     {:else}
-      <div class="mt-10 flex flex-col gap-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+      <div
+        class="mt-10 flex flex-col gap-6 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:pb-4"
+      >
         {#if draft.status === 'drafting' && roll}
           {#if rollFranchise && rollEra}
             <DraftRoundCard
@@ -592,9 +594,9 @@
             <ul class="flex flex-col divide-y divide-border/60">
               {#each draft.picks as pick (pick.round)}
                 {@const row = rowForPick(pick)}
-                <li class="flex items-center gap-3 px-3 py-3 sm:px-4">
+                <li class="flex items-start gap-3 px-3 py-3 sm:px-4">
                   <span
-                    class="w-16 shrink-0 font-mono text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
+                    class="mt-1 w-14 shrink-0 font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
                   >
                     Round {pick.round}
                   </span>
@@ -606,14 +608,17 @@
                       fallbackInitials={row.firstName[0]! + row.lastName[0]!}
                     />
 
-                    <span class="min-w-0 flex-1 truncate text-sm font-bold">{row.displayName}</span>
-
-                    <span class="shrink-0 font-mono text-[10px] text-muted-foreground">
-                      {row.seasonKey} · {formatPositions(row.positionsPlayable)} · {resolveEraTeamIdentity(
-                        manifest!,
-                        row.franchiseId,
-                        row.eraId,
-                      ).abbreviationLabel ?? franchiseAbbreviation(row.franchiseId)}
+                    <span class="min-w-0 flex-1">
+                      <span class="block truncate text-sm font-bold">{row.displayName}</span>
+                      <span
+                        class="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground"
+                      >
+                        {row.seasonKey} · {formatPositions(row.positionsPlayable)} · {resolveEraTeamIdentity(
+                          manifest!,
+                          row.franchiseId,
+                          row.eraId,
+                        ).abbreviationLabel ?? franchiseAbbreviation(row.franchiseId)}
+                      </span>
                     </span>
                   {:else}
                     <span class="min-w-0 flex-1 truncate text-sm font-bold">

@@ -122,7 +122,7 @@
   .lineup-position {
     color: var(--h-blue);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     letter-spacing: 0.12em;
   }
@@ -157,7 +157,7 @@
     border-radius: 5px;
     background: var(--h-surface-2);
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
   }
   .lineup-powers {
     margin-top: 12px;

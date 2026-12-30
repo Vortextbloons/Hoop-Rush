@@ -55,7 +55,7 @@
   .team-badge[data-size='sm'] {
     width: 1.75rem;
     height: 1.75rem;
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
   }
 
   .team-badge[data-size='md'] {

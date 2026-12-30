@@ -198,7 +198,7 @@
       {@const physical = receipt.effective.physical}
       {#if changes.length > 0 || physical.heightInches !== physical.baselineHeightInches || physical.wingspanDeltaInches !== 0}
         <dl
-          class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-line-soft pt-1.5 text-[10px]"
+          class="mt-2 flex flex-wrap gap-x-3 gap-y-1 border-t border-line-soft pt-1.5 text-[11px]"
         >
           {#each changes as change (change.label)}
             <div class="flex items-baseline gap-1">
@@ -263,7 +263,7 @@
             </div>
           </div>
           <span
-            class="inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-right font-mono text-[9px] leading-tight font-bold tracking-[0.04em] uppercase {capStatusClass(
+            class="inline-flex shrink-0 rounded-full border px-1.5 py-0.5 text-right font-mono text-[11px] leading-tight font-bold tracking-[0.04em] uppercase {capStatusClass(
               summary.status,
             )}"
           >

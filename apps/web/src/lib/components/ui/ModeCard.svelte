@@ -288,7 +288,7 @@
   .ui-mode-card-eyebrow {
     color: var(--color-primary);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.2em;
     line-height: 1.4;

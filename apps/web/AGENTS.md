@@ -37,7 +37,7 @@ imports engine, never the reverse.
   (`fullCourtDraftRepository.loadActiveRunId` / `saveActiveRunId` /
   `clearActiveRunId`), not localStorage. Opening a run is read-only;
   `startSeason()`, `startPlayoffs()`, and `finishRun()` are explicit.
-- `rewrite/`: solo Rewrite mode — seven historical scenarios, franchise hub
+- `rewrite/`: solo Rewrite mode — twelve historical scenarios, franchise hub
   (overview, roster, coaching, league, history), season report with awards
   ceremony and Real vs Sim comparison, static catalog/art loaders, browser
   controller, and the Rewrite worker runner. Saves live in Dexie

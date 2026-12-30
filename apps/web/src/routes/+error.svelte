@@ -16,7 +16,12 @@
   <title>{page.status} · Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="xl" padding="none" class="px-0 pt-3 pb-24 sm:px-5 sm:pt-5 md:pb-14">
+<PageShell
+  as="section"
+  width="xl"
+  padding="none"
+  class="px-0 pt-3 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-5 sm:pt-5 md:pb-14"
+>
   <EmptyState
     kind="error"
     title={isNotFound ? 'Page not found' : 'Something went wrong'}

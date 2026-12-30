@@ -137,7 +137,7 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -155,7 +155,7 @@
     background: color-mix(in srgb, var(--color-accent) 12%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;

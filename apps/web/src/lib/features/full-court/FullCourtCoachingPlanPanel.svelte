@@ -251,18 +251,22 @@
     {#if !readOnly}
       <div class="mt-4 border-t border-line-soft pt-4" data-testid="full-court-strategy-presets">
         <p class="ui-label">Historical tactics</p>
-        <div class="mt-2 flex flex-wrap gap-2">
+        <div class="mt-2 grid gap-2 sm:grid-cols-2">
           {#each FULL_COURT_HISTORICAL_PRESETS as preset (preset.id)}
-            <Button
-              type="button"
-              tone="secondary"
-              size="sm"
-              disabled={locked}
-              title={preset.description}
-              onclick={() => onApplyTactics(preset.tactics, preset.name)}
-            >
-              {preset.name}
-            </Button>
+            <div class="rounded-lg border border-line-soft bg-surface-1 p-2.5">
+              <Button
+                type="button"
+                tone="secondary"
+                size="sm"
+                disabled={locked}
+                onclick={() => onApplyTactics(preset.tactics, preset.name)}
+              >
+                {preset.name}
+              </Button>
+              <p class="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                {preset.description}
+              </p>
+            </div>
           {/each}
         </div>
       </div>
@@ -349,7 +353,7 @@
             {#each passingReadSummaries as entry (entry.handler)}
               <button
                 type="button"
-                class="min-h-8 rounded-full border px-3 py-1 text-xs font-medium transition-colors {readHandler ===
+                class="min-h-11 rounded-full border px-3 py-1 text-xs font-medium transition-colors {readHandler ===
                 entry.handler
                   ? 'border-primary bg-primary/12 text-primary'
                   : 'border-line-soft bg-surface-2 text-muted-foreground hover:border-line-strong hover:text-foreground'}"

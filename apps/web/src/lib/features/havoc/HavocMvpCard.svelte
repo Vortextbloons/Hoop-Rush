@@ -23,7 +23,7 @@
   {/snippet}
 </MvpCard>
 <Disclosure class="mt-4" summary="How the MVP earned the award">
-  <StatGrid columns={3} mobile={3} gap="md">
+  <StatGrid columns={3} mobile={2} gap="md">
     <StatTile
       label="Havoc index"
       size="md"

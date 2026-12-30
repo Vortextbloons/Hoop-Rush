@@ -22,7 +22,7 @@
 </script>
 
 <p
-  class="flex min-w-0 items-center gap-1 font-mono text-[9px] text-muted-foreground uppercase {className}"
+  class="flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground uppercase {className}"
 >
   {#if team !== null && art !== null}
     <TeamLogo

@@ -73,7 +73,7 @@
     </span>
     {#if turnPill}
       <span
-        class="shrink-0 rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold tracking-[0.14em] uppercase {turnPill ===
+        class="shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold tracking-[0.14em] uppercase {turnPill ===
         'you'
           ? 'bg-primary text-primary-foreground'
           : 'bg-destructive/15 text-destructive'}"
@@ -108,7 +108,7 @@
           <TeamLogo {manifest} {franchiseId} {teamExternalId} {logoCandidates} />
         </span>
         <span class="min-w-0 flex-1">
-          <span class="block truncate font-mono text-[10px] font-bold tracking-[0.12em] uppercase">
+          <span class="block truncate font-mono text-[11px] font-bold tracking-[0.12em] uppercase">
             {franchiseAbbreviation}
           </span>
           {#if franchiseDisplayName}
@@ -140,7 +140,7 @@
         </span>
         {#if franchiseRerollSpent}
           <span
-            class="mt-0.5 shrink-0 font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"
+            class="mt-0.5 shrink-0 font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"
           >
             Used
           </span>
@@ -158,7 +158,7 @@
         </span>
         {#if eraRerollSpent}
           <span
-            class="mt-0.5 shrink-0 font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"
+            class="mt-0.5 shrink-0 font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase sm:mt-0"
           >
             Used
           </span>

@@ -51,7 +51,7 @@
     {#snippet actions()}
       {#if seedLabel !== null}
         <p
-          class="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 font-mono text-[10px] font-bold text-primary uppercase"
+          class="rounded-full border border-primary/40 bg-primary/10 px-3 py-1 font-mono text-[11px] font-bold text-primary uppercase"
         >
           {seedLabel}
         </p>

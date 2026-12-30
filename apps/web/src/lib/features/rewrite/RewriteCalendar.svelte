@@ -428,7 +428,7 @@
           <TeamLogo team={userTeam} seasonKey={scenario.seasonKey} size="md" />
           <div class="grid min-w-0 leading-[1.08]">
             <span
-              class="font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)]"
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)]"
             >
               {selectedEntry.dateLabel} · GAME {selectedEntry.slot} OF 82 · {selectedEntry.isHome
                 ? 'HOME'
@@ -442,7 +442,7 @@
             </h3>
             {#if selectedResult !== null}
               <p
-                class="mt-0.5 mb-0 flex items-baseline gap-1.5 data-[won=false]:[&>b]:text-[#f87171] data-[won=true]:[&>b]:text-[#4ade80] [&>b]:font-mono [&>b]:text-[0.56rem] [&>b]:font-extrabold [&>strong]:font-display [&>strong]:text-[1.3rem] [&>strong]:font-extrabold"
+                class="mt-0.5 mb-0 flex items-baseline gap-1.5 data-[won=false]:[&>b]:text-[#f87171] data-[won=true]:[&>b]:text-[#4ade80] [&>b]:font-mono [&>b]:text-[0.6875rem] [&>b]:font-extrabold [&>strong]:font-display [&>strong]:text-[1.3rem] [&>strong]:font-extrabold"
                 data-won={selectedResult.won ? 'true' : 'false'}
               >
                 <b>{selectedResult.won ? 'WIN' : 'LOSS'}</b>
@@ -450,7 +450,7 @@
               </p>
             {:else}
               <p
-                class="mt-0.5 mb-0 font-mono text-[0.58rem] text-[var(--rw-muted)] [&>span]:font-bold [&>span]:text-[var(--rw-real)]"
+                class="mt-0.5 mb-0 font-mono text-[0.6875rem] text-[var(--rw-muted)] [&>span]:font-bold [&>span]:text-[var(--rw-real)]"
               >
                 Real {scenario.seasonKey}:
                 <span>{selectedOpponent.realWins}–{selectedOpponent.realLosses}</span>
@@ -490,7 +490,7 @@
           {/if}
           <button
             type="button"
-            class="grid h-[1.9rem] w-[1.9rem] cursor-pointer place-items-center rounded-[0.18rem] border border-[var(--rw-line)] bg-transparent text-[var(--rw-muted)] hover:border-[var(--rw-line-strong)] hover:text-white"
+            class="grid h-11 w-11 cursor-pointer place-items-center rounded-[0.18rem] border border-[var(--rw-line)] bg-transparent text-[var(--rw-muted)] hover:border-[var(--rw-line-strong)] hover:text-white"
             aria-label="Hide matchup bar"
             onclick={() => (inspectorDismissed = true)}
           >
@@ -505,7 +505,7 @@
           class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--rw-line-soft)] pt-2"
         >
           <span
-            class="font-mono text-[0.54rem] font-extrabold tracking-[0.09em] text-[var(--rw-dim)]"
+            class="font-mono text-[0.6875rem] font-extrabold tracking-[0.09em] text-[var(--rw-dim)]"
           >
             EMPHASIS
           </span>
@@ -519,7 +519,7 @@
               {@const isDefault = option.value === run.coaching.defaultEmphasis}
               <button
                 type="button"
-                class="cursor-pointer rounded-[0.14rem] border-0 bg-transparent px-2 py-1 font-display text-[0.76rem] font-extrabold tracking-[0.04em] text-[var(--rw-muted)] uppercase hover:bg-white/[0.08] hover:text-white data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
+                class="inline-flex min-h-11 cursor-pointer items-center rounded-[0.14rem] border-0 bg-transparent px-3 font-display text-[0.76rem] font-extrabold tracking-[0.04em] text-[var(--rw-muted)] uppercase hover:bg-white/[0.08] hover:text-white data-[active=true]:bg-[#d4f536] data-[active=true]:text-[#0b0d10]"
                 data-active={active ? 'true' : undefined}
                 onclick={() => onSetEmphasis(isDefault && overrideActive ? null : option.value)}
               >
@@ -530,7 +530,7 @@
           {#if overrideActive}
             <button
               type="button"
-              class="ml-auto cursor-pointer border-0 bg-transparent p-0 font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)] uppercase underline"
+              class="ml-auto inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent px-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)] uppercase underline"
               onclick={() => onSetEmphasis(null)}
             >
               Reset ({emphasisLabel(run.coaching.defaultEmphasis)})
@@ -539,7 +539,7 @@
         </div>
         {#if restWarning !== null}
           <p
-            class="m-0 flex items-center gap-1.5 font-mono text-[0.58rem] font-bold text-[#fcd34d]"
+            class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold text-[#fcd34d]"
           >
             <ShieldAlert size={13} aria-hidden="true" />
             {restWarning}
@@ -556,7 +556,7 @@
           class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-[var(--rw-line-soft)] pt-2"
         >
           <div
-            class="flex flex-wrap gap-1 [&>span]:inline-flex [&>span]:items-baseline [&>span]:gap-1 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-[var(--rw-line-soft)] [&>span]:bg-[#101116] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.58rem] [&_em]:text-[var(--rw-dim)] [&_em]:not-italic [&_b]:text-white [&_i]:text-[var(--rw-muted)] [&_i]:not-italic"
+            class="flex flex-wrap gap-1 [&>span]:inline-flex [&>span]:items-baseline [&>span]:gap-1 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-[var(--rw-line-soft)] [&>span]:bg-[#101116] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.6875rem] [&_em]:text-[var(--rw-dim)] [&_em]:not-italic [&_b]:text-white [&_i]:text-[var(--rw-muted)] [&_i]:not-italic"
           >
             {#each uQ as pts, i (i)}
               <span>
@@ -592,7 +592,7 @@
       class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#0a0b0f] px-3 py-2"
     >
       <div
-        class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.6rem] font-bold text-[var(--rw-muted)] [&>span>b]:text-white"
+        class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)] [&>span>b]:text-white"
       >
         <span>Record: <b>{userStanding?.wins ?? 0}–{userStanding?.losses ?? 0}</b></span>
         <span>Fit: <b>{Math.round(run.identityFit)}%</b></span>
@@ -602,27 +602,27 @@
       </div>
       <div class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5">
         <span
-          class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+          class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
         >
           <i style="background:#8c1631"></i> AWAY
         </span>
         <span
-          class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+          class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
         >
           <i style="background:#0d4b8c"></i> HOME
         </span>
         <span
-          class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+          class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
         >
           <i style="background:transparent;border:2px solid #d4f536"></i> NEXT
         </span>
         <span
-          class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+          class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
         >
           <i style="background:#22c55e"></i> W
         </span>
         <span
-          class="inline-flex items-center gap-1 font-mono text-[0.56rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
+          class="inline-flex items-center gap-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-muted)] [&>i]:inline-block [&>i]:h-2.5 [&>i]:w-2.5 [&>i]:rounded-[0.08rem]"
         >
           <i style="background:#ef4444"></i> L
         </span>

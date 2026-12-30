@@ -92,7 +92,7 @@
     <span class="flex min-w-0 items-center gap-1.5">
       <span class="truncate" title={line.displayName}>{line.displayName}</span>
       {#if line.kind !== 'starter'}
-        <span class="font-mono text-[8px] text-muted-foreground uppercase">
+        <span class="font-mono text-[11px] text-muted-foreground uppercase">
           {line.kind === 'clone' ? 'C' : 'R'}
         </span>
       {/if}
@@ -101,7 +101,7 @@
   {#snippet cell(line: CapRushBoxParticipant, column: PlayerStatColumn<CapRushBoxParticipant>)}
     {#if column.key === 'fieldGoals'}
       {line.fieldGoalsMade}-{line.fieldGoalsAttempted}
-      <span class="hidden text-[8px] text-muted-foreground sm:inline">
+      <span class="hidden text-[11px] text-muted-foreground sm:inline">
         ({formatShootingPercentage(line.fieldGoalsMade, line.fieldGoalsAttempted)})
       </span>
     {:else if column.key === 'adjustments'}

@@ -57,7 +57,7 @@
         </p>
       </div>
     </div>
-    <StatGrid class="mt-3" columns={3} mobile={3}>
+    <StatGrid class="mt-3" columns={3} mobile={2}>
       <StatTile
         label="Δ points for"
         size="sm"

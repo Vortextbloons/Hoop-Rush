@@ -779,8 +779,10 @@
     if (!open) selectedTeamId = null;
   }}
   size="xl"
-  layout="center"
+  layout="sheet"
+  grabHandle
   headerClass="mb-4"
+  contentClass="overflow-y-auto"
   interactOutsideBehavior={scoutSheetOpen ? 'ignore' : 'close'}
   escapeKeydownBehavior={scoutSheetOpen ? 'ignore' : 'close'}
 >

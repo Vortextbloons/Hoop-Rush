@@ -116,7 +116,7 @@
                 </span>
                 <button
                   type="button"
-                  class="inline-flex min-h-9 items-center justify-center rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold outline-none
+                  class="inline-flex min-h-11 items-center justify-center rounded-lg border border-border bg-surface-2 px-2.5 text-xs font-semibold outline-none
                     focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
                   disabled={busy}
                   aria-label={`Review game ${cell.slot} against ${teamName(cell.opponentId)}`}

@@ -121,7 +121,7 @@
         >
           {team.displayName}
         </h2>
-        <p class="mt-1 mb-0 font-mono text-[0.58rem] font-bold text-[var(--rw-muted)]">
+        <p class="mt-1 mb-0 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]">
           {scenario.directiveTitle} ·
           <span class="text-[var(--rw-real)]">
             Benchmark: {scenario.realWins}–{scenario.realLosses} ({playoffFinishLabel(
@@ -137,7 +137,7 @@
         class="grid min-w-[4.3rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#0e0f14] px-2.5 py-1.5 leading-none"
       >
         <span
-          class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+          class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
         >
           YOU
         </span>
@@ -149,7 +149,7 @@
         class="grid min-w-[4.3rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#0e0f14] px-2.5 py-1.5 leading-none"
       >
         <span
-          class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+          class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
         >
           PACE
         </span>
@@ -163,7 +163,7 @@
         class="grid min-w-[4.3rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#0e0f14] px-2.5 py-1.5 leading-none"
       >
         <span
-          class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+          class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
         >
           VS REAL
         </span>
@@ -178,7 +178,7 @@
         class="grid min-w-[4.3rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#0e0f14] px-2.5 py-1.5 leading-none"
       >
         <span
-          class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+          class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
         >
           MOMENTS
         </span>
@@ -215,7 +215,7 @@
             {#if f.id === 'all' || count > 0}
               <button
                 type="button"
-                class="inline-flex cursor-pointer items-center gap-1 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#101116] px-2 py-1 font-mono text-[0.56rem] font-extrabold tracking-[0.05em] text-[var(--rw-muted)] uppercase transition-colors hover:border-[var(--rw-line-strong)] hover:text-[#f8f9fb] data-[active=true]:border-white data-[active=true]:bg-white data-[active=true]:text-[#0b0d10] [&>em]:opacity-70 [&>em]:not-italic"
+                class="inline-flex cursor-pointer items-center gap-1 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#101116] px-2 py-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.05em] text-[var(--rw-muted)] uppercase transition-colors hover:border-[var(--rw-line-strong)] hover:text-[#f8f9fb] data-[active=true]:border-white data-[active=true]:bg-white data-[active=true]:text-[#0b0d10] [&>em]:opacity-70 [&>em]:not-italic"
                 data-active={momentFilter === f.id ? 'true' : undefined}
                 onclick={() => (momentFilter = f.id as MomentFilter)}
               >
@@ -266,7 +266,7 @@
                   >
                     {momentLabel(moment.kind)}
                   </Badge>
-                  <span class="font-mono text-[0.56rem] font-bold text-[var(--rw-dim)]">
+                  <span class="font-mono text-[0.6875rem] font-bold text-[var(--rw-dim)]">
                     {moment.gameLabel}
                   </span>
                 </div>
@@ -299,7 +299,7 @@
           </div>
           <div class="relative z-[2] grid content-start gap-1 self-stretch">
             <span
-              class="font-mono text-[0.52rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
             >
               REAL {scenario.seasonKey} BENCHMARK
             </span>
@@ -311,7 +311,7 @@
             </h3>
             <div class="mt-1 grid">
               <span
-                class="font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+                class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
               >
                 FRANCHISE STAR
               </span>
@@ -322,7 +322,7 @@
               </strong>
             </div>
             <div
-              class="mt-0.5 flex flex-wrap gap-1 [&>span]:inline-flex [&>span]:items-baseline [&>span]:gap-0.5 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-[rgb(245_184_46/0.3)] [&>span]:bg-[rgb(9_10_14/0.72)] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:leading-none [&>span>strong]:font-display [&>span>strong]:text-[0.98rem] [&>span>strong]:font-extrabold [&>span>strong]:text-white [&>span>em]:font-mono [&>span>em]:text-[0.46rem] [&>span>em]:font-extrabold [&>span>em]:text-[var(--rw-real)] [&>span>em]:not-italic"
+              class="mt-0.5 flex flex-wrap gap-1 [&>span]:inline-flex [&>span]:items-baseline [&>span]:gap-0.5 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-[rgb(245_184_46/0.3)] [&>span]:bg-[rgb(9_10_14/0.72)] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:leading-none [&>span>strong]:font-display [&>span>strong]:text-[0.98rem] [&>span>strong]:font-extrabold [&>span>strong]:text-white [&>span>em]:font-mono [&>span>em]:text-[0.6875rem] [&>span>em]:font-extrabold [&>span>em]:text-[var(--rw-real)] [&>span>em]:not-italic"
             >
               <span><strong>{scenario.realStar.ppg.toFixed(1)}</strong> <em>PTS</em></span>
               <span><strong>{scenario.realStar.rpg.toFixed(1)}</strong> <em>REB</em></span>
@@ -348,7 +348,7 @@
 
         <div class="grid gap-3 px-3.5 py-3">
           <dl
-            class="m-0 grid grid-cols-2 gap-1.5 [&_div]:rounded-[0.18rem] [&_div]:border [&_div]:border-[var(--rw-line-soft)] [&_div]:bg-[#101116] [&_div]:px-2 [&_div]:py-1.5 [&_dt]:font-mono [&_dt]:text-[0.48rem] [&_dt]:font-extrabold [&_dt]:tracking-[0.08em] [&_dt]:text-[var(--rw-dim)] [&_dd]:mt-0.5 [&_dd]:font-display [&_dd]:text-[1.15rem] [&_dd]:leading-[1.05] [&_dd]:font-extrabold"
+            class="m-0 grid grid-cols-2 gap-1.5 [&_div]:rounded-[0.18rem] [&_div]:border [&_div]:border-[var(--rw-line-soft)] [&_div]:bg-[#101116] [&_div]:px-2 [&_div]:py-1.5 [&_dt]:font-mono [&_dt]:text-[0.6875rem] [&_dt]:font-extrabold [&_dt]:tracking-[0.08em] [&_dt]:text-[var(--rw-dim)] [&_dd]:mt-0.5 [&_dd]:font-display [&_dd]:text-[1.15rem] [&_dd]:leading-[1.05] [&_dd]:font-extrabold"
           >
             <div>
               <dt>REAL RECORD</dt>
@@ -385,7 +385,7 @@
             <RotateCcw size={15} aria-hidden="true" />
             <div>
               <span
-                class="block font-mono text-[0.48rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)]"
+                class="block font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-lime)]"
               >
                 DIRECTIVE
               </span>
@@ -459,7 +459,7 @@
                     · <Sparkles size={11} aria-hidden="true" /> Revisionist
                   {/if}
                 </p>
-                <p class="mt-0 mb-1 font-mono text-[0.56rem] text-[var(--rw-dim)]">
+                <p class="mt-0 mb-1 font-mono text-[0.6875rem] text-[var(--rw-dim)]">
                   {systemName(entry.systemId)} · {new Date(entry.updatedAtIso).toLocaleDateString()}
                 </p>
                 <Button tone="secondary" size="sm" onclick={() => onOpenReport(entry.runId)}>
@@ -594,5 +594,11 @@
     background:
       radial-gradient(85% 130% at 88% 100%, rgb(245 184 46 / 0.42) 0%, transparent 66%),
       linear-gradient(125deg, #1b1812 0%, #0f1015 100%);
+  }
+  @media (max-width: 480px) {
+    .rw-wall-stage {
+      grid-template-columns: minmax(0, 1fr) 4.75rem;
+      padding-left: 0.75rem;
+    }
   }
 </style>

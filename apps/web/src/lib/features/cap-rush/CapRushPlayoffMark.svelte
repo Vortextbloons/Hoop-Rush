@@ -71,11 +71,11 @@
     letter-spacing: 0.04em;
   }
   .playoff-mark[data-size='md'] {
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     padding: 0.05rem 0.3rem;
   }
   .playoff-mark[data-size='sm'] {
-    font-size: 0.45rem;
+    font-size: 0.6875rem;
   }
   .playoff-mark-glyph {
     font-size: 0.7em;

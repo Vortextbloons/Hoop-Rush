@@ -463,8 +463,12 @@
       {#each seasonTiles as tile (tile.label)}
         <Panel padding="none" class="border-primary/25 p-3 text-center sm:p-4">
           <p class="font-mono text-[11px] text-muted-foreground uppercase">{tile.label}</p>
-          <p class="font-display mt-1 text-2xl font-extrabold tabular-nums">{tile.value}</p>
-          <p class="mt-1 font-mono text-[10px] text-muted-foreground">{tile.note}</p>
+          <p
+            class="font-display mt-1 text-lg leading-tight font-extrabold break-words tabular-nums sm:text-2xl"
+          >
+            {tile.value}
+          </p>
+          <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground">{tile.note}</p>
         </Panel>
       {/each}
     </div>
@@ -525,7 +529,7 @@
                       />
                       <span class="min-w-0 flex-1">
                         <span class="block truncate text-sm font-bold">{r.displayName}</span>
-                        <span class="block truncate font-mono text-[10px] text-muted-foreground">
+                        <span class="block truncate font-mono text-[11px] text-muted-foreground">
                           {r.seasonKey} · {formatPositions(r.positionsPlayable)}
                         </span>
                       </span>
@@ -533,7 +537,7 @@
                         {ppgByPlayerId.has(r.playerId)
                           ? `${ppgByPlayerId.get(r.playerId)!.toFixed(1)} `
                           : '— '}
-                        <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
+                        <span class="text-[11px] font-normal text-muted-foreground">PPG</span>
                       </span>
                     {:else}
                       <span class="text-sm text-muted-foreground">Slot {i + 1} unknown</span>
@@ -585,7 +589,7 @@
                 <EmptyState class="mt-3" surface="none" title="MVP needs simulated games.">
                   {#snippet actions()}
                     {#if onRebuildStats}
-                      <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
+                      <Button onclick={onRebuildStats}>Build player stats</Button>
                     {/if}
                   {/snippet}
                 </EmptyState>
@@ -627,7 +631,7 @@
                     <row.icon class="h-4 w-4 text-muted-foreground" />
                   </span>
                   <span>
-                    <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                    <span class="block font-mono text-[11px] text-muted-foreground uppercase">
                       {row.label}
                     </span>
                     <span class="font-semibold">{row.value}</span>
@@ -787,7 +791,7 @@
                           <p class="truncate text-sm font-bold">
                             {row.entry?.displayName ?? `Slot ${row.slotIndex + 1}`}
                           </p>
-                          <p class="font-mono text-[10px] text-muted-foreground">
+                          <p class="font-mono text-[11px] text-muted-foreground">
                             {line ? `${line.games} games` : 'no games'}
                           </p>
                         </div>
@@ -832,7 +836,7 @@
                 >
                   {#snippet actions()}
                     {#if onRebuildStats}
-                      <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
+                      <Button onclick={onRebuildStats}>Build player stats</Button>
                     {/if}
                   {/snippet}
                 </EmptyState>
@@ -850,7 +854,7 @@
               <EmptyState class="mt-3" surface="none" title="Comparison needs simulated games.">
                 {#snippet actions()}
                   {#if onRebuildStats}
-                    <Button size="sm" onclick={onRebuildStats}>Build player stats</Button>
+                    <Button onclick={onRebuildStats}>Build player stats</Button>
                   {/if}
                 {/snippet}
               </EmptyState>

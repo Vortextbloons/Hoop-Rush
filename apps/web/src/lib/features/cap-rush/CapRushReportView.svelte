@@ -261,7 +261,7 @@
         {/if}
       {/snippet}
     </ResultHero>
-    <StatGrid class="mt-4" columns={3} mobile={3} gap="md">
+    <StatGrid class="mt-4" columns={3} mobile={2} gap="md">
       <StatTile
         label="Points / game"
         size="lg"
@@ -445,12 +445,14 @@
         </p>
       {/snippet}
     </SectionHeading>
-    <ul class="mt-5 grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+    <ul class="mt-5 grid grid-cols-1 gap-2.5 min-[430px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-5">
       {#each players as line (line.slot)}
         {@const face = playerIndex?.players.find((entry) => entry.playerId === line.playerId)}
-        <li class="min-w-0 overflow-hidden rounded-xl border border-line-soft bg-surface-1">
+        <li
+          class="min-w-0 overflow-hidden rounded-xl border border-line-soft bg-surface-1 max-[429px]:grid max-[429px]:grid-cols-[6rem_minmax(0,1fr)]"
+        >
           <div
-            class="flex items-center justify-between px-3 pt-2.5 font-mono text-[9px] font-bold text-muted-foreground uppercase"
+            class="flex items-center justify-between px-3 pt-2.5 font-mono text-[11px] font-bold text-muted-foreground uppercase max-[429px]:col-span-2 max-[429px]:pb-2"
           >
             <span>{line.slot}</span>
             {#if line.slot === report.targetSlot}
@@ -459,7 +461,9 @@
               </span>
             {/if}
           </div>
-          <div class="grid h-[110px] items-end justify-items-center bg-surface-2/60">
+          <div
+            class="grid h-[110px] items-end justify-items-center bg-surface-2/60 max-[429px]:h-auto max-[429px]:min-h-[7rem] max-[429px]:[grid-row:2/span_2]"
+          >
             {#if manifest && face}
               <PlayerFace
                 player={face}
@@ -471,11 +475,11 @@
               <span class="report-initials" aria-hidden="true">{initialsOf(line.displayName)}</span>
             {/if}
           </div>
-          <div class="border-t border-line-soft p-3">
+          <div class="border-t border-line-soft p-3 max-[429px]:border-t-0 max-[429px]:border-l">
             <h4 class="min-h-[2.5em] text-[0.85rem] leading-snug font-extrabold">
               {line.displayName}
             </h4>
-            <p class="mt-1 font-mono text-[9px] text-muted-foreground">
+            <p class="mt-1 font-mono text-[11px] text-muted-foreground">
               {formatMillions(line.salaryDollars)} · {line.gamesPlayed} GP
             </p>
             <dl class="mt-3 grid grid-cols-3 gap-x-2 gap-y-2 border-t border-line-soft pt-2.5">
@@ -609,7 +613,7 @@
             {@const face = playerIndex?.players.find((entry) => entry.playerId === line.playerId)}
             {#if comparing && line.phase === 'postseason'}
               <span class="sr-only">{line.displayName} {line.slot}</span>
-              <span class="pl-11 font-mono text-[9px] text-muted-foreground">Postseason</span>
+              <span class="pl-11 font-mono text-[11px] text-muted-foreground">Postseason</span>
             {:else}
               <span class="ui-stats-player">
                 {#if manifest && face}

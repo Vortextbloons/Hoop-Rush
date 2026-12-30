@@ -140,7 +140,7 @@
     max-width: 100%;
     color: #f5b82e;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     line-height: 1.25;
@@ -171,7 +171,7 @@
     margin: 0.25rem 0 0;
     color: #dcdfe6;
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
     line-height: 1.45;
   }

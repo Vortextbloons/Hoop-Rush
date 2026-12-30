@@ -43,7 +43,7 @@
 /* Page layout only (route wrapper). Dialogs that borrow .havoc-world as a
    token skin must not inherit viewport height or the radial page wash. */
 .havoc-page {
-  min-height: calc(100svh - 64px);
+  min-height: calc(100dvh - var(--ui-header-height, 3.5rem));
   background: radial-gradient(ellipse at 85% 5%, var(--h-glow) 0, transparent 48%), var(--h-ink);
 }
 .havoc-world.ui-dialog-center,
@@ -184,7 +184,7 @@
   border-radius: 8px;
 }
 .havoc-world .h-rating-grid dt {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--h-muted-soft);
 }
 .havoc-world .h-rating-grid dd {
@@ -204,7 +204,7 @@
 }
 .havoc-world .h-affected-grid dt {
   color: var(--h-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .havoc-world .h-affected-grid dd {
   display: flex;
@@ -264,6 +264,15 @@
   }
   .havoc-world .h-cards {
     grid-template-columns: 1fr;
+  }
+  .havoc-world .h-card-scroll {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+  .havoc-world .h-card-body {
+    padding: 16px;
   }
 }
 @media (max-width: 600px) {

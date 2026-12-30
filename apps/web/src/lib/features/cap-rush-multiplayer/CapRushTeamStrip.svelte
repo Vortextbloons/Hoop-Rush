@@ -36,10 +36,7 @@
   } = $props();
 </script>
 
-<section
-  aria-label="Team payroll summary"
-  class="grid min-w-0 grid-cols-1 gap-2 min-[400px]:grid-cols-2"
->
+<section aria-label="Team payroll summary" class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
   {#each seatOrder(localSeat) as seat (seat)}
     {@const summary = seatPayrollSummary(state, seat)}
     {@const franchise = state.franchises?.[seat] ?? null}
@@ -68,7 +65,7 @@
           />
         {:else}
           <span
-            class="grid h-5 w-5 shrink-0 place-items-center rounded bg-surface-3 font-display text-[9px] font-extrabold text-muted-foreground"
+            class="grid h-5 w-5 shrink-0 place-items-center rounded bg-surface-3 font-display text-[11px] font-extrabold text-muted-foreground"
             aria-hidden="true"
           >
             {initialsOf(name)}
@@ -76,7 +73,7 @@
         {/if}
         <div class="min-w-0 flex-1">
           <p
-            class="truncate font-mono text-[8px] font-bold tracking-[0.1em] text-muted-foreground uppercase"
+            class="truncate font-mono text-[11px] font-bold tracking-[0.1em] text-muted-foreground uppercase"
           >
             {seat === localSeat ? 'Your team' : 'Opponent'}
           </p>
@@ -87,7 +84,7 @@
         <CapStatusBadge
           status={summary.status}
           label={capStatusShortLabel(summary.status)}
-          class="shrink-0 px-1.5 py-0.5 text-[8px]"
+          class="shrink-0 px-1.5 py-0.5 text-[11px]"
         />
       </div>
 
@@ -101,7 +98,7 @@
           valueText={`${exactMoney(summary.payrollDollars)} committed, ${exactMoney(summary.headroomDollars)} remaining`}
           size="lg"
         />
-        <div class="mt-1 flex justify-between gap-1 font-mono text-[8px] text-muted-foreground">
+        <div class="mt-1 flex justify-between gap-1 font-mono text-[11px] text-muted-foreground">
           <span>$0</span>
           <span>Cap {formatMillions(CAP_RUSH_CAP_LINE_DOLLARS)}</span>
           <span>Limit {formatMillions(CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS)}</span>
@@ -110,33 +107,31 @@
 
       <dl class="mt-1.5 flex flex-col gap-0.5">
         <div class="flex min-w-0 items-center justify-between gap-1.5">
-          <dt class="font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase">
+          <dt class="font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
             Committed
           </dt>
-          <dd
-            class="shrink-0 font-mono text-[9px] font-bold tabular-nums"
-            title="Signed payroll plus your highest winning offer"
-          >
+          <dd class="shrink-0 font-mono text-[11px] font-bold tabular-nums">
             {exactMoney(summary.payrollDollars)}
           </dd>
         </div>
         <div class="flex min-w-0 items-center justify-between gap-1.5">
-          <dt class="font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase">
+          <dt class="font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
             Salary left
           </dt>
           <dd
-            class="shrink-0 font-mono text-[9px] font-bold tabular-nums"
+            class="shrink-0 font-mono text-[11px] font-bold tabular-nums"
             class:text-negative={summary.headroomDollars < 0}
           >
             {exactMoney(summary.headroomDollars)}
           </dd>
         </div>
       </dl>
+      <p class="ui-micro mt-1 normal-case">Committed includes your leading offers.</p>
 
       <div class="mt-1.5 flex items-center gap-0.5">
         {#each POSITIONS as position (position)}
           <span
-            class="grid h-5 w-5 place-items-center rounded border font-mono text-[8px] font-bold {summary.filledPositions.includes(
+            class="grid h-5 w-5 place-items-center rounded border font-mono text-[11px] font-bold {summary.filledPositions.includes(
               position,
             )
               ? 'border-primary/50 bg-primary/15 text-primary'
@@ -149,14 +144,14 @@
       </div>
 
       {#if signing !== null}
-        <p class="signing-note mt-1 truncate font-mono text-[9px] font-bold text-positive">
+        <p class="signing-note mt-1 truncate font-mono text-[11px] font-bold text-positive">
           {signing.source === 'auto' ? 'Auto-signed' : 'Signed'}
           {signing.displayName} · {exactMoney(signing.salaryDollars)}
         </p>
       {/if}
 
       {#if summary.bindingPlayerName !== null}
-        <p class="mt-1 truncate font-mono text-[9px] text-accent">
+        <p class="mt-1 truncate font-mono text-[11px] text-accent">
           Leading {summary.bindingPlayerName}
           {#if summary.bindingBidDollars !== null}· {exactMoney(summary.bindingBidDollars)}{/if}
         </p>

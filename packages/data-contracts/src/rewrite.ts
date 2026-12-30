@@ -14,9 +14,14 @@ const isoDateTime = z.string().min(1).max(64);
 
 export const REWRITE_SCENARIO_IDS = [
   '1985-86-celtics',
+  '1992-93-suns',
   '1995-96-bulls',
+  '2000-01-sixers',
+  '2001-02-kings',
   '2003-04-pistons',
+  '2009-10-thunder',
   '2010-11-mavericks',
+  '2010-11-bulls',
   '2015-16-warriors',
   '2017-18-cavaliers',
   '2023-24-spurs',
@@ -200,7 +205,7 @@ export const rewriteCatalogSchema = z.object({
   schemaVersion: z.literal(1),
   catalogVersion: z.string().min(1).max(64),
   dataVersion: z.string().min(1).max(64),
-  scenarios: z.array(rewriteScenarioSchema).length(7),
+  scenarios: z.array(rewriteScenarioSchema).length(12),
 });
 export type RewriteCatalog = z.infer<typeof rewriteCatalogSchema>;
 

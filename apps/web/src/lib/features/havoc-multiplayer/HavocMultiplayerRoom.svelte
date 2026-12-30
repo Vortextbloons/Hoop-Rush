@@ -214,7 +214,7 @@
 </svelte:head>
 
 {#snippet panelHead(eyebrow: string, title: string)}
-  <div>
+  <div class="min-w-0">
     <p class="ui-label">{eyebrow}</p>
     <SectionHeading {title} level={2} size="md" />
   </div>
@@ -352,7 +352,7 @@
         data-phase={phase}
       >
         <div
-          class="hm-rail-col order-2 min-w-0 min-[1200px]:order-1 min-[1200px]:sticky min-[1200px]:top-3"
+          class="hm-rail-col order-2 min-w-0 min-[1200px]:order-1 min-[1200px]:sticky min-[1200px]:top-[calc(var(--ui-header-height-desktop,4rem)+0.75rem)]"
         >
           <HavocMultiplayerLineupRail
             picks={myPicks}
@@ -368,13 +368,13 @@
         <div class="order-1 min-w-0 min-[1200px]:order-2">
           {#if phase === 'drafting'}
             <Panel as="section" padding="md" class="grid gap-3.5" aria-label="Draft stage">
-              <header class="flex items-center justify-between gap-3">
+              <header class="flex flex-wrap items-center justify-between gap-2">
                 {@render panelHead(
                   `Round ${offer?.round ?? '—'} of 5 · ${offer?.slot ?? '—'}`,
                   controller.activeTurn ? 'Your pick' : 'Opponent picking',
                 )}
                 <div
-                  class="min-w-18 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
+                  class="min-w-18 shrink-0 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
                   class:border-pink-400={urgentPick}
                   class:text-pink-400={urgentPick}
                   class:motion-safe:animate-pulse={urgentPick}
@@ -460,7 +460,7 @@
                 )}
                 {#if controller.readyCountdownMs !== null}
                   <div
-                    class="min-w-18 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
+                    class="min-w-18 shrink-0 rounded-xl border border-line-strong px-3 py-1.5 text-center font-mono text-[22px] tabular-nums"
                     aria-label="Auto-start countdown"
                   >
                     {havocMultiplayerSecondsLeft(controller.readyCountdownMs)}s
@@ -580,7 +580,9 @@
           {/if}
         </div>
 
-        <div class="hm-rail-col order-3 min-w-0 min-[1200px]:sticky min-[1200px]:top-3">
+        <div
+          class="hm-rail-col order-3 min-w-0 min-[1200px]:sticky min-[1200px]:top-[calc(var(--ui-header-height-desktop,4rem)+0.75rem)]"
+        >
           <HavocMultiplayerLineupRail
             picks={rivalPicks}
             title="Opponent five"
@@ -608,6 +610,14 @@
     width: 100%;
     max-width: none;
     min-width: 0;
+  }
+  .hm-keys {
+    display: none;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hm-keys {
+      display: block;
+    }
   }
   .hm-keys kbd {
     padding: 2px 7px;

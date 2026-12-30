@@ -118,7 +118,7 @@
   size="lg"
   grabHandle
   showClose={false}
-  contentClass="flex max-h-[85dvh] flex-col overflow-hidden p-0"
+  contentClass="flex max-h-[85dvh] flex-col overflow-hidden p-0 pb-[env(safe-area-inset-bottom)] ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)]"
   headerClass="hidden"
 >
   {#snippet header()}
@@ -133,7 +133,7 @@
 
     <div class="relative flex items-start justify-between gap-2 px-4 pt-2 sm:px-5">
       <span
-        class="pt-1 font-mono text-[8px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
+        class="pt-1 font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
       >
         Player profile
       </span>
@@ -162,7 +162,7 @@
         >
           {profile.displayName}
         </p>
-        <p class="mt-1 font-mono text-[10px] leading-snug text-muted-foreground uppercase">
+        <p class="mt-1 font-mono text-[11px] leading-snug text-muted-foreground uppercase">
           {#if profile.franchiseLabel}{profile.franchiseLabel} ·
           {/if}{profile.seasonKey ?? 'Season unknown'}{#if profile.heightLabel}
             · {profile.heightLabel}{/if}{#if profile.weightLabel}
@@ -170,13 +170,13 @@
         </p>
         <div class="mt-2 flex flex-wrap items-center gap-1.5">
           <span
-            class="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[9px] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
+            class="rounded bg-surface-3 px-1.5 py-0.5 font-mono text-[11px] font-semibold tracking-[0.06em] text-muted-foreground uppercase"
           >
             {profile.positionsLabel}
           </span>
           {#if apron !== null && apron.status.kind !== 'none'}
             <span
-              class="rounded px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] uppercase {apronApplied
+              class="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {apronApplied
                 ? 'bg-negative/15 text-negative'
                 : 'bg-accent/15 text-accent'}"
             >
@@ -193,12 +193,12 @@
           {profile.overall}
         </span>
         <span
-          class="font-mono text-[8px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
+          class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
         >
           Overall
         </span>
         {#if profile.offense !== null || profile.defense !== null}
-          <span class="mt-1 font-mono text-[9px] tabular-nums text-muted-foreground">
+          <span class="mt-1 font-mono text-[11px] tabular-nums text-muted-foreground">
             {#if profile.offense !== null}OFF {profile.offense}{/if}{#if profile.offense !== null && profile.defense !== null}
               ·
             {/if}{#if profile.defense !== null}DEF {profile.defense}{/if}
@@ -213,12 +213,12 @@
       >
         <span class="font-display text-lg font-extrabold tabular-nums">{money.salaryLabel}</span>
         <span
-          class="rounded-full border border-positive/40 bg-positive/10 px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] text-positive uppercase"
+          class="rounded-full border border-positive/40 bg-positive/10 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] text-positive uppercase"
         >
           {money.statusLabel}
         </span>
         {#if money.note !== null}
-          <span class="ml-auto font-mono text-[9px] text-muted-foreground">{money.note}</span>
+          <span class="ml-auto font-mono text-[11px] text-muted-foreground">{money.note}</span>
         {/if}
       </div>
     {/if}
@@ -245,7 +245,7 @@
         aria-labelledby="player-profile-tab-details"
       >
         <div class="flex items-center gap-2">
-          <span class="font-mono text-[9px] font-bold tracking-[0.12em] text-accent uppercase">
+          <span class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
             {profile.archetype}
           </span>
           <span
@@ -259,11 +259,11 @@
         {#if profile.strengths.length > 0}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 Strengths
               </h3>
               {#if profile.cohort}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase">
+                <span class="font-mono text-[11px] text-muted-foreground uppercase">
                   vs {profile.cohort.label}
                 </span>
               {/if}
@@ -272,7 +272,7 @@
               {#each traitRows(profile.strengths) as row (row.label)}
                 <li class="flex items-center gap-2.5 px-2.5 py-1.5">
                   <span class="min-w-0 flex-1 truncate text-[12px]">{row.label}</span>
-                  <span class="font-mono text-[9px] font-bold tabular-nums text-muted-foreground">
+                  <span class="font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
                     {row.rank}
                   </span>
                   <span class="h-1 w-11 shrink-0 overflow-hidden rounded-full bg-border/80">
@@ -290,11 +290,11 @@
         {#if profile.weaknesses.length > 0}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-negative uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-negative uppercase">
                 Weaknesses
               </h3>
               {#if profile.cohort}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase">
+                <span class="font-mono text-[11px] text-muted-foreground uppercase">
                   vs {profile.cohort.label}
                 </span>
               {/if}
@@ -303,11 +303,11 @@
               {#each traitRows(profile.weaknesses) as row (row.label)}
                 <li class="flex items-center gap-2.5 px-2.5 py-1.5">
                   <span
-                    class="min-w-0 flex-1 truncate font-mono text-[10px] font-bold uppercase tracking-[0.03em] text-negative"
+                    class="min-w-0 flex-1 truncate font-mono text-[11px] font-bold uppercase tracking-[0.03em] text-negative"
                   >
                     {row.label}
                   </span>
-                  <span class="font-mono text-[9px] font-bold tabular-nums text-negative/80">
+                  <span class="font-mono text-[11px] font-bold tabular-nums text-negative/80">
                     {row.rank}
                   </span>
                   <span class="h-1 w-11 shrink-0 overflow-hidden rounded-full bg-border/80">
@@ -325,14 +325,14 @@
         {#if profile.workload !== null}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 Workload
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">Per game</span>
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">Per game</span>
             </div>
             <dl class="grid grid-cols-3 gap-px overflow-hidden rounded-lg bg-border/50">
               <div class="bg-surface-2 px-2.5 py-2">
-                <dt class="font-mono text-[8px] uppercase tracking-[0.08em] text-muted-foreground">
+                <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                   Minutes
                 </dt>
                 <dd class="font-display mt-0.5 text-base font-extrabold leading-[1.2] tabular-nums">
@@ -340,7 +340,7 @@
                 </dd>
               </div>
               <div class="bg-surface-2 px-2.5 py-2">
-                <dt class="font-mono text-[8px] uppercase tracking-[0.08em] text-muted-foreground">
+                <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                   Shots
                 </dt>
                 <dd class="font-display mt-0.5 text-base font-extrabold leading-[1.2] tabular-nums">
@@ -350,7 +350,7 @@
                 </dd>
               </div>
               <div class="bg-surface-2 px-2.5 py-2">
-                <dt class="font-mono text-[8px] uppercase tracking-[0.08em] text-muted-foreground">
+                <dt class="font-mono text-[11px] uppercase tracking-[0.08em] text-muted-foreground">
                   Usage
                 </dt>
                 <dd class="font-display mt-0.5 text-base font-extrabold leading-[1.2] tabular-nums">
@@ -371,10 +371,10 @@
         {#each profile.production as group (group.title)}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 {group.title}
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">
                 {group.title === 'Shooting' ? 'Percentages' : 'Season totals'}
               </span>
             </div>
@@ -391,10 +391,10 @@
         {#if profile.postseason !== null && profile.postseason.length > 0}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-accent uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-accent uppercase">
                 Playoffs
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">
                 Recorded sample
               </span>
             </div>
@@ -408,7 +408,7 @@
             </dl>
           </section>
         {/if}
-        <p class="font-mono text-[8px] leading-relaxed text-muted-foreground">
+        <p class="font-mono text-[11px] leading-relaxed text-muted-foreground">
           An em dash means the stat was not recorded for this season.
         </p>
       </div>
@@ -422,17 +422,17 @@
         {#if profile.shotDiet !== null}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 Where he shoots
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">
                 Share of attempts
               </span>
             </div>
             <div class="flex h-4 gap-px overflow-hidden rounded">
               {#each profile.shotDiet as zone, index (zone.label)}
                 <div
-                  class="grid place-items-center font-mono text-[8px] font-bold"
+                  class="grid place-items-center font-mono text-[11px] font-bold"
                   style:flex={zone.share}
                   style:background={SHOT_ZONE_TONES[index] ?? SHOT_ZONE_TONES[0]}
                   style:color={index === 4
@@ -451,7 +451,7 @@
                     style:background={SHOT_ZONE_TONES[index] ?? SHOT_ZONE_TONES[0]}
                   ></span>
                   <dt class="truncate">{zone.label}</dt>
-                  <dd class="ml-auto font-mono text-[10px] font-bold text-foreground tabular-nums">
+                  <dd class="ml-auto font-mono text-[11px] font-bold text-foreground tabular-nums">
                     {sharePct(zone.share)}
                   </dd>
                 </div>
@@ -463,10 +463,10 @@
         {#if profile.actions !== null}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 What he runs
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">
                 Share of possessions
               </span>
             </div>
@@ -478,7 +478,7 @@
                     <span class="block h-full rounded-full bg-primary" style:width={`${row.width}%`}
                     ></span>
                   </span>
-                  <span class="text-right font-mono text-[10px] font-bold tabular-nums">
+                  <span class="text-right font-mono text-[11px] font-bold tabular-nums">
                     {row.value}
                   </span>
                 </li>
@@ -490,11 +490,11 @@
         {#if profile.habits.length > 0}
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
-              <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+              <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
                 Habits
               </h3>
               {#if profile.cohort}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase">
+                <span class="font-mono text-[11px] text-muted-foreground uppercase">
                   vs {profile.cohort.label}
                 </span>
               {/if}
@@ -503,7 +503,7 @@
               {#each traitRows(profile.habits) as row (row.label)}
                 <li class="flex items-center gap-2.5 px-2.5 py-1.5">
                   <span class="min-w-0 flex-1 truncate text-[12px]">{row.label}</span>
-                  <span class="font-mono text-[9px] font-bold tabular-nums text-muted-foreground">
+                  <span class="font-mono text-[11px] font-bold tabular-nums text-muted-foreground">
                     {row.rank}
                   </span>
                   <span class="h-1 w-11 shrink-0 overflow-hidden rounded-full bg-border/80">
@@ -529,11 +529,12 @@
           <section>
             <div class="mb-1.5 flex items-baseline justify-between gap-2">
               <h3
-                class="font-mono text-[9px] font-bold tracking-[0.13em] text-muted-foreground uppercase"
+                class="font-mono text-[11px] font-bold tracking-[0.13em] text-muted-foreground uppercase"
               >
                 {group.title}
               </h3>
-              <span class="font-mono text-[8px] text-muted-foreground uppercase">Value · rank</span>
+              <span class="font-mono text-[11px] text-muted-foreground uppercase">Value · rank</span
+              >
             </div>
             <ul class="divide-y divide-border/50 overflow-hidden rounded-lg bg-surface-2">
               {#each group.rows as row (row.label)}
@@ -541,7 +542,7 @@
                 <li class="grid grid-cols-[4.5rem_1.5rem_1fr] items-center gap-2 px-2.5 py-1">
                   <span
                     class="truncate {tone === 'negative'
-                      ? 'font-mono text-[9.5px] font-bold uppercase tracking-[0.03em] text-negative'
+                      ? 'font-mono text-[11px] font-bold uppercase tracking-[0.03em] text-negative'
                       : 'text-[11px] text-muted-foreground'}"
                   >
                     {row.label}
@@ -571,7 +572,7 @@
             </ul>
           </section>
         {/each}
-        <p class="font-mono text-[8px] leading-relaxed text-muted-foreground">
+        <p class="font-mono text-[11px] leading-relaxed text-muted-foreground">
           Green is the top 20% at this position, red the bottom 20%. Every raw value is unchanged
           from the underlying data.
         </p>
@@ -594,7 +595,7 @@
               aria-hidden="true"
             ></span>
             <span
-              class="font-mono text-[8px] font-bold tracking-[0.12em] uppercase {apronApplied
+              class="font-mono text-[11px] font-bold tracking-[0.12em] uppercase {apronApplied
                 ? 'text-negative'
                 : 'text-accent'}"
             >
@@ -602,7 +603,7 @@
             </span>
           </div>
           <p class="font-display mt-1 text-base font-extrabold uppercase">{apronTier}</p>
-          <p class="font-mono text-[9px] tracking-[0.08em] text-muted-foreground uppercase">
+          <p class="font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
             {sharePct(apron.progress)} apron pressure
           </p>
           <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
@@ -618,10 +619,10 @@
 
         <section>
           <div class="mb-1.5 flex items-baseline justify-between gap-2">
-            <h3 class="font-mono text-[9px] font-bold tracking-[0.13em] text-primary uppercase">
+            <h3 class="font-mono text-[11px] font-bold tracking-[0.13em] text-primary uppercase">
               Ratings lost
             </h3>
-            <span class="font-mono text-[8px] text-muted-foreground uppercase">
+            <span class="font-mono text-[11px] text-muted-foreground uppercase">
               Original → effective
             </span>
           </div>
@@ -630,7 +631,7 @@
               <li class="grid grid-cols-[1fr_auto_1.75rem] items-center gap-2 px-2.5 py-1">
                 <span class="truncate text-[11px] text-muted-foreground">{row.label}</span>
                 <span
-                  class="font-mono text-[10px] text-muted-foreground/70 line-through tabular-nums"
+                  class="font-mono text-[11px] text-muted-foreground/70 line-through tabular-nums"
                 >
                   {row.original}
                 </span>
@@ -644,9 +645,9 @@
 
         {#if apron.rules.length > 0}
           <div class="rounded-lg border border-border/80 bg-surface-2/50 px-2.5 py-2">
-            <p class="font-mono text-[10px] font-bold">{apron.rules.join(' · ')}</p>
+            <p class="font-mono text-[11px] font-bold">{apron.rules.join(' · ')}</p>
             {#if apron.ruleDetail !== null}
-              <p class="mt-1 text-[10.5px] leading-relaxed text-muted-foreground">
+              <p class="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                 {apron.ruleDetail}
               </p>
             {/if}
@@ -658,7 +659,7 @@
 
   {#if profile.cohort !== null}
     <p
-      class="shrink-0 border-t border-border bg-surface-1 px-4 py-2 font-mono text-[8px] leading-relaxed text-muted-foreground sm:px-5"
+      class="shrink-0 border-t border-border bg-surface-1 px-4 py-2 font-mono text-[11px] leading-relaxed text-muted-foreground sm:px-5"
     >
       Percentiles compare him with all {profile.cohort.size.toLocaleString()}
       {profile.cohort.label} in the pool.

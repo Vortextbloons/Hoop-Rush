@@ -67,7 +67,7 @@
   <SectionHeading class="px-3 py-2.5 sm:px-1 sm:py-3" title="Your five" size="sm" align="center">
     {#snippet actions()}
       <span
-        class="shrink-0 font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase"
+        class="shrink-0 font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase"
       >
         {filledCount}/5
       </span>
@@ -97,7 +97,7 @@
               />
             </button>
             <span
-              class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[9px] font-bold text-primary-foreground"
+              class="absolute top-[-4px] left-[-6px] rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground"
             >
               {label}
             </span>
@@ -105,7 +105,7 @@
               <IconButton
                 label={`Remove ${player.displayName}`}
                 onclick={() => onremove(index)}
-                class="absolute top-[-10px] right-[-10px] z-10 min-h-11 min-w-11 border-border bg-background text-sm font-bold"
+                class="absolute bottom-[calc(100%+4px)] left-1/2 z-10 min-h-11 min-w-11 -translate-x-1/2 border-border bg-background text-sm font-bold shadow-md"
               >
                 ×
               </IconButton>
@@ -134,7 +134,7 @@
     white-space: nowrap;
     color: #241406;
     font-family: var(--font-display);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 800;
     line-height: 1.1;
   }

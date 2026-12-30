@@ -53,7 +53,7 @@
   }
   .turn-label {
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
     color: var(--color-muted-foreground);
     text-transform: uppercase;
     letter-spacing: 0.08em;

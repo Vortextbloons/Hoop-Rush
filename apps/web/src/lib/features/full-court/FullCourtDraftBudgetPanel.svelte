@@ -173,7 +173,7 @@
           {/if}
         </div>
         <div
-          class="mt-1.5 flex font-mono text-[10px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[11px]"
+          class="mt-1.5 flex font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[11px]"
         >
           <span class="flex justify-between" style:width={`${capPct}%`}>
             <span>$0</span><span>{formatMillions(draft.money.capLineDollars)}</span>
@@ -188,7 +188,7 @@
       {/if}
     </div>
 
-    <StatGrid columns={3} mobile={3}>
+    <StatGrid columns={3} mobile={2}>
       {#each payrollTiles as tile (tile.label)}
         <StatTile
           label={tile.label}
@@ -238,7 +238,7 @@
       {/snippet}
     </SectionHeading>
 
-    <div class="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 xl:grid-cols-4">
+    <div class="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {#each perkOffers as kind (kind)}
         {@const meta = FULL_COURT_PERK_PRESENTATION[kind]}
         {@const owned = ownedKinds.has(kind)}
@@ -255,7 +255,7 @@
         >
           <div class="flex w-full items-start justify-between gap-2">
             <span class="ui-micro">{FULL_COURT_PERK_CATEGORY_LABELS[meta.category]}</span>
-            <span class="font-mono text-[10px] font-bold tabular-nums text-accent">
+            <span class="font-mono text-[11px] font-bold tabular-nums text-accent">
               {formatMillions(FULL_COURT_REPORT_PRICES_DOLLARS[kind])}
             </span>
           </div>

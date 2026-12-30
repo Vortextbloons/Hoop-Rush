@@ -143,6 +143,11 @@
     display: block;
   }
   @media (max-width: 600px) {
+    .bc-board-wrap {
+      position: sticky;
+      top: calc(var(--ui-header-height, 3.5rem) + 0.25rem);
+      z-index: 20;
+    }
     .bc-board-wrap:has(.bc-board-actions) .bc-board {
       padding-top: 14px;
     }
@@ -150,7 +155,6 @@
       position: static;
       justify-content: flex-end;
       padding: 8px 14px 0;
-      margin-bottom: -8px;
     }
   }
 </style>

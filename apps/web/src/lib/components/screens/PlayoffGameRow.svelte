@@ -24,13 +24,14 @@
     { latest },
   ]}
 >
-  <span class="font-mono text-[9px] font-bold text-muted-foreground uppercase">Game {ordinal}</span>
-  <span class="font-mono text-[10px] text-muted-foreground uppercase">
+  <span class="font-mono text-[11px] font-bold text-muted-foreground uppercase">Game {ordinal}</span
+  >
+  <span class="font-mono text-[11px] text-muted-foreground uppercase">
     {home ? 'Home' : 'Away'}
   </span>
   {@render score()}
   <span
-    class="rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold uppercase {won
+    class="rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold uppercase {won
       ? 'border-positive/40 bg-positive/10 text-positive'
       : 'border-negative/40 bg-negative/10 text-negative'}"
   >

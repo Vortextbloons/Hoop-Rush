@@ -66,9 +66,9 @@
   >
     <div class="rw-report-hero-main">
       <p class="bcast-kicker">Rewrite season report · {scenario.seasonKey}</p>
-      <div class="mt-2.5 flex items-center gap-3.5">
+      <div class="mt-2.5 flex flex-wrap items-center gap-3.5">
         <TeamLogo {team} seasonKey={scenario.seasonKey} size="hero" eager className="rw-logo" />
-        <div>
+        <div class="min-w-0">
           <h1
             class="m-0 font-display text-[clamp(2rem,4.5vw,3.3rem)] leading-[0.92] font-extrabold tracking-[0.008em] uppercase"
           >
@@ -80,7 +80,7 @@
             {scenario.coachName} · {systemName(run.coaching.systemId)}
             {#if run.coaching.systemId !== scenario.nativeSystem}
               <Badge
-                class="rounded-full border-[color-mix(in_oklab,var(--rw-accent)_60%,rgb(255_255_255/0.15))] bg-[color-mix(in_oklab,var(--rw-accent)_24%,#1d1f28)] text-[0.53rem] text-white"
+                class="rounded-full border-[color-mix(in_oklab,var(--rw-accent)_60%,rgb(255_255_255/0.15))] bg-[color-mix(in_oklab,var(--rw-accent)_24%,#1d1f28)] text-[0.6875rem] text-white"
               >
                 non-native system
               </Badge>
@@ -97,7 +97,9 @@
         class="group grid -rotate-[1.2deg] gap-0.5 rounded-[0.2rem] border-2 border-white/25 bg-[rgb(10_11_15/0.65)] px-3.5 py-3 data-[grade=fell-short]:border-[#596877] data-[grade=matched]:border-[#f5b82e] data-[grade=rewrote]:border-[#d4f536] data-[grade=rewrote]:shadow-[0_0_0_3px_#16171d,0_0_0_4px_#d4f536]"
         data-grade={fidelity.grade}
       >
-        <span class="font-mono text-[0.56rem] font-bold tracking-[0.1em] text-[#959ca9] uppercase">
+        <span
+          class="font-mono text-[0.6875rem] font-bold tracking-[0.1em] text-[#959ca9] uppercase"
+        >
           Fidelity grade
         </span>
         <strong
@@ -185,7 +187,7 @@
     </BroadcastStatTile>
     <BroadcastStatTile label="Scenario stamp">
       <span
-        class="inline-flex min-h-7.5 items-center justify-center justify-self-start -rotate-[1.5deg] rounded-[0.28rem] border-2 border-[#596877] px-2 py-1 font-mono text-[0.6rem] font-extrabold tracking-[0.08em] text-[#a9b4bf] uppercase data-[stamp=matched]:border-[#f8f9fb] data-[stamp=matched]:bg-[rgb(212_245_54/0.1)] data-[stamp=matched]:text-[#f8f9fb] data-[stamp=rewrote]:border-[#f8f9fb] data-[stamp=rewrote]:bg-[rgb(212_245_54/0.1)] data-[stamp=rewrote]:text-[#f8f9fb] data-[stamp=rewrote]:shadow-[0_0_0_2px_#16171d,0_0_0_3px_#f8f9fb]"
+        class="inline-flex min-h-7.5 items-center justify-center justify-self-start -rotate-[1.5deg] rounded-[0.28rem] border-2 border-[#596877] px-2 py-1 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[#a9b4bf] uppercase data-[stamp=matched]:border-[#f8f9fb] data-[stamp=matched]:bg-[rgb(212_245_54/0.1)] data-[stamp=matched]:text-[#f8f9fb] data-[stamp=rewrote]:border-[#f8f9fb] data-[stamp=rewrote]:bg-[rgb(212_245_54/0.1)] data-[stamp=rewrote]:text-[#f8f9fb] data-[stamp=rewrote]:shadow-[0_0_0_2px_#16171d,0_0_0_3px_#f8f9fb]"
         data-stamp={stampState}
       >
         {fidelity.stamp === 'rewrote'
@@ -215,7 +217,7 @@
         </h2>
       </div>
       <div
-        class="flex flex-wrap gap-x-3.5 gap-y-1.5 font-mono text-[0.58rem] font-bold tracking-[0.06em] uppercase [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_i]:h-[0.18rem] [&_i]:w-4 [&_i]:rounded-full [&_i]:bg-current"
+        class="flex flex-wrap gap-x-3.5 gap-y-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.06em] uppercase [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_i]:h-[0.18rem] [&_i]:w-4 [&_i]:rounded-full [&_i]:bg-current"
       >
         <span class="text-[#f5b82e]"><i></i>Real history</span>
         <span class="text-[#f8f9fb]"><i></i>Your simulation</span>

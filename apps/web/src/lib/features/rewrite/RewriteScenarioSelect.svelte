@@ -61,7 +61,7 @@
   const featuredScenario = $derived(
     (selectedId !== null ? catalog.scenarios.find((s) => s.id === selectedId) : null) ??
       activeScenario ??
-      catalog.scenarios[1] ??
+      catalog.scenarios.find((s) => s.id === '1995-96-bulls') ??
       catalog.scenarios[0]!,
   );
   const featuredTeam = $derived(teamOf(featuredScenario, featuredScenario.teamId));
@@ -141,13 +141,13 @@
     </div>
     <div class="flex flex-wrap gap-x-3.5 gap-y-2" aria-label="Color key">
       <span
-        class="inline-flex items-center gap-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-real)]"
+        class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-real)]"
         data-tone="real"
       >
         <i></i>REAL HISTORY
       </span>
       <span
-        class="inline-flex items-center gap-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-sim)]"
+        class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] [&>i]:h-[0.2rem] [&>i]:w-3 [&>i]:rounded-[1px] [&>i]:bg-current text-[var(--rw-sim)]"
         data-tone="sim"
       >
         <i></i>YOUR SIM
@@ -167,7 +167,7 @@
       <TeamLogo {team} seasonKey={activeScenario.seasonKey} size="md" eager className="rw-logo" />
       <div class="min-w-0 flex-[1_1_13rem]">
         <p
-          class="m-0 font-mono text-[0.56rem] font-extrabold tracking-[0.1em] text-[var(--rw-lime)]"
+          class="m-0 font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[var(--rw-lime)]"
         >
           {activeRun.status === 'completed' ? 'REPORT READY' : 'ACTIVE FRANCHISE'} · {activeScenario.seasonKey}
         </p>
@@ -199,7 +199,7 @@
     featuredLabel={`Featured era: ${featuredScenario.seasonKey} ${featuredTeam.displayName}`}
     featuredGhost={featuredYear.start}
     stripTitle={`Select Era · ${catalog.scenarios.length} Open`}
-    stripHint="Tap or use ← / → arrows"
+    stripHint="Tap an era or swipe the strip"
     stripLabel="Choose a Rewrite era"
     headingId="rw-strip-heading"
     itemStyle={(scenario) => themeVars(scenario)}
@@ -211,7 +211,7 @@
         <div class="grid min-w-0 content-center gap-3.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <Badge
-              class="rounded-[0.16rem] border-transparent px-2 py-0.5 text-[0.58rem] tracking-[0.1em] data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
+              class="rounded-[0.16rem] border-transparent px-2 py-0.5 text-[0.6875rem] tracking-[0.1em] data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
               data-stamp={featuredStamp.state}
             >
               {stampLabel(featuredStamp.state)}
@@ -219,12 +219,12 @@
             {#if featuredStamp.revisionist}
               <Badge
                 tone="primary"
-                class="rounded-[0.16rem] border-transparent bg-[#d4f536] px-2 py-0.5 text-[0.56rem] tracking-[0.08em] text-[#0b0d10]"
+                class="rounded-[0.16rem] border-transparent bg-[#d4f536] px-2 py-0.5 text-[0.6875rem] tracking-[0.08em] text-[#0b0d10]"
               >
                 <Sparkles size={11} aria-hidden="true" /> REVISIONIST
               </Badge>
             {/if}
-            <span class="font-mono text-[0.62rem] font-bold tracking-[0.08em] text-white/70">
+            <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-white/70">
               {featuredScenario.conference === 'east' ? 'EASTERN' : 'WESTERN'} · {featuredScenario.seasonKey}
             </span>
           </div>
@@ -245,11 +245,11 @@
             : {featuredScenario.characterNote}
           </p>
 
-          <div class="grid max-w-136 grid-cols-3 gap-2 max-[520px]:grid-cols-2">
+          <div class="grid max-w-136 grid-cols-3 gap-2 max-[520px]:grid-cols-1">
             <div
               class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
             >
-              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+              <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-white/60">
                 REAL BENCHMARK
               </span>
               <strong
@@ -257,14 +257,14 @@
               >
                 {featuredScenario.realWins}–{featuredScenario.realLosses}
               </strong>
-              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
+              <em class="font-mono text-[0.6875rem] text-white/70 not-italic">
                 {playoffFinishLabel(featuredScenario.realPlayoffFinish)}
               </em>
             </div>
             <div
               class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
             >
-              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+              <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-white/60">
                 HEAD COACH
               </span>
               <strong
@@ -272,14 +272,14 @@
               >
                 {featuredScenario.coachName}
               </strong>
-              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
+              <em class="font-mono text-[0.6875rem] text-white/70 not-italic">
                 {systemName(featuredScenario.nativeSystem)}
               </em>
             </div>
             <div
               class="grid gap-0.5 rounded-[0.22rem] border border-white/15 bg-[rgb(11_13_18/0.56)] px-2.5 py-2 backdrop-blur-md"
             >
-              <span class="font-mono text-[0.5rem] font-bold tracking-[0.08em] text-white/60">
+              <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-white/60">
                 FRANCHISE STAR
               </span>
               <strong
@@ -287,7 +287,7 @@
               >
                 {featuredScenario.realStar.displayName}
               </strong>
-              <em class="font-mono text-[0.55rem] text-white/70 not-italic">
+              <em class="font-mono text-[0.6875rem] text-white/70 not-italic">
                 {featuredScenario.realStar.ppg.toFixed(1)} / {featuredScenario.realStar.rpg.toFixed(
                   1,
                 )}
@@ -372,7 +372,7 @@
             >
               {featuredScenario.realStar.displayName}
             </strong>
-            <span class="mt-0.5 font-mono text-[0.55rem] font-bold text-[var(--rw-lime)]">
+            <span class="mt-0.5 font-mono text-[0.6875rem] font-bold text-[var(--rw-lime)]">
               {featuredScenario.realStar.ppg.toFixed(1)} PPG · {featuredScenario.seasonKey}
             </span>
           </div>
@@ -409,7 +409,7 @@
         {/if}
       </div>
       <div class="grid gap-0.5 bg-[#0d0e13] px-2 py-1.5">
-        <span class="font-mono text-[0.52rem] font-bold text-[var(--rw-muted)]">
+        <span class="font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]">
           {scenario.seasonKey}
         </span>
         <strong
@@ -420,7 +420,7 @@
       </div>
     {/snippet}
 
-    <!-- Compact Compare Matrix (All 7 Eras at a Glance) -->
+    <!-- Compact Compare Matrix (All Eras at a Glance) -->
     <section class="grid gap-2.5" aria-labelledby="rw-matrix-heading">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
         <h2
@@ -430,7 +430,7 @@
           All Scenarios at a Glance
         </h2>
         <span
-          class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
+          class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
         >
           Every era unlocked from day one
         </span>
@@ -450,7 +450,7 @@
             <div class="flex items-center gap-2.5">
               <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" className="rw-logo" />
               <div class="min-w-0 flex-1">
-                <span class="block font-mono text-[0.54rem] font-bold text-[var(--rw-muted)]">
+                <span class="block font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]">
                   {scenario.seasonKey}
                 </span>
                 <h3
@@ -460,7 +460,7 @@
                 </h3>
               </div>
               <Badge
-                class="rounded-[0.15rem] border-transparent px-1.5 py-0.5 text-[0.5rem] tracking-[0.06em] whitespace-nowrap data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
+                class="rounded-[0.15rem] border-transparent px-1.5 py-0.5 text-[0.6875rem] tracking-[0.06em] whitespace-nowrap data-[stamp=in-progress]:bg-[#1968b8] data-[stamp=in-progress]:text-white data-[stamp=matched]:bg-[var(--rw-real)] data-[stamp=matched]:text-[#0b0d10] data-[stamp=rewrote]:bg-[var(--rw-lime)] data-[stamp=rewrote]:text-[#0b0d10]"
                 data-stamp={stamp.state}
               >
                 {stampLabel(stamp.state)}
@@ -470,7 +470,7 @@
               {scenario.directiveTitle}
             </p>
             <div
-              class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[0.56rem] font-bold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1"
+              class="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1"
             >
               <span>
                 <Archive size={12} aria-hidden="true" /> Real
@@ -484,7 +484,7 @@
             <div class="mt-0.5 flex gap-1.5">
               <Button
                 size="sm"
-                class="min-h-[2.15rem] flex-1 font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase hover:border-[var(--rw-lime)] hover:bg-[var(--rw-lime)] hover:text-[#0b0d10]"
+                class="min-h-11 flex-1 font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase hover:border-[var(--rw-lime)] hover:bg-[var(--rw-lime)] hover:text-[#0b0d10]"
                 onclick={() => {
                   selectEra(scenario.id);
                   requestStart(scenario);
@@ -498,7 +498,7 @@
                 <Button
                   size="sm"
                   tone="secondary"
-                  class="min-h-[2.15rem] flex-none bg-transparent font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase"
+                  class="min-h-11 flex-none bg-transparent font-display text-[0.84rem] font-extrabold tracking-[0.05em] uppercase"
                   onclick={() => onresume(stamp.bestRunId!)}
                 >
                   <Trophy size={13} aria-hidden="true" /> Report
@@ -521,7 +521,7 @@
             Your Rewritten Record Book
           </h2>
           <span
-            class="font-mono text-[0.58rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
+            class="font-mono text-[0.6875rem] font-bold tracking-[0.06em] text-[var(--rw-dim)] uppercase"
           >
             Tap any run to open full report
           </span>
@@ -547,7 +547,7 @@
                   <strong class="font-display text-base font-extrabold uppercase">
                     {team.displayName}
                   </strong>
-                  <span class="font-mono text-[0.56rem] font-bold text-[var(--rw-muted)]">
+                  <span class="font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]">
                     {recordOf(run)} · {run.grade === 'rewrote'
                       ? 'REWROTE'
                       : run.grade === 'matched'

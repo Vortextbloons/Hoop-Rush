@@ -5,6 +5,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
+  import TextField from '#lib/components/ui/TextField.svelte';
   import { formatMillions } from '#lib/format.js';
   import { fullCourtSalaryDollarsOf, type FullCourtCatalogIndex } from '@hoop-rush/engine';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
@@ -30,6 +31,7 @@
   } = $props();
 
   let outVersionId = $state<string | null>(null);
+  let candidateSearch = $state('');
 
   const owned = $derived((draft.reports ?? []).some((report) => report.kind === 'lineup-fit'));
   const used = $derived(draft.frontOfficeSwapUsed === true);
@@ -54,6 +56,16 @@
           left.player.displayName.localeCompare(right.player.displayName),
       )
       .slice(0, 36);
+  });
+  const filteredCandidates = $derived.by(() => {
+    const query = candidateSearch.trim().toLowerCase();
+    if (query === '') return candidates;
+    return candidates.filter(
+      ({ player }) =>
+        player.displayName.toLowerCase().includes(query) ||
+        player.positions.some((position) => position.toLowerCase().includes(query)) ||
+        player.franchiseId.toLowerCase().includes(query),
+    );
   });
 </script>
 
@@ -104,7 +116,7 @@
             <FullCourtPortrait player={pick.player} {art} size="sm" />
             <span class="min-w-0">
               <span class="block truncate text-xs font-semibold">{pick.player.displayName}</span>
-              <span class="block font-mono text-[10px] text-muted-foreground">
+              <span class="block font-mono text-[11px] text-muted-foreground">
                 {formatMillions(pick.salaryDollars)}
               </span>
             </span>
@@ -121,32 +133,44 @@
             No unsigned pool player fits under {formatMillions(outgoing.salaryDollars)}.
           </p>
         {:else}
-          <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {#each candidates as { player, salaryDollars } (player.playerVersionId)}
-              <div
-                class="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-1 p-2"
-              >
-                <span class="flex min-w-0 items-center gap-2">
-                  <FullCourtPortrait {player} {art} size="sm" />
-                  <span class="min-w-0">
-                    <span class="block truncate text-xs font-semibold">{player.displayName}</span>
-                    <span class="block font-mono text-[10px] text-muted-foreground">
-                      {player.originalOverall} OVR · {formatMillions(salaryDollars)}
+          <TextField
+            class="mt-2 max-w-sm"
+            label="Search replacements"
+            hideLabel
+            type="search"
+            placeholder="Search by name or position"
+            bind:value={candidateSearch}
+          />
+          {#if filteredCandidates.length === 0}
+            <p class="mt-2 text-xs text-muted-foreground">No replacements match that search.</p>
+          {:else}
+            <div class="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {#each filteredCandidates as { player, salaryDollars } (player.playerVersionId)}
+                <div
+                  class="flex items-center justify-between gap-2 rounded-lg border border-border bg-surface-1 p-2"
+                >
+                  <span class="flex min-w-0 items-center gap-2">
+                    <FullCourtPortrait {player} {art} size="sm" />
+                    <span class="min-w-0">
+                      <span class="block truncate text-xs font-semibold">{player.displayName}</span>
+                      <span class="block font-mono text-[11px] text-muted-foreground">
+                        {player.originalOverall} OVR · {formatMillions(salaryDollars)}
+                      </span>
                     </span>
                   </span>
-                </span>
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={busy}
-                  onclick={() => onSwap(outgoing.player.playerVersionId, player.playerVersionId)}
-                >
-                  <ArrowLeftRight size={14} aria-hidden="true" />
-                  Swap
-                </Button>
-              </div>
-            {/each}
-          </div>
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    loading={busy}
+                    onclick={() => onSwap(outgoing.player.playerVersionId, player.playerVersionId)}
+                  >
+                    <ArrowLeftRight size={14} aria-hidden="true" />
+                    Swap
+                  </Button>
+                </div>
+              {/each}
+            </div>
+          {/if}
         {/if}
       </div>
     {/if}

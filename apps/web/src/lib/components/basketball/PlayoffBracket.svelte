@@ -582,7 +582,7 @@
     gap: 0.45rem;
     color: var(--br-gold-bright);
     font-family: var(--font-display);
-    font-size: 0.68rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.22em;
     line-height: 1;
@@ -1100,7 +1100,7 @@
 
   .champion-kicker {
     color: rgb(7 20 39 / 0.68);
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.18em;
   }
@@ -1117,7 +1117,7 @@
   .champion-result {
     margin-top: 0.12rem;
     color: rgb(7 20 39 / 0.76);
-    font-size: 0.66rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.1em;
   }
@@ -1566,7 +1566,7 @@
         --br-row-font: 0.72rem;
         --br-name-font: clamp(0.9rem, 1.15vw, 1.08rem);
         --br-wins-font: clamp(1.22rem, 1.38vw, 1.55rem);
-        --br-seed-font: clamp(0.52rem, 0.62vw, 0.64rem);
+        --br-seed-font: clamp(0.6875rem, 0.8vw, 0.75rem);
         --br-logo-size: var(--br-logo);
         animation-delay: var(--br-delay, 0ms);
       }

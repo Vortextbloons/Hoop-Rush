@@ -10,7 +10,7 @@
   data-rarity-tier={tier}
   class="rarity-tier-badge inline-flex shrink-0 items-center gap-1 rounded-full border font-mono font-bold tracking-[0.12em] uppercase {size ===
   'sm'
-    ? 'px-1.5 py-0.5 text-[10px]'
+    ? 'px-1.5 py-0.5 text-[11px]'
     : 'px-2 py-0.5 text-[11px]'}"
   aria-label={`Tier ${String(tier)}`}
 >

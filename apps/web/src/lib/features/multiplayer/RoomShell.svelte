@@ -195,7 +195,7 @@
       margin-block: 3px 0;
     }
     .compact-mobile :global(.ui-page-eyebrow) {
-      font-size: 8px;
+      font-size: 11px;
       letter-spacing: 0.04em;
     }
     .compact-mobile .invite {
@@ -223,14 +223,12 @@
       gap: 10px;
     }
     .compact-mobile .seat {
-      gap: 4px;
-      font-size: 10px;
-    }
-    .compact-mobile .seat small {
-      display: none;
+      flex-wrap: wrap;
+      gap: 2px 6px;
+      font-size: 11px;
     }
     .compact-mobile .connection {
-      font-size: 10px;
+      font-size: 11px;
     }
     .room-footer :global(.ui-btn[data-size='sm']) {
       min-height: 44px;

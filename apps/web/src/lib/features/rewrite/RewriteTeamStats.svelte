@@ -280,7 +280,7 @@
           {team.displayName}
         </h2>
         <p
-          class="mt-1 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[0.58rem] font-bold text-[var(--rw-muted)] [&>b]:text-[var(--rw-dim)]"
+          class="mt-1 mb-0 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)] [&>b]:text-[var(--rw-dim)]"
         >
           <span>{stats.games} GP</span>
           <b>·</b>
@@ -295,25 +295,25 @@
 
     <div class="flex flex-wrap gap-2">
       <div
-        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
       >
         <span>W–L</span>
         <strong>{stats.wins}–{stats.losses}</strong>
       </div>
       <div
-        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
       >
         <span>PCT</span>
         <strong>{winPctLabel}</strong>
       </div>
       <div
-        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
       >
         <span>LAST 10</span>
         <strong>{lastTen.wins}–{lastTen.losses}</strong>
       </div>
       <div
-        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
+        class="grid min-w-[4.2rem] justify-items-center rounded-[0.22rem] border border-[var(--rw-line)] bg-[#101116] px-2.5 py-1.5 leading-none [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:mt-0.5 [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[strk=down]:text-[#f87171] [&>strong]:data-[strk=up]:text-[#4ade80]"
       >
         <span>STREAK</span>
         <strong
@@ -334,17 +334,17 @@
     aria-label="Team per-game averages"
   >
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>PPG</span><strong>{stats.games === 0 ? '—' : ppg.toFixed(1)}</strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>OPP PPG</span><strong>{stats.games === 0 ? '—' : oppPpg.toFixed(1)}</strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>NET RTG</span>
       <strong data-sign={stats.netRtg > 0 ? 'up' : stats.netRtg < 0 ? 'down' : undefined}>
@@ -352,63 +352,63 @@
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>REB</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.reboundsPerGame.toFixed(1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>AST</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.assistsPerGame.toFixed(1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>FG%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.fieldGoalPct, 1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>3P%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.threePointPct, 1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>FT%</span><strong>
         {rosterStats.totals.games === 0 ? '—' : formatPct(rosterStats.totals.freeThrowPct, 1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>STL</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.stealsPerGame.toFixed(1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>BLK</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.blocksPerGame.toFixed(1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>TOV</span><strong>
         {rosterStats.totals.games === 0 ? '—' : rosterStats.totals.turnoversPerGame.toFixed(1)}
       </strong>
     </div>
     <div
-      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.48rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
+      class="grid gap-0.5 rounded-[0.22rem] border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-2 py-2 text-center [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[var(--rw-dim)] [&>strong]:font-display [&>strong]:text-[1.25rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:tabular-nums [&>strong]:data-[sign=down]:text-[#f87171] [&>strong]:data-[sign=up]:text-[#4ade80]"
     >
       <span>PACE</span><strong>{stats.games === 0 ? '—' : stats.pace.toFixed(1)}</strong>
     </div>
@@ -423,7 +423,7 @@
         </h3>
       </div>
       <div
-        class="flex gap-3.5 font-mono text-[0.54rem] font-extrabold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_i]:inline-block [&_i]:h-1.5 [&_i]:w-2.5 [&_i]:rounded-full"
+        class="flex gap-3.5 font-mono text-[0.6875rem] font-extrabold text-[var(--rw-muted)] [&>span]:inline-flex [&>span]:items-center [&>span]:gap-1.5 [&_i]:inline-block [&_i]:h-1.5 [&_i]:w-2.5 [&_i]:rounded-full"
       >
         <span><i class="bg-[#d4f536]" data-k="sim"></i>YOUR SIM</span>
         <span><i class="bg-[#f5b82e]" data-k="real"></i>REAL</span>
@@ -437,12 +437,12 @@
         >
           <div class="flex items-baseline justify-between gap-2">
             <span
-              class="font-mono text-[0.54rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
             >
               {r.label}
             </span>
             <div
-              class="flex items-baseline gap-1.5 font-mono text-[0.56rem] [&>strong]:font-display [&>strong]:text-[1.15rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:text-white [&>strong]:data-[better=false]:text-[#f87171] [&>strong]:data-[better=true]:text-[#4ade80]"
+              class="flex items-baseline gap-1.5 font-mono text-[0.6875rem] [&>strong]:font-display [&>strong]:text-[1.15rem] [&>strong]:leading-none [&>strong]:font-extrabold [&>strong]:text-white [&>strong]:data-[better=false]:text-[#f87171] [&>strong]:data-[better=true]:text-[#4ade80]"
             >
               <strong
                 data-better={r.better === true ? 'true' : r.better === false ? 'false' : undefined}
@@ -544,6 +544,61 @@
             </span>
           </span>
         </span>
+      {/snippet}
+      {#snippet cards()}
+        {#each sortedRows as row (row.playerId)}
+          {@const selected = row.playerId === selectedPlayerId}
+          <article
+            class="rounded-[0.3rem] border p-3 transition-colors {selected
+              ? 'border-[var(--rw-lime)] bg-[var(--rw-lime)] text-[#0b0d10]'
+              : 'border-[var(--rw-line)] bg-[#12141b]'}"
+          >
+            <button
+              type="button"
+              class="flex min-h-11 w-full items-center gap-2.5 border-0 bg-transparent p-0 text-left text-inherit outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-pressed={selected}
+              onclick={() => (selectedPlayerId = selected ? null : row.playerId)}
+            >
+              <PlayerFace
+                player={{
+                  playerId: row.playerId,
+                  playerExternalId: row.playerExternalId,
+                  displayName: row.displayName,
+                }}
+                size="sm"
+                ring={selected ? 'none' : 'soft'}
+                legacyMask
+                class="rw-face"
+              />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate font-display text-sm font-extrabold">
+                  {row.displayName}
+                </span>
+                <span class="block font-mono text-[0.6875rem] opacity-80">
+                  {row.pos} · {tierLabel(run.coaching.tiers[row.playerId] ?? 'bench')}
+                </span>
+              </span>
+              <span class="shrink-0 text-right">
+                <span class="block font-display text-xl font-extrabold tabular-nums">
+                  {columns.find((column) => column.key === 'pts')?.value(row) ?? '—'}
+                </span>
+                <span class="font-mono text-[0.6875rem] uppercase opacity-70">PTS</span>
+              </span>
+            </button>
+            <dl class="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-current/15 pt-2.5">
+              {#each columns.filter( (column) => ['gp', 'min', 'reb', 'ast', 'stl', 'blk', 'tov', 'fgPct', 'tpPct', 'ftPct', 'tsPct'].includes(column.key) ) as column (column.key)}
+                <div class="min-w-0">
+                  <dt class="font-mono text-[0.6875rem] tracking-[0.06em] uppercase opacity-70">
+                    {column.label}
+                  </dt>
+                  <dd class="truncate font-mono text-xs font-bold tabular-nums">
+                    {column.value(row)}
+                  </dd>
+                </div>
+              {/each}
+            </dl>
+          </article>
+        {/each}
       {/snippet}
     </PlayerStatsSection>
   </Panel>

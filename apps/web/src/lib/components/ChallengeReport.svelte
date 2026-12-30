@@ -408,8 +408,8 @@
             {game.home.box.points} <span class="text-muted-foreground">-</span>
             {game.away.box.points}
           </p>
-          <p class="mt-1 font-mono text-[10px] text-muted-foreground uppercase">You · Opp</p>
-          <p class="font-mono text-[10px] text-muted-foreground">Final</p>
+          <p class="mt-1 font-mono text-[11px] text-muted-foreground uppercase">You · Opp</p>
+          <p class="font-mono text-[11px] text-muted-foreground">Final</p>
         </Panel>
       {/each}
     </div>
@@ -451,13 +451,13 @@
                     {/if}
                     <span class="min-w-0 flex-1">
                       <span class="block truncate text-sm font-bold">{row.player.displayName}</span>
-                      <span class="block truncate font-mono text-[10px] text-muted-foreground">
+                      <span class="block truncate font-mono text-[11px] text-muted-foreground">
                         {SLOT_LABELS[index] ?? `Slot ${index + 1}`} · {row.aggregate.gamesPlayed} games
                       </span>
                     </span>
                     <span class="shrink-0 font-mono text-sm font-bold tabular-nums">
                       {perGameValue(row.aggregate.points, row.aggregate.gamesPlayed)}
-                      <span class="text-[10px] font-normal text-muted-foreground">PPG</span>
+                      <span class="text-[11px] font-normal text-muted-foreground">PPG</span>
                     </span>
                   </li>
                 {/each}
@@ -560,7 +560,7 @@
                   <Gamepad2 class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
                     Mode
                   </span><span class="font-semibold">{modeLabel}</span>
                 </span>
@@ -570,7 +570,7 @@
                   <Calendar class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
                     Season
                   </span><span class="font-semibold">
                     {franchiseLabel(run.franchiseId)} · {era?.label ?? run.eraId}
@@ -582,7 +582,7 @@
                   <ShieldCheck class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
                     Games
                   </span><span class="font-semibold">{gamesPlayed} played</span>
                 </span>
@@ -592,7 +592,7 @@
                   <Trophy class="h-4 w-4 text-muted-foreground" />
                 </span>
                 <span>
-                  <span class="block font-mono text-[10px] text-muted-foreground uppercase">
+                  <span class="block font-mono text-[11px] text-muted-foreground uppercase">
                     Record
                   </span><span class="font-semibold">
                     {#if record}{record.wins}–{record.losses}{run.outcome === 'perfect'
@@ -635,7 +635,7 @@
                   size="md"
                 >
                   {#snippet actions()}
-                    <span class="font-mono text-[10px] text-muted-foreground">
+                    <span class="font-mono text-[11px] text-muted-foreground">
                       Game {firstLoss.game.gameNumber}
                     </span>
                   {/snippet}
@@ -716,7 +716,7 @@
                           <p class="truncate text-sm font-bold">
                             {row.player?.displayName ?? aggregate.playerId}
                           </p>
-                          <p class="font-mono text-[10px] text-muted-foreground">
+                          <p class="font-mono text-[11px] text-muted-foreground">
                             {SLOT_LABELS[index]} · {aggregate.gamesPlayed} games
                           </p>
                         </div>
@@ -835,7 +835,7 @@
             <Panel as="section" aria-label="Season snapshot" padding="md">
               <SectionHeading title="Season snapshot" level={2} size="md">
                 {#snippet actions()}
-                  <span class="font-mono text-[10px] text-muted-foreground">
+                  <span class="font-mono text-[11px] text-muted-foreground">
                     {gamesPlayed} games
                   </span>
                 {/snippet}

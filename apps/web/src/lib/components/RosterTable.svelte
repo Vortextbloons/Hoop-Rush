@@ -124,7 +124,6 @@
   }
   function openPlayerRow(player: RosterRow) {
     onOpen(player);
-    if (!isCompared(player) && !compareFull) onToggleCompare(player);
   }
   function playerMetaLine(player: RosterRow): string {
     const parts: string[] = [];
@@ -143,7 +142,7 @@
   const showTeamInPlayerCell = $derived(!filterFranchiseId);
   // Render one layout only: the hidden breakpoint variant still costs DOM,
   // images and row diffing for every row.
-  let desktop = $state(true);
+  let desktop = $state(false);
   onMount(() => {
     const media = window.matchMedia('(min-width: 640px)');
     desktop = media.matches;
@@ -275,7 +274,7 @@
                         </span>
                       {/if}
                       <span
-                        class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 font-mono text-[10px] tabular-nums"
+                        class="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0 font-mono text-[11px] tabular-nums"
                         aria-label="Ratings"
                       >
                         <span class="font-bold text-primary" title="Overall">
@@ -338,7 +337,7 @@
           >
             <div class="flex items-center gap-2.5">
               <label
-                class="-ml-1.5 flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center"
+                class="-ml-1.5 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center"
               >
                 <input
                   type="checkbox"

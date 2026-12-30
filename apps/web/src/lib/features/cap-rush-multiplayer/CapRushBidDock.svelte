@@ -7,6 +7,7 @@
   import type { CapRushBidDraft } from './cap-rush-bid-draft.svelte.js';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
   import {
     auctionClock,
@@ -71,6 +72,7 @@
 </script>
 
 <div
+  use:trackBottomChrome
   class="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-card/95 backdrop-blur supports-[backdrop-filter]:bg-card/90 md:hidden"
   data-player-id={player.playerId}
   data-lot-state={auction === null ? 'upcoming' : lotState(auction, localSeat)}
@@ -105,12 +107,12 @@
         <span class="block truncate font-display text-sm leading-tight font-extrabold">
           {player.displayName}
         </span>
-        <span class="block truncate font-mono text-[10px] text-muted-foreground">
+        <span class="block truncate font-mono text-[11px] text-muted-foreground">
           {leaderText} · {money(offerDollars)}
         </span>
       </span>
       <span class="shrink-0 text-right">
-        <span class="block font-mono text-[8px] tracking-[0.08em] text-muted-foreground uppercase">
+        <span class="block font-mono text-[11px] tracking-[0.08em] text-muted-foreground uppercase">
           {clockLabelText}
         </span>
         <span
@@ -145,7 +147,9 @@
         class="min-h-12 min-w-0 flex-1 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onclick={onopensheet}
       >
-        <p class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+        <p
+          class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
+        >
           Your total · tap amount to edit
         </p>
         {#if pending}
@@ -191,9 +195,9 @@
     {/if}
 
     {#if pendingNote !== null && !pending}
-      <p class="truncate text-[10px] font-semibold text-accent" aria-live="polite">{pendingNote}</p>
+      <p class="truncate text-[11px] font-semibold text-accent" aria-live="polite">{pendingNote}</p>
     {:else if rejectedMessage !== null && !pending}
-      <p class="truncate text-[10px] font-semibold text-negative" aria-live="polite">
+      <p class="truncate text-[11px] font-semibold text-negative" aria-live="polite">
         {rejectedMessage}
       </p>
     {/if}

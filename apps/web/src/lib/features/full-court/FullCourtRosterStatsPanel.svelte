@@ -123,7 +123,7 @@
       {#if canOpenProfile}
         <button
           type="button"
-          class="ui-stats-player min-h-10 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
+          class="ui-stats-player min-h-11 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
           aria-haspopup="dialog"
           aria-label={`View ${row.displayName} player profile`}
           onclick={(event) => {
@@ -268,7 +268,7 @@
     margin: 0.15rem 0 0;
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -287,7 +287,7 @@
     margin-left: 0.2rem;
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
   }
@@ -304,7 +304,7 @@
   .stat-card-grid dt {
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;

@@ -244,7 +244,7 @@
   {/snippet}
   {#snippet footer()}
     <div
-      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 overflow-x-auto rounded-[0.2rem] border border-[var(--rw-line)] bg-[#090a0e] px-3 py-2 font-mono text-[0.58rem] font-bold tracking-[0.05em]"
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#090a0e] px-3 py-2 font-mono text-[0.6875rem] font-bold tracking-[0.05em]"
       aria-label="Franchise status ticker"
     >
       <div
@@ -260,7 +260,7 @@
       <div class="flex items-center gap-x-3.5 gap-y-1 whitespace-nowrap">
         {#if scoringLeaders.length > 0}
           <span
-            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.5rem] font-extrabold text-[#0b0d10]"
+            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.6875rem] font-extrabold text-[#0b0d10]"
           >
             LEADERS
           </span>
@@ -274,7 +274,7 @@
           {/each}
         {:else if fixture !== null}
           <span
-            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.5rem] font-extrabold text-[#0b0d10]"
+            class="rounded-[0.12rem] bg-[var(--rw-lime)] px-1 py-0.5 text-[0.6875rem] font-extrabold text-[#0b0d10]"
           >
             NEXT
           </span>
@@ -297,7 +297,7 @@
 
   <!-- Compact History Pace Bar -->
   <div
-    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[0.2rem] border border-[var(--rw-line-soft)] bg-[#121319] px-3 py-1.5 font-mono text-[0.58rem] font-bold tracking-[0.05em]"
+    class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[0.2rem] border border-[var(--rw-line-soft)] bg-[#121319] px-3 py-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.05em]"
     aria-label="History tracker"
   >
     <span class="text-[var(--rw-dim)]">VS HISTORY</span>
@@ -473,24 +473,5 @@
     max-height: calc(100dvh - 2rem);
     overflow: hidden;
   }
-  /* Narrow hub tabs scroll horizontally: fade the clipped edges so the
-     scrollable row reads as scrollable instead of ending abruptly. */
-  @media (max-width: 760px) {
-    :global(.rw-hub .ui-tabs) {
-      -webkit-mask-image: linear-gradient(
-        to right,
-        transparent,
-        black 0.75rem,
-        black calc(100% - 0.75rem),
-        transparent
-      );
-      mask-image: linear-gradient(
-        to right,
-        transparent,
-        black 0.75rem,
-        black calc(100% - 0.75rem),
-        transparent
-      );
-    }
-  }
+  /* Tabs own directional scroll fades through the shared scroll-edge action. */
 </style>

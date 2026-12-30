@@ -72,6 +72,7 @@
 >
   <div
     class="mx-auto flex w-full max-w-4xl flex-col px-3 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-10"
+    style="padding-top: max(1.5rem, env(safe-area-inset-top)); padding-left: max(0.75rem, env(safe-area-inset-left)); padding-right: max(0.75rem, env(safe-area-inset-right));"
   >
     <p class="ui-label">
       {modeLabel} · {franchiseLabel(run.franchiseId)}

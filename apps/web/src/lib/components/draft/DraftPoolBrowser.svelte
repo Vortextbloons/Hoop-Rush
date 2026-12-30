@@ -165,7 +165,7 @@
       {heading}
     </h2>
     <span
-      class="max-w-[46%] shrink-0 truncate text-right text-[10px] text-muted-foreground sm:text-label"
+      class="max-w-[46%] shrink-0 truncate text-right text-[11px] text-muted-foreground sm:text-label"
     >
       {countLabel}
     </span>
@@ -223,12 +223,12 @@
                 {player.displayName}
               </span>
               <span
-                class="block truncate font-mono text-[10px] leading-tight text-muted-foreground"
+                class="block truncate font-mono text-[11px] leading-tight text-muted-foreground"
               >
                 {player.seasonKey} · {teamLabelFor(manifest, player.franchiseId, player.eraId)}
               </span>
               <span
-                class="block truncate font-mono text-[10px] leading-tight text-muted-foreground"
+                class="block truncate font-mono text-[11px] leading-tight text-muted-foreground"
               >
                 {eraLabel.get(player.eraId) ?? player.eraId} · {formatPositions(
                   player.positionsPlayable,
@@ -236,7 +236,7 @@
               </span>
               {#if cardState === 'displace' && card.displace}
                 {@const movedCount = Math.max(1, card.displace.plan.moves.length - 1)}
-                <span class="block truncate font-mono text-[10px] leading-tight text-accent">
+                <span class="block truncate font-mono text-[11px] leading-tight text-accent">
                   Rearranges {movedCount} player{movedCount === 1 ? '' : 's'}
                 </span>
               {/if}
@@ -246,22 +246,30 @@
                   {@const tier = FIT_TIER_META[fit.tier]}
                   {@const need = FIT_NEED_META[fit.need]}
                   <span
-                    class="flex items-center gap-1 truncate font-mono text-[10px] leading-tight"
-                    title={`${tier.label} · fills ${need.label}${fit.recommendedSlot ? ` · best in ${fit.recommendedSlot}` : ''}${fit.netDelta === null ? '' : ` · ${formatNetDelta(fit.netDelta)} across references`}${fit.worstNetDelta === null || fit.worstNetDelta === undefined ? '' : ` · worst ${formatNetDelta(fit.worstNetDelta)}`}${fit.warningLabel ? ` · watch: ${fit.warningLabel}` : ''}`}
+                    class="flex flex-wrap items-center gap-x-1 gap-y-0.5 font-mono text-[11px] leading-tight"
                     data-fit-row={fit.tier}
                   >
                     <span class="h-2 w-2 shrink-0 rounded-full {tier.dot}" aria-hidden="true"
                     ></span>
-                    <span class="truncate text-muted-foreground">{tier.label} · {need.label}</span>
+                    <span class="text-muted-foreground">{tier.label} · {need.label}</span>
+                    {#if fit.recommendedSlot}
+                      <span class="text-muted-foreground">· best {fit.recommendedSlot}</span>
+                    {/if}
+                    {#if fit.netDelta !== null}
+                      <span class="text-muted-foreground">· {formatNetDelta(fit.netDelta)}</span>
+                    {/if}
+                    {#if fit.warningLabel}
+                      <span class="text-accent">· watch: {fit.warningLabel}</span>
+                    {/if}
                   </span>
                 {/if}
               {/if}
             </span>
-            <span class="ml-1 flex shrink-0 gap-1 font-mono text-[10px]">
+            <span class="ml-1 flex shrink-0 gap-1 font-mono text-[11px]">
               {#each ratingBadges(player, presentation) as badge (badge.label)}
                 <span
                   class="rounded-full bg-surface-3 px-1.5 py-0.5 sm:px-2"
-                  title={BADGE_TITLES[badge.label]}
+                  aria-label={BADGE_TITLES[badge.label]}
                 >
                   {`${badge.label} ${badge.value}`}
                 </span>

@@ -128,7 +128,37 @@
           {/if}
           <strong class="hm-box-score" data-negative={box.score < 0}>{statOf(box.score)}</strong>
         </header>
-        <div class="ui-stats-scroll">
+        <ul class="hm-box-cards" aria-label={`${labelOf(box.side)} player card stats`}>
+          {#each box.lines as line (line.instanceId)}
+            <li
+              data-kind={line.kind}
+              data-top-scorer={topPoints > 0 && line.points === topPoints}
+              data-negative={line.points < 0}
+            >
+              <div class="hm-box-card-head">
+                <PlayerArt playerId={line.sourcePlayerId} displayName={line.displayName} compact />
+                <span class="min-w-0 flex-1">
+                  <span class="hm-box-card-name">{line.displayName}</span>
+                  <span class="ui-micro block">
+                    {line.slot} · {gamecastBattleParticipantKindLabel(line.kind)}
+                  </span>
+                </span>
+                <strong class="hm-box-card-pts">{statOf(line.points)} PTS</strong>
+              </div>
+              <dl class="hm-box-card-grid">
+                {#each columns as column (column.key)}
+                  {#if column.key !== 'role' && column.key !== 'points'}
+                    <div>
+                      <dt>{column.label}</dt>
+                      <dd>{column.value(line)}</dd>
+                    </div>
+                  {/if}
+                {/each}
+              </dl>
+            </li>
+          {/each}
+        </ul>
+        <div class="hm-box-scroll ui-stats-scroll">
           <PlayerStatsTable
             {columns}
             rows={box.lines}
@@ -237,7 +267,7 @@
     border: 1px solid var(--box-border);
     border-radius: 999px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -256,6 +286,82 @@
   .hm-box-score[data-negative='true'] {
     color: var(--box-opponent);
   }
+  .hm-box-cards {
+    display: none;
+    margin: 0;
+    padding: 0.6rem;
+    list-style: none;
+  }
+  .hm-box-cards li {
+    display: grid;
+    gap: 0.5rem;
+    padding: 0.65rem;
+    border: 1px solid var(--box-line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--box-card) 82%, var(--box-line));
+  }
+  .hm-box-cards li + li {
+    margin-top: 0.5rem;
+  }
+  .hm-box-cards li[data-top-scorer='true'] {
+    border-color: var(--box-highlight);
+  }
+  .hm-box-card-head {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  .hm-box-card-name {
+    display: block;
+    overflow: hidden;
+    font-family: var(--font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hm-box-card-pts {
+    flex: none;
+    font-family: var(--font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .hm-box-cards li[data-negative='true'] .hm-box-card-pts {
+    color: var(--box-opponent);
+  }
+  .hm-box-card-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem 0.5rem;
+    margin: 0;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--box-line);
+  }
+  .hm-box-card-grid dt {
+    color: var(--box-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .hm-box-card-grid dd {
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  @container havoc-boxes (max-width: 760px) {
+    .hm-box-scroll {
+      display: none;
+    }
+    .hm-box-cards {
+      display: grid;
+    }
+  }
   .hm-box :global(tbody tr[data-kind='replacement']) {
     background: color-mix(in srgb, var(--box-accent) 7%, transparent);
   }
@@ -267,7 +373,7 @@
   }
   .hm-top-scorer {
     color: var(--box-highlight);
-    font-size: 9px;
+    font-size: 11px;
   }
   .hm-box :global(.hm-pts) {
     font-family: var(--font-display);

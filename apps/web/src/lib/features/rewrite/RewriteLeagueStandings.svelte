@@ -131,7 +131,9 @@
       class="flex items-center justify-between border-b border-[var(--rw-line)] bg-[#101116] px-3.5 py-2.5"
     >
       <h3 class="m-0 font-display text-[1.05rem] font-extrabold tracking-wide">{title}</h3>
-      <span class="font-mono text-[0.52rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]">
+      <span
+        class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[var(--rw-dim)]"
+      >
         TOP 8 QUALIFY
       </span>
     </div>
@@ -160,7 +162,7 @@
 <!-- Standings View with East / West / Both switcher -->
 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
   <span
-    class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[0.58rem] font-bold tracking-[0.05em] text-[var(--rw-muted)] uppercase"
+    class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.05em] text-[var(--rw-muted)] uppercase"
   >
     <i class="inline-block h-2 w-2 rounded-[0.12rem] bg-[#f8f9fb]"></i><span>
       White is your sim

@@ -137,7 +137,7 @@
           <span class="min-w-0 flex-1">
             <span class="flex min-w-0 items-center gap-1.5">
               {#if target.slotLabel !== null}
-                <span class="shrink-0 font-mono text-[10px] font-bold text-primary">
+                <span class="shrink-0 font-mono text-[11px] font-bold text-primary">
                   {target.slotLabel}
                 </span>
               {/if}

@@ -20,9 +20,11 @@
     <ul class="h-ability-list mt-4">
       {#each comparison.mutations as power (power.mutationId)}
         <Panel as="li" padding="md" data-havoc-ability={power.mutationId}>
-          <div class="flex items-center gap-3">
-            <Zap size={18} class="text-primary" />
-            <h3 class="h-subtitle">{mutationNameOf(power.mutationId)}</h3>
+          <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            <Zap size={18} class="shrink-0 text-primary" />
+            <h3 class="h-subtitle min-w-0 [overflow-wrap:anywhere]">
+              {mutationNameOf(power.mutationId)}
+            </h3>
             <span class="h-copy text-xs ml-auto">
               {power.ownerCount}
               {power.ownerCount === 1 ? 'player' : 'players'}

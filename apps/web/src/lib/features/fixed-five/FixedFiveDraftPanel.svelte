@@ -42,6 +42,7 @@
     type FixedFiveAssets,
   } from '#lib/features/fixed-five/fixed-five-room-state.js';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   let {
     mode,
     selfId,
@@ -675,7 +676,7 @@
                 (pick.playerVersionId ? indexByVersionId.get(pick.playerVersionId) : null) ??
                 indexById.get(pick.playerId) ??
                 null}
-              <li class="flex min-w-0 items-center gap-3 px-3 py-3 sm:px-4">
+              <li class="flex min-w-0 items-start gap-3 px-3 py-3 sm:px-4">
                 {#if row}
                   <PlayerFace
                     player={row}
@@ -683,22 +684,21 @@
                     size="sm"
                     fallbackInitials={row.firstName[0]! + row.lastName[0]!}
                   />
-                  <span class="min-w-0 flex-1 truncate text-sm font-bold">
-                    {row.displayName}
-                  </span>
-                  <span
-                    class="shrink-0 truncate font-mono text-[10px] text-muted-foreground"
-                    title={`Slot ${pick.slotIndex + 1}`}
-                  >
-                    {row.seasonKey} · {formatPositions(row.positionsPlayable)} ·
-                    {resolveEraTeamIdentity(rollManifest, row.franchiseId, row.eraId)
-                      .abbreviationLabel ?? franchiseAbbreviation(row.franchiseId)}
+                  <span class="min-w-0 flex-1">
+                    <span class="block truncate text-sm font-bold">
+                      {row.displayName}
+                    </span>
+                    <span class="mt-0.5 block truncate font-mono text-[11px] text-muted-foreground">
+                      {row.seasonKey} · {formatPositions(row.positionsPlayable)} ·
+                      {resolveEraTeamIdentity(rollManifest, row.franchiseId, row.eraId)
+                        .abbreviationLabel ?? franchiseAbbreviation(row.franchiseId)}
+                    </span>
                   </span>
                 {:else}
                   <span class="min-w-0 flex-1 truncate text-sm font-bold">
                     {displayNameOf(pick.playerId)}
                   </span>
-                  <span class="shrink-0 font-mono text-[10px] text-muted-foreground">
+                  <span class="shrink-0 font-mono text-[11px] text-muted-foreground">
                     Slot {pick.slotIndex + 1}
                   </span>
                 {/if}
@@ -718,7 +718,7 @@
             {mode === 'duel' ? 'Duel' : 'Season'} · Snake Draft
           </h3>
           <span
-            class="shrink-0 rounded-full px-2.5 py-1 font-mono text-[10px] font-extrabold tracking-[0.14em] uppercase {sandboxDuelView.turn
+            class="shrink-0 rounded-full px-2.5 py-1 font-mono text-[11px] font-extrabold tracking-[0.14em] uppercase {sandboxDuelView.turn
               ? 'bg-primary text-primary-foreground'
               : 'bg-destructive/15 text-destructive'}"
           >
@@ -770,7 +770,7 @@
     </aside>
   {/if}
 
-  <nav class="draft-jump" aria-label="Draft shortcuts">
+  <nav class="draft-jump" aria-label="Draft shortcuts" use:trackBottomChrome>
     <a href="#your-five">View your lineup</a><span>{pickedCount}/5 picked</span>
   </nav>
 </div>
@@ -790,7 +790,7 @@
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
     gap: 22px;
-    padding-bottom: 80px;
+    padding-bottom: calc(var(--bottom-chrome-height, 0px) + 1rem);
     min-width: 0;
   }
   .draft-jump {
@@ -885,7 +885,7 @@
   .autopick-details {
     margin-top: 7px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--color-muted-foreground);
     overflow-wrap: anywhere;
   }
@@ -914,6 +914,9 @@
       font-size: 12px;
     }
     .draft-jump a {
+      display: inline-flex;
+      min-height: 2.75rem;
+      align-items: center;
       color: var(--color-primary);
       font-weight: 600;
     }

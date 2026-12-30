@@ -86,13 +86,13 @@
 >
   <header class="flex items-center justify-between gap-2 px-1">
     <p
-      class="font-mono text-[9px] font-bold tracking-[0.14em] uppercase {isLocal
+      class="font-mono text-[11px] font-bold tracking-[0.14em] uppercase {isLocal
         ? 'text-primary'
         : 'text-muted-foreground'}"
     >
       {seatLabelFor(seat, localSeat)}
     </p>
-    <p class="font-mono text-[9px] text-muted-foreground tabular-nums">{filled}/5</p>
+    <p class="font-mono text-[11px] text-muted-foreground tabular-nums">{filled}/5</p>
   </header>
 
   <ul class="flex flex-col gap-0.5">
@@ -142,7 +142,7 @@
             {entry.playerId === null ? `Open ${entry.slot}` : name}
           </p>
           <p
-            class="flex min-w-0 items-center gap-1 font-mono text-[9px] tracking-[0.04em] text-muted-foreground uppercase"
+            class="flex min-w-0 items-center gap-1 font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase"
           >
             {#if team !== null && art !== null}
               <TeamLogo
@@ -161,7 +161,7 @@
             </span>
             {#if entry.source === 'auto'}
               <span
-                class="shrink-0 rounded border border-accent/40 px-1 font-mono text-[8px] font-bold text-accent uppercase"
+                class="shrink-0 rounded border border-accent/40 px-1 font-mono text-[11px] font-bold text-accent uppercase"
               >
                 Auto
               </span>
@@ -181,7 +181,7 @@
             {entry.salaryDollars === null ? '—' : money(entry.salaryDollars)}
           </p>
           {#if player !== null}
-            <p class="font-mono text-[9px] tracking-[0.04em] text-muted-foreground uppercase">
+            <p class="font-mono text-[11px] tracking-[0.04em] text-muted-foreground uppercase">
               {player.originalOverall} OVR
             </p>
           {/if}

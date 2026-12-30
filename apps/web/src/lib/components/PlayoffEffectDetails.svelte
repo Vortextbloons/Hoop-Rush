@@ -119,7 +119,7 @@
     playoffs. Shooting types are evaluated separately; counting stats use estimated possessions.
     Each skill receives its own sample adjustment and capped gameplay effect.
   </p>
-  <p class="mt-2 font-mono text-[10px] text-muted-foreground">
+  <p class="mt-2 font-mono text-[11px] text-muted-foreground">
     {adjustment.opponents} opponents / {Math.round(adjustment.possessions)} estimated possessions
   </p>
   <div class="mt-3 overflow-x-auto">
@@ -128,7 +128,7 @@
         Opponent-adjusted expected and actual playoff production, evidence retained, and gameplay
         effects
       </caption>
-      <thead class="font-mono text-[9px] text-muted-foreground uppercase">
+      <thead class="font-mono text-[11px] text-muted-foreground uppercase">
         <tr>
           <th scope="col" class="py-2">Skill</th><th scope="col" class="p-2 text-right">
             Expected
@@ -148,7 +148,7 @@
             <td class="p-2 text-right font-mono tabular-nums">{row.actual}</td>
             <td class="p-2 text-right font-mono tabular-nums">
               {Math.round(row.weight * 100)}%
-              {#if row.attempts !== null}<span class="block text-[9px] text-muted-foreground">
+              {#if row.attempts !== null}<span class="block text-[11px] text-muted-foreground">
                   {Math.round(row.attempts)} attempts
                 </span>{/if}
             </td>
@@ -164,7 +164,7 @@
                         ? 'Bonus'
                         : 'Penalty'}
               </span>
-              <span class="mt-0.5 block font-mono text-[10px] text-muted-foreground">
+              <span class="mt-0.5 block font-mono text-[11px] text-muted-foreground">
                 {row.effect}
               </span>
             </td>
@@ -173,7 +173,7 @@
       </tbody>
     </table>
   </div>
-  <p class="mt-2 text-[10px] leading-relaxed text-muted-foreground">
+  <p class="mt-2 text-[11px] leading-relaxed text-muted-foreground">
     Expected and actual counting stats are per 100 estimated possessions.
     {#if adjustment.modelVersion === 'opponent-pace-v2'}
       Shot volume uses attempts, independently of shooting efficiency. Free throws use the player's

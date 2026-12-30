@@ -39,6 +39,7 @@
   import { FullCourtController } from '#lib/features/full-court/full-court-controller.svelte.js';
   import { fullCourtNextUserFixture } from '#lib/features/full-court/full-court-season-presenter.js';
   import { openService } from '#lib/service-state.js';
+  import { trackScrollEdges } from '#lib/actions/scroll-edges.js';
 
   let controller = $state.raw<FullCourtController | null>(null);
   let art = $state.raw<FullCourtArt | null>(null);
@@ -377,7 +378,7 @@
           <div class="flex flex-wrap items-center gap-2">
             {#if userStandingsRow !== null}
               <span
-                class="rounded-lg border border-line-soft bg-surface-1 px-3 py-1.5 font-mono text-[10px] font-bold tabular-nums uppercase"
+                class="rounded-lg border border-line-soft bg-surface-1 px-3 py-1.5 font-mono text-[11px] font-bold tabular-nums uppercase"
               >
                 {userStandingsRow.wins}–{userStandingsRow.losses} · #{userStandingsRow.seed}
                 {userStandingsRow.conference}
@@ -385,14 +386,14 @@
             {/if}
             {#if draft}
               <span
-                class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 font-mono text-[10px] font-bold tabular-nums text-accent uppercase"
+                class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 font-mono text-[11px] font-bold tabular-nums text-accent uppercase"
               >
                 {formatMillions(fullCourtWarChestDollars(draft))} Budget
               </span>
             {/if}
             <a
               href={resolve('/full-court/history')}
-              class="rounded-lg border border-line-soft bg-surface-1 px-3 py-1.5 font-mono text-[10px] font-bold text-muted-foreground uppercase transition-colors hover:border-line-strong hover:text-foreground"
+              class="inline-flex min-h-11 items-center rounded-lg border border-line-soft bg-surface-1 px-3 font-mono text-[11px] font-bold text-muted-foreground uppercase transition-colors hover:border-line-strong hover:text-foreground"
             >
               History
             </a>
@@ -401,14 +402,15 @@
 
         <nav
           aria-label="Full Court season"
-          class="mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-line-soft pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          use:trackScrollEdges
+          class="scroll-fade-x mt-4 mb-5 flex gap-1 overflow-x-auto border-b border-line-soft pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {#each seasonSections as item (item.value)}
             <button
               type="button"
               aria-current={section === item.value ? 'page' : undefined}
               onclick={() => selectSection(item.value)}
-              class="font-display relative flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-2 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:px-3.5 {section ===
+              class="font-display relative flex min-h-11 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3 text-sm font-extrabold tracking-wide uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring sm:justify-start sm:px-3.5 {section ===
               item.value
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"

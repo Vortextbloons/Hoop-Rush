@@ -387,7 +387,7 @@
   }
   .h-box-delta {
     display: block;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--h-muted-soft);
   }
   .better {
@@ -417,7 +417,7 @@
   .h-player-caption {
     display: block;
     color: var(--h-muted);
-    font-size: 10px;
+    font-size: 11px;
     margin-top: 3px;
   }
   .h-stat-columns {
@@ -435,7 +435,7 @@
   }
   .h-stat-columns[aria-hidden] {
     margin-top: 16px;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--h-muted);
   }
   .h-stat-columns dt {
@@ -463,7 +463,7 @@
       overflow-wrap: anywhere;
     }
     .h-player-caption {
-      font-size: 9px;
+      font-size: 11px;
     }
     .h-player-button :global(.h-player-art) {
       width: 28px;

@@ -287,7 +287,7 @@
   .scenario-strip-hint {
     color: var(--scenario-dim, var(--rw-dim, #6e7584));
     font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;

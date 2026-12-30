@@ -85,7 +85,7 @@
     {#snippet actions()}
       <div class="flex flex-wrap items-center gap-2">
         <span
-          class="inline-flex items-center gap-1.5 font-mono text-[0.6rem] font-bold tracking-[0.07em] text-muted-foreground uppercase"
+          class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-muted-foreground uppercase"
         >
           <Award size={14} aria-hidden="true" />
           {awardCards.length} awards
@@ -153,7 +153,7 @@
               </div>
               <div class="min-w-0 flex-1">
                 <span
-                  class="inline-flex items-center gap-1.5 font-mono text-[0.54rem] font-bold tracking-[0.08em] text-[#f5b82e] uppercase"
+                  class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[#f5b82e] uppercase"
                 >
                   {#if team !== null && art !== null}
                     <TeamLogo
@@ -175,7 +175,7 @@
                   {winner.player.displayName}
                 </p>
                 <p
-                  class="mt-1 mb-0 font-mono text-[0.62rem] leading-[1.45] text-[#dcdfe6] tabular-nums"
+                  class="mt-1 mb-0 font-mono text-[0.6875rem] leading-[1.45] text-[#dcdfe6] tabular-nums"
                 >
                   {statLineFor(award.id, winner.player)}
                 </p>
@@ -189,7 +189,7 @@
             {#if runnerUps.length > 0}
               <div class="mt-2.5 border-t border-white/[0.07] pt-2">
                 <span
-                  class="font-mono text-[0.52rem] font-bold tracking-[0.08em] text-[#7c8494] uppercase"
+                  class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[#7c8494] uppercase"
                 >
                   Finalists
                 </span>
@@ -202,7 +202,7 @@
                     <li
                       class="grid grid-cols-[1rem_1.65rem_minmax(0,1fr)] items-center gap-1.5 text-[0.72rem] text-[#b2b8c4]"
                     >
-                      <span class="font-mono text-[0.58rem] text-[#737b8b]">{rank + 2}</span>
+                      <span class="font-mono text-[0.6875rem] text-[#737b8b]">{rank + 2}</span>
                       <span class="fc-award-runner-face">
                         <FullCourtPortrait player={runnerUp.player} {art} size="fill" />
                       </span>
@@ -215,12 +215,12 @@
                           >
                             {runnerUp.player.displayName}
                           </span>
-                          <span class="text-[0.64rem] text-[#8c93a1]">
+                          <span class="text-[0.6875rem] text-[#8c93a1]">
                             {franchiseAbbreviation(runnerUp.player.teamId)}
                           </span>
                         </span>
                         <span
-                          class="truncate font-mono text-[0.56rem] leading-[1.4] text-[#7c8494] tabular-nums"
+                          class="truncate font-mono text-[0.6875rem] leading-[1.4] text-[#7c8494] tabular-nums"
                         >
                           {runnerUp.summary}
                         </span>
@@ -247,7 +247,7 @@
             </h3>
           </div>
           <span
-            class="inline-flex items-center gap-1.5 font-mono text-[0.6rem] font-bold tracking-[0.07em] text-muted-foreground uppercase"
+            class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.07em] text-muted-foreground uppercase"
           >
             <Star size={14} aria-hidden="true" /> First &amp; Second Team
           </span>
@@ -272,7 +272,7 @@
                       data-user={isTeamUser ? 'true' : undefined}
                     >
                       <span
-                        class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.58rem] font-extrabold text-[#f5b82e]"
+                        class="grid h-[1.35rem] place-items-center rounded-[0.25rem] bg-[#252834] font-mono text-[0.6875rem] font-extrabold text-[#f5b82e]"
                       >
                         {pos || String(idx + 1)}
                       </span>
@@ -288,13 +288,13 @@
                           {player.displayName}
                         </strong>
                         <span
-                          class="overflow-hidden font-mono text-[0.56rem] whitespace-nowrap text-ellipsis text-[#8c93a1] tabular-nums"
+                          class="overflow-hidden font-mono text-[0.6875rem] whitespace-nowrap text-ellipsis text-[#8c93a1] tabular-nums"
                         >
                           {player.teamName} · {player.ppg.toFixed(1)}p · {player.rpg.toFixed(1)}r ·
                           {player.apg.toFixed(1)}a
                         </span>
                       </span>
-                      <span class="font-mono text-[0.6rem] text-[#b2b8c4] tabular-nums">
+                      <span class="font-mono text-[0.6875rem] text-[#b2b8c4] tabular-nums">
                         {player.games} GP
                       </span>
                     </li>

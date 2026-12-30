@@ -224,19 +224,15 @@
 </script>
 
 {#if phase !== 'idle'}
-  <div
-    class="roll-overlay {phase === 'settled' ? 'roll-overlay--ready' : ''}"
-    role="button"
-    tabindex="0"
-    aria-label={phase === 'settled' ? 'Show the rolled pool' : 'Roll in progress'}
-    onclick={phase === 'settled' ? finish : undefined}
-    onkeydown={(event) => {
-      if (phase === 'settled' && (event.key === 'Enter' || event.key === ' ')) {
-        event.preventDefault();
-        finish();
-      }
-    }}
-  >
+  <div class="roll-overlay {phase === 'settled' ? 'roll-overlay--ready' : ''}">
+    {#if phase === 'settled'}
+      <button
+        type="button"
+        class="roll-backdrop-finish"
+        aria-label="Show the rolled pool"
+        onclick={finish}
+      ></button>
+    {/if}
     <div class="roll-stage {spotlight ? `roll-stage--${spotlight}` : ''}">
       {#if spotlight}
         <p class="roll-spot roll-spot--{spotlight}">
@@ -351,7 +347,7 @@
   .roll-overlay {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: var(--z-overlay-top, 60);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -368,7 +364,18 @@
     cursor: pointer;
   }
 
+  .roll-backdrop-finish {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+
   .roll-stage {
+    position: relative;
+    z-index: 1;
     width: min(560px, 100%);
     max-width: 100%;
     min-height: 17rem;
@@ -640,7 +647,7 @@
 
   .reel-abbrev {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.12em;
     text-transform: uppercase;
@@ -648,7 +655,7 @@
   }
 
   .reel-row--final .reel-abbrev {
-    font-size: 10px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.9);
   }
 
@@ -715,7 +722,7 @@
   }
 
   .roll-result .reel-abbrev {
-    font-size: 10px;
+    font-size: 11px;
     color: rgba(255, 255, 255, 0.9);
     line-height: 1;
   }

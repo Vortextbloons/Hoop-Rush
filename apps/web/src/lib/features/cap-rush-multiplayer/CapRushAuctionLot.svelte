@@ -124,14 +124,14 @@
           {player.displayName}
         </span>
         <span
-          class="shrink-0 font-mono text-[10px] font-bold text-muted-foreground tabular-nums"
+          class="shrink-0 font-mono text-[11px] font-bold text-muted-foreground tabular-nums"
           aria-label={`Overall ${String(player.originalOverall)}`}
         >
           {player.originalOverall}
         </span>
       </span>
       <span
-        class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[8px] text-muted-foreground"
+        class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
       >
         {#if team !== null && art !== null}
           <TeamLogo
@@ -151,19 +151,19 @@
 
   <span class="flex flex-wrap gap-1">
     <span
-      class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] uppercase {bucketClass(
+      class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {bucketClass(
         player.bucket,
       )}"
     >
       {bucketLabel(player.bucket)}
     </span>
     <span
-      class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
+      class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
     >
       {player.position}
     </span>
     <span
-      class="rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] uppercase {state ===
+      class="rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {state ===
       'you-lead'
         ? 'border-accent/50 bg-accent/10 text-accent'
         : state === 'outbid'
@@ -179,7 +179,7 @@
   <span class="mt-auto flex items-end justify-between gap-1 border-t border-line-soft pt-1.5">
     <span class="flex min-w-0 flex-col">
       <span
-        class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
+        class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
       >
         {offerLabel}
       </span>
@@ -193,15 +193,15 @@
     </span>
     <span class="flex min-w-0 flex-col items-end">
       <span
-        class="font-mono text-[10px] font-semibold tabular-nums"
+        class="font-mono text-[11px] font-semibold tabular-nums"
         class:text-negative={clock.urgent}
       >
         {clock.label}
       </span>
       {#if extended}
-        <span class="font-mono text-[8px] font-bold uppercase text-accent">Extended</span>
+        <span class="font-mono text-[11px] font-bold uppercase text-accent">Extended</span>
       {:else}
-        <span class="max-w-full truncate text-[8px] text-muted-foreground">{leaderText}</span>
+        <span class="max-w-full truncate text-[11px] text-muted-foreground">{leaderText}</span>
       {/if}
     </span>
   </span>

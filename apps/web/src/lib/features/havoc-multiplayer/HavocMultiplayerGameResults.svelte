@@ -191,7 +191,7 @@
     border: 1px solid var(--h-line, var(--color-border));
     border-radius: 999px;
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;

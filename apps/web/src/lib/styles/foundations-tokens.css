@@ -131,6 +131,15 @@
   --ui-panel-shadow: none;
 }
 
+@media (pointer: coarse) {
+  :root {
+    --ui-chip-height: 2.75rem;
+    --ui-chip-height-touch: 2.75rem;
+    --ui-tab-height: 2.75rem;
+    --ui-control-height-sm: 2.75rem;
+  }
+}
+
 /*
  * Mode skins. The default (no attribute / data-mode='default') is the
  * original orange app theme from app.css @theme. Only Rewrite and Havoc

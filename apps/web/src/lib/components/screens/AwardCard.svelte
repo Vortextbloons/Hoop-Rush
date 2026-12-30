@@ -137,7 +137,7 @@
     background: rgb(245 184 46 / 0.08);
     color: #fde047;
     font-family: var(--font-mono);
-    font-size: 0.52rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;

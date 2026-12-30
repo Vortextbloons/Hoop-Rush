@@ -220,7 +220,7 @@
   }
   .hm-offer-card[data-selected='true'] {
     border-radius: 24px;
-    outline: 3px solid #f290c5;
+    outline: 3px solid var(--h-pink);
     outline-offset: 4px;
   }
   .hm-offer-key {
@@ -229,16 +229,21 @@
     top: -12px;
     left: 50%;
     transform: translateX(-50%);
-    display: grid;
+    display: none;
     place-items: center;
     width: 26px;
     height: 26px;
     border-radius: 999px;
-    background: #ffd782;
-    color: #141b39;
+    background: var(--h-gold);
+    color: var(--h-ink);
     font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 800;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .hm-offer-key {
+      display: grid;
+    }
   }
   @keyframes hm-card-flip {
     from {

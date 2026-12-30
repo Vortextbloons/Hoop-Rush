@@ -78,7 +78,7 @@ export const importCommands: CommandSpec[] = [
   {
     name: 'import rewrite-catalog',
     options: {},
-    help: `  import rewrite-catalog Package the six Rewrite scenarios with real rosters,
+    help: `  import rewrite-catalog Package the twelve Rewrite scenarios with real rosters,
                          era rules, historical team names, and real benchmarks`,
     run: () => importRewriteCatalog(),
   },

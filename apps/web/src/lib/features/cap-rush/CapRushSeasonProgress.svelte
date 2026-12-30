@@ -95,7 +95,7 @@
     {@const pick = picksBySlot.get(line.slot) ?? null}
     {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
     <span class="flex min-w-0 items-center gap-2">
-      <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+      <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] font-bold">
         {line.slot}
       </span>
       {#if art !== null}
@@ -117,7 +117,7 @@
       {/if}
       <span class="min-w-0">
         <span class="block truncate text-xs font-bold">{line.displayName}</span>
-        <span class="font-mono text-[10px] text-muted-foreground uppercase">
+        <span class="font-mono text-[11px] text-muted-foreground uppercase">
           {formatMillions(line.salaryDollars)}
         </span>
       </span>

@@ -97,7 +97,7 @@
 
 .bc-team-label {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.2em;
   text-transform: uppercase;
@@ -106,7 +106,7 @@
 
 .bc-team-bonus {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -124,7 +124,7 @@
 .bc-leader {
   color: var(--bc-accent);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
 }
 
 .bc-score {
@@ -161,7 +161,7 @@
   background: color-mix(in srgb, var(--bc-accent) 12%, transparent);
   color: var(--bc-accent);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.18em;
   text-transform: uppercase;
@@ -194,7 +194,7 @@
 
 .bc-possession {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.12em;
   text-transform: uppercase;
   color: var(--bc-muted);
@@ -296,7 +296,7 @@
   gap: 8px;
   padding: 8px 14px 6px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--bc-muted);
@@ -399,7 +399,7 @@
   align-items: center;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -465,7 +465,7 @@
 
 .bc-feed-count {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   color: var(--bc-muted);
   text-transform: uppercase;
   letter-spacing: 0.08em;
@@ -495,6 +495,9 @@
 .bc-feed-line[data-tags='false'] {
   grid-template-columns: auto auto minmax(0, 1fr) auto;
 }
+.bc-feed-line[data-tags='false']:not(:has(.bc-feed-pts)) {
+  grid-template-columns: auto auto minmax(0, 1fr);
+}
 
 .bc-ability-detail {
   display: grid;
@@ -521,7 +524,7 @@
 
 .bc-feed-clock {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   color: var(--bc-muted);
   font-variant-numeric: tabular-nums;
@@ -533,7 +536,7 @@
   background: color-mix(in srgb, var(--bc-opp, hsl(212 90% 62%)) 16%, transparent);
   color: var(--bc-opp, hsl(212 90% 62%));
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -551,7 +554,7 @@
   border: 1px solid var(--color-line-strong);
   border-radius: 6px;
   font-family: var(--font-mono);
-  font-size: 9px;
+  font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.06em;
   color: var(--bc-muted);
@@ -610,8 +613,24 @@
 
 @media (max-width: 600px) {
   .broadcast .bc-board {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
     padding: 14px;
-    gap: 10px;
+    gap: 8px;
+  }
+
+  .bc-team {
+    min-width: 0;
+  }
+
+  .bc-team-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .bc-score {
+    font-size: clamp(34px, 12vw, 52px);
   }
 
   .bc-panel-cols,
@@ -622,7 +641,8 @@
   .bc-panel-cols span:nth-child(6),
   .bc-panel-cols span:nth-child(7),
   .bc-stat[data-stat='fg'],
-  .bc-stat[data-stat='tp'] {
+  .bc-stat[data-stat='tp'],
+  .bc-stat[data-stat='ft'] {
     display: none;
   }
 }
@@ -634,6 +654,13 @@
 
   .bc-feed-tag {
     display: none;
+  }
+}
+
+@media (max-width: 600px) {
+  .bc-feed-list {
+    max-height: none;
+    overflow: visible;
   }
 }
 

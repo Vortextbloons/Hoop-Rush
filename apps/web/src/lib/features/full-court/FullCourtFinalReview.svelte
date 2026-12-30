@@ -86,7 +86,7 @@
         {/if}
       {/snippet}
     </ResultHero>
-    <StatGrid class="mt-4" columns={3} mobile={3} gap="md">
+    <StatGrid class="mt-4" columns={3} mobile={2} gap="md">
       {#if userRow !== null && games > 0}
         <StatTile label="Points / game" size="lg" value={formatAverage(userRow.pointsFor, games)} />
         <StatTile

@@ -180,71 +180,73 @@
       </p>
     {/if}
 
-    <table class="ledger">
-      <caption class="sr-only">
-        Regular-season and playoff values, the measured difference, and the gameplay change the
-        simulation uses.
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col" class="th-left">Channel</th>
-          <th scope="col">Reg</th>
-          <th scope="col">PO</th>
-          <th scope="col">Measured</th>
-          <th scope="col">Applied</th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as entry (entry.key)}
-          <tr data-missing={entry.measured === null}>
-            <th scope="row" class="th-row">
-              <span class="channel">{entry.label}</span>
-              <span class="feeds">{entry.feeds}</span>
-            </th>
-            <td class="num">{entry.regular}</td>
-            <td class="num">{entry.playoffs}</td>
-            <td class="num measured">
-              {entry.measuredLabel}
-              <span class="rail" aria-hidden="true">
-                <span class="rail-axis"></span>
-                {#if entry.measured !== null}
-                  <span
-                    class="rail-bar rail-measured"
-                    data-sign={entry.measured < 0 ? 'down' : 'up'}
-                    style:--share={share(entry.measured, entry.cap)}
-                  ></span>
-                {/if}
-              </span>
-            </td>
-            <td class="num applied">
-              <span
-                class="applied-value"
-                data-better={Math.abs(entry.applied) < 0.005
-                  ? 'flat'
-                  : isBetter(entry, entry.applied)
-                    ? 'true'
-                    : 'false'}
-              >
-                {entry.appliedLabel}
-              </span>
-              <span class="rail" aria-hidden="true">
-                <span class="rail-axis"></span>
+    <div class="ledger-scroll" role="region" aria-label="Playoff effect ledger" tabindex="0">
+      <table class="ledger">
+        <caption class="sr-only">
+          Regular-season and playoff values, the measured difference, and the gameplay change the
+          simulation uses.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="th-left">Channel</th>
+            <th scope="col">Reg</th>
+            <th scope="col">PO</th>
+            <th scope="col">Measured</th>
+            <th scope="col">Applied</th>
+          </tr>
+        </thead>
+        <tbody>
+          {#each rows as entry (entry.key)}
+            <tr data-missing={entry.measured === null}>
+              <th scope="row" class="th-row">
+                <span class="channel">{entry.label}</span>
+                <span class="feeds">{entry.feeds}</span>
+              </th>
+              <td class="num">{entry.regular}</td>
+              <td class="num">{entry.playoffs}</td>
+              <td class="num measured">
+                {entry.measuredLabel}
+                <span class="rail" aria-hidden="true">
+                  <span class="rail-axis"></span>
+                  {#if entry.measured !== null}
+                    <span
+                      class="rail-bar rail-measured"
+                      data-sign={entry.measured < 0 ? 'down' : 'up'}
+                      style:--share={share(entry.measured, entry.cap)}
+                    ></span>
+                  {/if}
+                </span>
+              </td>
+              <td class="num applied">
                 <span
-                  class="rail-bar rail-applied"
-                  data-sign={entry.applied < 0 ? 'down' : 'up'}
+                  class="applied-value"
                   data-better={Math.abs(entry.applied) < 0.005
                     ? 'flat'
                     : isBetter(entry, entry.applied)
                       ? 'true'
                       : 'false'}
-                  style:--share={share(entry.applied, entry.cap)}
-                ></span>
-              </span>
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </table>
+                >
+                  {entry.appliedLabel}
+                </span>
+                <span class="rail" aria-hidden="true">
+                  <span class="rail-axis"></span>
+                  <span
+                    class="rail-bar rail-applied"
+                    data-sign={entry.applied < 0 ? 'down' : 'up'}
+                    data-better={Math.abs(entry.applied) < 0.005
+                      ? 'flat'
+                      : isBetter(entry, entry.applied)
+                        ? 'true'
+                        : 'false'}
+                    style:--share={share(entry.applied, entry.cap)}
+                  ></span>
+                </span>
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+    </div>
 
     <div class="legend">
       <p class="legend-row">
@@ -294,7 +296,7 @@
     border-radius: 0.25rem;
     padding: 0.1rem 0.35rem;
     font-family: var(--font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -338,7 +340,7 @@
   }
   .sample-label {
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.12em;
     text-transform: uppercase;
     color: var(--color-muted-foreground);
@@ -350,8 +352,16 @@
     color: var(--color-muted-foreground);
   }
 
+  .ledger-scroll {
+    max-width: 100%;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
   .ledger {
     width: 100%;
+    min-width: 25rem;
     border-collapse: collapse;
     text-align: right;
   }
@@ -359,7 +369,7 @@
     border-bottom: 1px solid var(--color-line-soft);
     padding: 0 0.25rem 0.3rem;
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.1em;
     text-transform: uppercase;
@@ -385,7 +395,7 @@
   .feeds {
     display: block;
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.02em;
     color: var(--color-muted-foreground);
   }
@@ -490,7 +500,7 @@
   }
   .legend-note {
     font-family: var(--font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.01em;
   }
   .notice {

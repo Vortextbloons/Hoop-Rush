@@ -87,7 +87,7 @@
 <section class="border-t-2 border-primary bg-card" aria-labelledby="draft-value-heading">
   <div class="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
     <div>
-      <p class="font-mono text-[10px] tracking-[0.14em] text-primary uppercase">Context</p>
+      <p class="font-mono text-[11px] tracking-[0.14em] text-primary uppercase">Context</p>
       <h2
         id="draft-value-heading"
         class="font-display text-lg font-extrabold tracking-tight uppercase"
@@ -96,7 +96,7 @@
       </h2>
     </div>
     {#if lineupMatchup && !hideRatings}
-      <span class="font-mono text-[10px] text-muted-foreground">
+      <span class="font-mono text-[11px] text-muted-foreground">
         next: {opponent?.displayName} · MATCHUP {delta(lineupMatchup.matchupDelta)}
       </span>
     {/if}
@@ -104,11 +104,11 @@
   {#if showSuggestions}
     <div class="border-b border-border/60 px-3 py-3 sm:px-4" data-fit-top>
       <div class="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 class="font-mono text-[10px] font-bold tracking-[0.14em] text-primary uppercase">
+        <h3 class="font-mono text-[11px] font-bold tracking-[0.14em] text-primary uppercase">
           Suggested picks
         </h3>
         {#if needsText}
-          <span class="font-mono text-[10px] text-muted-foreground">{needsText}</span>
+          <span class="font-mono text-[11px] text-muted-foreground">{needsText}</span>
         {/if}
       </div>
       <ol class="mt-2 flex flex-col gap-1.5">
@@ -126,7 +126,7 @@
                 : 'border-border/60 bg-surface-2 hover:bg-surface-3'}"
             >
               <span
-                class="grid h-5 w-5 shrink-0 place-items-center rounded-full font-mono text-[10px] font-extrabold {rank ===
+                class="grid h-5 w-5 shrink-0 place-items-center rounded-full font-mono text-[11px] font-extrabold {rank ===
                 0
                   ? 'bg-primary text-primary-foreground'
                   : 'bg-surface-3 text-muted-foreground'}"
@@ -137,7 +137,7 @@
               <span class="min-w-0 flex-1">
                 <span class="block truncate text-sm font-bold">
                   {suggestion.displayName}
-                  <span class="ml-1 font-mono text-[10px] font-normal text-muted-foreground">
+                  <span class="ml-1 font-mono text-[11px] font-normal text-muted-foreground">
                     OVR {suggestion.baseOverall}
                   </span>
                   {#if rank === 0}
@@ -154,19 +154,19 @@
                   {/if}
                 </span>
                 {#if suggestion.warningLabel}
-                  <span class="block truncate text-[10px] text-amber-300">
+                  <span class="block truncate text-[11px] text-amber-300">
                     Watch: {suggestion.warningLabel}
                   </span>
                 {/if}
               </span>
               <span
-                class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold {tier.badge}"
+                class="shrink-0 rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold {tier.badge}"
                 title="Fit quality: {tier.label}"
               >
                 {rank === 0 ? 'BEST FIT' : tier.label}
               </span>
               <span
-                class="flex shrink-0 items-center gap-1 font-mono text-[10px] text-muted-foreground"
+                class="flex shrink-0 items-center gap-1 font-mono text-[11px] text-muted-foreground"
                 title={suggestion.worstNetDelta === null
                   ? 'Heuristic fit'
                   : `Average NET lift across era references; worst case ${formatNetDelta(suggestion.worstNetDelta)}`}
@@ -178,7 +178,7 @@
           </li>
         {/each}
       </ol>
-      <p class="mt-2 font-mono text-[10px] text-muted-foreground">
+      <p class="mt-2 font-mono text-[11px] text-muted-foreground">
         {#if refinedCount > 0}
           Projected NET lift across neutral and matchup references ({refinedCount} checked).
         {:else}
@@ -188,7 +188,7 @@
     </div>
   {/if}
   {#if !showSuggestions && needsText && !hideRatings}
-    <p class="border-b border-border/60 px-3 py-2 font-mono text-[10px] sm:px-4" data-fit-needs>
+    <p class="border-b border-border/60 px-3 py-2 font-mono text-[11px] sm:px-4" data-fit-needs>
       <span class="font-bold tracking-[0.14em] text-primary uppercase">Fit guide · </span>
       <span class="text-muted-foreground">{needsText}</span>
     </p>
@@ -203,7 +203,7 @@
         <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
           <span class="min-w-0 flex-1 sm:min-w-36">
             <span class="block text-sm font-bold">{player.displayName}</span>
-            <span class="font-mono text-[10px] text-muted-foreground">Ratings hidden</span>
+            <span class="font-mono text-[11px] text-muted-foreground">Ratings hidden</span>
           </span>
         </li>
       {/each}
@@ -219,7 +219,7 @@
           <li class="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <span class="min-w-0 flex-1 sm:min-w-36">
               <span class="block text-sm font-bold">{player.displayName}</span>
-              <span class="font-mono text-[10px] text-muted-foreground">
+              <span class="font-mono text-[11px] text-muted-foreground">
                 OVR {value.baseOverall} · FIT {delta(value.fitDelta)}
                 {#if opponent}
                   · MATCHUP {delta(value.matchupDelta)}{/if}

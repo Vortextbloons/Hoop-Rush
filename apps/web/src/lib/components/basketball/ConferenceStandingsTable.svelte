@@ -20,7 +20,7 @@
     teamLogo = null,
     showFullTeamName = false,
     class: className = '',
-    viewportClass = 'max-h-[24rem] overflow-y-auto',
+    viewportClass = 'max-h-[24rem] overflow-y-auto max-sm:max-h-none max-sm:overflow-visible',
   }: {
     conferenceLabel: string;
     rows: readonly Row[];
@@ -108,7 +108,7 @@
           >
             <td class="px-1 py-2 text-center">
               <span
-                class="font-mono text-[10px] tabular-nums {row.qualified
+                class="font-mono text-[11px] tabular-nums {row.qualified
                   ? 'text-foreground'
                   : 'text-muted-foreground/70'}"
               >
@@ -131,11 +131,11 @@
                 {#if row.abbreviation !== undefined && onTeamSelect}
                   <button
                     type="button"
-                    class="shrink-0 font-display text-[13px] leading-tight font-extrabold tracking-wide outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
+                    class="inline-flex min-h-11 shrink-0 items-center font-display text-[13px] leading-tight font-extrabold tracking-wide outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
                     userTeamId
                       ? 'text-primary'
                       : 'text-foreground'}"
-                    title={row.displayName}
+                    aria-label={row.displayName}
                     onclick={() => onTeamSelect(row.teamId)}
                   >
                     {row.abbreviation}
@@ -160,13 +160,12 @@
                 {:else if onTeamSelect}
                   <button
                     type="button"
-                    class="min-w-0 truncate text-[13px] leading-tight outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
+                    class="inline-flex min-h-11 min-w-0 items-center truncate text-left text-[13px] leading-tight outline-none hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {row.teamId ===
                     userTeamId
                       ? 'font-bold text-primary'
                       : row.qualified
                         ? 'font-semibold text-foreground'
                         : 'font-medium text-muted-foreground'}"
-                    title={row.displayName}
                     onclick={() => onTeamSelect(row.teamId)}
                   >
                     {row.displayName}
@@ -184,7 +183,7 @@
                   </span>
                 {/if}
                 {#if row.teamId === userTeamId}
-                  <span class="shrink-0 font-mono text-[8px] font-bold tracking-[0.1em] uppercase">
+                  <span class="shrink-0 font-mono text-[11px] font-bold tracking-[0.1em] uppercase">
                     You
                   </span>
                 {/if}

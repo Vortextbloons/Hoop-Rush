@@ -5,7 +5,6 @@
   import HavocReportView from './HavocReportView.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
-  import HavocAbilityReport from './HavocAbilityReport.svelte';
   import HavocLineupLock from './HavocLineupLock.svelte';
   import {
     havocComparisonStatusLabel,

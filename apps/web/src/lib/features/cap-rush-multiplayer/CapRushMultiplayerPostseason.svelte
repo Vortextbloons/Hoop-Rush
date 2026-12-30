@@ -204,7 +204,7 @@
               {/if}
               <div class="min-w-0 flex-1">
                 <p
-                  class="font-mono text-[9px] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
+                  class="font-mono text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase"
                 >
                   {seatLabelFor(detail.seat, localSeat)}
                 </p>
@@ -233,7 +233,7 @@
               >
                 <div>
                   <p
-                    class="mb-1 font-mono text-[10px] tracking-wider text-muted-foreground uppercase"
+                    class="mb-1 font-mono text-[11px] tracking-wider text-muted-foreground uppercase"
                   >
                     Regular season
                   </p>
@@ -247,7 +247,7 @@
                 </div>
                 {#if showLeagueResults && detail.seed !== null}
                   <span
-                    class="rounded-md px-2 py-1 font-mono text-[10px] font-bold tracking-wide uppercase {detail.seed <=
+                    class="rounded-md px-2 py-1 font-mono text-[11px] font-bold tracking-wide uppercase {detail.seed <=
                     8
                       ? 'bg-accent/10 text-accent'
                       : 'bg-surface-3 text-muted-foreground'}"
@@ -279,7 +279,7 @@
               <h3 class="font-display text-xl font-extrabold uppercase">
                 {capRushConferenceRoundName(series.round)}
               </h3>
-              <p class="font-mono text-[10px] text-muted-foreground uppercase">
+              <p class="font-mono text-[11px] text-muted-foreground uppercase">
                 Best of seven &middot; First to 4
               </p>
             </header>
@@ -301,7 +301,7 @@
                     />{/if}
                   <div class="min-w-0 flex-1">
                     {#if seedOf(teamId) !== null}
-                      <p class="font-mono text-[9px] text-muted-foreground uppercase">
+                      <p class="font-mono text-[11px] text-muted-foreground uppercase">
                         Seed {seedOf(teamId)}
                       </p>
                     {/if}
@@ -309,7 +309,7 @@
                       {teamName(teamId)}
                     </p>
                     {#if wins >= 4}<p
-                        class="font-mono text-[9px] font-bold text-positive uppercase"
+                        class="font-mono text-[11px] font-bold text-positive uppercase"
                       >
                         Series won
                       </p>{/if}
@@ -317,7 +317,7 @@
                   <PlayoffSeriesWins {wins} won={wins >= 4} />
                 </div>
                 {#if index === 0}<span
-                    class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
+                    class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block"
                   >
                     vs
                   </span>{/if}
@@ -407,7 +407,7 @@
               </p>
             </div>
             {#if championSeat !== null}
-              <p class="font-mono text-[10px] tracking-[0.12em] text-accent uppercase">
+              <p class="font-mono text-[11px] tracking-[0.12em] text-accent uppercase">
                 {seatLabelFor(championSeat, localSeat)}'s franchise
               </p>
             {/if}
@@ -455,7 +455,7 @@
   }
   .seed-label {
     font-family: var(--font-mono);
-    font-size: 0.55rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.2em;
     text-transform: uppercase;

@@ -111,8 +111,8 @@
     position: absolute;
     z-index: 2;
     left: 50%;
-    top: var(--court-rim-top, 73px);
-    width: var(--court-rim-width, 52px);
+    top: var(--court-rim-top, clamp(52px, 18%, 73px));
+    width: var(--court-rim-width, clamp(40px, 14%, 52px));
     height: var(--court-rim-height, 12px);
     transform: translateX(-50%);
     border: 3px solid var(--color-court-rim);

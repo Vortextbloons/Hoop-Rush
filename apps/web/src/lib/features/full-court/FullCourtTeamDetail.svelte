@@ -172,7 +172,7 @@
       {#if canOpenProfile}
         <button
           type="button"
-          class="ui-stats-player min-h-10 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
+          class="ui-stats-player min-h-11 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
           aria-haspopup="dialog"
           aria-label={`View ${row.displayName} player profile`}
           onclick={(event) => {
@@ -196,6 +196,55 @@
           </span>
         </span>
       {/if}
+    {/snippet}
+    {#snippet cards()}
+      {#each playerRows as row (row.playerId)}
+        <article class="rounded-lg border border-line-soft bg-surface-1 p-3">
+          <div class="flex min-w-0 items-center gap-2.5">
+            <FullCourtPortrait player={row} {art} size="sm" />
+            <div class="min-w-0 flex-1">
+              {#if canOpenProfile}
+                <button
+                  type="button"
+                  class="flex min-h-11 w-full items-center gap-1 border-0 bg-transparent p-0 text-left outline-none hover:text-accent focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-haspopup="dialog"
+                  aria-label={`View ${row.displayName} player profile`}
+                  onclick={() => openScout(row.playerId, row.playerVersionId)}
+                >
+                  <span class="truncate font-display text-sm font-extrabold">{row.displayName}</span
+                  >
+                  <ArrowUpRight
+                    size={12}
+                    aria-hidden="true"
+                    class="shrink-0 text-muted-foreground"
+                  />
+                </button>
+              {:else}
+                <p class="truncate font-display text-sm font-extrabold">{row.displayName}</p>
+              {/if}
+              <p class="ui-stats-player-meta">
+                {row.positions.slice(0, 2).join('/')} · {row.games} GP
+              </p>
+            </div>
+            <div class="shrink-0 text-right">
+              <p class="font-display text-xl font-extrabold tabular-nums">
+                {statValues === 'totals' ? Math.round(row.points) : row.ppg.toFixed(1)}
+              </p>
+              <p class="ui-micro">PPG</p>
+            </div>
+          </div>
+          <dl class="mt-2.5 grid grid-cols-3 gap-x-2 gap-y-1.5 border-t border-line-soft pt-2.5">
+            {#each statColumns.filter((column) => !['games', 'points', 'fgAttempts', 'threeAttempts', 'ftAttempts', 'threeMade'].includes(column.key)) as column (column.key)}
+              <div class="min-w-0">
+                <dt class="ui-micro truncate">{column.label}</dt>
+                <dd class="truncate font-mono text-xs font-semibold tabular-nums">
+                  {column.value(row)}
+                </dd>
+              </div>
+            {/each}
+          </dl>
+        </article>
+      {/each}
     {/snippet}
   </PlayerStatsSection>
 </div>

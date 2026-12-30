@@ -379,7 +379,7 @@
   }
   .scorebug-abbr {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     color: var(--color-muted-foreground);
     letter-spacing: 0.1em;
   }
@@ -432,7 +432,7 @@
     }
   }
   .streak {
-    font-size: 10px;
+    font-size: 11px;
     color: var(--color-accent);
     white-space: nowrap;
   }

@@ -7,7 +7,7 @@
   import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
   import type { FullCourtCatalogRow } from './full-court-draft-presentation.js';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
-  import FullCourtRating from './FullCourtRating.svelte';
+  import RatingBadge from '#lib/components/RatingBadge.svelte';
   import FullCourtTeamMeta from './FullCourtTeamMeta.svelte';
 
   let {
@@ -50,19 +50,19 @@
         <FullCourtTeamMeta {player} {art} class="mt-0.5" />
       </div>
       <div class="shrink-0">
-        <FullCourtRating value={player.originalOverall} size="md" layout="stacked" />
+        <RatingBadge value={player.originalOverall} size="md" layout="stacked" />
       </div>
     </div>
 
     <div class="flex min-h-5 flex-wrap items-center gap-1">
       <span
-        class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
+        class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
       >
         {player.positions.join('/')}
       </span>
       {#if bucket !== undefined}
         <span
-          class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold uppercase {bucketClass(
+          class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold uppercase {bucketClass(
             bucket,
           )}"
         >

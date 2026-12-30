@@ -33,12 +33,12 @@
   <span class="min-w-0 flex-1">
     {#if incumbent !== null}
       <span class="block truncate text-sm font-bold">{incumbent.name}</span>
-      <span class="block font-mono text-[10px] text-muted-foreground">{incumbent.meta}</span>
+      <span class="block font-mono text-[11px] text-muted-foreground">{incumbent.meta}</span>
     {:else}
       <span class="block truncate text-sm font-semibold">{emptyLabel}</span>
     {/if}
   </span>
-  <span class="flex shrink-0 items-center gap-1.5">
+  <span class="flex max-w-[55%] min-w-0 shrink-0 items-center justify-end gap-1.5 text-right">
     {@render trailing()}
   </span>
 </button>

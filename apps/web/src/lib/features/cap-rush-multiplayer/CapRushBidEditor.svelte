@@ -61,7 +61,7 @@
         onclick={() => draft.setTotal(choice.totalDollars)}
       >
         <span class="font-mono text-xs font-bold tabular-nums">{money(choice.totalDollars)}</span>
-        <span class="text-[9px] font-semibold tracking-wide text-muted-foreground uppercase">
+        <span class="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">
           {choice.hint}
         </span>
       </button>
@@ -86,7 +86,7 @@
   <form class="flex flex-col gap-2" onsubmit={submit} novalidate>
     <label class="flex flex-col gap-1">
       <span
-        class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
+        class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
       >
         Total bid
       </span>

@@ -176,7 +176,7 @@
     padding: 0.14rem 0.42rem;
     background: #0b0d10;
     color: #f8f9fb;
-    font-size: 0.52rem;
+    font-size: 0.6875rem;
   }
   .player-hero-tier[data-highlight='true'] {
     background: var(--rw-lime, #d4f536);
@@ -217,13 +217,13 @@
     gap: 0.35rem;
     margin: 0;
     color: var(--rw-muted, #9ca3b0);
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
   }
 
   .player-hero-tag {
     background: #252834;
     color: #f8f9fb;
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
   }
   .player-hero-tag[data-tone='lime'] {
     background: var(--rw-lime, #d4f536);
@@ -246,7 +246,7 @@
   .player-hero-vitals {
     margin: 0.35rem 0 0;
     color: var(--rw-muted, #9ca3b0);
-    font-size: 0.62rem;
+    font-size: 0.6875rem;
   }
   .player-hero-vitals b {
     color: #ffffff;
@@ -284,7 +284,7 @@
   }
   .player-hero-ring-inner span {
     color: var(--rw-muted, #9ca3b0);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 800;
   }
   .player-hero-ring-inner strong,
@@ -318,7 +318,7 @@
 
   .player-hero-attr-label {
     color: var(--rw-muted, #9ca3b0);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     text-transform: uppercase;
   }
 
@@ -337,7 +337,7 @@
   .player-hero-attr-val {
     color: #ffffff;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     text-align: right;
   }
@@ -358,7 +358,7 @@
   }
   .player-hero-stat span {
     color: var(--rw-dim, #6e7584);
-    font-size: 0.48rem;
+    font-size: 0.6875rem;
     font-weight: 800;
   }
   .player-hero-stat strong {

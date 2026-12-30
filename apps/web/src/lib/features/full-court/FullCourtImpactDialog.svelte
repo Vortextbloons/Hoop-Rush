@@ -24,11 +24,12 @@
 <DialogShell
   {open}
   {onOpenChange}
-  layout="center"
+  layout="sheet"
   size="xl"
+  grabHandle
   closeLabel="Close impact report"
   headerClass="mb-4"
-  contentClass="max-h-[90vh] overflow-y-auto"
+  contentClass="overflow-y-auto"
 >
   {#snippet header()}
     <div class="flex flex-wrap items-center gap-3">

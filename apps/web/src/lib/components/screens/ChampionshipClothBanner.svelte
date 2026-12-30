@@ -125,7 +125,7 @@
   .bcast-banner-eyebrow {
     color: #fde047;
     font-family: var(--font-mono);
-    font-size: 0.6rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.16em;
     text-transform: uppercase;
@@ -151,7 +151,7 @@
   .bcast-banner-record {
     color: #d9e2ea;
     font-family: var(--font-mono);
-    font-size: 0.62rem;
+    font-size: 0.6875rem;
     font-variant-numeric: tabular-nums;
   }
 

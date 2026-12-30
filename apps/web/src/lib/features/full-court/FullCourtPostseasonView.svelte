@@ -213,7 +213,7 @@
           {fullCourtTeamNameOf(teamsById, championId)}
         </h2>
       </div>
-      <StatGrid class="mt-3" columns={3} mobile={3}>
+      <StatGrid class="mt-3" columns={3} mobile={2}>
         <StatTile
           label="Your series"
           size="md"

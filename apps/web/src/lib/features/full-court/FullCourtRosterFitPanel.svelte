@@ -81,7 +81,7 @@
       ? 'border-l-positive/70'
       : 'border-l-negative/70'}"
   >
-    <p class="font-display text-[10px] leading-tight font-extrabold tracking-[0.06em] uppercase">
+    <p class="font-display text-[11px] leading-tight font-extrabold tracking-[0.06em] uppercase">
       {LINEUP_FINDING_LABELS[finding.code]}
     </p>
     {#if lead !== undefined}
@@ -94,7 +94,7 @@
         </p>
       </div>
     {/if}
-    <p class="line-clamp-2 text-[10px] leading-snug text-muted-foreground">
+    <p class="line-clamp-2 text-[11px] leading-snug text-muted-foreground">
       {supportLine(finding)}
     </p>
   </li>

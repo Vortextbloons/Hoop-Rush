@@ -60,9 +60,9 @@
   --radius-xl: 1rem;
   --radius-pill: 999px;
 
-  --text-3xs: 0.5rem;
-  --text-2xs: 0.5625rem;
-  --text-xs-tight: 0.625rem;
+  --text-3xs: 0.6875rem;
+  --text-2xs: 0.6875rem;
+  --text-xs-tight: 0.6875rem;
 
   --shadow-card: 0 1px 2px rgb(0 0 0 / 0.16);
   --shadow-overlay: 0 24px 60px -12px rgb(0 0 0 / 0.48);
@@ -117,10 +117,18 @@
   * {
     border-color: var(--color-border);
   }
+  button,
+  a,
+  summary,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
   html,
   body {
     min-height: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
   html {
     color-scheme: dark;
@@ -136,10 +144,36 @@
     text-size-adjust: 100%;
     -webkit-text-size-adjust: 100%;
   }
-  @supports (padding: env(safe-area-inset-bottom)) {
-    body {
-      padding-bottom: env(safe-area-inset-bottom, 0px);
+  @media (max-width: 767px) {
+    input,
+    select,
+    textarea {
+      font-size: 16px !important;
     }
+  }
+  .scroll-fade-x {
+    --scroll-fade-left: 0px;
+    --scroll-fade-right: 0px;
+    -webkit-mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      black var(--scroll-fade-left),
+      black calc(100% - var(--scroll-fade-right)),
+      transparent 100%
+    );
+    mask-image: linear-gradient(
+      to right,
+      transparent 0,
+      black var(--scroll-fade-left),
+      black calc(100% - var(--scroll-fade-right)),
+      transparent 100%
+    );
+  }
+  .scroll-fade-x[data-fade-left] {
+    --scroll-fade-left: 1.15rem;
+  }
+  .scroll-fade-x[data-fade-right] {
+    --scroll-fade-right: 1.15rem;
   }
   .havoc-scroll-x {
     overflow-x: auto;

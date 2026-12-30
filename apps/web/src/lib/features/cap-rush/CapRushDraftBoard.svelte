@@ -17,6 +17,8 @@
   import CapRushSpinDecision from './CapRushSpinDecision.svelte';
   import CapRushSpinReceipts from './CapRushSpinReceipts.svelte';
   import { capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
+  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
+  import { capStatusShortLabel } from './cap-rush-presentation.ts';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { capRushSpinPurchaseLabel, variantLabel } from './cap-rush-presentation.ts';
   import { formatMillions } from '#lib/format.js';
@@ -218,7 +220,11 @@
   }
 </script>
 
-<PageShell width="full" padding="none" class="px-3 pt-4 pb-24 sm:px-6 md:pb-10">
+<PageShell
+  width="full"
+  padding="none"
+  class="px-3 pt-4 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 md:pb-10"
+>
   {#if view.franchise}
     {@const franchiseIdentity = art === null ? null : art.teamFor(view.franchise.franchiseId)}
     <div
@@ -278,7 +284,7 @@
   <div class="mt-4 space-y-3">
     <CapRushPayroll {view} />
     <div class="draft-layout">
-      <div class="draft-lineup">
+      <div id="cap-rush-lineup" class="draft-lineup scroll-mt-20">
         <CapRushLineup
           slots={view.slots}
           {art}
@@ -289,6 +295,46 @@
         />
       </div>
       <div class="draft-main">
+        {#if !complete}
+          <div
+            class="sticky top-[calc(var(--ui-header-height,3.5rem)+0.35rem)] z-20 mb-3 flex items-center gap-2 rounded-xl border border-border bg-card/95 px-3 py-2 shadow-lg shadow-black/25 backdrop-blur lg:hidden"
+            aria-label="Draft budget and lineup summary"
+          >
+            <div class="min-w-0 flex-1">
+              <p class="ui-micro">Cap room</p>
+              <p
+                class="font-display text-lg leading-none font-extrabold tabular-nums {view.remainingRoomDollars <
+                0
+                  ? 'text-negative'
+                  : ''}"
+              >
+                {formatMillions(view.remainingRoomDollars)}
+              </p>
+            </div>
+            <CapStatusBadge
+              status={view.status}
+              shortLabel={capStatusShortLabel(view.status)}
+              class="shrink-0 px-1.5 py-0.5 text-[11px]"
+            />
+            <a
+              href="#cap-rush-lineup"
+              class="flex min-h-11 shrink-0 items-center gap-1 rounded-lg border border-border bg-surface-1 px-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              aria-label={`View lineup, ${draft.picks.length} of 5 filled`}
+            >
+              {#each POSITIONS as slot (slot)}
+                {@const filled = pickedSlots.has(slot)}
+                <span
+                  class="grid h-5 w-5 place-items-center rounded-full font-mono text-[11px] font-bold {filled
+                    ? 'bg-primary text-primary-foreground'
+                    : 'border border-border text-muted-foreground'}"
+                  aria-hidden="true"
+                >
+                  {filled ? '✓' : slot[0]}
+                </span>
+              {/each}
+            </a>
+          </div>
+        {/if}
         {#if draft.stage === 'select-position'}
           <Panel as="section" padding="none" class="p-4 sm:p-5" aria-label="Choose a position">
             <div class="flex flex-wrap items-end justify-between gap-2">
@@ -300,7 +346,7 @@
                   Which slot do you fill?
                 </h2>
               </div>
-              <span class="font-mono text-[10px] text-muted-foreground">
+              <span class="font-mono text-[11px] text-muted-foreground">
                 {draft.picks.length}/5 signed
               </span>
             </div>
@@ -371,13 +417,15 @@
                     Keep one & reroll
                   </button>
                 {/if}
-                <span class="font-mono text-[10px] text-muted-foreground">
+                <span class="font-mono text-[11px] text-muted-foreground">
                   {draft.rerollsRemaining} of 2 rerolls left
                 </span>
               </div>
             </div>
 
-            <div class="mt-3 grid grid-cols-2 gap-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4">
+            <div
+              class="mt-3 grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 sm:gap-2.5 md:grid-cols-3 xl:grid-cols-4"
+            >
               {#each view.cards as entry (entry.card.cardId)}
                 <CapRushCard
                   {entry}

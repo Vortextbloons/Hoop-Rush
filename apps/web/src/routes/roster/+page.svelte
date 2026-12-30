@@ -452,9 +452,7 @@
   as="section"
   width="xl"
   padding="md"
-  class={compareSelection.length > 0
-    ? 'pb-[calc(13.5rem+env(safe-area-inset-bottom))] md:pb-10'
-    : 'pb-24 md:pb-10'}
+  class="pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-10"
 >
   <PageHeader eyebrow="Roster" title="Player database">
     {#snippet actions()}

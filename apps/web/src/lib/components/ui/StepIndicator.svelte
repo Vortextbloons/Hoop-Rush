@@ -83,7 +83,7 @@
     border: 1px solid var(--color-line-strong);
     border-radius: 999px;
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     transition:
       background-color var(--duration-fast, 150ms) var(--ease-standard, ease),

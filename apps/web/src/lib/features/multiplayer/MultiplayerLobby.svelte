@@ -201,7 +201,7 @@
 {#snippet calendarFactIcon()}<CalendarDays size={14} aria-hidden="true" />{/snippet}
 
 <section
-  class="mx-auto w-full max-w-[var(--shell-max-width,80rem)] px-3.5 pt-5 pb-24 sm:px-6 sm:pt-7 md:pb-14"
+  class="mx-auto w-full max-w-[var(--shell-max-width,80rem)] px-3.5 pt-5 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-6 sm:pt-7 md:pb-14"
 >
   <PageHeader
     class="mb-6 md:mb-8"
@@ -242,7 +242,7 @@
             Match format
           </h2>
           <span
-            class="flex items-center gap-1.5 text-[11px] text-muted-foreground max-[760px]:text-[10px]"
+            class="flex items-center gap-1.5 text-[11px] text-muted-foreground max-[760px]:text-[11px]"
           >
             <Users size={14} aria-hidden="true" /> 2 players · head to head
           </span>
@@ -269,7 +269,7 @@
       </div>
     {/if}
     <aside
-      class="overflow-hidden rounded-[var(--ui-panel-radius,0.875rem)] border border-border border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
+      class="overflow-hidden rounded-[var(--ui-panel-radius,0.875rem)] border border-border border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-[calc(var(--ui-header-height-desktop,4rem)+1.5rem)]"
       aria-label="Match setup"
     >
       {#if view !== 'choose'}

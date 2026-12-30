@@ -15,22 +15,27 @@ describe('Rewrite catalog artifact', () => {
     const catalog = parseRewriteCatalog(packaged);
     expect(catalog.scenarios.map((scenario) => scenario.id)).toEqual([
       '1985-86-celtics',
+      '1992-93-suns',
       '1995-96-bulls',
+      '2000-01-sixers',
+      '2001-02-kings',
       '2003-04-pistons',
+      '2009-10-thunder',
       '2010-11-mavericks',
+      '2010-11-bulls',
       '2015-16-warriors',
       '2017-18-cavaliers',
       '2023-24-spurs',
     ]);
     expect(catalog.scenarios.map((scenario) => scenario.teams.length)).toEqual([
-      23, 29, 29, 30, 30, 30, 30,
+      23, 27, 29, 29, 29, 29, 30, 30, 30, 30, 30, 30,
     ]);
     expect(catalog.scenarios.map((scenario) => scenario.realWins)).toEqual([
-      67, 72, 54, 57, 73, 50, 22,
+      67, 62, 72, 56, 61, 54, 50, 57, 62, 73, 50, 22,
     ]);
     expect(catalog.scenarios[0]?.firstRoundBestOf).toBe(5);
-    expect(catalog.scenarios[1]?.firstRoundBestOf).toBe(5);
-    expect(catalog.scenarios[2]?.firstRoundBestOf).toBe(7);
+    expect(catalog.scenarios[2]?.firstRoundBestOf).toBe(5);
+    expect(catalog.scenarios[5]?.firstRoundBestOf).toBe(7);
   });
 
   test('historical team names, real stars, and rookie flags are packaged', () => {
@@ -61,5 +66,34 @@ describe('Rewrite catalog artifact', () => {
     const celticsRoster = celtics?.teams.find((team) => team.teamId === 'celtics')?.roster ?? [];
     expect(celticsRoster.some((player) => player.displayName === 'Larry Bird')).toBe(true);
     expect(celticsRoster.length).toBeGreaterThanOrEqual(12);
+
+    const suns = parsed.scenarios.find((scenario) => scenario.id === '1992-93-suns');
+    expect(suns?.coachName).toBe('Paul Westphal');
+    expect(suns?.realStar.displayName).toBe('Charles Barkley');
+    expect(suns?.realPlayoffFinish).toBe('finals');
+    expect(suns?.realPlayoffWins).toBe(13);
+    expect(suns?.realPlayoffLosses).toBe(11);
+    expect(suns?.realPlayoffPointDifferential).toBe(20);
+    expect(suns?.firstRoundBestOf).toBe(5);
+    expect(suns?.teams.find((team) => team.teamId === 'thunder')?.displayName).toBe(
+      'Seattle SuperSonics',
+    );
+    const kings = parsed.scenarios.find((scenario) => scenario.id === '2001-02-kings');
+    expect(kings?.realPlayoffFinish).toBe('conference-finals');
+    expect(kings?.realPlayoffPointDifferential).toBe(36);
+    expect(kings?.teams.find((team) => team.teamId === 'grizzlies')?.displayName).toBe(
+      'Memphis Grizzlies',
+    );
+    const sixers = parsed.scenarios.find((scenario) => scenario.id === '2000-01-sixers');
+    expect(sixers?.realStar.displayName).toBe('Allen Iverson');
+    expect(sixers?.realPlayoffPointDifferential).toBe(-2);
+    const thunder = parsed.scenarios.find((scenario) => scenario.id === '2009-10-thunder');
+    expect(thunder?.realStar.displayName).toBe('Kevin Durant');
+    expect(thunder?.realPlayoffFinish).toBe('first-round');
+    expect(thunder?.firstRoundBestOf).toBe(7);
+    const bulls = parsed.scenarios.find((scenario) => scenario.id === '2010-11-bulls');
+    expect(bulls?.realStar.displayName).toBe('Derrick Rose');
+    expect(bulls?.coachName).toBe('Tom Thibodeau');
+    expect(bulls?.realPlayoffPointDifferential).toBe(68);
   });
 });

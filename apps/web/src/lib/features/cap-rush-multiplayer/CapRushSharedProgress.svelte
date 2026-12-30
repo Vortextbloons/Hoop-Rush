@@ -6,9 +6,6 @@
   import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
   import { capRushMultiplayerPendingH2H } from '@hoop-rush/application/cap-rush-multiplayer';
   import { capRushMultiplayerSeasonWindow } from './cap-rush-multiplayer-derived.js';
-  import { buildCapRushMultiplayerCalendar } from './cap-rush-multiplayer-calendar.js';
-  import { seatScheduleCells } from './cap-rush-multiplayer-presentation.js';
-  import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
@@ -81,23 +78,6 @@
   const localTeamId = $derived(
     locked === null ? null : locked.seats[localSeat].franchise.franchiseId,
   );
-  const otherTeamId = $derived(
-    locked === null ? null : locked.seats[otherSeat].franchise.franchiseId,
-  );
-  const calendar = $derived.by(() => {
-    if (season === null || locked === null || localTeamId === null || otherTeamId === null) {
-      return null;
-    }
-    return buildCapRushMultiplayerCalendar({
-      cells: seatScheduleCells({
-        schedule: locked.leagueSchedule,
-        games: season.games,
-        teamId: localTeamId,
-        opponentTeamId: otherTeamId,
-      }),
-      opponentNameOf: (opponentId) => teamNameOf(locked, opponentId),
-    });
-  });
   const played = $derived(localRecord?.played ?? 0);
   const remaining = $derived(Math.max(0, CAP_RUSH_GAME_COUNT - played));
   const h2hGame = $derived(
@@ -236,7 +216,7 @@
       </div>
 
       <div class="min-w-0">
-        <StatGrid columns={3} mobile={3}>
+        <StatGrid columns={3} mobile={2}>
           <StatTile label="Points for" size="lg" surface="tile" value={localRecord.pointsFor} />
           <StatTile
             label="Points against"
@@ -256,7 +236,7 @@
             />
           {:else}
             <span
-              class="grid h-7 w-7 shrink-0 place-items-center rounded bg-surface-3 font-display text-[9px] font-extrabold text-muted-foreground"
+              class="grid h-7 w-7 shrink-0 place-items-center rounded bg-surface-3 font-display text-[11px] font-extrabold text-muted-foreground"
               aria-hidden="true"
             >
               ?
@@ -274,32 +254,6 @@
         </div>
       </div>
     </div>
-
-    {#if calendar !== null}
-      <SeasonSimSurface
-        eyebrow="Shared season"
-        title="Your schedule"
-        metrics={[
-          { label: 'You', value: `${String(localRecord.wins)}–${String(localRecord.losses)}` },
-          { label: 'Opponent', value: `${String(otherRecord.wins)}–${String(otherRecord.losses)}` },
-        ]}
-        statusLabel={calendar.nextGame === null
-          ? 'Regular season complete'
-          : `Game ${String(calendar.nextGame.slot)} of ${String(CAP_RUSH_GAME_COUNT)}`}
-        months={calendar.months}
-        games={calendar.games}
-        label="Your shared-season schedule"
-        simulating={season.frontierSlot < CAP_RUSH_GAME_COUNT && h2h === null}
-        simStatusLine={h2h !== null ? nextStep.title : null}
-        latestResult={latest === null
-          ? null
-          : {
-              won: latest.won,
-              label: teamName(latest.opponentId),
-              scoreLabel: `${String(latest.pointsFor)}–${String(latest.pointsAgainst)}`,
-            }}
-      />
-    {/if}
 
     <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
       <div

@@ -117,9 +117,8 @@
             {#if !disabled}
               <button
                 type="button"
-                class="grid size-8 shrink-0 place-items-center rounded-md border border-transparent text-muted-foreground outline-none transition-colors hover:border-line-soft hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                class="grid size-11 shrink-0 place-items-center rounded-md border border-transparent text-muted-foreground outline-none transition-colors hover:border-line-soft hover:bg-surface-2 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                 aria-label={`Clear ${role.label.toLowerCase()}`}
-                title="Clear"
                 onclick={() => {
                   onChange(role.key, null);
                   if (isActive) activeRole = null;

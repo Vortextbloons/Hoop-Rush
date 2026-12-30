@@ -99,7 +99,17 @@
 
     .bcast-recap-star {
       grid-column: 2 / -1;
+      grid-row: 2;
       padding-top: 0.15rem;
+    }
+
+    .bcast-recap-star:empty {
+      display: none;
+    }
+
+    .bcast-recap-run-rec {
+      grid-column: 4;
+      grid-row: 1;
     }
   }
 
@@ -142,7 +152,7 @@
   .bcast-recap-vs {
     color: #6e7584;
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.6875rem;
     font-weight: 800;
   }
 
@@ -159,7 +169,7 @@
     background: rgb(245 184 46 / 0.18);
     color: #fde047;
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-style: normal;
     font-weight: 800;
   }
@@ -193,7 +203,7 @@
     padding: 0.08rem 0.26rem;
     border-radius: 0.12rem;
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-style: normal;
     font-weight: 800;
   }
@@ -232,14 +242,14 @@
   .bcast-recap-star :global(em) {
     color: #8c93a5;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     font-style: normal;
   }
 
   .bcast-recap-run-rec {
     color: #9ca3b0;
     font-family: var(--font-mono);
-    font-size: 0.64rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     font-variant-numeric: tabular-nums;
     text-align: right;

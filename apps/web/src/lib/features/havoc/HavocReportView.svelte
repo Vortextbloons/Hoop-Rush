@@ -401,7 +401,7 @@
                 {#snippet identity(line)}
                   <span class="block max-w-44 truncate text-left font-semibold">
                     {line.displayName}
-                    <span class="ml-1 font-mono text-[10px] font-normal text-muted-foreground">
+                    <span class="ml-1 font-mono text-[11px] font-normal text-muted-foreground">
                       {havocParticipantKindLabel(line.kind)}
                     </span>
                   </span>
@@ -421,7 +421,7 @@
                 {/snippet}
               </PlayerStatsTable>
             </div>
-            <p class="mt-2 font-mono text-[10px] text-muted-foreground">
+            <p class="mt-2 font-mono text-[11px] text-muted-foreground">
               Production index {slot.productionIndex.havoc} vs {slot.productionIndex.normal} · gain {signed(
                 slot.productionIndex.gain,
               )}

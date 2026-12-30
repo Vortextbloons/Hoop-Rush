@@ -82,7 +82,7 @@
       </span>
     {/if}
     <div class="min-w-0 flex-1">
-      <p class="font-mono text-[9px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
         Selected lot · {positionLabel(player.position)}
       </p>
       <h3
@@ -90,7 +90,7 @@
       >
         {player.displayName}
       </h3>
-      <p class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[9px] text-muted-foreground">
+      <p class="mt-0.5 flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground">
         {#if team !== null && art !== null}
           <TeamLogo
             manifest={art.manifest}
@@ -106,21 +106,21 @@
       </p>
       <div class="mt-1 flex flex-wrap gap-1">
         <span
-          class="rounded border px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] uppercase {bucketClass(
+          class="rounded border px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {bucketClass(
             player.bucket,
           )}"
         >
           {bucketLabel(player.bucket)}
         </span>
         <span
-          class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
+          class="rounded border border-line-soft bg-surface-1 px-1 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
         >
           {player.position}
         </span>
       </div>
     </div>
     <div class="shrink-0 text-right">
-      <p class="font-mono text-[8px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
         OVR
       </p>
       <p class="font-display text-3xl leading-none font-extrabold tabular-nums">
@@ -131,7 +131,7 @@
 
   <dl class="grid grid-cols-2 gap-2 border-t border-line-soft pt-2.5 sm:grid-cols-3">
     <div class="min-w-0 rounded-lg bg-surface-1 px-2 py-1.5">
-      <dt class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+      <dt class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
         {auction === null ? 'Minimum' : 'Current offer'}
       </dt>
       <dd class="mt-0.5 font-mono text-xs font-bold tabular-nums" class:offer-pulse={pulse}>
@@ -139,7 +139,7 @@
       </dd>
     </div>
     <div class="min-w-0 rounded-lg bg-surface-1 px-2 py-1.5">
-      <dt class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+      <dt class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
         {auction?.status === 'open' ? 'Lot closes in' : 'Lot status'}
       </dt>
       <dd
@@ -148,12 +148,12 @@
       >
         <span>{clock.label}</span>
         {#if extended}
-          <span class="font-mono text-[8px] font-bold uppercase text-accent">Extended</span>
+          <span class="font-mono text-[11px] font-bold uppercase text-accent">Extended</span>
         {/if}
       </dd>
     </div>
     <div class="col-span-2 min-w-0 rounded-lg bg-surface-1 px-2 py-1.5 sm:col-span-1">
-      <dt class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+      <dt class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
         {ownershipLabel}
       </dt>
       <dd class="mt-0.5 truncate text-xs font-semibold">{leaderText}</dd>

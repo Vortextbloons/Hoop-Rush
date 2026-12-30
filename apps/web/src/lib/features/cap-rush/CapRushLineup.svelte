@@ -101,25 +101,28 @@
       <div class="flex items-center gap-2">
         {#if coverage.withEvidence > 0}
           <span
-            class="flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[9px] font-bold tracking-[0.04em] uppercase {playoffStatus ===
+            class="flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[11px] font-bold tracking-[0.04em] uppercase {playoffStatus ===
             'active'
               ? 'border-positive/50 bg-positive/10 text-positive'
               : playoffStatus === 'pending'
                 ? 'border-accent/50 bg-accent/10 text-accent'
                 : 'border-line-soft text-muted-foreground'}"
-            title={`Playoff form is recorded for ${String(coverage.withEvidence)} of ${String(coverage.total)} starters: ${statusLabel[playoffStatus]}.`}
           >
             PO {coverage.withEvidence}/{coverage.total}
             <span class="font-normal opacity-80">{statusLabel[playoffStatus]}</span>
           </span>
         {/if}
-        <span class="font-mono text-[10px] tracking-[0.14em] text-muted-foreground uppercase">
+        <span class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase">
           {filled}/5
         </span>
       </div>
     {/snippet}
   </SectionHeading>
-  <CourtCanvas ariaLabel="Your five on the court" mirrored style="--court-slot-width: 92px">
+  <CourtCanvas
+    ariaLabel="Your five on the court"
+    mirrored
+    style="--court-slot-width: clamp(56px, 22vw, 92px)"
+  >
     {#snippet slot({ index })}
       {@const slot = slots[index]!}
       {@const player = slot.player}
@@ -162,13 +165,12 @@
           </span>
         {/if}
         <span
-          class="absolute -top-1 -left-1 rounded bg-primary px-1 py-px font-mono text-[9px] font-bold text-primary-foreground"
+          class="absolute -top-1 -left-1 rounded bg-primary px-1 py-px font-mono text-[11px] font-bold text-primary-foreground"
         >
           {slot.slot}
         </span>
         {#if slot.highestPaid}<span
             class="absolute -top-1 -right-1 rounded-full bg-card p-1 text-accent"
-            title="Highest-paid player"
           >
             <Crown size={12} aria-hidden="true" /><span class="sr-only">Highest-paid player</span>
           </span>{/if}
@@ -232,7 +234,7 @@
     margin-top: 4px;
     width: 100%;
     font-family: var(--font-display);
-    font-size: 10px;
+    font-size: 11px;
   }
   .slot-salary {
     display: flex;
@@ -240,7 +242,7 @@
     justify-content: center;
     gap: 3px;
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
   }
   .slot-playoff {
     display: inline-flex;

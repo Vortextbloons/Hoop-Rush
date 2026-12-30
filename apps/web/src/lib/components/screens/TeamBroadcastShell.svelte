@@ -150,7 +150,7 @@
     background: var(--bcast-home-bright, var(--rw-home-bright, #1968b8));
     color: var(--bcast-ink, #f8f9fb);
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.08em;
   }
@@ -180,7 +180,7 @@
     margin: 0.18rem 0 0;
     color: var(--bcast-muted, var(--rw-muted, var(--color-muted-foreground)));
     font-family: var(--font-mono);
-    font-size: 0.58rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     text-transform: uppercase;
   }
@@ -207,7 +207,7 @@
   .tb-shell :global(.tb-kpi > span) {
     color: var(--bcast-dim, var(--rw-dim, var(--color-muted-foreground)));
     font-family: var(--font-mono);
-    font-size: 0.5rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.08em;
   }
@@ -290,7 +290,7 @@
       padding: 0 0.55rem 0.35rem;
       color: var(--rw-muted, var(--color-muted-foreground));
       font-family: var(--font-mono);
-      font-size: 0.58rem;
+      font-size: 0.6875rem;
       font-weight: 700;
       letter-spacing: 0.06em;
       white-space: nowrap;

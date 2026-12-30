@@ -50,7 +50,7 @@
               />
             </div>
             <span class="hm-rail-name">{slot.displayName}</span>
-            <span class="hm-rail-mutations" title={mutationEntriesSummary(slot.mutations)}>
+            <span class="hm-rail-mutations">
               {mutationEntriesSummary(slot.mutations)}
             </span>
           </div>
@@ -105,7 +105,7 @@
   }
   .hm-rail-count {
     font-family: var(--font-mono);
-    font-size: 10px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.1em;
     color: var(--h-muted-soft);
@@ -113,9 +113,11 @@
   summary {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
-    align-items: baseline;
+    align-items: center;
     gap: 8px;
-    padding: 0;
+    min-height: 2.75rem;
+    padding: 0.5rem 0;
+    cursor: pointer;
   }
   .hm-rail-title {
     font-family: var(--font-display);
@@ -151,7 +153,7 @@
   }
   .hm-rail-slot {
     font-family: var(--font-mono);
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 700;
     letter-spacing: 0.12em;
     color: var(--h-muted-soft);
@@ -173,7 +175,7 @@
   }
   .hm-rail-mutations {
     overflow: hidden;
-    font-size: 10px;
+    font-size: 11px;
     line-height: 1.3;
     color: var(--h-muted);
     text-overflow: ellipsis;

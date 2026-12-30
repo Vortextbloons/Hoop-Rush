@@ -490,8 +490,10 @@
     if (!open) selectedTeamId = null;
   }}
   size="xl"
-  layout="center"
+  layout="sheet"
+  grabHandle
   headerClass="mb-4"
+  contentClass="overflow-y-auto"
 >
   {#snippet header()}
     <p class="ui-label">Team detail</p>

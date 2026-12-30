@@ -171,20 +171,20 @@
 
   <div class="flex flex-wrap items-center gap-2">
     <span
-      class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[10px] uppercase"
+      class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase"
     >
       {recordLabel(record.wins, record.losses)}
     </span>
     {#if record.seed !== null}
       <span
-        class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[10px] uppercase"
+        class="rounded-lg border border-line-soft bg-surface-1 px-2.5 py-1 font-mono text-[11px] uppercase"
       >
         Seed {record.seed}
       </span>
     {/if}
     {#if isUserTeam}
       <span
-        class="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[10px] text-accent uppercase"
+        class="rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1 font-mono text-[11px] text-accent uppercase"
       >
         {capStatusLabel(locked.payrollStatus)} · {formatMillions(locked.payrollDollars)}
       </span>
@@ -213,7 +213,7 @@
               />
             {:else}
               <span
-                class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[8px] font-bold"
+                class="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-surface-3 font-display text-[11px] font-bold"
               >
                 {initialsOf(starter.source.displayName)}
               </span>
@@ -222,17 +222,14 @@
               <button
                 type="button"
                 class="min-w-0 truncate rounded text-left text-[11px] font-semibold underline-offset-2 outline-none hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                title={`${starter.source.displayName} playoff adjustment`}
+                aria-label={`${starter.source.displayName} playoff adjustment`}
                 onclick={() => (selectedPlayerVersionId = starter.source.playerVersionId)}
               >
                 {starter.source.displayName}
               </button>
               <CapRushPlayoffMark row={playoffRow} status={playoffStatus} size="sm" />
             {:else}
-              <span
-                class="min-w-0 truncate text-[11px] font-semibold"
-                title={starter.source.displayName}
-              >
+              <span class="min-w-0 truncate text-[11px] font-semibold">
                 {starter.source.displayName}
               </span>
             {/if}
@@ -244,11 +241,11 @@
 
   <Panel as="section" padding="none" aria-label="Playoff performance coverage" class="p-3">
     <div class="flex items-center justify-between gap-2">
-      <p class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase">
         Playoff form
       </p>
       {#if playoffCoverage.withEvidence > 0}
-        <span class="font-mono text-[10px] tabular-nums text-muted-foreground">
+        <span class="font-mono text-[11px] tabular-nums text-muted-foreground">
           {playoffCoverage.withEvidence}/{playoffCoverage.total} sampled
         </span>
       {/if}
@@ -266,7 +263,7 @@
       aria-label="Active payroll effects"
       class="rounded-xl border border-accent/30 bg-accent/5 p-3"
     >
-      <p class="font-mono text-[9px] font-bold tracking-[0.12em] text-accent uppercase">
+      <p class="font-mono text-[11px] font-bold tracking-[0.12em] text-accent uppercase">
         Active effects
       </p>
       <ul class="mt-2 grid grid-cols-2 gap-x-4 gap-y-1">
@@ -283,7 +280,7 @@
   {#if schedule.length > 0}
     <section aria-label="Team schedule" class="rounded-xl border border-line-soft">
       <p
-        class="px-3 pt-2 font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
+        class="px-3 pt-2 font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
       >
         Schedule
       </p>
@@ -293,15 +290,15 @@
             {#each schedule as game (game.gameId)}
               <tr class="border-t border-line-soft/60">
                 <td
-                  class="w-10 px-3 py-1.5 font-mono text-[9px] text-muted-foreground tabular-nums"
+                  class="w-10 px-3 py-1.5 font-mono text-[11px] text-muted-foreground tabular-nums"
                 >
                   {game.slot}
                 </td>
-                <td class="px-2 py-1.5 font-mono text-[9px] text-muted-foreground uppercase">
+                <td class="px-2 py-1.5 font-mono text-[11px] text-muted-foreground uppercase">
                   {game.home ? 'vs' : '@'}
                 </td>
                 <td class="w-full min-w-0 px-2 py-1.5">
-                  <span class="block truncate text-[11px]" title={opponentName(game.opponentId)}>
+                  <span class="block truncate text-[11px]">
                     {opponentName(game.opponentId)}
                   </span>
                 </td>
@@ -317,7 +314,7 @@
                         : game.result.homePoints}
                     <button
                       type="button"
-                      class="rounded border border-line-soft px-2 py-0.5 font-mono text-[10px] tabular-nums outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {game
+                      class="rounded border border-line-soft px-2 py-0.5 font-mono text-[11px] tabular-nums outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring {game
                         .result.winnerTeamId === teamId
                         ? 'text-positive'
                         : 'text-negative'}"
@@ -326,7 +323,7 @@
                       {userPoints}–{otherPoints}
                     </button>
                   {:else}
-                    <span class="font-mono text-[9px] text-muted-foreground uppercase">—</span>
+                    <span class="font-mono text-[11px] text-muted-foreground uppercase">—</span>
                   {/if}
                 </td>
               </tr>

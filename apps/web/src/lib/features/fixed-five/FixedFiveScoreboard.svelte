@@ -121,7 +121,7 @@
   }
   .player-name small {
     display: block;
-    font-size: 10px;
+    font-size: 11px;
     color: var(--color-muted-foreground);
     margin-top: 5px;
   }
@@ -131,7 +131,7 @@
     gap: 5px;
     flex-shrink: 0;
     color: var(--color-muted-foreground);
-    font-size: 10px;
+    font-size: 11px;
   }
   .presence > span {
     width: 5px;

@@ -164,7 +164,7 @@
           >
             {subject.displayName}
           </Dialog.Title>
-          <p class="font-mono text-[10px] text-muted-foreground">
+          <p class="font-mono text-[11px] text-muted-foreground">
             {subject.seasonKey} · {formatPositions(subject.positionsPlayable)}
             {#if presentation !== null}
               {#each ratingBadges(subject, presentation) as badge (badge.label)}
@@ -181,7 +181,7 @@
 
   {#if player}
     {@const subject = player}
-    <p class="mt-3 font-mono text-[10px] tracking-wide text-muted-foreground uppercase">
+    <p class="mt-3 font-mono text-[11px] tracking-wide text-muted-foreground uppercase">
       {subjectPlaced ? 'Move to a position' : 'Choose a position'}
     </p>
 
@@ -205,22 +205,24 @@
           {#snippet trailing()}
             {#if opt.state === 'self'}
               <Check class="h-4 w-4 text-primary" />
-              <span class="font-mono text-[10px] tracking-wide uppercase">Current</span>
+              <span class="font-mono text-[11px] tracking-wide uppercase">Current</span>
             {:else if opt.state === 'displace' && opt.plan !== null}
               {@const secondaryMoves = secondaryMovesFor(opt.plan, subject.playerId)}
               <ArrowRight class="h-4 w-4 shrink-0 text-accent" />
-              <span class="font-mono text-[10px] tracking-wide uppercase text-accent">
+              <span
+                class="min-w-0 text-right font-mono text-[11px] leading-tight tracking-wide uppercase text-accent"
+              >
                 Moves {secondaryMoves.length} player{secondaryMoves.length === 1 ? '' : 's'}:
                 {secondaryMoves.map(moveLabel).join(', ')}
               </span>
             {:else if opt.state === 'swap'}
               <ArrowRight class="h-4 w-4 shrink-0 text-accent" />
-              <span class="font-mono text-[10px] tracking-wide uppercase text-accent">Swap</span>
+              <span class="font-mono text-[11px] tracking-wide uppercase text-accent">Swap</span>
             {:else if opt.state === 'blocked'}
               <Lock class="h-4 w-4 shrink-0" />
-              <span class="font-mono text-[10px] tracking-wide uppercase">Occupied</span>
+              <span class="font-mono text-[11px] tracking-wide uppercase">Occupied</span>
             {:else if opt.state === 'cant-play'}
-              <span class="font-mono text-[10px] tracking-wide uppercase">Can't play</span>
+              <span class="font-mono text-[11px] tracking-wide uppercase">Can't play</span>
             {:else}
               <Plus class="h-4 w-4 shrink-0 text-primary" />
             {/if}

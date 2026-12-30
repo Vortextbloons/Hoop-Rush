@@ -108,7 +108,7 @@
     <div class="flex items-center gap-3">
       {#if lastGame}
         <div class="grid justify-items-end leading-none">
-          <span class="font-mono text-[0.48rem] font-extrabold tracking-[0.1em] text-[#6e7584]">
+          <span class="font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[#6e7584]">
             {isPlayoff ? 'SERIES' : 'SEASON'}
           </span>
           <strong class="mt-0.5 font-display text-[1.7rem] font-extrabold tabular-nums">
@@ -131,7 +131,7 @@
   <div class="grid min-h-0 flex-[1_1_auto] content-start gap-3.5 overflow-y-auto px-4.5 py-3.5">
     {#if report.newMilestones.length > 0}
       <ul
-        class="m-0 flex flex-wrap gap-1.5 p-0 list-none [&>li]:inline-flex [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-[0.2rem] [&>li]:border [&>li]:border-[rgb(245_184_46/0.45)] [&>li]:bg-[rgb(245_184_46/0.12)] [&>li]:px-2.5 [&>li]:py-1 [&>li]:font-mono [&>li]:text-[0.6rem] [&>li]:font-extrabold [&>li]:text-[#fde047]"
+        class="m-0 flex flex-wrap gap-1.5 p-0 list-none [&>li]:inline-flex [&>li]:items-center [&>li]:gap-1.5 [&>li]:rounded-[0.2rem] [&>li]:border [&>li]:border-[rgb(245_184_46/0.45)] [&>li]:bg-[rgb(245_184_46/0.12)] [&>li]:px-2.5 [&>li]:py-1 [&>li]:font-mono [&>li]:text-[0.6875rem] [&>li]:font-extrabold [&>li]:text-[#fde047]"
         aria-label="Milestones"
       >
         {#each report.newMilestones as milestone (milestone)}
@@ -232,7 +232,7 @@
                       >{injury.playerName}</strong
                     >
                     <span
-                      class="flex min-w-0 items-center gap-1 font-mono text-[0.52rem] text-[#8c93a5] uppercase"
+                      class="flex min-w-0 items-center gap-1 font-mono text-[0.6875rem] text-[#8c93a5] uppercase"
                     >
                       <TeamLogo
                         team={injuryTeam}
@@ -245,7 +245,7 @@
                   </div>
                 </div>
                 <span
-                  class="flex-none rounded-[0.14rem] bg-[rgb(239_68_68/0.18)] px-1.5 py-0.5 font-mono text-[0.56rem] font-extrabold text-[#f87171]"
+                  class="flex-none rounded-[0.14rem] bg-[rgb(239_68_68/0.18)] px-1.5 py-0.5 font-mono text-[0.6875rem] font-extrabold text-[#f87171]"
                 >
                   {injury.gamesRemaining}G
                 </span>
@@ -256,14 +256,16 @@
 
         {#if report.tiredPlayers.length > 0}
           <div class="grid gap-1 border-t border-white/[0.08] pt-2">
-            <span class="font-mono text-[0.5rem] font-extrabold tracking-[0.08em] text-[#f59e0b]">
+            <span
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.08em] text-[#f59e0b]"
+            >
               HEAVY LEGS
             </span>
             <div class="flex flex-wrap gap-1">
               {#each report.tiredPlayers as player (player.playerId)}
                 {@const tiredFace = findPlayer(scenario, player.playerId)?.player ?? null}
                 <span
-                  class="inline-flex items-center gap-1.5 rounded-[0.14rem] bg-[rgb(245_158_11/0.14)] px-1.5 py-0.5 text-[0.64rem] text-[#fcd34d]"
+                  class="inline-flex items-center gap-1.5 rounded-[0.14rem] bg-[rgb(245_158_11/0.14)] px-1.5 py-0.5 text-[0.6875rem] text-[#fcd34d]"
                 >
                   {#if tiredFace !== null}
                     <PlayerFace player={tiredFace} size="xs" legacyMask />
@@ -287,14 +289,14 @@
 
         <div class="grid grid-cols-3 gap-1.5">
           <div
-            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
           >
             <span>IDENTITY FIT</span>
             <strong>{Math.round(report.identityFit)}%</strong>
             <Meter size="sm" value={report.identityFit} tone="primary" />
           </div>
           <div
-            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
           >
             <span>MASTERY</span>
             <strong>{Math.round(report.mastery)}%</strong>
@@ -303,7 +305,7 @@
             </span>
           </div>
           <div
-            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.46rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
+            class="grid gap-0.5 rounded-[0.18rem] border border-white/[0.08] bg-[#161820] px-2 py-2 [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-extrabold [&>span]:tracking-[0.08em] [&>span]:text-[#6e7584] [&>strong]:font-display [&>strong]:text-[1.35rem] [&>strong]:leading-none [&>strong]:font-extrabold"
             title={trainingLabel(report.trainingLoad)}
           >
             <span>LOAD</span>
@@ -335,7 +337,7 @@
                   <div class="grid min-w-0 leading-[1.15]">
                     <strong class="truncate text-[0.76rem]">{race.leader}</strong>
                     <span
-                      class="flex min-w-0 items-center gap-1 font-mono text-[0.5rem] text-[#7c8494] uppercase"
+                      class="flex min-w-0 items-center gap-1 font-mono text-[0.6875rem] text-[#7c8494] uppercase"
                     >
                       <TeamLogo
                         team={raceTeam}
@@ -348,7 +350,7 @@
                   </div>
                 </div>
                 <span
-                  class="inline-flex items-center gap-0.5 rounded-[0.14rem] bg-[#232632] px-1.5 py-0.5 font-mono text-[0.5rem] font-extrabold text-[#9ca3b0] data-[move=down]:bg-[rgb(239_68_68/0.18)] data-[move=down]:text-[#f87171] data-[move=new]:bg-[rgb(212_245_54/0.2)] data-[move=new]:text-[#d4f536] data-[move=up]:bg-[rgb(34_197_94/0.18)] data-[move=up]:text-[#4ade80]"
+                  class="inline-flex items-center gap-0.5 rounded-[0.14rem] bg-[#232632] px-1.5 py-0.5 font-mono text-[0.6875rem] font-extrabold text-[#9ca3b0] data-[move=down]:bg-[rgb(239_68_68/0.18)] data-[move=down]:text-[#f87171] data-[move=new]:bg-[rgb(212_245_54/0.2)] data-[move=new]:text-[#d4f536] data-[move=up]:bg-[rgb(34_197_94/0.18)] data-[move=up]:text-[#4ade80]"
                   data-move={race.movement}
                 >
                   {#if race.movement === 'up'}
@@ -373,7 +375,7 @@
   <footer
     class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0d0e13] px-4.5 py-3 max-[520px]:justify-end"
   >
-    <span class="font-mono text-[0.54rem] font-bold text-[#6e7584] max-[520px]:hidden">
+    <span class="font-mono text-[0.6875rem] font-bold text-[#6e7584] max-[520px]:hidden">
       Press Esc or click outside to close
     </span>
     <Button tone="primary" onclick={onDismiss}>Continue</Button>

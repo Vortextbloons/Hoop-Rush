@@ -364,7 +364,7 @@
 
   .cal-jump-meta {
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     opacity: 0.82;
   }
@@ -432,7 +432,7 @@
   .cell-off .cell-date {
     color: var(--cal-muted);
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.6875rem;
     font-weight: 800;
     letter-spacing: 0.04em;
     white-space: nowrap;
@@ -515,7 +515,7 @@
   .detail,
   .up {
     font-family: var(--font-mono);
-    font-size: 0.54rem;
+    font-size: 0.6875rem;
     font-style: normal;
     font-weight: 800;
   }
@@ -573,7 +573,7 @@
     padding: 0.06rem 0.28rem;
     border-radius: 0.14rem;
     font-family: var(--font-mono);
-    font-size: 0.56rem;
+    font-size: 0.6875rem;
     font-weight: 800;
   }
   .next {
@@ -626,7 +626,7 @@
     .cal-weekdays span {
       color: var(--cal-dim);
       font-family: var(--font-mono);
-      font-size: 0.56rem;
+      font-size: 0.6875rem;
       font-weight: 800;
       letter-spacing: 0.1em;
       text-align: center;
@@ -659,7 +659,7 @@
     .cell-off .cell-date {
       color: rgb(255 255 255 / 0.62);
       font-family: var(--font-sans);
-      font-size: 0.66rem;
+      font-size: 0.6875rem;
       font-weight: 700;
       letter-spacing: 0;
       white-space: normal;
@@ -735,7 +735,7 @@
     .g-date strong {
       color: rgb(255 255 255 / 0.9);
       font-family: var(--font-sans);
-      font-size: 0.66rem;
+      font-size: 0.6875rem;
       font-weight: 700;
     }
     .g-date em,
@@ -762,7 +762,7 @@
     .vs {
       color: rgb(255 255 255 / 0.68);
       font-family: var(--font-mono);
-      font-size: 0.56rem;
+      font-size: 0.6875rem;
       font-weight: 800;
     }
     .g-opp {
@@ -778,7 +778,7 @@
     .sub {
       color: rgb(255 255 255 / 0.88);
       font-family: var(--font-mono);
-      font-size: 0.58rem;
+      font-size: 0.6875rem;
       font-style: normal;
       font-weight: 700;
       font-variant-numeric: tabular-nums;

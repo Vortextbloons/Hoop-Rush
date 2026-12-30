@@ -102,26 +102,26 @@
         <div class="relative z-[2] grid min-w-0 self-stretch content-start gap-1.5">
           <div class="flex flex-wrap items-center gap-1.5">
             <span
-              class="font-mono text-[0.56rem] font-extrabold tracking-[0.09em] text-[var(--rw-real)] uppercase"
+              class="font-mono text-[0.6875rem] font-extrabold tracking-[0.09em] text-[var(--rw-real)] uppercase"
             >
               {award.title}
             </span>
             {#if award.decided}
               <Badge
                 tone="accent"
-                class="border-transparent bg-[var(--rw-real)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]"
+                class="border-transparent bg-[var(--rw-real)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.6875rem] tracking-[0.08em]"
               >
                 <Crown size={10} aria-hidden="true" /> WINNER
               </Badge>
             {:else if hero?.isUserTeam}
               <Badge
                 tone="primary"
-                class="border-transparent bg-[var(--rw-lime)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]"
+                class="border-transparent bg-[var(--rw-lime)] text-[#0b0d10] rounded-[0.12rem] px-1 py-0.5 text-[0.6875rem] tracking-[0.08em]"
               >
                 YOUR TEAM
               </Badge>
             {:else}
-              <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]">
+              <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.6875rem] tracking-[0.08em]">
                 LIVE
               </Badge>
             {/if}
@@ -129,7 +129,7 @@
 
           {#if hero !== null}
             <div
-              class="inline-flex items-center gap-1.5 font-mono text-[0.56rem] font-bold text-[#c8cdd8] uppercase"
+              class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-bold text-[#c8cdd8] uppercase"
             >
               {#if heroTeam}
                 <TeamLogo
@@ -152,7 +152,7 @@
               <div class="mt-1 flex flex-wrap gap-1.5">
                 {#each heroChips as chip, ci (ci)}
                   <span
-                    class="rw-aw-chip inline-flex items-baseline gap-1 rounded-[0.18rem] border border-white/20 bg-[rgb(9_10_14/0.72)] px-1.5 py-1 leading-none backdrop-blur-sm [&>em]:font-mono [&>em]:text-[0.48rem] [&>em]:font-extrabold [&>em]:text-[var(--rw-muted)] [&>em]:not-italic [&>strong]:font-display [&>strong]:text-[1.05rem] [&>strong]:font-extrabold [&>strong]:text-white tabular-nums"
+                    class="rw-aw-chip inline-flex items-baseline gap-1 rounded-[0.18rem] border border-white/20 bg-[rgb(9_10_14/0.72)] px-1.5 py-1 leading-none backdrop-blur-sm [&>em]:font-mono [&>em]:text-[0.6875rem] [&>em]:font-extrabold [&>em]:text-[var(--rw-muted)] [&>em]:not-italic [&>strong]:font-display [&>strong]:text-[1.05rem] [&>strong]:font-extrabold [&>strong]:text-white tabular-nums"
                   >
                     <strong>{chip.value}</strong>
                     {#if chip.label}<em>{chip.label}</em>{/if}
@@ -160,7 +160,7 @@
                 {/each}
               </div>
             {:else}
-              <p class="m-0 font-mono text-[0.6rem] text-[var(--rw-muted)]">{hero.statLine}</p>
+              <p class="m-0 font-mono text-[0.6875rem] text-[var(--rw-muted)]">{hero.statLine}</p>
             {/if}
           {:else}
             <h3
@@ -168,7 +168,7 @@
             >
               Pending
             </h3>
-            <p class="m-0 font-mono text-[0.6rem] text-[var(--rw-muted)]">
+            <p class="m-0 font-mono text-[0.6875rem] text-[var(--rw-muted)]">
               No qualified candidates yet.
             </p>
           {/if}
@@ -212,7 +212,7 @@
             {@const gapPct = Math.min(100, Math.max(12, (cand.score / topScore) * 100))}
             <li data-user={cand.isUserTeam ? 'true' : undefined}>
               <span
-                class="text-center font-mono text-[0.68rem] font-extrabold text-[var(--rw-dim)]"
+                class="text-center font-mono text-[0.6875rem] font-extrabold text-[var(--rw-dim)]"
               >
                 {i + 2}
               </span>
@@ -242,13 +242,13 @@
                     {cand.displayName}
                   </strong>
                   <span
-                    class="flex-none font-mono text-[0.5rem] font-extrabold text-[var(--rw-dim)]"
+                    class="flex-none font-mono text-[0.6875rem] font-extrabold text-[var(--rw-dim)]"
                   >
                     {rTeam.abbreviation}
                   </span>
                 </div>
                 <span
-                  class="overflow-hidden font-mono text-[0.58rem] font-semibold whitespace-nowrap text-ellipsis text-[#b4bbc8]"
+                  class="overflow-hidden font-mono text-[0.6875rem] font-semibold whitespace-nowrap text-ellipsis text-[#b4bbc8]"
                 >
                   {compactStatLine(cand.statLine)}
                 </span>
@@ -278,12 +278,12 @@
     class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded border border-dashed border-white/20 bg-[#101116] px-3.5 py-2.5"
   >
     <span
-      class="inline-flex items-center gap-1.5 font-mono text-[0.56rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
+      class="inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
     >
       <Trophy size={13} aria-hidden="true" /> DECIDED IN PLAYOFFS
     </span>
     <div
-      class="flex flex-wrap gap-1.5 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-white/[0.12] [&>span]:px-2 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.54rem] [&>span]:font-bold [&>span]:text-[var(--rw-muted)] [&>span]:uppercase"
+      class="flex flex-wrap gap-1.5 [&>span]:rounded-[0.16rem] [&>span]:border [&>span]:border-white/[0.12] [&>span]:px-2 [&>span]:py-0.5 [&>span]:font-mono [&>span]:text-[0.6875rem] [&>span]:font-bold [&>span]:text-[var(--rw-muted)] [&>span]:uppercase"
     >
       {#each pendingPlayoffAwards as pa (pa.id)}
         <span>{pa.title}</span>
@@ -295,7 +295,7 @@
 <!-- Positional All-League Honors (Readable 2-Line Rows with Full Stats) -->
 {#if lineupAwards.length > 0}
   <div
-    class="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
+    class="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
   >
     <Trophy size={14} aria-hidden="true" />
     <span>ALL-LEAGUE POSITIONAL HONORS</span>
@@ -308,9 +308,9 @@
             <h3 class="m-0 font-display text-[1.2rem] leading-none font-extrabold uppercase">
               {award.title}
             </h3>
-            <p class="mt-0.5 mb-0 text-[0.66rem] text-[var(--rw-dim)]">{award.subtitle}</p>
+            <p class="mt-0.5 mb-0 text-[0.6875rem] text-[var(--rw-dim)]">{award.subtitle}</p>
           </div>
-          <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.48rem] tracking-[0.08em]">
+          <Badge class="rounded-[0.12rem] px-1 py-0.5 text-[0.6875rem] tracking-[0.08em]">
             {award.decided ? 'FINAL' : 'LIVE'}
           </Badge>
         </header>
@@ -322,7 +322,7 @@
             {@const lTeam = teamOf(scenario, cand.teamId)}
             <li data-user={cand.isUserTeam ? 'true' : undefined}>
               <span
-                class="grid h-5.5 place-items-center rounded-[0.16rem] bg-[#232632] font-mono text-[0.58rem] font-extrabold text-[var(--rw-real)]"
+                class="grid h-5.5 place-items-center rounded-[0.16rem] bg-[#232632] font-mono text-[0.6875rem] font-extrabold text-[var(--rw-real)]"
               >
                 {['G', 'G', 'F', 'F', 'C'][i] ?? ''}
               </span>
@@ -341,13 +341,13 @@
                     {cand.displayName}
                   </strong>
                   <em
-                    class="font-mono text-[0.5rem] font-extrabold text-[var(--rw-dim)] not-italic"
+                    class="font-mono text-[0.6875rem] font-extrabold text-[var(--rw-dim)] not-italic"
                   >
                     {lTeam.abbreviation}
                   </em>
                 </div>
                 <span
-                  class="overflow-hidden font-mono text-[0.56rem] whitespace-nowrap text-ellipsis text-[#b4bbc8]"
+                  class="overflow-hidden font-mono text-[0.6875rem] whitespace-nowrap text-ellipsis text-[#b4bbc8]"
                 >
                   {compactStatLine(cand.statLine)}
                 </span>
@@ -413,8 +413,9 @@
   }
   @media (max-width: 520px) {
     .rw-aw-card[data-featured='true'] .rw-aw-stage {
-      grid-template-columns: minmax(0, 1fr) 7.4rem;
+      grid-template-columns: minmax(0, 1fr) 4.75rem;
       min-height: 9.6rem;
+      padding-left: 0.75rem;
     }
   }
   .rw-aw-card[data-featured='true'] .rw-aw-hero-name {

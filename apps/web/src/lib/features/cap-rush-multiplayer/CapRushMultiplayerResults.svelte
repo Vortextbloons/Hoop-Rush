@@ -600,7 +600,7 @@
     border-width: 1px;
     border-radius: 2rem;
     padding: 0.2rem 0.5rem;
-    font: 700 0.55rem var(--font-mono);
+    font: 700 0.6875rem var(--font-mono);
     text-transform: uppercase;
   }
   .mutation-list {

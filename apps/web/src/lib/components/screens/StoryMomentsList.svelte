@@ -53,7 +53,7 @@
   .bcast-moment-when {
     color: #7c8494;
     font-family: var(--font-mono);
-    font-size: 0.57rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;

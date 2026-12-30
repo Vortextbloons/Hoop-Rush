@@ -46,7 +46,7 @@
   <div class="overflow-hidden rounded">
     <CourtCanvas
       ariaLabel="Projected starting five on the court"
-      style="--court-radius: 0.35rem; --court-min-height: 360px; --court-min-height-sm: 440px; --court-slot-width: 90px; --court-slot-width-sm: 112px; --court-band-inset: 12%; --court-line: rgba(255,255,255,0.58); --court-key-line: rgba(255,255,255,0.46);"
+      style="--court-radius: 0.35rem; --court-min-height: 360px; --court-min-height-sm: 440px; --court-slot-width: clamp(58px, 23vw, 90px); --court-slot-width-sm: 112px; --court-band-inset: 12%; --court-line: rgba(255,255,255,0.58); --court-key-line: rgba(255,255,255,0.46);"
     >
       {#snippet slot({ index, label })}
         {@const player = starters[index] ?? null}
@@ -62,7 +62,7 @@
             onclick={() => onSelect(player.playerId)}
           >
             <div
-              class="relative grid place-items-center [&>em]:absolute [&>em]:-top-[0.45rem] [&>em]:-left-2 [&>em]:rounded-[0.14rem] [&>em]:bg-[#d4f536] [&>em]:px-1 [&>em]:py-0.5 [&>em]:font-mono [&>em]:text-[0.5rem] [&>em]:font-extrabold [&>em]:text-[#0b0d10] [&>em]:not-italic [&>em]:[text-shadow:none]"
+              class="relative grid place-items-center [&>em]:absolute [&>em]:-top-[0.45rem] [&>em]:-left-2 [&>em]:rounded-[0.14rem] [&>em]:bg-[#d4f536] [&>em]:px-1 [&>em]:py-0.5 [&>em]:font-mono [&>em]:text-[0.6875rem] [&>em]:font-extrabold [&>em]:text-[#0b0d10] [&>em]:not-italic [&>em]:[text-shadow:none]"
             >
               <PlayerFace
                 {player}
@@ -78,20 +78,20 @@
             >
               {player.displayName}
             </span>
-            <span class="font-mono text-[0.52rem] font-bold text-[#f8f9fb]">
+            <span class="font-mono text-[0.6875rem] font-bold text-[#f8f9fb]">
               {player.summaryRatings.overallRating} OVR · {Math.round(
                 expectedMinutes[player.playerId] ?? 0,
               )}M
             </span>
             {#if (healthEntry?.injuryGamesRemaining ?? 0) > 0}
               <span
-                class="rounded-[0.12rem] px-1 py-0.5 font-mono text-[0.48rem] font-extrabold [text-shadow:none] bg-red-500 text-white"
+                class="rounded-[0.12rem] px-1 py-0.5 font-mono text-[0.6875rem] font-extrabold [text-shadow:none] bg-red-500 text-white"
               >
                 OUT {healthEntry?.injuryGamesRemaining}
               </span>
             {:else if tier === 'star'}
               <span
-                class="rounded-[0.12rem] px-1 py-0.5 font-mono text-[0.48rem] font-extrabold [text-shadow:none] bg-[#d4f536] text-[#0b0d10]"
+                class="rounded-[0.12rem] px-1 py-0.5 font-mono text-[0.6875rem] font-extrabold [text-shadow:none] bg-[#d4f536] text-[#0b0d10]"
               >
                 STAR
               </span>
@@ -102,7 +102,7 @@
             class="grid cursor-pointer justify-items-center gap-1 border-0 bg-transparent p-0 text-white [text-shadow:0_1px_3px_rgb(0_0_0/0.8)]"
           >
             <div
-              class="relative grid place-items-center [&>em]:absolute [&>em]:-top-[0.45rem] [&>em]:-left-2 [&>em]:rounded-[0.14rem] [&>em]:bg-[#d4f536] [&>em]:px-1 [&>em]:py-0.5 [&>em]:font-mono [&>em]:text-[0.5rem] [&>em]:font-extrabold [&>em]:text-[#0b0d10] [&>em]:not-italic [&>em]:[text-shadow:none]"
+              class="relative grid place-items-center [&>em]:absolute [&>em]:-top-[0.45rem] [&>em]:-left-2 [&>em]:rounded-[0.14rem] [&>em]:bg-[#d4f536] [&>em]:px-1 [&>em]:py-0.5 [&>em]:font-mono [&>em]:text-[0.6875rem] [&>em]:font-extrabold [&>em]:text-[#0b0d10] [&>em]:not-italic [&>em]:[text-shadow:none]"
             >
               <span>+</span><em>{label}</em>
             </div>

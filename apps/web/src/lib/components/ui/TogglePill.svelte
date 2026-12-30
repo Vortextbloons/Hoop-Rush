@@ -27,7 +27,7 @@
 <style>
   .ui-toggle-pill {
     display: inline-flex;
-    min-height: var(--ui-chip-height, 2.25rem);
+    min-height: var(--ui-chip-height, 2.75rem);
     align-items: center;
     justify-content: center;
     gap: 0.375rem;
@@ -65,5 +65,11 @@
   .ui-toggle-pill:focus-visible {
     outline: 2px solid var(--ui-focus);
     outline-offset: 2px;
+  }
+
+  @media (pointer: coarse) {
+    .ui-toggle-pill {
+      min-height: 2.75rem;
+    }
   }
 </style>

@@ -52,7 +52,9 @@
   );
 </script>
 
-<div class="grid grid-cols-2 {compact ? 'gap-2.5 sm:gap-4' : 'gap-3 sm:gap-5'}">
+<div
+  class="grid grid-cols-1 min-[380px]:grid-cols-2 {compact ? 'gap-2.5 sm:gap-4' : 'gap-3 sm:gap-5'}"
+>
   <div>
     <h2 id="{idPrefix}-franchise-label" class="ui-label" data-tone="muted">
       {franchiseLabel}
@@ -98,7 +100,7 @@
               value=""
               label={anyFranchiseLabel}
               aria-label={anyFranchiseLabel}
-              class="cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
+              class="min-h-11 cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
             >
               {#snippet children({ selected })}
                 <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">
@@ -116,7 +118,7 @@
                 value={entry.franchiseId}
                 label={entry.displayName}
                 aria-label={`${franchiseAbbreviation(entry.franchiseId)}, ${entry.displayName}`}
-                class="cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
+                class="min-h-11 cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
               >
                 {#snippet children({ selected })}
                   <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">
@@ -169,7 +171,7 @@
               value=""
               label="Any decade"
               aria-label="Any decade"
-              class="cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
+              class="min-h-11 cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
             >
               {#snippet children({ selected })}
                 <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">
@@ -186,7 +188,7 @@
               <Select.Item
                 value={entry.eraId}
                 label={entry.label}
-                class="cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
+                class="min-h-11 cursor-pointer select-none rounded-md outline-none transition-colors data-[disabled]:cursor-not-allowed data-[disabled]:opacity-40 data-[highlighted]:bg-surface-3 data-[selected]:bg-primary/10"
               >
                 {#snippet children({ selected })}
                   <span class="flex w-full items-center gap-2.5 py-1 pr-1 pl-0.5">

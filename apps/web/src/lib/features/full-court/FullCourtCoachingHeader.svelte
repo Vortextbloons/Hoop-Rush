@@ -55,15 +55,15 @@
 {#if !readOnly}
   <div
     class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3.5 py-2 transition-colors {dirty
-      ? 'sticky top-2 z-20 border-primary/45 bg-surface-1'
-      : 'border-line-soft bg-surface-1 lg:sticky lg:top-2 lg:z-20'}"
+      ? 'sticky top-[calc(var(--ui-header-height,3.5rem)+0.5rem)] z-20 border-primary/45 bg-surface-1'
+      : 'border-line-soft bg-surface-1 lg:sticky lg:top-[calc(var(--ui-header-height,3.5rem)+0.5rem)] lg:z-20'}"
   >
     <p
-      class="flex min-w-0 items-center gap-2 text-xs font-medium mr-auto {dirty
+      class="mr-auto flex min-w-0 flex-1 items-center gap-2 text-xs font-medium {dirty
         ? 'text-foreground'
         : savedMessage !== null
           ? 'text-positive'
-          : 'text-muted-foreground max-lg:w-full'}"
+          : 'text-muted-foreground'}"
       role="status"
       aria-live="polite"
     >
@@ -72,15 +72,18 @@
           class="inline-block h-2 w-2 shrink-0 rounded-full bg-primary animate-pulse motion-reduce:animate-none"
           aria-hidden="true"
         ></span>
-        <span>Unsaved changes. Save to apply next game.</span>
+        <span class="truncate">
+          <span class="hidden sm:inline">Unsaved changes. Save to apply next game.</span>
+          <span class="sm:hidden">Unsaved</span>
+        </span>
       {:else if savedMessage !== null}
         <Check size={14} class="shrink-0" aria-hidden="true" />
-        <span>{savedMessage}</span>
+        <span class="truncate">{savedMessage}</span>
       {:else}
-        <span class="ui-micro">Saved plan is active from your next game.</span>
+        <span class="ui-micro truncate">Saved plan is active from your next game.</span>
       {/if}
     </p>
-    <ActionRow>
+    <ActionRow class="hidden shrink-0 sm:flex">
       {#snippet primary()}
         <Button
           type="submit"
@@ -103,6 +106,35 @@
         </Button>
       {/snippet}
     </ActionRow>
+    <div class="flex shrink-0 items-center gap-1.5 sm:hidden">
+      <Button
+        type="submit"
+        size="sm"
+        tone={dirty ? 'primary' : 'secondary'}
+        loading={saving}
+        disabled={!validationValid || locked || !dirty}
+      >
+        {saveLabel}
+      </Button>
+      <details class="relative">
+        <summary
+          class="ui-btn inline-flex min-h-11 cursor-pointer list-none items-center px-3 text-xs [&::-webkit-details-marker]:hidden"
+          aria-label="More save actions"
+        >
+          More
+        </summary>
+        <div
+          class="absolute top-full right-0 z-30 mt-1 grid w-52 gap-1.5 rounded-lg border border-border bg-card p-2 shadow-xl shadow-black/35"
+        >
+          <Button size="sm" tone="secondary" disabled={locked || !dirty} onclick={onDiscard}>
+            Discard
+          </Button>
+          <Button size="sm" tone="ghost" disabled={locked} onclick={onReset}>
+            Reset to staff plan
+          </Button>
+        </div>
+      </details>
+    </div>
   </div>
 {/if}
 {#if saveError !== null}

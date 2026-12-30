@@ -106,7 +106,7 @@
     <section class="series-panel" aria-label="Your playoff series">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <p class="ui-label text-accent">{series.roundLabel} · {series.statusLabel}</p>
-        <p class="font-mono text-[10px] text-muted-foreground uppercase">
+        <p class="font-mono text-[11px] text-muted-foreground uppercase">
           Best of seven · First to {winsNeeded}
         </p>
       </div>
@@ -133,7 +133,7 @@
               <span class="h-8 w-8 shrink-0 rounded-md bg-surface-3" aria-hidden="true"></span>
             {/if}
             <div class="min-w-0 flex-1">
-              <p class="font-mono text-[9px] text-muted-foreground uppercase">
+              <p class="font-mono text-[11px] text-muted-foreground uppercase">
                 Seed {teamSeedOf(side.teamId)}
               </p>
               {#if onTeamSelect !== null}
@@ -154,7 +154,7 @@
                 </p>
               {/if}
               {#if won}
-                <p class="font-mono text-[9px] font-bold text-positive uppercase">Series won</p>
+                <p class="font-mono text-[11px] font-bold text-positive uppercase">Series won</p>
               {/if}
             </div>
             <div class="shrink-0 text-center">
@@ -163,7 +163,7 @@
           </div>
           {#if index === 0}
             <span
-              class="hidden text-center font-mono text-[10px] text-muted-foreground uppercase sm:order-2 sm:block"
+              class="hidden text-center font-mono text-[11px] text-muted-foreground uppercase sm:order-2 sm:block"
             >
               vs
             </span>
@@ -196,7 +196,7 @@
                 {/if}
               {/snippet}
               {#if game.flagLabel}
-                <span class="font-mono text-[8px] text-muted-foreground uppercase">
+                <span class="font-mono text-[11px] text-muted-foreground uppercase">
                   {game.flagLabel}
                 </span>
               {/if}
@@ -255,7 +255,7 @@
     background: color-mix(in srgb, var(--color-accent) 10%, transparent);
     color: var(--color-accent);
     font-family: var(--font-mono);
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;

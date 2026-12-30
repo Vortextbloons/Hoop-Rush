@@ -450,7 +450,7 @@
             aria-live="polite"
           >
             <p class="text-xs leading-snug text-negative">{rejection.message}</p>
-            <p class="font-mono text-[10px] text-muted-foreground">
+            <p class="font-mono text-[11px] text-muted-foreground">
               Rejected bid {exactMoney(rejection.totalDollars)}
               {#if !rejection.isTarget}· {rejection.playerName}{/if}
             </p>
@@ -553,7 +553,7 @@
                   {#each projectionTiles as tile (tile.label)}
                     <div class="min-w-0">
                       <dt
-                        class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
+                        class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase"
                       >
                         {tile.label}
                       </dt>
@@ -561,9 +561,9 @@
                     </div>
                   {/each}
                 </dl>
-                <p class="flex flex-wrap items-center gap-2 text-[10px] text-muted-foreground">
+                <p class="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                   <span
-                    class="inline-flex rounded-full border px-2 py-0.5 font-mono text-[9px] font-bold tracking-[0.06em] uppercase {capStatusClass(
+                    class="inline-flex rounded-full border px-2 py-0.5 font-mono text-[11px] font-bold tracking-[0.06em] uppercase {capStatusClass(
                       projection.status,
                     )}"
                   >
@@ -598,7 +598,7 @@
   </p>
 {:else}
   <div
-    class="flex w-full min-w-0 flex-col gap-3 pb-[calc(13rem_+_env(safe-area-inset-bottom))] md:pb-0"
+    class="flex w-full min-w-0 flex-col gap-3 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] md:pb-0"
   >
     <header class="ui-panel flex flex-col gap-3 p-3 sm:p-4" data-padding="none">
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -618,7 +618,7 @@
         </div>
         <div class="shrink-0 text-right">
           <p
-            class="font-mono text-[9px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
+            class="font-mono text-[11px] font-bold tracking-[0.12em] text-muted-foreground uppercase"
           >
             {aggregateLabel}
           </p>
@@ -644,7 +644,7 @@
               onclick={() => inspectPool(pool.index)}
             >
               <span class="font-mono text-xs font-bold">{pool.position}</span>
-              <span class="text-[8px] font-semibold tracking-wide uppercase">
+              <span class="text-[11px] font-semibold tracking-wide uppercase">
                 {poolStatusText(pool.status)}
               </span>
             </button>
@@ -687,7 +687,7 @@
       </section>
 
       <aside
-        class="hidden min-w-0 flex-col gap-3 md:sticky md:top-4 md:flex md:max-h-[calc(100dvh_-_2rem)] md:self-start md:overflow-y-auto"
+        class="hidden min-w-0 flex-col gap-3 md:sticky md:top-[calc(var(--ui-header-height-desktop,4rem)+1rem)] md:flex md:max-h-[calc(100dvh_-_var(--ui-header-height-desktop,4rem)_-_3rem)] md:self-start md:overflow-y-auto"
         aria-label="Selected player and bid"
         data-player-id={inspectedSelection?.player.playerId ?? ''}
         data-lot-state={inspectedLotState}

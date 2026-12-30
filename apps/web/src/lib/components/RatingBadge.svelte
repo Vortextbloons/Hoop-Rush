@@ -16,7 +16,7 @@
   } = $props();
 
   const numberClass = $derived(size === 'md' ? 'text-xl' : 'text-sm');
-  const labelClass = $derived(size === 'md' ? 'text-[8px]' : 'text-[7px]');
+  const labelClass = $derived(size === 'md' ? 'text-[11px]' : 'text-[11px]');
 </script>
 
 <span
@@ -38,8 +38,8 @@
   aria-label={`Overall ${String(value)}`}
 >
   {#if layout === 'inline'}
-    <span class="font-mono text-[10px] font-bold tabular-nums text-foreground">{value}</span>
-    <span class="font-mono text-[8px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
+    <span class="font-mono text-[11px] font-bold tabular-nums text-foreground">{value}</span>
+    <span class="font-mono text-[11px] font-bold tracking-[0.08em] text-muted-foreground uppercase">
       OVR
     </span>
   {:else}

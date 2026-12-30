@@ -126,7 +126,7 @@
         data-state={chip.played !== null ? 'played' : chip.isCurrent ? 'current' : 'pending'}
         data-result={chip.played === null ? undefined : chip.localWon ? 'win' : 'loss'}
         data-court={chip.localIsHome ? 'home' : 'away'}
-        title={chipTitle(chip)}
+        aria-label={chipTitle(chip)}
       >
         <span class="ui-micro">G{chip.gameNumber}</span>
         <span class="ui-micro">{chip.localIsHome ? 'Home' : 'Away'}</span>
@@ -205,11 +205,16 @@
 
   .chips {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(3.55rem, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.4rem;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  @media (min-width: 560px) {
+    .chips {
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
   }
 
   .chip {

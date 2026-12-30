@@ -206,7 +206,7 @@
     </div>
 
     <div
-      class="flex flex-wrap gap-x-2.5 gap-y-1.5 font-mono text-[0.58rem] font-bold text-[var(--rw-muted)]"
+      class="flex flex-wrap gap-x-2.5 gap-y-1.5 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]"
     >
       <span
         class="inline-flex items-center gap-1 rounded-[0.18rem] border border-[var(--rw-line-soft)] bg-[#111218] px-2 py-1 [&>b]:text-white"
@@ -269,7 +269,7 @@
       aria-live="polite"
     >
       <p
-        class="m-0 inline-flex items-center gap-1.5 font-mono text-[0.58rem] font-extrabold text-[var(--rw-warn)]"
+        class="m-0 inline-flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold text-[var(--rw-warn)]"
       >
         <AlertTriangle size={14} aria-hidden="true" /> ROTATION FLAGS ({plan.warnings.length})
       </p>
@@ -277,11 +277,11 @@
         {#each plan.warnings as warning (warning.playerId)}
           <button
             type="button"
-            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[0.16rem] border border-amber-500/35 bg-[#16171d] px-2 py-1 text-[0.68rem] text-[#f8f9fb]"
+            class="inline-flex cursor-pointer items-center gap-1.5 rounded-[0.16rem] border border-amber-500/35 bg-[#16171d] px-2 py-1 text-[0.6875rem] text-[#f8f9fb]"
             onclick={() => selectPlayer(warning.playerId)}
           >
             <strong>{playerOf(team, warning.playerId)?.displayName ?? warning.playerId}</strong>
-            <span class="font-mono text-[0.56rem] text-[var(--rw-warn)]">
+            <span class="font-mono text-[0.6875rem] text-[var(--rw-warn)]">
               {Math.round(warning.expectedMinutes)}m vs {Math.round(warning.realMinutes)}m real
             </span>
           </button>
