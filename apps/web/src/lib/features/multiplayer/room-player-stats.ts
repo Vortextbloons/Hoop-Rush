@@ -2,8 +2,8 @@ import type { PlayerBoxScore } from '@hoop-rush/data-contracts';
 
 /**
  * One player's accumulated series line in a two-player room, shared by the
- * Draft Duel championship view and the Fixed Five results. `slotIndex` is the
- * player's first-seen position in a game's player list.
+ * Fixed Five results. `slotIndex` is the player's first-seen position in a
+ * game's player list.
  */
 export interface RoomPlayerStatLine {
   playerId: string;

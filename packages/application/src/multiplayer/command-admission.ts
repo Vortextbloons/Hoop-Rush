@@ -38,7 +38,7 @@ export type CommandAdmissionReason =
  * a programming error and throws.
  *
  * `RejectionCode` lets each mode constrain its spelling set — Havoc uses a
- * closed union, Draft Duel uses plain strings — without this module knowing
+ * closed union, other modes use plain strings — without this module knowing
  * either vocabulary.
  */
 export interface CommandRejectionCodes<RejectionCode extends string = string> {
@@ -163,8 +163,8 @@ export function decideCommandAdmission<
  * Both pilots keep the same two structures for this — a `commandIds` set and a
  * `payloadHashes` map — so this is shared state rather than a wrapper around
  * mode code. Appending the command itself stays in each mode, because their log
- * shapes genuinely differ (Draft Duel stores commands; Havoc stores entries
- * carrying the resulting revision).
+ * shapes genuinely differ (for example, Havoc stores entries carrying the
+ * resulting revision).
  */
 export function rememberAcceptedCommand(
   record: { commandIds: Set<string>; payloadHashes: Map<string, string> },

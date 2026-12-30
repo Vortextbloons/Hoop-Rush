@@ -40,13 +40,6 @@ import type {
   StoredFixedFivePendingResult,
 } from '../schemas/fixed-five-record.ts';
 import type {
-  StoredDraftDuelActive,
-  StoredDraftDuelCommandRow,
-  StoredDraftDuelCompleted,
-  StoredDraftDuelHistoryIndex,
-  StoredDraftDuelResultRow,
-} from '../schemas/draft-duel-record.ts';
-import type {
   StoredHavocActiveRun,
   StoredHavocLockedInputs,
   StoredHavocCommandRow,
@@ -284,11 +277,6 @@ export class HoopRushDatabase extends Dexie {
   fixedFivePendingResults!: EntityTable<StoredFixedFivePendingResult, 'roomId'>;
   fixedFiveCompleted!: EntityTable<StoredFixedFiveCompleted, 'roomId'>;
   fixedFiveHistory!: EntityTable<StoredFixedFiveHistoryIndex, 'recordId'>;
-  draftDuelActive!: EntityTable<StoredDraftDuelActive, 'roomId'>;
-  draftDuelCommands!: Table<StoredDraftDuelCommandRow, [string, number]>;
-  draftDuelResults!: Table<StoredDraftDuelResultRow, [string, number]>;
-  draftDuelCompleted!: EntityTable<StoredDraftDuelCompleted, 'roomId'>;
-  draftDuelHistory!: EntityTable<StoredDraftDuelHistoryIndex, 'recordId'>;
   havocLockedInputs!: EntityTable<StoredHavocLockedInputs, 'runId'>;
   havocActiveRuns!: EntityTable<StoredHavocActiveRun, 'recordId'>;
   havocCommands!: EntityTable<StoredHavocCommandRow, 'commandId'>;

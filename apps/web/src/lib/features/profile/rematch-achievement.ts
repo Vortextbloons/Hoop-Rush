@@ -13,7 +13,7 @@ export function rematchAchievementHooks<Recap extends SeriesRecap>({
   loadCompleted,
   complete,
 }: {
-  mode: 'draft-duel' | 'havoc';
+  mode: 'havoc';
   bindingPrefix: string;
   loadMembership: (roomId: string) => Membership | null;
   loadCompleted: (roomId: string) => Promise<Recap | null>;

@@ -121,37 +121,7 @@ export {
   type RoomLogFacts,
 } from './modes/fixed-five/log.ts';
 export { ENGINE_VERSION } from './sim/constants.ts';
-export { draftDuelGameSeed } from './modes/draft-duel/seeds.ts';
-export { buildDraftDuelCatalog, type DraftDuelCatalog } from './modes/draft-duel/catalog.ts';
-export {
-  createDraftDuelDraft,
-  draftDuelCurrentPicker,
-  isDraftDuelComplete,
-  draftDuelRoster,
-  draftDuelLegalPicks,
-  applyDraftDuelPick,
-  draftDuelTimeoutPick,
-} from './modes/draft-duel/draft.ts';
-export { draftDuelFairBandTokens } from './modes/draft-duel/offers.ts';
-export {
-  draftDuelRepositionPlan,
-  draftDuelRepositionSlots,
-} from './modes/draft-duel/feasibility.ts';
-export {
-  draftDuelHomeForGame,
-  draftDuelSimulationTeam,
-  draftDuelSeriesMvp,
-  draftDuelStandouts,
-  type DraftDuelPlayedGame,
-  type DraftDuelSeriesRosters,
-} from './modes/draft-duel/series.ts';
-export { replayDraftDuelLog } from './modes/draft-duel/log.ts';
 export { simulateRecordedGame } from './sim/tape.ts';
-export {
-  draftDuelSimulationInputDigest,
-  draftDuelGameResultDigest,
-  draftDuelGameTapeDigest,
-} from './modes/draft-duel/digests.ts';
 export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
 export * from './modes/rewrite/index.ts';

@@ -4,16 +4,11 @@ import {
   buildLegalSimulationTeam,
   seedFromString,
 } from '@hoop-rush/test-fixtures';
-import { draftDuelGameOutputSchema, idSchema, seedSchema } from '@hoop-rush/data-contracts';
-import type { DraftDuelSimulationInput, GameSimulationInput } from '@hoop-rush/data-contracts';
+import { seedSchema } from '@hoop-rush/data-contracts';
+import type { GameSimulationInput } from '@hoop-rush/data-contracts';
 import { createEngineContext } from './kernel.ts';
 import { simulateGame } from './game.ts';
 import { simulateRecordedGame } from './tape.ts';
-import {
-  draftDuelGameResultDigest,
-  draftDuelGameTapeDigest,
-  draftDuelSimulationInputDigest,
-} from '../modes/draft-duel/digests.ts';
 
 const context = createEngineContext();
 function fixtureInput(seed: string): GameSimulationInput {
@@ -140,41 +135,3 @@ describe('recorded fixed-five game tape', () => {
 function periodSecondsFor(period: number): number {
   return period <= 4 ? 12 * 60 : 5 * 60;
 }
-describe('draft duel game output contract', () => {
-  it('accepts a recorded game with digests and rejects tampered digests', () => {
-    const gameInput = fixtureInput('tape-contract');
-    const recorded = simulateRecordedGame(gameInput, context);
-    const roomId = idSchema.parse('room-contract');
-    const simulationInput: DraftDuelSimulationInput = {
-      schemaVersion: 1,
-      roomId,
-      gameNumber: 1,
-      homeParticipantId: 'p1',
-      awayParticipantId: 'p2',
-      seed: gameInput.seed,
-      dataVersion: gameInput.dataVersion,
-      home: gameInput.home,
-      away: gameInput.away,
-    };
-    const output = draftDuelGameOutputSchema.parse({
-      schemaVersion: 1,
-      roomId,
-      gameNumber: 1,
-      homeParticipantId: 'p1',
-      awayParticipantId: 'p2',
-      seed: gameInput.seed,
-      result: recorded.result,
-      tape: recorded.tape,
-      inputDigest: draftDuelSimulationInputDigest(simulationInput),
-      resultDigest: draftDuelGameResultDigest(recorded.result),
-      tapeDigest: draftDuelGameTapeDigest(recorded.tape),
-    });
-    expect(output.tape.length).toBe(recorded.tape.length);
-    const shorter = recorded.tape.slice(0, -1);
-    expect(draftDuelGameTapeDigest(shorter)).not.toBe(draftDuelGameTapeDigest(recorded.tape));
-    const movedSeed = seedSchema.parse(seedFromString('tape-contract-2'));
-    expect(draftDuelSimulationInputDigest({ ...simulationInput, seed: movedSeed })).not.toBe(
-      draftDuelSimulationInputDigest(simulationInput),
-    );
-  });
-});

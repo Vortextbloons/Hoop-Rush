@@ -24,7 +24,7 @@ imports engine, never the reverse.
   mode labels, controls, and series-specific stats in `features/<mode>/`.
 - Mode sessions live in `@hoop-rush/application` behind ports:
   `challenge/`, `cap-rush/`, `cap-rush-multiplayer/`, `full-court/`, `havoc/`,
-  `draft-duel/`, `fixed-five/`, `havoc-multiplayer/`,
+  `fixed-five/`, `havoc-multiplayer/`,
   and `multiplayer/` (lobby). Web
   composes them with browser adapters. Do not reintroduce Dexie, workers, or
   localStorage into the application package.
@@ -47,8 +47,6 @@ imports engine, never the reverse.
   presenter, transport, runner, and derived state.
 - `havoc/`: havoc views, presenters, runner (transport), and service
   composition.
-- `draft-duel/`: presenter/controller, Supabase transport, worker runner,
-  playback selectors, views, and the `createDraftDuelSession` composition.
 - `fixed-five/`: transport, runner, room-state selectors, draft/result views,
   and the room controller that composes `FixedFiveRoomSession`.
 - `havoc-multiplayer/`: Havoc room views, presenter, transport, runner, and
@@ -105,11 +103,6 @@ imports engine, never the reverse.
   Keep the authoritative room log single-sourced there, and keep the
   controller's `defaultSessionDeps` complete (buildTeam, ids, friendly error,
   guard storage).
-- `packages/application/src/draft-duel/session.ts` and
-  `src/lib/features/draft-duel/draft-duel-presenter.svelte.ts`: command
-  dedup/retry stamps, deadline autopick, game pipeline, and verification live
-  in the session; playback and transients live in the presenter.
-  `draft-duel-session.ts` is composition only.
 - `src/lib/supabase-runtime.ts`: shared Supabase client cache, anonymous auth,
   env validation, realtime room registry, and transient broadcast plumbing.
   `*-transport.test.ts` conformance suites pin RPC names and arguments. Change

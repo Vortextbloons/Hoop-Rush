@@ -79,9 +79,9 @@ export interface SeriesRoomSessionDeps<
 /**
  * Series execution on top of the shared synchronization base: game simulation
  * pipeline, negotiate-and-confirm, readiness, deadline recovery, and
- * automatic rematch creation. Draft Duel and Havoc own only their draft rules
- * and command payloads; modes whose execution diverges (Fixed Five) build on
- * `RoomSession` directly instead of implementing these hooks as no-ops.
+ * automatic rematch creation. Havoc owns only its draft rules and command
+ * payloads; modes whose execution diverges (Fixed Five) build on `RoomSession`
+ * directly instead of implementing these hooks as no-ops.
  */
 export interface SeriesRoomModel extends RoomSessionModel {
   output: SeriesGameOutput;
@@ -148,8 +148,7 @@ export abstract class SeriesRoomSession<
    * Produce one game's output for a game number.
    *
    * This is the only part of the simulation pipeline that differs between
-   * series modes. Draft Duel resolves home court from the series and
-   * simulates from rosters; Havoc builds both teams from the draft. Everything
+   * series modes. Havoc builds both teams from the draft. Everything
    * around it — attachment checks, phase gating, job de-duplication, persistence
    * before publication, cancellation, and error reporting — is identical and
    * is composed here through `GameExecution`.

@@ -9,14 +9,11 @@ declare
   v_result jsonb;
 begin
   perform set_config('request.jwt.claim.sub', v_uid::text, true);
-  for v_case in select * from (values ('fixed-five', 'fixed_five'), ('draft-duel', 'draft_duel'), ('havoc', 'havoc_multiplayer')) as modes(mode, prefix) loop
+  for v_case in select * from (values ('fixed-five', 'fixed_five'), ('havoc', 'havoc_multiplayer')) as modes(mode, prefix) loop
     v_room := gen_random_uuid();
     if v_case.mode = 'fixed-five' then
       insert into public.fixed_five_rooms(id, mode, source_mode, variant, versions, root_seed, command_count)
         values(v_room, 'duel', 'classic', 'ratings', '{}'::jsonb, repeat('a',32), 2);
-    elsif v_case.mode = 'draft-duel' then
-      insert into public.draft_duel_rooms(id, fairness, presentation, versions, root_seed, command_count)
-        values(v_room, 'fair', 'ratings', '{}'::jsonb, repeat('b',32), 2);
     else
       insert into public.havoc_multiplayer_rooms(id, versions, root_seed, command_count)
         values(v_room, '{}'::jsonb, repeat('c',32), 2);

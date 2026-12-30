@@ -32,7 +32,6 @@ the court, its painted sponsor decals, and boards are excluded.
 | `shared-season.jpg`   | Backboard and rim against dusk sky              | arturodonate        | CC BY 2.0    | [Flickr](https://www.flickr.com/photos/arturodonate/3668398063/)        |
 | `sandbox-season.jpg`  | Row of park hoops, Edmonton                     | Mack Male           | CC BY-SA 2.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Basketball_Courts_(189770343).jpg) |
 | `duel.jpg`            | Streetball 1v1, defender and reaching hand      | jenschapter3        | CC BY 2.0    | [Flickr](https://www.flickr.com/photos/chapter3/12367935203/)           |
-| `draft-duel.jpg`      | Net seen from below against clouds              | burdakov.dmitry     | CC BY-SA 2.0 | [Flickr](https://www.flickr.com/photos/196064340@N07/52625383279/)      |
 | `hoop-havoc.jpg`      | Rusted alley hoop on brick wall                 | Thomas James Caldwell | CC BY-SA 2.0 | [Flickr](https://www.flickr.com/photos/photommo/27826761943/)          |
 | `cap-rush.jpg`        | Sun flare through net against blue sky          | Håkan Dahlström     | CC BY 2.0    | [Flickr](https://www.flickr.com/photos/dahlstroms/7189993560/)          |
 

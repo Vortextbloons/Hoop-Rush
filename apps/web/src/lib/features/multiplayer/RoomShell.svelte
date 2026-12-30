@@ -37,7 +37,7 @@
     error?: string | null;
     children?: Snippet;
     content?: Snippet;
-    profileKind?: 'fixed-five' | 'draft-duel' | 'havoc-multiplayer' | null;
+    profileKind?: 'fixed-five' | 'havoc-multiplayer' | null;
     onProfilesChange?: (players: PublicProfile[]) => void;
   } = $props();
   let copied = $state<'code' | 'link' | null>(null);

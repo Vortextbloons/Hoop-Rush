@@ -91,14 +91,6 @@
     if (modeId === 'havoc') return 'gold';
     return 'default';
   }
-  const imagePositionForMode: Record<string, string> = {
-    rewrite: '62% 28%',
-    classic: '50% 30%',
-    sandbox: '52% 28%',
-    havoc: '54% 26%',
-    'cap-rush': '54% 24%',
-    'full-court': '54% 24%',
-  };
   const selectedMode = $derived(tabModes.find((mode) => mode.id === selectedId) ?? tabModes[0]);
   const selectedSaved = $derived(selectedMode ? savedEntries[selectedMode.id] : undefined);
   const selectedTone = $derived(selectedMode ? toneForMode(selectedMode.id) : 'default');
@@ -114,16 +106,13 @@
     if (!selectedSaved?.progress) return false;
     return selectedSaved.progress.toLowerCase() !== selectedTag?.label.toLowerCase();
   });
-  let heroArtFailed = $state(false);
-  $effect(() => {
-    void selectedId;
-    heroArtFailed = false;
-  });
+  let failedHeroPaths = $state<string[]>([]);
   const heroArtSrc = $derived.by(() => {
-    const mode = selectedMode;
-    if (!mode) return null;
-    const preferred = heroArtFailed ? undefined : mode.discovery.heroArtwork;
-    const path = preferred ?? mode.discovery.artwork;
+    if (!selectedMode) return null;
+    const { heroArtwork, artwork } = selectedMode.discovery;
+    const path = [heroArtwork, artwork].find(
+      (candidate) => candidate && !failedHeroPaths.includes(staticAsset(`/${candidate}`)),
+    );
     return path ? staticAsset(`/${path}`) : null;
   });
   function selectMode(modeId: string): void {
@@ -165,7 +154,6 @@
         class="home-tabs ui-chip-strip"
         role="tablist"
         aria-label="Game modes"
-        onkeydown={onTabKeydown}
       >
         {#each tabModes as mode (mode.id)}
           {@const saved = savedEntries[mode.id]}
@@ -179,6 +167,7 @@
             class="ui-chip home-tab"
             data-home-tab={mode.id}
             onclick={() => selectMode(mode.id)}
+            onkeydown={onTabKeydown}
             onpointerenter={() => {
               if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
             }}
@@ -255,23 +244,16 @@
                   {/if}
                 {/if}
               </div>
-              <div class="home-hero-meta" aria-hidden="true">
-                <span>Local saves</span>
-                <span class="home-hero-meta-dot">·</span>
-                <span>No account required</span>
-              </div>
             </div>
 
             <div class="home-art" aria-hidden="true">
-              <span class="home-art-glow"></span>
               {#if heroArtSrc}
                 <img
                   class="home-art-img"
-                  class:home-art-img-fallback={heroArtFailed}
                   src={heroArtSrc}
                   alt=""
                   fetchpriority="high"
-                  onerror={() => (heroArtFailed = true)}
+                  onerror={(event) => failedHeroPaths.push(event.currentTarget.getAttribute('src') ?? '')}
                 />
               {/if}
             </div>
@@ -285,10 +267,8 @@
     <section id="modes" aria-labelledby="modes-heading">
       <div class="home-section-head">
         <div>
-          <p class="ui-label">Modes</p>
           <h2 id="modes-heading" class="font-display home-section-title">All modes</h2>
         </div>
-        <span class="ui-micro">{modes.length} ways to play</span>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {#each modes as mode (mode.id)}
@@ -297,8 +277,12 @@
             {@const history = mode.solo.history}
             <ModeCard
               href={saved ? resolve(saved.href) : resolve(mode.solo.href)}
-              imageSrc={mode.discovery.artwork ? staticAsset(`/${mode.discovery.artwork}`) : null}
-              imagePosition={imagePositionForMode[mode.id] ?? '50% 35%'}
+              imageSrc={mode.discovery.heroArtwork
+                ? staticAsset(`/${mode.discovery.heroArtwork}`)
+                : mode.discovery.artwork
+                  ? staticAsset(`/${mode.discovery.artwork}`)
+                  : null}
+              imagePosition="58% 31%"
               eyebrow={mode.id === 'rewrite' ? 'New' : null}
               title={mode.label}
               description={mode.description}
@@ -418,18 +402,11 @@
     position: absolute;
     inset: 0;
     pointer-events: none;
-    background:
-      radial-gradient(
-        60% 90% at 78% 58%,
-        color-mix(in srgb, var(--hero-accent) 18%, transparent) 0%,
-        transparent 68%
-      ),
-      radial-gradient(
-        45% 65% at 15% 12%,
-        color-mix(in srgb, var(--hero-accent) 8%, transparent) 0%,
-        transparent 70%
-      ),
-      linear-gradient(180deg, #05070b 0%, var(--color-background) 100%);
+    background: radial-gradient(
+      ellipse at 75% 20%,
+      color-mix(in srgb, var(--hero-accent) 14%, #0b1018),
+      #080b11 72%
+    );
   }
 
   .home-hero-inner {
@@ -442,7 +419,10 @@
   }
 
   .home-tabs {
-    padding-bottom: 0.25rem;
+    position: relative;
+    z-index: 2;
+    padding-block: 0.25rem 0.7rem;
+    border-bottom: 1px solid var(--color-line-soft);
   }
 
   .home-tab-dot {
@@ -463,19 +443,21 @@
   }
 
   .home-stage {
+    position: relative;
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    align-items: end;
-    gap: 1rem;
-    padding-top: 1.15rem;
   }
 
   .home-copy {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 0.85rem;
     min-width: 0;
+    margin-top: -1.75rem;
+    padding-bottom: 1.75rem;
   }
 
   .home-copy-anim {
@@ -493,7 +475,7 @@
     }
   }
 
-  .home-mode-badge {
+  .home-copy :global(.home-mode-badge) {
     font-size: 0.65rem;
     padding: 0.25rem 0.65rem;
   }
@@ -580,69 +562,27 @@
     color: var(--color-primary-foreground);
   }
 
-  .home-hero-meta {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.4rem;
-    color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.14em;
-    text-transform: uppercase;
-  }
-
-  .home-hero-meta-dot {
-    color: var(--hero-accent);
-  }
-
   .home-art {
     position: relative;
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    height: 17.5rem;
-    margin-inline: -0.875rem;
+    grid-row: 1;
+    height: clamp(14rem, 57vw, 24rem);
     overflow: hidden;
+    margin-inline: -0.875rem;
   }
 
-  .home-art-glow {
+  .home-art::after {
     position: absolute;
     inset: 0;
-    background: radial-gradient(
-      62% 72% at 50% 58%,
-      color-mix(in srgb, var(--hero-accent) 26%, transparent) 0%,
-      transparent 72%
-    );
-    pointer-events: none;
+    background: linear-gradient(0deg, #080b11 0%, transparent 46%);
+    content: '';
   }
 
   .home-art-img {
-    position: relative;
-    z-index: 1;
+    display: block;
     width: 100%;
     height: 100%;
-    object-fit: contain;
-    object-position: center bottom;
-    filter: contrast(1.04) saturate(1.02);
-    animation: home-art-in 420ms var(--ease-out, ease-out) both;
-  }
-
-  .home-art-img-fallback {
     object-fit: cover;
-    object-position: center 25%;
-  }
-
-  @keyframes home-art-in {
-    from {
-      opacity: 0;
-      transform: translateY(10px) scale(0.985);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+    object-position: 59% 32%;
   }
 
   .home-column {
@@ -725,8 +665,7 @@
     }
 
     .home-art {
-      height: 22rem;
-      margin-inline: 0;
+      margin-inline: -1.5rem;
     }
 
     .home-column {
@@ -736,38 +675,39 @@
 
   @media (min-width: 860px) {
     .home-stage {
-      grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 0.85fr);
-      align-items: end;
-      gap: 2rem;
-      min-height: 27.5rem;
-      padding-top: 0.75rem;
+      align-items: center;
+      min-height: clamp(29rem, 43vw, 37rem);
     }
 
     .home-copy {
+      width: 43%;
       gap: 1rem;
-      align-self: center;
-      padding-block: 2rem 2.75rem;
+      margin-top: 0;
+      padding-block: 3rem;
     }
 
     .home-mode-desc {
+      max-width: 28rem;
       font-size: 1.075rem;
     }
 
     .home-art {
-      height: 28rem;
-      justify-content: flex-end;
+      position: absolute;
+      inset: 0 -1.5rem 0 28%;
+      height: auto;
+      margin: 0;
     }
 
-    .home-art-img {
-      object-position: right bottom;
+    .home-art::after {
+      background:
+        linear-gradient(90deg, #080b11, rgb(8 11 17 / 65%) 15%, transparent 42%),
+        linear-gradient(0deg, #080b11, transparent 28%, transparent 90%, rgb(8 11 17 / 40%));
     }
+  }
 
-    .home-art-glow {
-      background: radial-gradient(
-        68% 76% at 62% 52%,
-        color-mix(in srgb, var(--hero-accent) 24%, transparent) 0%,
-        transparent 72%
-      );
+  @media (prefers-reduced-motion: reduce) {
+    .home-copy-anim {
+      animation: none;
     }
   }
 

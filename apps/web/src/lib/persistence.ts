@@ -2,7 +2,6 @@ import {
   DexieCapRushRepository,
   DexieCapRushMultiplayerRepository,
   DexieChallengeRepository,
-  DexieDraftDuelRepository,
   DexieFixedFiveRepository,
   DexieFullCourtDraftRepository,
   DexieHavocMultiplayerRepository,
@@ -23,7 +22,6 @@ export interface Persistence {
   challengeRepository: DexieChallengeRepository;
   fixedFiveRepository: DexieFixedFiveRepository;
   havocRepository: DexieHavocRepository;
-  draftDuelRepository: DexieDraftDuelRepository;
   havocMultiplayerRepository: DexieHavocMultiplayerRepository;
   capRushRepository: DexieCapRushRepository;
   capRushMultiplayerRepository: DexieCapRushMultiplayerRepository;
@@ -48,7 +46,6 @@ export function getPersistence(): Persistence {
       challengeRepository: new DexieChallengeRepository(db),
       fixedFiveRepository: new DexieFixedFiveRepository(db),
       havocRepository: new DexieHavocRepository(db),
-      draftDuelRepository: new DexieDraftDuelRepository(db),
       havocMultiplayerRepository: new DexieHavocMultiplayerRepository(db),
       capRushRepository: new DexieCapRushRepository(db),
       capRushMultiplayerRepository: new DexieCapRushMultiplayerRepository(db),

@@ -3,7 +3,7 @@
 Package overview and verification commands: **README.md**.
 
 IndexedDB/Dexie repository adapters for challenge (classic/sandbox), cap-rush,
-havoc, draft-duel, fixed-five, havoc-multiplayer, and Full Court saves.
+havoc, fixed-five, havoc-multiplayer, and Full Court saves.
 Record-level schemas live here; domain schemas live in
 `@hoop-rush/data-contracts`.
 

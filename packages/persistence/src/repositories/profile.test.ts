@@ -22,17 +22,12 @@ describe('local profiles', () => {
     try {
       const repo = new DexieProfileRepository(db);
       const profile = await repo.initialize(crypto.randomUUID());
-      await repo.bind('draft-duel:previous', 'p2');
-      await repo.rememberRematchAfterLoss(
-        'draft-duel:previous',
-        'draft-duel:next',
-        'previous',
-        'p2',
-      );
+      await repo.bind('havoc:previous', 'p2');
+      await repo.rememberRematchAfterLoss('havoc:previous', 'havoc:next', 'previous', 'p2');
       const reloaded = new DexieProfileRepository(db);
-      expect(await reloaded.bind('draft-duel:next', 'p2')).toBe(profile.id);
-      expect(await reloaded.rematchAfterLoss('draft-duel:next')).toBe('previous');
-      expect(await reloaded.rematchAfterLoss('draft-duel:previous')).toBeUndefined();
+      expect(await reloaded.bind('havoc:next', 'p2')).toBe(profile.id);
+      expect(await reloaded.rematchAfterLoss('havoc:next')).toBe('previous');
+      expect(await reloaded.rematchAfterLoss('havoc:previous')).toBeUndefined();
     } finally {
       db.close();
     }
@@ -130,7 +125,7 @@ describe('local profiles', () => {
       const repo = new DexieProfileRepository(db);
       const profile = await repo.initialize(crypto.randomUUID());
       for (let match = 1; match <= 5; match += 1) {
-        const id = `draft-duel:${String(match)}`;
+        const id = `havoc-multiplayer:${String(match)}`;
         await repo.bind(id);
         const unlocked = await repo.recordMatch(id, true);
         expect(unlocked).toEqual(match === 5 ? ['built-different'] : []);

@@ -76,18 +76,18 @@ describe('shared room gates, notices and leave footer', () => {
   test('RoomGateState renders the error with retry and back actions', () => {
     const { body } = render(RoomGateState, {
       props: {
-        eyebrow: 'Draft Duel room',
+        eyebrow: 'Havoc room',
         title: 'Couldn’t open this room',
         error: 'Room not found.',
         onretry: () => {},
-        backHref: '/draft-duel/',
-        backLabel: 'Back to Draft Duel',
+        backHref: '/havoc/',
+        backLabel: 'Back to Havoc',
       },
     });
     expect(body).toContain('Room not found.');
     expect(body).toContain('Try again');
-    expect(body).toContain('Back to Draft Duel');
-    expect(body).toContain('href="/draft-duel/"');
+    expect(body).toContain('Back to Havoc');
+    expect(body).toContain('href="/havoc/"');
   });
 
   test('RoomGateState loading gate and back-only terminal gate stay link-only', () => {

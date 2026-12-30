@@ -3,11 +3,11 @@
 --
 -- The predicate is read-only and returns only a boolean. Fixtures are inserted
 -- directly as the test session role so each fail-closed branch can be exercised
--- independently; the final draft-duel and havoc cases use the real create,
--- join, command-submit, rematch, and join RPCs.
+-- independently; the final havoc cases use the real create, join,
+-- command-submit, rematch, and join RPCs.
 
 begin;
-select plan(44);
+select plan(29);
 
 -- 1. Contract and grants.
 select has_function(
@@ -121,77 +121,7 @@ insert into public.mvr_pgtap_ctx (name, value) values
   ('uid_a', '00000000-0000-4000-8000-0000000000a1'),
   ('uid_b', '00000000-0000-4000-8000-0000000000a2'),
   ('uid_c', '00000000-0000-4000-8000-0000000000a3'),
-  ('dd_versions', '{"dataVersion":"data-v1","ratingsVersion":"ratings-v1","catalogVersion":"catalog-v1","catalogHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","playerVersionIdVersion":"pv-v1","positionNormalizationVersion":"position-v3","engineVersion":"engine-v1","profileVersion":"profile-v1","seedDerivationVersion":"draft-duel-seed-v1","multiplayerVersion":"draft-duel-multiplayer-v2","autopickVersion":"draft-duel-autopick-v1"}'),
   ('hv_versions', '{"schemaVersion":1,"engineVersion":"engine-v1","rulesVersion":"havoc-rules-v9","mutationCatalogVersion":"havoc-mutations-v8","profileVersion":"profile-v1","dataVersion":"data-v1","catalogVersion":"catalog-v1","catalogHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","profileHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","multiplayerVersion":"havoc-multiplayer-v2"}');
-
--- Draft Duel fixtures.
-insert into public.draft_duel_rooms
-  (id, fairness, presentation, versions, root_seed, phase, successor_room_id, room_protocol_version)
-values
-  ('11111111-1111-4111-8111-111111111101', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111102', 2),
-  ('11111111-1111-4111-8111-111111111102', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111103', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111104', 2),
-  ('11111111-1111-4111-8111-111111111104', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111105', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111106', 2),
-  ('11111111-1111-4111-8111-111111111106', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111107', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111108', 2),
-  ('11111111-1111-4111-8111-111111111108', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111109', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111110', 2),
-  ('11111111-1111-4111-8111-111111111110', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111111', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111112', 2),
-  ('11111111-1111-4111-8111-111111111112', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111113', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', null, 2),
-  ('11111111-1111-4111-8111-111111111114', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111115', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111116', 1),
-  ('11111111-1111-4111-8111-111111111116', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111117', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111118', 2),
-  ('11111111-1111-4111-8111-111111111118', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 1),
-  ('11111111-1111-4111-8111-111111111119', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111120', 2),
-  ('11111111-1111-4111-8111-111111111120', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2),
-  ('11111111-1111-4111-8111-111111111121', 'fair', 'ratings', '{}'::jsonb, repeat('a', 32), 'championship', '11111111-1111-4111-8111-111111111122', 2),
-  ('11111111-1111-4111-8111-111111111122', 'fair', 'ratings', '{}'::jsonb, repeat('b', 32), 'lobby', null, 2);
-
-insert into public.draft_duel_room_members (room_id, uid, participant_id)
-select id, (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a'), 'p1'
-  from public.draft_duel_rooms
- where id::text like '11111111-1111-4111-8111-1111111111%'
-union all
-select id, (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_b'), 'p2'
-  from public.draft_duel_rooms
- where id::text like '11111111-1111-4111-8111-1111111111%'
-   and id not in (
-     '11111111-1111-4111-8111-111111111110',
-     '11111111-1111-4111-8111-111111111112',
-     '11111111-1111-4111-8111-111111111122'
-   );
-
--- The three exceptions above replace p2 with a different member.
-insert into public.draft_duel_room_members (room_id, uid, participant_id) values
-  ('11111111-1111-4111-8111-111111111110', (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_c'), 'p2'),
-  ('11111111-1111-4111-8111-111111111122', (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_c'), 'p2');
-
-insert into public.draft_duel_room_commands (room_id, command_id, ordinal, actor_participant_id, payload) values
-  ('11111111-1111-4111-8111-111111111101', 'dd-good-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111101', 'dd-good-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111103', 'dd-no-confirm-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111105', 'dd-same-actor-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111105', 'dd-same-actor-confirm', 1, 'p1', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111107', 'dd-confirm-first-confirm', 0, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111107', 'dd-confirm-first-request', 1, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111109', 'dd-diff-members-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111109', 'dd-diff-members-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111111', 'dd-one-member-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111111', 'dd-one-member-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111113', 'dd-no-successor-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111113', 'dd-no-successor-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111115', 'dd-prev-protocol-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111115', 'dd-prev-protocol-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111117', 'dd-succ-protocol-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111117', 'dd-succ-protocol-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111121', 'dd-prev-only-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111121', 'dd-prev-only-confirm', 1, 'p2', '{"kind":"rematch-confirm"}'),
-  ('11111111-1111-4111-8111-111111111120', 'dd-succ-only-request', 0, 'p1', '{"kind":"rematch-request"}'),
-  ('11111111-1111-4111-8111-111111111120', 'dd-succ-only-confirm', 1, 'p2', '{"kind":"rematch-confirm"}');
 
 -- Havoc fixtures.
 insert into public.havoc_multiplayer_rooms
@@ -225,162 +155,16 @@ insert into public.havoc_multiplayer_room_commands (room_id, command_id, ordinal
 
 -- Keep fabricated rooms outside the one-minute rematch rate-limit window; the
 -- real flows below create their own fresh rooms.
-update public.draft_duel_rooms
-   set created_at = now() - interval '10 minutes'
- where id::text like '11111111-1111-4111-8111-1111111111%';
 update public.havoc_multiplayer_rooms
    set created_at = now() - interval '10 minutes'
  where id::text like '22222222-2222-4222-8222-2222222222%';
 
--- 3. Draft Duel behavior.
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  true,
-  'accepts a confirmed Draft Duel rematch for the requesting seat'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_b')
-  ),
-  true,
-  'accepts the same rematch for the confirming seat with one confirmation'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111103',
-    '11111111-1111-4111-8111-111111111104',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a rematch with no accepted confirmation'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111105',
-    '11111111-1111-4111-8111-111111111106',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a confirmation by the same seat that requested'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111107',
-    '11111111-1111-4111-8111-111111111108',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_b')
-  ),
-  false,
-  'rejects a confirmation recorded before the other seat requested'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111109',
-    '11111111-1111-4111-8111-111111111110',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects rooms whose two member UID sets differ'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111111',
-    '11111111-1111-4111-8111-111111111112',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a successor with only one member'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111113',
-    '11111111-1111-4111-8111-111111111114',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a room that is not the predecessor successor'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111115',
-    '11111111-1111-4111-8111-111111111116',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a predecessor on an older protocol version'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111117',
-    '11111111-1111-4111-8111-111111111118',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a successor on an older protocol version'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111119',
-    '11111111-1111-4111-8111-111111111120',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects rematch commands stored only in the successor'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_c')
-  ),
-  false,
-  'rejects a caller who is not a member of either room'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111121',
-    '11111111-1111-4111-8111-111111111122',
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  false,
-  'rejects a caller who is missing from the successor'
-);
+-- 3. Retired Draft Duel and argument validation.
 select is(
   public.mvr_pgtap_verify(
     'fixed-five',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -390,8 +174,8 @@ select is(
 select is(
   public.mvr_pgtap_verify(
     'cap-rush',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -400,9 +184,20 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
+    'draft-duel',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
+    2,
+    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
+  ),
+  false,
+  'rejects the retired Draft Duel mode'
+);
+select is(
+  public.mvr_pgtap_verify(
     'unknown-mode',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -411,9 +206,9 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    'havoc',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     1,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -422,9 +217,9 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    'havoc',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     null,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -433,9 +228,9 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
-    'draft-duel',
+    'havoc',
     null,
-    '11111111-1111-4111-8111-111111111102',
+    '22222222-2222-4222-8222-222222222202',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -444,8 +239,8 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
+    'havoc',
+    '22222222-2222-4222-8222-222222222201',
     null,
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
@@ -456,8 +251,8 @@ select is(
 select is(
   public.mvr_pgtap_verify(
     null,
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111102',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222202',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -466,9 +261,9 @@ select is(
 );
 select is(
   public.mvr_pgtap_verify(
-    'draft-duel',
-    '11111111-1111-4111-8111-111111111101',
-    '11111111-1111-4111-8111-111111111101',
+    'havoc',
+    '22222222-2222-4222-8222-222222222201',
+    '22222222-2222-4222-8222-222222222201',
     2,
     (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
   ),
@@ -542,127 +337,6 @@ select is(
   ),
   false,
   'rejects a Havoc caller who is not a room member'
-);
-
--- 5. Real RPC flow: Draft Duel.
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_a'));
-end
-$flow$;
-with created as (
-  select public.draft_duel_room_create(
-    'fair',
-    'ratings',
-    (select value::jsonb from public.mvr_pgtap_ctx where name = 'dd_versions')
-  ) as r
-)
-insert into public.mvr_pgtap_ctx (name, value)
-select 'dd_real_prev', r->>'room_id' from created
-union all
-select 'dd_real_code', r->>'code' from created;
-reset role;
-
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_b'));
-  perform public.draft_duel_room_join((select value from public.mvr_pgtap_ctx where name = 'dd_real_code'));
-end
-$flow$;
-reset role;
-
-update public.draft_duel_rooms
-   set phase = 'championship'
- where id = (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev');
-
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_a'));
-  perform public.draft_duel_command_submit(
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev'),
-    'dd-real-request',
-    null,
-    '{"kind":"rematch-request"}'
-  );
-end
-$flow$;
-reset role;
-
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_b'));
-  perform public.draft_duel_command_submit(
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev'),
-    'dd-real-confirm',
-    null,
-    '{"kind":"rematch-confirm"}'
-  );
-end
-$flow$;
-reset role;
-
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_a'));
-end
-$flow$;
-with created as (
-  select public.draft_duel_rematch(
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev')
-  ) as r
-)
-insert into public.mvr_pgtap_ctx (name, value)
-select 'dd_real_succ', r->>'room_id' from created
-union all
-select 'dd_real_succ_code', r->>'code' from created;
-reset role;
-
-set local role authenticated;
-do $flow$
-begin
-  perform public.mvr_pgtap_claim((select value from public.mvr_pgtap_ctx where name = 'uid_b'));
-  perform public.draft_duel_room_join((select value from public.mvr_pgtap_ctx where name = 'dd_real_succ_code'));
-end
-$flow$;
-reset role;
-
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev'),
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_succ'),
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_a')
-  ),
-  true,
-  'verifies a rematch created by the real Draft Duel RPCs for the host'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev'),
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_succ'),
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_b')
-  ),
-  true,
-  'verifies a rematch created by the real Draft Duel RPCs for the guest'
-);
-select is(
-  public.mvr_pgtap_verify(
-    'draft-duel',
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_prev'),
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'dd_real_succ'),
-    2,
-    (select value::uuid from public.mvr_pgtap_ctx where name = 'uid_c')
-  ),
-  false,
-  'rejects a nonmember against a real Draft Duel rematch'
 );
 
 -- 6. Real RPC flow: Havoc.

@@ -24,7 +24,6 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/cap-rush-multiplayer cap rush room session and ports
 @hoop-rush/application/challenge  challenge run session (classic/sandbox job lifecycle)
 @hoop-rush/application/full-court full-court session (draft/coaching/season/playoffs)
-@hoop-rush/application/draft-duel draft duel room session (transport/repository ports)
 @hoop-rush/application/fixed-five fixed-five room session + command policy/retry helpers
 @hoop-rush/application/havoc    havoc session + run/history view contract
 @hoop-rush/application/havoc-multiplayer havoc room session and ports
@@ -34,8 +33,8 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 ## Current exports
 
 - In-memory multiplayer transports and picker/home-side protocol helpers live
-  in each mode's `in-memory-transport.ts`, exported through `fixed-five`,
-  `draft-duel`, and `havoc-multiplayer`. Callers inject the clock and either a
+  in each mode's `in-memory-transport.ts`, exported through `fixed-five` and
+  `havoc-multiplayer`. Callers inject the clock and either a
   seed, RNG, or secure byte source; these implementations perform no browser I/O.
 - `FixedFiveRoomSession` composes `FixedFiveCompetitionFlow` (batch simulation,
   saved-result recovery, stats rebuilding) and `FixedFiveVerificationFlow`
@@ -46,7 +45,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 
 - `RoomLifecycle` scopes delayed work and subscriptions with attachment
   generations. `SeriesCoordinator` shares readiness, playback, game jobs, and
-  proposal/confirmation tracking across Draft Duel, Havoc, and Fixed Five Duel.
+  proposal/confirmation tracking across Havoc and Fixed Five Duel.
   Their adapters retain deterministic replay, inputs, digests, audits, timeout
   selection, recaps, and protocol-specific transitions. See
   [the mode extension guide](../../ADDING_MODES.md).
@@ -69,7 +68,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
   contracts. Each commit states its expected revision; adapters validate it
   against the receipt before entering the existing atomic write path.
 - `SeriesRoomSession.runGamePipeline` (`src/multiplayer/series-room-session.ts`):
-  composes `GameExecution` for Draft Duel and Havoc. The execution owns in-flight
+  composes `GameExecution` for Havoc. The execution owns in-flight
   games and committed outputs, and returns a typed outcome. Outputs become
   available for proposals only after persistence. Each mode supplies
   `simulateGame` and `persistOutput`.
@@ -123,9 +122,9 @@ presenters, and views moved under `apps/web/src/lib/features/havoc/`;
 `HavocLoadError` moved to data-contracts (persistence re-exports it).
 
 Stages 5c-5f landed: every mode's code is co-located under
-`apps/web/src/lib/features/<mode>/`, and Draft Duel and fixed-five multiplayer
-gained web-side sessions with presenters (`DraftDuelSession`,
-`FixedFiveRoomSession`) that own preparation/execution/acceptance/retries and
+`apps/web/src/lib/features/<mode>/`, and fixed-five multiplayer gained a
+web-side session with a presenter (`FixedFiveRoomSession`) that owns
+preparation/execution/acceptance/retries and
 drop late results after dispose. (Collection / Ultimate Run was removed on
 2026-10-22.)
 
@@ -139,17 +138,16 @@ Stage 6 landed: storage and multiplayer adapters simplified.
   unused engine `migrateCollection*` exports were deleted. Web composes one
   `HoopRushDatabase` instance through `$lib/persistence`.
 - 6d: multiplayer replay and deterministic transitions live in the engine
-  (`modes/fixed-five/log.ts`, `modes/draft-duel/log.ts`); the web room-state
+  (`modes/fixed-five/log.ts`); the web room-state
   module keeps asset loading, player-ref resolution, and snapshot overlay only.
 - 6e: `apps/web/src/lib/supabase-runtime.ts` owns the Supabase client cache,
   anonymous auth, env validation, realtime room registry, and transient
   broadcast plumbing; `multiplayer-membership.ts` shares membership storage.
   Deployed RPC names/arguments and payload shapes are pinned by
   `*-transport.test.ts` conformance suites.
-- 6f: `DraftDuelSession` and `FixedFiveRoomSession` moved into this package
-  behind ports (transport, repository, runner, assets, clock, ids, membership,
-  notice, guard storage). Web keeps presenters, controllers, composition, and
-  browser adapters; `createDraftDuelSession` stays in web as composition.
+- 6f: `FixedFiveRoomSession` moved into this package behind ports (transport,
+  repository, runner, assets, clock, ids, membership, notice, guard storage).
+  Web keeps presenters, controllers, composition, and browser adapters.
 
 Stage 4 landed: engine season orchestration was split and de-duplicated
 (`postseason/` and `block/` subpackages with facades). Both trees, and their

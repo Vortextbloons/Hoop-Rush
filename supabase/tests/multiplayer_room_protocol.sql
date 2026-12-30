@@ -54,7 +54,7 @@ begin
   exception when raise_exception then assert sqlerrm = 'unsupported-protocol'; end;
 
   -- 6. Every mode table carries the column, and new rooms default to current.
-  for v_case in select unnest(array['fixed_five_rooms', 'draft_duel_rooms', 'havoc_multiplayer_rooms', 'cap_rush_multiplayer_rooms']) as tbl loop
+  for v_case in select unnest(array['fixed_five_rooms', 'havoc_multiplayer_rooms', 'cap_rush_multiplayer_rooms']) as tbl loop
     assert exists (
       select 1 from information_schema.columns
        where table_schema = 'public'
@@ -73,8 +73,8 @@ select ok(
   (select count(*) from information_schema.columns
     where table_schema = 'public'
       and column_name = 'room_protocol_version'
-      and table_name in ('fixed_five_rooms', 'draft_duel_rooms', 'havoc_multiplayer_rooms', 'cap_rush_multiplayer_rooms')) = 4,
-  'all four room tables expose room_protocol_version'
+      and table_name in ('fixed_five_rooms', 'havoc_multiplayer_rooms', 'cap_rush_multiplayer_rooms')) = 3,
+  'all three room tables expose room_protocol_version'
 );
 select ok(
   (select column_default from information_schema.columns

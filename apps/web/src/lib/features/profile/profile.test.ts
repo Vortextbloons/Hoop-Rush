@@ -111,8 +111,8 @@ function buildHooks() {
   const completed = new Map<string, { roomId: string; champion: Seat }>();
   const completedByHook: string[] = [];
   const hooks = rematchAchievementHooks({
-    mode: 'draft-duel',
-    bindingPrefix: 'draft-duel',
+    mode: 'havoc',
+    bindingPrefix: 'havoc-multiplayer',
     loadMembership: (roomId) => memberships.get(roomId) ?? null,
     loadCompleted: async (roomId) => completed.get(roomId) ?? null,
     complete: async (recap) => {
@@ -192,7 +192,9 @@ describe('rematch achievement hooks', () => {
     completed.set('prev', { roomId: 'prev', champion: 'p2' });
 
     await hooks.rememberRematch('prev', { roomId: 'next', participantId: 'p1' });
-    expect(state.remembered).toEqual([['draft-duel:prev', 'draft-duel:next', 'prev', 'p1']]);
+    expect(state.remembered).toEqual([
+      ['havoc-multiplayer:prev', 'havoc-multiplayer:next', 'prev', 'p1'],
+    ]);
 
     // Won the previous series: nothing to avenge.
     completed.set('prev', { roomId: 'prev', champion: 'p1' });
@@ -221,14 +223,14 @@ describe('rematch achievement hooks', () => {
     expect(state.rpcCalls).toEqual([
       {
         name: 'multiplayer_verify_rematch',
-        p_kind: 'draft-duel',
+        p_kind: 'havoc',
         p_previous_room_id: 'prev',
         p_room_id: 'next',
         p_protocol_version: ROOM_PROTOCOL_VERSION,
       },
     ]);
     expect(state.awardCalls).toEqual([
-      { bindingId: 'draft-duel:next', eventId: 'rematch', ids: ['the-revenge-tour'] },
+      { bindingId: 'havoc-multiplayer:next', eventId: 'rematch', ids: ['the-revenge-tour'] },
     ]);
 
     // Second completion with the achievement already held: no new RPC or award.
@@ -249,7 +251,7 @@ describe('rematch achievement hooks', () => {
     expect(state.rpcCalls).toEqual([]);
 
     // Lost the rematch itself (champion is the other seat).
-    state.rematchByBinding.set('draft-duel:next', 'prev');
+    state.rematchByBinding.set('havoc-multiplayer:next', 'prev');
     await hooks.complete({ roomId: 'next', champion: 'p2' });
     await flush();
     expect(state.rpcCalls).toEqual([]);
@@ -266,14 +268,14 @@ describe('rematch achievement hooks', () => {
     resetState();
     const { hooks, memberships, completed } = buildHooks();
     memberships.set('next', { roomId: 'next', participantId: 'p2' });
-    state.rematchByBinding.set('draft-duel:next', 'prev');
+    state.rematchByBinding.set('havoc-multiplayer:next', 'prev');
     completed.set('next', { roomId: 'next', champion: 'p2' });
 
     const recap = await hooks.loadCompleted('next');
     await flush();
     expect(recap).toEqual({ roomId: 'next', champion: 'p2' });
     expect(state.awardCalls).toEqual([
-      { bindingId: 'draft-duel:next', eventId: 'rematch', ids: ['the-revenge-tour'] },
+      { bindingId: 'havoc-multiplayer:next', eventId: 'rematch', ids: ['the-revenge-tour'] },
     ]);
     expect(await hooks.loadCompleted('ghost')).toBeNull();
   });

@@ -1,4 +1,4 @@
-import { Flame, Sparkles, Swords, Trophy } from '@lucide/svelte';
+import { Flame, Swords, Trophy } from '@lucide/svelte';
 import type { MultiplayerGameKind } from '@hoop-rush/data-contracts';
 import type { ModeDefinition } from './types';
 import {
@@ -22,7 +22,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       cta: 'Start a rewrite',
       accent: true,
       artwork: 'images/modes/rewrite.jpg',
-      heroArtwork: 'images/heroes/rewrite.png',
+      heroArtwork: 'images/heroes/rewrite.webp',
       highlights: ['82-Game Season', 'Real History', 'Coach the Run'],
     },
     solo: { href: '/rewrite', warmPlayersIndex: true, loadResume: rewriteResumeLoader },
@@ -36,7 +36,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       navigationOrder: 0,
       cta: 'Start classic',
       artwork: 'images/modes/classic.jpg',
-      heroArtwork: 'images/heroes/classic.png',
+      heroArtwork: 'images/heroes/classic.webp',
       highlights: ['5-Round Draft', 'Franchise + Decade', 'Build Your Five'],
     },
     solo: {
@@ -89,7 +89,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       navigationOrder: 1,
       cta: 'Start sandbox',
       artwork: 'images/modes/sandbox.jpg',
-      heroArtwork: 'images/heroes/sandbox.png',
+      heroArtwork: 'images/heroes/sandbox.webp',
       highlights: ['Any 5 Peak Seasons', 'All 30 Teams', 'No Rules'],
     },
     solo: {
@@ -109,7 +109,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       navigationOrder: 2,
       cta: 'Start Havoc',
       artwork: 'images/modes/havoc.jpg',
-      heroArtwork: 'images/heroes/havoc.png',
+      heroArtwork: 'images/heroes/havoc.webp',
       highlights: ['Mutated Powers', 'Auto Season', 'Power-Off Rematch'],
     },
     solo: {
@@ -150,7 +150,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       navigationOrder: 3,
       cta: 'Start Cap Rush',
       artwork: 'images/modes/cap-rush.jpg',
-      heroArtwork: 'images/heroes/cap-rush.png',
+      heroArtwork: 'images/heroes/cap-rush.webp',
       highlights: ['Exact Positions', 'Mind the Apron', '82-Game Run'],
     },
     solo: {
@@ -190,40 +190,13 @@ export const modeCatalog: readonly ModeDefinition[] = [
       navigationOrder: 4,
       cta: 'Start Full Court',
       artwork: 'images/modes/full-court.jpg',
-      heroArtwork: 'images/heroes/full-court.png',
+      heroArtwork: 'images/heroes/full-court.webp',
       highlights: ['Deep Bench', '6–12 Players', 'Four Playoff Rounds'],
     },
     solo: {
       href: '/full-court',
       history: { href: 'full-court/history/' },
       loadResume: fullCourtResumeLoader,
-    },
-  },
-  {
-    id: 'draft-duel',
-    label: 'Draft Duel',
-    description:
-      'Five rounds, eight cards, one pick each round. Both tables reveal together, then a best-of-seven broadcast settles it.',
-    discovery: {},
-    multiplayer: {
-      gameKind: 'draft-duel',
-      label: 'Draft Duel',
-      routeId: '/draft-duel/room/[roomId]',
-      formats: [
-        {
-          id: 'draft-duel',
-          order: 3,
-          name: 'Draft Duel',
-          category: '5 rounds · Bo7',
-          icon: Sparkles,
-          image: '/images/multiplayer/draft-duel.jpg',
-          format: 'Best of 7',
-          description:
-            'Five rounds, eight cards, one pick each round. Both tables reveal together, then a best-of-seven broadcast settles it.',
-        },
-      ],
-      load: () =>
-        import('../features/draft-duel/mode-adapter').then((module) => module.draftDuelModeAdapter),
     },
   },
 ] satisfies readonly ModeDefinition[];

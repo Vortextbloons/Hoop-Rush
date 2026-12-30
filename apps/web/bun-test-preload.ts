@@ -45,9 +45,6 @@ await mock.module('$app/state', () => ({
 }));
 await mock.module('$app/environment', () => ({ browser: false, building: false, version: 'test' }));
 await mock.module('$app/env', () => ({ browser: false, building: false, version: 'test' }));
-await mock.module('./src/workers/draft-duel-game-worker.ts?worker&url', () => ({
-  default: '/draft-duel-game-worker.js',
-}));
 await mock.module('./src/workers/havoc-multiplayer-worker.ts?worker&url', () => ({
   default: '/havoc-multiplayer-worker.js',
 }));

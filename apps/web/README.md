@@ -12,7 +12,7 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
 ```
 
 - Mode code lives under `src/lib/features/<mode>/` (challenge, cap-rush,
-  cap-rush-multiplayer, full-court, rewrite, havoc, draft-duel, fixed-five,
+  cap-rush-multiplayer, full-court, rewrite, havoc, fixed-five,
   havoc-multiplayer, profile).
   Shared room entry and presentation infrastructure lives in
   `src/lib/features/multiplayer/`.
@@ -22,7 +22,7 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
 - Players create or join mode rooms directly from `/multiplayer`; each room owns
   its 4-digit code and lobby phase. Room layouts scope mode sessions.
 - Mode sessions (`ChallengeSession`, `CapRushSession`,
-  `CapRushMultiplayerSession`, `HavocSession`, `DraftDuelSession`,
+  `CapRushMultiplayerSession`, `HavocSession`,
   `FixedFiveRoomSession`, `HavocMultiplayerSession`) live in
   `@hoop-rush/application` behind ports. Web composes them with browser
   adapters. Do not reintroduce Dexie, workers, or localStorage into the

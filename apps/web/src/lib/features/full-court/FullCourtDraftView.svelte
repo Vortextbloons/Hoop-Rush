@@ -7,41 +7,18 @@
     Position,
   } from '@hoop-rush/data-contracts';
   import {
-    FULL_COURT_MAX_BOARD_REROLLS,
-    FULL_COURT_MAX_PERKS,
-    FULL_COURT_MAX_PERK_REROLLS,
     FULL_COURT_MIN_ROSTER_SIZE,
-    FULL_COURT_PERK_REROLL_PRICE_DOLLARS,
-    FULL_COURT_REPORT_PRICES_DOLLARS,
     POSITIONS,
     franchiseAbbreviation,
     fullCourtRosterLimit,
   } from '@hoop-rush/data-contracts';
-  import {
-    fullCourtAbsenceTolerance,
-    fullCourtSalaryDollarsOf,
-    type FullCourtCatalogIndex,
-  } from '@hoop-rush/engine';
+  import { fullCourtSalaryDollarsOf, type FullCourtCatalogIndex } from '@hoop-rush/engine';
   import { onMount, untrack } from 'svelte';
-  import { ArrowLeft, Check, Lock, RefreshCw, X } from '@lucide/svelte';
-  import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
-  import Disclosure from '#lib/components/ui/Disclosure.svelte';
-  import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import IconButton from '#lib/components/ui/IconButton.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import { teamLabelFor } from '#lib/branding.js';
-  import { formatPositions } from '#lib/player-positions.js';
   import { buildSourcePlayerProfile } from '#lib/players/source-player-profile.js';
-  import PlayerTraitChips from '#lib/components/basketball/PlayerTraitChips.svelte';
   import { formatMillions } from '#lib/format.js';
   import { loadFullCourtArt, type FullCourtArt } from './full-court-art.js';
   import {
@@ -49,26 +26,15 @@
     fullCourtCatalogPage,
     fullCourtCatalogRowForPlayer,
     fullCourtDraftSummary,
-    fullCourtLockCopy,
-    fullCourtPickReasonLabel,
     fullCourtProfileReferences,
-    fullCourtSigningImpact,
     fullCourtVariantLabel,
     type FullCourtCatalogRow,
     type FullCourtCatalogSort,
   } from './full-court-draft-presentation.js';
   import FullCourtAbandonRun from './FullCourtAbandonRun.svelte';
-  import CapStatusBadge from '#lib/components/CapStatusBadge.svelte';
-  import FullCourtDraftCard from './FullCourtDraftCard.svelte';
-  import FullCourtPortrait from './FullCourtPortrait.svelte';
-  import FullCourtRating from './FullCourtRating.svelte';
-  import FullCourtRosterFitPanel from './FullCourtRosterFitPanel.svelte';
-  import FullCourtTeamMeta from './FullCourtTeamMeta.svelte';
-  import {
-    FULL_COURT_CAMP_FOCUS_PRESENTATION,
-    FULL_COURT_PERK_CATEGORY_LABELS,
-    FULL_COURT_PERK_PRESENTATION,
-  } from './full-court-perks.js';
+  import FullCourtDraftBudgetPanel from './FullCourtDraftBudgetPanel.svelte';
+  import FullCourtDraftPoolPanel from './FullCourtDraftPoolPanel.svelte';
+  import FullCourtDraftRailPanel from './FullCourtDraftRailPanel.svelte';
 
   let {
     draft,
@@ -97,12 +63,6 @@
   const isSandbox = $derived(draft.variant === 'sandbox');
   const maxRosterSize = $derived(fullCourtRosterLimit(draft.variant));
   const ROSTER_TICKS = $derived(Array.from({ length: maxRosterSize }, (_, slot) => slot));
-  const SORT_OPTIONS: readonly { value: FullCourtCatalogSort; label: string }[] = [
-    { value: 'default', label: 'Pool' },
-    { value: 'overall-desc', label: 'OVR' },
-    { value: 'salary-asc', label: '$ Low' },
-    { value: 'salary-desc', label: '$ High' },
-  ];
 
   let art = $state.raw<FullCourtArt | null>(null);
   let search = $state('');
@@ -182,8 +142,6 @@
       count: draft.picks.filter((pick) => pick.player.positions.includes(position)).length,
     })),
   );
-  let rosterDetails = $state<HTMLDetailsElement>();
-  const rosterPicks = $derived([...draft.picks].reverse());
   const pageCount = $derived(
     Math.max(1, Math.ceil(catalogPage.total / FULL_COURT_CATALOG_PAGE_SIZE)),
   );
@@ -191,109 +149,10 @@
     catalogPage.total === 0 ? 0 : pageIndex * FULL_COURT_CATALOG_PAGE_SIZE + 1,
   );
   const pageEnd = $derived(pageIndex * FULL_COURT_CATALOG_PAGE_SIZE + catalogPage.rows.length);
-  const capPct = $derived(
-    Math.min(100, (draft.money.capLineDollars / draft.money.hardLimitDollars) * 100),
-  );
-  const firstApronPct = $derived(
-    Math.min(100, (draft.money.firstApronDollars / draft.money.hardLimitDollars) * 100),
-  );
-  const payrollPct = $derived(
-    Math.min(100, (summary.payrollDollars / draft.money.hardLimitDollars) * 100),
-  );
-  const payrollTiles = $derived([
-    {
-      label: isSandbox ? 'Perk spend' : 'Room',
-      tone: summary.payrollRoomDollars < 0 ? ('negative' as const) : ('default' as const),
-      value: formatMillions(isSandbox ? summary.perkSpendDollars : summary.payrollRoomDollars),
-    },
-    {
-      label: isSandbox ? 'Perk allowance' : 'Budget',
-      tone: summary.warChestDollars === 0 ? ('negative' as const) : ('default' as const),
-      value: formatMillions(summary.warChestDollars),
-    },
-    { label: 'Spent', tone: 'default' as const, value: formatMillions(summary.spentDollars) },
-  ]);
-  const capSegments = $derived([
-    { left: 0, width: capPct, className: 'bg-positive/70' },
-    { left: capPct, width: firstApronPct - capPct, className: 'bg-accent/70' },
-    { left: firstApronPct, width: 100 - firstApronPct, className: 'bg-primary/70' },
-  ]);
-  const catalogCountLabel = $derived.by(() => {
-    const filtered = search.trim() !== '' || position !== null || signableOnly;
-    const noun = catalogPage.total === 1 ? 'player' : 'players';
-    return `${String(catalogPage.total)} ${filtered ? 'matching' : 'available'} ${noun}`;
-  });
-  const depthLabel = $derived.by(() => {
-    if (summary.rosterCount >= maxRosterSize) {
-      return isSandbox ? 'Ten players. Lock the roster.' : 'Twelve players. Lock the roster.';
-    }
-    if (isSandbox) return 'Open catalog. No salary cap or completion reserve.';
-    const cost = summary.depthForecastDollars;
-    if (cost === null) return 'No legal completion remains in the catalog.';
-    if (summary.rosterCount < FULL_COURT_MIN_ROSTER_SIZE) {
-      return `Cheapest legal finish ${formatMillions(cost)}.`;
-    }
-    return `Next depth player from ${formatMillions(cost)}.`;
-  });
-  const absenceLabel = $derived.by(() => {
-    const count = summary.rosterCount;
-    if (count < FULL_COURT_MIN_ROSTER_SIZE) {
-      const open = FULL_COURT_MIN_ROSTER_SIZE - count;
-      return `${String(open)} more ${open === 1 ? 'player' : 'players'} to reach the six-player minimum.`;
-    }
-    if (count >= maxRosterSize) {
-      const tolerance = fullCourtAbsenceTolerance(maxRosterSize);
-      return `A full ${String(maxRosterSize)}-player roster absorbs ${String(tolerance)} simultaneous absences.`;
-    }
-    const tolerance = summary.absenceTolerance;
-    return `Absorbs ${String(tolerance)} simultaneous ${tolerance === 1 ? 'absence' : 'absences'} before dropping below five.`;
-  });
-  const lock = $derived(fullCourtLockCopy(draft, summary));
-  /**
-   * One scouting report covers the whole draft. Owning it unlocks Show playstyle
-   * on every card and in the inspector; the price is run-wide.
-   */
-  const PERK_LABELS: readonly { kind: FullCourtReportKind; label: string }[] = [
-    { kind: 'player-scouting', label: 'Scouting' },
-    { kind: 'extra-board', label: 'Extra Board' },
-    { kind: 'second-opinion', label: 'Second Opinion' },
-    { kind: 'lineup-fit', label: 'Front Office' },
-    { kind: 'training-camp', label: 'Training Camp' },
-    { kind: 'insurance-policy', label: 'Insurance' },
-    { kind: 'sports-science', label: 'Sports Science' },
-    { kind: 'opponent-film', label: 'Film Room' },
-    { kind: 'home-fortress', label: 'Home Fortress' },
-  ];
-  const ownedKinds = $derived(new Set((draft.reports ?? []).map((report) => report.kind)));
-  const ownedPerks = $derived(PERK_LABELS.filter((perk) => ownedKinds.has(perk.kind)));
-  const perkOffers = $derived(draft.perkOffers ?? []);
-  const perkOffersOpen = $derived(draft.stage === 'drafting' && perkOffers.length > 0);
-  const canBuyAnotherPerk = $derived(ownedKinds.size < FULL_COURT_MAX_PERKS);
-  const secondOpinionOwned = $derived(ownedKinds.has('second-opinion'));
-  const boardRerollsUsed = $derived(draft.boardRerollsUsed ?? 0);
-  const boardRerollsLeft = $derived(FULL_COURT_MAX_BOARD_REROLLS - boardRerollsUsed);
-  const rerollsUsed = $derived(draft.perkRerollsUsed ?? 0);
-  const rerollCostDollars = $derived(rerollsUsed === 0 ? 0 : FULL_COURT_PERK_REROLL_PRICE_DOLLARS);
-  const rerollDisabled = $derived(busy || rerollsUsed >= FULL_COURT_MAX_PERK_REROLLS);
-  let campFocus = $state<FullCourtCampFocus>('conditioning');
-  let campFocusOpen = $state(false);
 
-  function purchasePerk(kind: FullCourtReportKind): void {
-    if (busy || !canBuyAnotherPerk || ownedKinds.has(kind)) return;
-    if (kind === 'training-camp') {
-      campFocusOpen = true;
-      return;
-    }
-    onPurchasePerk(kind);
-  }
-
-  function confirmCampFocus(): void {
-    if (busy) return;
-    campFocusOpen = false;
-    onPurchasePerk('training-camp', campFocus);
-  }
-
-  const scoutingOwned = $derived(ownedKinds.has('player-scouting'));
+  const scoutingOwned = $derived(
+    (draft.reports ?? []).some((report) => report.kind === 'player-scouting'),
+  );
   // Detail is withheld while the draft is live; the season player sheet keeps
   // the same scouting gate for the run.
   const draftScoutingLocked = $derived(draft.stage === 'drafting' && !scoutingOwned);
@@ -371,12 +230,6 @@
     profileVersionId = versionId;
     profileTab = tab;
   }
-
-  function rowActionLabel(row: FullCourtCatalogRow): string {
-    if (row.onRoster) return 'Signed';
-    if (row.playerRostered) return 'Rostered';
-    return 'Sign';
-  }
 </script>
 
 <PageShell
@@ -446,612 +299,55 @@
   </header>
 
   <div class="mt-4 space-y-3">
-    <Panel as="section" class="px-4 py-3 sm:px-5 sm:py-3.5" aria-label="Draft payroll and budget">
-      <div
-        class="grid gap-3 lg:grid-cols-[minmax(170px,210px)_minmax(0,1fr)_minmax(260px,auto)] lg:items-center lg:gap-5"
-      >
-        <div class="flex items-center justify-between gap-3 lg:block">
-          <div>
-            <p class="ui-label text-muted-foreground">
-              {isSandbox ? 'Payroll · no cap' : 'Player payroll'}
-            </p>
-            <p
-              class="font-display mt-0.5 text-3xl font-extrabold tracking-tight tabular-nums {summary.status ===
-              'illegal'
-                ? 'text-negative'
-                : ''}"
-            >
-              {formatMillions(summary.payrollDollars)}
-            </p>
-          </div>
-          {#if isSandbox}
-            <Badge tone="neutral">No salary cap</Badge>
-          {:else}
-            <CapStatusBadge status={summary.status} class="lg:mt-1" />
-          {/if}
-        </div>
-
-        <div class="min-w-0">
-          {#if isSandbox}
-            <p class="text-[11px] leading-snug text-muted-foreground">
-              Pick freely from the full catalog. Salary is informational only; run perks draw from a
-              separate allowance.
-            </p>
-          {:else}
-            <div class="relative h-2.5 w-full overflow-hidden rounded-full bg-surface-3">
-              {#each capSegments as segment (segment.className)}
-                <span
-                  class="absolute inset-y-0 {segment.className}"
-                  style:left={`${segment.left}%`}
-                  style:width={`${segment.width}%`}
-                ></span>
-              {/each}
-              {#if payrollPct > 0}
-                <span
-                  class="absolute inset-y-0 w-0.5 bg-foreground"
-                  style:left={`calc(${payrollPct}% - 1px)`}
-                ></span>
-              {/if}
-            </div>
-            <div
-              class="mt-1.5 flex font-mono text-[10px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[11px]"
-            >
-              <span class="flex justify-between" style:width={`${capPct}%`}>
-                <span>$0</span><span>{formatMillions(draft.money.capLineDollars)}</span>
-              </span>
-              <span
-                class="invisible text-center sm:visible"
-                style:width={`${firstApronPct - capPct}%`}
-              >
-                {formatMillions(draft.money.firstApronDollars)}
-              </span>
-              <span class="text-right" style:width={`${100 - firstApronPct}%`}>
-                {formatMillions(draft.money.hardLimitDollars)}
-              </span>
-            </div>
-          {/if}
-        </div>
-
-        <StatGrid columns={3} mobile={3}>
-          {#each payrollTiles as tile (tile.label)}
-            <StatTile
-              label={tile.label}
-              size="sm"
-              surface="tile"
-              valueClass="font-sans text-[11px] font-extrabold sm:text-xs"
-              tone={tile.tone}
-              value={tile.value}
-            />
-          {/each}
-        </StatGrid>
-      </div>
-
-      <div
-        class="mt-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t border-line-soft pt-2.5"
-      >
-        <p class="text-[11px] font-bold">{depthLabel}</p>
-        <p class="ui-micro">
-          {FULL_COURT_MIN_ROSTER_SIZE}–{maxRosterSize} players
-        </p>
-      </div>
-      <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-        <span class="ui-micro">
-          Run perks
-          {summary.perkSpendDollars > 0
-            ? `· ${formatMillions(summary.perkSpendDollars)} spent`
-            : '· none purchased'}
-        </span>
-        {#each ownedPerks as perk (perk.kind)}
-          <Badge tone="neutral">{perk.label}</Badge>
-        {/each}
-      </div>
-    </Panel>
-
-    {#if perkOffersOpen}
-      <Panel as="section" padding="md" aria-label="Run perks">
-        <SectionHeading
-          level={2}
-          size="sm"
-          title="Run perks"
-          description="Four offers this run. Buy up to two; every perk lasts the whole run."
-        >
-          {#snippet actions()}
-            <Badge tone={canBuyAnotherPerk ? 'neutral' : 'positive'}>
-              {ownedKinds.size} / {FULL_COURT_MAX_PERKS} chosen
-            </Badge>
-          {/snippet}
-        </SectionHeading>
-
-        <div class="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2 xl:grid-cols-4">
-          {#each perkOffers as kind (kind)}
-            {@const meta = FULL_COURT_PERK_PRESENTATION[kind]}
-            {@const owned = ownedKinds.has(kind)}
-            <button
-              type="button"
-              aria-pressed={owned}
-              disabled={busy || owned || !canBuyAnotherPerk}
-              onclick={() => purchasePerk(kind)}
-              class="flex flex-col items-start rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed {owned
-                ? 'border-primary bg-primary/10'
-                : canBuyAnotherPerk
-                  ? 'border-border bg-surface-1 hover:border-line-strong'
-                  : 'border-border bg-surface-1 opacity-60'}"
-            >
-              <div class="flex w-full items-start justify-between gap-2">
-                <span class="ui-micro">{FULL_COURT_PERK_CATEGORY_LABELS[meta.category]}</span>
-                <span class="font-mono text-[10px] font-bold tabular-nums text-accent">
-                  {formatMillions(FULL_COURT_REPORT_PRICES_DOLLARS[kind])}
-                </span>
-              </div>
-              <span
-                class="font-display mt-0.5 flex items-center gap-1.5 text-sm font-extrabold uppercase"
-              >
-                {meta.title}
-                {#if owned}
-                  <Check class="text-primary" size={14} aria-hidden="true" />
-                {/if}
-              </span>
-              <p class="mt-1 text-xs leading-snug text-muted-foreground">{meta.description}</p>
-            </button>
-          {/each}
-        </div>
-
-        {#if campFocusOpen}
-          <div class="mt-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
-            <p class="ui-label">Training camp focus</p>
-            <div class="mt-2 grid gap-2 sm:grid-cols-3">
-              {#each Object.entries(FULL_COURT_CAMP_FOCUS_PRESENTATION) as [focus, copy] (focus)}
-                <button
-                  type="button"
-                  aria-pressed={campFocus === focus}
-                  onclick={() => (campFocus = focus as FullCourtCampFocus)}
-                  class="rounded-lg border p-2.5 text-left transition-colors {campFocus === focus
-                    ? 'border-primary bg-primary/10'
-                    : 'border-border bg-surface-1 hover:border-line-strong'}"
-                >
-                  <span class="font-display text-xs font-extrabold uppercase">{copy.title}</span>
-                  <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground">
-                    {copy.description}
-                  </p>
-                </button>
-              {/each}
-            </div>
-            <div class="mt-3 flex flex-wrap items-center gap-2">
-              <Button size="sm" tone="primary" loading={busy} onclick={confirmCampFocus}>
-                Book camp · {formatMillions(FULL_COURT_REPORT_PRICES_DOLLARS['training-camp'])}
-              </Button>
-              <Button size="sm" tone="secondary" onclick={() => (campFocusOpen = false)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        {/if}
-
-        <div
-          class="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-3"
-        >
-          <div class="flex flex-wrap items-center gap-1.5">
-            <span class="ui-micro">
-              {ownedKinds.size === 0 ? 'No perks chosen' : 'Owned'}
-            </span>
-            {#each ownedPerks as perk (perk.kind)}
-              <Badge tone="positive">{perk.label}</Badge>
-            {/each}
-          </div>
-          <Button
-            size="sm"
-            tone="secondary"
-            loading={busy}
-            disabled={rerollDisabled}
-            onclick={onRerollPerks}
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            {rerollsUsed === 0 ? 'Free reroll' : `Reroll · ${formatMillions(rerollCostDollars)}`}
-          </Button>
-        </div>
-      </Panel>
-    {/if}
+    <FullCourtDraftBudgetPanel {draft} {summary} {busy} {onPurchasePerk} {onRerollPerks} />
 
     <div
       class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(300px,370px)] xl:grid-cols-[minmax(0,1fr)_400px]"
     >
-      <Panel
-        as="section"
-        padding="none"
-        id="draft-pool"
-        class="scroll-mt-4"
-        aria-label={roundOffer !== null
-          ? 'Current round offer'
-          : draft.pool === undefined
-            ? 'Open player catalog'
-            : 'Draft player pool'}
-      >
-        {#if roundOffer === null}
-          <div class="border-b border-line-soft p-3 sm:p-4">
-            <SectionHeading
-              level={2}
-              size="sm"
-              title={draft.pool === undefined ? 'Open catalog' : 'Draft pool'}
-              description={draft.pool === undefined
-                ? 'Search all eligible historical seasons.'
-                : `${String(draft.pool.playerVersionIds.length)}-player pool for this run.`}
-            >
-              {#snippet actions()}
-                <span class="ui-micro">{catalogCountLabel}</span>
-              {/snippet}
-            </SectionHeading>
+      <FullCourtDraftPoolPanel
+        {draft}
+        {roundOffer}
+        {candidateRows}
+        {inspectedRow}
+        {art}
+        {search}
+        {position}
+        {sort}
+        {signableOnly}
+        {catalogPage}
+        {pageIndex}
+        {pageCount}
+        {pageStart}
+        {pageEnd}
+        {busy}
+        onSearch={updateSearch}
+        onPosition={selectPosition}
+        onSort={updateSort}
+        onToggleSignableOnly={toggleSignableOnly}
+        onSelectPlayer={selectPlayer}
+        onPreviousPage={previousPage}
+        onNextPage={nextPage}
+        {onRerollDraftOffer}
+      />
 
-            <div class="mt-3 space-y-2.5">
-              <DraftPoolFilters
-                {search}
-                position={position === null ? null : POSITIONS.indexOf(position)}
-                onsearch={updateSearch}
-                onposition={selectPosition}
-              />
-
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <SegmentedControl
-                  label="Sort players"
-                  value={sort}
-                  onchange={updateSort}
-                  options={SORT_OPTIONS}
-                />
-                <Button
-                  size="sm"
-                  tone={signableOnly ? 'primary' : 'secondary'}
-                  aria-pressed={signableOnly}
-                  onclick={toggleSignableOnly}
-                >
-                  Signable only
-                </Button>
-              </div>
-            </div>
-          </div>
-        {:else}
-          <div class="border-b border-line-soft p-3 sm:p-4">
-            <SectionHeading
-              level={2}
-              size="sm"
-              title="Round offer"
-              description="Select a player to see the cost and sign them."
-            >
-              {#snippet actions()}
-                {#if secondOpinionOwned}
-                  <Button
-                    size="sm"
-                    tone="secondary"
-                    loading={busy}
-                    disabled={busy || boardRerollsLeft <= 0}
-                    onclick={onRerollDraftOffer}
-                  >
-                    <RefreshCw size={14} aria-hidden="true" />
-                    {boardRerollsLeft <= 0
-                      ? 'No board rerolls'
-                      : `Reroll board · ${boardRerollsLeft}`}
-                  </Button>
-                {/if}
-              {/snippet}
-            </SectionHeading>
-          </div>
-        {/if}
-        {#if candidateRows.length === 0}
-          <EmptyState
-            surface="none"
-            title="No players match this view"
-            message="Clear the search, position filter, or signable toggle."
-          />
-        {:else}
-          <ul
-            class="grid grid-cols-1 gap-2 p-2.5 min-[360px]:grid-cols-2 sm:grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] sm:gap-2.5 sm:p-3"
-          >
-            {#each candidateRows as { row, bucket } (row.player.playerVersionId)}
-              <li class="min-w-0">
-                <FullCourtDraftCard
-                  {row}
-                  {bucket}
-                  {art}
-                  selected={inspectedRow?.player.playerVersionId === row.player.playerVersionId}
-                  onSelect={() => selectPlayer(row.player.playerVersionId)}
-                />
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        {#if roundOffer === null && candidateRows.length > 0}
-          <div
-            class="flex flex-wrap items-center justify-between gap-2 border-t border-line-soft p-2.5 sm:px-4"
-          >
-            <p class="ui-micro">
-              {#if catalogPage.total === 0}
-                No players on this page
-              {:else}
-                Showing {pageStart}–{pageEnd} of {catalogPage.total}
-              {/if}
-            </p>
-            <div class="flex items-center gap-2">
-              <Button size="sm" tone="secondary" disabled={pageIndex === 0} onclick={previousPage}>
-                Previous
-              </Button>
-              <span class="ui-micro tabular-nums">Page {pageIndex + 1} of {pageCount}</span>
-              <Button
-                size="sm"
-                tone="secondary"
-                disabled={pageIndex >= pageCount - 1}
-                onclick={nextPage}
-              >
-                Next
-              </Button>
-            </div>
-          </div>
-        {/if}
-      </Panel>
-
-      <div class="space-y-3 lg:sticky lg:top-4">
-        <div
-          bind:this={inspectorPanel}
-          tabindex="-1"
-          class="scroll-mt-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <Panel as="section" padding="md" aria-label="Selected player">
-            {#if inspectedRow !== null}
-              <Button
-                class="-ml-1 mb-2 lg:hidden"
-                tone="ghost"
-                size="sm"
-                onclick={scrollToSelectedCard}
-              >
-                <ArrowLeft size={14} aria-hidden="true" />
-                Back to players
-              </Button>
-            {/if}
-            {#if inspectedRow === null}
-              <EmptyState
-                surface="none"
-                title="No player selected"
-                message="Choose a player to see the signing cost."
-              />
-            {:else}
-              {@const row = inspectedRow}
-              {@const impact = fullCourtSigningImpact(row, draft.money)}
-              {@const blocker = fullCourtPickReasonLabel(row.assessment, draft.money)}
-              {@const signable = row.assessment.legal && !row.onRoster}
-              {@const rosterSizeAfter = summary.rosterCount + 1}
-              {@const signingTiles = [
-                { label: 'Budget after signing', value: impact.warChestAfter },
-                { label: 'Payroll room after', value: impact.roomAfter },
-                ...(signable && row.assessment.projectedPayroll !== null
-                  ? [
-                      {
-                        label: 'Payroll at legal finish',
-                        value: formatMillions(row.assessment.projectedPayroll),
-                      },
-                    ]
-                  : []),
-                ...(signable && rosterSizeAfter >= FULL_COURT_MIN_ROSTER_SIZE
-                  ? [
-                      {
-                        label: 'Absences covered after',
-                        value: fullCourtAbsenceTolerance(rosterSizeAfter),
-                      },
-                    ]
-                  : []),
-              ]}
-
-              <div class="flex items-start gap-2.5">
-                <FullCourtPortrait player={row.player} {art} size="md" />
-                <div class="min-w-0 flex-1">
-                  <div class="flex items-baseline justify-between gap-2">
-                    <h3 class="font-display min-w-0 truncate text-lg font-extrabold tracking-tight">
-                      {row.player.displayName}
-                    </h3>
-                    <FullCourtRating
-                      value={row.player.originalOverall}
-                      size="sm"
-                      layout="stacked"
-                    />
-                  </div>
-                  <FullCourtTeamMeta player={row.player} {art} class="mt-0.5" />
-                  <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                    <span
-                      class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
-                    >
-                      {row.player.positions.join('/')}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-3 border-t border-line-soft pt-2.5">
-                <div class="flex items-baseline justify-between gap-2">
-                  <div class="min-w-0">
-                    <span class="ui-micro">Salary</span>
-                    <p
-                      class="font-display text-2xl leading-none font-extrabold tracking-tight tabular-nums"
-                    >
-                      {formatMillions(row.salaryDollars)}
-                    </p>
-                  </div>
-                  <CapStatusBadge status={row.statusAfterPick} class="shrink-0" />
-                </div>
-                <StatGrid class="mt-3" columns={2} mobile={2}>
-                  {#each signingTiles as tile (tile.label)}
-                    <StatTile label={tile.label} size="sm" surface="tile" value={tile.value} />
-                  {/each}
-                </StatGrid>
-              </div>
-
-              {#if impact.apronShift !== null}
-                <p
-                  class="mt-2 rounded border border-accent/35 bg-accent/[0.08] px-2 py-1 font-mono text-[11px] font-bold tracking-[0.04em] text-accent uppercase"
-                >
-                  {impact.apronShift}
-                </p>
-              {/if}
-
-              {#if blocker !== null && !row.onRoster}
-                <p
-                  class="mt-2 rounded border border-negative/40 bg-negative/10 px-2 py-1 text-[11px] font-semibold text-negative"
-                >
-                  {blocker}
-                </p>
-              {/if}
-
-              <div class="mt-3 flex items-center gap-2">
-                {#if row.onRoster}
-                  <Button
-                    tone="secondary"
-                    class="flex-1"
-                    disabled={busy}
-                    onclick={() => onRemove(row.player.playerVersionId)}
-                  >
-                    <X size={14} aria-hidden="true" />
-                    Remove
-                  </Button>
-                {:else}
-                  <Button
-                    tone={signable ? 'primary' : 'secondary'}
-                    class="flex-1"
-                    disabled={busy || !signable}
-                    aria-label={rowActionLabel(row) + ' ' + row.player.displayName}
-                    onclick={() => onPick(row.player.playerVersionId)}
-                  >
-                    {rowActionLabel(row)}
-                  </Button>
-                {/if}
-                {#if !draftScoutingLocked}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    onclick={() => openProfile(row.player.playerVersionId, 'ratings')}
-                  >
-                    All attributes
-                  </Button>
-                {/if}
-              </div>
-              <div class="mt-3">
-                {#if scoutingOwned && inspectedProfile !== null}
-                  <Disclosure summary="Show playstyle" meta="Scouting report active">
-                    <div class="mt-2 grid gap-2">
-                      <p
-                        class="truncate font-mono text-[11px] font-bold tracking-[0.08em] text-accent uppercase"
-                      >
-                        {inspectedProfile.archetype}
-                      </p>
-                      <PlayerTraitChips profile={inspectedProfile} />
-                    </div>
-                  </Disclosure>
-                {:else}
-                  <p class="text-xs text-muted-foreground">
-                    Scouting was not purchased at run setup.
-                  </p>
-                {/if}
-              </div>
-            {/if}
-          </Panel>
-        </div>
-        <aside id="draft-roster" class="scroll-mt-4" aria-label="Draft roster">
-          <Panel as="section" padding="none">
-            <div class="border-b border-line-soft p-3">
-              <SectionHeading level={2} size="sm" title="Roster">
-                {#snippet actions()}
-                  <span class="ui-micro">{summary.rosterCount} / {maxRosterSize}</span>
-                {/snippet}
-              </SectionHeading>
-              <p class="mt-1 text-[11px] leading-snug text-muted-foreground">
-                {isSandbox ? 'Six to ten players' : 'Six to twelve players'}. Lock the roster once
-                you have six.
-              </p>
-            </div>
-
-            <details bind:this={rosterDetails}>
-              <summary class="cursor-pointer px-3 py-3 text-sm font-semibold">
-                View signed players
-              </summary>
-              {#if rosterPicks.length === 0}
-                <EmptyState
-                  surface="none"
-                  title="No players signed yet"
-                  message={isSandbox
-                    ? 'Sign 6 to 10 players to start your rotation.'
-                    : 'Sign 6 to 12 players to start your rotation.'}
-                />
-              {:else}
-                <ul
-                  class="max-h-[38vh] divide-y divide-line-soft overflow-y-auto overscroll-contain"
-                >
-                  {#each rosterPicks as pick (pick.player.playerVersionId)}
-                    <li class="flex min-w-0 items-center gap-2 p-2.5">
-                      <FullCourtPortrait player={pick.player} {art} size="sm" />
-                      <div class="min-w-0 flex-1">
-                        <button
-                          type="button"
-                          class="font-display block max-w-full truncate rounded text-left text-xs font-extrabold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-                          onclick={() => openProfile(pick.player.playerVersionId)}
-                        >
-                          {pick.player.displayName}
-                        </button>
-                        <FullCourtTeamMeta
-                          player={pick.player}
-                          {art}
-                          logoClass="h-3 w-3"
-                          suffix={` · ${formatPositions(pick.player.positions)}`}
-                        />
-                      </div>
-                      <div class="shrink-0 text-right">
-                        <FullCourtRating
-                          value={pick.player.originalOverall}
-                          size="sm"
-                          layout="inline"
-                          align="right"
-                        />
-                        <p
-                          class="mt-0.5 font-mono text-[10px] font-bold tabular-nums text-muted-foreground"
-                        >
-                          {formatMillions(pick.salaryDollars)}
-                        </p>
-                      </div>
-                      <IconButton
-                        label={`Remove ${pick.player.displayName} from the roster`}
-                        size="sm"
-                        disabled={busy}
-                        onclick={() => onRemove(pick.player.playerVersionId)}
-                      >
-                        <X size={14} aria-hidden="true" />
-                      </IconButton>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </details>
-
-            <div class="space-y-2.5 border-t border-line-soft p-3">
-              <p class="text-[11px] leading-snug font-semibold">{absenceLabel}</p>
-              <div class="rounded-lg border border-line-soft bg-surface-1 p-2.5">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="font-display text-sm font-extrabold uppercase">{lock.headline}</span>
-                  {#if lock.stamp !== null}
-                    <Badge tone="positive">{lock.stamp}</Badge>
-                  {/if}
-                </div>
-                <p class="mt-0.5 text-[11px] leading-snug text-muted-foreground">{lock.detail}</p>
-                <Button
-                  tone="primary"
-                  class="mt-2.5 w-full"
-                  disabled={busy || !summary.canFinish}
-                  onclick={onFinish}
-                >
-                  <Lock size={15} aria-hidden="true" />
-                  Lock the roster
-                </Button>
-              </div>
-            </div>
-          </Panel>
-        </aside>
-
-        {#if (draft.reports ?? []).some((report) => report.kind === 'lineup-fit')}
-          <FullCourtRosterFitPanel {draft} {art} />
-        {/if}
-      </div>
+      <FullCourtDraftRailPanel
+        bind:inspectorPanel
+        {draft}
+        {summary}
+        {maxRosterSize}
+        {isSandbox}
+        {inspectedRow}
+        {inspectedProfile}
+        {art}
+        {busy}
+        {scoutingOwned}
+        {draftScoutingLocked}
+        {onPick}
+        {onRemove}
+        {onFinish}
+        onOpenProfile={openProfile}
+        onBackToPlayers={scrollToSelectedCard}
+      />
     </div>
 
     {#if onAbandon !== undefined}

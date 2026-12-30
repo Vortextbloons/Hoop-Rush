@@ -74,7 +74,7 @@ export function readyGameFromRow(value: unknown, maxGameNumber: number): number 
   return typeof value === 'number' && value >= 1 && value <= maxGameNumber ? value : null;
 }
 
-/** Draft Duel/Havoc rows store `0` for not ready and pass other values through. */
+/** Havoc rows store `0` for not ready and pass other values through. */
 export function readyGameOrNull(value: number): number | null {
   return value === 0 ? null : value;
 }
@@ -233,7 +233,7 @@ export interface RoomTransportDescriptor<
 > {
   /** Human label used in realtime error messages. */
   label: string;
-  /** RPC namespace, e.g. `draft_duel` → `draft_duel_room_create`. */
+  /** RPC namespace, e.g. `fixed_five` → `fixed_five_room_create`. */
   rpcPrefix: string;
   roomsTable: string;
   membersTable: string;
@@ -242,7 +242,7 @@ export interface RoomTransportDescriptor<
   memberColumns: string;
   commandColumns?: string;
   /** Protocol mode passed to `multiplayer_room_sync`. */
-  syncMode: 'fixed-five' | 'draft-duel' | 'havoc';
+  syncMode: 'fixed-five' | 'havoc';
   topic?: (roomId: string) => string;
   codeSchema: CodeSchema<Code>;
   commandSchema: ParseSchema<Command>;

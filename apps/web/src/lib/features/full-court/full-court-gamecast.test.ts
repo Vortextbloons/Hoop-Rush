@@ -17,7 +17,6 @@ import {
   fullCourtBestLineup,
   fullCourtGamecastFold,
   fullCourtPossessionCursor,
-  fullCourtRecapGame,
   fullCourtRotationSummary,
   fullCourtSubstitutionReasonLabel,
 } from './full-court-gamecast.ts';
@@ -254,7 +253,7 @@ test('opens the broadcast at tipoff and folds live lines as the cursor advances'
   expect(body).not.toContain('Play-by-play feed');
 });
 
-test('finished broadcast puts Continue at the top, Replay top-right, and drops the bottom log', () => {
+test('finished broadcast puts Continue at the top, Replay top-right, and shows no recap', () => {
   const { result } = user;
   const game = playedGameFor(user.fixture, { result, tape: [] });
   const body = render(FullCourtGamecast, {
@@ -270,18 +269,12 @@ test('finished broadcast puts Continue at the top, Replay top-right, and drops t
   expect(body).toContain('Replay');
   expect(body).toContain('Continue');
   expect(body).not.toContain('Play-by-play feed');
-  expect(body).not.toContain('How your team played');
-  expect(body).not.toContain('Game notable moments');
-
-  const recap = body.slice(body.indexOf('ui-panel grid overflow-clip'));
-  const localBox = user.side === 'home' ? result.home : result.away;
-  const byMinutes = [...localBox.players].sort((left, right) => right.minutes - left.minutes);
-  const positions = byMinutes.map((player) => recap.indexOf(player.displayName));
-  expect(positions.every((position) => position > 0)).toBe(true);
-  expect([...positions].sort((left, right) => left - right)).toEqual(positions);
+  expect(body).not.toContain('ui-panel grid overflow-clip');
+  expect(body).not.toContain('TOP SCORER');
+  expect(body).not.toContain('win Game');
 });
 
-test('summarizes rotation and lineup evidence for the shared recap', () => {
+test('summarizes rotation and lineup evidence from the recorded tape', () => {
   const { fixture, result, tape } = opening;
   const userSide = result.home.teamId === season.userTeamId ? 0 : 1;
   const team = userSide === 0 ? result.home : result.away;
@@ -308,8 +301,4 @@ test('summarizes rotation and lineup evidence for the shared recap', () => {
     const best = fullCourtBestLineup(report.lineupRows);
     if (best !== null) expect(best.netRatingPer100).not.toBeNull();
   }
-  const recap = fullCourtRecapGame({ result }, team.teamId);
-  expect(recap.output.gameNumber).toBe(result.gameNumber);
-  expect(recap.output.result.home.players).toHaveLength(result.home.players.length);
-  expect(recap.players[result.home.players[0]?.playerId ?? '']?.displayName).toBeDefined();
 });

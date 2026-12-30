@@ -3,309 +3,78 @@ import {
   FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
   commandIdSchema,
   idSchema,
-  playerVersionId,
-  type ClassicDraftCatalog,
   type CommandId,
-  type ContentHash,
-  type EraSimulationProfile,
   type FixedFiveCommand,
   type FixedFiveCommandPayload,
-  type FixedFiveCompetitionResult,
-  type FixedFiveCompetitionRun,
-  type FixedFiveDuelGameOutput,
-  type FixedFiveMultiplayerTransport,
   type FixedFiveParticipantId,
   type FixedFiveRoomMembership,
   type FixedFiveRoomPhase,
   type FixedFiveRoomSnapshot,
-  type FixedFiveShared82H2HGameOutput,
-  type FixedFiveVerificationReceipt,
-  type FixedFiveWorkerResultEntry,
-  type FixedFiveWorkerTeam,
-  type HoopRushManifest,
   type Id,
-  type OpponentBracket,
-  type OpponentBracketCore,
-  type PlayersIndex,
   type PlayersIndexEntry,
-  type Seed,
-  type SimulationPlayer,
   type SlotIndex,
 } from '@hoop-rush/data-contracts';
 import {
-  computeDueAutopick,
-  deriveEffectivePhase,
   findWeakestOpponent,
   h2hGameNumbersFor,
-  isFixedFiveDraftTurn,
-  replayFixedFiveLog,
-  replayFixedFiveLogTail,
   restoreFixedFiveCommandSyncState,
   roomLogFacts,
   type DraftReplay,
-  type EngineContext,
-  type FixedFiveCandidate,
-  type FixedFivePickRef,
-  type FixedFiveVerificationInput,
   type RoomLogFacts,
 } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import { CommandRecovery } from '../multiplayer/command-execution.ts';
 import { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
-import type { TickScheduler } from '../runtime/index.ts';
-import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-support.ts';
-import type { RoomSessionRepository } from '../multiplayer/room-lifecycle.ts';
-import { RoomSession, type RoomSessionDeps } from '../multiplayer/room-session.ts';
+import { RoomSession } from '../multiplayer/room-session.ts';
 import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilities.ts';
 import { submitFixedFiveCommand } from './command-submit.ts';
 import { FixedFiveSimulationFlow } from './competition-flow.ts';
 import { FixedFiveVerificationFlow, isMissingFunctionError } from './verification-flow.ts';
+import {
+  createFixedFiveRoomDeps,
+  DUEL_AUTO_START_RETRY_MS,
+  NOTICE_TTL_MS,
+  PERIODIC_RESOLVE_TIMEOUT_MS,
+  type DuelGameVerification,
+  type FixedFiveFlowContext,
+  type FixedFiveLocalResult,
+  type FixedFiveRestoreState,
+  type FixedFiveRoomDeps,
+  type FixedFiveRoomSessionDeps,
+  type FixedFiveRoomSessionSnapshot,
+  type FixedFiveSessionAssets,
+} from './session-types.ts';
+import {
+  broadcastSnapshotTracking,
+  canRematchNow as canRematchFacts,
+  computeFixedFiveReplay,
+  contiguousLastOrdinal,
+  deriveDuelVerification,
+  deriveSessionPhase,
+  duelGameNumberFor,
+  elapsedBroadcastGame,
+  shared82RevealAction,
+  type FixedFiveReplayCache,
+} from './session-projection.ts';
+import {
+  commandRejection,
+  confirmGameResultPayload,
+  proposeGameResultPayload,
+  resolveOverdueAutopick,
+  resolvePickCommand,
+} from './command-payloads.ts';
 export { refsForParticipant } from './pick-refs.ts';
-
-const DUEL_AUTO_START_RETRY_MS = 5000;
-const NOTICE_TTL_MS = 6_000;
-const PERIODIC_RESOLVE_TIMEOUT_MS = 15_000;
-
-export type DuelGameVerification = 'pending' | 'verified' | 'mismatch';
-
-export interface FixedFiveLocalResult {
-  result: FixedFiveCompetitionResult;
-  digest: ContentHash;
-  p1: {
-    refs: FixedFivePickRef[];
-    players: SimulationPlayer[];
-  };
-  p2: {
-    refs: FixedFivePickRef[];
-    players: SimulationPlayer[];
-  };
-  weakestReplacedOpponentId: string | null;
-}
-
-export interface FixedFiveRoomSessionSnapshot {
-  roomId: string;
-  loading: boolean;
-  error: string | null;
-  notice: string | null;
-  draftError: string | null;
-  reconnecting: boolean;
-  syncing: boolean;
-  room: FixedFiveRoomSnapshot | null;
-  commands: FixedFiveCommand[];
-  replay: DraftReplay | null;
-  assets: FixedFiveSessionAssets | null;
-  assetsError: string | null;
-  selfId: FixedFiveParticipantId;
-  phase: FixedFiveRoomPhase;
-  canRematch: boolean;
-  simStarted: boolean;
-  simDone: boolean;
-  simError: string | null;
-  progress: {
-    completed: number;
-    total: number;
-  } | null;
-  simEntries: FixedFiveWorkerResultEntry[];
-  revealedEntries: FixedFiveWorkerResultEntry[];
-  revealedThroughGameNumber: number;
-  statsEntries: FixedFiveWorkerResultEntry[];
-  statsBuilding: boolean;
-  localResult: FixedFiveLocalResult | null;
-  duelBroadcast: boolean;
-  duelOutputs: Record<number, FixedFiveDuelGameOutput>;
-  shared82Broadcast: boolean;
-  shared82H2HOutputs: Record<number, FixedFiveShared82H2HGameOutput>;
-  shared82H2HPendingGame: number | null;
-  shared82H2HError: string | null;
-  shared82H2HSimulatingGame: number | null;
-  duelSimError: string | null;
-  duelSimulatingGame: number | null;
-  broadcastProgress: number;
-  duelVerification: DuelGameVerification;
-  localReady: boolean;
-  opponentReady: boolean;
-  readyCountdownMs: number | null;
-  awaitingContinue: boolean;
-  duelRecapGame: number | null;
-  receiptsUnsupported: boolean;
-  verificationReceipt: FixedFiveVerificationReceipt | null;
-  verificationError: string | null;
-  verificationInFlight: boolean;
-  submittedReceipt: string | null;
-  submittedPropose: ContentHash | null;
-  confirmedFor: ContentHash | null;
-  reranMismatch: boolean;
-  mismatchReported: boolean;
-  completeNotReady: boolean;
-  busyAction: string | null;
-  leaveBusy: boolean;
-  rematchBusy: boolean;
-}
-
-export type FixedFiveRunnerEvent =
-  | {
-      kind: 'progress';
-      completedGames: number;
-      totalGames: number;
-    }
-  | {
-      kind: 'results';
-      entries: FixedFiveWorkerResultEntry[];
-    }
-  | {
-      kind: 'duel-game';
-      output: FixedFiveDuelGameOutput;
-    }
-  | {
-      kind: 'shared82-h2h-game';
-      output: FixedFiveShared82H2HGameOutput;
-    }
-  | {
-      kind: 'complete';
-      gamesDelivered: number;
-    }
-  | {
-      kind: 'verified';
-      receipt: FixedFiveVerificationReceipt;
-    }
-  | {
-      kind: 'verification-failed';
-      failures: string[];
-    }
-  | {
-      kind: 'error';
-      message: string;
-    };
-
-export interface FixedFiveRunnerPort {
-  runShared82(input: {
-    rootSeed: Seed;
-    p1Team: FixedFiveWorkerTeam;
-    p2Team: FixedFiveWorkerTeam;
-    bracket: OpponentBracketCore;
-    profile: EraSimulationProfile;
-    dataVersion: string;
-    engineVersion: string;
-    startGameNumber?: number;
-    recordH2H?: boolean;
-  }): void;
-  runDuel(input: {
-    rootSeed: Seed;
-    p1Team: FixedFiveWorkerTeam;
-    p2Team: FixedFiveWorkerTeam;
-    profile: EraSimulationProfile;
-    dataVersion: string;
-    engineVersion: string;
-  }): void;
-  runDuelGame(input: {
-    roomId: string;
-    gameNumber: number;
-    rootSeed: Seed;
-    p1Team: FixedFiveWorkerTeam;
-    p2Team: FixedFiveWorkerTeam;
-    profile: EraSimulationProfile;
-    dataVersion: string;
-    engineVersion: string;
-  }): void;
-  runShared82H2HGame(input: {
-    roomId: string;
-    gameNumber: number;
-    rootSeed: Seed;
-    p1Team: FixedFiveWorkerTeam;
-    p2Team: FixedFiveWorkerTeam;
-    bracket: OpponentBracket;
-    profile: EraSimulationProfile;
-    dataVersion: string;
-    engineVersion: string;
-  }): void;
-  verify(input: FixedFiveVerificationInput): void;
-  dispose(): void;
-}
-
-export interface FixedFiveSessionAssets {
-  catalog: ClassicDraftCatalog;
-  pool: FixedFiveCandidate[];
-  poolById: Map<string, FixedFiveCandidate>;
-  context: EngineContext;
-  manifest: HoopRushManifest;
-  profile: EraSimulationProfile;
-  bracket: OpponentBracket;
-  index: PlayersIndex;
-}
-
-interface FixedFiveReplayCache {
-  replay: DraftReplay;
-  commands: FixedFiveCommand[];
-  commandCount: number;
-  lastOrdinal: number;
-  assets: FixedFiveSessionAssets;
-  roomId: string;
-  rootSeed: Seed;
-  mode: FixedFiveRoomSnapshot['settings']['mode'];
-  variant: FixedFiveRoomSnapshot['settings']['variant'];
-  dataVersion: string;
-  sourceMode: FixedFiveRoomSnapshot['settings']['sourceMode'];
-  multiplayerVersion: string;
-}
-
-export interface FixedFiveRoomRepositoryPort {
-  listCommands(roomId: string): Promise<FixedFiveCommand[]>;
-  appendCommand(command: FixedFiveCommand): Promise<void>;
-  saveActiveSnapshot(snapshot: FixedFiveRoomSnapshot, commandCursor: number): Promise<void>;
-  loadPendingResult(roomId: string): Promise<{ run: FixedFiveCompetitionRun } | null>;
-  savePendingResult(
-    roomId: string,
-    run: FixedFiveCompetitionRun,
-    proposer: FixedFiveParticipantId,
-  ): Promise<void>;
-  clearPendingResult(roomId: string): Promise<void>;
-}
-
-export interface FixedFiveRoomSessionDeps {
-  scheduleTick?: TickScheduler;
-  roomId: string;
-  transport: FixedFiveMultiplayerTransport;
-  repository: FixedFiveRoomRepositoryPort;
-  createRunner: (onEvent: (event: FixedFiveRunnerEvent) => void) => FixedFiveRunnerPort;
-  loadAssets: () => Promise<FixedFiveSessionAssets | null>;
-  buildTeam: (
-    manifest: HoopRushManifest,
-    teamId: string,
-    displayName: string,
-    refs: FixedFivePickRef[],
-  ) => Promise<FixedFiveWorkerTeam>;
-  loadMembership: (roomId: string) => FixedFiveRoomMembership | null;
-  saveMembership: (membership: FixedFiveRoomMembership) => void;
-  now: () => number;
-  newCommandId: () => string;
-  friendlyError: (error: unknown) => string;
-  loadActivityAt: (roomId: string) => number | null;
-  saveActivityNow: (roomId: string) => void;
-  prefersReducedMotion: () => boolean;
-  guardStorage: {
-    load(key: string): string | null;
-    save(key: string, value: string): void;
-  };
-}
-
-export type FixedFiveFlowContext = Pick<
+export type {
+  DuelGameVerification,
+  FixedFiveFlowContext,
+  FixedFiveLocalResult,
+  FixedFiveRoomRepositoryPort,
+  FixedFiveRoomSessionDeps,
   FixedFiveRoomSessionSnapshot,
-  'room' | 'assets' | 'replay' | 'commands' | 'selfId' | 'phase'
->;
-
-interface FixedFiveRestoreState {
-  commands: FixedFiveCommand[];
-}
-
-type FixedFiveRoomDeps = RoomSessionDeps<
-  FixedFiveRoomMembership,
-  FixedFiveRoomSnapshot,
-  never,
-  FixedFiveCommand,
-  FixedFiveRestoreState,
-  never,
-  never
->;
+  FixedFiveRunnerEvent,
+  FixedFiveRunnerPort,
+  FixedFiveSessionAssets,
+} from './session-types.ts';
 
 /**
  * Fixed Five composes its competition/verification execution on the shared
@@ -367,43 +136,12 @@ export class FixedFiveRoomSession extends RoomSession<
   };
 
   constructor(deps: FixedFiveRoomSessionDeps) {
-    const repository: RoomSessionRepository<FixedFiveRestoreState, never, never> = {
-      loadActive: async (roomId) => ({
-        commands: await deps.repository.listCommands(roomId).catch(() => []),
-      }),
-      loadCompleted: () => Promise.resolve(null),
-      loadResults: () => Promise.resolve([]),
-      complete: () =>
-        Promise.reject(
-          new Error('Fixed Five completion is server-side; repository.complete is unused.'),
-        ),
-    };
-    super(
-      {
-        now: deps.now,
-        newCommandId: deps.newCommandId,
-        friendlyError: deps.friendlyError,
-        loadMembership: deps.loadMembership,
-        saveMembership: deps.saveMembership,
-        scheduleTick: deps.scheduleTick,
-        transport: {
-          resume: (roomId) => deps.transport.resume(roomId),
-          subscribe: (roomId, onSnapshot, onError) =>
-            deps.transport.subscribe(roomId, onSnapshot, (error) => {
-              onError(error);
-            }),
-          subscribeTransient: () => ({ unsubscribe: () => {} }),
-          sync: (roomId, afterOrdinal) => deps.transport.sync(roomId, afterOrdinal ?? -1),
-        },
-        repository,
-      },
-      {
-        retryMs: DUEL_AUTO_START_RETRY_MS,
-        readyWindowMs: FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
-        // Shared-82 reveal pacing (the pre-migration 240ms reveal timer).
-        tickMs: 240,
-      },
-    );
+    super(createFixedFiveRoomDeps(deps), {
+      retryMs: DUEL_AUTO_START_RETRY_MS,
+      readyWindowMs: FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
+      // Shared-82 reveal pacing (the pre-migration 240ms reveal timer).
+      tickMs: 240,
+    });
     this.sessionDeps = deps;
     this.roomIdValue = deps.roomId;
     this.checkpoint = new FixedFiveCheckpointWriter(deps.repository);
@@ -576,24 +314,19 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private handleSnapshot(snapshot: FixedFiveRoomSnapshot): void {
-    const previous = this.prevSnapshot;
-    const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
-    const previousBroadcastGame = previous?.broadcast?.gameNumber ?? null;
-    if (broadcastGame !== null && broadcastGame !== previousBroadcastGame) {
+    const tracking = broadcastSnapshotTracking(
+      this.prevSnapshot,
+      snapshot,
+      this.isDuelBroadcast(),
+      this.isShared82Broadcast(),
+    );
+    if (tracking.resetProgress) {
       this.broadcastProgress = 0;
-      this.seriesFlow.forget(broadcastGame);
+      if (tracking.forgetGame !== null) this.seriesFlow.forget(tracking.forgetGame);
     }
-    if (this.isDuelBroadcast()) {
-      const last = snapshot.series?.games.at(-1);
-      if (last) this.duelRecapGame = last.gameNumber;
-    } else if (this.isShared82Broadcast()) {
-      const lastCompleted = snapshot.seasonBroadcast?.lastCompletedGameNumber ?? null;
-      if (lastCompleted !== null) {
-        this.duelRecapGame = lastCompleted;
-        if (previous?.seasonBroadcast?.lastCompletedGameNumber !== lastCompleted) {
-          this.simulation.revealSeasonBroadcast(lastCompleted);
-        }
-      }
+    if (tracking.recapGame !== null) this.duelRecapGame = tracking.recapGame;
+    if (tracking.revealSeasonGame !== null) {
+      this.simulation.revealSeasonBroadcast(tracking.revealSeasonGame);
     }
     this.prevSnapshot = snapshot;
     this.completeElapsedBroadcast();
@@ -789,91 +522,19 @@ export class FixedFiveRoomSession extends RoomSession<
     const replay = this.replay;
     if (!room || !replay) return;
     try {
-      const playerId = player.playerId;
-      const playerVersion = playerVersionId(
-        player.playerId,
-        player.franchiseId,
-        player.eraId,
-        player.seasonKey,
-      );
-      const mode = room.settings.mode;
-      const hasOwn = (
-        picks: readonly { participantId: FixedFiveParticipantId; playerId: string }[],
-      ) => picks.some((pick) => pick.participantId === this.selfId && pick.playerId === playerId);
-      const turnReady = (): boolean => {
-        if (isFixedFiveDraftTurn(replay, this.selfId)) return true;
-        this.draftError = 'Wait for your opponent to finish this pick.';
-        this.publish();
-        return false;
-      };
-      if (mode === 'sandbox-shared-82') {
-        if (replay.mode !== 'sandbox-shared-82') {
-          this.draftError = 'Draft still syncing. Try again in a moment.';
-          this.publish();
-          return;
-        }
-        if (hasOwn(replay.state.picks)) {
-          await this.sendCommand({ kind: 'sandbox-reposition', playerId, slotIndex: slot });
-          return;
-        }
-        if (!turnReady()) return;
-        await this.sendCommand({
-          kind: 'sandbox-place',
-          playerId,
-          playerVersionId: playerVersion,
-          slotIndex: slot,
-        });
-        return;
-      }
-      if (mode === 'duel') {
-        if (replay.mode === 'duel') {
-          const roll = replay.state.currentRoll;
-          if (!roll) {
-            this.draftError = 'No active duel roll.';
-            this.publish();
-            return;
-          }
-          if (hasOwn(replay.state.picks)) {
-            await this.sendCommand({ kind: 'duel-reposition', playerId, slotIndex: slot });
-            return;
-          }
-          if (!turnReady()) return;
-          await this.sendCommand({
-            kind: 'duel-claim',
-            playerId,
-            slotIndex: slot,
-            franchiseId: roll.franchiseId,
-            eraId: roll.eraId,
-          });
-          return;
-        }
-        if (replay.mode === 'sandbox-duel') {
-          if (hasOwn(replay.state.picks)) {
-            await this.sendCommand({ kind: 'duel-reposition', playerId, slotIndex: slot });
-            return;
-          }
-          if (!turnReady()) return;
-          await this.sendCommand({
-            kind: 'sandbox-place',
-            playerId,
-            playerVersionId: playerVersion,
-            slotIndex: slot,
-          });
-          return;
-        }
-        this.draftError = 'No active duel roll.';
+      const resolution = resolvePickCommand({
+        selfId: this.selfId,
+        mode: room.settings.mode,
+        replay,
+        player,
+        slot,
+      });
+      if (resolution.kind === 'error') {
+        this.draftError = resolution.message;
         this.publish();
         return;
       }
-      if (replay.mode !== 'classic-shared-82') {
-        await this.sendCommand({ kind: 'classic-pick', playerId, slotIndex: slot });
-        return;
-      }
-      const draft = this.selfId === 'p1' ? replay.p1 : replay.p2;
-      const kind = draft.picks.some((pick) => pick.playerId === playerId)
-        ? 'classic-reposition'
-        : 'classic-pick';
-      await this.sendCommand({ kind, playerId, slotIndex: slot });
+      await this.sendCommand(resolution.payload);
     } catch (e) {
       this.draftError = e instanceof Error ? e.message : String(e);
       this.publish();
@@ -1090,13 +751,7 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private canRematchNow(): boolean {
-    return (
-      this.facts.rematchRequested.p1 &&
-      this.facts.rematchRequested.p2 &&
-      this.facts.rematchConfirmed.p1 &&
-      this.facts.rematchConfirmed.p2 &&
-      this.snapshot?.phase === 'completed'
-    );
+    return canRematchFacts(this.facts, this.snapshot?.phase ?? null);
   }
 
   private attachWakeHandlers(): void {
@@ -1130,106 +785,28 @@ export class FixedFiveRoomSession extends RoomSession<
   private refreshDerived(): void {
     this.replay = this.computeReplay();
     this.facts = roomLogFacts(this.commands);
-    const byOrdinal = new Map(this.commands.map((c) => [c.ordinal, c] as const));
-    let contiguous = this.lastOrdinal;
-    while (byOrdinal.has(contiguous + 1)) contiguous += 1;
-    this.lastOrdinal = contiguous;
+    this.lastOrdinal = contiguousLastOrdinal(this.commands, this.lastOrdinal);
     this.recomputePhase();
   }
 
   private computeReplay(): DraftReplay | null {
-    const room = this.snapshot;
-    const assets = this.assets;
-    if (!room || !assets || !room.rootSeed) return null;
-    const { mode, variant, versions, sourceMode } = room.settings;
-    const cache = this.replayCache;
-    if (
-      cache &&
-      cache.assets === assets &&
-      cache.roomId === room.roomId &&
-      cache.rootSeed === room.rootSeed &&
-      cache.mode === mode &&
-      cache.variant === variant &&
-      cache.dataVersion === versions.dataVersion &&
-      cache.sourceMode === sourceMode &&
-      cache.multiplayerVersion === versions.multiplayerVersion &&
-      this.canAppendToReplayCache(cache)
-    ) {
-      try {
-        const replay = replayFixedFiveLogTail(
-          cache.replay,
-          assets,
-          this.commands.slice(cache.commandCount),
-        );
-        this.replayCache = {
-          ...cache,
-          replay,
-          commands: this.commands,
-          commandCount: this.commands.length,
-          lastOrdinal: this.lastOrdinal,
-        };
-        return replay;
-      } catch {
-        // A failed tail application falls back to a full replay.
-      }
-    }
-    try {
-      const replay = replayFixedFiveLog(
-        mode,
-        room.roomId,
-        room.rootSeed,
-        versions.dataVersion,
-        variant,
-        assets,
-        this.commands,
-        sourceMode,
-      );
-      this.replayCache = {
-        replay,
-        commands: this.commands,
-        commandCount: this.commands.length,
-        lastOrdinal: this.lastOrdinal,
-        assets,
-        roomId: room.roomId,
-        rootSeed: room.rootSeed,
-        mode,
-        variant,
-        dataVersion: versions.dataVersion,
-        sourceMode,
-        multiplayerVersion: versions.multiplayerVersion,
-      };
-      return replay;
-    } catch {
-      this.replayCache = null;
-      return null;
-    }
-  }
-
-  private canAppendToReplayCache(cache: FixedFiveReplayCache): boolean {
-    if (this.commands.length < cache.commandCount) return false;
-    for (let index = 0; index < cache.commandCount; index += 1) {
-      const cached = cache.commands[index];
-      const current = this.commands[index];
-      if (!cached || !current) return false;
-      if (cached.commandId !== current.commandId || cached.ordinal !== current.ordinal) {
-        return false;
-      }
-    }
-    for (let index = cache.commandCount; index < this.commands.length; index += 1) {
-      if ((this.commands[index]?.ordinal ?? -1) <= cache.lastOrdinal) return false;
-    }
-    return true;
+    const computed = computeFixedFiveReplay({
+      room: this.snapshot,
+      assets: this.assets,
+      commands: this.commands,
+      lastOrdinal: this.lastOrdinal,
+      cache: this.replayCache,
+    });
+    this.replayCache = computed.cache;
+    return computed.replay;
   }
 
   recomputePhase(): void {
-    this.effectivePhase =
-      this.snapshot && this.replay
-        ? deriveEffectivePhase(
-            this.snapshot.phase,
-            this.replay,
-            this.simulation.getSnapshot().simDone,
-          )
-        : (this.snapshot?.phase ?? 'lobby');
+    this.effectivePhase = deriveSessionPhase(
+      this.snapshot,
+      this.replay,
+      this.simulation.getSnapshot().simDone,
+    );
     if (
       this.effectivePhase === 'awaiting-confirmation' ||
       this.effectivePhase === 'completed' ||
@@ -1292,31 +869,44 @@ export class FixedFiveRoomSession extends RoomSession<
     if (this.isDisposed() || !this.isShared82Broadcast()) return;
     const target = this.simulation.advanceSeasonReveal();
     this.maybeProposeOrConfirmGame();
-    if (target === null) {
-      if (this.shared82H2HPendingGame !== null) {
-        this.shared82H2HPendingGame = null;
-        this.publish();
-      }
-      return;
-    }
-    if (this.snapshot?.broadcast?.gameNumber === target) {
+    const action = shared82RevealAction({
+      target,
+      broadcastGameNumber: this.snapshot?.broadcast?.gameNumber ?? null,
+      hasBroadcast: Boolean(this.snapshot?.broadcast),
+      pendingGame: this.shared82H2HPendingGame,
+      confirmedGame: this.shared82H2HConfirmedGame,
+      singleGameError: this.simulation.singleGameError,
+      hasOutput: target !== null && Boolean(this.simulation.shared82Outputs[target]),
+    });
+    if (action === 'clear-pending') {
       this.shared82H2HPendingGame = null;
-      this.shared82H2HConfirmedGame = target;
-      this.simulation.startShared82Game(target);
+      this.publish();
       return;
     }
-    if (this.snapshot?.broadcast) return;
-    if (this.simulation.singleGameError !== null) return;
-    if (this.shared82H2HConfirmedGame !== target) {
-      if (this.shared82H2HPendingGame !== target) {
-        this.shared82H2HPendingGame = target;
-        this.publish();
-      }
-      return;
+    if (target === null) return;
+    switch (action) {
+      case 'confirm-and-start':
+        this.shared82H2HPendingGame = null;
+        this.shared82H2HConfirmedGame = target;
+        this.simulation.startShared82Game(target);
+        break;
+      case 'await-confirmation':
+        if (this.shared82H2HPendingGame !== target) {
+          this.shared82H2HPendingGame = target;
+          this.publish();
+        }
+        break;
+      case 'start-broadcast':
+        this.shared82H2HPendingGame = null;
+        void this.startBroadcast();
+        break;
+      case 'start-game':
+        this.shared82H2HPendingGame = null;
+        this.simulation.startShared82Game(target);
+        break;
+      default:
+        break;
     }
-    this.shared82H2HPendingGame = null;
-    if (this.simulation.shared82Outputs[target]) void this.startBroadcast();
-    else this.simulation.startShared82Game(target);
   }
 
   private duelCurrentGameNumber(): number | null {
@@ -1349,8 +939,7 @@ export class FixedFiveRoomSession extends RoomSession<
   private duelAwaitingContinue(): boolean {
     if (!this.isDuelBroadcast()) return false;
     const room = this.snapshot;
-    const gameNumber =
-      room?.broadcast?.gameNumber ?? this.duelRecapGame ?? this.duelCurrentGameNumber();
+    const gameNumber = duelGameNumberFor(room, this.duelRecapGame);
     return this.seriesFlow.awaitingContinue({
       phase: this.effectivePhase,
       gameNumber,
@@ -1358,33 +947,7 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private duelVerification(): DuelGameVerification {
-    const gameNumber =
-      this.snapshot?.broadcast?.gameNumber ?? this.duelRecapGame ?? this.duelCurrentGameNumber();
-    if (gameNumber === null) return 'pending';
-    const confirms = this.facts.gameConfirms.filter((entry) => entry.gameNumber === gameNumber);
-    if (confirms.some((entry) => !entry.verified)) return 'mismatch';
-    const proposals = this.facts.gameProposals.filter((entry) => entry.gameNumber === gameNumber);
-    const p1 = proposals.findLast((entry) => entry.actor === 'p1');
-    const p2 = proposals.findLast((entry) => entry.actor === 'p2');
-    if (p1 && p2) return p1.digest === p2.digest ? 'verified' : 'mismatch';
-    const verified = confirms.filter((entry) => entry.verified);
-    const actors = new Set(verified.map((entry) => entry.actor));
-    if (
-      verified.length >= 2 &&
-      actors.size >= 2 &&
-      new Set(verified.map((entry) => entry.digest)).size === 1
-    ) {
-      return 'verified';
-    }
-    return 'pending';
-  }
-
-  private duelWinnerOf(
-    output: FixedFiveDuelGameOutput | FixedFiveShared82H2HGameOutput,
-  ): FixedFiveParticipantId {
-    return output.result.winner === 'home'
-      ? output.homeParticipantId
-      : otherSeriesParticipant(output.homeParticipantId);
+    return deriveDuelVerification(this.facts, duelGameNumberFor(this.snapshot, this.duelRecapGame));
   }
 
   private maybeProposeOrConfirmGame(): void {
@@ -1414,22 +977,9 @@ export class FixedFiveRoomSession extends RoomSession<
         )?.digest,
       },
       current: () => !this.isDisposed(),
-      propose: (gameOutput) =>
-        this.sendCommand({
-          kind: 'propose-game-result',
-          gameNumber: gameOutput.gameNumber,
-          winner: this.duelWinnerOf(gameOutput),
-          resultDigest: gameOutput.resultDigest,
-          tapeDigest: gameOutput.tapeDigest,
-          inputDigest: gameOutput.inputDigest,
-        }),
+      propose: (gameOutput) => this.sendCommand(proposeGameResultPayload(gameOutput)),
       confirm: (gameOutput, verified) =>
-        this.sendCommand({
-          kind: 'confirm-game-result',
-          gameNumber: gameOutput.gameNumber,
-          resultDigest: gameOutput.resultDigest,
-          verified,
-        }),
+        this.sendCommand(confirmGameResultPayload(gameOutput, verified)),
       mismatch: () => {
         void this.sessionDeps.transport.fail(this.roomIdValue).catch(() => {});
       },
@@ -1449,19 +999,18 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private completeElapsedBroadcast(): void {
-    const room = this.snapshot;
-    const broadcast = room?.broadcast;
-    if (!broadcast || !this.isGamecastBroadcast()) return;
-    if (room.phase !== 'broadcasting' && room.phase !== 'game-results') return;
-    if (this.duelRecapGame === broadcast.gameNumber) return;
-    const startedAt = Date.parse(broadcast.startedAtIso);
-    if (!Number.isFinite(startedAt)) return;
-    const now = this.sessionDeps.now();
-    if (now < startedAt + broadcast.durationMs) return;
+    const broadcast = this.snapshot?.broadcast;
+    const gameNumber = elapsedBroadcastGame(
+      this.snapshot,
+      this.sessionDeps.now(),
+      this.duelRecapGame,
+      this.isGamecastBroadcast(),
+    );
+    if (!broadcast || gameNumber === null) return;
     this.seriesFlow.beginBroadcast(broadcast.startedAtIso, broadcast.durationMs);
     this.seriesFlow.advanceBroadcast(0, broadcast.durationMs);
     this.broadcastProgress = 1;
-    this.duelRecapGame = broadcast.gameNumber;
+    this.duelRecapGame = gameNumber;
     this.maybeProposeOrConfirmGame();
   }
 
@@ -1507,19 +1056,11 @@ export class FixedFiveRoomSession extends RoomSession<
       if (result.retried && receipt.accepted) {
         this.setNotice('Room changed while sending. Resynced.');
       }
-      if (!receipt.accepted && receipt.rejectionCode === 'stale-revision') {
+      const rejection = commandRejection(receipt, result.retried);
+      if (rejection) {
         if (!options?.quiet) {
-          this.setNotice('Stale command. Resyncing before retry.');
-          this.error = result.retried
-            ? 'The room changed again during the retry. The command was not applied.'
-            : 'The room changed and invalidated this command. It was not applied.';
-          this.publish();
-        }
-        return false;
-      }
-      if (!receipt.accepted) {
-        if (!options?.quiet) {
-          this.error = `Command rejected: ${receipt.rejectionCode ?? 'unknown'}`;
+          if (rejection.notice) this.setNotice(rejection.notice);
+          this.error = rejection.error;
           this.publish();
         }
         return false;
@@ -1543,99 +1084,38 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   private async resolveOverdue(): Promise<void> {
-    const room = this.snapshot;
-    const assets = this.assets;
-    const replay = this.replay;
-    if (
-      this.isDisposed() ||
-      !room ||
-      !assets ||
-      !room.rootSeed ||
-      !replay ||
-      this.effectivePhase !== 'drafting'
-    ) {
-      return;
-    }
-    const deadline = room.deadline;
-    if (!deadline) return;
-    const now = this.sessionDeps.now();
-    if (now < Date.parse(deadline.deadlineAt)) return;
-    const { participantId: participant, pickOrdinal: ordinal } = deadline;
-    if (participant !== this.selfId) return;
-    if (!this.deadlineRecovery.due(deadline.cursor, now)) return;
-    if (
-      this.commands.some(
-        (command) =>
-          command.actorParticipantId === participant &&
-          command.payload.kind === 'timeout-autopick' &&
-          command.payload.pickOrdinal === ordinal,
-      )
-    ) {
-      return;
-    }
-    const pick = computeDueAutopick(room.settings.mode, room.rootSeed, replay, assets, participant);
-    if (!pick) return;
-    const payload = {
-      kind: 'timeout-autopick' as const,
-      playerId: pick.playerId,
-      playerVersionId: pick.playerVersionId,
-      slotIndex: pick.slotIndex,
-      pickOrdinal: ordinal,
-      seedPath: pick.seedPath,
-    };
-    let stored = false;
-    let fallback = false;
-    await this.deadlineRecovery.resolve({
-      cursor: deadline.cursor,
-      current: () => !this.isDisposed(),
-      now: this.sessionDeps.now,
+    await resolveOverdueAutopick({
+      isDisposed: () => this.isDisposed(),
+      room: () => this.snapshot,
+      assets: () => this.assets,
+      replay: () => this.replay,
+      commands: () => this.commands,
+      selfId: () => this.selfId,
+      effectivePhase: () => this.effectivePhase,
+      now: () => this.sessionDeps.now(),
       retryMs: this.retryMs,
-      commit: async () => {
-        try {
-          const result = await this.sessionDeps.transport.commitFallback(
-            this.roomIdValue,
-            deadline.cursor,
-            payload,
-            room.revision,
-          );
-          const currentRoom = this.snapshot;
-          if (this.isDisposed() || !currentRoom) return;
-          if (result.revision > currentRoom.revision) {
-            this.snapshot = { ...currentRoom, revision: result.revision };
-          }
-          stored = result.stored;
-          if (!stored) this.publish();
-        } catch (error) {
-          if (isMissingFunctionError(error)) {
-            fallback = true;
-            this.verificationFlow.markReceiptsUnsupported();
-            void this.sendCommand(payload, {
-              actor: participant,
-              commandId: ordinalTimeoutCommandId(deadline.cursor, ordinal),
-            });
-            return;
-          }
-          if (!this.isDisposed()) {
-            this.error = this.sessionDeps.friendlyError(error);
-            this.publish();
-          }
-          throw error;
-        }
+      deadlineDue: (cursor, now) => this.deadlineRecovery.due(cursor, now),
+      deadlineResolve: (input) => this.deadlineRecovery.resolve(input),
+      commitFallback: (payload, cursor, revision) =>
+        this.sessionDeps.transport.commitFallback(this.roomIdValue, cursor, payload, revision),
+      resolveTimeout: () => this.sessionDeps.transport.resolveTimeout(this.roomIdValue),
+      advanceRevision: (revision) => {
+        if (this.isDisposed() || !this.snapshot) return false;
+        this.advanceRevision(revision);
+        return true;
       },
-      resolveTimeout: async () => {
-        if (fallback) return { accepted: true };
-        if (!stored) return null;
-        try {
-          return await this.sessionDeps.transport.resolveTimeout(this.roomIdValue);
-        } catch (error) {
-          if (!this.isDisposed()) {
-            this.error = this.sessionDeps.friendlyError(error);
-            this.publish();
-          }
-          throw error;
-        }
+      markReceiptsUnsupported: () => {
+        this.verificationFlow.markReceiptsUnsupported();
       },
-      sync: () => (stored ? this.sync() : Promise.resolve()),
+      sendCommand: (payload, options) => this.sendCommand(payload, options),
+      sync: () => this.sync(),
+      setError: (message) => {
+        this.error = message;
+      },
+      friendlyError: (error) => this.sessionDeps.friendlyError(error),
+      publish: () => {
+        this.publish();
+      },
     });
   }
 

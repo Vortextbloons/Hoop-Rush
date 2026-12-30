@@ -134,7 +134,7 @@ describe('aggregateFixedFivePlayerStats', () => {
     });
   });
 
-  it('leaves the shared aggregate slotIndex in place for Draft Duel', () => {
+  it('leaves the shared aggregate slotIndex in place', () => {
     const players = team('p1', 'p1-player', 0).players;
 
     const lines = aggregateRoomPlayerStats([players]);

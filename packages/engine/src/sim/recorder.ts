@@ -1,5 +1,5 @@
 import type {
-  DraftDuelTapeStatLine,
+  GameTapeStatLine,
   GameResult,
   PlayerBoxScore,
   PlayerDiagnostics,
@@ -453,7 +453,7 @@ function playerBoxBase(p: RecorderPlayer): Omit<
     diagnostics: playerDiagnostics(p),
   };
 }
-export function recorderPlayerStatLine(p: RecorderPlayer): DraftDuelTapeStatLine {
+export function recorderPlayerStatLine(p: RecorderPlayer): GameTapeStatLine {
   return [
     p.points,
     p.fieldGoalMakes,
@@ -472,7 +472,7 @@ export function recorderPlayerStatLine(p: RecorderPlayer): DraftDuelTapeStatLine
     0,
   ];
 }
-export function recorderSideStatLine(s: RecorderSide): DraftDuelTapeStatLine {
+export function recorderSideStatLine(s: RecorderSide): GameTapeStatLine {
   return [
     s.points,
     s.fieldGoalMakes,

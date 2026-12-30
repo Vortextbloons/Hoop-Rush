@@ -2,7 +2,7 @@
   import { resolve } from '$app/paths';
   import { ArrowLeft } from '@lucide/svelte';
 
-  let { target, label }: { target: 'multiplayer/' | 'draft-duel/'; label: string } = $props();
+  let { target, label }: { target: 'multiplayer/'; label: string } = $props();
 </script>
 
 <div class="room-nav">

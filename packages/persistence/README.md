@@ -1,7 +1,7 @@
 # @hoop-rush/persistence
 
 IndexedDB/Dexie adapters for challenge (classic/sandbox), cap-rush, havoc,
-draft-duel, fixed-five, havoc-multiplayer, and Full Court saves. Record-level
+fixed-five, havoc-multiplayer, and Full Court saves. Record-level
 schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
 **AGENTS.md** in this package for namespace rules and testing notes.
 
@@ -53,7 +53,7 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
 
 - `src/index.ts`: runtime surface (repositories and record schemas).
 - `src/repositories/`: `dexie.ts`, `cap-rush.ts`, `cap-rush-multiplayer.ts`,
-  `havoc.ts`, `fixed-five.ts`, `draft-duel.ts`, `havoc-multiplayer.ts`,
+  `havoc.ts`, `fixed-five.ts`, `havoc-multiplayer.ts`,
   `full-court.ts` (draft, season, playoffs, coaching, blueprints, history,
   and next-game-plan repositories in one module), `rewrite.ts`, `profile.ts`,
   `support.ts`, `save-envelope.ts`.

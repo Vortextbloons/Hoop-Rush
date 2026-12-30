@@ -1,7 +1,7 @@
 /**
  * Bumped when room envelopes change shape. Distinct from:
  * - storage schema versions (`saveSchemaVersion`, `SAVE_SCHEMA_VERSION`)
- * - domain save versions per mode (`DRAFT_DUEL_SAVE_SCHEMA_VERSION`, ...)
+ * - domain save versions per mode (`SAVE_SCHEMA_VERSION`, ...)
  * - engine versions and rules locks
  *
  * The spec requires these stay separate so a rules change does not force a

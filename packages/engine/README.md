@@ -2,7 +2,7 @@
 
 TypeScript mode rules with one shared Rust/Wasm possession kernel. This package owns possession
 simulation, ratings effects, challenge and league aggregates, havoc, cap-rush,
-full-court, rewrite, draft-duel, fixed-five, and classic draft flows.
+full-court, rewrite, fixed-five, and classic draft flows.
 
 ## Boundary rules
 
@@ -25,7 +25,7 @@ full-court, rewrite, draft-duel, fixed-five, and classic draft flows.
 - `src/sim/wasm/possession.rs`: the single shared Rust/Wasm trip and battle kernel,
   bundled by `wasm/possession-wasm.gen.ts`. Standard fixed-five games run a
   TypeScript period loop in `src/sim/game.ts` over `resolveTrip`.
-- `src/modes/`: `havoc/`, `cap-rush/`, `full-court/`, `rewrite/`, `draft-duel/`,
+- `src/modes/`: `havoc/`, `cap-rush/`, `full-court/`, `rewrite/`,
   `fixed-five/`, `classic/`, `sandbox/`, plus shared `shared/` helpers.
 - `src/challenge/`: challenge aggregate, league simulation, seeds.
 - `src/league/`: shared 30-team schedule, standings, playoffs, player stats.
@@ -52,7 +52,7 @@ and digests against the migration baseline.
 
 All trip resolution runs in Rust via the single shared `possession.rs` kernel
 (including Havoc/Cap Rush mutations, scoring attribution, and Cap Rush apron
-rules). Classic, Sandbox, Draft Duel, and fixed-five games drive `resolveTrip`
+rules). Classic, Sandbox, and fixed-five games drive `resolveTrip`
 from the TypeScript period loop in `src/sim/game.ts`; `src/sim/tape.ts` records
 tapes from game observers. TypeScript validates inputs, prepares tables, owns
 mode rules through the hook interfaces, and decodes results. Games that never

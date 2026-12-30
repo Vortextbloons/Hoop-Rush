@@ -62,8 +62,8 @@ export function recordGameConfirmation(
 }
 
 /**
- * Rejection spellings shared by the ordinal-numbered rooms (Fixed Five and
- * Draft Duel). Invalid identities fail their full-envelope check as
+ * Rejection spellings shared by the ordinal-numbered rooms (Fixed Five).
+ * Invalid identities fail their full-envelope check as
  * `illegal-move`, and a duplicate command ID replays the original receipt
  * regardless of actor or payload, so the actor/payload mismatch rows are
  * currently unreachable; they are kept here so normalization stays in one

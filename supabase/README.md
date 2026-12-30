@@ -8,7 +8,7 @@ coordination lives in `multiplayer_private`, which is absent from the exposed
 API schemas and has no client usage or execution grants. Public RPC wrappers
 keep authentication, authorization, and transactional room and lobby locks.
 The private dispatcher has an explicit protocol allowlist and static adapters
-for Fixed Five, Draft Duel, and Havoc. Mode command validation, deadlines,
+for Fixed Five and Havoc. Mode command validation, deadlines,
 series transitions, and verification stay with their mode handlers.
 
 `record_attempt` retains each caller's threshold comparison and insertion
@@ -46,7 +46,7 @@ access the private schema or execute its functions.
    files. Repository migrations may already have timestamps later than the
    current clock, so check ordering after CLI generation.
 2. Apply the preceding chain in an isolated database. Create rooms for Season,
-   Duel, Draft Duel, and Havoc before applying the new migration.
+   Duel and Havoc before applying the new migration.
 3. Compare existing rows, seeds, settings, command logs, public signatures and
    grants before/after. Exercise the old RPC arguments and compare responses.
    Test simultaneous host starts against the same revision: exactly one room

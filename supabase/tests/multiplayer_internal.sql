@@ -24,9 +24,9 @@ begin
     raise exception 'strict threshold unexpectedly passed';
   exception when raise_exception then assert sqlerrm = 'rate-limit'; end;
   assert (select count(*) from public.fixed_five_join_attempts where uid = v_uid) = v_before, 'rejected attempt does not add a row';
-  insert into public.draft_duel_join_attempts(uid, code) select v_uid, '1234' from generate_series(1, 90);
+  insert into public.havoc_multiplayer_join_attempts(uid, code) select v_uid, '1234' from generate_series(1, 90);
   begin
-    perform multiplayer_private.record_attempt('draft-duel', '1234', 90, true);
+    perform multiplayer_private.record_attempt('havoc', '1234', 90, true);
     raise exception 'inclusive threshold unexpectedly passed';
   exception when raise_exception then assert sqlerrm = 'rate-limit'; end;
 end $$;
@@ -39,7 +39,6 @@ begin
     v_code := multiplayer_private.allocate_code();
     assert v_code ~ '^[0-9]{4}$', 'allocator returns a four-digit code';
     assert not exists(select 1 from public.fixed_five_rooms where code = v_code and code_active);
-    assert not exists(select 1 from public.draft_duel_rooms where code = v_code and code_active);
     assert not exists(select 1 from public.havoc_multiplayer_rooms where code = v_code and code_active);
     assert not exists(select 1 from public.cap_rush_multiplayer_rooms where code = v_code and code_active);
   end loop;

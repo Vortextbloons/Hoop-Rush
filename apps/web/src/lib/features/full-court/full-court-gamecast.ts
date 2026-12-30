@@ -1,11 +1,10 @@
-import { FULL_COURT_TAPE_STAT_FIELDS, type GameResult } from '@hoop-rush/data-contracts';
+import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
 import type {
   FullCourtGameHealthOutcome,
   FullCourtGameResult,
   FullCourtTapeEvent,
 } from '@hoop-rush/engine';
 import { clampedCursorCount } from '#lib/gamecast/gamecast-playback.js';
-import type { GamecastPlayer, GamecastRecordedGame } from '#lib/gamecast/gamecast-types.js';
 
 type PlayedGame = Extract<FullCourtGameHealthOutcome, { kind: 'played' }>;
 type Substitution = Extract<FullCourtTapeEvent, { kind: 'substitution' }>;
@@ -53,38 +52,6 @@ export function fullCourtRotationSummary(
     starterMinutes: minutesFor(true),
     benchMinutes: minutesFor(false),
     disqualifications: team.disqualifications,
-  };
-}
-
-/** Thin adapter so Full Court reviews finish on the shared recap. */
-export function fullCourtRecapGame(
-  game: Pick<PlayedGame, 'result'>,
-  userTeamId: string,
-): { output: GamecastRecordedGame; players: Record<string, GamecastPlayer> } {
-  const { result } = game;
-  const localHome = result.home.teamId === userTeamId;
-  const players: Record<string, GamecastPlayer> = {};
-  const toTeam = (team: FullCourtGameResult['home']) => {
-    for (const player of team.players) {
-      players[player.playerId] = { playerId: player.playerId, displayName: player.displayName };
-    }
-    return {
-      ...team,
-      shotZones: [],
-      players: team.players.map((player) => ({ ...player, minutes: Math.round(player.minutes) })),
-    };
-  };
-  const home = toTeam(result.home);
-  const away = toTeam(result.away);
-  return {
-    players,
-    output: {
-      gameNumber: result.gameNumber,
-      homeParticipantId: localHome ? 'p1' : 'p2',
-      awayParticipantId: localHome ? 'p2' : 'p1',
-      result: { ...result, facts: [], home, away } as unknown as GameResult,
-      tape: [],
-    },
   };
 }
 

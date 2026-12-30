@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { z } from 'zod';
 import {
-  draftDuelDeadlineSchema,
-  draftDuelRoomMembershipSchema,
-  draftDuelVersionLocksSchema,
   fixedFiveBroadcastSchema,
   fixedFiveDeadlineSchema,
   fixedFiveParticipantIdSchema,
@@ -13,7 +10,6 @@ import {
   havocMultiplayerParticipantIdSchema,
   havocMultiplayerRoomMembershipSchema,
   havocMultiplayerVersionLocksSchema,
-  contentHashSchema,
   idSchema,
 } from '@hoop-rush/data-contracts';
 import {
@@ -34,7 +30,6 @@ describe('shared multiplayer room contracts', () => {
     expect(fixedFiveRoomCodeSchema.safeParse('1234').success).toBe(true);
     expect(fixedFiveRoomCodeSchema.safeParse('12a4').success).toBe(false);
     expect(fixedFiveRoomMembershipSchema).toBe(roomMembershipSchema);
-    expect(draftDuelRoomMembershipSchema).toBe(roomMembershipSchema);
     expect(havocMultiplayerRoomMembershipSchema).toBe(roomMembershipSchema);
     expect(
       roomMembershipSchema.parse({ roomId: 'room-1', participantId: 'p2', code: '4321' }),
@@ -55,7 +50,6 @@ describe('shared multiplayer room contracts', () => {
       }).cursor,
     ).toBe('t0');
     expect(fixedFiveDeadlineSchema).toBeDefined();
-    expect(draftDuelDeadlineSchema).toBeDefined();
     expect(fixedFiveDeadlineSchema.shape.participantId).toBe(roomParticipantIdSchema);
     expect(
       roomBroadcastSchema(82).parse({ gameNumber: 82, startedAtIso: 'x', durationMs: 1 })
@@ -90,24 +84,6 @@ describe('shared multiplayer room contracts', () => {
     expect(
       fixedFiveVersionLocksSchema.safeParse({ ...ff, dataVersion: 'x'.repeat(65) }).success,
     ).toBe(false);
-
-    const dd = draftDuelVersionLocksSchema.parse({
-      dataVersion: 'd',
-      ratingsVersion: 'r',
-      catalogVersion: 'c',
-      catalogHash: HASH,
-      playerVersionIdVersion: 'pv',
-      positionNormalizationVersion: 'pos',
-      engineVersion: 'e',
-      profileVersion: 'profile',
-      seedDerivationVersion: 'seed',
-      multiplayerVersion: 'm',
-      autopickVersion: 'a',
-    });
-    expect(dd.catalogHash).toBe(contentHashSchema.parse(HASH));
-    expect(draftDuelVersionLocksSchema.safeParse({ ...dd, catalogHash: 'nope' }).success).toBe(
-      false,
-    );
 
     const havoc = havocMultiplayerVersionLocksSchema.shape;
     expect(havoc.engineVersion.safeParse('e').success).toBe(true);

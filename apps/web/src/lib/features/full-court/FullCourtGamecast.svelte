@@ -12,7 +12,6 @@
     type GamecastLivePanelSide,
   } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
-  import GamecastRecap from '#lib/gamecast/GamecastRecap.svelte';
   import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
   import { gamecastPeriodLabel } from '#lib/gamecast/gamecast-broadcast-view.js';
   import { gamecastLiveScore } from '#lib/gamecast/gamecast-live-score.js';
@@ -28,7 +27,6 @@
   import {
     fullCourtGamecastFold,
     fullCourtPossessionCursor,
-    fullCourtRecapGame,
     type FullCourtLiveLine,
   } from './full-court-gamecast.ts';
 
@@ -188,8 +186,6 @@
     ];
   });
 
-  const recap = $derived(fullCourtRecapGame(game, userTeamId));
-
   function step(direction: -1 | 1): void {
     playback.pause();
     playback.seek(fullCourtPossessionCursor(game.tape ?? [], cursor, direction));
@@ -304,19 +300,6 @@
       <Button size="sm" tone="secondary" onclick={() => step(1)}>Next possession</Button>
       <Button class="ml-auto" tone="secondary" onclick={onclose}>Skip and continue</Button>
     </div>
-  {/if}
-
-  {#if finished}
-    <GamecastRecap
-      output={recap.output}
-      localParticipantId="p1"
-      verification={null}
-      showSeries={false}
-      readyCountdownMs={null}
-      localReady={false}
-      onready={() => {}}
-      players={recap.players}
-    />
   {/if}
 </div>
 

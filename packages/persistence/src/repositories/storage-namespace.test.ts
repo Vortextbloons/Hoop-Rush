@@ -92,7 +92,6 @@ describe('storage namespace', () => {
       history: { recordId: 'run' },
       classicDrafts: { recordId: 'classic-draft' },
       fixedFiveActive: { roomId: 'room' },
-      draftDuelActive: { roomId: 'room' },
       havocActiveRuns: { recordId: 'active' },
       capRushActive: { recordId: 'cap-rush-draft' },
       capRushLeagueResults: { runId: 'run', gameId: 'crl-01' },

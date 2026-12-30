@@ -6,4 +6,4 @@ See [../README.md](../README.md) for the full credit list — author, license,
 and source URL for every file, plus crop notes.
 
 Files: `shared-season.jpg`, `sandbox-season.jpg`, `duel.jpg`,
-`draft-duel.jpg`, `hoop-havoc.jpg`, `cap-rush.jpg`.
+`hoop-havoc.jpg`, `cap-rush.jpg`.

@@ -1,5 +1,5 @@
 import type {
-  DraftDuelTapeStatLine,
+  GameTapeStatLine,
   GameResult,
   GameSimulationInput,
   SimulationTeam,
@@ -30,10 +30,10 @@ export interface TripObservation {
   ended: boolean;
   homeScore: number;
   awayScore: number;
-  homeLines: readonly DraftDuelTapeStatLine[];
-  awayLines: readonly DraftDuelTapeStatLine[];
-  homeTeamLine: DraftDuelTapeStatLine;
-  awayTeamLine: DraftDuelTapeStatLine;
+  homeLines: readonly GameTapeStatLine[];
+  awayLines: readonly GameTapeStatLine[];
+  homeTeamLine: GameTapeStatLine;
+  awayTeamLine: GameTapeStatLine;
 }
 export interface PeriodObservation {
   period: number;

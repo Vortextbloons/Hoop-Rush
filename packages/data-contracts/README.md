@@ -31,7 +31,7 @@ workers embed.
   the client-side legacy-room rejection message.
 - Domain groups: `run.ts`, `bracket.ts`, `classic.ts`, `player-season.ts`,
   `season-*.ts` (hash, identity, versions, the shared draft catalog, and the
-  split playoff-profile artifact), `havoc-*.ts`, `draft-duel*.ts`,
+  split playoff-profile artifact), `havoc-*.ts`,
   `fixed-five*.ts`, `collection*.ts` (player catalog artifacts, not the
   removed Ultimate Run mode), `projection*.ts`, `worker.ts`, `league-worker.ts`.
 - `src/loaders/`: packaged-artifact parsing helpers used by the web client

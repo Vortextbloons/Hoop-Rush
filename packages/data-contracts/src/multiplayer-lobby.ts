@@ -4,7 +4,6 @@ import {
   fixedFiveRoomModeSchema,
   fixedFiveSourceModeSchema,
 } from './fixed-five-multiplayer.ts';
-import { draftDuelVersionLocksSchema } from './draft-duel.ts';
 import {
   havocMultiplayerVariantSchema,
   havocMultiplayerVersionLocksSchema,
@@ -20,7 +19,7 @@ export const multiplayerRoomSyncSchema = z.object({
   commands: z.array(z.record(z.string(), z.unknown())),
 });
 
-export const multiplayerGameKindSchema = z.enum(['fixed-five', 'draft-duel', 'havoc', 'cap-rush']);
+export const multiplayerGameKindSchema = z.enum(['fixed-five', 'havoc', 'cap-rush']);
 export type MultiplayerGameKind = z.infer<typeof multiplayerGameKindSchema>;
 export const multiplayerMatchSettingsSchema = z.discriminatedUnion('gameKind', [
   z.object({
@@ -29,12 +28,6 @@ export const multiplayerMatchSettingsSchema = z.discriminatedUnion('gameKind', [
     sourceMode: fixedFiveSourceModeSchema,
     variant: z.enum(['ratings', 'ball-knowledge']),
     versions: fixedFiveVersionLocksSchema,
-  }),
-  z.object({
-    gameKind: z.literal('draft-duel'),
-    fairness: z.enum(['fair', 'unfair']),
-    variant: z.enum(['ratings', 'ball-knowledge']),
-    versions: draftDuelVersionLocksSchema,
   }),
   z.object({
     gameKind: z.literal('havoc'),

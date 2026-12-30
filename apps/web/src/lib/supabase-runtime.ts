@@ -461,7 +461,7 @@ export function rpcRoomPayload<Code>(
 
 export async function readRoomSync(
   client: SupabaseClient,
-  mode: 'fixed-five' | 'draft-duel' | 'havoc' | 'cap-rush',
+  mode: 'fixed-five' | 'havoc' | 'cap-rush',
   roomId: string,
   afterOrdinal: number,
 ) {

@@ -1,7 +1,7 @@
 import type {
-  DraftDuelTapeEvent,
-  DraftDuelTapeStatLine,
-  DraftDuelTapeTrip,
+  GameTapeEvent,
+  GameTapeStatLine,
+  GameTapeTrip,
   GameResult,
   GameSimulationInput,
 } from '@hoop-rush/data-contracts';
@@ -9,28 +9,28 @@ import { simulateGame, type GameObservers } from './game.ts';
 import type { EngineContext } from './kernel.ts';
 
 const LINE_LENGTH = 15;
-function zeroLine(): DraftDuelTapeStatLine {
+function zeroLine(): GameTapeStatLine {
   return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
-function emptyLines(): DraftDuelTapeStatLine[] {
+function emptyLines(): GameTapeStatLine[] {
   return Array.from({ length: 5 }, () => zeroLine());
 }
-function lineDelta(current: readonly number[], previous: readonly number[]): DraftDuelTapeStatLine {
+function lineDelta(current: readonly number[], previous: readonly number[]): GameTapeStatLine {
   const delta = new Array<number>(LINE_LENGTH);
   for (let index = 0; index < LINE_LENGTH; index += 1) {
     delta[index] = (current[index] ?? 0) - (previous[index] ?? 0);
   }
-  return delta as unknown as DraftDuelTapeStatLine;
+  return delta as unknown as GameTapeStatLine;
 }
 export interface RecordedGameOutput {
   result: GameResult;
-  tape: DraftDuelTapeEvent[];
+  tape: GameTapeEvent[];
 }
 export function simulateRecordedGame(
   input: GameSimulationInput,
   context: EngineContext,
 ): RecordedGameOutput {
-  const tape: DraftDuelTapeEvent[] = [];
+  const tape: GameTapeEvent[] = [];
   let previousHome = emptyLines();
   let previousAway = emptyLines();
   let previousHomeTeam = zeroLine();
@@ -44,7 +44,7 @@ export function simulateRecordedGame(
       const awayDeltas = observation.awayLines.map((line, slot) =>
         lineDelta(line, previousAway[slot] ?? []),
       );
-      const trip: DraftDuelTapeTrip = {
+      const trip: GameTapeTrip = {
         kind: 'trip',
         index,
         period: observation.period,
@@ -61,10 +61,10 @@ export function simulateRecordedGame(
       };
       tape.push(trip);
       index += 1;
-      previousHome = observation.homeLines.map((line) => [...line] as DraftDuelTapeStatLine);
-      previousAway = observation.awayLines.map((line) => [...line] as DraftDuelTapeStatLine);
-      previousHomeTeam = [...observation.homeTeamLine] as DraftDuelTapeStatLine;
-      previousAwayTeam = [...observation.awayTeamLine] as DraftDuelTapeStatLine;
+      previousHome = observation.homeLines.map((line) => [...line] as GameTapeStatLine);
+      previousAway = observation.awayLines.map((line) => [...line] as GameTapeStatLine);
+      previousHomeTeam = [...observation.homeTeamLine] as GameTapeStatLine;
+      previousAwayTeam = [...observation.awayTeamLine] as GameTapeStatLine;
     },
     onPeriod: (observation) => {
       tape.push({
