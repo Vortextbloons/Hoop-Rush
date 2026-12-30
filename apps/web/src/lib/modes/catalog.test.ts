@@ -25,11 +25,20 @@ describe('mode catalog', () => {
     ).toEqual([...multiplayerGameKindSchema.options].sort());
   });
 
-  it('places rewrite last in both home discovery and navigation order', () => {
+  it('places hot-seat last in both home discovery and navigation order', () => {
     const home = homeModes();
     const nav = modeNavigation();
-    expect(home[home.length - 1]?.id).toBe('rewrite');
-    expect(nav[nav.length - 1]?.id).toBe('rewrite');
+    expect(home[home.length - 1]?.id).toBe('hot-seat');
+    expect(nav[nav.length - 1]?.id).toBe('hot-seat');
+  });
+
+  it('registers hot seat as a solo mode at /hot-seat with dedicated artwork', () => {
+    const mode = modeCatalog.find((entry) => entry.id === 'hot-seat');
+    expect(mode?.label).toBe('Hot Seat');
+    expect(mode?.solo?.href).toBe('/hot-seat');
+    expect(mode?.discovery.artwork).toBe('images/modes/hot-seat.png');
+    expect(mode?.solo?.history).toBeUndefined();
+    expect(mode?.multiplayer).toBeUndefined();
   });
 
   it('registers typed resume and history metadata for every home solo mode', () => {

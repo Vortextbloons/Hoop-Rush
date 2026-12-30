@@ -7,61 +7,18 @@ import {
   type OffseasonOptionDecision,
   type OffseasonSigning,
   type PlayerId,
-  type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
-import { runOffseasonFreeAgency } from '../../../offseason/index.ts';
+import { CONTENT_BIRD_INCUMBENT_POLICY, runOffseasonFreeAgency } from '../../../offseason/index.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
-import { finishForLostRoundForTotal } from './playoffs.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
+import {
+  applyHotSeatStarPatience,
+  hotSeatPatienceAfterTeamMove,
+  hotSeatPlayoffResultsByTeam,
+} from '../patience.ts';
 import { syncHotSeatCoachingTiers } from '../state.ts';
 import { hotSeatOffseasonSeed } from '../seeds.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
-
-function starPlayoffResultForTeam(state: HotSeatState, teamId: string): StarPlayoffResult {
-  const playoffs = state.playoffs;
-  if (playoffs === null) return 'missed-playoffs';
-  if (playoffs.championTeamId === teamId) return 'champion';
-  const series = playoffs.series.find(
-    (entry) => entry.highTeamId === teamId || entry.lowTeamId === teamId,
-  );
-  if (series === undefined) return 'missed-playoffs';
-  const losses = series.games.filter((game) => game.winnerTeamId !== teamId).length;
-  const wins = series.games.filter((game) => game.winnerTeamId === teamId).length;
-  if (wins > losses) {
-    const later = playoffs.series.find(
-      (entry) =>
-        entry.round > series.round && (entry.highTeamId === teamId || entry.lowTeamId === teamId),
-    );
-    if (later === undefined) return 'finals';
-    const laterWins = later.games.filter((game) => game.winnerTeamId === teamId).length;
-    const laterLosses = later.games.filter((game) => game.winnerTeamId !== teamId).length;
-    if (laterWins > laterLosses) {
-      return later.round === playoffs.totalRounds
-        ? 'champion'
-        : starPlayoffResultForRound(later.round, playoffs.totalRounds);
-    }
-    return starPlayoffResultForRound(later.round, playoffs.totalRounds);
-  }
-  return starPlayoffResultForRound(series.round, playoffs.totalRounds);
-}
-
-function starPlayoffResultForRound(round: number, totalRounds: number): StarPlayoffResult {
-  const finish = finishForLostRoundForTotal(round, totalRounds);
-  if (finish === 'champion') return 'champion';
-  if (finish === 'finals') return 'finals';
-  if (finish === 'conference-finals') return 'conference-finals';
-  if (finish === 'semifinals') return 'second-round';
-  if (finish === 'first-round') return 'first-round';
-  return 'missed-playoffs';
-}
-
-function playoffResultsByTeam(state: HotSeatState): Record<string, StarPlayoffResult> {
-  const map: Record<string, StarPlayoffResult> = {};
-  for (const team of state.teams) {
-    map[team.teamId] = starPlayoffResultForTeam(state, team.teamId);
-  }
-  return map;
-}
 
 function contractForPlayer(input: {
   existing: HotSeatContract;
@@ -122,27 +79,30 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
   signingCount: number;
   unsignedCount: number;
 } {
+  if (state.offseason !== null) {
+    throw new Error(
+      'hot seat offseason: a session already exists for this cycle; complete it instead of re-running the delegated offseason',
+    );
+  }
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
+  applyHotSeatStarPatience(state);
   const snapshot = toTradeLeagueSnapshot(state);
-  const previousPatienceByPlayerId = Object.fromEntries(
-    state.players.map((player) => [player.playerId as string, player.starPatience]),
-  );
   const result = runOffseasonFreeAgency(snapshot, {
     seed: hotSeatOffseasonSeed(state.runSeed, state.seasonYear),
     seasonYear: state.seasonYear,
     rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
     expiryProbabilities: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0 },
     gmAssignments: toTradeGmAssignments(state),
-    playoffResultByTeam: playoffResultsByTeam(state),
-    previousPatienceByPlayerId,
+    playoffResultByTeam: hotSeatPlayoffResultsByTeam(state),
+    precomputedPatienceByPlayerId: Object.fromEntries(
+      state.players.map((player) => [player.playerId as string, player.starPatience]),
+    ),
+    birdIncumbentPolicy: CONTENT_BIRD_INCUMBENT_POLICY,
   });
   const existingById = new Map(state.players.map((player) => [player.playerId, player]));
   const signingById = new Map(result.signings.map((entry) => [entry.playerId, entry]));
   const extensionById = new Map(result.extensions.map((entry) => [entry.playerId, entry]));
   const optionById = new Map(result.optionDecisions.map((entry) => [entry.playerId, entry]));
-  const patienceById = new Map(
-    result.leagueStarPatience.map((entry) => [entry.playerId, entry.patience]),
-  );
   const finalById = new Map(result.finalPlayers.map((entry) => [entry.playerId, entry]));
   const nextPlayers: HotSeatPlayer[] = [];
   for (const finalPlayer of result.finalPlayers) {
@@ -162,12 +122,14 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       rookieScale: finalPlayer.contract.rookieScale,
       birdRights: finalPlayer.contract.birdRights,
     });
-    const patience = patienceById.get(finalPlayer.playerId);
     nextPlayers.push({
       ...existing,
       teamId: finalPlayer.teamId,
       contract,
-      starPatience: patience ?? existing.starPatience,
+      starPatience:
+        finalPlayer.teamId !== existing.teamId
+          ? hotSeatPatienceAfterTeamMove(existing.starPatience)
+          : existing.starPatience,
     });
   }
   const keptIds = new Set(nextPlayers.map((player) => player.playerId as string));
@@ -187,6 +149,11 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       ...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds]),
     ].sort(compareIds),
     completed: true,
+    stage: 'completed',
+    delegated: true,
+    pendingOptions: [],
+    freeAgents: [],
+    userOffers: [],
   };
   syncHotSeatCoachingTiers(state);
   ensureHealthForRoster(state);

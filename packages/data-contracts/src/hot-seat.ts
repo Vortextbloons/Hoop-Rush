@@ -24,11 +24,16 @@ import {
 } from './draft-lab.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 import {
+  offseasonContractOfferSchema,
   offseasonContractTypeSchema,
   offseasonExtensionSchema,
+  offseasonMotivationSchema,
   offseasonOptionDecisionSchema,
+  offseasonOptionTypeSchema,
   offseasonSigningSchema,
+  offseasonWaveSchema,
   offseasonWaveSummarySchema,
+  starPatienceEventSchema,
 } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
 import { rewritePlayoffFinishSchema, rewritePlayoffSeriesSchema } from './rewrite.ts';
@@ -36,6 +41,8 @@ import { HOT_SEAT_STATE_SCHEMA_VERSION } from './hot-seat-versions.ts';
 
 export {
   HOT_SEAT_DRAFT_CLASS_VERSION,
+  HOT_SEAT_DRAFT_WORKOUT_LIMIT,
+  HOT_SEAT_MAX_HISTORY_SEASONS,
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
   HOT_SEAT_STATE_SCHEMA_VERSION,
@@ -52,6 +59,10 @@ const assetIdSchema = z
   .max(80)
   .regex(/^[a-z0-9][a-z0-9._:-]*$/);
 
+export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const;
+export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
+export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
+
 export const HOT_SEAT_PHASES = [
   'regular-season',
   'playoffs',
@@ -63,7 +74,8 @@ export const HOT_SEAT_PHASES = [
 export const hotSeatPhaseSchema = z.enum(HOT_SEAT_PHASES);
 export type HotSeatPhase = z.infer<typeof hotSeatPhaseSchema>;
 
-export const hotSeatStatusSchema = z.enum(['active', 'completed']);
+export const HOT_SEAT_STATUSES = ['active', 'completed', 'fired', 'continued'] as const;
+export const hotSeatStatusSchema = z.enum(HOT_SEAT_STATUSES);
 export type HotSeatStatus = z.infer<typeof hotSeatStatusSchema>;
 
 export const hotSeatContractOptionTypeSchema = z.enum(['none', 'team', 'player']);
@@ -175,6 +187,7 @@ export const hotSeatProspectSchema = z
     durability: seasonDraftCandidateDurabilitySchema,
     heightInches: z.number().int().min(60).max(96).nullable(),
     weightLbs: z.number().int().min(120).max(400).nullable(),
+    historicalPlayerId: z.string().min(1).max(80).optional(),
   })
   .superRefine((prospect, ctx) => {
     if (prospect.trueFloorOverall > prospect.trueOverall) {
@@ -189,9 +202,14 @@ export const hotSeatProspectSchema = z
   });
 export type HotSeatProspect = z.infer<typeof hotSeatProspectSchema>;
 
+export const hotSeatTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
+export type HotSeatTrainingIntensity = z.infer<typeof hotSeatTrainingIntensitySchema>;
+
 export const hotSeatCoachingSchema = z.object({
   tiers: z.record(idString, z.enum(['star', 'rotation', 'bench'])),
   minuteTargets: z.record(idString, z.number().int().min(0).max(40)).optional(),
+  developmentPlayerId: playerIdSchema.nullable().optional(),
+  trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
 });
 export type HotSeatCoaching = z.infer<typeof hotSeatCoachingSchema>;
 
@@ -200,6 +218,9 @@ export const HOT_SEAT_MANDATE_KINDS = [
   'reach-conference-finals',
   'win-total',
   'make-playoffs',
+  'win-titles',
+  'win-playoff-series',
+  'reach-finals',
 ] as const;
 export const hotSeatMandateKindSchema = z.enum(HOT_SEAT_MANDATE_KINDS);
 export type HotSeatMandateKind = z.infer<typeof hotSeatMandateKindSchema>;
@@ -210,6 +231,8 @@ export const hotSeatMandateSchema = z.object({
   description: z.string().min(1).max(240),
   targetWins: z.number().int().min(0).max(500).nullable(),
   targetPlayoffs: z.number().int().min(0).max(5).nullable(),
+  targetTitles: z.number().int().min(0).max(5).nullable().optional(),
+  targetSeriesWins: z.number().int().min(0).max(20).nullable().optional(),
 });
 export type HotSeatMandate = z.infer<typeof hotSeatMandateSchema>;
 
@@ -227,6 +250,8 @@ export const hotSeatHeaderSchema = z.object({
   tradeDeadlineSlot: z.number().int().min(50).max(55),
   ownerMandate: hotSeatMandateSchema,
   stretchBadge: hotSeatStretchBadgeSchema.nullable(),
+  stretchBadges: z.array(hotSeatStretchBadgeSchema).max(20).default([]),
+  scenarioId: z.string().min(1).max(64).optional(),
 });
 export type HotSeatHeader = z.infer<typeof hotSeatHeaderSchema>;
 
@@ -240,10 +265,10 @@ export const hotSeatTradeLedgerEntrySchema = z.object({
   kind: z.literal('trade'),
   partnerTeamId: franchiseIdSchema,
   partnerTeamName: shortName,
-  outgoingPlayerNames: z.array(shortName).max(10),
-  incomingPlayerNames: z.array(shortName).max(10),
-  outgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
-  incomingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
+  outgoingPlayerNames: z.array(shortName).max(15),
+  incomingPlayerNames: z.array(shortName).max(15),
+  outgoingAssetLabels: z.array(z.string().min(1).max(120)).max(15),
+  incomingAssetLabels: z.array(z.string().min(1).max(120)).max(15),
   netValueGain: z.number(),
   note: z.string().min(1).max(320),
 });
@@ -261,6 +286,7 @@ export const hotSeatDraftLedgerEntrySchema = z.object({
   teamName: shortName,
   trueOverall: z.number().int().min(40).max(99),
   scoutedOverall: z.number().int().min(40).max(99),
+  historicalPlayerId: z.string().min(1).max(80).optional(),
   note: z.string().min(1).max(320),
 });
 export type HotSeatDraftLedgerEntry = z.infer<typeof hotSeatDraftLedgerEntrySchema>;
@@ -270,6 +296,25 @@ export const hotSeatGmLedgerEntrySchema = z.discriminatedUnion('kind', [
   hotSeatDraftLedgerEntrySchema,
 ]);
 export type HotSeatGmLedgerEntry = z.infer<typeof hotSeatGmLedgerEntrySchema>;
+
+export const hotSeatLeagueTransactionSchema = z.object({
+  transactionId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  slot: z.number().int().min(0).max(82).nullable(),
+  kind: z.literal('ai-trade'),
+  teamAId: franchiseIdSchema,
+  teamAName: shortName,
+  teamBId: franchiseIdSchema,
+  teamBName: shortName,
+  teamAOutgoingPlayerNames: z.array(shortName).max(10),
+  teamAOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
+  teamBOutgoingPlayerNames: z.array(shortName).max(10),
+  teamBOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
+  teamANetGain: z.number(),
+  teamBNetGain: z.number(),
+  summary: z.string().min(1).max(320),
+});
+export type HotSeatLeagueTransaction = z.infer<typeof hotSeatLeagueTransactionSchema>;
 
 export const hotSeatGameSummarySchema = z.object({
   gameId: z.string().min(1).max(80),
@@ -372,19 +417,66 @@ export const hotSeatDraftPickResultSchema = z.object({
   age: z.number().int().min(18).max(30),
   scoutedOverall: z.number().int().min(40).max(99),
   trueOverall: z.number().int().min(40).max(99),
+  historicalPlayerId: z.string().min(1).max(80).optional(),
 });
 export type HotSeatDraftPickResult = z.infer<typeof hotSeatDraftPickResultSchema>;
 
-export const hotSeatDraftStateSchema = z.object({
-  draftYear: z.number().int().min(1900).max(2100),
-  classSeed: seedSchema,
-  scoutingLevel: scoutingLevelSchema,
-  lottery: hotSeatLotteryResultSchema,
-  order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
-  picks: z.array(hotSeatDraftPickResultSchema),
-  completed: z.boolean(),
-});
+export const hotSeatDraftStateSchema = z
+  .object({
+    draftYear: z.number().int().min(1900).max(2100),
+    classSeed: seedSchema,
+    scoutingLevel: scoutingLevelSchema,
+    lottery: hotSeatLotteryResultSchema,
+    order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
+    picks: z.array(hotSeatDraftPickResultSchema),
+    completed: z.boolean(),
+    lotteryRevealCount: z.number().int().min(0).max(14).optional(),
+    workoutProspectIds: z.array(assetIdSchema).max(3).optional(),
+  })
+  .superRefine((draft, ctx) => {
+    if (
+      draft.lotteryRevealCount !== undefined &&
+      draft.lotteryRevealCount > draft.lottery.reveal.length
+    ) {
+      addIssue(ctx, ['lotteryRevealCount'], 'lotteryRevealCount cannot exceed revealed entries');
+    }
+  })
+  .transform((draft) => ({
+    ...draft,
+    lotteryRevealCount: draft.lotteryRevealCount ?? draft.lottery.reveal.length,
+    workoutProspectIds: draft.workoutProspectIds ?? [],
+  }));
 export type HotSeatDraftState = z.infer<typeof hotSeatDraftStateSchema>;
+
+export const hotSeatOffseasonFreeAgentSchema = z.object({
+  player: hotSeatPlayerSchema,
+  incumbentTeamId: franchiseIdSchema,
+  incumbentTeamName: shortName,
+  birdRights: z.boolean(),
+  motivation: offseasonMotivationSchema,
+  wave: offseasonWaveSchema,
+  expectedSalaryDollars: z.number().int().positive(),
+  franchisePatience: z.number().int().min(0).max(100),
+});
+export type HotSeatOffseasonFreeAgent = z.infer<typeof hotSeatOffseasonFreeAgentSchema>;
+
+export const hotSeatOffseasonOptionPromptSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: shortName,
+  teamId: franchiseIdSchema,
+  optionType: offseasonOptionTypeSchema,
+  salaryDollars: z.number().int().nonnegative(),
+  recommendation: z.string().min(1).max(320),
+});
+export type HotSeatOffseasonOptionPrompt = z.infer<typeof hotSeatOffseasonOptionPromptSchema>;
+
+export const HOT_SEAT_OFFSEASON_STAGES = [
+  'options-and-extensions',
+  'free-agency',
+  'completed',
+] as const;
+export const hotSeatOffseasonStageSchema = z.enum(HOT_SEAT_OFFSEASON_STAGES);
+export type HotSeatOffseasonStage = z.infer<typeof hotSeatOffseasonStageSchema>;
 
 export const hotSeatOffseasonStateSchema = z.object({
   optionDecisions: z.array(offseasonOptionDecisionSchema),
@@ -394,6 +486,11 @@ export const hotSeatOffseasonStateSchema = z.object({
   expiredPlayerIds: z.array(playerIdSchema),
   unsignedPlayerIds: z.array(playerIdSchema),
   completed: z.boolean(),
+  stage: hotSeatOffseasonStageSchema.default('completed'),
+  delegated: z.boolean().default(false),
+  pendingOptions: z.array(hotSeatOffseasonOptionPromptSchema).max(30).default([]),
+  freeAgents: z.array(hotSeatOffseasonFreeAgentSchema).max(400).default([]),
+  userOffers: z.array(offseasonContractOfferSchema).max(60).default([]),
 });
 export type HotSeatOffseasonState = z.infer<typeof hotSeatOffseasonStateSchema>;
 
@@ -490,15 +587,96 @@ export const hotSeatReceiptSchema = z.object({
 });
 export type HotSeatReceipt = z.infer<typeof hotSeatReceiptSchema>;
 
+export const hotSeatScoreComponentSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(96),
+  points: z.number().min(-200).max(200),
+  detail: z.string().min(1).max(240),
+});
+export type HotSeatScoreComponent = z.infer<typeof hotSeatScoreComponentSchema>;
+
+export const hotSeatFrozenRosterPlayerSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: shortName,
+  age: z.number().int().min(18).max(45),
+  overall: z.number().int().min(0).max(100),
+  salaryDollars: nonnegativeInt,
+  yearsRemaining: z.number().int().min(1).max(5),
+  optionType: hotSeatContractOptionTypeSchema,
+  isRookie: z.boolean(),
+});
+export type HotSeatFrozenRosterPlayer = z.infer<typeof hotSeatFrozenRosterPlayerSchema>;
+
+export const hotSeatFrozenFinancialsSchema = z.object({
+  payrollDollars: nonnegativeInt,
+  capSpaceDollars: nonnegativeInt,
+  tier: z.enum(['under-cap', 'over-cap-below-first-apron', 'between-aprons', 'above-second-apron']),
+  expiringPlayerIds: z.array(playerIdSchema),
+});
+export type HotSeatFrozenFinancials = z.infer<typeof hotSeatFrozenFinancialsSchema>;
+
 export const hotSeatReportCardSchema = z.object({
   grade: hotSeatGradeSchema,
   score: z.number().min(0).max(100),
   mandateMet: z.boolean(),
   headline: z.string().min(1).max(160),
   summary: z.string().min(1).max(320),
-  receipts: z.array(hotSeatReceiptSchema).max(5),
+  receipts: z.array(hotSeatReceiptSchema).max(8),
+  mandateEvidence: z.string().min(1).max(320).optional(),
+  scoreBreakdown: z.array(hotSeatScoreComponentSchema).max(12).optional(),
+  gradeNote: z.string().min(1).max(240).optional(),
 });
 export type HotSeatReportCard = z.infer<typeof hotSeatReportCardSchema>;
+
+export const HOT_SEAT_SEAT_STATUSES = ['safe', 'warm', 'hot', 'final-warning', 'fired'] as const;
+export const hotSeatSeatStatusSchema = z.enum(HOT_SEAT_SEAT_STATUSES);
+export type HotSeatSeatStatus = z.infer<typeof hotSeatSeatStatusSchema>;
+
+export const hotSeatRequirementResultSchema = z.object({
+  id: z.string().min(1).max(64),
+  label: z.string().min(1).max(96),
+  met: z.boolean(),
+  detail: z.string().min(1).max(320),
+});
+export type HotSeatRequirementResult = z.infer<typeof hotSeatRequirementResultSchema>;
+
+export const hotSeatSeatAssessmentSchema = z.object({
+  assessmentId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  seasonYear: z.number().int().min(1900).max(2100),
+  seasonIndex: z.number().int().min(1).max(60),
+  grade: hotSeatGradeSchema,
+  score: z.number().min(0).max(100),
+  mandateMet: z.boolean(),
+  expectationLabel: z.string().min(1).max(96),
+  expectationDetail: z.string().min(1).max(320),
+  headline: z.string().min(1).max(160),
+  summary: z.string().min(1).max(320),
+  seatStatus: hotSeatSeatStatusSchema,
+  warningLevel: z.number().int().min(0).max(4),
+  fired: z.boolean(),
+  requirements: z.array(hotSeatRequirementResultSchema).min(1).max(8),
+  receipts: z.array(hotSeatReceiptSchema).max(8),
+  mandateEvidence: z.string().min(1).max(320).optional(),
+  scoreBreakdown: z.array(hotSeatScoreComponentSchema).max(12).optional(),
+  gradeNote: z.string().min(1).max(240).optional(),
+});
+export type HotSeatSeatAssessment = z.infer<typeof hotSeatSeatAssessmentSchema>;
+
+export const hotSeatFrozenOutcomeSchema = z.object({
+  kind: z.enum(['completed', 'fired']),
+  seasonKey: seasonKeySchema,
+  seasonYear: z.number().int().min(1900).max(2100),
+  scoredSeasons: z.array(seasonKeySchema).min(1).max(5),
+  reportCard: hotSeatReportCardSchema,
+  finalAssessment: hotSeatSeatAssessmentSchema.nullable(),
+  fired: z.boolean(),
+  finalRoster: z.array(hotSeatFrozenRosterPlayerSchema).max(20).optional(),
+  finalMandate: hotSeatMandateSchema.nullable().optional(),
+  finalFinancials: hotSeatFrozenFinancialsSchema.nullable().optional(),
+  finalGrade: hotSeatGradeSchema.optional(),
+});
+export type HotSeatFrozenOutcome = z.infer<typeof hotSeatFrozenOutcomeSchema>;
 
 export const hotSeatStateSchema = z
   .object({
@@ -524,7 +702,11 @@ export const hotSeatStateSchema = z
     draft: hotSeatDraftStateSchema.nullable(),
     offseason: hotSeatOffseasonStateSchema.nullable(),
     progression: hotSeatProgressionStateSchema.nullable(),
-    history: z.array(hotSeatSeasonArchiveSchema).max(5),
+    history: z.array(hotSeatSeasonArchiveSchema).max(60),
+    seatAssessments: z.array(hotSeatSeatAssessmentSchema).max(20).default([]),
+    frozenOutcome: hotSeatFrozenOutcomeSchema.nullable().default(null),
+    patienceEvents: z.array(starPatienceEventSchema).max(100).default([]),
+    leagueTransactions: z.array(hotSeatLeagueTransactionSchema).max(200).default([]),
   })
   .superRefine((state, ctx) => {
     const expectedSeasonKey = `${String(state.seasonYear)}-${String((state.seasonYear + 1) % 100).padStart(2, '0')}`;
@@ -534,11 +716,33 @@ export const hotSeatStateSchema = z
     if (state.header.startedSeasonYear > state.seasonYear) {
       addIssue(ctx, ['header', 'startedSeasonYear'], 'startedSeasonYear cannot exceed seasonYear');
     }
-    if (state.history.length > state.header.clockYears) {
-      addIssue(ctx, ['history'], 'history cannot exceed the clock length');
+    if (state.header.scenarioId !== undefined && state.header.clockYears !== 4) {
+      addIssue(ctx, ['header', 'clockYears'], 'scenario runs use a four-season clock');
+    }
+    if (state.history.length > state.header.clockYears && state.status !== 'continued') {
+      addIssue(ctx, ['history'], 'history can only exceed the clock during continued play');
     }
     if (state.status === 'completed' && state.history.length < state.header.clockYears) {
       addIssue(ctx, ['status'], 'completed runs require a full history window');
+    }
+    if (
+      (state.status === 'fired' || state.status === 'continued') &&
+      state.frozenOutcome === null
+    ) {
+      addIssue(ctx, ['frozenOutcome'], 'fired and continued runs require a frozen outcome');
+    }
+    if (state.status === 'active' && state.frozenOutcome !== null) {
+      addIssue(ctx, ['frozenOutcome'], 'active runs cannot carry a frozen outcome');
+    }
+    if (state.seatAssessments.length > state.header.clockYears) {
+      addIssue(ctx, ['seatAssessments'], 'seat assessments cannot exceed the clock length');
+    }
+    if (
+      state.status === 'continued' &&
+      state.frozenOutcome?.kind === 'completed' &&
+      state.history.length < state.header.clockYears
+    ) {
+      addIssue(ctx, ['history'], 'continued runs must preserve the scored history window');
     }
     const teamIds = new Set<string>();
     for (const team of state.teams) {
@@ -585,5 +789,87 @@ export const hotSeatStateSchema = z
     if (state.players.length === 0) {
       addIssue(ctx, ['players'], 'the league needs at least one rostered player');
     }
+  })
+  .transform((state) => {
+    const scenarioId = state.header.scenarioId;
+    if (scenarioId === undefined) return state;
+    if (!Object.hasOwn(SCENARIO_MANDATE_ALIGNMENT, scenarioId)) return state;
+    const aligned = alignScenarioMandateWith(
+      scenarioId as HotSeatScenarioId,
+      state.header.ownerMandate,
+    );
+    if (
+      aligned.kind === state.header.ownerMandate.kind &&
+      aligned.label === state.header.ownerMandate.label &&
+      aligned.description === state.header.ownerMandate.description &&
+      aligned.targetTitles === state.header.ownerMandate.targetTitles &&
+      aligned.targetSeriesWins === state.header.ownerMandate.targetSeriesWins &&
+      aligned.targetWins === state.header.ownerMandate.targetWins &&
+      aligned.targetPlayoffs === state.header.ownerMandate.targetPlayoffs
+    ) {
+      return state;
+    }
+    return { ...state, header: { ...state.header, ownerMandate: aligned } };
   });
 export type HotSeatState = z.infer<typeof hotSeatStateSchema>;
+
+const SCENARIO_MANDATE_ALIGNMENT: Readonly<
+  Record<
+    HotSeatScenarioId,
+    {
+      readonly kind: HotSeatMandate['kind'];
+      readonly label: string;
+      readonly description: string;
+      readonly targetTitles: number | null;
+      readonly targetSeriesWins: number | null;
+    }
+  >
+> = {
+  'okc-2012': {
+    kind: 'win-titles',
+    label: 'Win 2 Championships',
+    description:
+      'Keep Kevin Durant, Russell Westbrook, and James Harden and raise two banners inside the 4-year window.',
+    targetTitles: 2,
+    targetSeriesWins: null,
+  },
+  'phi-2013': {
+    kind: 'win-playoff-series',
+    label: 'Win a Playoff Series',
+    description: 'Build through the draft and win a playoff series inside the 4-year window.',
+    targetTitles: null,
+    targetSeriesWins: 1,
+  },
+  'bkn-2013': {
+    kind: 'reach-finals',
+    label: 'Reach the NBA Finals',
+    description:
+      'Finish the post-Boston trade push and reach the NBA Finals inside the 4-year window.',
+    targetTitles: null,
+    targetSeriesWins: null,
+  },
+  'sas-2023': {
+    kind: 'win-playoff-series',
+    label: 'Keep Wembanyama, Win a Series',
+    description: 'Keep Victor Wembanyama and win a playoff series inside the 4-year window.',
+    targetTitles: null,
+    targetSeriesWins: 1,
+  },
+};
+
+function alignScenarioMandateWith(
+  scenarioId: HotSeatScenarioId,
+  mandate: HotSeatMandate,
+): HotSeatMandate {
+  const override = SCENARIO_MANDATE_ALIGNMENT[scenarioId];
+  return {
+    ...mandate,
+    kind: override.kind,
+    label: override.label,
+    description: override.description,
+    targetWins: null,
+    targetPlayoffs: null,
+    targetTitles: override.targetTitles,
+    targetSeriesWins: override.targetSeriesWins,
+  };
+}

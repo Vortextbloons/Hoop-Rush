@@ -387,7 +387,7 @@ test('listRunSummaries projects legacy grades and records and preserves stored s
   }
 });
 
-test('version 34 keeps version-32 saves and adds rewrite tables', async () => {
+test('version 35 keeps version-32 saves and adds rewrite tables', async () => {
   resetIndexedDb();
   const name = testDatabaseName('rewrite-v32-upgrade');
   const old = new Dexie(name);
@@ -404,7 +404,7 @@ test('version 34 keeps version-32 saves and adds rewrite tables', async () => {
 
   const current = new HoopRushDatabase(name);
   await current.open();
-  expect(current.verno).toBe(34);
+  expect(current.verno).toBe(35);
   expect(await current.table('profileSelection').get('selection')).toEqual({
     id: 'selection',
     profileId: 'keep-me',

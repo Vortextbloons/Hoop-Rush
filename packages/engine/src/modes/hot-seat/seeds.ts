@@ -65,6 +65,14 @@ export function hotSeatProspectProfileSeed(
   return hotSeatSeed(runSeed, 'prospect-profile', draftYear, prospectId);
 }
 
+export function hotSeatAiTradeSeed(runSeed: Seed, seasonYear: number, slot: number): Seed {
+  return hotSeatSeed(runSeed, 'ai-trade', seasonYear, slot);
+}
+
+export function hotSeatOffseasonSessionSeed(runSeed: Seed, seasonYear: number, key: string): Seed {
+  return hotSeatSeed(runSeed, 'offseason-session', seasonYear, key);
+}
+
 export function hotSeatLedgerEntryId(
   runSeed: Seed,
   kind: string,

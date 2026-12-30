@@ -91,6 +91,7 @@ export {
   type StarPatienceTimelineSeasonInput,
 } from './patience.ts';
 export {
+  CONTENT_BIRD_INCUMBENT_POLICY,
   OFFSEASON_CORE_MIN_OVERALL,
   OFFSEASON_EXPIRY_PROBABILITY_BY_YEARS,
   OFFSEASON_WAVE1_MIN_OVERALL,
@@ -101,6 +102,7 @@ export {
   rosterNeedFor,
   runOffseasonFreeAgency,
   waveForOverall,
+  type BirdIncumbentPolicy,
   type OffseasonFreeAgencyOptions,
   type OffseasonFreeAgencyResult,
   type OffseasonFreeAgentRecord,

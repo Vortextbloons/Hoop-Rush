@@ -35,3 +35,9 @@ export {
   type RewriteRunSummaryHint,
 } from './repositories/rewrite.ts';
 export * from './schemas/rewrite-record.ts';
+export {
+  DexieHotSeatRepository,
+  createHotSeatRepository,
+  type HotSeatScenarioRecordView,
+} from './repositories/hot-seat.ts';
+export * from './schemas/hot-seat-record.ts';

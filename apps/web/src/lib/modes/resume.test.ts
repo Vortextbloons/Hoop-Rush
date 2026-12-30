@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'bun:test';
 import type { ActiveRunCheckpoint, RewriteRunSummary } from '@hoop-rush/persistence';
+import type { HotSeatState } from '@hoop-rush/data-contracts';
 import {
   capRushResumeEntry,
   classicResumeEntry,
   classicResumeLoader,
   fullCourtResumeEntry,
   havocResumeEntry,
+  hotSeatResumeEntry,
   loadHomeResumeEntries,
   rewriteResumeEntry,
   sandboxResumeEntry,
@@ -32,6 +34,17 @@ function rewriteSummary(overrides: Partial<RewriteRunSummary> = {}): RewriteRunS
     revisionist: null,
     ...overrides,
   };
+}
+
+function hotSeatState(overrides: Record<string, unknown> = {}): HotSeatState {
+  return {
+    status: 'active',
+    seasonYear: 2012,
+    seasonKey: '2012-13',
+    phase: 'regular-season',
+    header: { clockYears: 4, startedSeasonYear: 2012 },
+    ...overrides,
+  } as unknown as HotSeatState;
 }
 
 function checkpoint(
@@ -65,6 +78,39 @@ describe('home resume entries', () => {
       progress: 'Season complete',
       completed: true,
     });
+  });
+
+  it('maps a hot seat run to season and phase progress', () => {
+    expect(hotSeatResumeEntry(null)).toBeNull();
+    expect(hotSeatResumeEntry(hotSeatState())).toEqual({
+      href: 'hot-seat/',
+      label: 'Resume hot seat',
+      progress: 'Season 1 of 4 · Regular season',
+    });
+    expect(
+      hotSeatResumeEntry(
+        hotSeatState({ seasonYear: 2015, seasonKey: '2015-16', phase: 'lottery-and-draft' }),
+      ),
+    ).toMatchObject({ progress: 'Season 4 of 4 · Draft' });
+    expect(hotSeatResumeEntry(hotSeatState({ status: 'completed' }))).toEqual({
+      href: 'hot-seat/',
+      label: 'View final report',
+      progress: 'Run complete',
+      completed: true,
+    });
+    expect(hotSeatResumeEntry(hotSeatState({ status: 'fired' }))).toMatchObject({
+      label: 'View final report',
+      progress: 'Fired',
+      completed: true,
+    });
+    expect(hotSeatResumeEntry(hotSeatState({ status: 'continued', seasonYear: 2016 }))).toEqual({
+      href: 'hot-seat/',
+      label: 'Resume hot seat',
+      progress: 'Season 5 · Ungraded · Regular season',
+    });
+    expect(
+      hotSeatResumeEntry(hotSeatState({ status: 'continued', seasonYear: 2014 }))?.progress,
+    ).toBe('Season 3 · Ungraded · Regular season');
   });
 
   it('keeps classic checkpoint priority over a drafting state', () => {

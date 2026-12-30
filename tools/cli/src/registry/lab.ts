@@ -133,6 +133,8 @@ export const labCommands: CommandSpec[] = [
       years: 'string',
       teams: 'string',
       team: 'string',
+      scenario: 'string',
+      'scenario-catalog': 'string',
       manifest: 'string',
     },
     help: `  lab hot-seat           Run a headless multi-year Hot Seat clock through all six
@@ -140,16 +142,31 @@ export const labCommands: CommandSpec[] = [
                          extensions/free agency, progression/retirements, next season)
                          and print the mandate header, GM ledger, and A+..F report card.
                          --seed <n|hex>       Run seed (folder default 1)
-                         --years <4|5>        Hot Seat clock length (default 4)
+                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4)
                          --teams <even 6..30> League size for smoke/lab runs (default 30)
                          --team <franchiseId> User franchise (default first selected team)
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --scenario <id>      Historical run: okc-2012|phi-2013|bkn-2013|sas-2023
+                                              (30-team league, scenario user team/mandate/clock,
+                                              era profile by season year, featured core players
+                                              are never shopped by the hands-off auto GM)
+                         --scenario-catalog <path>
+                                              Historical catalog JSON (default
+                                              apps/web/static/data/hot-seat/catalog.json)
+                         Hands-off audit sweep (5 seeds per scenario, deterministic):
+                           for s in 1 2 3 4 5; do
+                             bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
+                           done
+                         (repeat with phi-2013, bkn-2013, sas-2023; a fired outcome is a
+                         legitimate terminal result, not a lab failure)`,
     run: (args) =>
       labHotSeat({
         seed: s(args, 'seed'),
         years: s(args, 'years'),
         teams: s(args, 'teams'),
         team: s(args, 'team'),
+        scenario: s(args, 'scenario'),
+        scenarioCatalog: s(args, 'scenario-catalog'),
         manifest: s(args, 'manifest'),
       }),
   },

@@ -7,6 +7,7 @@ export const modeIdSchema = z.enum([
   'cap-rush',
   'full-court',
   'rewrite',
+  'hot-seat',
 ]);
 export type ModeId = z.infer<typeof modeIdSchema>;
 export const multiplayerFormatIdSchema = z.enum(['season', 'duel', 'havoc', 'cap-rush']);

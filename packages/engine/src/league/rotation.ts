@@ -38,23 +38,42 @@ export function overallOfPlayer(player: {
   return player.summaryRatings.overallRating;
 }
 
+const LEGAL_MINUTE_CAP = 48;
+
 export function allocateMinutes(weights: readonly number[], total = 240, cap = 36): number[] {
   const result = weights.map(() => 0);
-  const active = weights
+  const poolWeights = weights.map((weight) => (Number.isFinite(weight) && weight > 0 ? weight : 0));
+  const active = poolWeights
     .map((weight, index) => (weight > 0 ? index : -1))
     .filter((index) => index >= 0);
+  // A regulation game cannot give one player more than 48 minutes. When the
+  // positive-weight pool is too small to absorb `total` under that cap
+  // (e.g. zero-MPG players carry no weight), promote the remaining players
+  // into the pool with a small fallback weight so the overflow capped
+  // players shed is shared instead of concentrating illegal minutes.
+  if (active.length === 0 || active.length * LEGAL_MINUTE_CAP < total) {
+    const fallbackBase =
+      active.length > 0 ? Math.min(...active.map((index) => poolWeights[index] ?? 1)) : 1;
+    const promotedWeight = Math.max(1, fallbackBase * 0.2);
+    for (let index = 0; index < poolWeights.length; index += 1) {
+      if ((poolWeights[index] ?? 0) <= 0) {
+        poolWeights[index] = promotedWeight;
+        active.push(index);
+      }
+    }
+  }
   if (active.length === 0) return result;
-  const effectiveCap = Math.max(cap, Math.ceil(total / active.length));
-  const raw = weights.map(() => 0);
+  const effectiveCap = Math.min(LEGAL_MINUTE_CAP, Math.max(cap, Math.ceil(total / active.length)));
+  const raw = poolWeights.map(() => 0);
   let remaining = total;
   let pool = [...active];
   for (let pass = 0; pass < active.length + 2 && remaining > 0 && pool.length > 0; pass += 1) {
-    const weightTotal = pool.reduce((sum, index) => sum + (weights[index] ?? 0), 0);
+    const weightTotal = pool.reduce((sum, index) => sum + (poolWeights[index] ?? 0), 0);
     if (weightTotal <= 0) break;
     const capped: number[] = [];
     let assignedThisPass = 0;
     for (const index of pool) {
-      const share = (remaining * (weights[index] ?? 0)) / weightTotal;
+      const share = (remaining * (poolWeights[index] ?? 0)) / weightTotal;
       raw[index] = (raw[index] ?? 0) + share;
       assignedThisPass += share;
       if ((raw[index] ?? 0) >= effectiveCap) capped.push(index);
@@ -90,7 +109,7 @@ export function allocateMinutes(weights: readonly number[], total = 240, cap = 3
     let best = -1;
     for (const index of active) {
       if ((result[index] ?? 0) >= effectiveCap) continue;
-      if (best === -1 || (weights[index] ?? 0) > (weights[best] ?? 0)) best = index;
+      if (best === -1 || (poolWeights[index] ?? 0) > (poolWeights[best] ?? 0)) best = index;
     }
     if (best === -1) break;
     result[best] = (result[best] ?? 0) + 1;

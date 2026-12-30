@@ -3,6 +3,8 @@ import type {
   ClassicDraftState,
   FullCourtDraftStage,
   HavocCompletionState,
+  HotSeatPhase,
+  HotSeatState,
 } from '@hoop-rush/data-contracts';
 import type { ActiveRunCheckpoint, RewriteRunSummary } from '@hoop-rush/persistence';
 import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types.js';
@@ -24,6 +26,42 @@ export function rewriteResumeEntry(summary: RewriteRunSummary | null): ModeResum
       summary.completedRegularSlots >= 82
         ? 'Postseason'
         : `Game ${String(summary.completedRegularSlots + 1)} of 82`,
+  };
+}
+
+const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
+  'regular-season': 'Regular season',
+  playoffs: 'Playoffs',
+  'lottery-and-draft': 'Draft',
+  'options-extensions-fa': 'Offseason',
+  'progression-and-retirements': 'Progression',
+  'next-season-setup': 'Next season',
+};
+
+export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
+  if (state === null) return null;
+  if (state.status === 'completed' || state.status === 'fired') {
+    return {
+      href: 'hot-seat/',
+      label: 'View final report',
+      progress: state.status === 'fired' ? 'Fired' : 'Run complete',
+      completed: true,
+    };
+  }
+  const clockYears = state.header.clockYears;
+  const actualSeason = Math.max(1, state.seasonYear - state.header.startedSeasonYear + 1);
+  if (state.status === 'continued') {
+    return {
+      href: 'hot-seat/',
+      label: 'Resume hot seat',
+      progress: `Season ${String(actualSeason)} · Ungraded · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
+    };
+  }
+  const seasonNumber = Math.min(clockYears, actualSeason);
+  return {
+    href: 'hot-seat/',
+    label: 'Resume hot seat',
+    progress: `Season ${String(seasonNumber)} of ${String(clockYears)} · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
   };
 }
 
@@ -112,6 +150,11 @@ export const rewriteResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
   rewriteResumeEntry(await context.rewriteRepository.loadActiveSummary());
+
+export const hotSeatResumeLoader = async (
+  context: SoloResumeContext,
+): Promise<ModeResumeEntry | null> =>
+  hotSeatResumeEntry(await context.hotSeatRepository.loadActiveRun());
 
 export const classicResumeLoader = async (
   context: SoloResumeContext,

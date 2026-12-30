@@ -1,0 +1,286 @@
+import {
+  HOT_SEAT_MAX_ROSTER_SIZE,
+  HOT_SEAT_MIN_ROSTER_SIZE,
+  playerVersionId,
+  type FranchiseId,
+  type HotSeatContract,
+  type HotSeatPlayer,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import { rookieScaleDollarsFor } from '../../../offseason/index.ts';
+import {
+  assignProgressionTrajectory,
+  careerPotentialOverall,
+  resolveCareerTrajectoryProfile,
+} from '../../../progression/index.ts';
+import { createRng } from '../../../sim/rng.ts';
+import { hotSeatProgressionCareerSeed } from '../seeds.ts';
+import { clamp, compareIds } from '../util.ts';
+import type {
+  HotSeatHistoricalPlayer,
+  HotSeatHistoricalSeason,
+  HotSeatScenarioContractSpec,
+  HotSeatScenarioDefinition,
+} from './types.ts';
+
+import {
+  historicalOpeningCapDollarsForYear,
+  hotSeatSimulationDollarsForSeasonYear,
+} from './economics.ts';
+
+/**
+ * Era-scaled salary band for players without a researched contract spec,
+ * returned in actual opening-year dollars. The raw source salaries are
+ * overall-band placeholders, so non-core contracts are approximations by
+ * design; researched specs win first. Simulation contracts convert this
+ * band to OFFSEASON_CAP_LINE_DOLLARS units in historicalContractFor.
+ */
+export function historicalSalaryDollarsFor(overall: number, seasonYear: number): number {
+  const scale = historicalOpeningCapDollarsForYear(seasonYear) / 136_021_000;
+  const base2023 =
+    overall >= 90
+      ? 32_000_000
+      : overall >= 85
+        ? 24_000_000
+        : overall >= 82
+          ? 17_000_000
+          : overall >= 78
+            ? 12_000_000
+            : overall >= 74
+              ? 8_000_000
+              : overall >= 70
+                ? 5_000_000
+                : overall >= 65
+                  ? 3_000_000
+                  : 1_800_000;
+  const gradient = (overall - 70) * 120_000;
+  return Math.round(Math.max(800_000, (base2023 + gradient) * scale) / 100_000) * 100_000;
+}
+
+export function contractSpecFor(
+  player: HotSeatHistoricalPlayer,
+  specs: readonly HotSeatScenarioContractSpec[],
+): HotSeatScenarioContractSpec | undefined {
+  return (
+    specs.find((spec) => spec.playerId !== undefined && spec.playerId === player.playerId) ??
+    specs.find((spec) => spec.playerName !== undefined && spec.playerName === player.displayName)
+  );
+}
+
+function derivedAge(player: HotSeatHistoricalPlayer, seasonYear: number, runSeed: Seed): number {
+  if (player.age !== undefined) return clamp(Math.round(player.age), 18, 45);
+  if (player.draftYear != null && player.draftYear > 0) {
+    return clamp(seasonYear - player.draftYear + 19, 18, 45);
+  }
+  const rng = createRng(`${runSeed}:historical-age:${player.playerId}`);
+  return 21 + rng.nextInt(0, 8);
+}
+
+export function historicalContractFor(
+  player: HotSeatHistoricalPlayer,
+  input: {
+    readonly seasonYear: number;
+    readonly runSeed: Seed;
+    readonly specs: readonly HotSeatScenarioContractSpec[];
+  },
+): HotSeatContract {
+  const spec = contractSpecFor(player, input.specs);
+  if (spec !== undefined) {
+    return {
+      salaryDollars: hotSeatSimulationDollarsForSeasonYear(spec.salaryDollars, input.seasonYear),
+      yearsRemaining: clamp(Math.round(spec.yearsRemaining), 1, 5),
+      optionType: spec.optionType,
+      rookieScale: spec.rookieScale,
+      birdRights: spec.birdRights,
+      ...(spec.contractType !== undefined ? { contractType: spec.contractType } : {}),
+    };
+  }
+  const overall = player.summaryRatings.overallRating;
+  const draftYear = player.draftYear ?? null;
+  const yearsSinceDraft = draftYear !== null && draftYear > 0 ? input.seasonYear - draftYear : null;
+  const isRookieScale =
+    player.isRookie === true ||
+    (yearsSinceDraft !== null && yearsSinceDraft >= 0 && yearsSinceDraft <= 3);
+  if (isRookieScale) {
+    // rookieScaleDollarsFor already prices in simulation (cap-line) units.
+    const elapsed = yearsSinceDraft ?? 0;
+    const yearsRemaining = clamp(4 - elapsed, 1, 4);
+    return {
+      salaryDollars: rookieScaleDollarsFor(overall, draftYear ?? input.seasonYear),
+      yearsRemaining,
+      optionType: yearsRemaining === 1 ? 'team' : 'none',
+      rookieScale: true,
+      birdRights: false,
+    };
+  }
+  const rng = createRng(`${input.runSeed}:historical-contract:${player.playerId}`);
+  const yearsRemaining =
+    player.contractYearsRemaining != null
+      ? clamp(Math.round(player.contractYearsRemaining), 1, 5)
+      : 1 + rng.nextInt(0, 2);
+  return {
+    salaryDollars: hotSeatSimulationDollarsForSeasonYear(
+      historicalSalaryDollarsFor(overall, input.seasonYear),
+      input.seasonYear,
+    ),
+    yearsRemaining,
+    optionType: player.contractOption ?? 'none',
+    rookieScale: false,
+    birdRights: yearsRemaining >= 3,
+  };
+}
+
+export function toHotSeatHistoricalPlayer(
+  player: HotSeatHistoricalPlayer,
+  input: {
+    readonly teamId: FranchiseId;
+    readonly seasonYear: number;
+    readonly seasonKey: HotSeatHistoricalSeason['seasonKey'];
+    readonly runSeed: Seed;
+    readonly specs: readonly HotSeatScenarioContractSpec[];
+  },
+): HotSeatPlayer {
+  const overall = player.summaryRatings.overallRating;
+  const age = derivedAge(player, input.seasonYear, input.runSeed);
+  const careerSeed = hotSeatProgressionCareerSeed(input.runSeed, player.playerId);
+  const trajectory = assignProgressionTrajectory(careerSeed, player.playerId);
+  const profile = resolveCareerTrajectoryProfile(careerSeed, player.playerId, trajectory);
+  const potentialRng = createRng(`${careerSeed}:potential:${player.playerId}`);
+  const potentialOverall = careerPotentialOverall(overall, age, profile, potentialRng);
+  const patienceRng = createRng(`${input.runSeed}:star-patience:${player.playerId}`);
+  const basePatience = overall >= 86 ? 88 : overall >= 80 ? 76 : overall >= 74 ? 66 : 58;
+  return {
+    playerId: player.playerId,
+    playerVersionId: playerVersionId(player.playerId, input.teamId, player.eraId, input.seasonKey),
+    displayName: player.displayName,
+    teamId: input.teamId,
+    age,
+    positions: {
+      primary: player.positions.primary,
+      secondary: [...player.positions.secondary],
+      playable: [...player.positions.playable],
+    },
+    heightInches: player.heightInches,
+    weightLbs: player.weightLbs,
+    summaryRatings: player.summaryRatings,
+    detailedRatings: player.detailedRatings,
+    tendencies: player.tendencies,
+    stamina: player.stamina,
+    durability: player.durability,
+    ...(player.anchors !== undefined ? { anchors: player.anchors } : {}),
+    ...(player.reconstructedThreePoint !== undefined
+      ? { reconstructedThreePoint: player.reconstructedThreePoint }
+      : {}),
+    isRookie: player.isRookie ?? false,
+    draftYear: player.draftYear ?? null,
+    trajectory,
+    peakOverall: overall,
+    potentialOverall,
+    starPatience: clamp(basePatience + patienceRng.nextInt(-6, 6), 0, 100),
+    contract: {
+      ...historicalContractFor(player, {
+        seasonYear: input.seasonYear,
+        runSeed: input.runSeed,
+        specs: input.specs,
+      }),
+      signedSeasonKey: input.seasonKey,
+    },
+  };
+}
+
+function matchesMove(
+  player: HotSeatHistoricalPlayer,
+  move: HotSeatScenarioDefinition['rosterMoves'][number],
+): boolean {
+  if (move.playerId !== undefined) return move.playerId === player.playerId;
+  return move.playerName !== undefined && move.playerName === player.displayName;
+}
+
+export function buildScenarioPlayers(
+  definition: HotSeatScenarioDefinition,
+  season: HotSeatHistoricalSeason,
+  runSeed: Seed,
+): HotSeatPlayer[] {
+  const placed = new Map<FranchiseId, HotSeatHistoricalPlayer[]>();
+  for (const team of season.teams) placed.set(team.teamId, [...team.roster]);
+
+  for (const move of definition.rosterMoves) {
+    if (move.kind === 'remove-player') {
+      const pool = move.fromTeamId !== undefined ? placed.get(move.fromTeamId) : undefined;
+      const source =
+        pool ??
+        [...placed.values()].find((roster) => roster.some((player) => matchesMove(player, move)));
+      if (source !== undefined) {
+        const index = source.findIndex((player) => matchesMove(player, move));
+        if (index >= 0) source.splice(index, 1);
+      }
+    } else {
+      const toTeamId = move.toTeamId;
+      if (toTeamId === undefined) continue;
+      let moving: HotSeatHistoricalPlayer | undefined;
+      for (const [teamId, roster] of placed) {
+        const index = roster.findIndex(
+          (player) =>
+            matchesMove(player, move) &&
+            (move.fromTeamId === undefined || teamId === move.fromTeamId),
+        );
+        if (index >= 0) {
+          moving = roster[index];
+          roster.splice(index, 1);
+          break;
+        }
+      }
+      if (moving !== undefined) {
+        const destination = placed.get(toTeamId);
+        if (destination !== undefined && !destination.some((p) => p.playerId === moving.playerId)) {
+          destination.push(moving);
+        }
+      }
+    }
+  }
+
+  const protectedNames = new Set<string>([
+    ...definition.featuredPlayerNames,
+    ...definition.contractSpecs.flatMap((spec) =>
+      spec.playerName !== undefined ? [spec.playerName] : [],
+    ),
+  ]);
+  const seen = new Set<string>();
+  const players: HotSeatPlayer[] = [];
+  for (const team of [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId))) {
+    const roster = placed.get(team.teamId) ?? [];
+    const rank = (left: HotSeatHistoricalPlayer, right: HotSeatHistoricalPlayer): number =>
+      (right.anchors?.minutesPerGame ?? 0) - (left.anchors?.minutesPerGame ?? 0) ||
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId);
+    const isProtected = (player: HotSeatHistoricalPlayer): boolean =>
+      protectedNames.has(player.displayName);
+    const ranked = [
+      ...roster.filter(isProtected).sort(rank),
+      ...roster.filter((player) => !isProtected(player)).sort(rank),
+    ];
+    const trimmed = ranked.slice(0, HOT_SEAT_MAX_ROSTER_SIZE);
+    if (trimmed.length < HOT_SEAT_MIN_ROSTER_SIZE) {
+      throw new Error(
+        `hot seat scenario ${definition.id}: team ${team.teamId} has only ${String(trimmed.length)} historical players (minimum ${String(HOT_SEAT_MIN_ROSTER_SIZE)})`,
+      );
+    }
+    for (const candidate of trimmed) {
+      if (seen.has(candidate.playerId)) continue;
+      seen.add(candidate.playerId);
+      players.push(
+        toHotSeatHistoricalPlayer(candidate, {
+          teamId: team.teamId,
+          seasonYear: definition.seasonYear,
+          seasonKey: definition.seasonKey,
+          runSeed,
+          specs: definition.contractSpecs,
+        }),
+      );
+    }
+  }
+  return players.sort(
+    (left, right) =>
+      compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
+  );
+}

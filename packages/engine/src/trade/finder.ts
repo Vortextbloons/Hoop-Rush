@@ -42,6 +42,7 @@ export type TradeShopTarget =
 
 export interface TradeFinderOptions {
   readonly maxOffers?: number;
+  readonly filterOffer?: (offer: TradeOffer) => boolean;
 }
 
 export const TRADE_FINDER_DEFAULT_MAX_OFFERS = 5;
@@ -406,6 +407,7 @@ function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void 
 
 interface VariantSearchState {
   readonly bestByPartner: Map<string, CandidateOffer>;
+  readonly filterOffer?: ((offer: TradeOffer) => boolean) | undefined;
 }
 
 function considerVariant(
@@ -499,6 +501,7 @@ function considerVariant(
         partnerAcceptanceThreshold: partnerEvaluation.threshold,
         reason,
       };
+      if (state.filterOffer !== undefined && !state.filterOffer(offer)) continue;
       const score = roundValue(combo.valueToShop - outgoingShopValue);
       const existing = state.bestByPartner.get(partnerTeamId);
       const better =
@@ -560,7 +563,10 @@ export function findTradeOffers(
     partnerData.set(partner.teamId, partnerCombos(items));
   }
 
-  const state: VariantSearchState = { bestByPartner: new Map() };
+  const state: VariantSearchState = {
+    bestByPartner: new Map(),
+    filterOffer: options.filterOffer,
+  };
   considerVariant(index, target, baseVariantFor(target), partnerData, state);
   if (target.kind === 'player') {
     const player = index.playerById.get(target.playerId);

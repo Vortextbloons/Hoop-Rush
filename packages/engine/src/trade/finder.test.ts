@@ -234,6 +234,65 @@ describe('Shop Player / Shop Pick trade finder', () => {
     ).toEqual(first);
   });
 
+  it('surfaces lower-ranked partners when the filter removes the top candidates', () => {
+    const unfiltered = shopTradePlayer(index, 'shop', 'star', { maxOffers: 5 });
+    expect(unfiltered.length).toBe(5);
+    const excluded = new Set(unfiltered.slice(0, 2).map((offer) => String(offer.partnerTeamId)));
+    const unfilteredPartners = new Set(unfiltered.map((offer) => String(offer.partnerTeamId)));
+    const filtered = findTradeOffers(
+      index,
+      { kind: 'player', teamId: 'shop', playerId: 'star' },
+      {
+        maxOffers: 5,
+        filterOffer: (offer) => !excluded.has(String(offer.partnerTeamId)),
+      },
+    );
+    // Six of the seven buyers produce candidates for a prime star (the tank
+    // commander is skipped); excluding the top two leaves four.
+    expect(filtered.length).toBe(4);
+    const filteredPartners = filtered.map((offer) => String(offer.partnerTeamId));
+    expect(new Set(filteredPartners).size).toBe(filteredPartners.length);
+    for (const partnerId of filteredPartners) {
+      expect(excluded.has(partnerId)).toBe(false);
+    }
+    // At least one partner ranked below the unfiltered top five surfaces.
+    expect(filteredPartners.some((partnerId) => !unfilteredPartners.has(partnerId))).toBe(true);
+    for (const offer of filtered) {
+      expect(validateTrade(snapshot, offer.proposal).legal).toBe(true);
+    }
+  });
+
+  it('applies the filter per candidate so a lesser package from the same partner can surface', () => {
+    const unfiltered = shopTradePlayer(index, 'shop', 'star', { maxOffers: 5 });
+    const top = unfiltered[0];
+    if (top === undefined) throw new Error('missing top offer');
+    const topPartnerId = String(top.partnerTeamId);
+    const topReturn = top.returnValueToShopTeam;
+    const filtered = findTradeOffers(
+      index,
+      { kind: 'player', teamId: 'shop', playerId: 'star' },
+      {
+        maxOffers: 5,
+        filterOffer: (offer) => offer.returnValueToShopTeam < topReturn,
+      },
+    );
+    expect(filtered.length).toBeGreaterThanOrEqual(3);
+    for (const offer of filtered) {
+      expect(offer.returnValueToShopTeam).toBeLessThan(topReturn);
+    }
+    // The top partner remains reachable through a lesser package.
+    expect(filtered.some((offer) => String(offer.partnerTeamId) === topPartnerId)).toBe(true);
+  });
+
+  it('returns honest empty results when the filter excludes every candidate', () => {
+    const filtered = findTradeOffers(
+      index,
+      { kind: 'player', teamId: 'shop', playerId: 'star' },
+      { maxOffers: 5, filterOffer: () => false },
+    );
+    expect(filtered).toEqual([]);
+  });
+
   it('rejects targets that are unknown or not owned by the shopping team', () => {
     expect(() => shopTradePlayer(index, 'shop', 'missing-player')).toThrow('does not own');
     expect(() => shopTradePlayer(index, 'unknown-team', 'star')).toThrow('unknown team');

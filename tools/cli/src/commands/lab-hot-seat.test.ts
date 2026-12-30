@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import { UsageError } from '../args.ts';
-import { labHotSeat, labHotSeatPayloadSchema } from './lab-hot-seat.ts';
+import {
+  buildInitialHotSeatLeague,
+  labHotSeat,
+  labHotSeatPayloadSchema,
+  resolveHotSeatSeed,
+  runHotSeatLab,
+} from './lab-hot-seat.ts';
 
 describe('lab hot seat', () => {
   test('completes a deterministic four-year smoke run with receipts and locks', () => {
@@ -8,6 +14,7 @@ describe('lab hot seat', () => {
     expect(report.ok).toBe(true);
     expect(report.failures).toEqual([]);
     const payload = labHotSeatPayloadSchema.parse(report.payload);
+    expect(payload.scenario).toBeNull();
     expect(payload.years).toBe(4);
     expect(payload.teamCount).toBe(6);
     expect(payload.status).toBe('completed');
@@ -33,6 +40,40 @@ describe('lab hot seat', () => {
     expect(text).toContain('Report card:');
     expect(text).toContain('Owner mandate:');
     expect(text).toContain('Receipts:');
+    expect(text).toContain('Diagnostics:');
+    expect(payload.diagnostics.schemaVersion).toBe(1);
+    expect(payload.diagnostics.userTeamId).toBe(payload.userTeamId);
+    expect(payload.diagnostics.seasons).toHaveLength(8);
+    expect(payload.diagnostics.summary.seasonStartCount).toBe(4);
+    expect(payload.diagnostics.summary.seasonEndCount).toBe(4);
+    expect(payload.diagnostics.timeline).toHaveLength(4);
+    expect(payload.diagnostics.timeline[3]?.cumulativeWins).toBeGreaterThan(0);
+    expect(payload.diagnostics.summary.grade).toBe(payload.reportCard.grade);
+    expect(payload.diagnostics.summary.mandateMet).toBe(payload.reportCard.mandateMet);
+    for (const season of payload.diagnostics.seasons) {
+      expect(season.teams).toHaveLength(payload.teamCount);
+      expect(season.userTeam.teamId).toBe(payload.userTeamId);
+      expect(season.ovr.mean).toBeGreaterThan(40);
+      expect(season.payroll.leagueTotalDollars).toBeGreaterThan(0);
+    }
+  }, 60_000);
+
+  test('runner completes from a supplied initial state without mutating it', () => {
+    const { state: initialState } = buildInitialHotSeatLeague({
+      seed: resolveHotSeatSeed('7'),
+      teamCount: 6,
+      years: 4,
+    });
+    const before = structuredClone(initialState);
+    const run = runHotSeatLab(initialState);
+    expect(initialState).toEqual(before);
+    expect(run.state.status).toBe('completed');
+    expect(run.state.history).toHaveLength(4);
+    expect(run.commandCount).toBeGreaterThan(40);
+    expect(run.diagnostics.seasons).toHaveLength(8);
+    expect(run.diagnostics.summary.captureCount).toBe(8);
+    expect(run.diagnostics.timeline).toHaveLength(4);
+    expect(run.diagnostics.summary.tradesTotal).toBeGreaterThanOrEqual(1);
   }, 60_000);
 
   test('rejects clocks outside the 4-to-5-year window and odd league sizes', () => {

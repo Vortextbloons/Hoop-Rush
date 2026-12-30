@@ -1,0 +1,78 @@
+import { OFFSEASON_CAP_LINE_DOLLARS } from '@hoop-rush/data-contracts';
+import { roundToHundredThousands } from '../../../offseason/index.ts';
+import { hotSeatScenarioDefinition } from './definitions.ts';
+import type { HotSeatScenarioId } from './types.ts';
+
+// Keyed by season start year (2012 = the 2012-13 season). Figures are
+// the league-announced caps (NBA Communications releases per season).
+export const HISTORICAL_CAP_DOLLARS_BY_YEAR: Readonly<Record<number, number>> = {
+  2012: 58_044_000,
+  2013: 58_679_000,
+  2014: 63_065_000,
+  2015: 70_000_000,
+  2016: 94_143_000,
+  2023: 136_021_000,
+  2024: 140_588_000,
+};
+
+export function historicalOpeningCapDollarsForYear(seasonYear: number): number {
+  const years = Object.keys(HISTORICAL_CAP_DOLLARS_BY_YEAR)
+    .map(Number)
+    .sort((a, b) => a - b);
+  let nearest = years[0] ?? 2023;
+  for (const year of years) {
+    if (Math.abs(year - seasonYear) < Math.abs(nearest - seasonYear)) nearest = year;
+  }
+  return HISTORICAL_CAP_DOLLARS_BY_YEAR[nearest] ?? OFFSEASON_CAP_LINE_DOLLARS;
+}
+
+export function historicalOpeningCapDollarsForScenario(scenarioId: string): number {
+  return historicalOpeningCapDollarsForYear(
+    hotSeatScenarioDefinition(scenarioId as HotSeatScenarioId).seasonYear,
+  );
+}
+
+function assertAmount(amount: number, helper: string): void {
+  if (!Number.isFinite(amount) || amount < 0) {
+    throw new Error(
+      `${helper}: amount must be a finite nonnegative number (got ${String(amount)})`,
+    );
+  }
+}
+
+/**
+ * Constant scenario opening-year dollars -> shared simulation dollars.
+ * Simulation contracts live in OFFSEASON_CAP_LINE_DOLLARS units (the
+ * modern offseason economy); historical scenarios preserve payroll/cap
+ * ratios by scaling actual opening-year dollars by
+ * capLine / realOpeningCap. Without a scenarioId the amount is already
+ * in simulation units and is returned unchanged.
+ */
+export function hotSeatSimulationDollars(amount: number, scenarioId?: string): number {
+  assertAmount(amount, 'hotSeatSimulationDollars');
+  if (scenarioId === undefined) return amount;
+  const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+  return roundToHundredThousands(amount * scale);
+}
+
+export function hotSeatSimulationDollarsForSeasonYear(amount: number, seasonYear: number): number {
+  assertAmount(amount, 'hotSeatSimulationDollars');
+  const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForYear(seasonYear);
+  return roundToHundredThousands(amount * scale);
+}
+
+/**
+ * Simulation dollars -> constant scenario opening-year (display) dollars.
+ * Inverse of hotSeatSimulationDollars up to its $100k rounding step.
+ */
+export function hotSeatDisplayDollars(amount: number, scenarioId?: string): number {
+  assertAmount(amount, 'hotSeatDisplayDollars');
+  if (scenarioId === undefined) return amount;
+  const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+  return Math.round(amount / scale);
+}
+
+export function hotSeatScenarioDollarsScale(scenarioId?: string): number {
+  if (scenarioId === undefined) return 1;
+  return OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+}

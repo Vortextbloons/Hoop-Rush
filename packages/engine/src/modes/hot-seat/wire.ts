@@ -1,0 +1,458 @@
+import {
+  storySparkSchema,
+  type HotSeatState,
+  type StorySpark,
+  type StorySparkFactValue,
+  type WireEra,
+  type WireFeed,
+} from '@hoop-rush/data-contracts';
+import { buildTemplateFeed, buildWirePrompt } from '../../wire/index.ts';
+import {
+  buildHotSeatCapSummary,
+  collectHotSeatRunMetrics,
+  draftLedgerStats,
+  tradeLedgerStats,
+} from './insights.ts';
+import { getHotSeatScenarioRule } from './scenario-rules.ts';
+import { computeHotSeatStandings } from './projections.ts';
+import { round1 } from './util.ts';
+
+export interface HotSeatWireOptions {
+  readonly maxSparks?: number;
+  readonly era?: WireEra;
+}
+
+function fit(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+}
+
+function makeSpark(input: {
+  sparkId: string;
+  kind: StorySpark['kind'];
+  dramaScore: number;
+  title: string;
+  summary: string;
+  playerId?: string | null;
+  playerName?: string | null;
+  teamId?: string | null;
+  teamName?: string | null;
+  gameId: string;
+  facts?: Record<string, StorySparkFactValue>;
+}): StorySpark | null {
+  const facts: Record<string, StorySparkFactValue> = {};
+  for (const [key, value] of Object.entries(input.facts ?? {})) {
+    facts[key.slice(0, 48)] = typeof value === 'string' ? fit(value, 256) : value;
+  }
+  const parsed = storySparkSchema.safeParse({
+    schemaVersion: 1,
+    sparkId: fit(input.sparkId, 128),
+    kind: input.kind,
+    dramaScore: Math.max(0, Math.min(100, Math.round(input.dramaScore))),
+    title: fit(input.title, 160),
+    summary: fit(input.summary, 320),
+    playerId: input.playerId ?? null,
+    playerName:
+      input.playerName === undefined || input.playerName === null
+        ? null
+        : fit(input.playerName, 96),
+    teamId: input.teamId ?? null,
+    teamName:
+      input.teamName === undefined || input.teamName === null ? null : fit(input.teamName, 96),
+    opponentTeamId: null,
+    opponentTeamName: null,
+    gameIds: [fit(input.gameId, 80)],
+    slotRange: null,
+    facts,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
+function teamName(state: HotSeatState, teamId: string): string {
+  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+}
+
+function userRecord(state: HotSeatState): { wins: number; losses: number } {
+  const standings = computeHotSeatStandings(state);
+  const row = [...standings.east, ...standings.west].find(
+    (entry) => entry.teamId === state.userTeamId,
+  );
+  return { wins: row?.wins ?? 0, losses: row?.losses ?? 0 };
+}
+
+function buildSeasonSpark(state: HotSeatState): StorySpark | null {
+  const record = userRecord(state);
+  const totalGames = Math.max(1, record.wins + record.losses);
+  const winPace82 = Math.round((record.wins / totalGames) * 82);
+  const metrics = collectHotSeatRunMetrics(state, { includeCurrentSeason: true });
+  const rule = getHotSeatScenarioRule(state.header.scenarioId);
+  const summary =
+    rule === null
+      ? `${teamName(state, state.userTeamId)} sit at ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}, chasing ${state.header.ownerMandate.label}.`
+      : `${rule.label}: ${teamName(state, state.userTeamId)} are ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}. Goal: ${rule.mandate.label} — ${rule.mandateEvidence(metrics)}.`;
+  return makeSpark({
+    sparkId: `hot-seat:season:${state.seasonKey}:${state.userTeamId}`,
+    kind: 'timeline-divergence',
+    dramaScore: state.header.scenarioId === undefined ? 42 : 58,
+    title: `${state.seasonKey} Check-In: ${state.header.ownerMandate.label}`,
+    summary,
+    teamId: state.userTeamId,
+    teamName: teamName(state, state.userTeamId),
+    gameId: `hot-seat:${state.seasonKey}:season`,
+    facts: {
+      wins: record.wins,
+      losses: record.losses,
+      winPace82,
+      realWins: state.history[0]?.userRegularWins ?? 41,
+    },
+  });
+}
+
+function buildTradeSparks(state: HotSeatState): StorySpark[] {
+  const entries = state.gmLedger
+    .filter((entry) => entry.kind === 'trade')
+    .slice(-4)
+    .reverse();
+  const sparks: StorySpark[] = [];
+  for (const entry of entries) {
+    const incoming =
+      entry.incomingPlayerNames.length > 0
+        ? entry.incomingPlayerNames.join(', ')
+        : entry.incomingAssetLabels.join(', ') || 'assets';
+    const outgoing =
+      entry.outgoingPlayerNames.length > 0
+        ? entry.outgoingPlayerNames.join(', ')
+        : entry.outgoingAssetLabels.join(', ') || 'assets';
+    const spark = makeSpark({
+      sparkId: `hot-seat:trade:${entry.entryId}`,
+      kind: 'chaos-deck',
+      dramaScore: 45 + Math.min(30, Math.abs(entry.netValueGain) / 4),
+      title: `${entry.seasonKey} Trade with ${entry.partnerTeamName}: ${incoming} in, ${outgoing} out`,
+      summary: `${entry.note} Net value swing: ${entry.netValueGain >= 0 ? '+' : ''}${round1(entry.netValueGain).toFixed(1)}.`,
+      teamId: state.userTeamId,
+      teamName: teamName(state, state.userTeamId),
+      playerName: entry.incomingPlayerNames[0] ?? entry.outgoingPlayerNames[0] ?? null,
+      gameId: `hot-seat:${entry.entryId}`,
+      facts: {
+        flavorNote: `The front office shook up the roster in ${entry.seasonKey}: ${entry.note}`,
+        netValueGain: round1(entry.netValueGain),
+        seasonYear: state.seasonYear,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildDraftSparks(state: HotSeatState): StorySpark[] {
+  const entries = state.gmLedger
+    .filter((entry) => entry.kind === 'draft-pick')
+    .slice(-4)
+    .reverse();
+  const sparks: StorySpark[] = [];
+  for (const entry of entries) {
+    const delta = entry.trueOverall - entry.scoutedOverall;
+    const spark = makeSpark({
+      sparkId: `hot-seat:draft:${entry.entryId}`,
+      kind: 'chaos-deck',
+      dramaScore: 40 + Math.min(28, Math.abs(entry.trueOverall - 70)),
+      title: `Draft Pick #${String(entry.pickNumber)}: ${entry.prospectName} (${String(entry.trueOverall)} OVR)`,
+      summary: `${teamName(state, entry.teamId)} selected ${entry.prospectName} in ${entry.seasonKey}. ${entry.note} Scouting delta: ${delta >= 0 ? '+' : ''}${String(delta)}.`,
+      playerId: entry.historicalPlayerId ?? entry.prospectId,
+      playerName: entry.prospectName,
+      teamId: entry.teamId,
+      teamName: entry.teamName,
+      gameId: `hot-seat:${entry.entryId}`,
+      facts: {
+        flavorNote: `${entry.prospectName} heard his name called at Pick #${String(entry.pickNumber)} in ${entry.seasonKey}.`,
+        trueOverall: entry.trueOverall,
+        pickNumber: entry.pickNumber,
+        seasonYear: state.seasonYear,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  const stats = draftLedgerStats(state);
+  if (stats.best !== null && stats.best.stealScore >= 4) {
+    const best = stats.best.entry;
+    const stealScore = stats.best.stealScore;
+    const spark = makeSpark({
+      sparkId: `hot-seat:draft-steal:${best.entryId}`,
+      kind: 'chaos-deck',
+      dramaScore: 66,
+      title: `Draft Steal Watch: ${best.prospectName}`,
+      summary: `${best.prospectName} went at Pick #${String(best.pickNumber)} and grades ${stealScore >= 0 ? '+' : ''}${stealScore.toFixed(1)} against slot expectation (${String(best.trueOverall)} OVR).`,
+      playerId: best.historicalPlayerId ?? best.prospectId,
+      playerName: best.prospectName,
+      teamId: best.teamId,
+      teamName: best.teamName,
+      gameId: `hot-seat:${best.entryId}`,
+      facts: {
+        flavorNote: `Scouts around the league are circling ${best.prospectName} as the steal of ${best.seasonKey}.`,
+        stealScore,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildPatienceSparks(state: HotSeatState): StorySpark[] {
+  const sparks: StorySpark[] = [];
+  const recent = state.patienceEvents.slice(-4).reverse();
+  for (const event of recent) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:patience:${event.eventId}`,
+      kind: 'chaos-deck',
+      dramaScore: event.kind === 'trade-demand' ? 86 : event.kind === 'extension-refusal' ? 72 : 58,
+      title:
+        event.kind === 'trade-demand'
+          ? `${event.playerName} requests a trade from ${event.teamName}`
+          : event.kind === 'extension-refusal'
+            ? `${event.playerName} extension talks stall with ${event.teamName}`
+            : `Leaks swirl around ${event.playerName} and ${event.teamName}`,
+      summary: event.summary,
+      playerId: event.playerId,
+      playerName: event.playerName,
+      teamId: event.teamId,
+      teamName: event.teamName,
+      gameId: `hot-seat:${event.eventId}`,
+      facts: {
+        flavorNote: `Star patience watch: ${event.summary}`,
+        patience: event.patience,
+        previousPatience: event.previousPatience,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildSeatAndBadgeSparks(state: HotSeatState): StorySpark[] {
+  const sparks: StorySpark[] = [];
+  const assessments = state.seatAssessments.slice(-2).reverse();
+  for (const assessment of assessments) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:seat:${assessment.assessmentId}`,
+      kind: 'chaos-deck',
+      dramaScore: assessment.fired ? 95 : Math.max(35, 65 - assessment.warningLevel * 8),
+      title: assessment.fired
+        ? `Fired: ${assessment.headline}`
+        : `Owner Review ${assessment.seasonKey}: ${assessment.headline}`,
+      summary: `${assessment.expectationLabel} — ${assessment.summary}`,
+      teamId: state.userTeamId,
+      teamName: teamName(state, state.userTeamId),
+      gameId: `hot-seat:${assessment.assessmentId}`,
+      facts: {
+        flavorNote: `The owner's review after ${assessment.seasonKey}: ${assessment.grade} (${String(assessment.score)}), seat ${assessment.seatStatus}.`,
+        grade: assessment.grade,
+        warningLevel: assessment.warningLevel,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  const badges = state.header.stretchBadges.slice(-2).reverse();
+  for (const badge of badges) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:badge:${badge.id}:${badge.earnedSeasonKey}`,
+      kind: 'chaos-deck',
+      dramaScore: 44,
+      title: `Stretch Badge Unlocked: ${badge.label}`,
+      summary: `${badge.detail} (${badge.earnedSeasonKey}).`,
+      teamId: state.userTeamId,
+      teamName: teamName(state, state.userTeamId),
+      gameId: `hot-seat:badge:${badge.id}:${badge.earnedSeasonKey}`,
+      facts: {
+        flavorNote: `The fanbase is hanging a new banner: ${badge.label} — ${badge.detail}.`,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
+  const transactions = state.leagueTransactions.slice(-3).reverse();
+  const sparks: StorySpark[] = [];
+  for (const transaction of transactions) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:league-trade:${transaction.transactionId}`,
+      kind: 'chaos-deck',
+      dramaScore: 52,
+      title: `League Trade: ${transaction.teamAName} and ${transaction.teamBName}`,
+      summary: transaction.summary,
+      teamId: transaction.teamAId,
+      teamName: transaction.teamAName,
+      playerName:
+        transaction.teamAOutgoingPlayerNames[0] ?? transaction.teamBOutgoingPlayerNames[0] ?? null,
+      gameId: `hot-seat:${transaction.transactionId}`,
+      facts: {
+        flavorNote: `Around the league in ${transaction.seasonKey}: ${transaction.summary}`,
+        slot: transaction.slot ?? 0,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
+  const sparks: StorySpark[] = [];
+  const signings = state.offseason?.signings ?? [];
+  const departures = signings
+    .filter((signing) => signing.teamId !== signing.incumbentTeamId && signing.overall >= 78)
+    .slice(-3)
+    .reverse();
+  for (const signing of departures) {
+    const formerTeamId = signing.incumbentTeamId;
+    if (formerTeamId === null) continue;
+    const spark = makeSpark({
+      sparkId: `hot-seat:departure:${signing.playerId}:${state.seasonKey}`,
+      kind: 'chaos-deck',
+      dramaScore: signing.overall >= 85 ? 82 : 68,
+      title: `${signing.displayName} leaves ${teamName(state, formerTeamId)} for ${signing.teamName}`,
+      summary: `${signing.reason} The ${String(signing.overall)}-overall ${signing.displayName} signed with ${signing.teamName} for ${String(signing.contract.years)} year(s).`,
+      playerId: signing.playerId,
+      playerName: signing.displayName,
+      teamId: signing.teamId,
+      teamName: signing.teamName,
+      gameId: `hot-seat:departure:${signing.playerId}`,
+      facts: {
+        flavorNote: `Departure watch: ${signing.displayName} moved from ${teamName(state, formerTeamId)} to ${signing.teamName}.`,
+        overall: signing.overall,
+        incumbentTeamId: formerTeamId,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  const retentions = signings
+    .filter(
+      (signing) =>
+        signing.teamId === signing.incumbentTeamId &&
+        signing.overall >= 85 &&
+        (signing.contract.contractType === 'bird-rights' ||
+          signing.contract.contractType === 'rookie-scale'),
+    )
+    .slice(-2)
+    .reverse();
+  for (const signing of retentions) {
+    const spark = makeSpark({
+      sparkId: `hot-seat:retention:${signing.playerId}:${state.seasonKey}`,
+      kind: 'timeline-divergence',
+      dramaScore: 54,
+      title: `${signing.displayName} stays home with ${signing.teamName}`,
+      summary: `${signing.reason} The ${String(signing.overall)}-overall star re-signed for ${String(signing.contract.years)} year(s).`,
+      playerId: signing.playerId,
+      playerName: signing.displayName,
+      teamId: signing.teamId,
+      teamName: signing.teamName,
+      gameId: `hot-seat:retention:${signing.playerId}`,
+      facts: {
+        flavorNote: `Retention wire: ${signing.displayName} kept the core together in ${signing.teamName}.`,
+        overall: signing.overall,
+        contractType: signing.contract.contractType,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  const retirements = (state.progression?.retirements ?? [])
+    .filter((entry) => entry.overall >= 78)
+    .slice(-3)
+    .reverse();
+  for (const retirement of retirements) {
+    const retirementTeamId = retirement.teamId ?? state.userTeamId;
+    const spark = makeSpark({
+      sparkId: `hot-seat:retirement:${retirement.playerId}:${retirement.seasonKey}`,
+      kind: 'timeline-divergence',
+      dramaScore: retirement.overall >= 85 ? 88 : 72,
+      title: `${retirement.displayName} retires at ${String(retirement.age)}`,
+      summary: `${retirement.displayName} (${String(retirement.overall)} overall) announced his retirement after ${retirement.seasonKey} with ${teamName(state, retirementTeamId)}.`,
+      playerId: retirement.playerId,
+      playerName: retirement.displayName,
+      teamId: retirementTeamId,
+      teamName: teamName(state, retirementTeamId),
+      gameId: `hot-seat:retirement:${retirement.playerId}`,
+      facts: {
+        flavorNote: `Retirement wire: ${retirement.displayName} hung them up after ${retirement.seasonKey}.`,
+        overall: retirement.overall,
+        age: retirement.age,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildFrontOfficeSpark(state: HotSeatState): StorySpark | null {
+  const cap = buildHotSeatCapSummary(state);
+  const trades = tradeLedgerStats(state);
+  const metrics = collectHotSeatRunMetrics(state, { includeCurrentSeason: true });
+  const active = trades.best ?? trades.worst;
+  const capLine = `$${(cap.payrollDollars / 1_000_000).toFixed(1)}M payroll, ${cap.tier.replaceAll('-', ' ')}`;
+  return makeSpark({
+    sparkId: `hot-seat:front-office:${state.seasonKey}:${String(state.revision)}`,
+    kind: 'chaos-deck',
+    dramaScore: 36,
+    title: `Front Office Audit: ${state.header.ownerMandate.label}`,
+    summary: `Cap sheet: ${capLine}. Young core: ${String(metrics.youngCoreCount)} players age 25 or younger (${String(metrics.blueChipYoungCoreCount)} blue-chip). ${active === null ? 'No trades on record.' : `Most recent headline deal: ${active.note}`}`,
+    teamId: state.userTeamId,
+    teamName: teamName(state, state.userTeamId),
+    gameId: `hot-seat:front-office:${state.seasonKey}`,
+    facts: {
+      flavorNote: `The front office ledger: ${capLine}. Young core count: ${String(metrics.youngCoreCount)}.`,
+      payrollDollars: cap.payrollDollars,
+      youngCoreCount: metrics.youngCoreCount,
+    },
+  });
+}
+
+export function projectHotSeatStorySparks(
+  state: HotSeatState,
+  options: HotSeatWireOptions = {},
+): StorySpark[] {
+  const maxSparks = Math.max(1, Math.min(12, options.maxSparks ?? 6));
+  const sparks: StorySpark[] = [];
+  const seasonSpark = buildSeasonSpark(state);
+  if (seasonSpark !== null) sparks.push(seasonSpark);
+  const frontOffice = buildFrontOfficeSpark(state);
+  if (frontOffice !== null) sparks.push(frontOffice);
+  sparks.push(
+    ...buildTradeSparks(state),
+    ...buildDraftSparks(state),
+    ...buildPatienceSparks(state),
+    ...buildSeatAndBadgeSparks(state),
+    ...buildAiTradeSparks(state),
+    ...buildOffseasonSparks(state),
+  );
+  const seen = new Set<string>();
+  return sparks
+    .filter((spark) => {
+      if (seen.has(spark.sparkId)) return false;
+      seen.add(spark.sparkId);
+      return true;
+    })
+    .sort(
+      (left, right) =>
+        right.dramaScore - left.dramaScore || left.sparkId.localeCompare(right.sparkId),
+    )
+    .slice(0, maxSparks);
+}
+
+export function hotSeatWireEra(state: HotSeatState): WireEra {
+  return state.seasonYear >= 2016 ? 'modern' : 'classic';
+}
+
+export function buildHotSeatWireFeed(
+  state: HotSeatState,
+  options: HotSeatWireOptions = {},
+): WireFeed {
+  const era = options.era ?? hotSeatWireEra(state);
+  return buildTemplateFeed(projectHotSeatStorySparks(state, options), era);
+}
+
+export function buildHotSeatWirePrompt(
+  state: HotSeatState,
+  options: HotSeatWireOptions = {},
+): { system: string; user: string } {
+  const era = options.era ?? hotSeatWireEra(state);
+  return buildWirePrompt(projectHotSeatStorySparks(state, options), era);
+}

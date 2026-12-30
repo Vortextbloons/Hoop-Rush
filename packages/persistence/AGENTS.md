@@ -25,8 +25,16 @@ Record-level schemas live here; domain schemas live in
   upgrade drops Full Court saves for the paired-lineup score contract and keeps
   profile stores. The version-32 layout removes the retired Hoop Legacy tables,
   and version 33 adds the Rewrite run and active-pointer tables without clearing
-  any older saves.
-  Do not restore historical migrations or reintroduce retired stores.
+  any older saves. Version 35 adds the Hot Seat tables without clearing any
+  older saves. Do not restore historical migrations or reintroduce retired stores.
+- **Hot Seat save layout.** Dexie v35 adds `hotSeatActive` (`recordId`, id
+  `active`, the single active save) and `hotSeatScenarioRecords` (key
+  `scenarioId`) without clearing older saves. The active row stores the full
+  validated `HotSeatState` only — never the historical catalog. `saveRun` is
+  a revision compare-and-swap; the frozen outcome capture (latest `final`
+  plus highest-score `best` per scenario) commits in the same transaction,
+  and `clearActiveRun` retains scenario records so finals and best grades
+  survive replay and discard.
 - **Rewrite save layout.** Dexie v33 adds `rewriteRuns` (`runId, updatedAtIso`)
   and `rewriteActive` (`recordId`, id `active`) without clearing older saves.
   `rewriteRuns` stores each validated `RewriteRunState` inside a

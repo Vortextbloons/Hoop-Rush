@@ -6,6 +6,7 @@ import {
   DexieFullCourtDraftRepository,
   DexieHavocMultiplayerRepository,
   DexieHavocRepository,
+  DexieHotSeatRepository,
   DexieProfileRepository,
   HoopRushDatabase,
   createFullCourtCoachingRepository,
@@ -31,6 +32,7 @@ export interface Persistence {
   fullCourtHistoryRepository: ReturnType<typeof createFullCourtHistoryRepository>;
   fullCourtNextGamePlanRepository: ReturnType<typeof createFullCourtNextGamePlanRepository>;
   rewriteRepository: ReturnType<typeof createRewriteRepository>;
+  hotSeatRepository: DexieHotSeatRepository;
   profileRepository: DexieProfileRepository;
 }
 
@@ -54,6 +56,7 @@ export function getPersistence(): Persistence {
       fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
       fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
       rewriteRepository: createRewriteRepository(db),
+      hotSeatRepository: new DexieHotSeatRepository(db),
       profileRepository: new DexieProfileRepository(db),
     };
   }

@@ -85,7 +85,10 @@ export function advanceHotSeatProgression(state: HotSeatState): {
       nextPlayers.push(player);
       continue;
     }
-    if (result.retirement !== null || last.age > 45) {
+    const peakDrop = Math.max(0, result.peakOverall - last.overall);
+    const stillEliteStarter =
+      last.overall >= 82 && last.age <= 36 && peakDrop <= 5 && minutesPerGame >= 24;
+    if ((result.retirement !== null && !stillEliteStarter) || last.age > 45) {
       retirements.push({
         playerId: player.playerId,
         displayName: player.displayName,

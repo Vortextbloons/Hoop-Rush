@@ -27,6 +27,7 @@ import {
   createEngineContext,
   createHotSeatState,
   createSyntheticHotSeatPlayer,
+  hotSeatTradeOffersForPlayer,
   hotSeatTradeOffersForUserBestPlayer,
   seasonKeyForYear,
   tradeProspectsFromDraftCatalog,
@@ -36,6 +37,19 @@ import {
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, resolveEraProfile } from './data-loader.ts';
+import {
+  createHotSeatDiagnosticsCollector,
+  hotSeatDiagnosticsSchema,
+  type HotSeatDiagnostics,
+  type HotSeatDiagnosticsCollector,
+} from './lab-hot-seat-diagnostics.ts';
+import {
+  HOT_SEAT_SCENARIO_IDS,
+  buildHotSeatScenarioRun,
+  formatHotSeatScenarioDollars,
+  parseHotSeatLabScenarioId,
+  type HotSeatLabScenarioId,
+} from './lab-hot-seat-scenarios.ts';
 
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const HOT_SEAT_DEFAULT_TEAMS = 30;
@@ -72,7 +86,7 @@ function candidatePositions(candidate: {
   return { primary: candidate.positions.primary, secondary: secondary.slice(0, 4), playable };
 }
 
-function buildInitialHotSeatLeague(args: {
+export function buildInitialHotSeatLeague(args: {
   manifest?: string;
   seed: Seed;
   teamCount: number;
@@ -219,7 +233,8 @@ export const labHotSeatPayloadSchema = z.object({
   teamCount: z.number().int().min(6).max(30),
   userTeamId: franchiseIdSchema,
   seasonKey: z.string().min(1).max(16),
-  status: z.enum(['active', 'completed']),
+  scenario: z.enum(HOT_SEAT_SCENARIO_IDS).nullable(),
+  status: z.enum(['active', 'completed', 'fired', 'continued']),
   seasonsCompleted: z.number().int().nonnegative(),
   playerCount: z.number().int().positive(),
   commandCount: z.number().int().nonnegative(),
@@ -230,6 +245,7 @@ export const labHotSeatPayloadSchema = z.object({
   gmLedger: z.array(hotSeatGmLedgerEntrySchema),
   history: z.array(hotSeatSeasonArchiveSchema),
   reportCard: hotSeatReportCardSchema,
+  diagnostics: hotSeatDiagnosticsSchema,
   champions: z.array(
     z.object({
       seasonKey: z.string().min(1).max(16),
@@ -245,6 +261,8 @@ export interface LabHotSeatArgs {
   years?: string;
   teams?: string;
   team?: string;
+  scenario?: string;
+  scenarioCatalog?: string;
   manifest?: string;
 }
 
@@ -258,40 +276,44 @@ type HotSeatCommandDraft =
   | { type: 'advance-hot-seat-next-season' }
   | { type: 'execute-hot-seat-trade'; proposal: TradeProposal };
 
-export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
-  const seed = resolveHotSeatSeed(args.seed);
-  const years = parseCount(args.years, '--years', HOT_SEAT_DEFAULT_YEARS);
-  if (years !== 4 && years !== 5) {
-    throw new UsageError(`--years is the Hot Seat clock and must be 4 or 5 (got ${String(years)})`);
-  }
-  const teamCount = parseCount(args.teams, '--teams', HOT_SEAT_DEFAULT_TEAMS);
-  if (teamCount < 6 || teamCount > 30 || teamCount % 2 !== 0) {
-    throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
-  }
-  if (teamCount / 2 < 3) {
-    throw new UsageError('--teams must provide at least 3 teams per conference');
-  }
-  if (args.team !== undefined) {
-    const parsedTeam = franchiseIdSchema.safeParse(args.team);
-    if (!parsedTeam.success) {
-      throw new UsageError(`--team must be a franchise id (got "${args.team}")`);
-    }
-  }
-  const {
-    state: initialState,
-    packaged,
-    eraId,
-  } = buildInitialHotSeatLeague({
-    manifest: args.manifest,
-    seed,
-    teamCount,
-    years: years,
-    userTeamId: args.team,
-  });
-  const profile = resolveEraProfile(packaged, undefined, eraId);
-  const context = createEngineContext();
-  const env: HotSeatCommandEnvironment = { nowIso: LAB_NOW_ISO, profile, context };
-  let state = initialState;
+export interface RunHotSeatLabOptions {
+  env?: HotSeatCommandEnvironment;
+  manifest?: string;
+  attemptTrades?: boolean;
+  protectedPlayerIds?: readonly string[];
+  corePlayerNames?: readonly string[];
+  goalLabel?: string | null;
+  maxGuard?: number;
+  collector?: HotSeatDiagnosticsCollector;
+}
+
+export interface RunHotSeatLabResult {
+  state: HotSeatState;
+  reportCard: ReturnType<typeof buildHotSeatReportCard>;
+  diagnostics: HotSeatDiagnostics;
+  commandCount: number;
+  commandNotes: string[];
+}
+
+function defaultRunHotSeatEnv(manifest?: string): HotSeatCommandEnvironment {
+  const packaged = createPackagedData(manifest);
+  const eraId = packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern';
+  return {
+    nowIso: LAB_NOW_ISO,
+    profile: resolveEraProfile(packaged, undefined, eraId),
+    context: createEngineContext(),
+  };
+}
+
+export function runHotSeatLab(
+  initialState: HotSeatState,
+  options: RunHotSeatLabOptions = {},
+): RunHotSeatLabResult {
+  const env = options.env ?? defaultRunHotSeatEnv(options.manifest);
+  const collector =
+    options.collector ??
+    createHotSeatDiagnosticsCollector({ corePlayerNames: options.corePlayerNames ?? [] });
+  let state: HotSeatState = structuredClone(initialState);
   let commandCounter = 0;
   const commandNotes: string[] = [];
   const runCommand = (command: HotSeatCommandDraft) => {
@@ -313,18 +335,48 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     return outcome.result;
   };
   const attemptedTradeSeasons = new Set<number>();
+  const maxGuard = options.maxGuard ?? 400;
   let guard = 0;
-  while (state.status === 'active' && guard < 400) {
+  while (state.status === 'active' && guard < maxGuard) {
     guard += 1;
+    if (state.phase === 'regular-season' && state.season.completedRegularSlots === 0) {
+      collector.record(state, 'season-start');
+    }
+    if (state.phase === 'lottery-and-draft') {
+      collector.record(state, 'season-end');
+    }
     switch (state.phase) {
       case 'regular-season': {
         if (
+          options.attemptTrades !== false &&
           !attemptedTradeSeasons.has(state.seasonYear) &&
           state.season.completedRegularSlots < state.header.tradeDeadlineSlot
         ) {
           attemptedTradeSeasons.add(state.seasonYear);
-          const offers = hotSeatTradeOffersForUserBestPlayer(state);
+          const protectedIds = new Set(options.protectedPlayerIds ?? []);
+          const offers =
+            protectedIds.size === 0
+              ? hotSeatTradeOffersForUserBestPlayer(state)
+              : state.players
+                  .filter(
+                    (player) =>
+                      player.teamId === state.userTeamId && !protectedIds.has(player.playerId),
+                  )
+                  .sort(
+                    (a, b) =>
+                      b.summaryRatings.overallRating - a.summaryRatings.overallRating ||
+                      (a.playerId < b.playerId ? -1 : a.playerId > b.playerId ? 1 : 0),
+                  )
+                  .slice(0, 3)
+                  .flatMap((player) => hotSeatTradeOffersForPlayer(state, player.playerId));
           for (const offer of offers.slice(0, 3)) {
+            const userSide = offer.proposal.sides.find((side) => side.teamId === state.userTeamId);
+            if (
+              userSide !== undefined &&
+              userSide.playerIds.some((playerId) => protectedIds.has(playerId))
+            ) {
+              continue;
+            }
             commandCounter += 1;
             const command = {
               type: 'execute-hot-seat-trade',
@@ -348,9 +400,14 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
         });
         break;
       }
-      case 'playoffs':
+      case 'playoffs': {
         runCommand({ type: 'advance-hot-seat-playoffs' });
+        const afterPlayoffs: HotSeatState = state;
+        if (afterPlayoffs.phase === 'lottery-and-draft' || afterPlayoffs.status !== 'active') {
+          collector.record(afterPlayoffs, 'season-end');
+        }
         break;
+      }
       case 'lottery-and-draft':
         runCommand({ type: 'run-hot-seat-draft' });
         break;
@@ -361,25 +418,138 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
         runCommand({ type: 'advance-hot-seat-progression' });
         break;
       case 'next-season-setup':
+        collector.record(state, 'season-end');
         runCommand({ type: 'advance-hot-seat-next-season' });
         break;
     }
   }
+  if (state.status !== 'active') {
+    collector.record(state, 'season-end');
+  }
   const validated = hotSeatStateSchema.parse(state);
   const reportCard = buildHotSeatReportCard(validated);
+  return {
+    state: validated,
+    reportCard,
+    diagnostics: collector.build(validated, reportCard, {
+      goalLabel: options.goalLabel ?? null,
+    }),
+    commandCount: commandCounter,
+    commandNotes,
+  };
+}
+
+export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
+  const seed = resolveHotSeatSeed(args.seed);
+  const scenarioId: HotSeatLabScenarioId | null =
+    args.scenario !== undefined ? parseHotSeatLabScenarioId(args.scenario) : null;
+  if (scenarioId !== null) {
+    if (args.years !== undefined && parseCount(args.years, '--years', 4) !== 4) {
+      throw new UsageError(
+        '--scenario runs use the fixed 4-year scenario clock; --years must be 4',
+      );
+    }
+    if (args.teams !== undefined) {
+      throw new UsageError(
+        '--teams cannot be combined with --scenario (the scenario league is fixed at 30 teams)',
+      );
+    }
+    if (args.team !== undefined) {
+      throw new UsageError(
+        '--team cannot be combined with --scenario (the user team is defined by the scenario)',
+      );
+    }
+  }
+  const years = parseCount(args.years, '--years', HOT_SEAT_DEFAULT_YEARS);
+  if (years !== 4 && years !== 5) {
+    throw new UsageError(`--years is the Hot Seat clock and must be 4 or 5 (got ${String(years)})`);
+  }
+  const teamCount = parseCount(args.teams, '--teams', HOT_SEAT_DEFAULT_TEAMS);
+  if (teamCount < 6 || teamCount > 30 || teamCount % 2 !== 0) {
+    throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
+  }
+  if (teamCount / 2 < 3) {
+    throw new UsageError('--teams must provide at least 3 teams per conference');
+  }
+  if (args.team !== undefined) {
+    const parsedTeam = franchiseIdSchema.safeParse(args.team);
+    if (!parsedTeam.success) {
+      throw new UsageError(`--team must be a franchise id (got "${args.team}")`);
+    }
+  }
+  let initialState: HotSeatState;
+  let env: HotSeatCommandEnvironment;
+  let protectedPlayerIds: readonly string[] = [];
+  let corePlayerNames: readonly string[] = [];
+  let goalLabel: string | null = null;
+  let scenarioMeta: {
+    eraId: string;
+    catalogVersion: string;
+    title: string;
+    goalLabel: string;
+    protectedCount: number;
+  } | null = null;
+  if (scenarioId !== null) {
+    const built = buildHotSeatScenarioRun({
+      scenarioId,
+      seed,
+      nowIso: LAB_NOW_ISO,
+      ...(args.scenarioCatalog === undefined ? {} : { catalogPath: args.scenarioCatalog }),
+      ...(args.manifest === undefined ? {} : { manifest: args.manifest }),
+    });
+    initialState = built.initialState;
+    env = built.env;
+    protectedPlayerIds = built.protectedPlayerIds;
+    corePlayerNames = built.featuredPlayerNames;
+    goalLabel = built.goalLabel;
+    scenarioMeta = {
+      eraId: built.eraId,
+      catalogVersion: built.catalogVersion,
+      title: built.title,
+      goalLabel: built.goalLabel,
+      protectedCount: built.protectedPlayerIds.length,
+    };
+  } else {
+    const {
+      state: builtState,
+      packaged,
+      eraId,
+    } = buildInitialHotSeatLeague({
+      manifest: args.manifest,
+      seed,
+      teamCount,
+      years: years,
+      userTeamId: args.team,
+    });
+    initialState = builtState;
+    const profile = resolveEraProfile(packaged, undefined, eraId);
+    const context = createEngineContext();
+    env = { nowIso: LAB_NOW_ISO, profile, context };
+  }
+  const run = runHotSeatLab(initialState, { env, protectedPlayerIds, corePlayerNames, goalLabel });
+  const validated = run.state;
+  const reportCard = run.reportCard;
+  const commandCounter = run.commandCount;
+  const diagnostics = run.diagnostics;
   const userTeam = validated.teams.find((team) => team.teamId === validated.userTeamId);
   const tradesExecuted = validated.gmLedger.filter((entry) => entry.kind === 'trade').length;
   const draftPicksLogged = validated.gmLedger.filter((entry) => entry.kind === 'draft-pick').length;
   const failures: string[] = [];
-  if (validated.status !== 'completed') {
+  if (validated.status === 'active') {
     failures.push(
       `Hot Seat did not finish its ${String(validated.header.clockYears)}-year clock (phase ${validated.phase}).`,
     );
   }
-  if (validated.history.length !== validated.header.clockYears) {
+  if (
+    validated.status === 'completed' &&
+    validated.history.length !== validated.header.clockYears
+  ) {
     failures.push(
       `Expected ${String(validated.header.clockYears)} archived seasons, got ${String(validated.history.length)}.`,
     );
+  }
+  if (validated.status === 'fired' && validated.history.length === 0) {
+    failures.push('Hot Seat fired outcome carries no archived seasons.');
   }
   const payload = labHotSeatPayloadSchema.parse({
     schemaVersion: 1,
@@ -389,6 +559,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     teamCount: validated.teams.length,
     userTeamId: validated.userTeamId,
     seasonKey: validated.seasonKey,
+    scenario: scenarioId,
     status: validated.status,
     seasonsCompleted: validated.history.length,
     playerCount: validated.players.length,
@@ -400,12 +571,18 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     gmLedger: validated.gmLedger,
     history: validated.history,
     reportCard,
+    diagnostics,
     champions: championHistoryOf(validated),
   });
   const details: string[] = [
     `Hot Seat — ${userTeam?.displayName ?? validated.userTeamId} · clock ${String(validated.header.clockYears)} years · ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons · ${validated.status}`,
     `seed ${seed} · teams ${String(validated.teams.length)} · trade deadline slot ${String(validated.header.tradeDeadlineSlot)} (constant ${String(HOT_SEAT_TRADE_DEADLINE_SLOT)})`,
     `Owner mandate: ${validated.header.ownerMandate.label} — ${validated.header.ownerMandate.description}`,
+    ...(scenarioId === null || scenarioMeta === null
+      ? []
+      : [
+          `Scenario: ${scenarioId} — ${scenarioMeta.title} · goal ${scenarioMeta.goalLabel} · era ${scenarioMeta.eraId} · historical catalog ${scenarioMeta.catalogVersion} · auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
+        ]),
     `Stretch badge: ${validated.header.stretchBadge === null ? 'none' : `${validated.header.stretchBadge.label} (${validated.header.stretchBadge.detail})`}`,
     `GM ledger: ${String(tradesExecuted)} trade(s), ${String(draftPicksLogged)} draft pick(s)`,
     `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) — ${reportCard.headline}`,
@@ -419,8 +596,15 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
       const champion = archive.championTeamName ?? archive.championTeamId ?? 'no champion';
       return `  - ${archive.seasonKey}: champion ${champion} · user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} · awards ${String(archive.awards.length)} · retired ${String(archive.retirements.length)}`;
     }),
+    'Diagnostics:',
+    `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) · status ${diagnostics.summary.runStatus} · salary units ${diagnostics.summary.salaryUnits} · contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} · rookie cohorts ${String(diagnostics.rookieCohorts.length)} · demand events ${String(diagnostics.summary.demandEventsTotal)} · AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` · patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` · core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
+    ...diagnostics.seasons
+      .filter((season) => season.capture === 'season-end')
+      .map(
+        (season) =>
+          `  - ${season.seasonKey} end: players ${String(season.playerCount)} · roster ${String(season.rosterSizes.min)}-${String(season.rosterSizes.max)} · OVR mean ${season.ovr.mean.toFixed(1)} · payroll ${scenarioId === null ? `$${(season.payroll.leagueTotalDollars / 1_000_000).toFixed(1)}M sim-$` : `${formatHotSeatScenarioDollars(season.payroll.leagueTotalDollars, scenarioId)} display-$`} · star band demands ${String(season.stars.tradeDemand)} · demand events ${String(season.patienceEvents.tradeDemandInSeason)} · rookies ${String(season.rookies.count)}${season.rookies.meanMinutesPerGame === null ? '' : ` @ ${season.rookies.meanMinutesPerGame.toFixed(1)} MPG`} · user trades cum. ${String(season.tradesCumulative)} · AI trades cum. ${String(season.aiTrades.cumulative)}${season.core.tracked === 0 ? '' : ` · core ${String(season.core.retainedOnUserTeam)}/${String(season.core.tracked)} retained`}`,
+      ),
   ];
-  void commandNotes;
   return makeReport(
     'lab hot seat',
     {
@@ -428,6 +612,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
       years: validated.header.clockYears,
       teams: validated.teams.length,
       team: validated.userTeamId,
+      ...(scenarioId === null ? {} : { scenario: scenarioId }),
     },
     { details, payload, failures },
   );

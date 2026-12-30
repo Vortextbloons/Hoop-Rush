@@ -7,6 +7,7 @@ import {
   HOOP_RUSH_DATABASE_STORES_V24,
   HOOP_RUSH_DATABASE_STORES_V25,
   HOOP_RUSH_DATABASE_STORES_V33,
+  HOOP_RUSH_DATABASE_STORES_V34,
   HoopRushDatabase,
 } from './dexie.ts';
 import {
@@ -57,16 +58,18 @@ async function expectModeTablesEmpty(db: HoopRushDatabase): Promise<void> {
 }
 
 describe('storage namespace', () => {
-  it('opens the current namespace at version 34 with every store', async () => {
+  it('opens the current namespace at version 35 with every store', async () => {
     resetIndexedDb();
     const db = new HoopRushDatabase(testDatabaseName('namespace-new'));
     await db.open();
     expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v2');
     expect(db.name).not.toBe(LEGACY_DATABASE_NAME);
-    expect(db.verno).toBe(34);
+    expect(db.verno).toBe(35);
     const tableNames = db.tables.map((table) => table.name).sort();
     expect(tableNames).toEqual(Object.keys(HOOP_RUSH_DATABASE_STORES).sort());
     expect(tableNames).toContain('fullCourtActive');
+    expect(tableNames).toContain('hotSeatActive');
+    expect(tableNames).toContain('hotSeatScenarioRecords');
     expect(tableNames).not.toContain('fullCourtWatchedReplays');
     db.close();
   });
@@ -85,7 +88,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(34);
+    expect(current.verno).toBe(35);
     expect(await current.table('profileSelection').get('selection')).toEqual({
       id: 'selection',
       profileId: 'v15-profile',
@@ -137,7 +140,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(34);
+    expect(current.verno).toBe(35);
     expect(await current.table('profiles').get('v24-profile')).toEqual({
       id: 'v24-profile',
       displayName: 'V24 Profile',
@@ -172,7 +175,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(34);
+    expect(current.verno).toBe(35);
     const tableNames = current.tables.map((table) => table.name);
     expect(tableNames).not.toContain('capRushLeagueResults');
     expect(tableNames).not.toContain('capRushLeagueAggregates');
@@ -204,7 +207,7 @@ describe('storage namespace', () => {
 
     const current = new HoopRushDatabase(name);
     await current.open();
-    expect(current.verno).toBe(34);
+    expect(current.verno).toBe(35);
     const declaredNames = current.tables.map((table) => table.name);
     const underlyingStoreNames = current.backendDB().objectStoreNames;
     expect(underlyingStoreNames.contains('profiles')).toBe(true);
@@ -227,6 +230,39 @@ describe('storage namespace', () => {
     });
     expect(await current.fullCourtDrafts.count()).toBe(0);
     expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
+    current.close();
+  });
+
+  it('adds the Hot Seat tables at version 35 while preserving other mode saves', async () => {
+    resetIndexedDb();
+    const name = testDatabaseName('v34-to-v35-upgrade');
+    const old = new Dexie(name);
+    old.version(34).stores(HOOP_RUSH_DATABASE_STORES_V34);
+    await old.open();
+    await old.table('profileSelection').put({ id: 'selection', profileId: 'keep-profile' });
+    await old.table('rewriteActive').put({ recordId: 'active', runId: 'keep-rewrite' });
+    await old.table('fullCourtActive').put({ recordId: 'active', runId: 'keep-full-court' });
+    await old.table('capRushActive').put({ recordId: 'active', runId: 'keep-cap-rush' });
+    old.close();
+
+    const current = new HoopRushDatabase(name);
+    await current.open();
+    expect(current.verno).toBe(35);
+    expect(await current.table('profileSelection').get('selection')).toEqual({
+      id: 'selection',
+      profileId: 'keep-profile',
+    });
+    expect(await current.table('rewriteActive').get('active')).toMatchObject({
+      runId: 'keep-rewrite',
+    });
+    expect(await current.table('fullCourtActive').get('active')).toMatchObject({
+      runId: 'keep-full-court',
+    });
+    expect(await current.table('capRushActive').get('active')).toMatchObject({
+      runId: 'keep-cap-rush',
+    });
+    expect(await current.hotSeatActive.count()).toBe(0);
+    expect(await current.hotSeatScenarioRecords.count()).toBe(0);
     current.close();
   });
 
@@ -267,7 +303,7 @@ describe('storage namespace', () => {
       old.close();
       const current = new HoopRushDatabase(name);
       await current.open();
-      expect(current.verno).toBe(34);
+      expect(current.verno).toBe(35);
       for (const table of current.tables) expect(await table.count()).toBe(0);
       await current.table('capRushMultiplayerActive').put({ roomId: 'new-room' });
       current.close();

@@ -319,7 +319,7 @@ export function createHotSeatProspect(input: {
   const prospectId = `hs-${String(input.draftYear)}-p${String(input.index + 1).padStart(3, '0')}`;
   const displayName = `${FIRST_NAMES[Math.floor(input.index / LAST_NAMES.length) % FIRST_NAMES.length] ?? 'Prospect'} ${LAST_NAMES[input.index % LAST_NAMES.length] ?? String(input.index + 1)}`;
   const targetOverall = Math.round(clamp(82 - input.index * 0.45 + (rng.next() * 4 - 2), 52, 88));
-  const detailedRatings = buildRatings({
+  const builtRatings = buildRatings({
     overall: targetOverall,
     primary: primaryPosition,
     seed: input.profileSeed,
@@ -327,13 +327,30 @@ export function createHotSeatProspect(input: {
   const tendencies = buildTendencies({
     overall: targetOverall,
     primary: primaryPosition,
-    ratings: detailedRatings,
+    ratings: builtRatings,
     seed: input.profileSeed,
   });
+  // Anchor the generated profile to its class-position target: position
+  // offsets can otherwise drag the derived summary several points away
+  // from the slot, weakening the correlation between draft position and
+  // credible talent. Shifting every rating by the summary gap keeps the
+  // profile shape while making the seeded target the true level.
+  const builtSummary = progressionSummaryOf(builtRatings, tendencies, playable);
+  const summaryGap = targetOverall - builtSummary.overall;
+  const shiftedRaw: Record<string, number> = {};
+  for (const key of REQUIRED_RATING_KEYS) {
+    shiftedRaw[key] = clampRating(builtRatings[key] + summaryGap);
+  }
+  const detailedRatings = shiftedRaw as unknown as SimulationRatings;
   const summary = progressionSummaryOf(detailedRatings, tendencies, playable);
   const trueOverall = clamp(summary.overall, 40, 99);
   const floorSpread = 3 + rng.nextInt(0, 5);
-  const ceilingSpread = 4 + rng.nextInt(0, 8);
+  let ceilingSpread = 6 + rng.nextInt(0, 6);
+  if (input.index < 5) ceilingSpread += 3;
+  else if (input.index < 14) ceilingSpread += 2;
+  else if (input.index < 30) ceilingSpread += 1;
+  if (age <= 20) ceilingSpread += 1;
+  ceilingSpread = clamp(ceilingSpread, 6, 16);
   const skills = skillsOf(detailedRatings);
   const { stamina, durability } = buildHealthProfiles({
     overall: trueOverall,

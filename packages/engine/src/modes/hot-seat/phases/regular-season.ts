@@ -1,5 +1,7 @@
 import type { EraSimulationProfile, HotSeatState } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
+import { runProactiveAiTrades } from '../ai-gm.ts';
+import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings } from '../projections.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
 import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
@@ -29,17 +31,24 @@ function updateInSeasonBadge(state: HotSeatState): void {
   if (streak >= 5) {
     const threshold = streak >= 10 ? 'white-hot' : 'heating-up';
     const label = streak >= 10 ? 'White Hot' : 'Heating Up';
-    if (
-      state.header.stretchBadge?.id !== threshold ||
-      state.header.stretchBadge.earnedSeasonKey !== state.seasonKey
-    ) {
-      state.header.stretchBadge = {
-        id: threshold,
-        label,
-        detail: `${String(streak)}-game win streak`,
-        earnedSeasonKey: state.seasonKey,
-      };
-    }
+    awardHotSeatBadge(state, {
+      id: threshold,
+      label,
+      detail: `${String(streak)}-game win streak`,
+      earnedSeasonKey: state.seasonKey,
+    });
+  }
+  const standings = computeHotSeatStandings(state);
+  const userRow = [...standings.east, ...standings.west].find(
+    (row) => row.teamId === state.userTeamId,
+  );
+  if (userRow !== undefined && userRow.qualified && userRow.seed <= 4) {
+    awardHotSeatBadge(state, {
+      id: 'home-court',
+      label: 'Home Court',
+      detail: `Holding the ${String(userRow.seed)}-seed`,
+      earnedSeasonKey: state.seasonKey,
+    });
   }
 }
 
@@ -50,19 +59,19 @@ function updateEndOfSeasonBadge(state: HotSeatState): void {
   );
   if (userRow === undefined) return;
   if (userRow.wins >= 50) {
-    state.header.stretchBadge = {
+    awardHotSeatBadge(state, {
       id: 'fifty-win-club',
       label: '50-Win Club',
       detail: `${String(userRow.wins)}-${String(userRow.losses)} regular season`,
       earnedSeasonKey: state.seasonKey,
-    };
-  } else if (userRow.qualified && state.header.stretchBadge?.id !== 'heating-up') {
-    state.header.stretchBadge = {
+    });
+  } else if (userRow.qualified) {
+    awardHotSeatBadge(state, {
       id: 'playoff-bound',
       label: 'Playoff Bound',
       detail: `Clinched the ${String(userRow.seed)}-seed`,
       earnedSeasonKey: state.seasonKey,
-    };
+    });
   }
 }
 
@@ -71,13 +80,13 @@ export function advanceHotSeatRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-): { simulatedSlots: number; gamesSimulated: number } {
+): { simulatedSlots: number; gamesSimulated: number; userGamesSimulated: number } {
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatPlayoffsSeeded(state);
-    return { simulatedSlots: 0, gamesSimulated: 0 };
+    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0 };
   }
   const requested = Number.isFinite(slots) ? Math.max(0, Math.min(10, Math.floor(slots))) : 0;
-  if (requested === 0) return { simulatedSlots: 0, gamesSimulated: 0 };
+  if (requested === 0) return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0 };
   const schedule = scheduleForState(state);
   const bySlot = new Map<number, typeof schedule>();
   for (const game of schedule) {
@@ -87,6 +96,7 @@ export function advanceHotSeatRegular(
   }
   let simulatedSlots = 0;
   let gamesSimulated = 0;
+  let userGamesSimulated = 0;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const slot = state.season.completedRegularSlots + 1;
     const fixtures = bySlot.get(slot) ?? [];
@@ -108,15 +118,19 @@ export function advanceHotSeatRegular(
         context,
       );
       gamesSimulated += 1;
+      if (fixture.homeTeamId === state.userTeamId || fixture.awayTeamId === state.userTeamId) {
+        userGamesSimulated += 1;
+      }
     }
     state.season.completedRegularSlots = slot;
     simulatedSlots += 1;
     updateInSeasonBadge(state);
+    runProactiveAiTrades(state, slot);
   }
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatPlayoffsSeeded(state);
     updateEndOfSeasonBadge(state);
     state.phase = 'playoffs';
   }
-  return { simulatedSlots, gamesSimulated };
+  return { simulatedSlots, gamesSimulated, userGamesSimulated };
 }

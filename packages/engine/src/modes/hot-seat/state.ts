@@ -12,6 +12,7 @@ import {
   type HotSeatMandate,
   type HotSeatPlayer,
   type HotSeatPlayerHealth,
+  type HotSeatScenarioId,
   type HotSeatSeasonState,
   type HotSeatState,
   type HotSeatTeam,
@@ -26,6 +27,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../../trade/gm.ts';
 import { createRng } from '../../sim/rng.ts';
+import { scenarioMandateFor } from './scenario-rules.ts';
 import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 
@@ -43,6 +45,7 @@ export interface CreateHotSeatStateInput {
   readonly seasonYear: number;
   readonly userTeamId: FranchiseId;
   readonly clockYears?: 4 | 5;
+  readonly scenarioId?: HotSeatScenarioId;
   readonly tradeDeadlineSlot?: number;
   readonly teams: readonly HotSeatInitialTeam[];
   readonly players: readonly HotSeatPlayer[];
@@ -270,7 +273,7 @@ export function createDefaultCoaching(
   roster.forEach((player, index) => {
     tiers[player.playerId] = index < 2 ? 'star' : index < 8 ? 'rotation' : 'bench';
   });
-  return { tiers };
+  return { tiers, trainingIntensity: 'standard' };
 }
 
 export function syncHotSeatCoachingTiers(state: HotSeatState): void {
@@ -288,6 +291,12 @@ export function syncHotSeatCoachingTiers(state: HotSeatState): void {
       state.coaching.tiers[player.playerId] ??
       (index < 2 ? 'star' : index < 8 ? 'rotation' : 'bench');
   });
+  const developmentPlayerId =
+    state.coaching.developmentPlayerId !== undefined &&
+    state.coaching.developmentPlayerId !== null &&
+    userIds.has(state.coaching.developmentPlayerId)
+      ? state.coaching.developmentPlayerId
+      : null;
   state.coaching = {
     tiers,
     ...(state.coaching.minuteTargets === undefined
@@ -299,6 +308,10 @@ export function syncHotSeatCoachingTiers(state: HotSeatState): void {
             ),
           ),
         }),
+    ...(developmentPlayerId === null ? {} : { developmentPlayerId }),
+    ...(state.coaching.trainingIntensity === undefined
+      ? {}
+      : { trainingIntensity: state.coaching.trainingIntensity }),
   };
 }
 
@@ -340,7 +353,10 @@ export function freshSeasonHealthForState(
 
 export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState {
   const seasonKey = seasonKeyForYear(input.seasonYear);
-  const clockYears = input.clockYears ?? 4;
+  if (input.scenarioId !== undefined && input.clockYears !== undefined && input.clockYears !== 4) {
+    throw new Error('hot seat: scenario runs use a four-season clock');
+  }
+  const clockYears = input.scenarioId !== undefined ? 4 : (input.clockYears ?? 4);
   const teamsInitial = [...input.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   );
@@ -387,13 +403,17 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     tradeDeadlineSlot: input.tradeDeadlineSlot ?? HOT_SEAT_TRADE_DEADLINE_SLOT,
     ownerMandate:
       input.ownerMandate ??
-      chooseOwnerMandate({
-        teams: teamsInitial,
-        players,
-        userTeamId: input.userTeamId,
-        clockYears,
-      }),
+      (input.scenarioId === undefined
+        ? chooseOwnerMandate({
+            teams: teamsInitial,
+            players,
+            userTeamId: input.userTeamId,
+            clockYears,
+          })
+        : scenarioMandateFor(input.scenarioId)),
     stretchBadge: null,
+    stretchBadges: [],
+    ...(input.scenarioId === undefined ? {} : { scenarioId: input.scenarioId }),
   };
   const state: HotSeatState = {
     schemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
@@ -419,6 +439,10 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     offseason: null,
     progression: null,
     history: [],
+    seatAssessments: [],
+    frozenOutcome: null,
+    patienceEvents: [],
+    leagueTransactions: [],
   };
   return hotSeatStateSchema.parse(state);
 }

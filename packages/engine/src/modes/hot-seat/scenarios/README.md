@@ -1,0 +1,190 @@
+# Hot Seat historical scenarios
+
+Pure, browser/worker-consumable scenario data and initialization for Hot Seat.
+No file or network access here: callers inject a parsed historical catalog.
+
+## Scenario ids (header.scenarioId contract)
+
+`okc-2012`, `phi-2013`, `bkn-2013`, `sas-2023` — these strings are the
+`header.scenarioId` values. The header schema carries the field as
+optional; `withHeaderScenarioId` attaches it after creation and
+revalidates (see `initialize.ts`).
+
+| id | season | user team | mandate | binding goal |
+| --- | --- | --- | --- | --- |
+| `okc-2012` | 2012-13 | thunder | win-titles x2 | 2 championships |
+| `phi-2013` | 2013-14 | sixers | win-playoff-series x1 | 1 playoff series win |
+| `bkn-2013` | 2013-14 | nets | reach-finals | NBA Finals |
+| `sas-2023` | 2023-24 | spurs | win-playoff-series x1 | 1 playoff series win |
+
+Mandate labels state the binding goal (keep the trio and win two
+titles, win a series through the draft, reach the Finals, keep Wemby
+and win a series) — these are mandatory objectives, not optional
+extras. Scoring ownership sits with the schema/rules layer
+(`scenario-rules.ts`), which supplies the runtime labels and
+requirements; these definition mandates are the initialization
+defaults and carry the same intent.
+
+## APIs
+
+```ts
+import {
+  HOT_SEAT_SCENARIOS, hotSeatScenarioDefinition, createHotSeatScenarioState,
+  buildHistoricalDraftClass, historicalCatalogFromRewrite,
+  historicalCatalogFromDraftCatalog, withHeaderScenarioId,
+} from './scenarios/index.ts'; // re-exported by the hot-seat barrel (../index.ts)
+```
+
+- `hotSeatScenarioDefinition(id)` — definition or throw.
+- `createHotSeatScenarioState({ scenarioId, runId, catalog, runSeed, nowIso })`
+  — builds `HotSeatState` via existing `createHotSeatState`, applies roster
+  moves (Harden-to-OKC divergence, Turner/Hawes/Terry opening-night fixes),
+  trims rosters to the Hot Seat 12-player max while force-keeping featured
+  and contract-spec players, applies pick obligations/swaps to
+  `draftAssets`, attaches `header.scenarioId` when the schema allows, and
+  schema-validates the result. Throws listing available seasons when the
+  catalog lacks the scenario season.
+- `buildHistoricalDraftClass({ catalog, draftYear, runSeed, excludePlayerIds?, classSize? })`
+  — pure adapter returning `{ draftYear, classSeed, prospects, realCount,
+  syntheticCount }`. Real members are players in the rookie season whose
+  `draftYear` matches, ordered by real `draftPick`, with seeded alternate
+  development (overall ±3, per-rating ±3, seeded floor/ceiling). Shortfall
+  to 60 fills with `createHotSeatProspect` under the draft phase's existing
+  class/profile seeds. Prospect ids are normalized to the existing
+  `hs-<year>-pNNN` scheme in board order. The draft phase
+  (`phases/draft.ts`) calls this from `generateHotSeatProspects` when a
+  historical catalog is supplied, keyed by the existing draft class seed
+  and passing `state.players` ids as `excludePlayerIds`; runs without a
+  catalog keep the synthetic generator.
+- Catalog adapters: `historicalCatalogFromRewrite(RewriteCatalog)` (exact
+  for 2023-24 Spurs, nearest league otherwise; draftYear only for rookies)
+  and `historicalCatalogFromDraftCatalog(SeasonDraftCatalog)` (fallback
+  only: no ages/draftYears, pool subsets).
+- Boundary parser: `parseHotSeatHistoricalCatalog(value: unknown)` —
+  use for CLI/worker/fetched JSON. Validates structure with the shared
+  season-draft-candidate schema, season/franchise ownership, and
+  duplicate seasons/players, with path-tagged errors.
+- Economics: `hotSeatSimulationDollars(amount, scenarioId?)` and
+  `hotSeatDisplayDollars(amount, scenarioId?)` (reversible to $100k
+  rounding), plus `hotSeatScenarioDollarsScale` and opening-cap helpers.
+
+## Data sources and approximations (disclosed)
+
+- Ratings/tendencies/ages/draft years: generated
+  `apps/web/static/data/hot-seat/catalog.json` via
+  `packages/importer/src/hot-seat/catalog.ts` from local raw NBA data
+  (`raw-data/nba/<season>`), mirroring the Rewrite candidate derivation.
+  Seasons: 2012-13..2017-18 and 2023-24..2026-27. Never hand-edited.
+- Raw salaries in source data are overall-band placeholders (e.g. every
+  star shows $55M), so they are ignored. Core contracts are researched
+  figures per scenario (star deals, rookie-scale years, expirings);
+  remaining players use an era-cap-scaled salary band in `players.ts`.
+- Raw rosters assign traded players to their final team. User-team
+  opening-night corrections are explicit roster moves (Harden to OKC and
+  Martin/Brewer out; Turner/Hawes to PHI; Terry to BKN and Thornton out).
+  Other teams keep final-assignment rosters.
+- Historical names corrected where raw metadata is anachronistic:
+  2012-13 New Orleans Hornets and Charlotte Bobcats.
+- Late-debut rookies are corrected, not dropped: Noel (2013 #6), Embiid
+  (2014 #3) and Simmons (2016 #1) carry `draftYear = 0` in their redshirt
+  raw seasons and are fixed in the importer; Saric (2014 #12) debuts two
+  years late with a correct field. The engine adapter also applies the
+  same overrides by name and searches every catalog season, using the
+  earliest version with age regressed to draft age. Synthetic fill names
+  are kept clear of every real catalog identity.
+- Pick obligations are the modeled subset in force at opening night for
+  the user franchise and its famous counterparties; protections collapse
+  to the schema bands (`unprotected`/`top-3`/`lottery`). There is no
+  randomized debt in historical scenarios: initialization resets every
+  baseline pick to its original team unprotected, then applies only the
+  modeled obligations. The 2027 class (SAS year 4) has no raw season and
+  is fully synthetic-seeded.
+- Rosters trim to Hot Seat max 12 by minutes (featured/spec players
+  protected), matching existing draft-graduation roster behavior.
+
+### Regenerating and verifying the packaged catalog
+
+Regenerate from the repo root (writes only
+`apps/web/static/data/hot-seat/catalog.json`; identical bytes are left
+untouched, and the summary prints seasons, players, byte length, sha256,
+and the source provenance):
+
+```text
+bun run --filter @hoop-rush/importer gen-hot-seat-catalog
+```
+
+This runs `packages/importer/src/hot-seat/catalog.ts` directly. It is
+deliberately a dedicated importer script rather than part of the shared
+import pipeline: the catalog is not registered in `manifest.json`, so no
+`import manifest` step is needed for this file alone. Regeneration
+requires every source and aborts listing all missing files instead of
+emitting a partial catalog:
+
+- packaged `manifest.json` and `draft-catalog.json` under
+  `apps/web/static/data` (override with `HOOP_RUSH_PUBLIC_DATA`);
+- `raw-data/nba/<season>/{roster,teams}.json` for each catalog season
+  plus the prior season's `roster.json` (rookie detection compares
+  against it; override with `HOOP_RUSH_NBA_ROOT`).
+
+The build returns provenance — the manifest `dataVersion` plus sha256
+hashes of the manifest, the draft catalog, and each season's roster,
+teams, and prior-roster files — so a regenerated catalog can be tied to
+the exact inputs that produced it. The catalog's `dataVersion` is copied
+from the packaged manifest, never invented locally.
+
+Verifying the packaged catalog does not need the raw sources:
+
+```text
+bun test packages/importer/src/hot-seat/catalog.test.ts
+```
+
+The packaged-catalog tests check the committed JSON directly (schema
+and catalog versions, `dataVersion` against the packaged manifest, the
+ten seasons, 30 teams per season, unique well-formed rosters,
+historical team names, and the rookie-class corrections above). When
+the raw sources are present, the same suite additionally rebuilds the
+catalog and requires byte-for-byte equality with the packaged file and
+matching provenance hashes; without them, only that deterministic
+rebuild block is skipped.
+
+## Simplified modern rule set (economics)
+
+All historical scenarios simulate in one shared economy:
+`OFFSEASON_CAP_LINE_DOLLARS` ($125M) units. Starting contracts convert
+from actual opening-year dollars by `capLine / realOpeningCap`
+(2012-13: $58.044M → ×2.153; 2013-14: $58.679M → ×2.130;
+2023-24: $136.021M → ×0.919), rounded to
+$100k, preserving payroll/cap ratios (2013 Nets ≈1.83× cap in both
+units). Source specs in definitions stay in actual dollars;
+`hotSeatDisplayDollars` converts back for presentation throughout, and
+`hotSeatSimulationDollars` is its inverse. Without a scenarioId both
+helpers are identity (amounts already in simulation units).
+Rookie-scale derivations from the offseason engine are already in
+simulation units and are not re-scaled. Era-specific rules (2012 luxury
+tax repeaters, pre-apron exceptions, differing rookie-scale percentages)
+are intentionally not modeled — modern apron tiers, tools, and max
+rules apply as-is, so historically over-cap cores (2013 Nets) sit above
+modern aprons by design.
+
+## Current integration
+
+1. Exports: `modes/hot-seat/index.ts` re-exports `./scenarios/index.ts`,
+   so scenario APIs are available from the hot-seat barrel.
+2. Worker: the web worker (`hot-seat-worker-core`) fetches
+   `static/data/hot-seat/catalog.json`, parses it with
+   `parseHotSeatHistoricalCatalog`, and passes it as `catalog` to
+   `createHotSeatScenarioState` for `hot-seat-create-run`. The created
+   state is schema-validated and its `header.scenarioId` (values above)
+   is checked against the request; `withHeaderScenarioId` post-attaches
+   the id during initialization because the schema field is optional.
+3. Draft flow: `generateHotSeatProspects` (`phases/draft.ts`) uses
+   `buildHistoricalDraftClass` when a historical catalog is supplied,
+   behind the same class-seed contract; runs without one keep the
+   synthetic generator.
+4. Money: state contracts are in simulation units. Presentation
+   surfaces (seat, history, web presenter) format salary/payroll
+   figures with `hotSeatDisplayDollars(amount, scenarioId)`.
+5. Mandate: `definition.goal` states the binding goal, and scenario
+   mandate alignment in data-contracts derives the runtime
+   `header.ownerMandate` from `header.scenarioId`; the overview renders
+   that mandate. Both describe the same mandatory objective.

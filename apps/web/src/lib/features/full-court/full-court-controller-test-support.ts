@@ -38,6 +38,7 @@ import {
   DexieFullCourtDraftRepository,
   DexieHavocMultiplayerRepository,
   DexieHavocRepository,
+  DexieHotSeatRepository,
   DexieProfileRepository,
   HoopRushDatabase,
   createFullCourtCoachingRepository,
@@ -72,6 +73,7 @@ export function repositoriesFor(db: HoopRushDatabase): Persistence {
     fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
     fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
     rewriteRepository: createRewriteRepository(db),
+    hotSeatRepository: new DexieHotSeatRepository(db),
     profileRepository: new DexieProfileRepository(db),
   };
 }

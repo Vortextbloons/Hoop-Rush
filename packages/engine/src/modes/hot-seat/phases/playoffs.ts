@@ -15,6 +15,7 @@ import {
   winsNeededForBestOf,
   PLAYOFF_OPENING_PAIRS,
 } from '../../../league/playoffs.ts';
+import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
 import { simulateHotSeatGame } from './game-sim.ts';
 import { compareIds } from '../util.ts';
@@ -212,11 +213,45 @@ export function advanceHotSeatPlayoffs(
   state: HotSeatState,
   profile: EraSimulationProfile,
   context: EngineContext,
-): { championReached: boolean; gamesSimulated: number } {
+  options?: { readonly maxGames?: number; readonly finish?: boolean },
+): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number } {
+  if (options?.finish !== true && options?.maxGames === undefined) {
+    return advanceHotSeatPlayoffStep(state, profile, context);
+  }
+  const budget =
+    options.finish === true
+      ? Number.POSITIVE_INFINITY
+      : Math.max(1, Math.floor(options.maxGames ?? 1));
+  let gamesSimulated = 0;
+  let userGamesSimulated = 0;
+  let championReached = false;
+  for (let guard = 0; guard < 512 && gamesSimulated < budget; guard += 1) {
+    const step = advanceHotSeatPlayoffStep(
+      state,
+      profile,
+      context,
+      budget === Number.POSITIVE_INFINITY ? undefined : budget - gamesSimulated,
+    );
+    gamesSimulated += step.gamesSimulated;
+    userGamesSimulated += step.userGamesSimulated;
+    championReached = step.championReached;
+    if (step.championReached || step.gamesSimulated === 0) break;
+  }
+  return { championReached, gamesSimulated, userGamesSimulated };
+}
+
+function advanceHotSeatPlayoffStep(
+  state: HotSeatState,
+  profile: EraSimulationProfile,
+  context: EngineContext,
+  gameBudget?: number,
+): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number } {
   ensureHotSeatPlayoffsSeeded(state);
   const playoffs = state.playoffs;
-  if (playoffs === null) return { championReached: false, gamesSimulated: 0 };
-  if (playoffs.championTeamId !== null) return { championReached: true, gamesSimulated: 0 };
+  if (playoffs === null)
+    return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0 };
+  if (playoffs.championTeamId !== null)
+    return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0 };
   const active = playoffs.series
     .filter((series) => seriesWinner(series) === null)
     .sort(
@@ -225,7 +260,10 @@ export function advanceHotSeatPlayoffs(
         left.seriesSlot - right.seriesSlot ||
         compareIds(left.seriesId, right.seriesId),
     );
+  let simulatedCount = 0;
+  let userSimulatedCount = 0;
   for (const series of active) {
+    if (gameBudget !== undefined && simulatedCount >= gameBudget) break;
     const ordinal = series.games.length + 1;
     if (ordinal > 7) continue;
     const homeTeamId = playoffHomeTeamIdOf(series.highTeamId, series.lowTeamId, ordinal, 7);
@@ -259,6 +297,10 @@ export function advanceHotSeatPlayoffs(
       winnerTeamId:
         simulated.summary.homePoints > simulated.summary.awayPoints ? homeTeamId : awayTeamId,
     });
+    simulatedCount += 1;
+    if (homeTeamId === state.userTeamId || awayTeamId === state.userTeamId) {
+      userSimulatedCount += 1;
+    }
   }
   for (const series of playoffs.series) {
     if (series.highTeamId !== state.userTeamId && series.lowTeamId !== state.userTeamId) continue;
@@ -271,14 +313,67 @@ export function advanceHotSeatPlayoffs(
     }
   }
   maybeAdvanceRounds(state);
+  updatePlayoffBadges(state);
   const finals = playoffs.series.find((series) => series.round === playoffs.totalRounds);
   if (finals !== undefined) {
     const champion = seriesWinner(finals);
     if (champion !== null) {
       playoffs.championTeamId = champion as FranchiseId;
       if (champion === state.userTeamId) playoffs.userFinish = 'champion';
-      return { championReached: true, gamesSimulated: active.length };
+      updatePlayoffBadges(state);
+      return {
+        championReached: true,
+        gamesSimulated: simulatedCount,
+        userGamesSimulated: userSimulatedCount,
+      };
     }
   }
-  return { championReached: false, gamesSimulated: active.length };
+  return {
+    championReached: false,
+    gamesSimulated: simulatedCount,
+    userGamesSimulated: userSimulatedCount,
+  };
+}
+
+function updatePlayoffBadges(state: HotSeatState): void {
+  const playoffs = state.playoffs;
+  if (playoffs === null) return;
+  let seriesWins = 0;
+  for (const series of playoffs.series) {
+    if (series.highTeamId !== state.userTeamId && series.lowTeamId !== state.userTeamId) continue;
+    if (seriesWinner(series) === state.userTeamId) seriesWins += 1;
+  }
+  if (seriesWins > 0) {
+    awardHotSeatBadge(state, {
+      id: 'series-winner',
+      label: 'Series Winner',
+      detail: `${String(seriesWins)} playoff series win(s)`,
+      earnedSeasonKey: state.seasonKey,
+    });
+  }
+  const finish = playoffs.userFinish;
+  if (finish === 'conference-finals' || finish === 'finals' || finish === 'champion') {
+    awardHotSeatBadge(state, {
+      id: 'conference-finals',
+      label: 'Conference Finals',
+      detail: `${state.seasonKey} conference finals run`,
+      earnedSeasonKey: state.seasonKey,
+    });
+  }
+  if (finish === 'finals' || finish === 'champion') {
+    awardHotSeatBadge(state, {
+      id: 'finals-bound',
+      label: 'Finals Bound',
+      detail: `${state.seasonKey} NBA Finals appearance`,
+      earnedSeasonKey: state.seasonKey,
+    });
+  }
+  if (finish === 'champion') {
+    awardHotSeatBadge(state, {
+      id: 'champion',
+      label: 'Champions',
+      detail: `${state.seasonKey} title`,
+      earnedSeasonKey: state.seasonKey,
+    });
+  }
 }

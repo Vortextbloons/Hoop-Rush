@@ -99,7 +99,8 @@
     if (selectedSaved?.completed) return { label: 'Season complete', tone: 'positive' };
     if (selectedSaved) return { label: 'In progress', tone: 'primary' };
     if (recent[0]?.mode === selectedMode.id) return { label: 'Last played', tone: 'accent' };
-    if (selectedMode.id === 'rewrite') return { label: 'New', tone: 'accent' };
+    if (selectedMode.id === 'rewrite' || selectedMode.id === 'hot-seat')
+      return { label: 'New', tone: 'accent' };
     return null;
   });
   const showSavedProgress = $derived.by(() => {
@@ -280,7 +281,7 @@
                   ? staticAsset(`/${mode.discovery.artwork}`)
                   : null}
               imagePosition="58% 31%"
-              eyebrow={mode.id === 'rewrite' ? 'New' : null}
+              eyebrow={mode.id === 'rewrite' || mode.id === 'hot-seat' ? 'New' : null}
               title={mode.label}
               description={mode.description}
               tone={toneForMode(mode.id)}

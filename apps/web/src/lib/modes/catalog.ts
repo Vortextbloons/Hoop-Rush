@@ -6,6 +6,7 @@ import {
   classicResumeLoader,
   fullCourtResumeLoader,
   havocResumeLoader,
+  hotSeatResumeLoader,
   rewriteResumeLoader,
   sandboxResumeLoader,
 } from './resume';
@@ -197,6 +198,23 @@ export const modeCatalog: readonly ModeDefinition[] = [
       href: '/full-court',
       history: { href: 'full-court/history/' },
       loadResume: fullCourtResumeLoader,
+    },
+  },
+  {
+    id: 'hot-seat',
+    label: 'Hot Seat',
+    description:
+      'Run a franchise on a four-season clock: manage the roster, survive the owner, and chase a title before the seat goes cold.',
+    discovery: {
+      homeOrder: 6,
+      navigationOrder: 6,
+      cta: 'Take the seat',
+      artwork: 'images/modes/hot-seat.png',
+      highlights: ['Four-Season Clock', 'Run the Front Office', 'Survive the Owner'],
+    },
+    solo: {
+      href: '/hot-seat',
+      loadResume: hotSeatResumeLoader,
     },
   },
 ] satisfies readonly ModeDefinition[];

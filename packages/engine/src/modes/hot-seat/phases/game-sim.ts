@@ -115,6 +115,51 @@ function ensureTeamHealth(state: HotSeatState, teamId: string): HotSeatTeamHealt
   return health;
 }
 
+const LEGAL_MINUTE_CAP = 48;
+const REGULATION_TEAM_MINUTES = 240;
+
+/**
+ * Clamp minute targets into the legal 0..48 band and, when at least five
+ * players are available, rebalance them to exactly 240 team minutes.
+ * Already-legal distributions pass through untouched, so ordinary seeded
+ * rotations are preserved; only defective targets are repaired.
+ */
+function legalizeMinuteTargets(
+  selected: readonly HotSeatPlayer[],
+  targets: Readonly<Record<string, number>>,
+): Record<string, number> {
+  const legal: Record<string, number> = {};
+  for (const player of selected) {
+    const raw = targets[player.playerId] ?? 0;
+    legal[player.playerId] = Number.isFinite(raw)
+      ? Math.max(0, Math.min(LEGAL_MINUTE_CAP, Math.round(raw)))
+      : 0;
+  }
+  if (selected.length < 5) return legal;
+  const byMinutesDesc = (left: HotSeatPlayer, right: HotSeatPlayer): number =>
+    (legal[right.playerId] ?? 0) - (legal[left.playerId] ?? 0) ||
+    right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+    compareIds(left.playerId, right.playerId);
+  let sum = selected.reduce((total, player) => total + (legal[player.playerId] ?? 0), 0);
+  while (sum > REGULATION_TEAM_MINUTES) {
+    const donor = [...selected]
+      .sort(byMinutesDesc)
+      .find((player) => (legal[player.playerId] ?? 0) > 0);
+    if (donor === undefined) break;
+    legal[donor.playerId] = (legal[donor.playerId] ?? 0) - 1;
+    sum -= 1;
+  }
+  while (sum < REGULATION_TEAM_MINUTES) {
+    const receiver = [...selected]
+      .sort(byMinutesDesc)
+      .find((player) => (legal[player.playerId] ?? 0) < LEGAL_MINUTE_CAP);
+    if (receiver === undefined) break;
+    legal[receiver.playerId] = (legal[receiver.playerId] ?? 0) + 1;
+    sum += 1;
+  }
+  return legal;
+}
+
 function selectSide(state: HotSeatState, teamId: FranchiseId, isUser: boolean): SelectedSide {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`hot seat: unknown team ${teamId}`);
@@ -152,29 +197,48 @@ function selectSide(state: HotSeatState, teamId: FranchiseId, isUser: boolean): 
     const selection = rotationForPlayers(eligible, {
       tiers: state.coaching.tiers,
       minuteTargets: state.coaching.minuteTargets,
-      developmentPlayerId: null,
+      developmentPlayerId: state.coaching.developmentPlayerId ?? null,
     });
-    const selected = eligible.filter(
+    const preliminary = eligible.filter(
       (player) => (selection.minuteTargets[player.playerId] ?? 0) > 0,
     );
+    const minuteTargets = legalizeMinuteTargets(preliminary, selection.minuteTargets);
+    const selected = preliminary.filter((player) => (minuteTargets[player.playerId] ?? 0) > 0);
     const selectedIds = new Set<string>(selected.map((player) => player.playerId as string));
+    const starters = selection.starters.filter((playerId) => selectedIds.has(playerId));
+    if (starters.length < 5 && selected.length >= 5) {
+      const starterSet = new Set(starters);
+      const fillers = [...selected]
+        .sort(
+          (left, right) =>
+            (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
+            right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+            compareIds(left.playerId, right.playerId),
+        )
+        .filter((player) => !starterSet.has(player.playerId));
+      for (const filler of fillers) {
+        if (starters.length >= 5) break;
+        starters.push(filler.playerId);
+      }
+    }
     return {
       teamId,
       teamName: team.displayName,
       selected,
-      starters: selection.starters.filter((playerId) => selectedIds.has(playerId)),
+      starters,
       minuteTargets: Object.fromEntries(
-        selected.map((player) => [player.playerId, selection.minuteTargets[player.playerId] ?? 0]),
+        selected.map((player) => [player.playerId, minuteTargets[player.playerId] ?? 0]),
       ),
       injuredAtStart,
     };
   }
   const { selected, allocation } = cpuRotationFor(eligible);
   ensurePositiveMinutes(allocation);
-  const minuteTargets: Record<string, number> = {};
+  const rawMinuteTargets: Record<string, number> = {};
   selected.forEach((player, index) => {
-    minuteTargets[player.playerId] = allocation[index] ?? 0;
+    rawMinuteTargets[player.playerId] = allocation[index] ?? 0;
   });
+  const minuteTargets = legalizeMinuteTargets(selected, rawMinuteTargets);
   const rankedByMinutes = [...selected].sort(
     (left, right) =>
       (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
@@ -330,7 +394,13 @@ function applyPostGameHealth(
       const player = roster.find((candidate) => candidate.playerId === line.playerId);
       if (health === undefined || player === undefined) continue;
       const minutes = line.seconds / 60;
-      const probability = leagueInjuryProbability(player, minutes, health.fatigue, gapDays, false);
+      const probability = leagueInjuryProbability(
+        player,
+        minutes,
+        health.fatigue,
+        gapDays,
+        teamHealth.trainingLoad >= 65,
+      );
       if (!injuryRng.chance(probability)) continue;
       const healthyCount = roster.filter(
         (candidate) => (teamHealthPlayers[candidate.playerId]?.injuryGamesRemaining ?? 0) === 0,
@@ -350,7 +420,17 @@ function applyPostGameHealth(
     }
     const load = teamHealth.trainingLoad;
     const isUser = side.teamId === state.userTeamId;
-    teamHealth.trainingLoad = isUser ? load : clamp(load < 30 ? load + 2 : load - 2, 0, 100);
+    if (isUser) {
+      const intensity = state.coaching.trainingIntensity ?? 'standard';
+      teamHealth.trainingLoad =
+        intensity === 'light'
+          ? clamp(load - 3, 0, 100)
+          : intensity === 'heavy'
+            ? clamp(load + 4, 0, 100)
+            : clamp(load < 30 ? load + 1 : load > 70 ? load - 1 : load, 0, 100);
+    } else {
+      teamHealth.trainingLoad = clamp(load < 30 ? load + 2 : load - 2, 0, 100);
+    }
   }
 }
 

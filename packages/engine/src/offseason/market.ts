@@ -149,6 +149,24 @@ export function rosterNeedFor(
   return round2(0.5 * positionalNeed + 0.5 * talentNeed);
 }
 
+export interface BirdIncumbentPolicy {
+  readonly contentPatienceMin: number;
+  readonly starSalaryMultiplier: number;
+  readonly starterSalaryMultiplier: number;
+  readonly minYearsYoung: number;
+  readonly minYearsPrime: number;
+  readonly minYearsVeteran: number;
+}
+
+export const CONTENT_BIRD_INCUMBENT_POLICY: BirdIncumbentPolicy = {
+  contentPatienceMin: 65,
+  starSalaryMultiplier: 1.28,
+  starterSalaryMultiplier: 1.15,
+  minYearsYoung: 4,
+  minYearsPrime: 3,
+  minYearsVeteran: 2,
+};
+
 export interface OffseasonFreeAgencyOptions {
   readonly seed: Seed;
   readonly seasonYear?: number;
@@ -157,6 +175,8 @@ export interface OffseasonFreeAgencyOptions {
   readonly gmAssignments?: readonly TradeGmAssignment[];
   readonly playoffResultByTeam?: Readonly<Record<string, StarPlayoffResult>>;
   readonly previousPatienceByPlayerId?: Readonly<Record<string, number>>;
+  readonly precomputedPatienceByPlayerId?: Readonly<Record<string, number>>;
+  readonly birdIncumbentPolicy?: BirdIncumbentPolicy;
 }
 
 export interface OffseasonFreeAgentRecord {
@@ -315,6 +335,7 @@ function generateOfferFromTeam(input: {
   readonly seasonYear: number;
   readonly rosterMaxSize: number;
   readonly seed: Seed;
+  readonly birdIncumbentPolicy?: BirdIncumbentPolicy;
 }): OffseasonContractOffer | null {
   const { fa, team, wave } = input;
   if (team.roster.length >= input.rosterMaxSize) return null;
@@ -429,6 +450,30 @@ function generateOfferFromTeam(input: {
     team.personality !== 'tank-commander';
   if (isContentIncumbent && fa.player.overall >= OFFSEASON_CORE_MIN_OVERALL) {
     salaryMultiplier = Math.max(salaryMultiplier, fa.player.overall >= 85 ? 1.16 : 1.06);
+  }
+  const birdPolicy = input.birdIncumbentPolicy;
+  if (
+    birdPolicy !== undefined &&
+    fa.incumbentTeamId === team.teamId &&
+    fa.birdRights &&
+    fa.franchisePatience >= birdPolicy.contentPatienceMin &&
+    team.personality !== 'tank-commander' &&
+    fa.player.overall >= OFFSEASON_CORE_MIN_OVERALL
+  ) {
+    salaryMultiplier = Math.max(
+      salaryMultiplier,
+      fa.player.overall >= 85
+        ? birdPolicy.starSalaryMultiplier
+        : birdPolicy.starterSalaryMultiplier,
+    );
+    targetYears = Math.max(
+      targetYears,
+      fa.player.age <= 31
+        ? birdPolicy.minYearsYoung
+        : fa.player.age <= 34
+          ? birdPolicy.minYearsPrime
+          : birdPolicy.minYearsVeteran,
+    );
   }
   const targetSalary = roundToHundredThousands(
     clampDollars(
@@ -655,7 +700,9 @@ export function runOffseasonFreeAgency(
       ),
       wave: waveForOverall(entry.player.overall),
       expectedSalaryDollars: expectedMarketSalaryDollars(entry.player, seasonYear),
-      franchisePatience: patienceEvaluation.patience,
+      franchisePatience:
+        options.precomputedPatienceByPlayerId?.[entry.player.playerId] ??
+        patienceEvaluation.patience,
     };
   });
 
@@ -669,6 +716,14 @@ export function runOffseasonFreeAgency(
       options.playoffResultByTeam?.[team.teamId] ?? inferPlayoffResult(team.wins);
     for (const player of rosterSorted) {
       if (player.overall < OFFSEASON_CORE_MIN_OVERALL) continue;
+      const precomputedPatience = options.precomputedPatienceByPlayerId?.[player.playerId];
+      if (precomputedPatience !== undefined) {
+        patienceByPlayerId.set(
+          player.playerId,
+          Math.max(0, Math.min(100, Math.round(precomputedPatience))),
+        );
+        continue;
+      }
       const role = projectRoleForPlayer(player, team.roster);
       const check = evaluateStarPatienceCheck({
         seasonYear,
@@ -813,6 +868,7 @@ export function runOffseasonFreeAgency(
           seasonYear,
           rosterMaxSize,
           seed,
+          birdIncumbentPolicy: options.birdIncumbentPolicy,
         });
         if (offer === null) continue;
         const role: ProjectedRole = projectRoleForPlayer(fa.player, team.roster);

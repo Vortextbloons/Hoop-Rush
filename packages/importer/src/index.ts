@@ -15,3 +15,4 @@ export * as opponent from './opponent/index.ts';
 export * as freeze from './freeze/index.ts';
 export * as fullCourtHealth from './full-court-health/artifact.ts';
 export * as rewriteCatalog from './rewrite/catalog.ts';
+export * as hotSeatCatalog from './hot-seat/catalog.ts';

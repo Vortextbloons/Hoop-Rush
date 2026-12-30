@@ -11,9 +11,11 @@ import {
   type Position,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
+import { awardHotSeatBadge } from '../badges.ts';
 import { archiveHotSeatSeason } from '../history.ts';
 import { createSyntheticHotSeatPlayer } from '../player-factory.ts';
 import { hotSeatProgressionCareerSeed, hotSeatReplacementSeed } from '../seeds.ts';
+import { freezeCompletedHotSeatOutcome } from '../seat.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoachingTiers } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
@@ -130,29 +132,7 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-export function advanceHotSeatNextSeason(state: HotSeatState): {
-  completed: boolean;
-  archive: HotSeatSeasonArchive;
-} {
-  const archive = archiveHotSeatSeason(state);
-  if (archive.championTeamId === state.userTeamId) {
-    state.header.stretchBadge = {
-      id: 'champion',
-      label: 'Champions',
-      detail: `${archive.seasonKey} title`,
-      earnedSeasonKey: archive.seasonKey,
-    };
-  }
-  if (state.history.length >= state.header.clockYears) {
-    state.status = 'completed';
-    state.phase = 'next-season-setup';
-    state.season = emptySeasonState([], []);
-    state.playoffs = null;
-    state.draft = null;
-    state.offseason = null;
-    state.progression = null;
-    return { completed: true, archive };
-  }
+function rollHotSeatToNextSeason(state: HotSeatState): void {
   const nextSeasonYear = state.seasonYear + 1;
   const nextSeasonKey = seasonKeyForYear(nextSeasonYear);
   state.seasonYear = nextSeasonYear;
@@ -177,5 +157,83 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
   state.progression = null;
   state.phase = 'regular-season';
   syncHotSeatCoachingTiers(state);
+}
+
+export function advanceHotSeatNextSeason(state: HotSeatState): {
+  completed: boolean;
+  archive: HotSeatSeasonArchive;
+} {
+  const existingArchive = state.history.find((entry) => entry.seasonKey === state.seasonKey);
+  const archive = existingArchive ?? archiveHotSeatSeason(state);
+  if (archive.championTeamId === state.userTeamId) {
+    awardHotSeatBadge(state, {
+      id: 'champion',
+      label: 'Champions',
+      detail: `${archive.seasonKey} title`,
+      earnedSeasonKey: archive.seasonKey,
+    });
+    const titleCount = state.history.filter(
+      (entry) => entry.championTeamId === state.userTeamId,
+    ).length;
+    if (titleCount >= 2) {
+      awardHotSeatBadge(state, {
+        id: 'dynasty-builder',
+        label: 'Dynasty Builder',
+        detail: `${String(titleCount)} championships in the window`,
+        earnedSeasonKey: archive.seasonKey,
+      });
+    }
+  }
+  if (
+    state.frozenOutcome === null &&
+    state.status !== 'continued' &&
+    state.history.length >= state.header.clockYears
+  ) {
+    const finalAssessment =
+      state.seatAssessments.find((assessment) => assessment.seasonKey === state.seasonKey) ??
+      state.seatAssessments[state.seatAssessments.length - 1] ??
+      null;
+    freezeCompletedHotSeatOutcome(state, finalAssessment);
+    state.phase = 'next-season-setup';
+    state.season = emptySeasonState([], []);
+    state.playoffs = null;
+    state.draft = null;
+    state.offseason = null;
+    state.progression = null;
+    return { completed: true, archive };
+  }
+  rollHotSeatToNextSeason(state);
+  if (state.frozenOutcome !== null) state.status = 'continued';
   return { completed: false, archive };
+}
+
+export function continueHotSeatRunState(state: HotSeatState): {
+  rolledSeason: boolean;
+  status: HotSeatState['status'];
+} {
+  if (state.frozenOutcome === null) {
+    if (state.status === 'completed') {
+      freezeCompletedHotSeatOutcome(state);
+    } else {
+      throw new Error('hot seat: only completed or fired runs can continue ungraded');
+    }
+  }
+  if (state.status === 'completed') {
+    const stayInSummer =
+      state.header.scenarioId !== undefined &&
+      state.frozenOutcome?.kind === 'completed' &&
+      state.phase !== 'next-season-setup';
+    if (!stayInSummer) {
+      rollHotSeatToNextSeason(state);
+      state.status = 'continued';
+      return { rolledSeason: true, status: state.status };
+    }
+    state.status = 'continued';
+    return { rolledSeason: false, status: state.status };
+  }
+  if (state.status === 'fired') {
+    state.status = 'continued';
+    return { rolledSeason: false, status: state.status };
+  }
+  throw new Error(`hot seat: cannot continue a ${state.status} run`);
 }

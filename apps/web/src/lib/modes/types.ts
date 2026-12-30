@@ -13,6 +13,7 @@ import type {
   DexieChallengeRepository,
   DexieFullCourtDraftRepository,
   DexieHavocRepository,
+  DexieHotSeatRepository,
   DexieRewriteRepository,
 } from '@hoop-rush/persistence';
 
@@ -54,7 +55,8 @@ export type SoloEntryPath =
   | 'havoc/'
   | 'havoc/run/'
   | 'havoc/result/'
-  | 'full-court/';
+  | 'full-court/'
+  | 'hot-seat/';
 export type SoloHistoryPath =
   | 'classic/history/'
   | 'sandbox/history/'
@@ -75,6 +77,7 @@ export interface SoloResumeContext {
   readonly havocRepository: DexieHavocRepository;
   readonly fullCourtDraftRepository: DexieFullCourtDraftRepository;
   readonly rewriteRepository: DexieRewriteRepository;
+  readonly hotSeatRepository: DexieHotSeatRepository;
 }
 
 export type SoloResumeLoader = (context: SoloResumeContext) => Promise<ModeResumeEntry | null>;

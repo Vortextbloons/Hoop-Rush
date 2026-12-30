@@ -86,6 +86,10 @@ import type {
   StoredFullCourtSeasonScore,
 } from '../schemas/full-court-record.ts';
 import type { StoredRewriteActive, StoredRewriteRun } from '../schemas/rewrite-record.ts';
+import type {
+  StoredHotSeatActive,
+  StoredHotSeatScenarioRecord,
+} from '../schemas/hot-seat-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
 const ACTIVE_RECORD_ID = 'active';
@@ -179,9 +183,15 @@ export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
   capRushLeagueAggregates: null,
 };
 
-export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
-  Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null),
-) as Record<string, string>;
+export const HOOP_RUSH_DATABASE_STORES_V35: Record<string, string> = {
+  ...(Object.fromEntries(
+    Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null),
+  ) as Record<string, string>),
+  hotSeatActive: 'recordId',
+  hotSeatScenarioRecords: 'scenarioId',
+};
+
+export const HOOP_RUSH_DATABASE_STORES = HOOP_RUSH_DATABASE_STORES_V35;
 
 const PROFILE_SAVE_TABLES = [
   'profiles',
@@ -265,6 +275,8 @@ export class HoopRushDatabase extends Dexie {
   fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
   rewriteRuns!: EntityTable<StoredRewriteRun, 'runId'>;
   rewriteActive!: EntityTable<StoredRewriteActive, 'recordId'>;
+  hotSeatActive!: EntityTable<StoredHotSeatActive, 'recordId'>;
+  hotSeatScenarioRecords!: EntityTable<StoredHotSeatScenarioRecord, 'scenarioId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
     this.version(15)
@@ -281,6 +293,9 @@ export class HoopRushDatabase extends Dexie {
     this.version(32).stores(HOOP_RUSH_DATABASE_STORES_V32);
     this.version(33).stores(HOOP_RUSH_DATABASE_STORES_V33);
     this.version(34).stores(HOOP_RUSH_DATABASE_STORES_V34);
+    // v35 only adds the Hot Seat tables; no upgrade callback, so every
+    // existing save table (all other modes) is preserved untouched.
+    this.version(35).stores(HOOP_RUSH_DATABASE_STORES_V35);
   }
 }
 function individualPlayerLines(

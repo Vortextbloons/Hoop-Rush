@@ -13,6 +13,7 @@
     "test:run": "bun test --isolate --parallel=4",
     "test:changed": "bun test --isolate --changed=origin/main --parallel=4",
     "test:quick": "bun run test:run",
+    "gen-hot-seat-catalog": "bun src/hot-seat/catalog.ts",
     "lint": "bun fmt --check src eslint.config.js && eslint --quiet --cache .",
     "lint:fix": "bun fmt --write src eslint.config.js && eslint --fix ."
   },

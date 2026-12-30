@@ -1,49 +1,28 @@
 import {
   hotSeatReportCardSchema,
   type HotSeatAwardWinner,
-  type HotSeatGrade,
   type HotSeatPlayerLeader,
   type HotSeatReportCard,
   type HotSeatSeasonArchive,
   type HotSeatState,
   type HotSeatStandingRow,
+  type HotSeatScoreComponent,
   type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
 import { computeHotSeatStandings } from './projections.ts';
 import { formatStatLine } from './phases/game-sim.ts';
-import { clamp, compareIds, round1 } from './util.ts';
-
-function playoffFinishCount(state: HotSeatState): {
-  titles: number;
-  finals: number;
-  conferenceFinals: number;
-  playoffBerths: number;
-  totalWins: number;
-  totalLosses: number;
-} {
-  let titles = 0;
-  let finals = 0;
-  let conferenceFinals = 0;
-  let playoffBerths = 0;
-  let totalWins = 0;
-  let totalLosses = 0;
-  for (const archive of state.history) {
-    totalWins += archive.userRegularWins;
-    totalLosses += archive.userRegularLosses;
-    if (archive.championTeamId === state.userTeamId) titles += 1;
-    if (archive.userPlayoffFinish === 'champion') finals += 1;
-    else if (archive.userPlayoffFinish === 'finals') finals += 1;
-    if (
-      archive.userPlayoffFinish === 'conference-finals' ||
-      archive.userPlayoffFinish === 'finals' ||
-      archive.userPlayoffFinish === 'champion'
-    ) {
-      conferenceFinals += 1;
-    }
-    if (archive.userPlayoffFinish !== 'missed') playoffBerths += 1;
-  }
-  return { titles, finals, conferenceFinals, playoffBerths, totalWins, totalLosses };
-}
+import {
+  applyHotSeatMandateGradePolicy,
+  buildHotSeatCapSummary,
+  collectHotSeatRunMetrics,
+  describeTradePieces,
+  draftLedgerStats,
+  evaluateHotSeatMandate,
+  tradeLedgerStats,
+} from './insights.ts';
+import { hotSeatDisplayDollars } from './scenarios/economics.ts';
+import { getHotSeatScenarioRule } from './scenario-rules.ts';
+import { compareIds, round1 } from './util.ts';
 
 function awardsForState(state: HotSeatState): HotSeatAwardWinner[] {
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
@@ -201,155 +180,258 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
 
 export function archiveHotSeatSeason(state: HotSeatState): HotSeatSeasonArchive {
   const archive = buildHotSeatSeasonArchive(state);
-  state.history.push(archive);
+  const existingIndex = state.history.findIndex((entry) => entry.seasonKey === archive.seasonKey);
+  if (existingIndex >= 0) {
+    state.history[existingIndex] = archive;
+  } else {
+    state.history.push(archive);
+  }
   return archive;
 }
 
-function mandateMetAndEvidence(state: HotSeatState): {
-  met: boolean;
-  evidence: string;
-} {
-  const mandate = state.header.ownerMandate;
-  const totals = playoffFinishCount(state);
-  switch (mandate.kind) {
-    case 'win-championship': {
-      const met = totals.titles > 0;
-      return {
-        met,
-        evidence: met
-          ? `${String(totals.titles)} championship(s) raised`
-          : 'No championship raised',
-      };
-    }
-    case 'reach-conference-finals': {
-      const met = totals.conferenceFinals > 0;
-      return {
-        met,
-        evidence: met
-          ? `Reached the conference finals ${String(totals.conferenceFinals)} time(s)`
-          : 'Never reached the conference finals',
-      };
-    }
-    case 'win-total': {
-      const target = mandate.targetWins ?? 0;
-      return {
-        met: totals.totalWins >= target,
-        evidence: `${String(totals.totalWins)} wins against a ${String(target)}-win target`,
-      };
-    }
-    case 'make-playoffs': {
-      const target = mandate.targetPlayoffs ?? 0;
-      return {
-        met: totals.playoffBerths >= target,
-        evidence: `${String(totals.playoffBerths)} playoff berth(s) against a ${String(target)}-berth target`,
-      };
-    }
-  }
+function formatMoneyCompact(dollars: number, scenarioId?: string): string {
+  const displayDollars = hotSeatDisplayDollars(dollars, scenarioId);
+  return `$${(displayDollars / 1_000_000).toFixed(1)}M`;
 }
 
-function gradeFor(score: number): HotSeatGrade {
-  if (score >= 95) return 'A+';
-  if (score >= 88) return 'A';
-  if (score >= 82) return 'A-';
-  if (score >= 76) return 'B+';
-  if (score >= 70) return 'B';
-  if (score >= 64) return 'B-';
-  if (score >= 58) return 'C+';
-  if (score >= 52) return 'C';
-  if (score >= 46) return 'C-';
-  if (score >= 35) return 'D';
-  return 'F';
+function truncate(text: string, max = 320): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
 }
 
-function expectedOverallForPick(pickNumber: number): number {
-  return clamp(80 - Math.max(0, pickNumber - 1) * 0.5, 55, 80);
+function tradeSidesDetail(entry: {
+  readonly incomingPlayerNames: readonly string[];
+  readonly incomingAssetLabels: readonly string[];
+  readonly outgoingPlayerNames: readonly string[];
+  readonly outgoingAssetLabels: readonly string[];
+}): { incoming: string; outgoing: string } {
+  return {
+    incoming: describeTradePieces(entry.incomingPlayerNames, entry.incomingAssetLabels, 'nothing'),
+    outgoing: describeTradePieces(entry.outgoingPlayerNames, entry.outgoingAssetLabels, 'nothing'),
+  };
 }
 
 export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
-  const mandate = mandateMetAndEvidence(state);
-  const totals = playoffFinishCount(state);
-  const games = totals.totalWins + totals.totalLosses;
-  const winPct = games === 0 ? 0 : totals.totalWins / games;
-  const achievement = Math.min(
-    35,
-    totals.titles * 22 +
-      totals.finals * 10 +
-      totals.conferenceFinals * 6 +
-      totals.playoffBerths * 3,
+  if (state.frozenOutcome !== null) return structuredClone(state.frozenOutcome.reportCard);
+  const rule = getHotSeatScenarioRule(state.header.scenarioId);
+  const metrics = collectHotSeatRunMetrics(state);
+  const mandate = evaluateHotSeatMandate(state, metrics);
+  const games = metrics.totalWins + metrics.totalLosses;
+  const winPct = games === 0 ? 0 : metrics.totalWins / games;
+  const scoreBreakdown: HotSeatScoreComponent[] = [];
+  let total = 0;
+  const addComponent = (id: string, label: string, points: number, detail: string): number => {
+    const rounded = round1(points);
+    scoreBreakdown.push({
+      id,
+      label: label.slice(0, 96),
+      points: rounded,
+      detail: truncate(detail, 240),
+    });
+    total += rounded;
+    return rounded;
+  };
+  addComponent('baseline', 'Baseline', 50, 'Neutral starting score.');
+  addComponent(
+    'record',
+    'Regular-season record',
+    (winPct - 0.5) * 80,
+    `${String(metrics.totalWins)}-${String(metrics.totalLosses)} (${(winPct * 100).toFixed(1)}% win rate).`,
   );
-  const score = round1(clamp(winPct * 45 + achievement + (mandate.met ? 20 : 0), 0, 100));
-  const grade = gradeFor(score);
+  const achievement =
+    metrics.titles * 20 +
+    Math.max(0, metrics.finals - metrics.titles) * 10 +
+    Math.max(0, metrics.conferenceFinals - metrics.finals) * 5 +
+    Math.max(0, metrics.playoffBerths - metrics.conferenceFinals) * 2 +
+    metrics.seriesWins;
+  addComponent(
+    'achievements',
+    'Playoff achievements',
+    Math.min(42, achievement),
+    `${String(metrics.titles)} title(s), ${String(metrics.finals)} Finals appearance(s), ${String(metrics.conferenceFinals)} conference finals, ${String(metrics.playoffBerths)} playoff berth(s), ${String(metrics.seriesWins)} series win(s).`,
+  );
+  addComponent(
+    'mandate',
+    mandate.met ? 'Mandate fulfilled' : 'Mandate missed',
+    mandate.met ? 15 : -10,
+    `${mandate.label}: ${mandate.evidence}`,
+  );
+  if (state.header.scenarioId !== undefined) {
+    const rebuild = rule?.buildThroughDraft === true;
+    const youngBonus = rebuild
+      ? Math.min(
+          8,
+          metrics.blueChipYoungCoreCount * 1.5 +
+            metrics.draftedYoungCoreCount * 1 +
+            Math.max(0, metrics.youngCoreCount - 2) * 0.5,
+        )
+      : Math.min(
+          5,
+          metrics.blueChipYoungCoreCount * 1.5 + Math.max(0, metrics.youngCoreCount - 2) * 0.5,
+        );
+    addComponent(
+      'young-core',
+      'Young core',
+      youngBonus,
+      `${String(metrics.youngCoreCount)} player(s) age 25 or younger; ${String(metrics.blueChipYoungCoreCount)} blue-chip; ${String(metrics.draftedYoungCoreCount)} drafted and retained.`,
+    );
+    if (rebuild && mandate.met) {
+      addComponent(
+        'rebuild-payoff',
+        'Rebuild payoff',
+        12,
+        'Draft-built young core converted into a fulfilled mandate.',
+      );
+    }
+    if (rule !== null && rule.corePlayers.length > 0 && metrics.coreRetained) {
+      addComponent(
+        'core-retained',
+        'Core retained',
+        2,
+        `${rule.corePlayers.map((player) => player.label).join(', ')} stayed on the roster.`,
+      );
+    }
+  }
+  const clamped = round1(Math.max(0, Math.min(100, total)));
+  if (clamped !== round1(total)) {
+    addComponent(
+      'score-clamp',
+      'Score range clamp',
+      clamped - total,
+      'Score is bounded to the 0-100 scale.',
+    );
+  }
+  const policy = applyHotSeatMandateGradePolicy(clamped, mandate.met);
+  if (policy.adjustment !== 0) {
+    addComponent(
+      'grade-policy',
+      'Grade policy adjustment',
+      policy.adjustment,
+      policy.gradeNote ?? 'Grade policy applied.',
+    );
+  }
+  const score = policy.score;
+  const grade = policy.grade;
+  const scenarioId = state.header.scenarioId;
   const receipts: HotSeatReportCard['receipts'] = [];
-  const mandateLabel = mandate.met ? 'Mandate Met' : 'Mandate Missed';
   receipts.push({
     id: 'mandate',
-    label: mandateLabel,
-    detail: `${state.header.ownerMandate.label}: ${mandate.evidence}`,
-    stat: `${String(totals.totalWins)}-${String(totals.totalLosses)}`,
+    label: mandate.met ? 'Mandate Met' : 'Mandate Missed',
+    detail: truncate(`${mandate.label}: ${mandate.evidence}`),
+    stat: `${String(metrics.totalWins)}-${String(metrics.totalLosses)}`,
   });
-  const draftEntries = state.gmLedger.filter((entry) => entry.kind === 'draft-pick');
-  if (draftEntries.length > 0) {
-    const best = [...draftEntries].sort((left, right) => {
-      const leftScore = left.trueOverall - expectedOverallForPick(left.pickNumber);
-      const rightScore = right.trueOverall - expectedOverallForPick(right.pickNumber);
-      return rightScore - leftScore || compareIds(left.entryId, right.entryId);
-    })[0];
-    if (best !== undefined) {
-      const stealScore =
-        Math.round((best.trueOverall - expectedOverallForPick(best.pickNumber)) * 10) / 10;
-      receipts.push({
-        id: 'best-draft-steal',
-        label: 'Best Draft Steal',
-        detail: `${best.prospectName} (Pick #${String(best.pickNumber)}, Round ${String(best.round)}) hit ${String(best.trueOverall)} OVR — ${best.seasonKey}.`,
-        stat: `${stealScore >= 0 ? '+' : ''}${stealScore.toFixed(1)}`,
-      });
-    }
+  const draftStats = draftLedgerStats(state);
+  if (draftStats.best !== null) {
+    const best = draftStats.best;
+    receipts.push({
+      id: 'best-draft-steal',
+      label: 'Best Draft Steal',
+      detail: truncate(
+        `${best.entry.prospectName} (Pick #${String(best.entry.pickNumber)}, Round ${String(best.entry.round)}) hit ${String(best.entry.trueOverall)} OVR (${best.stealScore >= 0 ? '+' : ''}${best.stealScore.toFixed(1)} vs slot) — ${best.entry.seasonKey}.`,
+      ),
+      stat: `${best.stealScore >= 0 ? '+' : ''}${best.stealScore.toFixed(1)}`,
+    });
   } else {
     receipts.push({
       id: 'best-draft-steal',
       label: 'Best Draft Steal',
-      detail: 'No draft picks on record.',
+      detail: 'No draft steals on record.',
       stat: '—',
     });
   }
-  const tradeEntries = state.gmLedger.filter((entry) => entry.kind === 'trade');
-  if (tradeEntries.length > 0) {
-    const fleece = [...tradeEntries].sort(
-      (left, right) =>
-        right.netValueGain - left.netValueGain || compareIds(left.entryId, right.entryId),
-    )[0];
-    if (fleece !== undefined) {
-      const incoming =
-        fleece.incomingPlayerNames.length > 0
-          ? fleece.incomingPlayerNames.join(', ')
-          : fleece.incomingAssetLabels.join(', ') || 'no incoming assets';
-      const outgoing =
-        fleece.outgoingPlayerNames.length > 0
-          ? fleece.outgoingPlayerNames.join(', ')
-          : fleece.outgoingAssetLabels.join(', ') || 'no outgoing assets';
-      receipts.push({
-        id: 'biggest-fleece',
-        label: 'Biggest Fleece',
-        detail: `${fleece.seasonKey} with ${fleece.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
-        stat: `${fleece.netValueGain >= 0 ? '+' : ''}${round1(fleece.netValueGain).toFixed(1)}`,
-      });
-    }
+  if (draftStats.worst !== null) {
+    const worst = draftStats.worst;
+    receipts.push({
+      id: 'draft-bust',
+      label: 'Draft Bust',
+      detail: truncate(
+        `${worst.entry.prospectName} (Pick #${String(worst.entry.pickNumber)}, Round ${String(worst.entry.round)}) landed at ${String(worst.entry.trueOverall)} OVR (${worst.bustScore.toFixed(1)} vs slot) — ${worst.entry.seasonKey}.`,
+      ),
+      stat: `${worst.bustScore >= 0 ? '+' : ''}${worst.bustScore.toFixed(1)}`,
+    });
+  } else {
+    receipts.push({
+      id: 'draft-bust',
+      label: 'Draft Bust',
+      detail: 'No draft busts on record.',
+      stat: '—',
+    });
+  }
+  const tradeStats = tradeLedgerStats(state);
+  if (tradeStats.best !== null) {
+    const fleece = tradeStats.best;
+    const { incoming, outgoing } = tradeSidesDetail(fleece);
+    receipts.push({
+      id: 'biggest-fleece',
+      label: 'Biggest Fleece',
+      detail: truncate(
+        `${fleece.seasonKey} with ${fleece.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
+      ),
+      stat: `${fleece.netValueGain >= 0 ? '+' : ''}${round1(fleece.netValueGain).toFixed(1)}`,
+    });
   } else {
     receipts.push({
       id: 'biggest-fleece',
       label: 'Biggest Fleece',
-      detail: 'No trades on record.',
+      detail: 'No favorable trades on record.',
       stat: '—',
     });
   }
-  const summary = `${String(totals.totalWins)}-${String(totals.totalLosses)} across ${String(state.history.length)} season(s), ${String(totals.playoffBerths)} playoff berth(s), ${String(totals.titles)} title(s).`;
+  if (tradeStats.worst !== null) {
+    const worst = tradeStats.worst;
+    const { incoming, outgoing } = tradeSidesDetail(worst);
+    receipts.push({
+      id: 'worst-trade',
+      label: 'Worst Trade',
+      detail: truncate(
+        `Overpaid: ${worst.seasonKey} with ${worst.partnerTeamName}: got ${incoming}; sent ${outgoing}.`,
+      ),
+      stat: `${worst.netValueGain >= 0 ? '+' : ''}${round1(worst.netValueGain).toFixed(1)}`,
+    });
+  } else {
+    receipts.push({
+      id: 'worst-trade',
+      label: 'Worst Trade',
+      detail: 'No overpays on record.',
+      stat: '—',
+    });
+  }
+  const cap = buildHotSeatCapSummary(state);
+  receipts.push({
+    id: 'cap-sheet',
+    label: 'Cap Sheet',
+    detail: truncate(
+      `${formatMoneyCompact(cap.payrollDollars, scenarioId)} payroll · ${cap.tier.replaceAll('-', ' ')} · ${formatMoneyCompact(cap.capSpaceDollars, scenarioId)} cap space · ${String(cap.expiringPlayerIds.length)} expiring.`,
+    ),
+    stat: formatMoneyCompact(cap.payrollDollars, scenarioId),
+  });
+  receipts.push({
+    id: 'young-core',
+    label: 'Young Core',
+    detail: truncate(
+      `${String(metrics.youngCoreCount)} player(s) age 25 or younger (${String(metrics.blueChipYoungCoreCount)} blue-chip); ${String(metrics.draftedYoungCoreCount)} drafted and retained.`,
+    ),
+    stat: `${String(metrics.youngCoreCount)} young`,
+  });
+  if (state.header.stretchBadges.length > 0) {
+    const badges = state.header.stretchBadges.slice(-6);
+    receipts.push({
+      id: 'stretch-badges',
+      label: 'Stretch Badges',
+      detail: truncate(badges.map((badge) => badge.label).join(' · ')),
+      stat: `${String(state.header.stretchBadges.length)} earned`,
+    });
+  }
+  const summary = `${String(metrics.totalWins)}-${String(metrics.totalLosses)} across ${String(state.history.length)} season(s), ${String(metrics.playoffBerths)} playoff berth(s), ${String(metrics.seriesWins)} series win(s), ${String(metrics.titles)} title(s).`;
   return hotSeatReportCardSchema.parse({
     grade,
     score,
     mandateMet: mandate.met,
     headline: `${grade} — ${mandate.met ? 'Mandate Met' : 'Mandate Missed'}`,
-    summary: summary.slice(0, 320),
-    receipts,
+    summary: truncate(summary),
+    receipts: receipts.slice(0, 8),
+    mandateEvidence: truncate(mandate.evidence),
+    scoreBreakdown,
+    ...(policy.gradeNote === null ? {} : { gradeNote: policy.gradeNote }),
   });
 }
 

@@ -1,0 +1,643 @@
+import {
+  HOT_SEAT_DRAFT_WORKOUT_LIMIT,
+  HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+  eraSimulationProfileSchema,
+  hoopRushManifestSchema,
+  hotSeatStateSchema,
+  hotSeatWorkerMessageSchema,
+  verifySha256,
+  type EraSimulationProfile,
+  type HoopRushManifest,
+  type HotSeatCommand,
+  type HotSeatDraftBoardView,
+  type HotSeatState,
+  type HotSeatTeamTradeEvaluationView,
+  type HotSeatTradeEvaluationView,
+  type HotSeatWorkerErrorCode,
+  type HotSeatWorkerMessage,
+  type HotSeatWorkerRequest,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
+import {
+  applyHotSeatCommand,
+  buildHotSeatCapSummary,
+  buildHotSeatOutcomeView,
+  buildHotSeatPatienceBoard,
+  buildHotSeatSeatOutlook,
+  buildHotSeatWireFeed,
+  computeHotSeatStandings,
+  createEngineContext,
+  createHotSeatScenarioState,
+  evaluateTradeProposal,
+  hotSeatDraftBoard,
+  hotSeatLegalTradeCounters,
+  hotSeatLotteryRevealView,
+  hotSeatOffseasonBoard,
+  hotSeatOffseasonOfferPreview,
+  hotSeatRotationProjection,
+  hotSeatShopTradeTarget,
+  hotSeatTradeBlock,
+  hotSeatTradeVerdict,
+  parseHotSeatHistoricalCatalog,
+  toTradeLeagueIndex,
+  type EngineContext,
+  type HotSeatHistoricalCatalog,
+} from '@hoop-rush/engine';
+
+export interface HotSeatWorkerCoreDeps {
+  /** Raw bytes for an asset URL. Defaults to `fetch` with an ok check. */
+  fetchBytes?: (url: string) => Promise<ArrayBuffer>;
+  /** Shared engine context for the worker lifetime. */
+  engineContext?: EngineContext;
+  /**
+   * Origin used to absolutize root-relative asset URLs. The worker glue
+   * passes its own `location.origin`; Node tests inject absolute URLs and
+   * may omit this.
+   */
+  baseOrigin?: string;
+}
+
+class HotSeatWorkerRequestError extends Error {
+  readonly code: HotSeatWorkerErrorCode;
+  constructor(code: HotSeatWorkerErrorCode, message: string) {
+    super(message);
+    this.code = code;
+  }
+}
+
+const DRAFT_COMMAND_TYPES: ReadonlySet<HotSeatCommand['type']> = new Set([
+  'run-hot-seat-draft',
+  'make-hot-seat-draft-pick',
+  'scout-hot-seat-prospect',
+  'simulate-hot-seat-draft-picks',
+]);
+
+// Remembered outcomes carry a full serialized state, so only the latest
+// retry or two for the active run are worth retaining; sessions serialize
+// dispatches, so an immediate duplicate is the only retry that matters.
+const MAX_REMEMBERED_DISPATCHES = 2;
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback;
+}
+
+function seasonYearOfSeasonKey(seasonKey: string): number {
+  return Number(seasonKey.slice(0, 4));
+}
+
+function isAbsoluteUrl(url: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:\/\//i.test(url);
+}
+
+/**
+ * Absolutize a possibly root-relative asset URL (the shape
+ * `resolveAssetUrl` returns on the main thread) against an origin. Absolute
+ * URLs pass through untouched; without a known origin the URL is returned
+ * as-is so bare `fetch` semantics apply (Node tests inject absolute URLs).
+ */
+function absolutizeUrl(url: string, origin: string | undefined): string {
+  if (isAbsoluteUrl(url) || origin === undefined) return url;
+  try {
+    return new URL(url, `${origin}/`).toString();
+  } catch {
+    return url;
+  }
+}
+
+/**
+ * Resolve a manifest-relative asset URL against the manifest URL itself, so
+ * a leading-slash entry can never drop a subpath deployment base. The
+ * manifest URL may be root-relative (e.g. `/base/data/manifest.json`), so
+ * it is absolutized against the worker origin first — `new URL` refuses a
+ * relative base.
+ */
+function resolveAgainstManifest(
+  manifestUrl: string,
+  entryUrl: string,
+  origin: string | undefined,
+): string {
+  if (isAbsoluteUrl(entryUrl)) return entryUrl;
+  const relative = entryUrl.replace(/^\//, '');
+  return new URL(relative, absolutizeUrl(manifestUrl, origin)).toString();
+}
+
+async function defaultFetchBytes(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`hot seat asset request failed: ${String(response.status)} ${url}`);
+  }
+  return response.arrayBuffer();
+}
+
+type ResponseFields = Record<string, unknown>;
+
+function teamEvaluationView(
+  evaluation: ReturnType<typeof evaluateTradeProposal>['teams'][number],
+  extraVetoes: readonly string[] = [],
+): HotSeatTeamTradeEvaluationView {
+  return {
+    teamId: evaluation.teamId as HotSeatTeamTradeEvaluationView['teamId'],
+    personality: evaluation.personality,
+    incoming: {
+      playerIds: [
+        ...evaluation.incoming.playerIds,
+      ] as HotSeatTeamTradeEvaluationView['incoming']['playerIds'],
+      assetIds: [...evaluation.incoming.assetIds],
+    },
+    outgoing: {
+      playerIds: [
+        ...evaluation.outgoing.playerIds,
+      ] as HotSeatTeamTradeEvaluationView['outgoing']['playerIds'],
+      assetIds: [...evaluation.outgoing.assetIds],
+    },
+    incomingValue: evaluation.incomingValue,
+    outgoingValue: evaluation.outgoingValue,
+    netGain: evaluation.netGain,
+    requiredNetGain: evaluation.requiredNetGain,
+    threshold: evaluation.threshold,
+    accepted: evaluation.accepted,
+    vetoes: [...new Set([...evaluation.vetoes, ...extraVetoes])].slice(0, 16),
+  };
+}
+
+/**
+ * Worker-side Hot Seat engine: owns the parsed historical catalog, the era
+ * simulation profiles, and the engine context for the worker lifetime.
+ *
+ * Requests run on one serial queue (cancel messages jump the queue), so a
+ * dispatch can never interleave with another dispatch against the same
+ * snapshot. Asset loads are cached per URL and cleared on failure so the
+ * next request retries; each load retries once with a cache-busted URL
+ * before failing. Dispatch outcomes are remembered by
+ * `runId:commandId:expectedRevision`, so a duplicated dispatch message
+ * returns the original outcome instead of applying the command twice.
+ * The catalog is only loaded for scenario creation, draft commands, and
+ * the draft board query; other requests never pay for it.
+ */
+export class HotSeatWorkerCore {
+  private readonly fetchBytes: (url: string) => Promise<ArrayBuffer>;
+  private readonly engineContext: EngineContext;
+  private readonly baseOrigin: string | undefined;
+  private readonly catalogCache = new Map<string, Promise<HotSeatHistoricalCatalog>>();
+  private readonly manifestCache = new Map<string, Promise<HoopRushManifest>>();
+  private readonly profileCache = new Map<string, Promise<EraSimulationProfile>>();
+  private readonly rememberedDispatches = new Map<
+    string,
+    { readonly runId: string; readonly message: HotSeatWorkerMessage }
+  >();
+  private readonly cancelledRequests = new Set<string>();
+  private tail: Promise<void> = Promise.resolve();
+  private assetRetryCounter = 0;
+
+  constructor(deps: HotSeatWorkerCoreDeps = {}) {
+    this.fetchBytes = deps.fetchBytes ?? defaultFetchBytes;
+    this.engineContext = deps.engineContext ?? createEngineContext();
+    this.baseOrigin = deps.baseOrigin;
+  }
+
+  private absolute(url: string): string {
+    return absolutizeUrl(url, this.baseOrigin);
+  }
+
+  /** Test/diagnostic introspection: catalog versions parsed so far. */
+  get cachedCatalogCount(): number {
+    return this.catalogCache.size;
+  }
+
+  cancel(targetRequestId: string): void {
+    this.cancelledRequests.add(targetRequestId);
+  }
+
+  async handle(request: HotSeatWorkerRequest): Promise<HotSeatWorkerMessage | null> {
+    if (request.type === 'hot-seat-cancel') {
+      this.cancel(request.targetRequestId);
+      return null;
+    }
+    const run = this.tail.then(() => this.execute(request));
+    this.tail = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  }
+
+  private async execute(
+    request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
+  ): Promise<HotSeatWorkerMessage> {
+    try {
+      this.throwIfCancelled(request.requestId);
+      const fields = await this.executeRequest(request);
+      this.throwIfCancelled(request.requestId);
+      const message = hotSeatWorkerMessageSchema.parse({
+        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        requestId: request.requestId,
+        ...fields,
+      });
+      return message;
+    } catch (error) {
+      if (error instanceof HotSeatWorkerRequestError) {
+        return errorResponse(request.requestId, error.code, error.message);
+      }
+      return errorResponse(
+        request.requestId,
+        'internal',
+        errorMessage(error, 'unknown hot seat worker failure').slice(0, 512),
+      );
+    } finally {
+      this.cancelledRequests.delete(request.requestId);
+    }
+  }
+
+  private throwIfCancelled(requestId: string): void {
+    if (this.cancelledRequests.has(requestId)) {
+      throw new HotSeatWorkerRequestError('cancelled', 'hot seat worker request cancelled');
+    }
+  }
+
+  private async executeRequest(
+    request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
+  ): Promise<ResponseFields> {
+    switch (request.type) {
+      case 'hot-seat-create-run': {
+        const catalog = await this.catalogFor(request.catalogUrl);
+        this.throwIfCancelled(request.requestId);
+        const state = createHotSeatScenarioState({
+          scenarioId: request.scenarioId,
+          runId: request.runId,
+          catalog,
+          runSeed: request.runSeed,
+          nowIso: request.nowIso,
+        });
+        const validated = hotSeatStateSchema.parse(state);
+        if (validated.header.scenarioId !== request.scenarioId) {
+          throw new HotSeatWorkerRequestError(
+            'internal',
+            `hot seat scenario ${request.scenarioId} did not preserve its scenario id on the created state`,
+          );
+        }
+        return { type: 'hot-seat-created', state: validated };
+      }
+      case 'hot-seat-dispatch': {
+        return this.dispatch(request);
+      }
+      case 'hot-seat-draft-board-query': {
+        return { type: 'hot-seat-draft-board', board: await this.draftBoard(request) };
+      }
+      case 'hot-seat-lottery-view-query': {
+        return { type: 'hot-seat-lottery-view', view: hotSeatLotteryRevealView(request.state) };
+      }
+      case 'hot-seat-trade-block-query': {
+        return { type: 'hot-seat-trade-block', block: hotSeatTradeBlock(request.state) };
+      }
+      case 'hot-seat-shop-trade-query': {
+        const { shopRequest } = request;
+        if (shopRequest.teamId !== request.state.userTeamId) {
+          throw new HotSeatWorkerRequestError(
+            'invalid-query',
+            `hot seat trade shop team ${shopRequest.teamId} is not the user team ${request.state.userTeamId}`,
+          );
+        }
+        return {
+          type: 'hot-seat-shop-trade',
+          offers: hotSeatShopTradeTarget(request.state, shopRequest.target, {
+            maxOffers: shopRequest.maxOffers ?? 5,
+          }),
+        };
+      }
+      case 'hot-seat-trade-evaluation-query': {
+        return {
+          type: 'hot-seat-trade-evaluation',
+          evaluation: this.tradeEvaluation(request.state, request.proposal),
+        };
+      }
+      case 'hot-seat-trade-counters-query': {
+        return {
+          type: 'hot-seat-trade-counters',
+          counters: hotSeatLegalTradeCounters(request.state, request.proposal, {
+            maxCounters: request.maxCounters ?? 5,
+          }),
+        };
+      }
+      case 'hot-seat-rotation-query': {
+        return { type: 'hot-seat-rotation', projection: hotSeatRotationProjection(request.state) };
+      }
+      case 'hot-seat-cap-summary-query': {
+        return { type: 'hot-seat-cap-summary', summary: buildHotSeatCapSummary(request.state) };
+      }
+      case 'hot-seat-standings-query': {
+        const standings = computeHotSeatStandings(request.state);
+        return { type: 'hot-seat-standings', east: standings.east, west: standings.west };
+      }
+      case 'hot-seat-offseason-board-query': {
+        return { type: 'hot-seat-offseason-board', board: hotSeatOffseasonBoard(request.state) };
+      }
+      case 'hot-seat-offseason-offer-preview-query': {
+        return {
+          type: 'hot-seat-offseason-offer-preview',
+          result: hotSeatOffseasonOfferPreview(request.state, request.playerId, request.offer),
+        };
+      }
+      case 'hot-seat-patience-board-query': {
+        return { type: 'hot-seat-patience-board', board: buildHotSeatPatienceBoard(request.state) };
+      }
+      case 'hot-seat-seat-outlook-query': {
+        return { type: 'hot-seat-seat-outlook', outlook: buildHotSeatSeatOutlook(request.state) };
+      }
+      case 'hot-seat-outcome-view-query': {
+        return { type: 'hot-seat-outcome-view', view: buildHotSeatOutcomeView(request.state) };
+      }
+      case 'hot-seat-wire-feed-query': {
+        return {
+          type: 'hot-seat-wire-feed',
+          feed: buildHotSeatWireFeed(request.state, {
+            ...(request.maxSparks === undefined ? {} : { maxSparks: request.maxSparks }),
+          }),
+        };
+      }
+    }
+  }
+
+  private async dispatch(
+    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-dispatch' }>,
+  ): Promise<ResponseFields> {
+    const { state, command, nowIso } = request;
+    const dedupeKey = `${command.runId}:${command.commandId}:${String(command.expectedRevision)}`;
+    const remembered = this.rememberedDispatches.get(dedupeKey)?.message;
+    if (remembered !== undefined && remembered.type === 'hot-seat-dispatched') {
+      return {
+        type: 'hot-seat-dispatched',
+        state: remembered.state,
+        result: remembered.result,
+      };
+    }
+    const profile = await this.profileForSeason(request.manifestUrl, state.seasonYear);
+    this.throwIfCancelled(request.requestId);
+    const historicalCatalog = DRAFT_COMMAND_TYPES.has(command.type)
+      ? await this.catalogFor(request.catalogUrl)
+      : undefined;
+    this.throwIfCancelled(request.requestId);
+    const outcome = applyHotSeatCommand(state, command, {
+      nowIso,
+      profile,
+      context: this.engineContext,
+      ...(historicalCatalog === undefined ? {} : { historicalCatalog }),
+    });
+    const fields: ResponseFields = {
+      type: 'hot-seat-dispatched',
+      state: outcome.state,
+      result: outcome.result,
+    };
+    if (outcome.result.status === 'accepted') {
+      this.rememberDispatch(dedupeKey, command.runId, {
+        schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+        requestId: request.requestId,
+        type: 'hot-seat-dispatched',
+        state: outcome.state,
+        result: outcome.result,
+      });
+    }
+    return fields;
+  }
+
+  private rememberDispatch(key: string, runId: string, message: HotSeatWorkerMessage): void {
+    // A new run's outcome evicts every retained state from other runs, so
+    // the cache never holds stale or cross-run snapshots.
+    for (const [cachedKey, cached] of this.rememberedDispatches) {
+      if (cached.runId !== runId) this.rememberedDispatches.delete(cachedKey);
+    }
+    this.rememberedDispatches.delete(key);
+    this.rememberedDispatches.set(key, { runId, message });
+    while (this.rememberedDispatches.size > MAX_REMEMBERED_DISPATCHES) {
+      const oldest = this.rememberedDispatches.keys().next().value;
+      if (oldest === undefined) break;
+      this.rememberedDispatches.delete(oldest);
+    }
+  }
+
+  private async draftBoard(
+    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-draft-board-query' }>,
+  ): Promise<HotSeatDraftBoardView | null> {
+    const { state } = request;
+    const draft = state.draft;
+    if (draft === null) return null;
+    const catalog = await this.catalogFor(request.catalogUrl);
+    this.throwIfCancelled(request.requestId);
+    const board = hotSeatDraftBoard(state, catalog);
+    if (board === null) return null;
+    const historicalIdByProspectId = new Map(
+      board.prospects.map((prospect) => [prospect.prospectId, prospect.historicalPlayerId]),
+    );
+    const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
+    const currentSlot = draft.completed ? undefined : draft.order[draft.picks.length];
+    const nextUserSlot = draft.order
+      .slice(draft.picks.length)
+      .find((slot) => slot.teamId === state.userTeamId);
+    return {
+      draftYear: draft.draftYear,
+      scoutingLevel: draft.scoutingLevel,
+      completed: draft.completed,
+      lotteryFullyRevealed: draft.lotteryRevealCount >= draft.lottery.reveal.length,
+      onClock: currentSlot?.teamId === state.userTeamId,
+      currentPickNumber: currentSlot?.pickNumber ?? null,
+      currentPickTeamId: currentSlot?.teamId ?? null,
+      nextUserPickNumber: nextUserSlot?.pickNumber ?? null,
+      workoutsUsed: draft.workoutProspectIds.length,
+      workoutsRemaining: Math.max(
+        0,
+        HOT_SEAT_DRAFT_WORKOUT_LIMIT - draft.workoutProspectIds.length,
+      ),
+      order: draft.order,
+      picks: draft.picks,
+      entries: board.scouted.map((scouted) => {
+        const historicalPlayerId = historicalIdByProspectId.get(scouted.prospectId);
+        const draftedPickNumber = pickByProspectId.get(scouted.prospectId) ?? null;
+        return {
+          scouted,
+          ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
+          drafted: draftedPickNumber !== null,
+          draftedPickNumber,
+        };
+      }),
+    };
+  }
+
+  private tradeEvaluation(
+    state: HotSeatState,
+    proposal: TradeProposal,
+  ): HotSeatTradeEvaluationView {
+    const index = toTradeLeagueIndex(state);
+    const evaluation = evaluateTradeProposal(index, proposal);
+    const verdict = hotSeatTradeVerdict(state, proposal);
+    const user = evaluation.teams.find((team) => team.teamId === state.userTeamId) ?? null;
+    const partner = evaluation.teams.find((team) => team.teamId !== state.userTeamId) ?? null;
+    const extraVetoes = (
+      acceptance: typeof verdict.userAcceptance,
+      team: typeof user,
+    ): string[] => {
+      if (acceptance === null || team === null) return [];
+      return acceptance.reasons.filter((reason) => !team.vetoes.includes(reason));
+    };
+    return {
+      proposal,
+      legal: verdict.legal,
+      violations: verdict.violations.slice(0, 32).map((violation) => ({
+        code: violation.code,
+        teamId: violation.teamId as HotSeatTradeEvaluationView['violations'][number]['teamId'],
+        message: violation.message.slice(0, 320),
+      })),
+      user:
+        user === null ? null : teamEvaluationView(user, extraVetoes(verdict.userAcceptance, user)),
+      partner:
+        partner === null
+          ? null
+          : teamEvaluationView(partner, extraVetoes(verdict.partnerAcceptance, partner)),
+      partnerAccepted: verdict.partnerAccepted,
+      acceptedByAll: verdict.executable,
+    };
+  }
+
+  private catalogFor(rawUrl: string): Promise<HotSeatHistoricalCatalog> {
+    const url = this.absolute(rawUrl);
+    const cached = this.catalogCache.get(url);
+    if (cached !== undefined) return cached;
+    const promise = this.loadCatalog(url);
+    this.catalogCache.set(url, promise);
+    promise.catch(() => {
+      if (this.catalogCache.get(url) === promise) this.catalogCache.delete(url);
+    });
+    return promise;
+  }
+
+  private async loadCatalog(url: string): Promise<HotSeatHistoricalCatalog> {
+    try {
+      const bytes = await this.fetchBytesWithRetry(url);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      return parseHotSeatHistoricalCatalog(parsed);
+    } catch (error) {
+      throw new HotSeatWorkerRequestError(
+        'assets-unavailable',
+        `hot seat historical catalog unavailable: ${errorMessage(error, 'unknown load failure')}`,
+      );
+    }
+  }
+
+  private manifestFor(rawUrl: string): Promise<HoopRushManifest> {
+    const url = this.absolute(rawUrl);
+    const cached = this.manifestCache.get(url);
+    if (cached !== undefined) return cached;
+    const promise = this.loadManifest(url);
+    this.manifestCache.set(url, promise);
+    promise.catch(() => {
+      if (this.manifestCache.get(url) === promise) this.manifestCache.delete(url);
+    });
+    return promise;
+  }
+
+  private async loadManifest(url: string): Promise<HoopRushManifest> {
+    try {
+      const bytes = await this.fetchBytesWithRetry(url);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      return hoopRushManifestSchema.parse(parsed);
+    } catch (error) {
+      throw new HotSeatWorkerRequestError(
+        'assets-unavailable',
+        `hot seat manifest unavailable: ${errorMessage(error, 'unknown load failure')}`,
+      );
+    }
+  }
+
+  private async profileForSeason(
+    manifestUrl: string,
+    seasonYear: number,
+  ): Promise<EraSimulationProfile> {
+    const manifest = await this.manifestFor(manifestUrl);
+    const era = eraForSeasonYear(manifest, seasonYear);
+    const cacheKey = `${manifestUrl}:${era.eraId}`;
+    const cached = this.profileCache.get(cacheKey);
+    if (cached !== undefined) return cached;
+    const promise = this.loadProfile(manifestUrl, manifest, era.eraId);
+    this.profileCache.set(cacheKey, promise);
+    promise.catch(() => {
+      if (this.profileCache.get(cacheKey) === promise) this.profileCache.delete(cacheKey);
+    });
+    return promise;
+  }
+
+  private async loadProfile(
+    manifestUrl: string,
+    manifest: HoopRushManifest,
+    eraId: string,
+  ): Promise<EraSimulationProfile> {
+    const entry = manifest.eraSimulationProfiles.find((profile) => profile.eraId === eraId);
+    if (entry === undefined) {
+      throw new HotSeatWorkerRequestError(
+        'assets-unavailable',
+        `hot seat era simulation profile unavailable for ${eraId}`,
+      );
+    }
+    const url = resolveAgainstManifest(manifestUrl, entry.url, this.baseOrigin);
+    try {
+      const bytes = await this.fetchBytesWithRetry(url, entry.contentHash);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      return eraSimulationProfileSchema.parse(parsed);
+    } catch (error) {
+      throw new HotSeatWorkerRequestError(
+        'assets-unavailable',
+        `hot seat era simulation profile ${eraId} unavailable: ${errorMessage(error, 'unknown load failure')}`,
+      );
+    }
+  }
+
+  private async fetchBytesWithRetry(url: string, expectedHash?: string): Promise<ArrayBuffer> {
+    try {
+      const bytes = await this.fetchBytes(url);
+      if (expectedHash !== undefined) await verifySha256(bytes, expectedHash);
+      return bytes;
+    } catch (firstError) {
+      this.assetRetryCounter += 1;
+      const separator = url.includes('?') ? '&' : '?';
+      const retryUrl = `${url}${separator}hotSeatRetry=${String(this.assetRetryCounter)}`;
+      try {
+        const bytes = await this.fetchBytes(retryUrl);
+        if (expectedHash !== undefined) await verifySha256(bytes, expectedHash);
+        return bytes;
+      } catch {
+        throw firstError;
+      }
+    }
+  }
+}
+
+function eraForSeasonYear(manifest: HoopRushManifest, seasonYear: number): { eraId: string } {
+  const eras = [...manifest.eras].sort(
+    (left, right) =>
+      seasonYearOfSeasonKey(left.fromSeasonKey) - seasonYearOfSeasonKey(right.fromSeasonKey),
+  );
+  const matching = eras.find(
+    (era) =>
+      seasonYear >= seasonYearOfSeasonKey(era.fromSeasonKey) &&
+      seasonYear <= seasonYearOfSeasonKey(era.toSeasonKey),
+  );
+  if (matching !== undefined) return matching;
+  const first = eras[0];
+  const last = eras[eras.length - 1];
+  if (first !== undefined && seasonYear < seasonYearOfSeasonKey(first.fromSeasonKey)) return first;
+  if (last !== undefined) return last;
+  // A manifest with no eras cannot occur through the schema's consumers in
+  // practice; surface it as an asset failure at profile load time.
+  return { eraId: '' };
+}
+
+function errorResponse(
+  requestId: string,
+  code: HotSeatWorkerErrorCode,
+  message: string,
+): HotSeatWorkerMessage {
+  return hotSeatWorkerMessageSchema.parse({
+    schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
+    requestId,
+    type: 'hot-seat-error',
+    code,
+    message: message.slice(0, 512),
+  });
+}
