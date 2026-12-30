@@ -90,11 +90,7 @@ export function expandedMatchingLimit(outgoingSalaryDollars: number): number {
 }
 
 export function tradeTeamPayrollDollars(snapshot: TradeLeagueSnapshot, teamId: string): number {
-  let total = 0;
-  for (const player of snapshot.players) {
-    if (player.teamId === teamId) total += player.contract.salaryDollars;
-  }
-  return total;
+  return structuralDataFor(snapshot).payrollByTeam.get(teamId) ?? 0;
 }
 
 function tierForProjectedPayroll(
@@ -144,20 +140,42 @@ interface StructuralMaps {
   readonly assetOwnerById: ReadonlyMap<string, string>;
 }
 
-function buildMaps(snapshot: TradeLeagueSnapshot): StructuralMaps {
+interface StructuralData extends StructuralMaps {
+  readonly payrollByTeam: ReadonlyMap<string, number>;
+}
+
+const structuralCache = new WeakMap<TradeLeagueSnapshot, StructuralData>();
+
+function buildStructuralData(snapshot: TradeLeagueSnapshot): StructuralData {
   const teamById = new Map<string, TradeLeagueSnapshot['teams'][number]>();
   const playerById = new Map<string, TradePlayer>();
   const assetOwnerById = new Map<string, string>();
+  const payrollByTeam = new Map<string, number>();
   for (const team of snapshot.teams) {
     teamById.set(team.teamId, team);
+    payrollByTeam.set(team.teamId, 0);
     for (const asset of team.draftAssets) {
       assetOwnerById.set(asset.assetId, team.teamId);
     }
   }
   for (const player of snapshot.players) {
     playerById.set(player.playerId, player);
+    if (payrollByTeam.has(player.teamId)) {
+      payrollByTeam.set(
+        player.teamId,
+        (payrollByTeam.get(player.teamId) ?? 0) + player.contract.salaryDollars,
+      );
+    }
   }
-  return { teamById, playerById, assetOwnerById };
+  return { teamById, playerById, assetOwnerById, payrollByTeam };
+}
+
+function structuralDataFor(snapshot: TradeLeagueSnapshot): StructuralData {
+  const cached = structuralCache.get(snapshot);
+  if (cached !== undefined) return cached;
+  const built = buildStructuralData(snapshot);
+  structuralCache.set(snapshot, built);
+  return built;
 }
 
 function structuralViolations(
@@ -260,7 +278,7 @@ export function validateTrade(
   proposal: TradeProposal,
   thresholds: TradeApronThresholds = DEFAULT_TRADE_APRON_THRESHOLDS,
 ): TradeLegalityResult {
-  const maps = buildMaps(snapshot);
+  const { payrollByTeam, ...maps } = structuralDataFor(snapshot);
   const structural = structuralViolations(snapshot, proposal, maps);
   if (structural.length > 0) {
     return {
@@ -302,7 +320,7 @@ export function validateTrade(
       (total, player) => total + player.contract.salaryDollars,
       0,
     );
-    const payrollDollars = tradeTeamPayrollDollars(snapshot, side.teamId);
+    const payrollDollars = payrollByTeam.get(side.teamId) ?? 0;
     const projectedPayrollDollars = payrollDollars - outgoingSalaryDollars + incomingSalaryDollars;
     const tier = tierForProjectedPayroll(projectedPayrollDollars, thresholds);
     const capSpaceAvailableDollars = Math.max(

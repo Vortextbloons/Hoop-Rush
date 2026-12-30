@@ -252,7 +252,6 @@
     align-items: center;
     gap: 0.28rem;
     justify-self: start;
-    max-width: 100%;
     margin-top: 0.24rem;
     padding: 0.14rem 0.42rem;
     border: 1px solid color-mix(in oklab, var(--hs-warn, #f0a83a) 55%, transparent);
@@ -307,50 +306,6 @@
 
   .pick-stub :global(.pick-shop:disabled) {
     opacity: 0.55;
-  }
-
-  /* Below ~22rem the full-size internals leave the copy column too narrow
-     for the protection stamp, so it overflows into the Shop stub and clips.
-     Compact the year block, tile, and stub instead; the stamp may wrap. */
-  @container (max-width: 22.2rem) {
-    .pick-year-block {
-      min-width: 4.4rem;
-      padding: 0.55rem 0.45rem 0.55rem 0.65rem;
-    }
-
-    .pick-year {
-      font-size: 1.55rem;
-    }
-
-    .pick-round {
-      font-size: 0.55rem;
-    }
-
-    .pick-body {
-      gap: 0.5rem;
-      padding: 0.55rem 0.6rem;
-    }
-
-    .pick-club-tile {
-      width: 2.25rem;
-      height: 2.25rem;
-    }
-
-    .pick-headline {
-      font-size: 1.1rem;
-    }
-
-    .pick-stamp {
-      margin-top: 0.2rem;
-      padding: 0.12rem 0.34rem;
-      font-size: 0.54rem;
-      letter-spacing: 0.03em;
-      white-space: normal;
-    }
-
-    .pick-stub :global(.pick-shop) {
-      width: 3.1rem;
-    }
   }
 
   @media (max-width: 380px) {

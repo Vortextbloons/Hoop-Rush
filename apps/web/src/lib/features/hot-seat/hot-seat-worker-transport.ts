@@ -136,6 +136,12 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private readonly nextRequestId: () => string;
   private readonly timeoutMs: number | null;
   private worker: HotSeatWorkerLike | null = null;
+  private workerGeneration = 0;
+  private stateTokenCounter = 0;
+  private readonly stateTokens = new WeakMap<
+    HotSeatState,
+    { readonly generation: number; readonly token: string }
+  >();
   private readonly pending = new Map<string, PendingRequest>();
   private disposed = false;
 
@@ -155,6 +161,27 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     return this.pending.size > 0;
   }
 
+  /**
+   * Optionally preloads worker assets (manifest/profile, and the historical
+   * catalog for a new run) so the first create/scenario action avoids the
+   * cold fetch/parse. Failures are safe to ignore: caches clear on failure.
+   */
+  async warm(
+    input: { readonly seasonYear?: number; readonly loadCatalog?: boolean } = {},
+  ): Promise<void> {
+    const message = await this.call(
+      {
+        type: 'hot-seat-warm',
+        ...(input.seasonYear === undefined ? {} : { seasonYear: input.seasonYear }),
+        ...(input.loadCatalog === undefined ? {} : { loadCatalog: input.loadCatalog }),
+      },
+      {},
+    );
+    if (message.type !== 'hot-seat-warmed') {
+      throw new Error('hot seat worker returned an unexpected warm response');
+    }
+  }
+
   async createRun(
     request: HotSeatCreateRunRequest,
     options: HotSeatQueryOptions = {},
@@ -172,6 +199,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     if (message.type !== 'hot-seat-created') {
       throw new Error('hot seat worker returned an unexpected create response');
     }
+    this.registerState(message.state, message.stateToken);
     return message.state;
   }
 
@@ -182,15 +210,16 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     const message = await this.call(
       {
         type: 'hot-seat-dispatch',
-        state: request.state,
         command: request.command,
         nowIso: request.nowIso,
       },
       options,
+      request.state,
     );
     if (message.type !== 'hot-seat-dispatched') {
       throw new Error('hot seat worker returned an unexpected dispatch response');
     }
+    this.registerState(message.state, message.stateToken);
     return { state: message.state, result: message.result };
   }
 
@@ -198,7 +227,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatDraftBoardView | null> {
-    const message = await this.call({ type: 'hot-seat-draft-board-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-draft-board-query' }, options, state);
     return expectType(message, 'hot-seat-draft-board').board;
   }
 
@@ -206,7 +235,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatLotteryRevealView | null> {
-    const message = await this.call({ type: 'hot-seat-lottery-view-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-lottery-view-query' }, options, state);
     return expectType(message, 'hot-seat-lottery-view').view;
   }
 
@@ -214,7 +243,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatTradeBlock> {
-    const message = await this.call({ type: 'hot-seat-trade-block-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-trade-block-query' }, options, state);
     return expectType(message, 'hot-seat-trade-block').block;
   }
 
@@ -224,8 +253,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     options: HotSeatQueryOptions = {},
   ): Promise<TradeOffer[]> {
     const message = await this.call(
-      { type: 'hot-seat-shop-trade-query', state, shopRequest },
+      { type: 'hot-seat-shop-trade-query', shopRequest },
       options,
+      state,
     );
     return expectType(message, 'hot-seat-shop-trade').offers;
   }
@@ -236,8 +266,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatTradeEvaluationView> {
     const message = await this.call(
-      { type: 'hot-seat-trade-evaluation-query', state, proposal },
+      { type: 'hot-seat-trade-evaluation-query', proposal },
       options,
+      state,
     );
     return expectType(message, 'hot-seat-trade-evaluation').evaluation;
   }
@@ -251,11 +282,11 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     const message = await this.call(
       {
         type: 'hot-seat-trade-counters-query',
-        state,
         proposal,
         ...(maxCounters === undefined ? {} : { maxCounters }),
       },
       options,
+      state,
     );
     return expectType(message, 'hot-seat-trade-counters').counters;
   }
@@ -264,7 +295,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatRotationProjection> {
-    const message = await this.call({ type: 'hot-seat-rotation-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-rotation-query' }, options, state);
     return expectType(message, 'hot-seat-rotation').projection;
   }
 
@@ -272,7 +303,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatCapSummary> {
-    const message = await this.call({ type: 'hot-seat-cap-summary-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-cap-summary-query' }, options, state);
     return expectType(message, 'hot-seat-cap-summary').summary;
   }
 
@@ -283,7 +314,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     readonly east: MessageOf<'hot-seat-standings'>['east'];
     readonly west: MessageOf<'hot-seat-standings'>['west'];
   }> {
-    const message = await this.call({ type: 'hot-seat-standings-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-standings-query' }, options, state);
     const standings = expectType(message, 'hot-seat-standings');
     return { east: standings.east, west: standings.west };
   }
@@ -292,7 +323,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatOffseasonBoard | null> {
-    const message = await this.call({ type: 'hot-seat-offseason-board-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-offseason-board-query' }, options, state);
     return expectType(message, 'hot-seat-offseason-board').board;
   }
 
@@ -303,8 +334,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   ): Promise<HotSeatOffseasonOfferResult> {
     const { playerId, ...offer } = query;
     const message = await this.call(
-      { type: 'hot-seat-offseason-offer-preview-query', state, playerId, offer },
+      { type: 'hot-seat-offseason-offer-preview-query', playerId, offer },
       options,
+      state,
     );
     return expectType(message, 'hot-seat-offseason-offer-preview').result;
   }
@@ -313,7 +345,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatPatienceBoard> {
-    const message = await this.call({ type: 'hot-seat-patience-board-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-patience-board-query' }, options, state);
     return expectType(message, 'hot-seat-patience-board').board;
   }
 
@@ -321,7 +353,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatSeatOutlook> {
-    const message = await this.call({ type: 'hot-seat-seat-outlook-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-seat-outlook-query' }, options, state);
     return expectType(message, 'hot-seat-seat-outlook').outlook;
   }
 
@@ -329,7 +361,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     state: HotSeatState,
     options: HotSeatQueryOptions = {},
   ): Promise<HotSeatOutcomeView> {
-    const message = await this.call({ type: 'hot-seat-outcome-view-query', state }, options);
+    const message = await this.call({ type: 'hot-seat-outcome-view-query' }, options, state);
     return expectType(message, 'hot-seat-outcome-view').view;
   }
 
@@ -341,10 +373,10 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     const message = await this.call(
       {
         type: 'hot-seat-wire-feed-query',
-        state,
         ...(maxSparks === undefined ? {} : { maxSparks }),
       },
       options,
+      state,
     );
     return expectType(message, 'hot-seat-wire-feed').feed;
   }
@@ -370,20 +402,24 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private call(
     requestFields: Record<string, unknown>,
     options: HotSeatQueryOptions,
+    state?: HotSeatState,
   ): Promise<AnyWorkerMessage> {
     if (this.disposed) return Promise.reject(new Error(DISPOSED_MESSAGE));
     const signal = options.signal ?? null;
     if (signal?.aborted) return Promise.reject(abortError());
     if (options.expectedRevision !== undefined) {
-      const state = (requestFields as { state?: { revision?: unknown } }).state;
-      if (state?.revision !== options.expectedRevision) {
+      const revision = state?.revision;
+      if (revision !== options.expectedRevision) {
         return Promise.reject(
           new Error(
-            `stale hot seat state: query expected revision ${String(options.expectedRevision)}, got ${String(state?.revision)}`,
+            `stale hot seat state: query expected revision ${String(options.expectedRevision)}, got ${String(revision)}`,
           ),
         );
       }
     }
+    const worker = this.ensureWorker();
+    const stateFields =
+      state === undefined ? {} : this.stateFieldsFor(state, this.workerGeneration);
     const requestId = this.nextRequestId();
     const request = hotSeatWorkerRequestSchema.parse({
       schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
@@ -391,8 +427,8 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       catalogUrl: this.catalogUrl,
       manifestUrl: this.manifestUrl,
       ...requestFields,
+      ...stateFields,
     });
-    const worker = this.ensureWorker();
     return new Promise<AnyWorkerMessage>((resolve, reject) => {
       const pending: PendingRequest = {
         requestId,
@@ -428,8 +464,28 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     });
   }
 
+  private stateFieldsFor(
+    state: HotSeatState,
+    generation: number,
+  ): { readonly state?: HotSeatState; readonly stateToken: string } {
+    const entry = this.stateTokens.get(state);
+    if (entry !== undefined && entry.generation === generation) {
+      return { stateToken: entry.token };
+    }
+    this.stateTokenCounter += 1;
+    const token = `client-state-${String(this.stateTokenCounter)}`;
+    this.stateTokens.set(state, { generation, token });
+    return { state, stateToken: token };
+  }
+
+  private registerState(state: HotSeatState, token: string | undefined): void {
+    if (token === undefined) return;
+    this.stateTokens.set(state, { generation: this.workerGeneration, token });
+  }
+
   private ensureWorker(): HotSeatWorkerLike {
     if (this.worker !== null) return this.worker;
+    this.workerGeneration += 1;
     const worker = this.createWorker();
     this.worker = worker;
     worker.onmessage = (event) => {
@@ -452,6 +508,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
           ),
         );
         return;
+      }
+      if (message.type === 'hot-seat-created' || message.type === 'hot-seat-dispatched') {
+        this.registerState(message.state, message.stateToken);
       }
       this.settle(pending, message);
     };

@@ -21,7 +21,27 @@
   import { formatClock } from '#lib/format.js';
   import { onMount, untrack } from 'svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
-  import { isDarkLogoTeam, teamIdentityOf } from './hot-seat-presentation.js';
+  import { buildHotSeatGamecastTimeline } from './hot-seat-gamecast-moments.js';
+  import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+
+  // Deterministic confetti burst for a won game's final takeover.
+  const WIN_CONFETTI = [
+    { x: 4, delay: 0, duration: 1250, rotate: 210, drift: -24, tone: 'gold' },
+    { x: 10, delay: 170, duration: 1460, rotate: -260, drift: 14, tone: 'team' },
+    { x: 16, delay: 80, duration: 1180, rotate: 300, drift: -10, tone: 'ink' },
+    { x: 23, delay: 260, duration: 1540, rotate: -190, drift: 28, tone: 'gold' },
+    { x: 30, delay: 40, duration: 1360, rotate: 240, drift: -16, tone: 'team' },
+    { x: 37, delay: 310, duration: 1610, rotate: -320, drift: 10, tone: 'gold' },
+    { x: 44, delay: 130, duration: 1240, rotate: 200, drift: -28, tone: 'ink' },
+    { x: 51, delay: 230, duration: 1500, rotate: -230, drift: 18, tone: 'team' },
+    { x: 58, delay: 20, duration: 1420, rotate: 280, drift: -12, tone: 'gold' },
+    { x: 65, delay: 340, duration: 1320, rotate: -270, drift: 24, tone: 'ink' },
+    { x: 72, delay: 110, duration: 1560, rotate: 320, drift: -18, tone: 'gold' },
+    { x: 79, delay: 280, duration: 1280, rotate: -200, drift: 16, tone: 'team' },
+    { x: 86, delay: 60, duration: 1480, rotate: 250, drift: -22, tone: 'gold' },
+    { x: 92, delay: 210, duration: 1380, rotate: -300, drift: 12, tone: 'ink' },
+    { x: 97, delay: 150, duration: 1220, rotate: 220, drift: -8, tone: 'team' },
+  ] as const;
 
   // Read-only GameCast replay of a just-simmed Hot Seat game. The game is
   // already played, saved, and in the books; this only walks its possession
@@ -81,6 +101,40 @@
         : 'Opponent ball'
       : null,
   );
+
+  const userTeamName = $derived(game.result[userSide].displayName);
+  const opponentTeamName = $derived(game.result[homeIsUser ? 'away' : 'home'].displayName);
+  const opponentColor = $derived(
+    teamColorsOf(game.result[homeIsUser ? 'away' : 'home'].teamId).primary,
+  );
+  const timeline = $derived(buildHotSeatGamecastTimeline(game, userSide));
+  const momentState = $derived(timeline.stateAt(cursor, finished));
+  const tickerAccent = $derived.by(() => {
+    const side = momentState.moment?.side ?? momentState.run?.side ?? null;
+    if (side === 'user') return 'var(--hs-rim)';
+    if (side === 'opponent') return opponentColor;
+    return 'var(--hs-ink)';
+  });
+  const tickerKicker = $derived.by(() => {
+    if (momentState.clutch && momentState.run !== null) return 'Clutch time · Scoring run';
+    if (momentState.run !== null) return 'Scoring run';
+    if (momentState.clutch) return 'Clutch time';
+    if (frame.kind === 'period') return 'Period';
+    return possession ?? 'Live';
+  });
+  const tickerTitle = $derived.by(() => {
+    if (momentState.run !== null) {
+      return `${momentState.run.label} · ${momentState.run.side === 'user' ? userTeamName : opponentTeamName}`;
+    }
+    if (frame.caption !== null) return frame.caption;
+    if (frame.kind === 'period') return `${gamecastPeriodLabel(frame.period + 1)} underway`;
+    return possession ?? 'Tip-off';
+  });
+  const tickerDetail = $derived.by(() => {
+    if (momentState.run !== null) return frame.caption;
+    if (momentState.clutch) return 'Final 2:00 · One-possession game';
+    return null;
+  });
 
   interface HotSeatPanelRow extends GamecastLivePanelRow {
     readonly playerId: string;
@@ -162,7 +216,7 @@
   }
 </script>
 
-<div class="broadcast hs-gc">
+<div class="broadcast hs-gc" style={`--hs-gc-opp:${opponentColor};`}>
   <GamecastLiveLayout label="Hot Seat gamecast" progress={finished ? 1 : progress}>
     {#snippet scoreboard()}
       <GamecastScoreboardHeader
@@ -201,6 +255,69 @@
     {/snippet}
 
     {#snippet content()}
+      {#if finished && momentState.final !== null}
+        {@const final = momentState.final}
+        {#key replayKey}
+          <section
+            class="hs-gc-final"
+            data-outcome={final.outcome}
+            role="status"
+            aria-label={`Final: ${final.outcome === 'win' ? 'win' : 'loss'} ${final.score}`}
+          >
+            {#if final.outcome === 'win'}
+              <div class="hs-gc-final-confetti" aria-hidden="true">
+                {#each WIN_CONFETTI as piece, index (index)}
+                  <i
+                    data-tone={piece.tone}
+                    style={`--x:${String(piece.x)}%;--delay:${String(piece.delay)}ms;--dur:${String(piece.duration)}ms;--rot:${String(piece.rotate)}deg;--drift:${String(piece.drift)}px;`}
+                  ></i>
+                {/each}
+              </div>
+            {/if}
+            <div class="hs-gc-final-copy">
+              <span class="hs-gc-final-kicker">Final</span>
+              <strong class="hs-gc-final-title">{final.outcome === 'win' ? 'Win' : 'Loss'}</strong>
+              {#if final.notes.length > 0}
+                <span class="hs-gc-final-notes">
+                  {#each final.notes as note (note)}
+                    <em>{note}</em>
+                  {/each}
+                </span>
+              {/if}
+            </div>
+            <strong class="hs-gc-final-score">{final.score}</strong>
+          </section>
+        {/key}
+      {:else}
+        <div
+          class="hs-gc-ticker"
+          data-emphasis={momentState.moment !== null ? 'true' : undefined}
+          data-kind={momentState.moment?.kind ?? (momentState.run !== null ? 'run' : 'live')}
+          data-side={momentState.moment?.side ?? momentState.run?.side ?? undefined}
+          style={`--hs-gc-accent:${tickerAccent};`}
+          role={momentState.moment !== null ? 'status' : undefined}
+          aria-live={momentState.moment !== null ? 'polite' : 'off'}
+        >
+          {#if momentState.moment !== null}
+            {#key momentState.moment.id}
+              <div class="hs-gc-ticker-row">
+                <span class="hs-gc-ticker-kicker">{momentState.moment.kicker}</span>
+                <strong class="hs-gc-ticker-title">{momentState.moment.title}</strong>
+                <span class="hs-gc-ticker-detail">{momentState.moment.detail}</span>
+              </div>
+            {/key}
+          {:else}
+            <div class="hs-gc-ticker-row">
+              <span class="hs-gc-ticker-kicker">{tickerKicker}</span>
+              <strong class="hs-gc-ticker-title">{tickerTitle}</strong>
+              {#if tickerDetail !== null}
+                <span class="hs-gc-ticker-detail">{tickerDetail}</span>
+              {/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
+
       <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
         <GamecastPlaybackControls
           {paused}
@@ -299,5 +416,349 @@
 
   .hs-gc :global(.bc-ident) {
     gap: 8px;
+  }
+
+  .hs-gc-ticker {
+    position: relative;
+    display: grid;
+    align-items: center;
+    min-height: 3.15rem;
+    overflow: hidden;
+    padding: 0.5rem 0.85rem 0.5rem 1.05rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.4rem;
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 14%, transparent) 0%,
+        transparent 48%
+      ),
+      rgb(10 13 18 / 0.82);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  .hs-gc-ticker::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 4px;
+    background: var(--hs-gc-accent, var(--hs-rim));
+  }
+
+  .hs-gc-ticker-row {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.2rem 0.65rem;
+    min-width: 0;
+  }
+
+  .hs-gc-ticker-kicker {
+    flex: none;
+    padding: 0.13rem 0.42rem;
+    border: 1px solid color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 40%, transparent);
+    border-radius: 0.2rem;
+    background: color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 15%, transparent);
+    color: var(--hs-gc-accent, var(--hs-rim));
+    font-family: var(--hs-font-body);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hs-gc-ticker-title {
+    min-width: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.02rem, 1.7vw, 1.32rem);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 1.05;
+    text-transform: uppercase;
+  }
+
+  .hs-gc-ticker-detail {
+    margin-left: auto;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hs-gc-ticker[data-kind='run'] {
+    border-color: color-mix(in oklab, var(--hs-gc-accent) 34%, var(--hs-line));
+  }
+
+  .hs-gc-ticker[data-emphasis='true'] {
+    border-color: color-mix(in oklab, var(--hs-gc-accent) 55%, var(--hs-line));
+    background:
+      linear-gradient(
+        90deg,
+        color-mix(in oklab, var(--hs-gc-accent) 26%, transparent) 0%,
+        transparent 72%
+      ),
+      rgb(10 13 18 / 0.92);
+  }
+
+  .hs-gc-ticker[data-emphasis='true']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 18%,
+      color-mix(in oklab, var(--hs-gc-accent) 38%, transparent) 46%,
+      transparent 74%
+    );
+    transform: translateX(-115%);
+    animation: hs-gc-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .hs-gc-ticker[data-emphasis='true'] .hs-gc-ticker-row {
+    animation: hs-gc-lower-third-in 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hs-gc-ticker[data-kind='buzzer-beater'] {
+    border-color: color-mix(in oklab, var(--hs-gold) 60%, var(--hs-line));
+  }
+
+  .hs-gc-ticker[data-kind='buzzer-beater'] .hs-gc-ticker-kicker {
+    border-color: color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-gold) 20%, transparent);
+    color: var(--hs-gold-bright);
+  }
+
+  .hs-gc-final {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem 1.5rem;
+    min-height: 5.4rem;
+    overflow: hidden;
+    padding: 0.85rem 1.15rem;
+    border: 1px solid color-mix(in oklab, var(--hs-rim) 58%, var(--hs-line));
+    border-radius: 0.45rem;
+    background:
+      radial-gradient(
+        120% 160% at 0% 0%,
+        color-mix(in oklab, var(--hs-rim) 30%, transparent) 0%,
+        transparent 58%
+      ),
+      radial-gradient(
+        90% 140% at 100% 100%,
+        color-mix(in oklab, var(--hs-gc-opp, var(--hs-rim-2)) 14%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(135deg, #161b24 0%, #0b0e14 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.1),
+      0 18px 36px -26px color-mix(in oklab, var(--hs-rim) 60%, transparent);
+    animation: hs-gc-final-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hs-gc-final[data-outcome='loss'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 45%, var(--hs-line));
+    background:
+      radial-gradient(
+        120% 160% at 0% 0%,
+        color-mix(in oklab, var(--hs-bad) 18%, transparent) 0%,
+        transparent 58%
+      ),
+      linear-gradient(135deg, #16181f 0%, #0b0e14 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+  }
+
+  .hs-gc-final::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      100deg,
+      transparent 22%,
+      color-mix(in oklab, var(--hs-ink) 20%, transparent) 46%,
+      transparent 72%
+    );
+    transform: translateX(-115%);
+    animation: hs-gc-sweep 920ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+  }
+
+  .hs-gc-final-copy {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+  }
+
+  .hs-gc-final-kicker {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hs-gc-final-title {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.9rem, 4vw, 2.65rem);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 0.86;
+    text-transform: uppercase;
+  }
+
+  .hs-gc-final[data-outcome='win'] .hs-gc-final-title {
+    color: var(--hs-rim-text);
+    text-shadow: 0 0 28px color-mix(in oklab, var(--hs-rim) 58%, transparent);
+  }
+
+  .hs-gc-final[data-outcome='loss'] .hs-gc-final-title {
+    color: #fca5a5;
+  }
+
+  .hs-gc-final-notes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 0.1rem;
+  }
+
+  .hs-gc-final-notes em {
+    padding: 0.1rem 0.45rem;
+    border: 1px solid color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    border-radius: 0.2rem;
+    background: color-mix(in oklab, var(--hs-gold) 18%, transparent);
+    color: var(--hs-gold-bright);
+    font-family: var(--hs-font-body);
+    font-size: 0.65rem;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hs-gc-final-score {
+    position: relative;
+    z-index: 1;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(2.1rem, 4.6vw, 3rem);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    line-height: 0.9;
+  }
+
+  .hs-gc-final-confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hs-gc-final-confetti i {
+    position: absolute;
+    top: -0.9rem;
+    left: var(--x);
+    width: 0.4rem;
+    height: 0.82rem;
+    border-radius: 1px;
+    opacity: 0;
+    animation: hs-gc-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1) var(--delay) forwards;
+  }
+
+  .hs-gc-final-confetti i[data-tone='gold'] {
+    background: var(--hs-gold-bright);
+  }
+
+  .hs-gc-final-confetti i[data-tone='team'] {
+    background: var(--hs-rim);
+  }
+
+  .hs-gc-final-confetti i[data-tone='ink'] {
+    background: var(--hs-ink);
+  }
+
+  @keyframes hs-gc-lower-third-in {
+    from {
+      opacity: 0;
+      transform: translateX(-18px);
+    }
+    to {
+      opacity: 1;
+      transform: translateX(0);
+    }
+  }
+
+  @keyframes hs-gc-sweep {
+    from {
+      opacity: 0.9;
+      transform: translateX(-115%);
+    }
+    to {
+      opacity: 0;
+      transform: translateX(115%);
+    }
+  }
+
+  @keyframes hs-gc-final-in {
+    from {
+      opacity: 0;
+      transform: translateY(-8px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes hs-gc-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    12% {
+      opacity: 1;
+    }
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--drift), 8.5rem, 0) rotate(var(--rot));
+    }
+  }
+
+  @media (max-width: 520px) {
+    .hs-gc-ticker-detail {
+      margin-left: 0;
+      width: 100%;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-gc-ticker[data-emphasis='true']::after,
+    .hs-gc-ticker[data-emphasis='true'] .hs-gc-ticker-row,
+    .hs-gc-final,
+    .hs-gc-final::after,
+    .hs-gc-final-confetti i {
+      animation: none !important;
+    }
+
+    .hs-gc-final-confetti {
+      display: none;
+    }
   }
 </style>

@@ -636,8 +636,45 @@
     }
   }
 
+  .trade-action-row[data-tone='approved'] .trade-verdict-icon {
+    box-shadow: 0 0 18px color-mix(in oklab, var(--hs-good, #2ec971) 45%, transparent);
+    animation: trade-approved-pop 460ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .trade-action-row[data-tone='approved'] .trade-verdict-copy strong {
+    animation: trade-approved-copy-in 380ms var(--hs-ease-out, ease-out) backwards;
+  }
+
+  @keyframes trade-approved-pop {
+    0% {
+      opacity: 0;
+      transform: scale(0.55) rotate(-14deg);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.12) rotate(3deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes trade-approved-copy-in {
+    from {
+      opacity: 0;
+      transform: translateX(-7px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    .trade-spin-wrap-active {
+    .trade-spin-wrap-active,
+    .trade-action-row[data-tone='approved'] .trade-verdict-icon,
+    .trade-action-row[data-tone='approved'] .trade-verdict-copy strong {
       animation: none;
     }
   }

@@ -166,6 +166,16 @@ export class HotSeatController {
     return 'assets';
   }
 
+  private prewarmWorker(seasonYear: number, loadCatalog = false): void {
+    const transport = this.browserSession.transport as {
+      warm?: (input: { seasonYear?: number; loadCatalog?: boolean }) => Promise<void>;
+    };
+    if (typeof transport.warm !== 'function') return;
+    void transport.warm(loadCatalog ? { seasonYear, loadCatalog: true } : { seasonYear }).catch(() => {
+      // Warm-up is best-effort; normal requests retry cached assets on failure.
+    });
+  }
+
   async load(): Promise<void> {
     if (this.isDisposed()) return;
     this.error = null;
@@ -186,12 +196,15 @@ export class HotSeatController {
         if (snapshot.state.status === 'completed' || snapshot.state.status === 'fired') {
           this.viewMode = 'report';
           void this.ensureOutcome();
+          this.prewarmWorker(snapshot.state.seasonYear);
         } else {
           this.viewMode = 'hub';
           void this.loadVisibleQueries();
+          this.prewarmWorker(snapshot.state.seasonYear);
         }
       } else {
         this.viewMode = 'shelf';
+        this.prewarmWorker(scenarioMetaOf(this.selectedScenarioId).seasonYear, true);
       }
     } catch (cause) {
       if (this.isDisposed()) return;
@@ -238,7 +251,6 @@ export class HotSeatController {
         tone: 'positive',
         text: `Started ${meta.teamName} (${meta.seasonKey}). Save created locally.`,
       };
-      await this.refreshRecords();
       void this.loadVisibleQueries();
       return true;
     } catch (cause) {
@@ -695,7 +707,8 @@ export class HotSeatController {
       ) {
         this.viewMode = 'report';
       }
-      await this.refreshRecords();
+      // Scenario records are only surfaced on the entry shelf, which refreshes
+      // them on return; skipping this read keeps stepped sims and moves snappy.
       if (this.viewMode === 'report') {
         void this.ensureOutcome();
       } else {

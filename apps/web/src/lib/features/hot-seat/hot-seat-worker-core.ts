@@ -76,6 +76,11 @@ const DRAFT_COMMAND_TYPES: ReadonlySet<HotSeatCommand['type']> = new Set([
 // retry or two for the active run are worth retaining; sessions serialize
 // dispatches, so an immediate duplicate is the only retry that matters.
 const MAX_REMEMBERED_DISPATCHES = 2;
+// The transport reuses a state token across the dispatch and follow-up
+// queries it triggers. Keeping the most recent states covers the active
+// state, queries already queued against the previous state, and remembered
+// retry outcomes without retaining the whole run's history.
+const MAX_CACHED_STATES = 8;
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error ? error.message : fallback;
@@ -185,9 +190,11 @@ export class HotSeatWorkerCore {
     string,
     { readonly runId: string; readonly message: HotSeatWorkerMessage }
   >();
+  private readonly cachedStates = new Map<string, HotSeatState>();
   private readonly cancelledRequests = new Set<string>();
   private tail: Promise<void> = Promise.resolve();
   private assetRetryCounter = 0;
+  private stateTokenCounter = 0;
 
   constructor(deps: HotSeatWorkerCoreDeps = {}) {
     this.fetchBytes = deps.fetchBytes ?? defaultFetchBytes;
@@ -197,6 +204,49 @@ export class HotSeatWorkerCore {
 
   private absolute(url: string): string {
     return absolutizeUrl(url, this.baseOrigin);
+  }
+
+  private rememberState(state: HotSeatState): string {
+    this.stateTokenCounter += 1;
+    const token = `state-${String(this.stateTokenCounter)}`;
+    this.cachedStates.set(token, state);
+    while (this.cachedStates.size > MAX_CACHED_STATES) {
+      const oldest = this.cachedStates.keys().next().value;
+      if (oldest === undefined) break;
+      this.cachedStates.delete(oldest);
+    }
+    return token;
+  }
+
+  private stateFor(request: {
+    readonly state?: HotSeatState;
+    readonly stateToken?: string;
+  }): HotSeatState {
+    if (request.state !== undefined) {
+      if (request.stateToken !== undefined) {
+        this.cachedStates.delete(request.stateToken);
+        this.cachedStates.set(request.stateToken, request.state);
+        while (this.cachedStates.size > MAX_CACHED_STATES) {
+          const oldest = this.cachedStates.keys().next().value;
+          if (oldest === undefined) break;
+          this.cachedStates.delete(oldest);
+        }
+      }
+      return request.state;
+    }
+    const token = request.stateToken;
+    if (token !== undefined) {
+      const cached = this.cachedStates.get(token);
+      if (cached !== undefined) {
+        this.cachedStates.delete(token);
+        this.cachedStates.set(token, cached);
+        return cached;
+      }
+    }
+    throw new HotSeatWorkerRequestError(
+      'invalid-query',
+      'hot seat worker could not resolve the supplied state',
+    );
   }
 
   /** Test/diagnostic introspection: catalog versions parsed so far. */
@@ -257,49 +307,66 @@ export class HotSeatWorkerCore {
   private async executeRequest(
     request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
   ): Promise<ResponseFields> {
-    switch (request.type) {
-      case 'hot-seat-create-run': {
-        const catalog = await this.catalogFor(request.catalogUrl);
-        this.throwIfCancelled(request.requestId);
-        const state = createHotSeatScenarioState({
-          scenarioId: request.scenarioId,
-          runId: request.runId,
-          catalog,
-          runSeed: request.runSeed,
-          nowIso: request.nowIso,
-        });
-        const validated = hotSeatStateSchema.parse(state);
-        if (validated.header.scenarioId !== request.scenarioId) {
-          throw new HotSeatWorkerRequestError(
-            'internal',
-            `hot seat scenario ${request.scenarioId} did not preserve its scenario id on the created state`,
-          );
-        }
-        return { type: 'hot-seat-created', state: validated };
+    if (request.type === 'hot-seat-create-run') {
+      const catalog = await this.catalogFor(request.catalogUrl);
+      this.throwIfCancelled(request.requestId);
+      const state = createHotSeatScenarioState({
+        scenarioId: request.scenarioId,
+        runId: request.runId,
+        catalog,
+        runSeed: request.runSeed,
+        nowIso: request.nowIso,
+      });
+      const validated = hotSeatStateSchema.parse(state);
+      if (validated.header.scenarioId !== request.scenarioId) {
+        throw new HotSeatWorkerRequestError(
+          'internal',
+          `hot seat scenario ${request.scenarioId} did not preserve its scenario id on the created state`,
+        );
       }
+      return {
+        type: 'hot-seat-created',
+        state: validated,
+        stateToken: this.rememberState(validated),
+      };
+    }
+    if (request.type === 'hot-seat-warm') {
+      const work: Array<Promise<unknown>> = [this.manifestFor(request.manifestUrl)];
+      if (request.loadCatalog === true) work.push(this.catalogFor(request.catalogUrl));
+      await Promise.all(work);
+      this.throwIfCancelled(request.requestId);
+      if (request.seasonYear !== undefined) {
+        await this.profileForSeason(request.manifestUrl, request.seasonYear);
+      }
+      this.throwIfCancelled(request.requestId);
+      return { type: 'hot-seat-warmed' };
+    }
+
+    const state = this.stateFor(request);
+    switch (request.type) {
       case 'hot-seat-dispatch': {
-        return this.dispatch(request);
+        return this.dispatch(request, state);
       }
       case 'hot-seat-draft-board-query': {
-        return { type: 'hot-seat-draft-board', board: await this.draftBoard(request) };
+        return { type: 'hot-seat-draft-board', board: await this.draftBoard(request, state) };
       }
       case 'hot-seat-lottery-view-query': {
-        return { type: 'hot-seat-lottery-view', view: hotSeatLotteryRevealView(request.state) };
+        return { type: 'hot-seat-lottery-view', view: hotSeatLotteryRevealView(state) };
       }
       case 'hot-seat-trade-block-query': {
-        return { type: 'hot-seat-trade-block', block: hotSeatTradeBlock(request.state) };
+        return { type: 'hot-seat-trade-block', block: hotSeatTradeBlock(state) };
       }
       case 'hot-seat-shop-trade-query': {
         const { shopRequest } = request;
-        if (shopRequest.teamId !== request.state.userTeamId) {
+        if (shopRequest.teamId !== state.userTeamId) {
           throw new HotSeatWorkerRequestError(
             'invalid-query',
-            `hot seat trade shop team ${shopRequest.teamId} is not the user team ${request.state.userTeamId}`,
+            `hot seat trade shop team ${shopRequest.teamId} is not the user team ${state.userTeamId}`,
           );
         }
         return {
           type: 'hot-seat-shop-trade',
-          offers: hotSeatShopTradeTarget(request.state, shopRequest.target, {
+          offers: hotSeatShopTradeTarget(state, shopRequest.target, {
             maxOffers: shopRequest.maxOffers ?? 5,
           }),
         };
@@ -307,49 +374,49 @@ export class HotSeatWorkerCore {
       case 'hot-seat-trade-evaluation-query': {
         return {
           type: 'hot-seat-trade-evaluation',
-          evaluation: this.tradeEvaluation(request.state, request.proposal),
+          evaluation: this.tradeEvaluation(state, request.proposal),
         };
       }
       case 'hot-seat-trade-counters-query': {
         return {
           type: 'hot-seat-trade-counters',
-          counters: hotSeatLegalTradeCounters(request.state, request.proposal, {
+          counters: hotSeatLegalTradeCounters(state, request.proposal, {
             maxCounters: request.maxCounters ?? 5,
           }),
         };
       }
       case 'hot-seat-rotation-query': {
-        return { type: 'hot-seat-rotation', projection: hotSeatRotationProjection(request.state) };
+        return { type: 'hot-seat-rotation', projection: hotSeatRotationProjection(state) };
       }
       case 'hot-seat-cap-summary-query': {
-        return { type: 'hot-seat-cap-summary', summary: buildHotSeatCapSummary(request.state) };
+        return { type: 'hot-seat-cap-summary', summary: buildHotSeatCapSummary(state) };
       }
       case 'hot-seat-standings-query': {
-        const standings = computeHotSeatStandings(request.state);
+        const standings = computeHotSeatStandings(state);
         return { type: 'hot-seat-standings', east: standings.east, west: standings.west };
       }
       case 'hot-seat-offseason-board-query': {
-        return { type: 'hot-seat-offseason-board', board: hotSeatOffseasonBoard(request.state) };
+        return { type: 'hot-seat-offseason-board', board: hotSeatOffseasonBoard(state) };
       }
       case 'hot-seat-offseason-offer-preview-query': {
         return {
           type: 'hot-seat-offseason-offer-preview',
-          result: hotSeatOffseasonOfferPreview(request.state, request.playerId, request.offer),
+          result: hotSeatOffseasonOfferPreview(state, request.playerId, request.offer),
         };
       }
       case 'hot-seat-patience-board-query': {
-        return { type: 'hot-seat-patience-board', board: buildHotSeatPatienceBoard(request.state) };
+        return { type: 'hot-seat-patience-board', board: buildHotSeatPatienceBoard(state) };
       }
       case 'hot-seat-seat-outlook-query': {
-        return { type: 'hot-seat-seat-outlook', outlook: buildHotSeatSeatOutlook(request.state) };
+        return { type: 'hot-seat-seat-outlook', outlook: buildHotSeatSeatOutlook(state) };
       }
       case 'hot-seat-outcome-view-query': {
-        return { type: 'hot-seat-outcome-view', view: buildHotSeatOutcomeView(request.state) };
+        return { type: 'hot-seat-outcome-view', view: buildHotSeatOutcomeView(state) };
       }
       case 'hot-seat-wire-feed-query': {
         return {
           type: 'hot-seat-wire-feed',
-          feed: buildHotSeatWireFeed(request.state, {
+          feed: buildHotSeatWireFeed(state, {
             ...(request.maxSparks === undefined ? {} : { maxSparks: request.maxSparks }),
           }),
         };
@@ -359,14 +426,23 @@ export class HotSeatWorkerCore {
 
   private async dispatch(
     request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-dispatch' }>,
+    state: HotSeatState,
   ): Promise<ResponseFields> {
-    const { state, command, nowIso } = request;
+    const { command, nowIso } = request;
     const dedupeKey = `${command.runId}:${command.commandId}:${String(command.expectedRevision)}`;
     const remembered = this.rememberedDispatches.get(dedupeKey)?.message;
     if (remembered !== undefined && remembered.type === 'hot-seat-dispatched') {
+      let stateToken = remembered.stateToken;
+      if (stateToken === undefined || this.cachedStates.get(stateToken) !== remembered.state) {
+        stateToken = this.rememberState(remembered.state);
+      } else {
+        this.cachedStates.delete(stateToken);
+        this.cachedStates.set(stateToken, remembered.state);
+      }
       return {
         type: 'hot-seat-dispatched',
         state: remembered.state,
+        stateToken,
         result: remembered.result,
       };
     }
@@ -382,17 +458,25 @@ export class HotSeatWorkerCore {
       context: this.engineContext,
       ...(historicalCatalog === undefined ? {} : { historicalCatalog }),
     });
+    const accepted = outcome.result.status === 'accepted';
+    const stateToken = accepted
+      ? this.rememberState(outcome.state)
+      : request.stateToken !== undefined && this.cachedStates.get(request.stateToken) === state
+        ? request.stateToken
+        : this.rememberState(outcome.state);
     const fields: ResponseFields = {
       type: 'hot-seat-dispatched',
       state: outcome.state,
+      stateToken,
       result: outcome.result,
     };
-    if (outcome.result.status === 'accepted') {
+    if (accepted) {
       this.rememberDispatch(dedupeKey, command.runId, {
         schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
         requestId: request.requestId,
         type: 'hot-seat-dispatched',
         state: outcome.state,
+        stateToken,
         result: outcome.result,
       });
     }
@@ -416,8 +500,8 @@ export class HotSeatWorkerCore {
 
   private async draftBoard(
     request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-draft-board-query' }>,
+    state: HotSeatState,
   ): Promise<HotSeatDraftBoardView | null> {
-    const { state } = request;
     const draft = state.draft;
     if (draft === null) return null;
     const catalog = await this.catalogFor(request.catalogUrl);

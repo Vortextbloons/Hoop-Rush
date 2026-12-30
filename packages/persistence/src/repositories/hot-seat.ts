@@ -1,7 +1,6 @@
 import {
   HOT_SEAT_STATE_SCHEMA_VERSION,
   hotSeatScenarioIdSchema,
-  hotSeatStateSchema,
   type HotSeatScenarioId,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
@@ -83,13 +82,12 @@ export class DexieHotSeatRepository {
   }
 
   private recordForState(state: HotSeatState): StoredHotSeatActive {
-    const validated = hotSeatStateSchema.parse(state);
     return hotSeatActiveRecordSchema.parse({
       saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
       recordId: HOT_SEAT_ACTIVE_RECORD_ID,
-      runId: validated.runId,
-      updatedAtIso: validated.updatedAtIso,
-      state: validated,
+      runId: state.runId,
+      updatedAtIso: state.updatedAtIso,
+      state,
     });
   }
 

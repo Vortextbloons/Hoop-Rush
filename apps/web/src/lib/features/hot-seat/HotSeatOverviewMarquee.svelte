@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { AlertTriangle, ArrowRight, FastForward, Play, Square } from '@lucide/svelte';
+  import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { buildHotSeatCalendar } from './hot-seat-calendar.js';
@@ -13,6 +14,10 @@
     teamIdentityOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const flipDuration = flipDurationMs();
+
   let {
     controller,
     run,
@@ -82,6 +87,38 @@
       ? `--hs-away:${awayColors.primary};--hs-away-2:${awayColors.secondary};--hs-home:${homeColors.primary};--hs-home-2:${homeColors.secondary};`
       : '',
   );
+
+  const playedGames = $derived(calendar.games.filter((entry) => entry.result !== null));
+  const recentForm = $derived(
+    playedGames.slice(-5).map((entry) => ({
+      gameId: entry.key,
+      slot: entry.slot,
+      won: entry.result === 'win',
+    })),
+  );
+  const lastTen = $derived.by(() => {
+    const slice = playedGames.slice(-10);
+    let wins = 0;
+    let losses = 0;
+    for (const entry of slice) {
+      if (entry.result === 'win') wins += 1;
+      else losses += 1;
+    }
+    return { wins, losses, total: slice.length };
+  });
+  const streakLabel = $derived.by(() => {
+    const last = playedGames.at(-1);
+    if (last === undefined) return '—';
+    const won = last.result === 'win';
+    let count = 0;
+    for (let i = playedGames.length - 1; i >= 0; i -= 1) {
+      if ((playedGames[i]?.result === 'win') !== won) break;
+      count += 1;
+    }
+    return `${won ? 'W' : 'L'}${String(count)}`;
+  });
+  const streakIsWin = $derived(streakLabel.startsWith('W'));
+  const latestGame = $derived(calendar.latestGame);
 
   const nextMonthKey = $derived(nextGame?.monthKey ?? null);
   const nextMonth = $derived(calendar.months.find((month) => month.key === nextMonthKey) ?? null);
@@ -201,6 +238,66 @@
     {/key}
 
     <div class="hs-marquee-footer">
+      <div class="hs-marquee-context">
+        <div class="hs-marquee-form-row">
+          <span class="hs-marquee-context-label">Form</span>
+          {#if recentForm.length === 0}
+            <span class="hs-marquee-opening">Opening night</span>
+          {:else}
+            <div class="hs-marquee-form-pills" aria-label="Last five results">
+              {#each recentForm as entry (entry.gameId)}
+                <span
+                  animate:flip={{ duration: flipDuration }}
+                  class="hs-form-pill"
+                  data-won={entry.won ? 'true' : 'false'}
+                  title={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
+                  aria-label={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
+                  role="img"
+                >
+                  {entry.won ? 'W' : 'L'}
+                </span>
+              {/each}
+            </div>
+          {/if}
+          <span class="hs-marquee-stat">
+            L10
+            <strong
+              >{lastTen.total > 0
+                ? `${String(lastTen.wins)}–${String(lastTen.losses)}`
+                : '—'}</strong
+            >
+          </span>
+          <span class="hs-marquee-stat">
+            Streak
+            <strong
+              class={streakIsWin
+                ? 'hs-marquee-good'
+                : streakLabel.startsWith('L')
+                  ? 'hs-marquee-bad'
+                  : undefined}
+            >
+              {streakLabel}
+            </strong>
+          </span>
+        </div>
+
+        {#if latestGame !== null && latestGame.result !== null}
+          {#key latestGame.key}
+            <div class="hs-marquee-last hs-enter-fast">
+              <span class="hs-marquee-context-label">Last</span>
+              <span class="hs-last-badge" data-won={latestGame.result === 'win' ? 'true' : 'false'}>
+                {latestGame.result === 'win' ? 'W' : 'L'}
+              </span>
+              <strong class="hs-last-score">{latestGame.scoreLabel ?? '—'}</strong>
+              <span class="hs-last-opponent">
+                {latestGame.isHome ? 'vs' : '@'}
+                {latestGame.opponentTeam?.abbreviation ?? latestGame.opponentTeamId}
+              </span>
+            </div>
+          {/key}
+        {/if}
+      </div>
+
       <div class="hs-marquee-actions">
         {#if pacing.atLastChance}
           <Button
@@ -650,6 +747,134 @@
     background: rgb(7 9 13 / 0.42);
   }
 
+  .hs-marquee-context {
+    display: grid;
+    min-width: 0;
+    gap: 0.35rem;
+  }
+
+  .hs-marquee-form-row,
+  .hs-marquee-last {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.32rem 0.55rem;
+    min-width: 0;
+  }
+
+  .hs-marquee-context-label {
+    color: var(--hs-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+  }
+
+  .hs-marquee-opening {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+  }
+
+  .hs-marquee-form-pills {
+    display: flex;
+    align-items: center;
+    gap: 0.18rem;
+  }
+
+  .hs-form-pill {
+    display: inline-grid;
+    place-items: center;
+    width: 1.3rem;
+    height: 1.3rem;
+    border: 1px solid transparent;
+    border-radius: 0.2rem;
+    font-family: var(--hs-font-body);
+    font-size: 0.64rem;
+    font-weight: 800;
+    line-height: 1;
+    animation: hs-pill-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes hs-pill-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  .hs-form-pill[data-won='true'] {
+    border-color: color-mix(in oklab, var(--hs-good) 50%, transparent);
+    background: color-mix(in oklab, var(--hs-good) 20%, transparent);
+    color: #4ade80;
+  }
+
+  .hs-form-pill[data-won='false'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 46%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 18%, transparent);
+    color: #f87171;
+  }
+
+  .hs-marquee-stat {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hs-marquee-stat strong {
+    margin-left: 0.18rem;
+    color: var(--hs-ink);
+    font-weight: 700;
+  }
+
+  .hs-marquee-good {
+    color: #4ade80 !important;
+  }
+
+  .hs-marquee-bad {
+    color: #f87171 !important;
+  }
+
+  .hs-last-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.1rem 0.32rem;
+    border-radius: 0.18rem;
+    font-family: var(--hs-font-body);
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1.1;
+  }
+
+  .hs-last-badge[data-won='true'] {
+    background: var(--hs-good);
+    color: #07140b;
+  }
+
+  .hs-last-badge[data-won='false'] {
+    background: var(--hs-bad);
+    color: #ffffff;
+  }
+
+  .hs-last-score {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.08rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-last-opponent {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+  }
+
   .hs-marquee-actions {
     display: flex;
     min-width: 0;
@@ -724,6 +949,10 @@
   }
 
   @media (min-width: 980px) {
+    .hs-marquee-footer {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
     .hs-marquee-actions {
       justify-content: flex-end;
     }

@@ -141,6 +141,15 @@ describe('Hot Seat gamecast moments', () => {
         trip(3, 300, 0, 98, 0),
         trip(3, 30, 1, 98, 100),
         trip(3, 1, 0, 101, 100),
+        {
+          kind: 'substitution',
+          period: 3,
+          clockSeconds: 0,
+          side: 1,
+          outPlayerId: 'a1',
+          inPlayerId: 'a6',
+          reason: 'closing-five',
+        },
       ],
       { homePoints: 101, awayPoints: 100 },
     );
@@ -192,20 +201,13 @@ describe('Hot Seat gamecast moments', () => {
     });
     expect(state.clutch).toBe(true);
 
-    const notClutch = makeGame([
-      trip(3, 100, 0, 80, 0),
-      trip(3, 100, 1, 80, 86),
-    ]);
+    const notClutch = makeGame([trip(3, 100, 0, 80, 0), trip(3, 100, 1, 80, 86)]);
     expect(buildHotSeatGamecastTimeline(notClutch, 'home').stateAt(2, false).clutch).toBe(false);
   });
 
   test('calls overtime when regulation ends tied and opens the extra period', () => {
     const game = makeGame(
-      [
-        trip(3, 0, 0, 98, 98),
-        periodStart(4, 98, 98),
-        trip(4, 250, 0, 98, 98),
-      ],
+      [trip(3, 0, 0, 98, 98), periodStart(4, 98, 98), trip(4, 250, 0, 98, 98)],
       { homePoints: 110, awayPoints: 108, overtimePeriods: 1 },
     );
     const timeline = buildHotSeatGamecastTimeline(game, 'home');
@@ -231,6 +233,33 @@ describe('Hot Seat gamecast moments', () => {
       outcome: 'win',
       score: '110–108',
       notes: ['Overtime'],
+    });
+  });
+
+  test('spots the end of a quarter even when substitutions follow the final trip', () => {
+    const game = makeGame([
+      trip(0, 300, 0, 24, 20),
+      trip(0, 0, 1, 24, 22),
+      {
+        kind: 'substitution',
+        period: 0,
+        clockSeconds: 0,
+        side: 0,
+        outPlayerId: 'h1',
+        inPlayerId: 'h6',
+        reason: 'closing-five',
+      },
+      periodStart(1, 24, 22),
+    ]);
+    const timeline = buildHotSeatGamecastTimeline(game, 'home');
+
+    expect(timeline.stateAt(2, false).moment).toEqual({
+      id: 'quarter:2',
+      kind: 'quarter',
+      kicker: 'End of Q1',
+      title: '24–22',
+      detail: 'Oklahoma City Thunder leads by 2',
+      side: null,
     });
   });
 

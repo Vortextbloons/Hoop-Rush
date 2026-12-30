@@ -37,8 +37,6 @@
     onReplay?: ((seasonKey: string) => void) | undefined;
   } = $props();
 
-  type FilterTab = 'all' | 'races' | 'all-stars' | 'teams' | 'postseason';
-  let activeFilter = $state<FilterTab>('all');
   let selectedSeasonKey = $state<string>('__current__');
 
   const teamById = $derived(teamLookupOf(run));
@@ -91,17 +89,28 @@
       : isReplayAvailableForRun(run, liveProjection),
   );
 
-  const filterCounts = $derived({
-    races: categorized.majorRaces.length,
-    allStars: categorized.allStars.length,
-    teams: categorized.allLeagueTeams.length + categorized.otherTeams.length,
-    postseason: categorized.finalsMvpWinner !== null ? 1 : categorized.postseasonRaces.length,
-  });
+  // Every section is always stacked on the page; the jump strip below only
+  // scrolls to a section, it never hides the others.
+  const individualHonors = $derived(
+    categorized.majorRaces.filter((race) => !isFinalsMvpAward(race.awardId)),
+  );
+  const showHonorsSection = $derived(individualHonors.length > 0 || !isArchiveView);
+  const showAllStarsSection = $derived(categorized.allStars.length > 0 || !isArchiveView);
+  const showAllLeagueSection = $derived(
+    categorized.allLeagueTeams.length + categorized.otherTeams.length > 0 || !isArchiveView,
+  );
+  const showFinalsSection = $derived(
+    categorized.finalsMvpWinner !== null || isArchiveView || run.phase === 'playoffs',
+  );
 
-  const showFinalsSpotlight = $derived(activeFilter === 'all' || activeFilter === 'postseason');
-  const showRaces = $derived(activeFilter === 'all' || activeFilter === 'races');
-  const showAllStars = $derived(activeFilter === 'all' || activeFilter === 'all-stars');
-  const showTeams = $derived(activeFilter === 'all' || activeFilter === 'teams');
+  function jumpToAwardsSection(sectionId: string): void {
+    const reduce =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document
+      .getElementById(sectionId)
+      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
 
   const statusBadge = $derived.by(() => {
     if (isArchiveView) return { label: `Archived · ${displaySeasonKey}`, tone: 'neutral' as const };
@@ -235,62 +244,59 @@
     {/if}
   </header>
 
-  <nav class="ui-chip-strip" aria-label="Award sections">
-    <button
-      type="button"
-      class="ui-chip"
-      aria-pressed={activeFilter === 'all'}
-      onclick={() => (activeFilter = 'all')}
-    >
-      All honors
-    </button>
-    <button
-      type="button"
-      class="ui-chip"
-      aria-pressed={activeFilter === 'races'}
-      onclick={() => (activeFilter = 'races')}
-    >
-      Races{#if filterCounts.races > 0}
-        ({filterCounts.races}){/if}
-    </button>
-    <button
-      type="button"
-      class="ui-chip"
-      aria-pressed={activeFilter === 'all-stars'}
-      onclick={() => (activeFilter = 'all-stars')}
-    >
-      All-Stars{#if filterCounts.allStars > 0}
-        ({filterCounts.allStars}){/if}
-    </button>
-    <button
-      type="button"
-      class="ui-chip"
-      aria-pressed={activeFilter === 'teams'}
-      onclick={() => (activeFilter = 'teams')}
-    >
-      All-League{#if filterCounts.teams > 0}
-        ({filterCounts.teams}){/if}
-    </button>
-    <button
-      type="button"
-      class="ui-chip"
-      aria-pressed={activeFilter === 'postseason'}
-      onclick={() => (activeFilter = 'postseason')}
-    >
-      Postseason
-    </button>
-  </nav>
+  {#if showFinalsSection || showHonorsSection || showAllStarsSection || showAllLeagueSection}
+    <nav class="ui-chip-strip items-center" aria-label="Jump to award section">
+      <span class="text-xs font-bold text-[var(--hs-muted)]">Jump to</span>
+      {#if showFinalsSection}
+        <button
+          type="button"
+          class="ui-chip"
+          onclick={() => jumpToAwardsSection('hs-awards-finals')}
+        >
+          Finals MVP
+        </button>
+      {/if}
+      {#if showHonorsSection}
+        <button
+          type="button"
+          class="ui-chip"
+          onclick={() => jumpToAwardsSection('hs-awards-honors')}
+        >
+          Individual honors
+        </button>
+      {/if}
+      {#if showAllStarsSection}
+        <button
+          type="button"
+          class="ui-chip"
+          onclick={() => jumpToAwardsSection('hs-awards-all-stars')}
+        >
+          All-Stars
+        </button>
+      {/if}
+      {#if showAllLeagueSection}
+        <button
+          type="button"
+          class="ui-chip"
+          onclick={() => jumpToAwardsSection('hs-awards-all-league')}
+        >
+          All-League
+        </button>
+      {/if}
+    </nav>
+  {/if}
 
-  {#key `${displaySeasonKey}:${activeFilter}`}
+  {#key displaySeasonKey}
     <div class="hs-enter-fast grid min-w-0 gap-5">
-      {#if showFinalsSpotlight}
+      {#if showFinalsSection}
         {#if hasChampion && categorized.finalsMvpWinner !== null && categorized.finalsMvpWinner.displayName}
           {@const fmvp = categorized.finalsMvpWinner}
           {@const meta = teamMeta(fmvp.teamId, fmvp.teamName)}
           {@const chips = parseStatChips(fmvp.statLine, 5)}
           {@const isUser = fmvp.teamId === run.userTeamId}
           <article
-            class="hs-finals-stage"
+            id="hs-awards-finals"
+            class="hs-finals-stage hs-awards-anchor"
             data-user={isUser ? 'true' : undefined}
             style={`--aw-color:${meta.colors.primary};--aw-color-2:${meta.colors.secondary};`}
           >
@@ -353,8 +359,8 @@
               />
             </div>
           </article>
-        {:else if !isArchiveView && (activeFilter === 'postseason' || run.phase === 'playoffs')}
-          <article class="hs-pending-banner">
+        {:else if !isArchiveView && run.phase === 'playoffs'}
+          <article id="hs-awards-finals" class="hs-pending-banner hs-awards-anchor">
             <div class="flex items-center gap-2.5">
               <Trophy size={18} class="text-[var(--hs-dim)] shrink-0" aria-hidden="true" />
               <div>
@@ -369,8 +375,8 @@
             </div>
             <Badge tone="neutral">Decided in Finals</Badge>
           </article>
-        {:else if isArchiveView && activeFilter === 'postseason'}
-          <Panel as="section" padding="md" class="hs-glass">
+        {:else if isArchiveView}
+          <Panel id="hs-awards-finals" as="section" padding="md" class="hs-glass hs-awards-anchor">
             <EmptyState
               surface="none"
               title="No Finals MVP recorded"
@@ -380,12 +386,14 @@
         {/if}
       {/if}
 
-      {#if showRaces}
-        {@const racesToRender = categorized.majorRaces.filter(
-          (race) => !isFinalsMvpAward(race.awardId),
-        )}
-        {#if racesToRender.length === 0}
-          {#if activeFilter === 'races' || !isArchiveView}
+      {#if showHonorsSection}
+        <section
+          class="grid gap-3 hs-awards-anchor"
+          id="hs-awards-honors"
+          aria-label="Individual honors"
+        >
+          <h3 class="hs-heading text-[var(--hs-ink)]">Individual honors</h3>
+          {#if individualHonors.length === 0}
             <Panel as="section" padding="md" class="hs-glass">
               <EmptyState
                 surface="none"
@@ -393,216 +401,232 @@
                 message="Play regular-season games to build qualified player stat lines and unlock award races."
               />
             </Panel>
-          {/if}
-        {:else}
-          <section class="hs-races-grid" aria-label="Individual award races">
-            {#each racesToRender as race (race.awardId)}
-              {@const lockedWinner = winnerByAwardId.get(race.awardId) ?? null}
-              {@const isLocked = lockedWinner !== null || view.regularFinal}
-              {@const hero = lockedWinner ?? race.candidates[0] ?? null}
-              {@const heroMeta = hero ? teamMeta(hero.teamId, hero.teamName) : null}
-              {@const heroChips = hero ? parseStatChips(hero.statLine, 4) : []}
-              {@const isUserHero = hero !== null && hero.teamId === run.userTeamId}
-              {@const isFeatured = race.awardId === 'mvp'}
-              {@const shortTag = shortBadgeForAward(race.awardId)}
-              {@const runners = isArchiveView
-                ? []
-                : race.candidates
-                    .filter((cand) =>
-                      hero === null
-                        ? true
-                        : cand.playerId && hero.playerId
-                          ? cand.playerId !== hero.playerId
-                          : cand.displayName !== hero.displayName,
-                    )
-                    .slice(0, 4)}
+          {:else}
+            <div class="hs-races-grid">
+              {#each individualHonors as race (race.awardId)}
+                {@const lockedWinner = winnerByAwardId.get(race.awardId) ?? null}
+                {@const isLocked = lockedWinner !== null || view.regularFinal}
+                {@const hero = lockedWinner ?? race.candidates[0] ?? null}
+                {@const heroMeta = hero ? teamMeta(hero.teamId, hero.teamName) : null}
+                {@const heroChips = hero ? parseStatChips(hero.statLine, 4) : []}
+                {@const isUserHero = hero !== null && hero.teamId === run.userTeamId}
+                {@const isFeatured = race.awardId === 'mvp'}
+                {@const shortTag = shortBadgeForAward(race.awardId)}
+                {@const runners = isArchiveView
+                  ? []
+                  : race.candidates
+                      .filter((cand) =>
+                        hero === null
+                          ? true
+                          : cand.playerId && hero.playerId
+                            ? cand.playerId !== hero.playerId
+                            : cand.displayName !== hero.displayName,
+                      )
+                      .slice(0, 4)}
 
-              <article
-                class="hs-aw-card"
-                data-featured={isFeatured ? 'true' : undefined}
-                data-locked={isLocked && hero !== null ? 'true' : undefined}
-                data-user={isUserHero ? 'true' : undefined}
-                style={heroMeta
-                  ? `--aw-color:${heroMeta.colors.primary};--aw-color-2:${heroMeta.colors.secondary};`
-                  : undefined}
-              >
-                <div class="hs-aw-stage">
-                  <div class="hs-stage-backdrop" aria-hidden="true">
-                    <span class="hs-stage-watermark">
-                      {isLocked && hero !== null ? '★' : '1'}
-                    </span>
-                    {#if heroMeta}
-                      <span class="hs-stage-logo-ghost">
-                        <TeamLogo team={heroMeta.identity} seasonKey={displaySeasonKey} size="xl" />
+                <article
+                  class="hs-aw-card"
+                  data-featured={isFeatured ? 'true' : undefined}
+                  data-locked={isLocked && hero !== null ? 'true' : undefined}
+                  data-user={isUserHero ? 'true' : undefined}
+                  style={heroMeta
+                    ? `--aw-color:${heroMeta.colors.primary};--aw-color-2:${heroMeta.colors.secondary};`
+                    : undefined}
+                >
+                  <div class="hs-aw-stage">
+                    <div class="hs-stage-backdrop" aria-hidden="true">
+                      <span class="hs-stage-watermark">
+                        {isLocked && hero !== null ? '★' : '1'}
                       </span>
+                      {#if heroMeta}
+                        <span class="hs-stage-logo-ghost">
+                          <TeamLogo
+                            team={heroMeta.identity}
+                            seasonKey={displaySeasonKey}
+                            size="xl"
+                          />
+                        </span>
+                      {/if}
+                    </div>
+
+                    <div class="relative z-[2] grid min-w-0 self-stretch content-start gap-1.5">
+                      {#key hero?.playerId ?? hero?.displayName ?? 'pending'}
+                        <div class="hs-enter-fast grid content-start gap-1.5">
+                          <div class="flex flex-wrap items-center gap-1.5">
+                            <span class="hs-award-name-tag">
+                              {race.title}
+                            </span>
+                            {#if shortTag !== null && shortTag !== race.title}
+                              <span class="hs-award-code">{shortTag}</span>
+                            {/if}
+                            {#if isLocked && hero !== null}
+                              <span
+                                class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.18rem] px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none"
+                              >
+                                <Crown size={10} aria-hidden="true" />
+                                Winner
+                              </span>
+                            {:else if hero === null}
+                              <Badge tone="neutral">Pending</Badge>
+                            {:else}
+                              <Badge tone={isUserHero ? 'primary' : 'neutral'}>
+                                {isUserHero ? 'Your team' : 'Live'}
+                              </Badge>
+                            {/if}
+                          </div>
+
+                          {#if hero !== null && hero.displayName}
+                            {#if heroMeta}
+                              <div
+                                class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d2d6de]"
+                              >
+                                <TeamLogo
+                                  team={heroMeta.identity}
+                                  seasonKey={displaySeasonKey}
+                                  size="xs"
+                                />
+                                <span class="truncate">{heroMeta.name}</span>
+                              </div>
+                            {/if}
+
+                            <h3 class="hs-aw-hero-name">{hero.displayName}</h3>
+
+                            {#if heroChips.length > 0}
+                              <div class="mt-1 flex flex-wrap gap-1.5">
+                                {#each heroChips as chip, ci (ci)}
+                                  <span class="hs-stat-chip">
+                                    <strong>{chip.value}</strong>
+                                    {#if chip.label}<em>{chip.label}</em>{/if}
+                                  </span>
+                                {/each}
+                              </div>
+                            {:else}
+                              <p class="m-0 text-xs text-[var(--hs-muted)]">{hero.statLine}</p>
+                            {/if}
+                          {:else}
+                            <h3 class="hs-aw-hero-name hs-aw-hero-pending">Pending</h3>
+                            <p class="m-0 max-w-64 text-xs leading-relaxed text-[var(--hs-muted)]">
+                              {race.reason ??
+                                'No qualified candidates yet. More games are needed before a leader emerges.'}
+                            </p>
+                          {/if}
+                        </div>
+                      {/key}
+                    </div>
+
+                    {#if hero !== null && hero.displayName}
+                      <div class="hs-aw-cutout" aria-hidden="true">
+                        <HotSeatPortrait
+                          playerId={hero.playerId ?? ''}
+                          displayName={hero.displayName}
+                          variant="cutout"
+                          eager={isFeatured}
+                        />
+                      </div>
                     {/if}
                   </div>
 
-                  <div class="relative z-[2] grid min-w-0 self-stretch content-start gap-1.5">
-                    {#key hero?.playerId ?? hero?.displayName ?? 'pending'}
-                      <div class="hs-enter-fast grid content-start gap-1.5">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="hs-award-name-tag">
-                            {race.title}
-                          </span>
-                          {#if shortTag !== null && shortTag !== race.title}
-                            <span class="hs-award-code">{shortTag}</span>
-                          {/if}
-                          {#if isLocked && hero !== null}
-                            <span
-                              class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.18rem] px-1.5 py-0.5 text-[0.6875rem] font-bold leading-none"
-                            >
-                              <Crown size={10} aria-hidden="true" />
-                              Winner
-                            </span>
-                          {:else if hero === null}
-                            <Badge tone="neutral">Pending</Badge>
-                          {:else}
-                            <Badge tone={isUserHero ? 'primary' : 'neutral'}>
-                              {isUserHero ? 'Your team' : 'Live'}
-                            </Badge>
-                          {/if}
-                        </div>
-
-                        {#if hero !== null && hero.displayName}
-                          {#if heroMeta}
-                            <div
-                              class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#d2d6de]"
-                            >
-                              <TeamLogo
-                                team={heroMeta.identity}
-                                seasonKey={displaySeasonKey}
-                                size="xs"
-                              />
-                              <span class="truncate">{heroMeta.name}</span>
-                            </div>
-                          {/if}
-
-                          <h3 class="hs-aw-hero-name">{hero.displayName}</h3>
-
-                          {#if heroChips.length > 0}
-                            <div class="mt-1 flex flex-wrap gap-1.5">
-                              {#each heroChips as chip, ci (ci)}
-                                <span class="hs-stat-chip">
-                                  <strong>{chip.value}</strong>
-                                  {#if chip.label}<em>{chip.label}</em>{/if}
-                                </span>
-                              {/each}
-                            </div>
-                          {:else}
-                            <p class="m-0 text-xs text-[var(--hs-muted)]">{hero.statLine}</p>
-                          {/if}
-                        {:else}
-                          <h3 class="hs-aw-hero-name hs-aw-hero-pending">Pending</h3>
-                          <p class="m-0 max-w-64 text-xs leading-relaxed text-[var(--hs-muted)]">
-                            {race.reason ??
-                              'No qualified candidates yet. More games are needed before a leader emerges.'}
-                          </p>
-                        {/if}
-                      </div>
-                    {/key}
-                  </div>
-
-                  {#if hero !== null && hero.displayName}
-                    <div class="hs-aw-cutout" aria-hidden="true">
-                      <HotSeatPortrait
-                        playerId={hero.playerId ?? ''}
-                        displayName={hero.displayName}
-                        variant="cutout"
-                        eager={isFeatured}
-                      />
-                    </div>
-                  {/if}
-                </div>
-
-                {#if runners.length > 0}
-                  <ol class="hs-runner-list">
-                    {#each runners as cand, i (cand.playerId ?? `${race.awardId}-r-${i}`)}
-                      {@const rMeta = teamMeta(cand.teamId, cand.teamName)}
-                      {@const isUser = cand.teamId === run.userTeamId}
-                      <li
-                        animate:flip={{ duration: flipDuration }}
-                        data-user={isUser ? 'true' : undefined}
-                      >
-                        <span class="hs-runner-rank">{i + 2}</span>
-                        <div class="hs-runner-face">
-                          <HotSeatPortrait
-                            playerId={cand.playerId ?? ''}
-                            displayName={cand.displayName ?? 'Player'}
-                            variant="circle"
-                          />
-                        </div>
-                        <div class="min-w-0 grid gap-0.5">
-                          <div class="flex min-w-0 items-baseline gap-1.5">
-                            <strong class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]">
-                              {cand.displayName ?? '—'}
-                            </strong>
-                            <span
-                              class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
-                            >
-                              {rMeta.abbr}
-                            </span>
-                            {#if isUser}
-                              <span class="hs-user-tag">You</span>
-                            {/if}
+                  {#if runners.length > 0}
+                    <ol class="hs-runner-list">
+                      {#each runners as cand, i (cand.playerId ?? `${race.awardId}-r-${i}`)}
+                        {@const rMeta = teamMeta(cand.teamId, cand.teamName)}
+                        {@const isUser = cand.teamId === run.userTeamId}
+                        <li
+                          animate:flip={{ duration: flipDuration }}
+                          data-user={isUser ? 'true' : undefined}
+                        >
+                          <span class="hs-runner-rank">{i + 2}</span>
+                          <div class="hs-runner-face">
+                            <HotSeatPortrait
+                              playerId={cand.playerId ?? ''}
+                              displayName={cand.displayName ?? 'Player'}
+                              variant="circle"
+                            />
                           </div>
-                          <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
-                            {compactStatLine(cand.statLine)}
-                          </span>
-                        </div>
-                        <TeamLogo team={rMeta.identity} seasonKey={displaySeasonKey} size="xs" />
-                      </li>
-                    {/each}
-                  </ol>
-                {/if}
-              </article>
-            {/each}
-          </section>
-        {/if}
+                          <div class="min-w-0 grid gap-0.5">
+                            <div class="flex min-w-0 items-baseline gap-1.5">
+                              <strong
+                                class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]"
+                              >
+                                {cand.displayName ?? '—'}
+                              </strong>
+                              <span
+                                class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                              >
+                                {rMeta.abbr}
+                              </span>
+                              {#if isUser}
+                                <span class="hs-user-tag">You</span>
+                              {/if}
+                            </div>
+                            <span
+                              class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums"
+                            >
+                              {compactStatLine(cand.statLine)}
+                            </span>
+                          </div>
+                          <TeamLogo team={rMeta.identity} seasonKey={displaySeasonKey} size="xs" />
+                        </li>
+                      {/each}
+                    </ol>
+                  {/if}
+                </article>
+              {/each}
+            </div>
+          {/if}
+        </section>
       {/if}
 
-      {#if showAllStars && categorized.allStars.length > 0}
-        <HotSeatAwardTeams
-          allStars={categorized.allStars}
-          showAllLeague={false}
-          {teamById}
-          userTeamId={run.userTeamId}
-          seasonKey={displaySeasonKey}
-          regularFinal={view.regularFinal}
-          allStarsFinal={view.allStarsFinal}
-        />
-      {:else if activeFilter === 'all-stars' && !isArchiveView}
-        <Panel as="section" padding="md" class="hs-glass">
-          <EmptyState
-            surface="none"
-            title="All-Star rosters pending"
-            message="Eastern and Western Conference starters and reserves appear once clubs log enough regular-season games."
-          />
-        </Panel>
+      {#if showAllStarsSection}
+        <section id="hs-awards-all-stars" class="hs-awards-anchor" aria-label="All-Star teams">
+          {#if categorized.allStars.length > 0}
+            <HotSeatAwardTeams
+              allStars={categorized.allStars}
+              showAllLeague={false}
+              {teamById}
+              userTeamId={run.userTeamId}
+              seasonKey={displaySeasonKey}
+              regularFinal={view.regularFinal}
+              allStarsFinal={view.allStarsFinal}
+            />
+          {:else}
+            <Panel as="section" padding="md" class="hs-glass">
+              <EmptyState
+                surface="none"
+                title="All-Star rosters pending"
+                message="Eastern and Western Conference starters and reserves appear once clubs log enough regular-season games."
+              />
+            </Panel>
+          {/if}
+        </section>
       {/if}
 
-      {#if showTeams && (categorized.allLeagueTeams.length > 0 || categorized.otherTeams.length > 0)}
-        <HotSeatAwardTeams
-          showAllStars={false}
-          allLeagueTeams={categorized.allLeagueTeams}
-          otherTeams={categorized.otherTeams}
-          {teamById}
-          userTeamId={run.userTeamId}
-          seasonKey={displaySeasonKey}
-          regularFinal={view.regularFinal}
-          allStarsFinal={view.allStarsFinal}
-        />
-      {:else if activeFilter === 'teams' && !isArchiveView}
-        <Panel as="section" padding="md" class="hs-glass">
-          <EmptyState
-            surface="none"
-            title="All-League teams pending"
-            message="All-NBA, All-Defensive, and All-Rookie lineups populate once players qualify by games played."
-          />
-        </Panel>
+      {#if showAllLeagueSection}
+        <section id="hs-awards-all-league" class="hs-awards-anchor" aria-label="All-League teams">
+          {#if categorized.allLeagueTeams.length > 0 || categorized.otherTeams.length > 0}
+            <HotSeatAwardTeams
+              showAllStars={false}
+              allLeagueTeams={categorized.allLeagueTeams}
+              otherTeams={categorized.otherTeams}
+              {teamById}
+              userTeamId={run.userTeamId}
+              seasonKey={displaySeasonKey}
+              regularFinal={view.regularFinal}
+              allStarsFinal={view.allStarsFinal}
+            />
+          {:else}
+            <Panel as="section" padding="md" class="hs-glass">
+              <EmptyState
+                surface="none"
+                title="All-League teams pending"
+                message="All-NBA, All-Defensive, and All-Rookie lineups populate once players qualify by games played."
+              />
+            </Panel>
+          {/if}
+        </section>
       {/if}
 
-      {#if isArchiveView && archiveHonorTeams.length === 0 && (activeFilter === 'all' || activeFilter === 'all-stars' || activeFilter === 'teams')}
+      {#if isArchiveView && archiveHonorTeams.length === 0}
         <Panel as="section" padding="sm" class="hs-legacy-note">
           <div class="flex items-center gap-2.5 text-xs text-[var(--hs-muted)]">
             <Award size={15} class="shrink-0 text-[var(--hs-dim)]" aria-hidden="true" />
@@ -618,6 +642,16 @@
 </div>
 
 <style>
+  .hs-awards-anchor {
+    scroll-margin-top: calc(var(--ui-header-height, 3.5rem) + 0.75rem);
+  }
+
+  @media (min-width: 1080px) {
+    .hs-awards-anchor {
+      scroll-margin-top: calc(var(--ui-header-height-desktop, 4rem) + 7.25rem);
+    }
+  }
+
   .hs-awards-hero {
     display: grid;
     gap: 1rem;

@@ -21,6 +21,24 @@
   import { hotSeatAwardsNightReplay } from './hot-seat-awards-night.svelte.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
 
+  // Confetti for a user award or the Finals MVP reveal; positions and timing
+  // are fixed so the celebration is deterministic on every replay.
+  const AWARD_CONFETTI = [
+    { x: 5, delay: 0, duration: 1700, rotate: 240, drift: -22, tone: 'gold' },
+    { x: 12, delay: 160, duration: 2050, rotate: -280, drift: 16, tone: 'team' },
+    { x: 19, delay: 60, duration: 1650, rotate: 310, drift: -12, tone: 'ink' },
+    { x: 27, delay: 280, duration: 2200, rotate: -220, drift: 26, tone: 'gold' },
+    { x: 34, delay: 110, duration: 1850, rotate: 270, drift: -18, tone: 'team' },
+    { x: 42, delay: 360, duration: 2300, rotate: -340, drift: 14, tone: 'gold' },
+    { x: 50, delay: 30, duration: 1750, rotate: 230, drift: -26, tone: 'ink' },
+    { x: 58, delay: 240, duration: 2100, rotate: -250, drift: 22, tone: 'team' },
+    { x: 66, delay: 90, duration: 1950, rotate: 300, drift: -16, tone: 'gold' },
+    { x: 74, delay: 330, duration: 2350, rotate: -290, drift: 26, tone: 'ink' },
+    { x: 82, delay: 150, duration: 1800, rotate: 330, drift: -20, tone: 'gold' },
+    { x: 90, delay: 270, duration: 2250, rotate: -210, drift: 18, tone: 'team' },
+    { x: 96, delay: 50, duration: 1900, rotate: 260, drift: -14, tone: 'gold' },
+  ] as const;
+
   let {
     run,
     suppressed = false,
@@ -257,6 +275,16 @@
         data-user={currentSlide.kind === 'winner' && currentSlide.isUserTeam ? 'true' : undefined}
         style={`--aw-color:${stageTeamColors.primary};--aw-color-2:${stageTeamColors.secondary};`}
       >
+        {#if currentSlide.kind === 'winner' && (currentSlide.isUserTeam || currentSlide.isFinalsMvp)}
+          <div class="hs-ceremony-confetti" aria-hidden="true">
+            {#each AWARD_CONFETTI as piece, index (index)}
+              <i
+                data-tone={piece.tone}
+                style={`--x:${String(piece.x)}%;--delay:${String(piece.delay)}ms;--dur:${String(piece.duration)}ms;--rot:${String(piece.rotate)}deg;--drift:${String(piece.drift)}px;`}
+              ></i>
+            {/each}
+          </div>
+        {/if}
         {#if currentSlide.kind === 'intro'}
           <div class="hs-ceremony-center">
             <div class="hs-logo-plate-hero">
@@ -659,6 +687,38 @@
     padding-top: 0.2rem;
   }
 
+  .hs-ceremony-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hs-ceremony-confetti i {
+    position: absolute;
+    top: -0.9rem;
+    left: var(--x);
+    width: 0.42rem;
+    height: 0.9rem;
+    border-radius: 1px;
+    opacity: 0;
+    animation: hs-ceremony-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1) var(--delay)
+      forwards;
+  }
+
+  .hs-ceremony-confetti i[data-tone='gold'] {
+    background: var(--hs-gold-bright);
+  }
+
+  .hs-ceremony-confetti i[data-tone='team'] {
+    background: var(--aw-color, var(--hs-rim));
+  }
+
+  .hs-ceremony-confetti i[data-tone='ink'] {
+    background: var(--hs-ink);
+  }
+
   @keyframes hs-ceremony-reveal {
     from {
       opacity: 0;
@@ -667,6 +727,23 @@
     to {
       opacity: 1;
       transform: translateY(0) scale(1);
+    }
+  }
+
+  @keyframes hs-ceremony-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    10% {
+      opacity: 1;
+    }
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--drift), 17rem, 0) rotate(var(--rot));
     }
   }
 
@@ -699,8 +776,13 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-ceremony-stage {
+    .hs-ceremony-stage,
+    .hs-ceremony-confetti i {
       animation: none;
+    }
+
+    .hs-ceremony-confetti {
+      display: none;
     }
 
     .hs-ceremony-step {

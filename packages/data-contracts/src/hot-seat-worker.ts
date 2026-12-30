@@ -30,6 +30,24 @@ export const HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION = 1 as const;
 const boundedRequestId = z.string().min(1).max(64);
 const assetUrl = z.string().min(1).max(2048);
 const isoDateTime = z.string().min(1).max(64);
+const stateTokenSchema = z.string().min(1).max(128);
+const stateRefFields = {
+  state: hotSeatStateSchema.optional(),
+  stateToken: stateTokenSchema.optional(),
+};
+
+function requireStateRef<T extends z.ZodObject<z.ZodRawShape>>(schema: T): T {
+  return schema.superRefine((value, ctx) => {
+    const ref = value as { state?: unknown; stateToken?: unknown };
+    if (ref.state === undefined && ref.stateToken === undefined) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['state'],
+        message: 'state or stateToken is required',
+      });
+    }
+  }) as unknown as T;
+}
 
 const workerBase = z.object({
   schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
@@ -47,109 +65,149 @@ export const hotSeatCreateRunRequestSchema = workerBase.extend({
 });
 export type HotSeatCreateRunWorkerRequest = z.infer<typeof hotSeatCreateRunRequestSchema>;
 
-export const hotSeatDispatchRequestSchema = workerBase.extend({
-  type: z.literal('hot-seat-dispatch'),
-  state: hotSeatStateSchema,
-  command: hotSeatCommandSchema,
-  nowIso: isoDateTime,
+export const hotSeatWarmRequestSchema = workerBase.extend({
+  type: z.literal('hot-seat-warm'),
+  seasonYear: z.number().int().min(1900).max(2100).optional(),
+  loadCatalog: z.boolean().optional(),
 });
+export type HotSeatWarmWorkerRequest = z.infer<typeof hotSeatWarmRequestSchema>;
+
+export const hotSeatDispatchRequestSchema = requireStateRef(
+  workerBase.extend({
+    type: z.literal('hot-seat-dispatch'),
+    ...stateRefFields,
+    command: hotSeatCommandSchema,
+    nowIso: isoDateTime,
+  }),
+);
 export type HotSeatDispatchWorkerRequest = z.infer<typeof hotSeatDispatchRequestSchema>;
 
 const queryBase = workerBase;
 
-export const hotSeatDraftBoardQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-draft-board-query'),
-  state: hotSeatStateSchema,
-});
+export const hotSeatDraftBoardQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-draft-board-query'),
+    ...stateRefFields,
+  }),
+);
 export type HotSeatDraftBoardQuery = z.infer<typeof hotSeatDraftBoardQuerySchema>;
 
-export const hotSeatLotteryViewQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-lottery-view-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatTradeBlockQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-trade-block-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatShopTradeQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-shop-trade-query'),
-  state: hotSeatStateSchema,
-  shopRequest: hotSeatTradeShopRequestSchema,
-});
-
-export const hotSeatTradeEvaluationQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-trade-evaluation-query'),
-  state: hotSeatStateSchema,
-  proposal: tradeProposalSchema,
-});
-
-export const hotSeatTradeCountersQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-trade-counters-query'),
-  state: hotSeatStateSchema,
-  proposal: tradeProposalSchema,
-  maxCounters: z.number().int().min(1).max(10).optional(),
-});
-
-export const hotSeatRotationQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-rotation-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatCapSummaryQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-cap-summary-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatStandingsQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-standings-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatOffseasonBoardQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-offseason-board-query'),
-  state: hotSeatStateSchema,
-});
-
-export const hotSeatOffseasonOfferPreviewQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-offseason-offer-preview-query'),
-  state: hotSeatStateSchema,
-  playerId: playerIdSchema,
-  offer: z.object({
-    contractType: offseasonContractTypeSchema,
-    firstYearSalaryDollars: z.number().int().positive(),
-    years: z.number().int().min(1).max(4),
-    option: offseasonContractOptionSchema,
+export const hotSeatLotteryViewQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-lottery-view-query'),
+    ...stateRefFields,
   }),
-});
+);
+
+export const hotSeatTradeBlockQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-trade-block-query'),
+    ...stateRefFields,
+  }),
+);
+
+export const hotSeatShopTradeQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-shop-trade-query'),
+    ...stateRefFields,
+    shopRequest: hotSeatTradeShopRequestSchema,
+  }),
+);
+
+export const hotSeatTradeEvaluationQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-trade-evaluation-query'),
+    ...stateRefFields,
+    proposal: tradeProposalSchema,
+  }),
+);
+
+export const hotSeatTradeCountersQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-trade-counters-query'),
+    ...stateRefFields,
+    proposal: tradeProposalSchema,
+    maxCounters: z.number().int().min(1).max(10).optional(),
+  }),
+);
+
+export const hotSeatRotationQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-rotation-query'),
+    ...stateRefFields,
+  }),
+);
+
+export const hotSeatCapSummaryQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-cap-summary-query'),
+    ...stateRefFields,
+  }),
+);
+
+export const hotSeatStandingsQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-standings-query'),
+    ...stateRefFields,
+  }),
+);
+
+export const hotSeatOffseasonBoardQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-offseason-board-query'),
+    ...stateRefFields,
+  }),
+);
+
+export const hotSeatOffseasonOfferPreviewQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-offseason-offer-preview-query'),
+    ...stateRefFields,
+    playerId: playerIdSchema,
+    offer: z.object({
+      contractType: offseasonContractTypeSchema,
+      firstYearSalaryDollars: z.number().int().positive(),
+      years: z.number().int().min(1).max(4),
+      option: offseasonContractOptionSchema,
+    }),
+  }),
+);
 export type HotSeatOffseasonOfferPreviewQuery = z.infer<
   typeof hotSeatOffseasonOfferPreviewQuerySchema
 >;
 
-export const hotSeatPatienceBoardQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-patience-board-query'),
-  state: hotSeatStateSchema,
-});
+export const hotSeatPatienceBoardQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-patience-board-query'),
+    ...stateRefFields,
+  }),
+);
 
-export const hotSeatSeatOutlookQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-seat-outlook-query'),
-  state: hotSeatStateSchema,
-});
+export const hotSeatSeatOutlookQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-seat-outlook-query'),
+    ...stateRefFields,
+  }),
+);
 
-export const hotSeatOutcomeViewQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-outcome-view-query'),
-  state: hotSeatStateSchema,
-});
+export const hotSeatOutcomeViewQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-outcome-view-query'),
+    ...stateRefFields,
+  }),
+);
 
-export const hotSeatWireFeedQuerySchema = queryBase.extend({
-  type: z.literal('hot-seat-wire-feed-query'),
-  state: hotSeatStateSchema,
-  maxSparks: z.number().int().min(1).max(12).optional(),
-});
+export const hotSeatWireFeedQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-wire-feed-query'),
+    ...stateRefFields,
+    maxSparks: z.number().int().min(1).max(12).optional(),
+  }),
+);
 
 export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
   hotSeatCreateRunRequestSchema,
+  hotSeatWarmRequestSchema,
   hotSeatDispatchRequestSchema,
   hotSeatDraftBoardQuerySchema,
   hotSeatLotteryViewQuerySchema,
@@ -266,12 +324,17 @@ const responseBase = z.object({
 
 export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
   responseBase.extend({
+    type: z.literal('hot-seat-warmed'),
+  }),
+  responseBase.extend({
     type: z.literal('hot-seat-created'),
     state: hotSeatStateSchema,
+    stateToken: stateTokenSchema.optional(),
   }),
   responseBase.extend({
     type: z.literal('hot-seat-dispatched'),
     state: hotSeatStateSchema,
+    stateToken: stateTokenSchema.optional(),
     result: hotSeatCommandResultSchema,
   }),
   responseBase.extend({

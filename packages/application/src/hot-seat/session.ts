@@ -178,7 +178,10 @@ export class HotSeatSession {
       }
       let state: HotSeatState;
       try {
-        state = parseState(created);
+        if (typeof created !== 'object' || created === null) {
+          throw new Error('hot seat worker returned a non-object state');
+        }
+        state = created as HotSeatState;
       } catch (error) {
         throw workerError(error, 'hot seat worker returned an invalid state');
       }
@@ -229,7 +232,7 @@ export class HotSeatSession {
       let outcome: unknown;
       try {
         outcome = await this.worker.dispatchCommand({
-          state: structuredClone(current),
+          state: current,
           command,
           nowIso,
         });
@@ -240,7 +243,13 @@ export class HotSeatSession {
       let result: HotSeatDispatchOutcome['result'];
       try {
         const parsed = outcome as { state: unknown; result: unknown };
-        nextState = parseState(parsed.state);
+        if (typeof parsed.state !== 'object' || parsed.state === null) {
+          throw new Error('hot seat worker returned a non-object state');
+        }
+        // The worker port validates the wire state schema at the transport
+        // boundary; keeping its object identity lets the transport reuse the
+        // worker's cached state token on the next query/dispatch.
+        nextState = parsed.state as HotSeatState;
         result = hotSeatCommandResultSchema.parse(parsed.result);
       } catch (error) {
         throw workerError(error, 'hot seat worker returned an invalid outcome');

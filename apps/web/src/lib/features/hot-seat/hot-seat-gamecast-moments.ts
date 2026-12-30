@@ -2,12 +2,7 @@ import type { FullCourtTapeEvent, HotSeatGamePlayback } from '@hoop-rush/data-co
 import { formatClock } from '#lib/format.js';
 
 export type GamecastMomentSide = 'user' | 'opponent';
-export type GamecastMomentKind =
-  | 'lead-change'
-  | 'tie'
-  | 'quarter'
-  | 'overtime'
-  | 'buzzer-beater';
+export type GamecastMomentKind = 'lead-change' | 'tie' | 'quarter' | 'overtime' | 'buzzer-beater';
 
 export interface GamecastMoment {
   readonly id: string;
@@ -120,13 +115,13 @@ function nextFrameFor(event: FullCourtTapeEvent, previous: FrameSnapshot): Frame
 }
 
 function isQuarterFinalTrip(
-  events: readonly FullCourtTapeEvent[],
+  lastTripByPeriod: ReadonlyMap<number, number>,
   index: number,
   event: FullCourtTapeEvent,
 ): boolean {
-  if (event.kind !== 'trip' || event.clockSeconds > 0) return false;
-  const next = events[index + 1];
-  return next === undefined || next.kind === 'period';
+  return (
+    event.kind === 'trip' && event.clockSeconds <= 0 && lastTripByPeriod.get(event.period) === index
+  );
 }
 
 export function buildHotSeatGamecastTimeline(
@@ -134,6 +129,11 @@ export function buildHotSeatGamecastTimeline(
   userSide: 'home' | 'away',
 ): HotSeatGamecastTimeline {
   const events = game.tape;
+  const lastTripByPeriod = new Map<number, number>();
+  for (let index = 0; index < events.length; index += 1) {
+    const event = events[index];
+    if (event?.kind === 'trip') lastTripByPeriod.set(event.period, index);
+  }
   const userSideIndex: 0 | 1 = userSide === 'home' ? 0 : 1;
   const totalPeriods = Math.max(4, game.result.periodScores.home.length);
   const userPoints = game.result[userSide].box.points;
@@ -159,15 +159,19 @@ export function buildHotSeatGamecastTimeline(
     return `${teamNameFor(sideFor(leader))} leads by ${String(margin)}`;
   };
 
-  const frames: FrameSnapshot[] = [
-    { period: 0, clockSeconds: 12 * 60, homeScore: 0, awayScore: 0 },
-  ];
+  const OPENING_FRAME: FrameSnapshot = {
+    period: 0,
+    clockSeconds: 12 * 60,
+    homeScore: 0,
+    awayScore: 0,
+  };
+  const frames: FrameSnapshot[] = [OPENING_FRAME];
   const runs: RunSnapshot[] = [{ side: null, points: 0 }];
   const milestones: StoredMilestone[] = [];
   // A broadcast lower-third should linger long enough to read during a fast
   // playback tick (4x skips ~4% of the tape per tick), but short enough that
   // it never outlives the next big moment.
-  const window = Math.max(2, Math.ceil(events.length * 0.03));
+  const window = Math.max(2, Math.ceil(events.length * 0.08));
   let finalBuzzerBeater = false;
 
   const pushMilestone = (
@@ -188,7 +192,8 @@ export function buildHotSeatGamecastTimeline(
   for (let index = 0; index < events.length; index += 1) {
     const event = events[index];
     if (event === undefined) continue;
-    const previous = frames[frames.length - 1]!;
+    const previous = frames[frames.length - 1];
+    if (previous === undefined) continue;
     const cursor = index + 1;
 
     if (event.kind === 'period') {
@@ -218,8 +223,7 @@ export function buildHotSeatGamecastTimeline(
       const beforeLeader = leaderOf(previous);
       const afterLeader = leaderOf(frame);
       const late = frame.period >= 3 && frame.clockSeconds <= 300;
-      const nextEvent = events[index + 1];
-      const endsPeriod = nextEvent === undefined || nextEvent.kind === 'period';
+      const endsPeriod = lastTripByPeriod.get(frame.period) === index;
       const line = `${scoreText(frame)} · ${periodLabel(frame.period)} ${clockLabel(frame.clockSeconds)}`;
       const buzzerBeater =
         frame.clockSeconds <= 3 &&
@@ -265,7 +269,7 @@ export function buildHotSeatGamecastTimeline(
       }
     }
 
-    if (isQuarterFinalTrip(events, index, event) && frame.period < totalPeriods - 1) {
+    if (isQuarterFinalTrip(lastTripByPeriod, index, event) && frame.period < totalPeriods - 1) {
       pushMilestone(cursor, 1, {
         kind: 'quarter',
         kicker: `End of ${periodLabel(frame.period)}`,
@@ -296,7 +300,7 @@ export function buildHotSeatGamecastTimeline(
   return {
     stateAt(cursor: number, finished: boolean): GamecastMomentState {
       const count = clampCursor(events.length, cursor);
-      const frame = frames[count] ?? frames[0]!;
+      const frame = frames[count] ?? OPENING_FRAME;
 
       if (finished) {
         return { moment: null, run: null, clutch: false, final };

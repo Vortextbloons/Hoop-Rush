@@ -11,7 +11,6 @@ import {
   franchiseAbbreviation,
   hex32,
   tradeOfferSchema,
-  tradeProposalSchema,
 } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from './gm.ts';
 import { formatTradeDollars, validateTrade } from './legality.ts';
@@ -40,9 +39,22 @@ export type TradeShopTarget =
       readonly assetId: string;
     };
 
+export interface TradeCandidateFilterInput {
+  readonly target: TradeShopTarget;
+  readonly proposal: TradeProposal;
+  readonly partnerTeamId: string;
+  readonly partnerEvaluation: ReturnType<typeof evaluateTeamTradeSide>;
+}
+
 export interface TradeFinderOptions {
   readonly maxOffers?: number;
   readonly filterOffer?: (offer: TradeOffer) => boolean;
+  /**
+   * Fast-path filter for callers that only need the candidate's proposal and
+   * already-computed partner evaluation. Runs before offer metadata is built,
+   * avoiding a second evaluation/legality pass per candidate.
+   */
+  readonly filterCandidate?: (input: TradeCandidateFilterInput) => boolean;
 }
 
 export const TRADE_FINDER_DEFAULT_MAX_OFFERS = 5;
@@ -408,6 +420,9 @@ function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void 
 interface VariantSearchState {
   readonly bestByPartner: Map<string, CandidateOffer>;
   readonly filterOffer?: ((offer: TradeOffer) => boolean) | undefined;
+  readonly filterCandidate?:
+    | ((input: TradeCandidateFilterInput) => boolean)
+    | undefined;
 }
 
 function considerVariant(
@@ -465,7 +480,7 @@ function considerVariant(
       );
       if (!partnerEvaluation.accepted) continue;
 
-      const proposal: TradeProposal = tradeProposalSchema.parse({
+      const proposal = {
         sides: [
           {
             teamId: target.teamId,
@@ -478,9 +493,20 @@ function considerVariant(
             assetIds: [...combo.assetIds],
           },
         ],
-      });
+      } as TradeProposal;
       const legality = validateTrade(index.snapshot, proposal);
       if (!legality.legal) continue;
+      if (
+        state.filterCandidate !== undefined &&
+        !state.filterCandidate({
+          target,
+          proposal,
+          partnerTeamId,
+          partnerEvaluation,
+        })
+      ) {
+        continue;
+      }
 
       const reason = buildOfferReason(index, partnerTeamId, partnerEvaluation);
       const offerKey = canonicalJson({
@@ -566,6 +592,7 @@ export function findTradeOffers(
   const state: VariantSearchState = {
     bestByPartner: new Map(),
     filterOffer: options.filterOffer,
+    filterCandidate: options.filterCandidate,
   };
   considerVariant(index, target, baseVariantFor(target), partnerData, state);
   if (target.kind === 'player') {

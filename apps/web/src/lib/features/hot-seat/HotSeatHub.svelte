@@ -3,6 +3,7 @@
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import HotSeatAwards from './HotSeatAwards.svelte';
   import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
   import HotSeatLeague from './HotSeatLeague.svelte';
@@ -200,6 +201,8 @@
           <HotSeatFrontOffice {controller} {run} />
         {:else if controller.activeTab === 'league'}
           <HotSeatLeague {controller} {run} />
+        {:else if controller.activeTab === 'awards'}
+          <HotSeatAwards {run} />
         {:else}
           <HotSeatLegacy {controller} {run} />
         {/if}

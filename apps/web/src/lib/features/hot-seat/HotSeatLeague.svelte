@@ -16,7 +16,6 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
-  import HotSeatAwards from './HotSeatAwards.svelte';
   import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
   import HotSeatLeaders from './HotSeatLeaders.svelte';
@@ -33,8 +32,11 @@
     run: HotSeatState;
   } = $props();
 
-  type LeagueSection = 'standings' | 'leaders' | 'playoffs' | 'awards';
-  let section = $state<LeagueSection>('standings');
+  type LeagueSection = 'standings' | 'leaders' | 'playoffs';
+  // Open on the bracket when this season's playoffs are seeded; otherwise standings.
+  let section = $state<LeagueSection>(
+    run.playoffs !== null && run.playoffs.series.length > 0 ? 'playoffs' : 'standings',
+  );
 
   const standings = $derived(controller.standings);
   const standingsLoading = $derived(controller.queryLoading['standings'] === true);
@@ -43,6 +45,20 @@
     new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
   );
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
+  const playoffsLive = $derived(
+    latestPlayoffs !== null &&
+      latestPlayoffs.series.length > 0 &&
+      latestPlayoffs.championTeamId === null,
+  );
+  const leagueTabOptions = $derived([
+    { value: 'standings' as const, label: 'Standings', badge: null },
+    { value: 'leaders' as const, label: 'Leaders', badge: null },
+    {
+      value: 'playoffs' as const,
+      label: 'Playoffs',
+      badge: playoffsLive ? 'Live' : null,
+    },
+  ]);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
 
   const seasonProgressLabel = $derived.by(() => {
@@ -173,8 +189,8 @@
     <p class="hs-kicker">League pulse · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">League center</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Track league leaders, standings, the playoff chase, and awards. Tap any
-      team for its roster, ratings, and season stats.
+      {seasonProgressLabel} · Track league leaders, standings, and the playoff chase. Tap any team for
+      its roster, ratings, and season stats.
     </p>
   </header>
 
@@ -186,12 +202,7 @@
       variant="underline"
       fullWidth
       idPrefix="hs-league"
-      options={[
-        { value: 'standings', label: 'Standings' },
-        { value: 'leaders', label: 'Leaders' },
-        { value: 'playoffs', label: 'Playoffs' },
-        { value: 'awards', label: 'Awards' },
-      ]}
+      options={leagueTabOptions}
     />
   </div>
 
@@ -230,8 +241,6 @@
               onTeamSelect={openTeam}
             />
           {/if}
-        {:else if section === 'awards'}
-          <HotSeatAwards {run} />
         {:else if section === 'playoffs'}
           <div class="grid gap-4">
             <Panel as="section" padding="md" class="hs-glass">

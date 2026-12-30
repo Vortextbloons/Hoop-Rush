@@ -52,6 +52,7 @@ export {
   findTradeOffers,
   shopTradeDraftAsset,
   shopTradePlayer,
+  type TradeCandidateFilterInput,
   type TradeFinderOptions,
   type TradeShopTarget,
 } from './finder.ts';

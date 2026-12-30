@@ -139,6 +139,9 @@ describe('Hot Seat navigation reorganization', () => {
     controller.openFrontOffice('transition');
     expect(controller.frontOfficeSection).toBe('transition');
 
+    controller.setTab('awards');
+    expect(controller.activeTab).toBe('awards');
+
     controller.setTab('legacy');
     expect(controller.activeTab).toBe('legacy');
   });

@@ -33,7 +33,7 @@ import {
 import type { StepItem } from '#lib/components/ui/StepIndicator.svelte';
 import { formatMillions } from '#lib/format.js';
 
-export type HotSeatHubTab = 'home' | 'team' | 'office' | 'league' | 'legacy';
+export type HotSeatHubTab = 'home' | 'team' | 'office' | 'league' | 'awards' | 'legacy';
 export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room';
 export type HotSeatFrontOfficeSection = 'trade' | 'transition' | 'assets';
 

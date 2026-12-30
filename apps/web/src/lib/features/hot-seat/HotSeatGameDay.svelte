@@ -6,7 +6,6 @@
     HotSeatTeam,
     RewritePlayoffSeries,
   } from '@hoop-rush/data-contracts';
-  import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
   import { flip } from 'svelte/animate';
   import {
@@ -45,6 +44,24 @@
   import { flipDurationMs } from './hot-seat-motion.js';
 
   const flipDuration = flipDurationMs();
+
+  const CHAMPION_CONFETTI = [
+    { x: 3, delay: 0, duration: 1900, rotate: 250, drift: -26, tone: 'gold' },
+    { x: 9, delay: 180, duration: 2250, rotate: -280, drift: 18, tone: 'team' },
+    { x: 15, delay: 70, duration: 1750, rotate: 310, drift: -14, tone: 'ink' },
+    { x: 22, delay: 320, duration: 2400, rotate: -220, drift: 30, tone: 'gold' },
+    { x: 29, delay: 120, duration: 2050, rotate: 270, drift: -20, tone: 'team' },
+    { x: 36, delay: 410, duration: 2350, rotate: -340, drift: 16, tone: 'gold' },
+    { x: 43, delay: 40, duration: 1850, rotate: 230, drift: -32, tone: 'ink' },
+    { x: 50, delay: 260, duration: 2200, rotate: -250, drift: 24, tone: 'team' },
+    { x: 57, delay: 90, duration: 2000, rotate: 300, drift: -18, tone: 'gold' },
+    { x: 64, delay: 370, duration: 2450, rotate: -290, drift: 30, tone: 'ink' },
+    { x: 71, delay: 160, duration: 1800, rotate: 330, drift: -24, tone: 'gold' },
+    { x: 78, delay: 300, duration: 2300, rotate: -210, drift: 20, tone: 'team' },
+    { x: 85, delay: 20, duration: 2100, rotate: 260, drift: -28, tone: 'gold' },
+    { x: 91, delay: 240, duration: 1950, rotate: -320, drift: 16, tone: 'ink' },
+    { x: 97, delay: 130, duration: 1850, rotate: 240, drift: -12, tone: 'team' },
+  ] as const;
 
   let {
     controller,
@@ -220,6 +237,10 @@
   });
 
   const streakIsWin = $derived(streakLabel.startsWith('W'));
+  const streakCount = $derived.by(() => {
+    const match = /^[WL](\d+)$/.exec(streakLabel);
+    return match === null ? 0 : Number(match[1]);
+  });
 
   const latestRegular = $derived(userRegularGames.at(-1) ?? null);
   const latestRegularEntry = $derived(calendar.latestGame);
@@ -420,10 +441,6 @@
     return matches.at(-1) ?? null;
   });
 
-  const userSeriesActive = $derived(
-    userLatestSeries !== null && seriesWinnerOf(userLatestSeries, NBA_PLAYOFF_SERIES_WINS) === null,
-  );
-
   const userEliminatedRound = $derived.by((): string | null => {
     if (playoffs === null || userIsChampion) return null;
     if (playoffs.userFinish === null || playoffs.userFinish === 'missed') return null;
@@ -469,7 +486,7 @@
   });
 
   const activeSeriesWinnerId = $derived(
-    activeSeries === null ? null : seriesWinnerOf(activeSeries, NBA_PLAYOFF_SERIES_WINS),
+    activeSeries === null ? null : seriesWinnerOf(activeSeries, 4),
   );
   const activeSeriesNextVenue = $derived.by(() => {
     if (activeSeries === null || activeSeriesWinnerId !== null) return null;
@@ -717,6 +734,7 @@
                   : streakLabel.startsWith('L')
                     ? 'text-[var(--hs-bad)]'
                     : ''}
+                data-hot={streakIsWin && streakCount >= 3 ? 'true' : undefined}
               >
                 {streakLabel}
               </strong>
@@ -724,34 +742,39 @@
           </div>
 
           {#if latestRegularMeta !== null}
-            <div class="hs-gd-bar-group hs-gd-bar-last">
-              <span class="hs-gd-bar-label">Last</span>
-              <span class="hs-gd-last-wl" data-won={latestRegularMeta.won ? 'true' : 'false'}>
-                {latestRegularMeta.won ? 'W' : 'L'}
-              </span>
-              <strong class="hs-num text-base font-extrabold leading-none">
-                {latestRegularMeta.scoreLabel}
-              </strong>
-              {#if latestRegularMeta.ot !== null}
-                <Badge tone="accent">{latestRegularMeta.ot}</Badge>
-              {/if}
-              <span class="text-xs text-[var(--hs-muted)]">
-                {latestRegularMeta.isHome ? 'vs' : '@'}
-                {latestRegularMeta.opponent.abbreviation}
-              </span>
-              <button
-                type="button"
-                class="hs-gd-box-btn"
-                onclick={() =>
-                  openSummaryBoxScore(
-                    latestRegularMeta.game,
-                    `G${String(latestRegularMeta.game.slot)} · ${latestRegularEntry?.dateLabel ?? ''}`.trim(),
-                  )}
+            {#key latestRegularMeta.game.gameId}
+              <div
+                class="hs-gd-bar-group hs-gd-bar-last hs-gd-last-fresh"
+                data-won={latestRegularMeta.won ? 'true' : 'false'}
               >
-                <BarChart3 size={12} aria-hidden="true" />
-                Box score
-              </button>
-            </div>
+                <span class="hs-gd-bar-label">Last</span>
+                <span class="hs-gd-last-wl" data-won={latestRegularMeta.won ? 'true' : 'false'}>
+                  {latestRegularMeta.won ? 'W' : 'L'}
+                </span>
+                <strong class="hs-num hs-gd-last-score text-base font-extrabold leading-none">
+                  {latestRegularMeta.scoreLabel}
+                </strong>
+                {#if latestRegularMeta.ot !== null}
+                  <Badge tone="accent">{latestRegularMeta.ot}</Badge>
+                {/if}
+                <span class="text-xs text-[var(--hs-muted)]">
+                  {latestRegularMeta.isHome ? 'vs' : '@'}
+                  {latestRegularMeta.opponent.abbreviation}
+                </span>
+                <button
+                  type="button"
+                  class="hs-gd-box-btn"
+                  onclick={() =>
+                    openSummaryBoxScore(
+                      latestRegularMeta.game,
+                      `G${String(latestRegularMeta.game.slot)} · ${latestRegularEntry?.dateLabel ?? ''}`.trim(),
+                    )}
+                >
+                  <BarChart3 size={12} aria-hidden="true" />
+                  Box score
+                </button>
+              </div>
+            {/key}
           {/if}
         </div>
       {/snippet}
@@ -1006,9 +1029,19 @@
       padding="md"
       class={[
         'hs-glass grid min-w-0 gap-3',
-        userIsChampion ? 'border-t-2 border-t-[var(--hs-gold)]' : 'hs-glass-rim',
+        userIsChampion ? 'hs-gd-champion border-t-2 border-t-[var(--hs-gold)]' : 'hs-glass-rim',
       ]}
     >
+      {#if userIsChampion}
+        <div class="hs-gd-confetti" aria-hidden="true">
+          {#each CHAMPION_CONFETTI as piece, index (index)}
+            <i
+              data-tone={piece.tone}
+              style={`--x:${String(piece.x)}%;--delay:${String(piece.delay)}ms;--dur:${String(piece.duration)}ms;--rot:${String(piece.rotate)}deg;--drift:${String(piece.drift)}px;`}
+            ></i>
+          {/each}
+        </div>
+      {/if}
       <div class="flex flex-wrap items-center justify-between gap-3">
         <div class="grid min-w-0 gap-1">
           <div class="flex flex-wrap items-center gap-2">
@@ -1032,7 +1065,12 @@
             {/if}
           </div>
 
-          <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase sm:text-3xl">
+          <h2
+            class={[
+              'm-0 font-display text-2xl leading-none font-extrabold uppercase sm:text-3xl',
+              userIsChampion && 'hs-gd-champion-title',
+            ]}
+          >
             {#if userIsChampion}
               {userTeam.displayName} win the title
             {:else if championTeam !== null}
@@ -1062,17 +1100,6 @@
             >
               <Play size={14} aria-hidden="true" /> Sim next game
             </Button>
-            {#if userSeriesActive}
-              <Button
-                tone="secondary"
-                size="sm"
-                loading={controller.busy}
-                disabled={controller.busy || controller.batchSimulating}
-                onclick={() => void controller.simPlayoffSeries()}
-              >
-                <FastForward size={14} aria-hidden="true" /> Sim series
-              </Button>
-            {/if}
           {/if}
           <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
             League &amp; history <ArrowRight size={13} aria-hidden="true" />
@@ -1128,9 +1155,16 @@
 
           <div class="flex flex-wrap items-center gap-2">
             {#if activeSeriesWinnerId !== null}
-              <Badge tone={activeSeriesWinnerId === run.userTeamId ? 'positive' : 'neutral'}>
-                {teamOf(activeSeriesWinnerId).abbreviation} advances
-              </Badge>
+              {#key `${activeSeries.seriesId}:${activeSeriesWinnerId}`}
+                <span
+                  class="hs-gd-advances"
+                  data-user={activeSeriesWinnerId === run.userTeamId ? 'true' : undefined}
+                >
+                  <Badge tone={activeSeriesWinnerId === run.userTeamId ? 'positive' : 'neutral'}>
+                    {teamOf(activeSeriesWinnerId).abbreviation} advances
+                  </Badge>
+                </span>
+              {/key}
             {:else if activeSeriesNextVenue !== null}
               <span class="text-xs font-semibold text-[var(--hs-muted)]">
                 Next: G{activeSeriesNextVenue.ordinal} · {activeSeriesNextVenue.awayTeam
@@ -1524,6 +1558,202 @@
     .hs-gd-close-btn {
       width: 2.5rem;
       height: 2.5rem;
+    }
+  }
+
+  /* Result stamp: the newest game lands with a W/L flash on the form bar. */
+  .hs-gd-last-fresh {
+    --hs-gd-flash: var(--hs-good);
+    margin: -0.1rem -0.3rem;
+    padding: 0.1rem 0.3rem;
+    border-radius: 0.28rem;
+    animation: hs-gd-last-in 560ms var(--hs-ease-out) backwards;
+  }
+
+  .hs-gd-last-fresh[data-won='false'] {
+    --hs-gd-flash: var(--hs-bad);
+  }
+
+  .hs-gd-bar-last .hs-gd-last-wl,
+  .hs-gd-inspector .hs-gd-last-wl {
+    animation: hs-gd-stamp-in 420ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .hs-gd-last-score {
+    display: inline-block;
+    animation: hs-gd-score-in 420ms var(--hs-ease-out) backwards;
+  }
+
+  .hs-gd-stat-pair strong[data-hot='true'] {
+    animation: hs-gd-streak-hot 1.8s ease-in-out infinite alternate;
+  }
+
+  .hs-gd-advances {
+    display: inline-flex;
+    animation: hs-gd-advance-in 440ms cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+  }
+
+  .hs-gd-advances[data-user='true'] {
+    filter: drop-shadow(0 0 10px rgb(46 201 113 / 0.42));
+  }
+
+  /* Title celebration: golden sheen and a one-time confetti burst. */
+  :global(.hs-gd-champion) {
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.08),
+      0 0 0 1px color-mix(in oklab, var(--hs-gold) 30%, transparent);
+  }
+
+  .hs-gd-champion-title {
+    color: var(--hs-gold-bright);
+    text-shadow: 0 0 28px rgb(230 179 75 / 0.38);
+    animation: hs-gd-champion-title-in 680ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+
+  .hs-gd-confetti {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+  }
+
+  .hs-gd-confetti i {
+    position: absolute;
+    top: -0.9rem;
+    left: var(--x);
+    width: 0.42rem;
+    height: 0.9rem;
+    border-radius: 1px;
+    opacity: 0;
+    animation: hs-gd-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1) var(--delay) forwards;
+  }
+
+  .hs-gd-confetti i[data-tone='gold'] {
+    background: var(--hs-gold-bright);
+  }
+
+  .hs-gd-confetti i[data-tone='team'] {
+    background: var(--hs-rim);
+  }
+
+  .hs-gd-confetti i[data-tone='ink'] {
+    background: var(--hs-ink);
+  }
+
+  @keyframes hs-gd-last-in {
+    0% {
+      opacity: 0;
+      transform: translateY(5px) scale(0.96);
+      background-color: transparent;
+      box-shadow: none;
+    }
+    38% {
+      opacity: 1;
+      transform: translateY(0) scale(1.03);
+      background-color: color-mix(in oklab, var(--hs-gd-flash) 26%, transparent);
+      box-shadow: 0 0 0 1px color-mix(in oklab, var(--hs-gd-flash) 48%, transparent);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+      background-color: transparent;
+      box-shadow: none;
+    }
+  }
+
+  @keyframes hs-gd-stamp-in {
+    0% {
+      opacity: 0;
+      transform: scale(1.9) rotate(-9deg);
+    }
+    58% {
+      opacity: 1;
+      transform: scale(0.93) rotate(2deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes hs-gd-score-in {
+    from {
+      opacity: 0.4;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes hs-gd-streak-hot {
+    from {
+      text-shadow: 0 0 0 transparent;
+    }
+    to {
+      text-shadow: 0 0 12px color-mix(in oklab, var(--hs-good) 72%, transparent);
+    }
+  }
+
+  @keyframes hs-gd-advance-in {
+    0% {
+      opacity: 0;
+      transform: scale(1.35) rotate(-2deg);
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes hs-gd-champion-title-in {
+    0% {
+      opacity: 0;
+      transform: translateY(8px) scale(0.96);
+      letter-spacing: 0.08em;
+    }
+    100% {
+      opacity: 1;
+      transform: none;
+      letter-spacing: normal;
+    }
+  }
+
+  @keyframes hs-gd-confetti-fall {
+    0% {
+      opacity: 0;
+      transform: translate3d(0, 0, 0) rotate(0deg);
+    }
+    10% {
+      opacity: 1;
+    }
+    78% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translate3d(var(--drift), 14rem, 0) rotate(var(--rot));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-gd-last-fresh,
+    .hs-gd-bar-last .hs-gd-last-wl,
+    .hs-gd-inspector .hs-gd-last-wl,
+    .hs-gd-last-score,
+    .hs-gd-stat-pair strong[data-hot='true'],
+    .hs-gd-advances,
+    .hs-gd-champion-title,
+    .hs-gd-confetti i {
+      animation: none !important;
+    }
+
+    .hs-gd-confetti {
+      display: none;
     }
   }
 </style>
