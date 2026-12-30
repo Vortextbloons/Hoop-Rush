@@ -496,9 +496,7 @@ export function createHotSeatProspect(input: {
         : input.index >= 5 && input.index < 18 && surpriseRoll > 0.88
           ? -rng.nextInt(4, 7)
           : 0;
-  const targetOverall = Math.round(
-    clamp(baseBySlot + (rng.next() * 4 - 2) + surprise, 52, 86),
-  );
+  const targetOverall = Math.round(clamp(baseBySlot + (rng.next() * 4 - 2) + surprise, 52, 86));
   const builtRatings = buildRatings({
     overall: targetOverall,
     primary: primaryPosition,

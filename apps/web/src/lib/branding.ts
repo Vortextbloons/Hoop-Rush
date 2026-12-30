@@ -4,6 +4,9 @@ import {
   type HoopRushManifest,
 } from '@hoop-rush/data-contracts';
 
+/** Public display name for the multi-variant franchise mode (route id stays `mynba`). */
+export const FRANCHISE_UNIVERSE_NAME = 'Franchise Universe';
+
 export interface FranchiseIdentity {
   franchiseId: string;
   displayName: string;

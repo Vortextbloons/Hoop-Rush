@@ -68,7 +68,9 @@ export function primaryActionFor(
       if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
         return {
           label: 'Open Draft',
-          run: () => controller.openFrontOffice('transition'),
+          run: () => {
+            controller.openFrontOffice('transition');
+          },
         };
       }
       if (run.draft === null || run.draft.lotteryRevealCount < run.draft.lottery.reveal.length) {
@@ -104,7 +106,9 @@ export function primaryActionFor(
               action.count === 1
                 ? 'Review live offer'
                 : `Review ${String(action.count)} live offers`,
-            run: () => controller.openTradeOffers(),
+            run: () => {
+              controller.openTradeOffers();
+            },
           };
         case 'continue-to-progression':
           return {
@@ -118,7 +122,9 @@ export function primaryActionFor(
         case 'open-offseason':
           return {
             label: 'Open Offseason',
-            run: () => controller.openFrontOffice('transition'),
+            run: () => {
+              controller.openFrontOffice('transition');
+            },
           };
         case 'start-offseason':
           return {

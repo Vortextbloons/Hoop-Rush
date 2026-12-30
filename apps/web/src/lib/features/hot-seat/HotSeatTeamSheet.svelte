@@ -343,7 +343,9 @@
                     </span>
                     <span class="hs-team-player-sub">
                       {player.positions.primary} · Age {player.age}{#if line !== null}
-                        · {line.gamesPlayed} GP{/if}
+                        · {line.gamesPlayed} GP{/if}<span class="hs-team-player-salary">
+                        · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}</span
+                      >
                     </span>
                   </span>
                 </span>
@@ -395,10 +397,10 @@
   }
   .hs-team-hero {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) minmax(24rem, 30rem);
     align-items: center;
-    gap: 0.8rem;
-    padding: 0.85rem;
+    gap: 1rem;
+    padding: 1rem 1.1rem;
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background: linear-gradient(135deg, rgb(23 28 38 / 0.95), rgb(10 13 18 / 0.95));
@@ -406,16 +408,16 @@
   .hs-team-hero-id {
     display: flex;
     align-items: center;
-    gap: 0.65rem;
+    gap: 0.8rem;
     min-width: 0;
   }
   .hs-team-logo {
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 3rem;
-    height: 3rem;
-    padding: 0.3rem;
+    width: 4rem;
+    height: 4rem;
+    padding: 0.35rem;
     border: 1px solid var(--hs-line);
     border-radius: 999px;
     background: rgb(243 241 235 / 0.05);
@@ -424,7 +426,7 @@
     margin: 0;
     overflow: hidden;
     font-family: var(--hs-font-display);
-    font-size: 1.45rem;
+    font-size: clamp(1.6rem, 2.4vw, 2.1rem);
     font-weight: 800;
     line-height: 1;
     text-overflow: ellipsis;
@@ -432,51 +434,57 @@
     white-space: nowrap;
   }
   .hs-team-meta {
-    margin: 0.22rem 0 0;
+    margin: 0.3rem 0 0;
     color: var(--hs-muted);
-    font-size: 0.66rem;
+    font-size: 0.8rem;
   }
+  /* Record reads inline with the meta line — left-aligned under the name,
+     never floating to the right edge of the identity block. */
   .hs-team-record {
-    display: grid;
-    justify-items: end;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.45rem;
+    margin: 0.3rem 0 0;
     line-height: 1;
   }
   .hs-team-record-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.7rem;
+    font-size: 1.35rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
   }
   .hs-team-record-note {
-    margin-top: 0.15rem;
     color: var(--hs-muted);
-    font-size: 0.58rem;
+    font-size: 0.68rem;
+    font-weight: 600;
     text-transform: uppercase;
   }
   .hs-team-pulse {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.35rem;
+    gap: 0.45rem;
   }
   .hs-team-pulse-cell {
     display: grid;
-    gap: 0.08rem;
-    padding: 0.45rem;
+    gap: 0.1rem;
+    padding: 0.6rem 0.65rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
   }
   .hs-team-pulse-cell span {
     color: var(--hs-dim);
-    font-size: 0.58rem;
+    font-size: 0.64rem;
     font-weight: 700;
     text-transform: uppercase;
   }
   .hs-team-pulse-cell strong {
     color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.76rem;
+    font-family: var(--hs-font-display);
+    font-size: 1.15rem;
+    line-height: 1.05;
     font-variant-numeric: tabular-nums;
   }
   .hs-team-pulse-cell strong[data-negative='true'] {
@@ -484,7 +492,7 @@
   }
   .hs-team-pulse-cell em {
     color: var(--hs-muted);
-    font-size: 0.56rem;
+    font-size: 0.64rem;
     font-style: normal;
   }
   .hs-team-context {
@@ -540,6 +548,16 @@
     gap: 0.55rem;
     min-width: 0;
   }
+  .hs-team-table {
+    min-width: 0;
+    overflow-x: auto;
+  }
+  @media (min-width: 721px) {
+    .hs-team-table-head,
+    .hs-team-row {
+      min-width: 43rem;
+    }
+  }
   .hs-team-roster-head {
     display: flex;
     flex-wrap: wrap;
@@ -550,7 +568,7 @@
   .hs-team-roster-title {
     margin: 0;
     font-family: var(--hs-font-display);
-    font-size: 1.2rem;
+    font-size: 1.45rem;
     font-weight: 800;
     text-transform: uppercase;
   }
@@ -564,21 +582,30 @@
     max-width: 100%;
     overflow-x: auto;
   }
+  /* Nine cells per row (player, GP, MIN, PPG, RPG, APG, salary, OVR,
+     chevron) — the template must define all nine or the last cells wrap
+     onto a phantom row and every column lands off-center. */
   .hs-team-table-head,
   .hs-team-row {
     display: grid;
-    grid-template-columns: minmax(0, 1.8fr) 3rem 3rem 3rem 4.5rem 3rem 2.5rem;
+    grid-template-columns: minmax(11rem, 1fr) 3rem 3.4rem 3.4rem 3.4rem 3.4rem 5.9rem 3.4rem 1.4rem;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.6rem;
   }
   .hs-team-table-head {
-    padding: 0 0.5rem;
+    padding: 0.3rem 0.8rem;
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.55rem;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.05em;
     text-transform: uppercase;
+  }
+  .hs-team-table-head .num {
+    text-align: right;
+  }
+  .hs-team-table-head .hs-cell-ovr {
+    text-align: right;
   }
   .hs-team-list {
     display: grid;
@@ -595,7 +622,8 @@
   }
   .hs-team-row {
     width: 100%;
-    padding: 0.42rem 0.5rem;
+    min-height: 4rem;
+    padding: 0.55rem 0.8rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
@@ -625,8 +653,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 2rem;
-    height: 2rem;
+    width: 2.75rem;
+    height: 2.75rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);
@@ -644,7 +672,7 @@
   }
   .hs-team-player-name {
     overflow: hidden;
-    font-size: 0.74rem;
+    font-size: 0.95rem;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -661,28 +689,37 @@
   .hs-team-player-sub {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.6rem;
+    font-size: 0.74rem;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  .hs-team-player-salary {
+    display: none;
   }
   .hs-team-cell,
   .hs-team-stat {
     min-width: 0;
     font-family: var(--hs-font-mono);
-    font-size: 0.66rem;
+    font-size: 0.85rem;
     text-align: right;
     font-variant-numeric: tabular-nums;
   }
-  .hs-cell-salary,
-  .hs-cell-ovr {
+  .hs-cell-salary {
     text-align: right;
+    font-weight: 700;
+    color: var(--hs-ink);
+  }
+  .hs-cell-ovr {
+    display: flex;
+    justify-content: flex-end;
+    justify-self: stretch;
   }
   .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm']) {
-    width: 2rem;
-    height: 2rem;
+    width: 2.7rem;
+    height: 2.7rem;
   }
   .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] strong) {
-    font-size: 0.72rem;
+    font-size: 0.95rem;
   }
   .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] .hs-ovr-ring-caption) {
     display: none;
@@ -704,21 +741,42 @@
   :global(.ui-dialog-sheet.hs-team-sheet-dialog .hs-team-sheet-wrap) {
     min-width: 0;
   }
+  @media (max-width: 900px) {
+    .hs-team-hero {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
   @media (max-width: 720px) {
     .hs-team-table-head {
       display: none;
     }
+    /* Mobile row: player (name + salary in the sub-line) | OVR ring | chevron.
+       Stat columns fold away; the ring stays — it is the row's headline. */
     .hs-team-row {
-      grid-template-columns: minmax(0, 1fr) auto;
-      gap: 0.3rem 0.5rem;
-      padding: 0.5rem;
+      grid-template-columns: minmax(0, 1fr) auto 1.25rem;
+      gap: 0.3rem 0.6rem;
+      min-height: 3.75rem;
+      padding: 0.55rem 0.65rem;
     }
-    .hs-team-row .hs-team-cell:not(.hs-team-cell-player),
-    .hs-team-row .hs-team-stat {
+    .hs-team-row .hs-cell-gp,
+    .hs-team-row .hs-cell-min,
+    .hs-team-row .hs-team-stat,
+    .hs-team-row .hs-cell-salary {
       display: none;
+    }
+    .hs-team-player-salary {
+      display: inline;
+    }
+    .hs-team-face {
+      width: 2.5rem;
+      height: 2.5rem;
     }
     .hs-team-pulse {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .hs-team-logo {
+      width: 3.4rem;
+      height: 3.4rem;
     }
   }
 </style>

@@ -287,6 +287,23 @@ export const hotSeatScoutReportSchema = z.object({
 });
 export type HotSeatScoutReport = z.infer<typeof hotSeatScoutReportSchema>;
 
+/**
+ * One offseason's development snapshot: the ratings a player carried
+ * through the completed season, recorded by progression before they are
+ * overwritten. Read-only history for the profile timeline; absent on
+ * pre-history saves and players who have not yet been through an offseason.
+ */
+export const hotSeatDevelopmentEntrySchema = z.object({
+  seasonYear: z.number().int().min(1900).max(2100),
+  seasonKey: z.string().min(1).max(16),
+  age: z.number().int().min(18).max(45),
+  overall: z.number().int().min(0).max(100),
+  offense: z.number().int().min(0).max(100),
+  defense: z.number().int().min(0).max(100),
+  potentialOverall: z.number().int().min(0).max(100),
+});
+export type HotSeatDevelopmentEntry = z.infer<typeof hotSeatDevelopmentEntrySchema>;
+
 export const hotSeatPlayerSchema = z.object({
   playerId: playerIdSchema,
   playerVersionId: playerVersionIdSchema,
@@ -308,6 +325,8 @@ export const hotSeatPlayerSchema = z.object({
   trajectory: progressionTrajectorySchema,
   peakOverall: z.number().min(0).max(100),
   potentialOverall: z.number().min(0).max(100),
+  /** Per-offseason rating snapshots, oldest first; absent until first progression. */
+  developmentHistory: z.array(hotSeatDevelopmentEntrySchema).max(20).optional(),
   starPatience: z.number().int().min(0).max(100),
   contract: hotSeatContractSchema,
   identity: hotSeatPlayerIdentitySchema.optional(),

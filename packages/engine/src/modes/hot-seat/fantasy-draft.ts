@@ -114,7 +114,9 @@ export function validateFantasyDraftSelection(
     if (seen.has(playerId)) issues.push(`duplicate pick ${playerId}`);
     seen.add(playerId);
   }
-  const poolById = new Map(pool.map((player) => [player.playerId as string, player]));
+  const poolById = new Map<string, (typeof pool)[number]>(
+    pool.map((player) => [player.playerId, player]),
+  );
   const picked: { positions: { playable: readonly Position[] } }[] = [];
   for (const playerId of seen) {
     const entry = poolById.get(playerId);
@@ -190,9 +192,6 @@ function takeBest(
 
 export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): FantasyDraftState {
   const { setup, catalog, runId, runSeed, nowIso } = input;
-  if (setup.kind !== 'fantasy-draft') {
-    throw new Error(`fantasy draft: unsupported setup kind ${String(setup.kind)}`);
-  }
   const season = historicalSeasonOf(catalog, setup.seasonKey);
   if (season === undefined) {
     throw new Error(
@@ -202,7 +201,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   if (season.teams.length < 2) {
     throw new Error(`fantasy draft: season ${setup.seasonKey} needs at least 2 teams`);
   }
-  const userTeamId = setup.userTeamId as FranchiseId;
+  const userTeamId = setup.userTeamId;
   if (!season.teams.some((team) => team.teamId === userTeamId)) {
     throw new Error(`fantasy draft: user team ${setup.userTeamId} is not in ${setup.seasonKey}`);
   }
@@ -321,11 +320,11 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   const parsed = hotSeatStateSchema.parse({
     ...withFreeAgents,
     variant: 'fantasy-draft',
-  }) as HotSeatState;
+  });
   const tagged: FantasyDraftState = {
     ...parsed,
     variant: 'fantasy-draft',
-  } as FantasyDraftState;
+  };
   if (tagged.players.length === 0) {
     throw new Error('fantasy draft: built state has no rostered players');
   }

@@ -429,7 +429,7 @@ function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
         ? `${retirement.displayName} forced to retire at ${String(retirement.age)}`
         : `${retirement.displayName} retires at ${String(retirement.age)}`,
       summary: isInjuryRetirement
-        ? `${retirement.displayName} (${String(retirement.overall)} overall) retired with ${teamName(state, retirementTeamId)} — ${retirement.reason}.`
+        ? `${retirement.displayName} (${String(retirement.overall)} overall) retired with ${teamName(state, retirementTeamId)} — ${retirement.reason ?? ''}.`
         : `${retirement.displayName} (${String(retirement.overall)} overall) announced his retirement after ${retirement.seasonKey} with ${teamName(state, retirementTeamId)}.`,
       playerId: retirement.playerId,
       playerName: retirement.displayName,
@@ -438,7 +438,7 @@ function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
       gameId: `hot-seat:retirement:${retirement.playerId}`,
       facts: {
         flavorNote: isInjuryRetirement
-          ? `Shock retirement: ${retirement.displayName} forced off the court — ${retirement.reason}.`
+          ? `Shock retirement: ${retirement.displayName} forced off the court — ${retirement.reason ?? ''}.`
           : `Retirement wire: ${retirement.displayName} hung them up after ${retirement.seasonKey}.`,
         overall: retirement.overall,
         age: retirement.age,

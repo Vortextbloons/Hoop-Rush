@@ -1,13 +1,14 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import { myNbaRunVariantOf } from '@hoop-rush/engine';
+import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
 import { MYNBA_KIND_BLURBS, MYNBA_KIND_LABELS } from './my-nba-setup.js';
 import type { MyNbaKind } from './my-nba-types.js';
 
 /**
- * Shared MyNBA shell contract: how a run's variant drives branding, which
- * pressure chrome it shows, and how the five shell tabs map onto the Hot
- * Seat controller's existing tab values. The controller stays the owner of
- * tab state and query loading; the shell only presents it.
+ * Shared shell contract for the franchise-universe mode: how a run's variant
+ * drives branding, which pressure chrome it shows, and how the five shell tabs
+ * map onto the Hot Seat controller's existing tab values. The controller stays
+ * the owner of tab state and query loading; the shell only presents it.
  *
  * Canonical variant location (engine agreement): top-level `state.variant`,
  * read through the engine's `myNbaRunVariantOf` (absent defaults to
@@ -71,7 +72,7 @@ export function variantOfRun(run: MyNbaVariantSource): MyNbaVariant {
 
 export interface MyNbaVariantBrand {
   readonly kind: MyNbaVariant;
-  /** Full shell branding line, e.g. "MyNBA · Hot Seat". */
+  /** Full shell branding line, e.g. "Franchise Universe · Hot Seat". */
   readonly label: string;
   readonly shortLabel: string;
   readonly blurb: string;
@@ -83,7 +84,9 @@ export function variantBrand(kind: MyNbaVariant): MyNbaVariantBrand {
     kind,
     // Historical runs are a single season graded against reality (peer-confirmed branding).
     label:
-      kind === 'historical' ? 'MyNBA Historical · One-season challenge' : `MyNBA · ${shortLabel}`,
+      kind === 'historical'
+        ? `${FRANCHISE_UNIVERSE_NAME} Historical · One-season challenge`
+        : `${FRANCHISE_UNIVERSE_NAME} · ${shortLabel}`,
     shortLabel,
     blurb: MYNBA_KIND_BLURBS[kind],
   };
@@ -128,7 +131,7 @@ export function clockLabelForRun(
  * their dollars are denominated in the season the run started.
  */
 export function economicsYearLabelForRun(run: Pick<HotSeatState, 'header'>): string {
-  return `${run.header.startedSeasonYear}$`;
+  return `${String(run.header.startedSeasonYear)}$`;
 }
 
 export interface MyNbaRunBriefing {

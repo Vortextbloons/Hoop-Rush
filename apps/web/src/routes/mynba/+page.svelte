@@ -1,5 +1,6 @@
 <script lang="ts">
   import { page } from '$app/state';
+  import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import HotSeatMode from '#lib/features/hot-seat/HotSeatMode.svelte';
   import { parseMyNbaVariant } from '#lib/features/mynba/my-nba-setup.js';
 
@@ -7,7 +8,7 @@
 </script>
 
 <svelte:head>
-  <title>MyNBA · Hoop Rush</title>
+  <title>{FRANCHISE_UNIVERSE_NAME} · Hoop Rush</title>
   <meta
     name="description"
     content="Your franchise universe: Franchise, Hot Seat, Historical, and Fantasy Draft saves — each in its own slot."

@@ -197,7 +197,7 @@ export function classicAudit(args: ModeAuditArgs): CliReport {
         `drafted lineup invalid: ${validation.issues.map((i) => i.message).join('; ')}`,
       );
     details.push(
-      `seeded draft complete: ${picks.length} picks across ${String(rolls.length)} rolls`,
+      `seeded draft complete: ${String(picks.length)} picks across ${String(rolls.length)} rolls`,
     );
   } catch (error) {
     failures.push(`seeded draft failed: ${(error as Error).message}`);

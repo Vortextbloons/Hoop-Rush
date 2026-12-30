@@ -185,10 +185,10 @@
     background: rgb(8 10 14 / 0.5);
   }
 
-  @media (min-width: 1180px) {
+  @media (min-width: 1100px) {
     .hs-overview-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
-      gap: 1rem;
+      grid-template-columns: minmax(0, 1fr) minmax(23rem, 27rem);
+      gap: 1.1rem;
     }
   }
 

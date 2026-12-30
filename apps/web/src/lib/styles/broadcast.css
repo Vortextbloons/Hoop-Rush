@@ -99,7 +99,11 @@
   --ui-surface-1: var(--bcast-bg-elev, #16171d);
   --ui-surface-2: var(--bcast-bg-panel, #1c1e26);
   --ui-surface-3: #252833;
-  --ui-surface-well: color-mix(in oklab, var(--bcast-bg, #0c0d11) 62%, var(--bcast-bg-elev, #16171d));
+  --ui-surface-well: color-mix(
+    in oklab,
+    var(--bcast-bg, #0c0d11) 62%,
+    var(--bcast-bg-elev, #16171d)
+  );
   --ui-glass: color-mix(in oklab, var(--bcast-bg-elev, #16171d) 86%, transparent);
   --ui-ink: var(--bcast-ink, #f8f9fb);
   --ui-muted: var(--bcast-muted, #9ca3b0);

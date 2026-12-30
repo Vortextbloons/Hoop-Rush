@@ -433,7 +433,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     ownerMandate:
       input.ownerMandate ??
       (legacyScenarioRun
-        ? scenarioMandateFor(input.scenarioId as HotSeatScenarioId)
+        ? scenarioMandateFor(input.scenarioId)
         : chooseOwnerMandate({
             teams: teamsInitial,
             players,

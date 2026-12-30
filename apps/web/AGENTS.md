@@ -73,7 +73,7 @@ imports engine, never the reverse.
 
 - Saves go through `@hoop-rush/persistence` repositories composed by
   `getPersistence()` in `src/lib/persistence.ts`, one `HoopRushDatabase`
-  instance on the `hoop-rush-saves-v2` namespace. Do not construct repository
+  instance on the `hoop-rush-saves-v3` namespace. Do not construct repository
   databases ad hoc. Web has two other direct Dexie uses: the
   content-addressed asset cache (`src/lib/pool-cache.ts`), which hash-verifies
   packaged data, and the `liveQuery` subscription in

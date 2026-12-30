@@ -1,6 +1,13 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import { ArrowRight, Check, RotateCcw, X } from '@lucide/svelte';
+  import {
+    franchiseAbbreviation,
+    franchiseIdSchema,
+    playerIdSchema,
+    seasonKeySchema,
+  } from '@hoop-rush/data-contracts';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -8,7 +15,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from '@hoop-rush/data-contracts';
+  import { isDarkLogoTeam, teamColorsOf } from '../hot-seat/hot-seat-presentation.js';
   import {
     FANTASY_DRAFT_REQUIRED_PICKS,
     FANTASY_DRAFT_SLOTS,
@@ -21,12 +28,13 @@
   import type {
     MyNbaSeasonPlayer,
     MyNbaSetupComponentProps,
+    MyNbaSetupTeam,
     MyNbaStartingSeason,
   } from './my-nba-types.js';
 
   const VISIBLE_LIMIT = 80;
 
-  let { controller, onstart }: MyNbaSetupComponentProps = $props();
+  let { controller, onstart, onteamchange }: MyNbaSetupComponentProps = $props();
 
   let seasons = $state<readonly MyNbaStartingSeason[]>([]);
   let loading = $state(true);
@@ -42,6 +50,12 @@
   let playersRequest = 0;
 
   const teams = $derived(seasons.find((s) => s.seasonKey === seasonKey)?.teams ?? []);
+  const selectedTeam = $derived.by((): MyNbaSetupTeam | null => {
+    const team = teams.find((entry) => entry.teamId === userTeamId);
+    return team !== undefined && seasonKey.length > 0
+      ? { teamId: team.teamId, name: team.name, seasonKey }
+      : null;
+  });
   const summary = $derived(summarizeFantasySelection(players, pickedIds));
   const starterIds = $derived(new Set(summary.previewStarters.map((p) => p.playerId)));
   const poolCounts = $derived(fantasySlotPoolCounts(players));
@@ -97,10 +111,12 @@
   async function load(): Promise<void> {
     loading = true;
     loadError = null;
+    onteamchange?.(null);
     try {
       seasons = await controller.listStartingSeasons();
       seasonKey = seasons[0]?.seasonKey ?? '';
       userTeamId = seasons[0]?.teams[0]?.teamId ?? '';
+      onteamchange?.(teamSnapshot(seasonKey, userTeamId));
       await loadPlayersForSeason(seasonKey);
     } catch (cause) {
       loadError = cause instanceof Error ? cause.message : String(cause);
@@ -113,10 +129,33 @@
     void load();
   });
 
+  function teamIdentity(teamId: string) {
+    return {
+      teamId,
+      abbreviation: franchiseAbbreviation(teamId),
+      colors: teamColorsOf(teamId),
+    };
+  }
+
+  function teamSnapshot(season: string, teamId: string): MyNbaSetupTeam | null {
+    const team = seasons
+      .find((entry) => entry.seasonKey === season)
+      ?.teams.find((entry) => entry.teamId === teamId);
+    return team !== undefined && season.length > 0
+      ? { teamId: team.teamId, name: team.name, seasonKey: season }
+      : null;
+  }
+
   function onSeasonChange(next: string): void {
     seasonKey = next;
     userTeamId = seasons.find((s) => s.seasonKey === next)?.teams[0]?.teamId ?? '';
+    onteamchange?.(teamSnapshot(seasonKey, userTeamId));
     void loadPlayersForSeason(next);
+  }
+
+  function onTeamChange(next: string): void {
+    userTeamId = next;
+    onteamchange?.(teamSnapshot(seasonKey, userTeamId));
   }
 
   function toggle(playerId: string): void {
@@ -169,7 +208,11 @@
           <option value={season.seasonKey}>{season.seasonKey}</option>
         {/each}
       </Select>
-      <Select label="Your team" bind:value={userTeamId}>
+      <Select
+        label="Your team"
+        value={userTeamId}
+        onchange={(e) => onTeamChange(e.currentTarget.value)}
+      >
         {#each teams as team (team.teamId)}
           <option value={team.teamId}>{team.name}</option>
         {/each}
@@ -243,6 +286,18 @@
                   data-picked={isPicked(player.playerId) ? 'true' : undefined}
                   onclick={() => toggle(player.playerId)}
                 >
+                  <span
+                    class="hs-fantasy-team-logo"
+                    data-plate={isDarkLogoTeam(player.teamId) ? 'true' : undefined}
+                    aria-hidden="true"
+                  >
+                    <TeamLogo
+                      franchiseId={player.teamId}
+                      team={teamIdentity(player.teamId)}
+                      {seasonKey}
+                      size="xs"
+                    />
+                  </span>
                   <span class="min-w-0 flex-1 text-left">
                     <strong class="block truncate">{player.displayName}</strong>
                     <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
@@ -269,6 +324,32 @@
       </section>
 
       <aside class="hs-fantasy-preview grid gap-3" aria-label="Your twelve">
+        {#if selectedTeam}
+          <div class="hs-fantasy-team-head">
+            <span
+              class="hs-fantasy-team-logo hs-fantasy-team-logo-lg"
+              data-plate={isDarkLogoTeam(selectedTeam.teamId) ? 'true' : undefined}
+              aria-hidden="true"
+            >
+              <TeamLogo
+                franchiseId={selectedTeam.teamId}
+                team={teamIdentity(selectedTeam.teamId)}
+                {seasonKey}
+                size="sm"
+              />
+            </span>
+            <span class="min-w-0">
+              <strong
+                class="block truncate font-display text-lg leading-none font-extrabold uppercase"
+              >
+                {selectedTeam.name}
+              </strong>
+              <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
+                {seasonKey} · Your franchise
+              </span>
+            </span>
+          </div>
+        {/if}
         <div class="flex flex-wrap items-center gap-2">
           <h3 class="hs-num m-0 text-base font-extrabold">Your twelve</h3>
           <Badge tone={summary.complete ? 'positive' : 'neutral'}>
@@ -411,6 +492,46 @@
     border-radius: 0.5rem;
     background: var(--hs-surface-1);
     padding: 0.9rem;
+  }
+
+  .hs-fantasy-team-head {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding-bottom: 0.7rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-fantasy-team-logo {
+    display: inline-grid;
+    place-items: center;
+    flex: none;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.14), rgb(8 10 14 / 0.3));
+  }
+
+  .hs-fantasy-team-logo[data-plate='true'] {
+    border-color: rgb(255 255 255 / 0.4);
+    background: #e7ebf2;
+  }
+
+  .hs-fantasy-team-logo-lg {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+
+  .hs-fantasy-team-logo :global(.team-logo[data-size='xs']) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .hs-fantasy-team-logo :global(.team-logo[data-size='sm']) {
+    width: 1.6rem;
+    height: 1.6rem;
   }
 
   .hs-fantasy-remove {

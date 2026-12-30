@@ -16,10 +16,11 @@ Record-level schemas live here; domain schemas live in
 - **Version constants**: import version literals from data-contracts
   (`SAVE_SCHEMA_VERSION`, `CLASSIC_DRAFT_SCHEMA_VERSION`, checkpoint constants).
   Do not hardcode `z.literal(2)`. TypeScript fails closed when a constant bumps.
-- **Storage namespace**: the database is `hoop-rush-saves-v2`
+- **Storage namespace**: the database is `hoop-rush-saves-v3`
   (`HOOP_RUSH_DATABASE_NAME` in `src/repositories/dexie.ts`). The previous
-  `hoop-rush-saves` database is never read or migrated; do not add upgrade
-  hooks for it. Databases older than version 15 reset all local saves,
+  `hoop-rush-saves-v2` and `hoop-rush-saves` databases are never read or
+  migrated; old saves were intentionally dropped for a fresh start
+  (2026-12-30). Do not add upgrade hooks for them. Databases older than version 15 reset all local saves,
   history, and profiles during upgrade. The version-25 upgrade clears every
   game-mode save table while leaving the profile stores intact. The version-31
   upgrade drops Full Court saves for the paired-lineup score contract and keeps
@@ -40,7 +41,7 @@ Record-level schemas live here; domain schemas live in
   `hotSeatScenarioRecords` (key `scenarioId`) remains the global best/final
   record store. `createSlot` creates and activates without replacing;
   `selectSlot`, `renameSlot`, and `deleteSlot` mutate slots/summaries/pointer
-  atomically, and `deleteSlot`/`clearActiveRun` retain scenario records.
+  atomically, and `deleteSlot` retains scenario records.
   `saveRun` is a revision compare-and-swap against the active slot, so stale
   or cross-tab writes fail; the frozen outcome capture commits in the same
   transaction as the state write.

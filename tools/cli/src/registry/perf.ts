@@ -114,7 +114,7 @@ ${deviceHelp}
     run: (args) =>
       perfLatency({
         run: hasOption(args, 'run'),
-        'latency-path': pickU(args, ['latency-path'])['latency-path'] ?? undefined,
+        'latency-path': pickU(args, ['latency-path'])['latency-path'],
       }),
   },
   {

@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { ActiveRunCheckpoint } from '@hoop-rush/persistence';
 import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types.js';
+import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
 
 const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
   'regular-season': 'Regular season',
@@ -50,7 +51,10 @@ export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry 
 
 export function myNbaResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
   if (state === null) return null;
-  return { href: 'mynba/', ...franchiseResumeFields(state, 'Resume MyNBA') };
+  return {
+    href: 'mynba/',
+    ...franchiseResumeFields(state, `Resume ${FRANCHISE_UNIVERSE_NAME}`),
+  };
 }
 
 function challengeResumeEntry(checkpoint: ActiveRunCheckpoint | null): ModeResumeEntry | null {

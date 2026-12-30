@@ -167,7 +167,12 @@
     manifest && index ? buildClassicCatalog(manifest, index) : [],
   );
   const presentation = $derived(presentationForVariant(draft?.variant ?? 'ratings'));
-  const sandboxPreset = $derived(page.url.searchParams.get('variant') === 'sandbox');
+  // $state+$effect, not $derived: prerender must never touch url.searchParams, and initial render stays non-sandbox.
+  // eslint-disable-next-line svelte/prefer-writable-derived -- prerender-safe client-only preset
+  let sandboxPreset = $state(false);
+  $effect(() => {
+    sandboxPreset = page.url.searchParams.get('variant') === 'sandbox';
+  });
   function chooseSandboxFormat() {
     void goto(resolve('/classic?variant=sandbox'), { replaceState: true });
   }

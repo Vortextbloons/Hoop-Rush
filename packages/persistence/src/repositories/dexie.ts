@@ -85,7 +85,7 @@ import { DexieProfileRepository } from './profile.ts';
 const ACTIVE_RECORD_ID = 'active';
 const CLASSIC_DRAFT_RECORD_ID = 'classic-draft';
 
-export const HOOP_RUSH_DATABASE_NAME = 'hoop-rush-saves-v2';
+export const HOOP_RUSH_DATABASE_NAME = 'hoop-rush-saves-v3';
 
 export const HOOP_RUSH_DATABASE_STORES_V15: Record<string, string> = {
   active: 'recordId',
@@ -206,7 +206,7 @@ export const HOOP_RUSH_DATABASE_STORES_V36: Record<string, string | null> = {
   hotSeatSlotSummaries: 'runId, updatedAtIso',
 };
 
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = Object.fromEntries(
+export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
   Object.entries(HOOP_RUSH_DATABASE_STORES_V36).filter(([, spec]) => spec !== null),
 ) as Record<string, string>;
 

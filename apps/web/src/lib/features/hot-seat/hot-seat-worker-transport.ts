@@ -207,7 +207,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   ): Promise<HotSeatCatalogQueryResult<'startingSeasons'>> {
     const spec = HOT_SEAT_CATALOG_QUERY_SPECS.startingSeasons;
     const message = await this.call({ type: spec.requestType }, options);
-    return spec.pick(message) as HotSeatCatalogQueryResult<'startingSeasons'>;
+    return spec.pick(message);
   }
 
   /** Fantasy-draft pool rows for one catalog season (same catalog as starts). */
@@ -217,7 +217,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   ): Promise<HotSeatCatalogQueryResult<'draftPlayers'>> {
     const spec = HOT_SEAT_CATALOG_QUERY_SPECS.draftPlayers;
     const message = await this.call({ type: spec.requestType, seasonKey }, options);
-    return spec.pick(message) as HotSeatCatalogQueryResult<'draftPlayers'>;
+    return spec.pick(message);
   }
 
   /** Historical (Rewrite) season choices for the MyNBA setup shelf. */
@@ -226,7 +226,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   ): Promise<HotSeatCatalogQueryResult<'historicalScenarios'>> {
     const spec = HOT_SEAT_CATALOG_QUERY_SPECS.historicalScenarios;
     const message = await this.call({ type: spec.requestType }, options);
-    return spec.pick(message) as HotSeatCatalogQueryResult<'historicalScenarios'>;
+    return spec.pick(message);
   }
 
   async dispatchCommand(

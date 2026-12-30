@@ -91,9 +91,11 @@ describe('variant chrome gates', () => {
   });
 
   test('branding and economics reflect the actual run', () => {
-    expect(variantBrand('hot-seat').label).toBe('MyNBA · Hot Seat');
-    expect(variantBrand('historical').label).toBe('MyNBA Historical · One-season challenge');
-    expect(variantBrand('fantasy-draft').label).toBe('MyNBA · Fantasy Draft');
+    expect(variantBrand('hot-seat').label).toBe('Franchise Universe · Hot Seat');
+    expect(variantBrand('historical').label).toBe(
+      'Franchise Universe Historical · One-season challenge',
+    );
+    expect(variantBrand('fantasy-draft').label).toBe('Franchise Universe · Fantasy Draft');
     expect(economicsYearLabelForRun(source())).toBe('2025$');
     expect(displayDollarYearLabelForRun(source())).toBe('2025$');
     expect(displayDollarYearLabelForRun(source({ scenarioId: 'okc-2012' }))).toBe('2012$');

@@ -323,6 +323,82 @@ export function playerProfileTagsOf(
   return tags;
 }
 
+export interface PlayerProfileDevelopmentRow {
+  readonly key: string;
+  readonly seasonKey: string;
+  readonly age: number;
+  readonly overall: number;
+  readonly offense: number;
+  readonly defense: number;
+  readonly potentialOverall: number;
+  /** Overall change vs the previous season shown; null for the first row. */
+  readonly overallDelta: number | null;
+  readonly isCurrent: boolean;
+}
+
+export interface PlayerProfileDevelopment {
+  readonly rows: readonly PlayerProfileDevelopmentRow[];
+  /** Net overall change across the shown window; null with fewer than 2 rows. */
+  readonly totalDelta: number | null;
+  readonly firstSeasonKey: string | null;
+}
+
+/**
+ * Season-by-season development timeline: recorded offseason snapshots
+ * (oldest first) plus the live current-season row. Players on pre-history
+ * saves have no snapshots yet, so the timeline is just the current row
+ * until their first offseason under this schema.
+ */
+export function playerProfileDevelopmentOf(
+  player: Pick<HotSeatPlayer, 'developmentHistory' | 'summaryRatings' | 'potentialOverall' | 'age'>,
+  currentSeasonKey: string,
+): PlayerProfileDevelopment {
+  const snapshots = (player.developmentHistory ?? []).map((entry) => ({
+    seasonKey: entry.seasonKey,
+    age: entry.age,
+    overall: Math.round(entry.overall),
+    offense: Math.round(entry.offense),
+    defense: Math.round(entry.defense),
+    potentialOverall: Math.round(entry.potentialOverall),
+    isCurrent: false,
+  }));
+  const current = {
+    seasonKey: currentSeasonKey,
+    age: player.age,
+    overall: Math.round(player.summaryRatings.overallRating),
+    offense: Math.round(player.summaryRatings.offenseRating),
+    defense: Math.round(player.summaryRatings.defenseRating),
+    potentialOverall: Math.round(player.potentialOverall),
+    isCurrent: true,
+  };
+  const ordered = [...snapshots, current];
+  const rows: PlayerProfileDevelopmentRow[] = ordered.map((row, index) => {
+    const previous = index > 0 ? ordered[index - 1] : undefined;
+    return {
+      ...row,
+      key: `${row.seasonKey}:${String(index)}`,
+      overallDelta: previous === undefined ? null : row.overall - previous.overall,
+    };
+  });
+  const first = rows[0];
+  const last = rows.at(-1);
+  return {
+    rows,
+    totalDelta:
+      first !== undefined && last !== undefined && rows.length > 1
+        ? last.overall - first.overall
+        : null,
+    firstSeasonKey: first?.seasonKey ?? null,
+  };
+}
+
+export function playerProfileDeltaLabel(delta: number | null): string {
+  if (delta === null) return '—';
+  if (delta > 0) return `▲ +${String(delta)}`;
+  if (delta < 0) return `▼ ${String(delta)}`;
+  return '±0';
+}
+
 export function playerProfileVitalsOf(player: HotSeatPlayer): PlayerHeroVital[] {
   const vitals: PlayerHeroVital[] = [{ label: 'AGE', value: String(player.age) }];
   if (player.heightInches !== null) {

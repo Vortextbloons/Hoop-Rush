@@ -166,12 +166,18 @@ function encodeCanonical(value: unknown, parts: string[], jsonData: boolean): bo
     return true;
   }
   if (jsonData) return false;
-  parts.push(JSON.stringify(value) ?? 'undefined');
+  parts.push(jsonStringify(value) ?? 'undefined');
   return true;
 }
 
+/** JSON.stringify returns undefined at runtime for undefined/function/symbol
+ * values, despite its declared string return type. */
+function jsonStringify(value: unknown): string | undefined {
+  return JSON.stringify(value);
+}
+
 export function canonicalJson(value: unknown): string {
-  if (typeof value !== 'object') return JSON.stringify(value) as string;
+  if (typeof value !== 'object') return jsonStringify(value) as string;
   const parts: string[] = [];
   encodeCanonical(value, parts, false);
   return parts.join('');

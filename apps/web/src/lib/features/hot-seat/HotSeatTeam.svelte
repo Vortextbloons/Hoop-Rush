@@ -34,7 +34,7 @@
     tabsClass="hs-team-tabs"
     panelClass="hs-tab-panel min-w-0"
     revealStickyOffset={12}
-    revealWideStickyOffset={176}
+    revealWideStickyOffset={224}
     revealWideMinWidth={1080}
   >
     {#if section === 'roster'}
@@ -56,8 +56,9 @@
 
   @media (max-width: 520px) {
     :global(.hs-team-tabs) :global(.ui-tab) {
-      padding-inline: 0.45rem;
-      font-size: 0.82rem;
+      padding-inline: 0.3rem;
+      font-size: 0.86rem;
+      letter-spacing: 0.01em;
     }
   }
 </style>

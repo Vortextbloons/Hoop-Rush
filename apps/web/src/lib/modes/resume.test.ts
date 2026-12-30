@@ -93,11 +93,11 @@ describe('home resume entries', () => {
     expect(classicResumeEntry(null, null)).toBeNull();
   });
 
-  it('maps a MyNBA franchise run to the /mynba entry', () => {
+  it('maps a Franchise Universe run to the /mynba entry', () => {
     expect(myNbaResumeEntry(null)).toBeNull();
     expect(myNbaResumeEntry(hotSeatState())).toEqual({
       href: 'mynba/',
-      label: 'Resume MyNBA',
+      label: 'Resume Franchise Universe',
       progress: 'Season 1 of 4 · Regular season',
     });
     expect(myNbaResumeEntry(hotSeatState({ status: 'completed' }))).toEqual({

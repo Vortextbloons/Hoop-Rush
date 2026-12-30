@@ -270,6 +270,16 @@ if (fix) {
   };
   const testConcurrency = Math.min(3, testPackages.length);
   await Promise.all(Array.from({ length: testConcurrency }, () => testWorker()));
+
+  const webPkg = ordered.find((pkg) => pkg.dir === 'apps/web');
+  if (webPkg?.scripts?.build) {
+    await runAsync(
+      'apps/web:build',
+      ['bun', 'run', 'build'],
+      join(root, webPkg.dir),
+      'bun run build',
+    );
+  }
 }
 
 const failures = results.filter((entry) => !entry.ok);

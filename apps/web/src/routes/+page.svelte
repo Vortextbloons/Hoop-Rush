@@ -378,7 +378,7 @@
       <p>
         Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
         DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
-        Caldwell · Håkan Dahlström · Erik Drost. MyNBA hero: LeBron James by
+        Caldwell · Håkan Dahlström · Erik Drost. Franchise Universe hero: LeBron James by
         <a href="https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg">
           Erik Drost
         </a>, CC BY 2.0, via Wikimedia Commons.

@@ -22,6 +22,7 @@
     themeVarsForScenario,
   } from './hot-seat-presentation.js';
   import { isHistoricalMyNbaRun } from '@hoop-rush/engine';
+  import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import HistoricalResult from '../mynba/HistoricalResult.svelte';
   import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
   import { resolveSaveName, validateMyNbaSetup } from '../mynba/my-nba-setup.js';
@@ -36,7 +37,7 @@
     initialVariant?: MyNbaKind | null;
   } = $props();
 
-  const isMyNba = surface === 'mynba';
+  const isMyNba = $derived(surface === 'mynba');
 
   let controller = $state.raw<HotSeatController | null>(null);
 
@@ -133,7 +134,7 @@
           <span>Modes</span>
         </a>
         {#if isMyNba}
-          <span class="hs-mode-surface" aria-hidden="true">MyNBA</span>
+          <span class="hs-mode-surface" aria-hidden="true">{FRANCHISE_UNIVERSE_NAME}</span>
         {/if}
         <LiteModeToggle />
       </div>
@@ -150,12 +151,17 @@
             <LoadingState
               variant="skeleton"
               lines={5}
-              title={isMyNba ? 'Opening MyNBA' : 'Opening Hot Seat'}
+              title={isMyNba ? `Opening ${FRANCHISE_UNIVERSE_NAME}` : 'Opening Hot Seat'}
               message="Loading saved franchise state and records."
             />
           </div>
         {:else if controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'}
-          <Alert tone="danger" title={isMyNba ? 'MyNBA failed to load' : 'Hot Seat failed to load'}>
+          <Alert
+            tone="danger"
+            title={isMyNba
+              ? `${FRANCHISE_UNIVERSE_NAME} failed to load`
+              : 'Hot Seat failed to load'}
+          >
             {controller.error}
             {#snippet actions()}
               <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>
@@ -243,11 +249,12 @@
   .hs-mode-surface {
     margin-inline-start: auto;
     font-family: var(--hs-font-display);
-    font-size: 0.95rem;
+    font-size: 0.82rem;
     font-weight: 800;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
     color: var(--hs-dim);
+    white-space: nowrap;
   }
 
   .hs-mode-topbar {
@@ -284,6 +291,25 @@
     color: var(--hs-ink);
     border-color: var(--hs-line-strong);
     background: var(--hs-surface-2);
+  }
+
+  @media (max-width: 639px) {
+    .hs-mode-topbar {
+      gap: 0.5rem;
+    }
+    .hs-mode-surface {
+      font-size: 0.68rem;
+      letter-spacing: 0.04em;
+    }
+    .hs-mode-back {
+      padding-inline: 0.7rem;
+    }
+  }
+
+  @media (max-width: 374px) {
+    .hs-mode-surface {
+      display: none;
+    }
   }
 
   .hs-mode-back:focus-visible {

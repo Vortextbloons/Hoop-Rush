@@ -307,7 +307,8 @@ class FakeWorker implements HotSeatWorkerPort {
         break;
     }
     if (this.variantLocation === 'header-only') {
-      const { variant: _dropped, ...rest } = built;
+      const rest = { ...built };
+      delete rest.variant;
       return {
         ...rest,
         header: { ...rest.header, variant: setup.kind },
@@ -874,6 +875,25 @@ describe('HotSeatSession', () => {
 
     const noRun = await session.dispatch(ADVANCE).catch((error: unknown) => error);
     expect((noRun as HotSeatServiceError).code).toBe('no-active-run');
+  });
+
+  test('listSlots filters summaries with corrupted seasonKey, userTeamId, or kind', async () => {
+    const { session, repository } = makeSession();
+    await startHotSeat(session, 'okc-2012');
+    const healthy = (await session.listSlots())[0];
+    if (healthy === undefined) throw new Error('expected a healthy slot');
+
+    repository.listSlots = async () =>
+      [
+        healthy,
+        { ...healthy, runId: 'run-bad-kind', kind: 'bogus' },
+        { ...healthy, runId: 'run-bad-season', seasonKey: '2012/13' },
+        { ...healthy, runId: 'run-bad-team', userTeamId: 'Bad Team!' },
+        { ...healthy, runId: 'run-bad-kind-type', kind: 42 },
+        null,
+      ] as unknown as MyNbaSaveSummary[];
+
+    expect(await session.listSlots()).toEqual([healthy]);
   });
 
   test('catalog passthroughs reach the worker port and surface safe errors', async () => {

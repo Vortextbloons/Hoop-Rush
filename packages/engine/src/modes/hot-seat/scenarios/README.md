@@ -173,7 +173,7 @@ modern aprons by design.
 2. Worker: the web worker (`hot-seat-worker-core`) fetches
    `static/data/hot-seat/catalog.json`, parses it with
    `parseHotSeatHistoricalCatalog`, and passes it as `catalog` to
-   `createHotSeatScenarioState` for `hot-seat-create-run`. The created
+   `createMyNbaState` for `hot-seat-create-my-nba-run`. The created
    state is schema-validated and its `header.scenarioId` (values above)
    is checked against the request; `withHeaderScenarioId` post-attaches
    the id during initialization because the schema field is optional.

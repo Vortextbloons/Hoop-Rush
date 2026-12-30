@@ -62,7 +62,7 @@ describe('storage namespace', () => {
     resetIndexedDb();
     const db = new HoopRushDatabase(testDatabaseName('namespace-new'));
     await db.open();
-    expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v2');
+    expect(HOOP_RUSH_DATABASE_NAME).toBe('hoop-rush-saves-v3');
     expect(db.name).not.toBe(LEGACY_DATABASE_NAME);
     expect(db.verno).toBe(36);
     const tableNames = db.tables.map((table) => table.name).sort();

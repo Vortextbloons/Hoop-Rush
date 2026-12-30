@@ -12,7 +12,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   HOT_SEAT_ACTIVE_RECORD_ID,
-  HOT_SEAT_DEFAULT_SLOT_NAME,
   hotSeatActiveRecordSchema,
   hotSeatRunRecordSchema,
   hotSeatScenarioRecordSchema,
@@ -101,7 +100,7 @@ function viewOf(record: StoredHotSeatScenarioRecord): HotSeatScenarioRecordView 
  * (including another tab's) fail instead of overwriting a newer save. Every
  * write commits the slot, summary, pointer, and frozen-outcome capture in one
  * transaction. Scenario best/final records are global and are never cleared
- * by selecting, renaming, replacing, or deleting a run slot.
+ * by selecting, renaming, or deleting a run slot.
  */
 export class DexieHotSeatRepository {
   private readonly db: HoopRushDatabase;
@@ -328,42 +327,6 @@ export class DexieHotSeatRepository {
     );
   }
 
-  async saveNewRun(state: HotSeatState): Promise<void> {
-    const { run, summary } = this.recordsForState(state, HOT_SEAT_DEFAULT_SLOT_NAME);
-    await this.db.transaction(
-      'rw',
-      [
-        this.db.hotSeatRuns,
-        this.db.hotSeatSlotSummaries,
-        this.db.hotSeatActive,
-        this.db.hotSeatScenarioRecords,
-      ],
-      async () => {
-        const existing = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-        if (existing !== undefined) {
-          // Parse first so a corrupt row reports as corrupt/unsupported rather
-          // than as a plain conflict the UI would offer to replace blindly.
-          this.parseActiveRecord(existing);
-          throw new SaveConflictError('an active hot seat run already exists');
-        }
-        const existingRun = await this.db.hotSeatRuns.get(run.runId);
-        if (existingRun !== undefined) {
-          this.parseRunRecord(existingRun, run.runId);
-          throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
-        }
-        const existingSummary = await this.db.hotSeatSlotSummaries.get(run.runId);
-        if (existingSummary !== undefined) {
-          this.parseSummaryRecord(existingSummary, run.runId);
-          throw new SaveConflictError(`a hot seat save with run ${run.runId} already exists`);
-        }
-        await this.db.hotSeatRuns.put(run);
-        await this.db.hotSeatSlotSummaries.put(summary);
-        await this.db.hotSeatActive.put(this.pointerForRun(run.runId));
-        await this.captureFrozenOutcome(run.state);
-      },
-    );
-  }
-
   async saveRun(state: HotSeatState, expectedRevision: number): Promise<void> {
     const validated = hotSeatStateSchema.parse(state);
     if (validated.revision !== expectedRevision + 1) {
@@ -409,64 +372,6 @@ export class DexieHotSeatRepository {
         const { run, summary } = this.recordsForState(validated, existingSummary.name);
         await this.db.hotSeatRuns.put(run);
         await this.db.hotSeatSlotSummaries.put(summary);
-        await this.captureFrozenOutcome(run.state);
-      },
-    );
-  }
-
-  /** Explicitly replaces whatever run is active (the session gates this behind an opt-in). */
-  async replaceActiveRun(state: HotSeatState): Promise<void> {
-    const validated = hotSeatStateSchema.parse(state);
-    await this.db.transaction(
-      'rw',
-      [
-        this.db.hotSeatRuns,
-        this.db.hotSeatSlotSummaries,
-        this.db.hotSeatActive,
-        this.db.hotSeatScenarioRecords,
-      ],
-      async () => {
-        let name: string = HOT_SEAT_DEFAULT_SLOT_NAME;
-        let previousRunId: string | null = null;
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-        if (pointerRow !== undefined) {
-          const pointer = this.parseActiveRecord(pointerRow);
-          previousRunId = pointer.runId;
-          const activeRow = await this.db.hotSeatRuns.get(pointer.runId);
-          if (activeRow === undefined) {
-            throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-          }
-          this.parseRunRecord(activeRow, pointer.runId);
-          const activeSummaryRow = await this.db.hotSeatSlotSummaries.get(pointer.runId);
-          if (activeSummaryRow === undefined) {
-            throw corruptSave(`hot seat slot ${pointer.runId} summary is missing`);
-          }
-          name = this.parseSummaryRecord(activeSummaryRow, pointer.runId).name;
-        }
-        if (previousRunId !== validated.runId) {
-          const collisionRow = await this.db.hotSeatRuns.get(validated.runId);
-          if (collisionRow !== undefined) {
-            this.parseRunRecord(collisionRow, validated.runId);
-            throw new SaveConflictError(
-              `a hot seat save with run ${validated.runId} already exists`,
-            );
-          }
-          const collisionSummary = await this.db.hotSeatSlotSummaries.get(validated.runId);
-          if (collisionSummary !== undefined) {
-            this.parseSummaryRecord(collisionSummary, validated.runId);
-            throw new SaveConflictError(
-              `a hot seat save with run ${validated.runId} already exists`,
-            );
-          }
-        }
-        if (previousRunId !== null && previousRunId !== validated.runId) {
-          await this.db.hotSeatRuns.delete(previousRunId);
-          await this.db.hotSeatSlotSummaries.delete(previousRunId);
-        }
-        const { run, summary } = this.recordsForState(validated, name);
-        await this.db.hotSeatRuns.put(run);
-        await this.db.hotSeatSlotSummaries.put(summary);
-        await this.db.hotSeatActive.put(this.pointerForRun(run.runId));
         await this.captureFrozenOutcome(run.state);
       },
     );
@@ -527,32 +432,9 @@ export class DexieHotSeatRepository {
             await this.db.hotSeatActive.delete(HOT_SEAT_ACTIVE_RECORD_ID);
           }
         } catch {
-          // Leave a corrupt pointer intact; clearActiveRun can discard it.
+          // Leave a corrupt pointer intact; creating or selecting a healthy
+          // slot overwrites it and restores a usable active pointer.
         }
-      },
-    );
-  }
-
-  /**
-   * Discards the active run slot and its pointer; per-scenario records survive.
-   * A corrupt pointer row can still be cleared so the player can recover.
-   */
-  async clearActiveRun(): Promise<void> {
-    await this.db.transaction(
-      'rw',
-      [this.db.hotSeatRuns, this.db.hotSeatSlotSummaries, this.db.hotSeatActive],
-      async () => {
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-        if (pointerRow === undefined) return;
-        try {
-          const pointer = this.parseActiveRecord(pointerRow);
-          await this.db.hotSeatRuns.delete(pointer.runId);
-          await this.db.hotSeatSlotSummaries.delete(pointer.runId);
-        } catch {
-          // Leave corrupt/unsupported rows alone except for removing the
-          // active pointer so a new run can be started.
-        }
-        await this.db.hotSeatActive.delete(HOT_SEAT_ACTIVE_RECORD_ID);
       },
     );
   }

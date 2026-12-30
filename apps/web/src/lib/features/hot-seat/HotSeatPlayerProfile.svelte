@@ -13,6 +13,8 @@
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
   import {
     playerProfileContractOf,
+    playerProfileDeltaLabel,
+    playerProfileDevelopmentOf,
     playerProfileOutlookOf,
     playerProfileProductionOf,
     playerProfileRatingGroupsOf,
@@ -92,6 +94,9 @@
         group.key === 'playmaking' || group.key === 'rebounding' || group.key === 'athleticism',
     ),
   ]);
+  const development = $derived(playerProfileDevelopmentOf(player, run.seasonKey));
+  const developmentRows = $derived(development.rows);
+  const lastDevelopmentDelta = $derived(developmentRows.at(-1)?.overallDelta ?? null);
   const production = $derived(playerProfileProductionOf(perGame));
   const contract = $derived(playerProfileContractOf(player, scenarioId));
   const outlook = $derived(playerProfileOutlookOf(player));
@@ -209,6 +214,15 @@
           </span>
         </div>
       </div>
+      {#if lastDevelopmentDelta !== null}
+        <p
+          class="hs-profile-dev-chip"
+          data-negative={lastDevelopmentDelta < 0 ? 'true' : undefined}
+          title="Overall change from last offseason's development"
+        >
+          {playerProfileDeltaLabel(lastDevelopmentDelta)} last offseason
+        </p>
+      {/if}
     </div>
   </header>
 
@@ -442,6 +456,79 @@
             </p>
           {/if}
         </div>
+      {/if}
+    </section>
+
+    <section class="hs-profile-panel hs-profile-development" aria-label="Development history">
+      <header class="hs-profile-panel-head">
+        <div>
+          <p class="hs-kicker">Development history</p>
+          <h3 class="hs-profile-panel-title">Season by season</h3>
+        </div>
+        <span
+          class="hs-profile-panel-meta"
+          data-tone={development.totalDelta !== null && development.totalDelta < 0
+            ? 'negative'
+            : development.totalDelta !== null && development.totalDelta > 0
+              ? 'positive'
+              : undefined}
+        >
+          {#if development.totalDelta !== null}
+            {playerProfileDeltaLabel(development.totalDelta)} since
+            {development.firstSeasonKey}
+          {:else}
+            Current OVR
+          {/if}
+        </span>
+      </header>
+
+      <ul class="hs-profile-dev-list">
+        {#each developmentRows as row (row.key)}
+          <li
+            class="hs-profile-dev-row"
+            data-current={row.isCurrent ? 'true' : undefined}
+            aria-label={`${row.seasonKey}, age ${String(row.age)}, ${String(row.overall)} overall${row.overallDelta !== null ? `, ${playerProfileDeltaLabel(row.overallDelta)} from previous season` : ''}${row.isCurrent ? ', current season' : ''}`}
+          >
+            <span class="hs-profile-dev-season">
+              <strong>{row.seasonKey}</strong>
+              <span>Age {row.age}</span>
+            </span>
+            <span class="hs-profile-dev-ovr">
+              <span class="hs-profile-dev-track" aria-hidden="true">
+                <i style:width={`${row.overall}%`} style:background={ratingBarColor(row.overall)}
+                ></i>
+              </span>
+              <strong>{row.overall}</strong>
+              <span class="hs-profile-dev-ovr-label">OVR</span>
+            </span>
+            <span
+              class="hs-profile-dev-delta"
+              data-delta={row.overallDelta === null
+                ? 'none'
+                : row.overallDelta > 0
+                  ? 'up'
+                  : row.overallDelta < 0
+                    ? 'down'
+                    : 'flat'}
+            >
+              {playerProfileDeltaLabel(row.overallDelta)}
+            </span>
+            <span class="hs-profile-dev-splits">
+              OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
+              <strong>{row.potentialOverall}</strong>
+            </span>
+            {#if row.isCurrent}
+              <span class="hs-profile-dev-now">Now</span>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+
+      {#if developmentRows.length === 1}
+        <p class="hs-profile-dev-note">
+          Development is tracked from this save onward — after the next offseason, this timeline
+          shows exactly what training, minutes, and aging did to his overall.
+        </p>
       {/if}
     </section>
 
@@ -786,8 +873,147 @@
     box-shadow: inset 0 1px 0 rgb(243 241 235 / 0.05);
   }
   .hs-profile-ratings,
+  .hs-profile-development,
   .hs-profile-contract {
     grid-column: 1 / -1;
+  }
+  .hs-profile-dev-chip {
+    margin: 0;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid color-mix(in oklab, var(--hs-good) 45%, transparent);
+    border-radius: 999px;
+    background: rgb(46 201 113 / 0.12);
+    color: #7ee2a8;
+    font-size: 0.72rem;
+    font-weight: 800;
+    white-space: nowrap;
+  }
+  .hs-profile-dev-chip[data-negative='true'] {
+    border-color: rgb(239 77 77 / 0.5);
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
+  }
+  .hs-profile-panel-meta[data-tone='negative'] {
+    color: #fca5a5;
+  }
+  .hs-profile-dev-list {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hs-profile-dev-row {
+    display: grid;
+    grid-template-columns: 8.5rem minmax(8rem, 1fr) 4.6rem minmax(11rem, auto) 2.8rem;
+    align-items: center;
+    gap: 0.65rem;
+    min-height: 3.1rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+  .hs-profile-dev-row[data-current='true'] {
+    border-color: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 65%, transparent);
+    background: color-mix(in oklab, var(--team-primary, var(--hs-rim)) 10%, transparent);
+  }
+  .hs-profile-dev-season {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+  .hs-profile-dev-season strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .hs-profile-dev-season span {
+    color: var(--hs-muted);
+    font-size: 0.68rem;
+  }
+  .hs-profile-dev-ovr {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+  .hs-profile-dev-track {
+    flex: 1 1 auto;
+    min-width: 2.5rem;
+    height: 0.45rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.12);
+  }
+  .hs-profile-dev-track i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+  }
+  .hs-profile-dev-ovr strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.3rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-profile-dev-ovr-label {
+    color: var(--hs-dim);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+  .hs-profile-dev-delta {
+    justify-self: center;
+    padding: 0.2rem 0.45rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hs-profile-dev-delta[data-delta='up'] {
+    border-color: color-mix(in oklab, var(--hs-good) 45%, transparent);
+    background: rgb(46 201 113 / 0.12);
+    color: #7ee2a8;
+  }
+  .hs-profile-dev-delta[data-delta='down'] {
+    border-color: rgb(239 77 77 / 0.5);
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
+  }
+  .hs-profile-dev-splits {
+    color: var(--hs-muted);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .hs-profile-dev-splits strong {
+    color: var(--hs-ink);
+  }
+  .hs-profile-dev-now {
+    justify-self: end;
+    padding: 0.18rem 0.45rem;
+    border-radius: 0.16rem;
+    background: var(--hs-select);
+    color: var(--hs-select-ink);
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hs-profile-dev-note {
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.78rem;
+    line-height: 1.45;
   }
   .hs-profile-panel-head {
     display: flex;
@@ -1131,8 +1357,37 @@
       grid-template-columns: minmax(0, 1fr);
     }
     .hs-profile-ratings,
+    .hs-profile-development,
     .hs-profile-contract {
       grid-column: auto;
+    }
+  }
+  @media (max-width: 640px) {
+    .hs-profile-dev-row {
+      grid-template-columns: minmax(0, 1fr) auto 4.2rem;
+      grid-template-areas:
+        'season ovr delta'
+        'splits splits now';
+      row-gap: 0.3rem;
+    }
+    .hs-profile-dev-season {
+      grid-area: season;
+    }
+    .hs-profile-dev-ovr {
+      grid-area: ovr;
+    }
+    .hs-profile-dev-track {
+      display: none;
+    }
+    .hs-profile-dev-delta {
+      grid-area: delta;
+    }
+    .hs-profile-dev-splits {
+      grid-area: splits;
+      white-space: normal;
+    }
+    .hs-profile-dev-now {
+      grid-area: now;
     }
   }
   @media (max-width: 720px) {

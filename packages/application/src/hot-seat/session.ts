@@ -1,10 +1,13 @@
 import {
+  franchiseIdSchema,
   hotSeatCommandResultSchema,
   hotSeatCommandSchema,
   hotSeatScenarioIdSchema,
   hotSeatStateSchema,
   idSchema,
+  myNbaRunVariantSchema,
   myNbaSetupSchema,
+  seasonKeySchema,
   seedSchema,
   type HotSeatCommand,
   type HotSeatScenarioId,
@@ -267,32 +270,40 @@ export class HotSeatSession {
       throw new HotSeatServiceError('storage', 'the saved games list was damaged');
     }
     const summaries: MyNbaSaveSummary[] = [];
-    for (const entry of raw) {
+    for (const rawEntry of raw) {
+      const entry: unknown = rawEntry;
+      if (typeof entry !== 'object' || entry === null) {
+        continue;
+      }
+      const record = entry as Record<string, unknown>;
       if (
-        typeof entry !== 'object' ||
-        entry === null ||
-        typeof entry.runId !== 'string' ||
-        entry.runId.length === 0 ||
-        typeof entry.name !== 'string' ||
-        entry.name.length === 0 ||
-        typeof entry.updatedAtIso !== 'string' ||
-        typeof entry.seasonKey !== 'string' ||
-        typeof entry.userTeamId !== 'string' ||
-        typeof entry.isActive !== 'boolean'
+        typeof record.runId !== 'string' ||
+        record.runId.length === 0 ||
+        typeof record.name !== 'string' ||
+        record.name.length === 0 ||
+        typeof record.updatedAtIso !== 'string' ||
+        record.updatedAtIso.length === 0 ||
+        typeof record.isActive !== 'boolean'
       ) {
         continue;
       }
+      const seasonKey = seasonKeySchema.safeParse(record.seasonKey);
+      const userTeamId = franchiseIdSchema.safeParse(record.userTeamId);
+      const kind = myNbaRunVariantSchema.safeParse(record.kind);
+      if (!seasonKey.success || !userTeamId.success || !kind.success) {
+        continue;
+      }
       summaries.push({
-        runId: entry.runId,
-        name: entry.name,
-        updatedAtIso: entry.updatedAtIso,
-        seasonKey: entry.seasonKey,
-        userTeamId: entry.userTeamId,
-        ...(typeof entry.scenarioId === 'string' && entry.scenarioId.length > 0
-          ? { scenarioId: entry.scenarioId }
+        runId: record.runId,
+        name: record.name,
+        updatedAtIso: record.updatedAtIso,
+        seasonKey: seasonKey.data,
+        userTeamId: userTeamId.data,
+        ...(typeof record.scenarioId === 'string' && record.scenarioId.length > 0
+          ? { scenarioId: record.scenarioId }
           : {}),
-        kind: entry.kind,
-        isActive: entry.isActive,
+        kind: kind.data,
+        isActive: record.isActive,
       });
     }
     summaries.sort((left, right) => right.updatedAtIso.localeCompare(left.updatedAtIso));

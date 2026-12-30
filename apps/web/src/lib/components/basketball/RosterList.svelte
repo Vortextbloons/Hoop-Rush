@@ -136,19 +136,28 @@
     text-transform: uppercase;
   }
 
+  /* Head and row columns must be identical or OVR/Min land off-center
+     under their labels once the action buttons take their fixed width
+     (two 2.35rem buttons + gap + padding = 5.2rem). */
   @media (min-width: 640px) {
     .roster-head {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) 3.25rem 3.5rem;
+      grid-template-columns: minmax(0, 1fr) 3rem 3.5rem;
     }
     .roster-list[data-actions='true'] .roster-head {
-      grid-template-columns: minmax(0, 1fr) 3.25rem 3.5rem 3.75rem;
+      grid-template-columns: minmax(0, 1fr) 3rem 3.5rem 5.2rem;
     }
     .roster-list:not([data-minutes='true']) .roster-head {
-      grid-template-columns: minmax(0, 1fr) 3.25rem;
+      grid-template-columns: minmax(0, 1fr) 3rem;
     }
     .roster-list:not([data-minutes='true'])[data-actions='true'] .roster-head {
-      grid-template-columns: minmax(0, 1fr) 3.25rem 3.75rem;
+      grid-template-columns: minmax(0, 1fr) 3rem 5.2rem;
+    }
+    .roster-row {
+      grid-template-columns: minmax(0, 1fr) 3rem 3.5rem;
+    }
+    .roster-list:not([data-minutes='true']) .roster-row {
+      grid-template-columns: minmax(0, 1fr) 3rem;
     }
   }
 
@@ -207,7 +216,8 @@
     grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.45rem 0.35rem;
+    min-height: 3.9rem;
+    padding: 0.5rem 0.4rem;
     border: 0;
     border-radius: 0.28rem;
     background: transparent;
@@ -258,8 +268,8 @@
 
   .roster-avatar {
     display: block;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.85rem;
+    height: 2.85rem;
     flex: none;
     overflow: hidden;
     border-radius: 999px;
@@ -284,7 +294,7 @@
     max-width: 100%;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-body, var(--font-sans));
-    font-size: 0.8125rem;
+    font-size: 0.95rem;
     font-weight: 700;
     line-height: 1.15;
     text-overflow: ellipsis;
@@ -300,7 +310,7 @@
     overflow: hidden;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.72rem;
     line-height: 1.3;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -313,7 +323,11 @@
   .roster-ovr {
     display: grid;
     place-items: center;
-    min-width: 2.5rem;
+    min-width: 0;
+  }
+  .roster-ovr :global(.hs-ovr-ring[data-size='sm']) {
+    width: 2.85rem;
+    height: 2.85rem;
   }
 
   .roster-min {
@@ -353,8 +367,8 @@
   .roster-item :global(.roster-row-action) {
     display: grid;
     place-items: center;
-    width: 2.1rem;
-    height: 2.1rem;
+    width: 2.35rem;
+    height: 2.35rem;
     padding: 0;
     border: 1px solid transparent;
     border-radius: 0.2rem;
@@ -478,6 +492,12 @@
 
   /* Shared desktop scale-up (>=1024px) — keeps the Hot Seat density. */
   @media (min-width: 1024px) {
+    .roster-list[data-actions='true'] .roster-head {
+      grid-template-columns: minmax(0, 1fr) 3rem 3.5rem 5.85rem;
+    }
+    .roster-list:not([data-minutes='true'])[data-actions='true'] .roster-head {
+      grid-template-columns: minmax(0, 1fr) 3rem 5.85rem;
+    }
     .roster-row {
       gap: 0.61rem;
       padding: 0.549rem 0.427rem;

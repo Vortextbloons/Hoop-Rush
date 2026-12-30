@@ -214,7 +214,7 @@ export function scenarioMetaForId(
  */
 export function scenarioMetaOf(scenarioId: string | undefined): HotSeatScenarioUiMeta {
   const found = scenarioMetaForId(scenarioId);
-  if (found !== undefined && found !== null) return found;
+  if (found !== null) return found;
   throw new Error(`Unknown Hot Seat scenario: ${scenarioId ?? '(none)'}`);
 }
 

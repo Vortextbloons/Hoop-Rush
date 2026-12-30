@@ -50,7 +50,9 @@ describe('quick play sandbox url', () => {
   });
 
   it('rejects a repeated player', () => {
-    const repeated = [...slots.slice(0, 4), slots[0]!];
+    const first = slots[0];
+    if (first === undefined) throw new Error('quick-play test slots are missing');
+    const repeated = [...slots.slice(0, 4), first];
     const href = buildQuickPlaySandboxHref(repeated);
     const parsed = parseQuickPlayUrl(new URL(href, 'http://localhost'), manifest, index);
     expect(parsed.ok).toBe(false);

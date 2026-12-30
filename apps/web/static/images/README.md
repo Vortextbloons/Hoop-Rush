@@ -17,8 +17,9 @@ photos below until they exist.)
 | `heroes/mynba.jpg`                  | LeBron James in Lakers jersey, 25 Nov 2023 (at Cleveland) | Erik Drost | CC BY 2.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg) |
 
 `mynba.jpg` is the unmodified 1280×853 JPEG thumbnail from Wikimedia Commons
-(no cropping, resizing, or color grading), used as the MyNBA home hero. The
-Hot Seat chair photograph (`modes/hot-seat.png`) remains its fallback artwork.
+(no cropping, resizing, or color grading), used as the Franchise Universe home
+hero. The Hot Seat chair photograph (`modes/hot-seat.png`) remains its fallback
+artwork.
 
 ## Solo mode artwork (`modes/`)
 

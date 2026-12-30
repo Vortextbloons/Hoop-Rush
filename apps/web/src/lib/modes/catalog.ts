@@ -1,5 +1,6 @@
 import { Flame, Swords, Trophy } from '@lucide/svelte';
 import type { MultiplayerGameKind } from '@hoop-rush/data-contracts';
+import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
 import type { ModeDefinition } from './types';
 import {
   capRushResumeLoader,
@@ -11,13 +12,13 @@ import {
 export const modeCatalog: readonly ModeDefinition[] = [
   {
     id: 'mynba',
-    label: 'MyNBA',
+    label: FRANCHISE_UNIVERSE_NAME,
     description:
       'Your franchise universe: run any team in any season, survive the Hot Seat clock, replay history, or draft a fantasy roster — each save lives in its own slot.',
     discovery: {
       homeOrder: 0,
       navigationOrder: 0,
-      cta: 'Enter MyNBA',
+      cta: `Enter ${FRANCHISE_UNIVERSE_NAME}`,
       artwork: 'images/modes/hot-seat.png',
       heroArtwork: 'images/heroes/mynba.jpg',
       highlights: ['Franchise', 'Hot Seat', 'Historical', 'Fantasy Draft'],
@@ -163,10 +164,10 @@ export const modeCatalog: readonly ModeDefinition[] = [
         ),
     },
   },
-  // Hot Seat is no longer a standalone discovery — it lives inside MyNBA as
-  // a variant. Its /hot-seat entry route stays as a deep link (no
+  // Hot Seat is no longer a standalone discovery — it lives inside Franchise
+  // Universe as a variant. Its /hot-seat entry route stays as a deep link (no
   // home/navigation order). Rewrite and Full Court are removed entirely
-  // (absorbed into MyNBA Historical and Fantasy Draft variants).
+  // (absorbed into Franchise Universe Historical and Fantasy Draft variants).
   {
     id: 'hot-seat',
     label: 'Hot Seat',

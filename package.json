@@ -45,6 +45,8 @@
     "@typescript/typescript6": "^6.0.2",
     "husky": "^9.1.7",
     "lint-staged": "^17.7.1",
+    "prettier": "^3.10.3",
+    "prettier-plugin-svelte": "^4.2.0",
     "typescript": "catalog:",
     "typescript-eslint": "catalog:"
   },
@@ -85,23 +87,5 @@
     "typescript-eslint": {
       "typescript": "npm:@typescript/typescript6@^6.0.2"
     }
-  },
-  "version": "1.0.0",
-  "description": "<div align=\"center\">",
-  "main": "eslint.base.config.js",
-  "dependencies": {
-    "prettier": "^3.10.3",
-    "prettier-plugin-svelte": "^4.2.0"
-  },
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/Vortextbloons/Hoop-Rush.git"
-  },
-  "keywords": [],
-  "author": "",
-  "license": "ISC",
-  "bugs": {
-    "url": "https://github.com/Vortextbloons/Hoop-Rush/issues"
-  },
-  "homepage": "https://github.com/Vortextbloons/Hoop-Rush#readme"
+  }
 }

@@ -513,14 +513,14 @@ function findStarDemandBlockbuster(
 
     const playerBundles: PlayerId[][] = [];
     for (const headliner of matchingPlayers.slice(0, 4)) {
-      playerBundles.push([headliner.playerId as PlayerId]);
+      playerBundles.push([headliner.playerId]);
     }
     for (let i = 0; i < Math.min(3, matchingPlayers.length); i += 1) {
       for (let j = i + 1; j < Math.min(5, matchingPlayers.length); j += 1) {
         const first = matchingPlayers[i];
         const second = matchingPlayers[j];
         if (first === undefined || second === undefined) continue;
-        playerBundles.push([first.playerId as PlayerId, second.playerId as PlayerId]);
+        playerBundles.push([first.playerId, second.playerId]);
       }
     }
 

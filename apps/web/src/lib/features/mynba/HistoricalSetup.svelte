@@ -9,7 +9,7 @@
   import ScenarioShelf from '#lib/components/screens/ScenarioShelf.svelte';
   import type { MyNbaHistoricalScenario, MyNbaSetupComponentProps } from './my-nba-types.js';
 
-  let { controller, onstart }: MyNbaSetupComponentProps = $props();
+  let { controller, onstart, onteamchange }: MyNbaSetupComponentProps = $props();
 
   let scenarios = $state<readonly MyNbaHistoricalScenario[]>([]);
   let loading = $state(true);
@@ -17,6 +17,18 @@
   let selectedId = $state<string | null>(null);
 
   const selected = $derived(scenarios.find((s) => s.scenarioId === selectedId) ?? null);
+
+  function reportTeam(scenario: MyNbaHistoricalScenario | null): void {
+    onteamchange?.(
+      scenario === null
+        ? null
+        : {
+            teamId: scenario.teamId,
+            name: scenario.teamName,
+            seasonKey: scenario.seasonKey,
+          },
+    );
+  }
 
   async function load(): Promise<void> {
     loading = true;
@@ -33,6 +45,7 @@
     } finally {
       loading = false;
     }
+    reportTeam(scenarios.find((entry) => entry.scenarioId === selectedId) ?? null);
   }
 
   onMount(() => {
@@ -41,6 +54,7 @@
 
   function select(scenarioId: string): void {
     selectedId = scenarioId;
+    reportTeam(scenarios.find((entry) => entry.scenarioId === scenarioId) ?? null);
   }
 
   function start(): void {
@@ -52,7 +66,7 @@
 <div class="grid gap-4">
   <p class="hs-body m-0 max-w-[62ch]">
     One real season, graded against what actually happened. Same team, same year — different ending.
-    Pick the season you want to rewrite, then coach it through the shared MyNBA season.
+    Pick the season you want to rewrite, then coach it through the shared Franchise Universe season.
   </p>
 
   {#if loading}
@@ -142,7 +156,8 @@
 
       <p class="hist-footnote">
         <ShieldCheck size={14} aria-hidden="true" />
-        Graded after one season against the real outcome, through the shared MyNBA season engine.
+        Graded after one season against the real outcome, through the shared Franchise Universe season
+        engine.
       </p>
     </ScenarioShelf>
   {/if}

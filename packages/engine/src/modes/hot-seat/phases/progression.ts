@@ -280,11 +280,7 @@ function controlledChaosRatingShift(input: {
     if (workEthic >= 75) breakoutChance += 0.03;
     if (minutesPerGame >= 26) breakoutChance += 0.025;
     const slumpChance =
-      player.trajectory === 'Boom-or-Bust'
-        ? 0.065
-        : workEthic < 42
-          ? 0.06
-          : 0.025;
+      player.trajectory === 'Boom-or-Bust' ? 0.065 : workEthic < 42 ? 0.06 : 0.025;
     const roll = rng.next();
     if (roll < breakoutChance) {
       shift = rng.nextInt(3, 6);
@@ -297,15 +293,12 @@ function controlledChaosRatingShift(input: {
     const isIronman =
       player.trajectory === 'Ageless Ironman' ||
       player.identity?.traits.includes('iron-man') === true;
-    const isBig =
-      player.positions.primary === 'C' || player.positions.primary === 'PF';
+    const isBig = player.positions.primary === 'C' || player.positions.primary === 'PF';
     const baseSlide = age >= 37 ? 2.6 : age >= 35 ? 1.8 : age >= 33 ? 1.1 : 0.5;
     const durabilityFactor = player.durability.rating < 60 ? 1.35 : 1;
     const scaledSlide = baseSlide * durabilityFactor * (isIronman ? 0.45 : isBig ? 1.15 : 1);
     const cliffChance =
-      (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) *
-      (isIronman ? 0.4 : 1) *
-      durabilityFactor;
+      (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) * (isIronman ? 0.4 : 1) * durabilityFactor;
     const renaissanceChance = age <= 34 ? 0.03 : 0.015;
     const roll = rng.next();
     if (roll < cliffChance) {
@@ -322,14 +315,7 @@ function controlledChaosRatingShift(input: {
   for (const key of Object.keys(next)) {
     const isAthletic = key === 'speed' || key === 'vertical' || key === 'strength';
     const isIq = key === 'offensiveIq' || key === 'defensiveIq' || key === 'passing';
-    const weight =
-      shift < 0 && age >= 32
-        ? isAthletic
-          ? 1.35
-          : isIq
-            ? 0.45
-            : 0.9
-        : 1;
+    const weight = shift < 0 && age >= 32 ? (isAthletic ? 1.35 : isIq ? 0.45 : 0.9) : 1;
     next[key] = clamp(Math.round((next[key] ?? 0) + shift * weight), 20, 99);
   }
   return { ratings: next as SimulationRatings, deltaApplied: shift };
@@ -512,8 +498,21 @@ export function advanceHotSeatProgression(state: HotSeatState): {
     };
 
     progressed += 1;
+    // Snapshot the season just played before ratings are overwritten, so the
+    // profile can show season-by-season gains/losses. Purely additive:
+    // recording history never feeds back into progression math or seeds.
+    const developmentEntry = {
+      seasonYear: state.seasonYear,
+      seasonKey: state.seasonKey,
+      age: clamp(player.age, 18, 45),
+      overall: Math.round(player.summaryRatings.overallRating),
+      offense: Math.round(player.summaryRatings.offenseRating),
+      defense: Math.round(player.summaryRatings.defenseRating),
+      potentialOverall: Math.round(player.potentialOverall),
+    };
     nextPlayers.push({
       ...player,
+      developmentHistory: [...(player.developmentHistory ?? []), developmentEntry].slice(-20),
       age: clamp(last.age, 18, 45),
       detailedRatings: adjustedRatings,
       tendencies: last.tendencies,

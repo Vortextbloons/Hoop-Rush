@@ -9,7 +9,7 @@ export function resetIndexedDb(): void {
     previousFactory = globalThis.indexedDB;
   }
   if (previousKeyRange === null) {
-    previousKeyRange = Dexie.dependencies.IDBKeyRange as typeof FakeIDBKeyRange;
+    previousKeyRange = Dexie.dependencies.IDBKeyRange;
   }
   const factory = new IDBFactory();
   globalThis.indexedDB = factory;

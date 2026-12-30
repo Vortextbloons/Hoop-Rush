@@ -416,10 +416,10 @@
   .hs-marquee {
     position: relative;
     display: grid;
-    gap: 0.8rem;
+    gap: 0.85rem;
     min-width: 0;
     overflow: hidden;
-    padding: 0.9rem 1rem;
+    padding: 1.05rem 1.15rem;
   }
   .hs-marquee::before {
     content: '';
@@ -439,11 +439,11 @@
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.4rem;
     margin: 0;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.76rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
@@ -458,13 +458,14 @@
   .hs-marquee-deadline {
     display: inline-flex;
     align-items: center;
-    gap: 0.28rem;
-    padding: 0.18rem 0.48rem;
+    gap: 0.3rem;
+    min-height: 1.9rem;
+    padding: 0.25rem 0.65rem;
     border: 1px solid var(--hs-line);
     border-radius: 999px;
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.61rem;
+    font-size: 0.72rem;
     font-weight: 700;
   }
   .hs-marquee-deadline[data-open='true'] {
@@ -476,16 +477,21 @@
     background: rgb(239 77 77 / 0.12);
     color: #fca5a5;
   }
+  /* Stretch both teams to the row height and center their contents:
+     with align-items:center on the grid, each side centers independently,
+     so a taller logo (wordmark logos) pushes that side's text block down
+     and the LAC/MEM baselines drift apart. */
   .hs-marquee-teams {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
+    align-items: stretch;
     gap: 0.6rem;
     min-width: 0;
   }
   .hs-marquee-team {
     display: flex;
     align-items: center;
+    height: 100%;
     gap: 0.65rem;
     min-width: 0;
   }
@@ -497,25 +503,35 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 4.2rem;
-    height: 4.2rem;
-    padding: 0.25rem;
+    width: 5.2rem;
+    height: 5.2rem;
+    padding: 0.3rem;
+    overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: 999px;
     background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.16), rgb(9 11 15 / 0.4));
+  }
+  /* The hero logo box (6rem) is larger than the crest well; without this it
+     overflows the circle and each logo renders at its own intrinsic height. */
+  .hs-marquee-crest :global(.team-logo[data-size='hero']) {
+    width: 100%;
+    height: 100%;
   }
   .hs-marquee-crest-light {
     background: rgb(243 241 235 / 0.08);
   }
   .hs-marquee-team-copy {
     display: grid;
-    gap: 0.14rem;
+    align-content: center;
+    gap: 0.16rem;
     min-width: 0;
+    min-height: 5.2rem;
   }
   .hs-marquee-team-top {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     gap: 0.35rem;
+    min-height: 2.15rem;
   }
   .hs-marquee-team[data-side='home'] .hs-marquee-team-top {
     justify-content: flex-end;
@@ -523,7 +539,7 @@
   .hs-marquee-abbr {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.65rem;
+    font-size: clamp(1.7rem, 2.6vw, 2.4rem);
     font-weight: 800;
     line-height: 0.9;
     letter-spacing: -0.01em;
@@ -541,7 +557,7 @@
   .hs-marquee-name {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.7rem;
+    font-size: 0.82rem;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -550,10 +566,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.4rem;
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
+    font-size: 0.74rem;
   }
   .hs-marquee-team[data-side='home'] .hs-marquee-team-meta {
     justify-content: flex-end;
@@ -564,8 +580,9 @@
   }
   .hs-marquee-center {
     display: grid;
+    align-self: center;
     justify-items: center;
-    gap: 0.08rem;
+    gap: 0.12rem;
     min-width: 4.2rem;
   }
   .hs-marquee-at {
@@ -610,14 +627,15 @@
   .hs-marquee-context-label {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.06em;
     text-transform: uppercase;
   }
   .hs-marquee-opening {
     color: var(--hs-muted);
-    font-size: 0.66rem;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
   .hs-marquee-form-pills {
     display: inline-flex;
@@ -626,11 +644,11 @@
   .hs-form-pill {
     display: inline-grid;
     place-items: center;
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.6rem;
+    height: 1.6rem;
     border-radius: 999px;
     font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.7rem;
     font-weight: 800;
   }
   .hs-form-pill[data-won='true'] {
@@ -646,7 +664,7 @@
   .hs-marquee-stat {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.72rem;
   }
   .hs-marquee-stat strong {
     color: var(--hs-ink);
@@ -662,11 +680,11 @@
   .hs-last-badge {
     display: inline-grid;
     place-items: center;
-    width: 1.35rem;
-    height: 1.35rem;
+    width: 1.6rem;
+    height: 1.6rem;
     border-radius: 999px;
     font-family: var(--hs-font-mono);
-    font-size: 0.6rem;
+    font-size: 0.7rem;
     font-weight: 800;
   }
   .hs-last-badge[data-won='true'] {
@@ -680,18 +698,29 @@
   .hs-last-score {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1rem;
+    font-size: 1.2rem;
     font-weight: 800;
   }
   .hs-last-opponent {
     color: var(--hs-muted);
-    font-size: 0.66rem;
+    font-size: 0.78rem;
   }
   .hs-marquee-actions {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
+  }
+  .hs-marquee-actions :global(.ui-btn) {
+    min-height: 3rem;
+    padding-inline: 1.05rem;
+    font-size: 0.92rem;
+  }
+  .hs-marquee-actions :global(.ui-btn.hs-sim-cta) {
+    min-height: 3.35rem;
+    padding-inline: 1.35rem;
+    font-size: 1.02rem;
+    font-weight: 800;
   }
   .hs-marquee-live {
     display: inline-flex;
@@ -718,27 +747,56 @@
   }
   @media (max-width: 760px) {
     .hs-marquee {
-      padding: 0.75rem;
+      padding: 0.85rem;
     }
+    /* Keep the face-off side-by-side on phones: teams stack into two tall
+       rows otherwise and the sim actions fall far below the fold. */
     .hs-marquee-teams {
-      grid-template-columns: minmax(0, 1fr);
+      gap: 0.45rem;
     }
-    .hs-marquee-team[data-side='home'] {
-      flex-direction: row;
-      text-align: left;
+    .hs-marquee-team {
+      gap: 0.45rem;
     }
-    .hs-marquee-team[data-side='home'] .hs-marquee-team-top,
-    .hs-marquee-team[data-side='home'] .hs-marquee-team-meta {
-      justify-content: flex-start;
+    .hs-marquee-crest {
+      width: 3.1rem;
+      height: 3.1rem;
+      padding: 0.2rem;
+    }
+    .hs-marquee-abbr {
+      font-size: 1.35rem;
+    }
+    .hs-marquee-name {
+      font-size: 0.68rem;
+    }
+    .hs-marquee-team-meta {
+      font-size: 0.66rem;
+    }
+    .hs-marquee-team-copy {
+      min-height: 3.1rem;
+    }
+    .hs-marquee-team-top {
+      min-height: 1.5rem;
     }
     .hs-marquee-center {
-      grid-auto-flow: column;
-      align-items: center;
-      gap: 0.4rem;
-      justify-content: center;
-      padding: 0.25rem 0;
-      border-top: 1px solid var(--hs-line-soft);
-      border-bottom: 1px solid var(--hs-line-soft);
+      min-width: 3.2rem;
+    }
+    .hs-marquee-at {
+      font-size: 1rem;
+    }
+    .hs-marquee-date {
+      font-size: 0.62rem;
+      white-space: normal;
+      text-align: center;
+    }
+    .hs-marquee-actions {
+      width: 100%;
+    }
+    .hs-marquee-actions :global(.ui-btn) {
+      flex: 1 1 auto;
+      min-height: 3rem;
+    }
+    .hs-marquee-actions :global(.ui-btn.hs-sim-cta) {
+      flex-basis: 100%;
     }
   }
   @media (prefers-reduced-motion: reduce) {

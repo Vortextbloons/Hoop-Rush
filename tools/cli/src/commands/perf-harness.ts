@@ -121,7 +121,7 @@ export function greedyMakespan(durations: readonly number[], workers: number): n
 }
 
 export function fmtDuration(ms: number): string {
-  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`;
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${String(Math.round(ms))}ms`;
 }
 
 export function harnessEnvironment(): HarnessEnvironment {
@@ -595,11 +595,7 @@ export function perfHarness(args: PerfHarnessArgs): CliReport {
       { cwd: REPO_ROOT, encoding: 'utf8', maxBuffer: 32 * 1024 * 1024 },
     );
     if (run.status !== 0) {
-      const tail = `${run.stdout ?? ''}${run.stderr ?? ''}`
-        .trim()
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .slice(-8);
+      const tail = `${run.stdout}${run.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(-8);
       failures.push(`verify run failed (exit ${String(run.status)})`);
       details.push(...tail);
       if (existsSync(reportPath)) {

@@ -15,7 +15,6 @@ const isoDateTime = z.string().min(1).max(64);
 export const hotSeatSlotNameSchema = z.string().trim().min(1).max(64);
 
 export const HOT_SEAT_ACTIVE_RECORD_ID = 'active';
-export const HOT_SEAT_DEFAULT_SLOT_NAME = 'MyNBA Save';
 
 /**
  * Full state for one named Hot Seat / MyNBA run slot. The historical catalog

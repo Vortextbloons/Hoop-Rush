@@ -2,7 +2,6 @@ import {
   hotSeatStateSchema,
   type FranchiseId,
   type HotSeatMandate,
-  type HotSeatScenarioId,
   type HotSeatState,
   type LeaguePlayoffFinish,
   type MyNbaHistoricalSetup,
@@ -10,11 +9,7 @@ import {
   type RewriteScenario,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import {
-  createHotSeatState,
-  type CreateHotSeatStateInput,
-  type HotSeatInitialTeam,
-} from './state.ts';
+import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { applyScenarioPickObligations, withHeaderScenarioId } from './scenarios/initialize.ts';
 import { buildScenarioPlayers } from './scenarios/players.ts';
@@ -217,7 +212,7 @@ function scenarioDefinitionFor(
   // reads roster moves, contract specs, featured names, and season facts;
   // a historical challenge supplies none of the draft/trade obligations.
   return {
-    id: challenge.scenarioId as HotSeatScenarioId,
+    id: challenge.scenarioId,
     title: challenge.directiveTitle,
     premise: challenge.directiveDescription,
     seasonYear: challenge.seasonYear,
@@ -238,7 +233,7 @@ function withHistoricalVariant(state: HotSeatState): HotSeatState {
   const candidate = structuredClone(state) as HotSeatState & { variant?: string };
   candidate.variant = 'historical';
   try {
-    return hotSeatStateSchema.parse(candidate) as HotSeatState;
+    return hotSeatStateSchema.parse(candidate);
   } catch {
     // Pre-variant schemas strip the field; createMyNbaState sets it
     // authoritatively, so an equivalent valid state is the right output.
@@ -283,9 +278,7 @@ export function buildHistoricalState(input: BuildHistoricalStateInput): HotSeatS
     nowIso: input.nowIso,
     seasonYear: challenge.seasonYear,
     userTeamId: challenge.userTeamId,
-    // Historical clock is one season; the cast absorbs the state
-    // factory's 4|5 input type (the state schema itself accepts 1..5).
-    clockYears: clockYears as CreateHotSeatStateInput['clockYears'],
+    clockYears,
     teams,
     players,
     ownerMandate: historicalMandateFor(challenge),

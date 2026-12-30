@@ -52,9 +52,9 @@
 <style>
   .hs-schedule {
     display: grid;
-    gap: 0.65rem;
+    gap: 0.75rem;
     min-width: 0;
-    padding: 0.8rem;
+    padding: 1rem;
   }
   .hs-schedule-head {
     display: flex;
@@ -77,12 +77,14 @@
   .hs-schedule-deadline {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.25rem;
-    padding: 0.18rem 0.45rem;
+    gap: 0.3rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
     border: 1px solid var(--hs-line);
     border-radius: 999px;
     color: var(--hs-muted);
-    font-size: 0.62rem;
+    font-size: 0.78rem;
+    font-weight: 600;
   }
   .hs-schedule-meta-item strong {
     color: var(--hs-ink);
@@ -101,23 +103,25 @@
   .hs-schedule-body :global(.season-sim-surface) {
     min-width: 0;
   }
-  .hs-schedule-body :global(.hs-gd-deadline) {
-    font-size: 0.6rem;
-  }
+  /* SeasonCalendar owns the calendar grid (list on mobile, 7-column board on
+     desktop). This wrapper only scales its chrome up — forcing a second
+     grid/min-width here fought the owner and clipped cells at ~34rem. */
   .hs-schedule-body :global(.cal) {
     display: grid;
-    gap: 0.55rem;
+    gap: 0.65rem;
     min-width: 0;
   }
   .hs-schedule-body :global(.cal-jump) {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.32rem;
+    gap: 0.4rem;
   }
   .hs-schedule-body :global(.cal-jump-btn) {
-    display: grid;
-    gap: 0.04rem;
-    padding: 0.28rem 0.45rem;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.75rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: transparent;
@@ -136,80 +140,21 @@
     color: var(--hs-ink);
   }
   .hs-schedule-body :global(.cal-jump-name) {
-    font-size: 0.64rem;
-    font-weight: 700;
+    font-size: 0.82rem;
+    font-weight: 800;
   }
   .hs-schedule-body :global(.cal-jump-meta) {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.54rem;
+    font-size: 0.68rem;
   }
-  .hs-schedule-body :global(.cal-viewport) {
-    overflow-x: auto;
+  .hs-schedule-body :global(.sim-title) {
+    font-size: clamp(1.05rem, 1.6vw, 1.3rem);
   }
-  .hs-schedule-body :global(.cal-weekdays),
-  .hs-schedule-body :global(.cal-grid) {
-    display: grid;
-    grid-template-columns: repeat(7, minmax(4.5rem, 1fr));
-    gap: 0.25rem;
-    min-width: 34rem;
-  }
-  .hs-schedule-body :global(.cal-weekdays span) {
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.54rem;
-    font-weight: 700;
-    text-align: center;
-    text-transform: uppercase;
-  }
-  .hs-schedule-body :global(.cal-grid .cell) {
-    min-height: 4.4rem;
-    padding: 0.2rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.02);
-  }
-  .hs-schedule-body :global(.cal-grid .cell-off) {
-    opacity: 0.45;
-  }
-  .hs-schedule-body :global(.cal-grid .cell-off .cell-date) {
-    color: var(--hs-dim);
-  }
-  .hs-schedule-body :global(.cal-grid .off-slot) {
-    min-height: 2.4rem;
-  }
-  .hs-schedule-body :global(.cal-grid .game) {
-    display: grid;
-    gap: 0.08rem;
-    padding: 0.16rem;
-    border-radius: 0.2rem;
-    background: rgb(15 19 27 / 0.85);
-  }
-  .hs-schedule-body :global(.cal-grid .game[data-next='true']) {
-    outline: 1px solid var(--hs-select);
-  }
-  .hs-schedule-body :global(.cal-grid .game[data-selected='true']) {
-    background: color-mix(in oklab, var(--hs-select) 14%, transparent);
-  }
-  .hs-schedule-body :global(.cal-grid .g-logo .team-logo[data-size='lg']) {
-    width: 1.35rem;
-    height: 1.35rem;
-  }
-  .hs-schedule-body :global(.cal-grid .abbr) {
-    font-family: var(--hs-font-mono);
-    font-size: 0.52rem;
-    font-weight: 700;
-  }
-  .hs-schedule-body :global(.cal-grid .g-date strong) {
-    font-size: 0.5rem;
-  }
-  .hs-schedule-body :global(.cal-grid .vs) {
-    color: var(--hs-dim);
-    font-size: 0.48rem;
-  }
-  .hs-schedule-body :global(.cal-grid .wl) {
-    font-size: 0.56rem;
-    font-weight: 800;
+  .hs-schedule-body :global(.sim-actions .ui-btn) {
+    min-height: 2.75rem;
+    padding-inline: 0.85rem;
+    font-size: 0.88rem;
   }
   .hs-schedule-body :global(.hs-gd-inspector) {
     margin-top: 0.3rem;

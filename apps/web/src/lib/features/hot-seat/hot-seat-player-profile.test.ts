@@ -2,6 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
 import {
   playerProfileContractOf,
+  playerProfileDeltaLabel,
+  playerProfileDevelopmentOf,
   playerProfileOutlookOf,
   playerProfileProductionOf,
   playerProfileRatingGroupsOf,
@@ -213,6 +215,64 @@ describe('playerProfileContractOf', () => {
       label: 'Contract type',
       value: 'Bird rights',
     });
+  });
+});
+
+describe('playerProfileDevelopmentOf', () => {
+  test('no snapshots yet: timeline is only the current row', () => {
+    const development = playerProfileDevelopmentOf(player(), '2014-15');
+    expect(development.rows).toHaveLength(1);
+    expect(development.rows[0]).toMatchObject({
+      seasonKey: '2014-15',
+      overall: 88,
+      offense: 90,
+      defense: 72,
+      potentialOverall: 93,
+      overallDelta: null,
+      isCurrent: true,
+    });
+    expect(development.totalDelta).toBeNull();
+  });
+
+  test('snapshots plus current row carry per-season and total deltas', () => {
+    const development = playerProfileDevelopmentOf(
+      player({
+        age: 26,
+        summaryRatings: { overallRating: 90, offenseRating: 91, defenseRating: 75 },
+        potentialOverall: 94,
+        developmentHistory: [
+          {
+            seasonYear: 2012,
+            seasonKey: '2012-13',
+            age: 24,
+            overall: 85,
+            offense: 87,
+            defense: 70,
+            potentialOverall: 93,
+          },
+          {
+            seasonYear: 2013,
+            seasonKey: '2013-14',
+            age: 25,
+            overall: 86,
+            offense: 88,
+            defense: 71,
+            potentialOverall: 93,
+          },
+        ],
+      }),
+      '2014-15',
+    );
+    expect(development.rows.map((row) => row.overall)).toEqual([85, 86, 90]);
+    expect(development.rows.map((row) => row.overallDelta)).toEqual([null, 1, 4]);
+    expect(development.rows.at(-1)?.isCurrent).toBe(true);
+    expect(development.rows.at(-1)?.age).toBe(26);
+    expect(development.totalDelta).toBe(5);
+    expect(development.firstSeasonKey).toBe('2012-13');
+    expect(playerProfileDeltaLabel(4)).toBe('▲ +4');
+    expect(playerProfileDeltaLabel(-2)).toBe('▼ -2');
+    expect(playerProfileDeltaLabel(0)).toBe('±0');
+    expect(playerProfileDeltaLabel(null)).toBe('—');
   });
 });
 

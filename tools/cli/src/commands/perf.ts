@@ -161,11 +161,7 @@ export function perfLatency(args: { run?: boolean; 'latency-path'?: string }): C
       maxBuffer: 16 * 1024 * 1024,
     });
     if (run.status !== 0) {
-      const tail = `${run.stdout ?? ''}${run.stderr ?? ''}`
-        .trim()
-        .split(/\r?\n/)
-        .filter(Boolean)
-        .slice(-8);
+      const tail = `${run.stdout}${run.stderr}`.trim().split(/\r?\n/).filter(Boolean).slice(-8);
       failures.push(`latency harness run failed (exit ${String(run.status)})`);
       details.push(...tail);
     }

@@ -477,7 +477,7 @@
     gap: 0.58rem;
   }
 
-  @media (min-width: 760px) and (max-width: 1179px) {
+  @media (min-width: 760px) and (max-width: 1099px) {
     .hs-stakes {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }

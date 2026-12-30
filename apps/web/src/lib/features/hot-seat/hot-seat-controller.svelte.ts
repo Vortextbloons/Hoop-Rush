@@ -1186,7 +1186,7 @@ export class HotSeatController {
     return this.ensureQuery('wireFeed', force);
   }
 
-  private async ensureQuery<K extends HotSeatQueryKey>(key: K, force: boolean): Promise<void> {
+  private async ensureQuery(key: HotSeatQueryKey, force: boolean): Promise<void> {
     const state = this.run;
     if (this.isDisposed() || state === null) return;
     if (!force && this.queryCache[key]?.revision === state.revision) return;
@@ -1194,11 +1194,14 @@ export class HotSeatController {
     this.setQueryLoading(key, true);
     this.setQueryError(key, null);
     try {
-      const params = (key === 'wireFeed' ? { maxSparks: 6 } : undefined) as never;
-      const value = await this.browserSession.transport.query(key, state, params, {
+      const options = {
         signal: controller.signal,
         expectedRevision: state.revision,
-      });
+      };
+      const value: unknown =
+        key === 'wireFeed'
+          ? await this.browserSession.transport.query('wireFeed', state, { maxSparks: 6 }, options)
+          : await this.browserSession.transport.query(key, state, undefined, options);
       if (this.isDisposed() || this.run?.revision !== state.revision) return;
       this.queryCache = { ...this.queryCache, [key]: { revision: state.revision, value } };
     } catch (cause) {

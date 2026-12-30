@@ -203,45 +203,6 @@
     return `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST`;
   }
 
-  const lastTen = $derived.by(() => {
-    const slice = userRegularGames.slice(-10);
-    let wins = 0;
-    let losses = 0;
-    for (const game of slice) {
-      if (isUserWin(game)) wins += 1;
-      else losses += 1;
-    }
-    return { wins, losses, total: slice.length };
-  });
-
-  const recentForm = $derived.by(() =>
-    userRegularGames.slice(-5).map((game) => ({
-      gameId: game.gameId,
-      slot: game.slot,
-      won: isUserWin(game),
-    })),
-  );
-
-  const streakLabel = $derived.by(() => {
-    if (userRegularGames.length === 0) return '—';
-    const last = userRegularGames.at(-1);
-    if (last === undefined) return '—';
-    const won = isUserWin(last);
-    let count = 0;
-    for (let i = userRegularGames.length - 1; i >= 0; i -= 1) {
-      const game = userRegularGames[i];
-      if (game === undefined || isUserWin(game) !== won) break;
-      count += 1;
-    }
-    return `${won ? 'W' : 'L'}${String(count)}`;
-  });
-
-  const streakIsWin = $derived(streakLabel.startsWith('W'));
-  const streakCount = $derived.by(() => {
-    const match = /^[WL](\d+)$/.exec(streakLabel);
-    return match === null ? 0 : Number(match[1]);
-  });
-
   const latestRegular = $derived(userRegularGames.at(-1) ?? null);
   const latestRegularEntry = $derived(calendar.latestGame);
   const latestRegularSummary = $derived(latestRegularEntry?.playedGame ?? latestRegular ?? null);
@@ -698,85 +659,8 @@
             </p>
           </div>
         {/if}
-
-        <div class="hs-gd-bar" aria-label="Team form and latest result">
-          <div class="hs-gd-bar-group">
-            <span class="hs-gd-bar-label">Form</span>
-            {#if recentForm.length === 0}
-              <span class="text-xs text-[var(--hs-muted)]">Opening night</span>
-            {:else}
-              <div class="flex items-center gap-1" aria-label="Last five results">
-                {#each recentForm as entry (entry.gameId)}
-                  <span
-                    animate:flip={{ duration: flipDuration }}
-                    class="hs-gd-form-pill"
-                    data-won={entry.won ? 'true' : 'false'}
-                    title={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
-                  >
-                    {entry.won ? 'W' : 'L'}
-                  </span>
-                {/each}
-              </div>
-            {/if}
-            <span class="hs-gd-stat-pair">
-              L10
-              <strong
-                >{lastTen.total > 0
-                  ? `${String(lastTen.wins)}–${String(lastTen.losses)}`
-                  : '—'}</strong
-              >
-            </span>
-            <span class="hs-gd-stat-pair">
-              Strk
-              <strong
-                class={streakIsWin
-                  ? 'text-[var(--hs-good)]'
-                  : streakLabel.startsWith('L')
-                    ? 'text-[var(--hs-bad)]'
-                    : ''}
-                data-hot={streakIsWin && streakCount >= 3 ? 'true' : undefined}
-              >
-                {streakLabel}
-              </strong>
-            </span>
-          </div>
-
-          {#if latestRegularMeta !== null}
-            {#key latestRegularMeta.game.gameId}
-              <div
-                class="hs-gd-bar-group hs-gd-bar-last hs-gd-last-fresh"
-                data-won={latestRegularMeta.won ? 'true' : 'false'}
-              >
-                <span class="hs-gd-bar-label">Last</span>
-                <span class="hs-gd-last-wl" data-won={latestRegularMeta.won ? 'true' : 'false'}>
-                  {latestRegularMeta.won ? 'W' : 'L'}
-                </span>
-                <strong class="hs-num hs-gd-last-score text-base font-extrabold leading-none">
-                  {latestRegularMeta.scoreLabel}
-                </strong>
-                {#if latestRegularMeta.ot !== null}
-                  <Badge tone="accent">{latestRegularMeta.ot}</Badge>
-                {/if}
-                <span class="text-xs text-[var(--hs-muted)]">
-                  {latestRegularMeta.isHome ? 'vs' : '@'}
-                  {latestRegularMeta.opponent.abbreviation}
-                </span>
-                <button
-                  type="button"
-                  class="hs-gd-box-btn"
-                  onclick={() =>
-                    openSummaryBoxScore(
-                      latestRegularMeta.game,
-                      `G${String(latestRegularMeta.game.slot)} · ${latestRegularEntry?.dateLabel ?? ''}`.trim(),
-                    )}
-                >
-                  <BarChart3 size={12} aria-hidden="true" />
-                  Box score
-                </button>
-              </div>
-            {/key}
-          {/if}
-        </div>
+        <!-- Form / L10 / streak / last result live in the marquee above the
+             schedule; repeating them here only pushed the calendar down. -->
       {/snippet}
 
       {#if selectedEntry !== null && selectedOpponent !== null}
@@ -977,49 +861,28 @@
 
       {#snippet footer()}
         <div class="hs-gd-legend">
-          <div class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-[var(--hs-muted)]">
-            <span
-              >Record <strong class="hs-mono-num text-[var(--hs-ink)]"
-                >{record.wins}–{record.losses}</strong
-              ></span
+          <span
+            >Deadline
+            <strong
+              class={[
+                'hs-mono-num',
+                pacing.atLastChance ? 'text-[#fcd34d]' : 'text-[var(--hs-ink)]',
+              ]}
             >
-            <span
-              >L10 <strong class="hs-mono-num text-[var(--hs-ink)]"
-                >{lastTen.total > 0
-                  ? `${String(lastTen.wins)}–${String(lastTen.losses)}`
-                  : '—'}</strong
-              ></span
-            >
-            <span
-              >Streak <strong class="hs-mono-num text-[var(--hs-ink)]">{streakLabel}</strong></span
-            >
-            <span>
-              Deadline
-              <strong
-                class={[
-                  'hs-mono-num',
-                  pacing.atLastChance ? 'text-[#fcd34d]' : 'text-[var(--hs-ink)]',
-                ]}
-              >
-                {pacing.afterDeadline
-                  ? 'Passed'
-                  : pacing.atLastChance
-                    ? 'Open (G51)'
-                    : `${String(pacing.gamesLeftToLastChance)}G left`}
-              </strong>
-            </span>
-          </div>
-          <div
-            class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.6875rem] font-semibold text-[var(--hs-muted)]"
+              {pacing.afterDeadline
+                ? 'Passed'
+                : pacing.atLastChance
+                  ? 'Open (G51)'
+                  : `${String(pacing.gamesLeftToLastChance)}G left`}
+            </strong>
+          </span>
+          <span class="hs-gd-key"><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span>
+          <span class="hs-gd-key"><i style="background:var(--bcast-away,#8c1631)"></i>Away</span>
+          <span class="hs-gd-key"
+            ><i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next</span
           >
-            <span class="hs-gd-key"><i style="background:var(--bcast-home,#0d4b8c)"></i>Home</span>
-            <span class="hs-gd-key"><i style="background:var(--bcast-away,#8c1631)"></i>Away</span>
-            <span class="hs-gd-key"
-              ><i style="background:transparent;border:2px solid var(--hs-signal)"></i>Next</span
-            >
-            <span class="hs-gd-key"><i style="background:var(--hs-good)"></i>W</span>
-            <span class="hs-gd-key"><i style="background:var(--hs-bad)"></i>L</span>
-          </div>
+          <span class="hs-gd-key"><i style="background:var(--hs-good)"></i>W</span>
+          <span class="hs-gd-key"><i style="background:var(--hs-bad)"></i>L</span>
         </div>
       {/snippet}
     </SeasonSimSurface>
@@ -1302,23 +1165,29 @@
     font-size: 0.6rem;
   }
   .hs-gd-deadline {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.25rem;
-    padding: 0.16rem 0.4rem;
-    border: 1px solid color-mix(in oklab, var(--hs-warn) 40%, var(--hs-line));
-    border-radius: 999px;
+    display: grid;
+    gap: 0.4rem;
+    padding: 0.7rem 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--hs-warn) 45%, var(--hs-line));
+    border-radius: var(--hs-radius-sm);
+    background: rgb(240 168 58 / 0.1);
     color: #fcd34d;
-    font-size: 0.6rem;
+    font-size: 0.85rem;
     font-weight: 700;
+  }
+  .hs-gd :global(.sim-actions .ui-btn) {
+    min-height: 2.9rem;
+    padding-inline: 0.95rem;
+    font-size: 0.9rem;
   }
   .hs-gd-legend {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.55rem;
+    gap: 0.65rem 1rem;
     color: var(--hs-muted);
-    font-size: 0.58rem;
+    font-size: 0.8rem;
+    font-weight: 600;
   }
   .hs-gd-key {
     display: inline-flex;

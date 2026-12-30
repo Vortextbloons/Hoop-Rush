@@ -22,7 +22,7 @@ export const MYNBA_KIND_BLURBS: Record<MyNbaKind, string> = {
     'Draft any players from a season onto your chosen team and run the year with your roster.',
 };
 
-/** Parse a `?variant=` deep-link value into a MyNBA kind (null = default). */
+/** Parse a `?variant=` deep-link value into a franchise-universe kind (null = default). */
 export function parseMyNbaVariant(value: string | null | undefined): MyNbaKind | null {
   if (value === null || value === undefined) return null;
   const normalized = value.trim().toLowerCase();

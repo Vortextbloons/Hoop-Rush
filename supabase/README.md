@@ -105,3 +105,43 @@ Version 1 rooms require a new match. Their records remain untouched; their
 sync response omits the large historical state/log and the v2 client explains
 that a new match is required.
 
+## Migration history squash — adoption runbook (2026-12-29)
+
+The 57-file migration chain was squashed into
+`20261229000000_baseline.sql` plus `20261229000001`–`20261229000006`. This
+breaks the "preserve historical files" rule above, deliberately: local saves
+were dropped at the same time (client database namespace
+`hoop-rush-saves-v3`; `hoop-rush-saves-v2` and older are never read again),
+and Supabase holds only temporary room coordination, so in-flight rooms end
+at cutover. Fresh databases need nothing — `supabase db push` applies the
+baseline and the six follow-ups in order.
+
+A hosted database that already applied the old chain has remote-only history
+rows. Adopting the squash there:
+
+1. Announce the cutover window; old clients and in-flight rooms stop working.
+2. Back up before touching history:
+   `pg_dump "$DB_URL" > backup-before-squash.sql` (keep the file; it is the
+   rollback path).
+3. Check what the hosted project believes is applied:
+   `supabase migration list --linked`. Note every remote-only version.
+4. Decide by schema, not by hope: dump the hosted schema-only
+   (`pg_dump "$DB_URL" --schema-only`) and compare with
+   `20261229000000_baseline.sql`.
+   - **Schemas match (expected):** the baseline is already the hosted schema.
+     Reconcile history without re-running DDL:
+     `supabase migration repair --status reverted <each remote-only old version>`,
+     then `supabase migration repair --status applied 20261229000000`,
+     then `supabase db push` to apply `20261229000001`–`20261229000006`.
+   - **Schemas differ:** stop. Either fix the drift by hand until they match,
+     or — acceptable only because this data is temporary coordination —
+     reset the linked database (`supabase db reset --linked`) during the
+     window and let it rebuild from the baseline. This destroys all rooms.
+5. Verify: `supabase migration list --linked` shows no remote-only/local-only
+   drift; re-run `supabase db lint --linked` and the SQL suites against a
+   local stack built from this chain; exercise room create/join/sync with
+   the v2 protocol client before reopening traffic.
+6. Rollback if verification fails: restore `backup-before-squash.sql` into
+   the project and redeploy the pre-squash client. Do not try to un-squash
+   the repository history.
+

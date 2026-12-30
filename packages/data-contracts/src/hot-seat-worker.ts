@@ -111,15 +111,19 @@ export type HotSeatDispatchWorkerRequest = z.infer<typeof hotSeatDispatchRequest
 
 const queryBase = workerBase;
 
-function queryRequest<const T extends string, S extends z.ZodRawShape = Record<never, never>>(
+function queryRequest<const T extends string>(
   type: T,
-  shape?: S,
-) {
+): z.ZodObject<typeof workerBase.shape & { type: z.ZodLiteral<T> } & typeof stateRefFields>;
+function queryRequest<const T extends string, S extends z.ZodRawShape>(
+  type: T,
+  shape: S,
+): z.ZodObject<typeof workerBase.shape & { type: z.ZodLiteral<T> } & typeof stateRefFields & S>;
+function queryRequest(type: string, shape?: z.ZodRawShape): unknown {
   return requireStateRef(
     queryBase.extend({
       type: z.literal(type),
       ...stateRefFields,
-      ...(shape ?? ({} as S)),
+      ...(shape ?? {}),
     }),
   );
 }
@@ -393,7 +397,10 @@ const responseBase = z.object({
   requestId: boundedRequestId,
 });
 
-function queryResponse<const T extends string, S extends z.ZodRawShape>(type: T, shape: S) {
+function queryResponse<const T extends string, S extends z.ZodRawShape>(
+  type: T,
+  shape: S,
+): z.ZodObject<typeof responseBase.shape & { type: z.ZodLiteral<T> } & S> {
   return responseBase.extend({ type: z.literal(type), ...shape });
 }
 

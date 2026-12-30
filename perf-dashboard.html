@@ -1,80 +1,686 @@
 <!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<title>Hoop Rush — performance</title>
-<style>
-  body { margin: 0; font-family: var(--font-sans); color: var(--foreground); }
-  .wrap { display: flex; flex-direction: column; gap: 10px; padding: 4px 2px 8px; }
-  h1 { font-size: 20px; margin: 4px 0 2px; }
-  h2 { font-size: 15px; margin: 0 0 4px; }
-  .sub { color: var(--muted); font-size: 12.5px; margin: 0 0 6px; }
-  .card { background: var(--card); border-radius: var(--radius); padding: 12px; }
-  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
-  .kpi .v { font-size: 24px; font-weight: 700; font-family: var(--font-mono); }
-  .kpi .k { font-size: 12px; color: var(--muted); margin-top: 2px; }
-  .legend { font-size: 12px; color: var(--muted); margin: 2px 0 8px; }
-  .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 10px; vertical-align: -1px; }
-  .tblwrap { overflow-x: auto; margin-top: 10px; }
-  table { border-collapse: collapse; font-size: 12.5px; font-family: var(--font-mono); }
-  th, td { padding: 2px 10px 2px 0; text-align: right; white-space: nowrap; }
-  th { color: var(--muted); font-family: var(--font-sans); font-weight: 600; }
-  td:first-child, th:first-child { text-align: left; font-family: var(--font-sans); }
-</style>
-</head>
-<body>
-<div class="wrap">
-  <div>
-    <h1>Hoop Rush — performance snapshot</h1>
-    <p class="sub">Engine m3-engine-v30 · data m26-ratings-v7.1 · fingerprint v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|m3-1990s-v1|bracket-m3-v8|schedule-v1<br>
-    Sources: perf-baseline.json (engine, 100 samples) · perf-cap-rush-baseline.json (20 samples) · latency harness 2026-12-30T03:40:55.037Z</p>
-  </div>
+  <head>
+    <meta charset="utf-8" />
+    <title>Hoop Rush — performance</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: var(--font-sans);
+        color: var(--foreground);
+      }
+      .wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        padding: 4px 2px 8px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 4px 0 2px;
+      }
+      h2 {
+        font-size: 15px;
+        margin: 0 0 4px;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 12.5px;
+        margin: 0 0 6px;
+      }
+      .card {
+        background: var(--card);
+        border-radius: var(--radius);
+        padding: 12px;
+      }
+      .kpis {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+      }
+      .kpi .v {
+        font-size: 24px;
+        font-weight: 700;
+        font-family: var(--font-mono);
+      }
+      .kpi .k {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 2px;
+      }
+      .legend {
+        font-size: 12px;
+        color: var(--muted);
+        margin: 2px 0 8px;
+      }
+      .sw {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 3px;
+        margin: 0 4px 0 10px;
+        vertical-align: -1px;
+      }
+      .tblwrap {
+        overflow-x: auto;
+        margin-top: 10px;
+      }
+      table {
+        border-collapse: collapse;
+        font-size: 12.5px;
+        font-family: var(--font-mono);
+      }
+      th,
+      td {
+        padding: 2px 10px 2px 0;
+        text-align: right;
+        white-space: nowrap;
+      }
+      th {
+        color: var(--muted);
+        font-family: var(--font-sans);
+        font-weight: 600;
+      }
+      td:first-child,
+      th:first-child {
+        text-align: left;
+        font-family: var(--font-sans);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <div>
+        <h1>Hoop Rush — performance snapshot</h1>
+        <p class="sub">
+          Engine m3-engine-v30 · data m26-ratings-v7.1 · fingerprint
+          v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|m3-1990s-v1|bracket-m3-v8|schedule-v1<br />
+          Sources: perf-baseline.json (engine, 100 samples) · perf-cap-rush-baseline.json (20
+          samples) · latency harness 2026-12-30T03:40:55.037Z
+        </p>
+      </div>
 
-  <div class="kpis">
-    <div class="card kpi"><div class="v">0.39 ms</div><div class="k">Single game (median)</div></div><div class="card kpi"><div class="v">20.56 ms</div><div class="k">82-game run (median)</div></div><div class="card kpi"><div class="v">1076.48 ms</div><div class="k">Cap Rush total · balanced</div></div><div class="card kpi"><div class="v">0.74 ms</div><div class="k">Latency broadcast · 8 pairs</div></div>
-  </div>
+      <div class="kpis">
+        <div class="card kpi">
+          <div class="v">0.39 ms</div>
+          <div class="k">Single game (median)</div>
+        </div>
+        <div class="card kpi">
+          <div class="v">20.56 ms</div>
+          <div class="k">82-game run (median)</div>
+        </div>
+        <div class="card kpi">
+          <div class="v">1076.48 ms</div>
+          <div class="k">Cap Rush total · balanced</div>
+        </div>
+        <div class="card kpi">
+          <div class="v">0.74 ms</div>
+          <div class="k">Latency broadcast · 8 pairs</div>
+        </div>
+      </div>
 
-  <section class="card">
-    <h2>Engine timings</h2>
-    <p class="sub">Median (top bar) vs p95 (bottom bar) per measurement, milliseconds.</p>
-    <svg viewBox="0 0 640 156" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">pool cold (n=100)</text><rect x="150" y="2" width="61.8" height="10" rx="4" fill="var(--chart-1)"/><text x="217.83092638252873" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">3.82 ms med</text><rect x="150" y="18" width="114.7" height="10" rx="4" fill="var(--chart-2)"/><text x="270.66761663838054" y="25" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">7.09 ms p95</text><text x="0" y="49" font-size="12" fill="var(--foreground)">pool cached (n=100)</text><rect x="150" y="39" width="1.5" height="10" rx="4" fill="var(--chart-1)"/><text x="157.5" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.00 ms med</text><rect x="150" y="55" width="1.5" height="10" rx="4" fill="var(--chart-2)"/><text x="157.5" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.00 ms p95</text><text x="0" y="86" font-size="12" fill="var(--foreground)">single game (n=100)</text><rect x="150" y="76" width="6.3" height="10" rx="4" fill="var(--chart-1)"/><text x="162.28723302058893" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.39 ms med</text><rect x="150" y="92" width="12.6" height="10" rx="4" fill="var(--chart-2)"/><text x="168.59387108136735" y="99" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.78 ms p95</text><text x="0" y="123" font-size="12" fill="var(--foreground)">82-game run (n=100)</text><rect x="150" y="113" width="332.5" height="10" rx="4" fill="var(--chart-1)"/><text x="488.49404399756594" y="120" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">20.56 ms med</text><rect x="150" y="129" width="404.0" height="10" rx="4" fill="var(--chart-2)"/><text x="560" y="136" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">24.98 ms p95</text></svg>
-  </section>
+      <section class="card">
+        <h2>Engine timings</h2>
+        <p class="sub">Median (top bar) vs p95 (bottom bar) per measurement, milliseconds.</p>
+        <svg viewBox="0 0 640 156" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">pool cold (n=100)</text>
+          <rect x="150" y="2" width="61.8" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="217.83092638252873"
+            y="9"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            3.82 ms med
+          </text>
+          <rect x="150" y="18" width="114.7" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="270.66761663838054"
+            y="25"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            7.09 ms p95
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">pool cached (n=100)</text>
+          <rect x="150" y="39" width="1.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="157.5"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.00 ms med
+          </text>
+          <rect x="150" y="55" width="1.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="157.5"
+            y="62"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.00 ms p95
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">single game (n=100)</text>
+          <rect x="150" y="76" width="6.3" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="162.28723302058893"
+            y="83"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.39 ms med
+          </text>
+          <rect x="150" y="92" width="12.6" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="168.59387108136735"
+            y="99"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.78 ms p95
+          </text>
+          <text x="0" y="123" font-size="12" fill="var(--foreground)">82-game run (n=100)</text>
+          <rect x="150" y="113" width="332.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="488.49404399756594"
+            y="120"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            20.56 ms med
+          </text>
+          <rect x="150" y="129" width="404.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="560" y="136" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            24.98 ms p95
+          </text>
+        </svg>
+      </section>
 
-  <section class="card">
-    <h2>Low-end device profile (simulated on this PC)</h2>
-    <p class="sub">Constraints: 12 CPU-load threads · 1024 MB held RAM · 8 ms/storage load. Calibration 67,667,717 ops/s. <span class="sw" style="background:var(--chart-1)"></span>desktop <span class="sw" style="background:var(--chart-2)"></span>low-end (simulated)</p>
-    <svg viewBox="0 0 640 119" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">pool cold · 8.2x</text><rect x="150" y="2" width="38.4" height="10" rx="4" fill="var(--chart-1)"/><text x="194.42632444359307" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">3.82 ms desktop</text><rect x="150" y="18" width="315.6" height="10" rx="4" fill="var(--chart-2)"/><text x="471.6122179408401" y="25" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">31.40 ms low-end</text><text x="0" y="49" font-size="12" fill="var(--foreground)">single game · 2.4x</text><rect x="150" y="39" width="3.9" height="10" rx="4" fill="var(--chart-1)"/><text x="159.90735300336513" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.39 ms desktop</text><rect x="150" y="55" width="9.3" height="10" rx="4" fill="var(--chart-2)"/><text x="165.28800320398733" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.92 ms low-end</text><text x="0" y="86" font-size="12" fill="var(--foreground)">82-game run · 2.0x</text><rect x="150" y="76" width="206.6" height="10" rx="4" fill="var(--chart-1)"/><text x="362.636464269812" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">20.56 ms desktop</text><rect x="150" y="92" width="404.0" height="10" rx="4" fill="var(--chart-2)"/><text x="560" y="99" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">40.20 ms low-end</text></svg>
-    <p class="sub">Projection: work units (single game ≈ 62,539 ops, 82-game ≈ 2,720,235 ops) ÷ target device ops/s (run <code>perf engine</code> calibration there). Simulation is approximate (±~40% on work units).</p>
-  </section>
+      <section class="card">
+        <h2>Low-end device profile (simulated on this PC)</h2>
+        <p class="sub">
+          Constraints: 12 CPU-load threads · 1024 MB held RAM · 8 ms/storage load. Calibration
+          67,667,717 ops/s. <span class="sw" style="background: var(--chart-1)"></span>desktop
+          <span class="sw" style="background: var(--chart-2)"></span>low-end (simulated)
+        </p>
+        <svg viewBox="0 0 640 119" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">pool cold · 8.2x</text>
+          <rect x="150" y="2" width="38.4" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="194.42632444359307"
+            y="9"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            3.82 ms desktop
+          </text>
+          <rect x="150" y="18" width="315.6" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="471.6122179408401"
+            y="25"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            31.40 ms low-end
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">single game · 2.4x</text>
+          <rect x="150" y="39" width="3.9" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="159.90735300336513"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.39 ms desktop
+          </text>
+          <rect x="150" y="55" width="9.3" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="165.28800320398733"
+            y="62"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.92 ms low-end
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">82-game run · 2.0x</text>
+          <rect x="150" y="76" width="206.6" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="362.636464269812"
+            y="83"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            20.56 ms desktop
+          </text>
+          <rect x="150" y="92" width="404.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="560" y="99" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            40.20 ms low-end
+          </text>
+        </svg>
+        <p class="sub">
+          Projection: work units (single game ≈ 62,539 ops, 82-game ≈ 2,720,235 ops) ÷ target device
+          ops/s (run <code>perf engine</code> calibration there). Simulation is approximate (±~40%
+          on work units).
+        </p>
+      </section>
 
-  <section class="card">
-    <h2>Cap Rush phase timings</h2>
-    <p class="sub">Total per policy, then the balanced-policy phase breakdown (medians, ms).</p>
-    <svg viewBox="0 0 640 82" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">balanced total</text><rect x="150" y="2" width="254.5" height="10" rx="4" fill="var(--chart-1)"/><text x="410.5048689138577" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1076.48 ms med</text><rect x="150" y="18" width="275.8" height="10" rx="4" fill="var(--chart-2)"/><text x="431.7924157303371" y="25" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1166.52 ms p95</text><text x="0" y="49" font-size="12" fill="var(--foreground)">premium total</text><rect x="150" y="39" width="318.1" height="10" rx="4" fill="var(--chart-1)"/><text x="474.12872191011235" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1345.59 ms med</text><rect x="150" y="55" width="404.0" height="10" rx="4" fill="var(--chart-2)"/><text x="560" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1708.80 ms p95</text></svg>
-    <svg viewBox="0 0 640 378" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">seasonSimulate</text><rect x="150" y="2" width="113.2" height="10" rx="4" fill="var(--chart-3)"/><text x="269.195787182278" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">175.05 ms</text><text x="0" y="49" font-size="12" fill="var(--foreground)">seasonAccept</text><rect x="150" y="39" width="15.6" height="10" rx="4" fill="var(--chart-3)"/><text x="171.57129137588834" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">24.08 ms</text><text x="0" y="86" font-size="12" fill="var(--foreground)">leagueSimulate</text><rect x="150" y="76" width="404.0" height="10" rx="4" fill="var(--chart-3)"/><text x="560" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">624.76 ms</text><text x="0" y="123" font-size="12" fill="var(--foreground)">leagueAccept</text><rect x="150" y="113" width="16.0" height="10" rx="4" fill="var(--chart-3)"/><text x="171.97867981304822" y="120" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">24.71 ms</text><text x="0" y="160" font-size="12" fill="var(--foreground)">seasonFinalize</text><rect x="150" y="150" width="1.5" height="10" rx="4" fill="var(--chart-3)"/><text x="157.5" y="157" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.31 ms</text><text x="0" y="197" font-size="12" fill="var(--foreground)">standings</text><rect x="150" y="187" width="3.9" height="10" rx="4" fill="var(--chart-3)"/><text x="159.87988987771305" y="194" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">6.00 ms</text><text x="0" y="234" font-size="12" fill="var(--foreground)">postseasonStep</text><rect x="150" y="224" width="1.5" height="10" rx="4" fill="var(--chart-3)"/><text x="157.5" y="231" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.25 ms</text><text x="0" y="271" font-size="12" fill="var(--foreground)">postseasonSimulate</text><rect x="150" y="261" width="80.5" height="10" rx="4" fill="var(--chart-3)"/><text x="236.5012484794161" y="268" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">124.49 ms</text><text x="0" y="308" font-size="12" fill="var(--foreground)">postseasonAccept</text><rect x="150" y="298" width="52.8" height="10" rx="4" fill="var(--chart-3)"/><text x="208.77943530315642" y="305" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">81.62 ms</text><text x="0" y="345" font-size="12" fill="var(--foreground)">postseasonFinalize</text><rect x="150" y="335" width="1.5" height="10" rx="4" fill="var(--chart-3)"/><text x="157.5" y="342" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1.40 ms</text></svg>
-  </section>
+      <section class="card">
+        <h2>Cap Rush phase timings</h2>
+        <p class="sub">Total per policy, then the balanced-policy phase breakdown (medians, ms).</p>
+        <svg viewBox="0 0 640 82" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">balanced total</text>
+          <rect x="150" y="2" width="254.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="410.5048689138577"
+            y="9"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1076.48 ms med
+          </text>
+          <rect x="150" y="18" width="275.8" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="431.7924157303371"
+            y="25"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1166.52 ms p95
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">premium total</text>
+          <rect x="150" y="39" width="318.1" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="474.12872191011235"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1345.59 ms med
+          </text>
+          <rect x="150" y="55" width="404.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="560" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            1708.80 ms p95
+          </text>
+        </svg>
+        <svg viewBox="0 0 640 378" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">seasonSimulate</text>
+          <rect x="150" y="2" width="113.2" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="269.195787182278"
+            y="9"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            175.05 ms
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">seasonAccept</text>
+          <rect x="150" y="39" width="15.6" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="171.57129137588834"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            24.08 ms
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">leagueSimulate</text>
+          <rect x="150" y="76" width="404.0" height="10" rx="4" fill="var(--chart-3)" />
+          <text x="560" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            624.76 ms
+          </text>
+          <text x="0" y="123" font-size="12" fill="var(--foreground)">leagueAccept</text>
+          <rect x="150" y="113" width="16.0" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="171.97867981304822"
+            y="120"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            24.71 ms
+          </text>
+          <text x="0" y="160" font-size="12" fill="var(--foreground)">seasonFinalize</text>
+          <rect x="150" y="150" width="1.5" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="157.5"
+            y="157"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.31 ms
+          </text>
+          <text x="0" y="197" font-size="12" fill="var(--foreground)">standings</text>
+          <rect x="150" y="187" width="3.9" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="159.87988987771305"
+            y="194"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            6.00 ms
+          </text>
+          <text x="0" y="234" font-size="12" fill="var(--foreground)">postseasonStep</text>
+          <rect x="150" y="224" width="1.5" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="157.5"
+            y="231"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.25 ms
+          </text>
+          <text x="0" y="271" font-size="12" fill="var(--foreground)">postseasonSimulate</text>
+          <rect x="150" y="261" width="80.5" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="236.5012484794161"
+            y="268"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            124.49 ms
+          </text>
+          <text x="0" y="308" font-size="12" fill="var(--foreground)">postseasonAccept</text>
+          <rect x="150" y="298" width="52.8" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="208.77943530315642"
+            y="305"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            81.62 ms
+          </text>
+          <text x="0" y="345" font-size="12" fill="var(--foreground)">postseasonFinalize</text>
+          <rect x="150" y="335" width="1.5" height="10" rx="4" fill="var(--chart-3)" />
+          <text
+            x="157.5"
+            y="342"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1.40 ms
+          </text>
+        </svg>
+      </section>
 
-  <section class="card">
-    <h2>Multiplayer latency (recorded)</h2>
-    <p class="sub">Client-to-client delivery, recorded 2026-12-30T03:40:55.037Z by tools/latency-harness. Re-run: <code>hoop-rush perf latency --run</code></p>
-    <svg viewBox="0 0 640 230" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">room-broadcast · 1 pair</text><rect x="150" y="2" width="217.5" height="10" rx="4" fill="var(--chart-1)"/><text x="373.5" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">4.35 ms med</text><rect x="150" y="18" width="285.5" height="10" rx="4" fill="var(--chart-2)"/><text x="441.5" y="25" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">5.71 ms p95</text><text x="0" y="49" font-size="12" fill="var(--foreground)">room-broadcast · 4 pairs</text><rect x="150" y="39" width="252.5" height="10" rx="4" fill="var(--chart-1)"/><text x="408.5" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">5.05 ms med</text><rect x="150" y="55" width="385.0" height="10" rx="4" fill="var(--chart-2)"/><text x="541" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">7.70 ms p95</text><text x="0" y="86" font-size="12" fill="var(--foreground)">room-broadcast · 8 pairs</text><rect x="150" y="76" width="308.0" height="10" rx="4" fill="var(--chart-1)"/><text x="464" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">6.16 ms med</text><rect x="150" y="92" width="404.0" height="10" rx="4" fill="var(--chart-2)"/><text x="560" y="99" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">8.08 ms p95</text><text x="0" y="123" font-size="12" fill="var(--foreground)">broadcast · 1 pair</text><rect x="150" y="113" width="21.5" height="10" rx="4" fill="var(--chart-1)"/><text x="177.5" y="120" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.43 ms med</text><rect x="150" y="129" width="25.0" height="10" rx="4" fill="var(--chart-2)"/><text x="181" y="136" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.50 ms p95</text><text x="0" y="160" font-size="12" fill="var(--foreground)">broadcast · 4 pairs</text><rect x="150" y="150" width="30.5" height="10" rx="4" fill="var(--chart-1)"/><text x="186.5" y="157" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.61 ms med</text><rect x="150" y="166" width="71.0" height="10" rx="4" fill="var(--chart-2)"/><text x="227" y="173" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1.42 ms p95</text><text x="0" y="197" font-size="12" fill="var(--foreground)">broadcast · 8 pairs</text><rect x="150" y="187" width="37.0" height="10" rx="4" fill="var(--chart-1)"/><text x="193" y="194" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.74 ms med</text><rect x="150" y="203" width="56.5" height="10" rx="4" fill="var(--chart-2)"/><text x="212.5" y="210" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">1.13 ms p95</text></svg>
-    <div class="tblwrap"><table>
-      <tr><th>transport</th><th>pairs</th><th>n</th><th>median</th><th>p95</th><th>p99</th></tr>
-      <tr><td>room-broadcast</td><td>1</td><td>20</td><td>4.35</td><td>5.71</td><td>16.86</td></tr><tr><td>room-broadcast</td><td>4</td><td>80</td><td>5.05</td><td>7.70</td><td>10.90</td></tr><tr><td>room-broadcast</td><td>8</td><td>160</td><td>6.16</td><td>8.08</td><td>9.85</td></tr><tr><td>broadcast</td><td>1</td><td>20</td><td>0.43</td><td>0.50</td><td>0.55</td></tr><tr><td>broadcast</td><td>4</td><td>80</td><td>0.61</td><td>1.42</td><td>3.15</td></tr><tr><td>broadcast</td><td>8</td><td>160</td><td>0.74</td><td>1.13</td><td>1.29</td></tr>
-    </table></div>
-  </section>
+      <section class="card">
+        <h2>Multiplayer latency (recorded)</h2>
+        <p class="sub">
+          Client-to-client delivery, recorded 2026-12-30T03:40:55.037Z by tools/latency-harness.
+          Re-run: <code>hoop-rush perf latency --run</code>
+        </p>
+        <svg viewBox="0 0 640 230" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">room-broadcast · 1 pair</text>
+          <rect x="150" y="2" width="217.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text x="373.5" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            4.35 ms med
+          </text>
+          <rect x="150" y="18" width="285.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="441.5"
+            y="25"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            5.71 ms p95
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">room-broadcast · 4 pairs</text>
+          <rect x="150" y="39" width="252.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="408.5"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            5.05 ms med
+          </text>
+          <rect x="150" y="55" width="385.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="541" y="62" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            7.70 ms p95
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">room-broadcast · 8 pairs</text>
+          <rect x="150" y="76" width="308.0" height="10" rx="4" fill="var(--chart-1)" />
+          <text x="464" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            6.16 ms med
+          </text>
+          <rect x="150" y="92" width="404.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="560" y="99" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            8.08 ms p95
+          </text>
+          <text x="0" y="123" font-size="12" fill="var(--foreground)">broadcast · 1 pair</text>
+          <rect x="150" y="113" width="21.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="177.5"
+            y="120"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.43 ms med
+          </text>
+          <rect x="150" y="129" width="25.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="181" y="136" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            0.50 ms p95
+          </text>
+          <text x="0" y="160" font-size="12" fill="var(--foreground)">broadcast · 4 pairs</text>
+          <rect x="150" y="150" width="30.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="186.5"
+            y="157"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.61 ms med
+          </text>
+          <rect x="150" y="166" width="71.0" height="10" rx="4" fill="var(--chart-2)" />
+          <text x="227" y="173" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            1.42 ms p95
+          </text>
+          <text x="0" y="197" font-size="12" fill="var(--foreground)">broadcast · 8 pairs</text>
+          <rect x="150" y="187" width="37.0" height="10" rx="4" fill="var(--chart-1)" />
+          <text x="193" y="194" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            0.74 ms med
+          </text>
+          <rect x="150" y="203" width="56.5" height="10" rx="4" fill="var(--chart-2)" />
+          <text
+            x="212.5"
+            y="210"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            1.13 ms p95
+          </text>
+        </svg>
+        <div class="tblwrap">
+          <table>
+            <tr>
+              <th>transport</th>
+              <th>pairs</th>
+              <th>n</th>
+              <th>median</th>
+              <th>p95</th>
+              <th>p99</th>
+            </tr>
+            <tr>
+              <td>room-broadcast</td>
+              <td>1</td>
+              <td>20</td>
+              <td>4.35</td>
+              <td>5.71</td>
+              <td>16.86</td>
+            </tr>
+            <tr>
+              <td>room-broadcast</td>
+              <td>4</td>
+              <td>80</td>
+              <td>5.05</td>
+              <td>7.70</td>
+              <td>10.90</td>
+            </tr>
+            <tr>
+              <td>room-broadcast</td>
+              <td>8</td>
+              <td>160</td>
+              <td>6.16</td>
+              <td>8.08</td>
+              <td>9.85</td>
+            </tr>
+            <tr>
+              <td>broadcast</td>
+              <td>1</td>
+              <td>20</td>
+              <td>0.43</td>
+              <td>0.50</td>
+              <td>0.55</td>
+            </tr>
+            <tr>
+              <td>broadcast</td>
+              <td>4</td>
+              <td>80</td>
+              <td>0.61</td>
+              <td>1.42</td>
+              <td>3.15</td>
+            </tr>
+            <tr>
+              <td>broadcast</td>
+              <td>8</td>
+              <td>160</td>
+              <td>0.74</td>
+              <td>1.13</td>
+              <td>1.29</td>
+            </tr>
+          </table>
+        </div>
+      </section>
 
-  <section class="card">
-    <h2>Test harness (verify)</h2>
-    <p class="sub">Recorded unknown · wall n/a (pre-wallMs report) · summed task time 48.3s. Full audit: <code>hoop-rush perf harness</code> (re-measure: <code>perf harness --run</code>).</p>
-    <svg viewBox="0 0 640 156" width="100%" role="img" style="font-family:var(--font-sans)"><text x="0" y="12" font-size="12" fill="var(--foreground)">test (43.5%)</text><rect x="150" y="2" width="404.0" height="10" rx="4" fill="var(--chart-1)"/><text x="560" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">21.0s</text><text x="0" y="49" font-size="12" fill="var(--foreground)">lint (32.6%)</text><rect x="150" y="39" width="302.9" height="10" rx="4" fill="var(--chart-1)"/><text x="458.8942609688779" y="46" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">15.8s</text><text x="0" y="86" font-size="12" fill="var(--foreground)">check (23.5%)</text><rect x="150" y="76" width="218.5" height="10" rx="4" fill="var(--chart-1)"/><text x="374.47606357666314" y="83" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">11.4s</text><text x="0" y="123" font-size="12" fill="var(--foreground)">format (0.3%)</text><rect x="150" y="113" width="3.0" height="10" rx="4" fill="var(--chart-1)"/><text x="158.99914342819073" y="120" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">0.2s</text></svg>
-    <div class="tblwrap"><table>
-      <tr><th>slowest task</th><th>time</th><th>pass</th></tr>
-      <tr><td>apps/web:test:changed</td><td>12.07s</td><td>yes</td></tr><tr><td>apps/web:check</td><td>9.71s</td><td>yes</td></tr><tr><td>packages/engine:test:changed</td><td>6.00s</td><td>yes</td></tr><tr><td>apps/web:lint</td><td>4.94s</td><td>FAIL</td></tr><tr><td>packages/engine:lint</td><td>1.88s</td><td>yes</td></tr><tr><td>tools/cli:lint</td><td>1.58s</td><td>yes</td></tr><tr><td>packages/application:lint</td><td>1.55s</td><td>yes</td></tr><tr><td>tools/cli:test:changed</td><td>1.53s</td><td>FAIL</td></tr>
-    </table></div>
-  </section>
+      <section class="card">
+        <h2>Test harness (verify)</h2>
+        <p class="sub">
+          Recorded unknown · wall n/a (pre-wallMs report) · summed task time 48.3s. Full audit:
+          <code>hoop-rush perf harness</code> (re-measure: <code>perf harness --run</code>).
+        </p>
+        <svg viewBox="0 0 640 156" width="100%" role="img" style="font-family: var(--font-sans)">
+          <text x="0" y="12" font-size="12" fill="var(--foreground)">test (43.5%)</text>
+          <rect x="150" y="2" width="404.0" height="10" rx="4" fill="var(--chart-1)" />
+          <text x="560" y="9" font-size="11.5" fill="var(--muted)" font-family="var(--font-mono)">
+            21.0s
+          </text>
+          <text x="0" y="49" font-size="12" fill="var(--foreground)">lint (32.6%)</text>
+          <rect x="150" y="39" width="302.9" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="458.8942609688779"
+            y="46"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            15.8s
+          </text>
+          <text x="0" y="86" font-size="12" fill="var(--foreground)">check (23.5%)</text>
+          <rect x="150" y="76" width="218.5" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="374.47606357666314"
+            y="83"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            11.4s
+          </text>
+          <text x="0" y="123" font-size="12" fill="var(--foreground)">format (0.3%)</text>
+          <rect x="150" y="113" width="3.0" height="10" rx="4" fill="var(--chart-1)" />
+          <text
+            x="158.99914342819073"
+            y="120"
+            font-size="11.5"
+            fill="var(--muted)"
+            font-family="var(--font-mono)"
+          >
+            0.2s
+          </text>
+        </svg>
+        <div class="tblwrap">
+          <table>
+            <tr>
+              <th>slowest task</th>
+              <th>time</th>
+              <th>pass</th>
+            </tr>
+            <tr>
+              <td>apps/web:test:changed</td>
+              <td>12.07s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>apps/web:check</td>
+              <td>9.71s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>packages/engine:test:changed</td>
+              <td>6.00s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>apps/web:lint</td>
+              <td>4.94s</td>
+              <td>FAIL</td>
+            </tr>
+            <tr>
+              <td>packages/engine:lint</td>
+              <td>1.88s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>tools/cli:lint</td>
+              <td>1.58s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>packages/application:lint</td>
+              <td>1.55s</td>
+              <td>yes</td>
+            </tr>
+            <tr>
+              <td>tools/cli:test:changed</td>
+              <td>1.53s</td>
+              <td>FAIL</td>
+            </tr>
+          </table>
+        </div>
+      </section>
 
-  <p class="sub">Regenerate: <code>bun run hoop-rush perf report --samples 50</code> · compare locally against the committed baselines at the repo root.</p>
-</div>
-</body>
+      <p class="sub">
+        Regenerate: <code>bun run hoop-rush perf report --samples 50</code> · compare locally
+        against the committed baselines at the repo root.
+      </p>
+    </div>
+  </body>
 </html>

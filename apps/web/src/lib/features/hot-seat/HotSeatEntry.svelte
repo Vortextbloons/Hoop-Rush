@@ -32,6 +32,7 @@
     onStart,
     onResume,
     onOpenFrozenReport,
+    embedded = false,
   }: {
     activeRun: HotSeatState | null;
     selectedId: HotSeatScenarioId;
@@ -41,6 +42,8 @@
     onStart: (scenarioId: HotSeatScenarioId, replace: boolean) => void;
     onResume: () => void;
     onOpenFrozenReport: () => void;
+    /** Hide the standalone page header when hosted inside the Franchise Universe setup stage. */
+    embedded?: boolean;
   } = $props();
 
   const heroArtUrl = staticAsset('images/modes/hot-seat.png');
@@ -82,52 +85,54 @@
   data-scenario={scenario.id}
   style={themeVarsForScenario(scenario.id)}
 >
-  <header class="flex scroll-mt-20 flex-wrap items-end justify-between gap-4 pt-1">
-    <div class="grid gap-1.5">
-      <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h1 class="hs-title text-[clamp(2rem,3.4vw,2.75rem)] leading-none text-[var(--hs-ink)]">
-          Hot Seat
-        </h1>
-        <span
-          class="inline-flex items-center rounded-[0.25rem] border border-[var(--hs-line-strong)] bg-[rgb(243_241_235/0.06)] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[var(--hs-muted)]"
-        >
-          4-season clock
-        </span>
-      </div>
-      <p class="hs-body max-w-[58ch]">
-        Four pressure-cooker eras. Manage the cap, work the deadline, draft your future, and survive
-        annual ownership reviews.
-      </p>
-    </div>
-
-    {#if selectedBest !== null}
-      <div
-        class={[
-          'inline-flex items-center gap-3 rounded-[0.35rem] px-3.5 py-2.5',
-          isGoldGrade(selectedBest.grade)
-            ? 'hs-gold-seal'
-            : 'border border-[var(--hs-line)] bg-[var(--hs-surface-1)]',
-        ]}
-      >
-        <Trophy
-          size={17}
-          class={isGoldGrade(selectedBest.grade) ? 'hs-gold-text' : 'text-[var(--hs-muted)]'}
-          aria-hidden="true"
-        />
-        <div class="leading-tight">
-          <span class="block text-[0.75rem] font-medium text-[var(--hs-muted)]">
-            Best {scenario.shortName} grade
+  {#if !embedded}
+    <header class="flex scroll-mt-20 flex-wrap items-end justify-between gap-4 pt-1">
+      <div class="grid gap-1.5">
+        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+          <h1 class="hs-title text-[clamp(2rem,3.4vw,2.75rem)] leading-none text-[var(--hs-ink)]">
+            Hot Seat
+          </h1>
+          <span
+            class="inline-flex items-center rounded-[0.25rem] border border-[var(--hs-line-strong)] bg-[rgb(243_241_235/0.06)] px-2.5 py-0.5 text-[0.75rem] font-semibold text-[var(--hs-muted)]"
+          >
+            4-season clock
           </span>
-          <strong class="hs-num text-2xl font-extrabold text-[var(--hs-ink)]">
-            {selectedBest.grade}
-            <span class="text-base font-bold text-[var(--hs-muted)]">
-              · {selectedBest.score.toFixed(0)}
-            </span>
-          </strong>
         </div>
+        <p class="hs-body max-w-[58ch]">
+          Four pressure-cooker eras. Manage the cap, work the deadline, draft your future, and
+          survive annual ownership reviews.
+        </p>
       </div>
-    {/if}
-  </header>
+
+      {#if selectedBest !== null}
+        <div
+          class={[
+            'inline-flex items-center gap-3 rounded-[0.35rem] px-3.5 py-2.5',
+            isGoldGrade(selectedBest.grade)
+              ? 'hs-gold-seal'
+              : 'border border-[var(--hs-line)] bg-[var(--hs-surface-1)]',
+          ]}
+        >
+          <Trophy
+            size={17}
+            class={isGoldGrade(selectedBest.grade) ? 'hs-gold-text' : 'text-[var(--hs-muted)]'}
+            aria-hidden="true"
+          />
+          <div class="leading-tight">
+            <span class="block text-[0.75rem] font-medium text-[var(--hs-muted)]">
+              Best {scenario.shortName} grade
+            </span>
+            <strong class="hs-num text-2xl font-extrabold text-[var(--hs-ink)]">
+              {selectedBest.grade}
+              <span class="text-base font-bold text-[var(--hs-muted)]">
+                · {selectedBest.score.toFixed(0)}
+              </span>
+            </strong>
+          </div>
+        </div>
+      {/if}
+    </header>
+  {/if}
 
   {#if activeRun !== null && activeTeam !== null && activeRecord !== null}
     <section

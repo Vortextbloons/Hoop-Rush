@@ -13,6 +13,7 @@
   } from '@lucide/svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -254,15 +255,16 @@
   <div class="hs-shell-nav">
     <div class="hs-hub-tabs-wrap">
       <Tabs
-        label="MyNBA hub"
+        label={`${FRANCHISE_UNIVERSE_NAME} hub`}
         value={shellTab}
         options={tabOptions}
         onchange={(next) => controller.setTab(controllerTabForShellTab(next))}
         variant="underline"
+        fullWidth
         idPrefix="hs-hub"
       />
     </div>
-    <div class="hs-phase-rail hidden shrink-0 xl:block">
+    <div class="hs-phase-rail hidden w-full min-w-0 md:block">
       <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
     </div>
   </div>
@@ -272,11 +274,11 @@
   .hs-shell-header {
     position: relative;
     display: grid;
-    gap: 0.7rem;
+    gap: 0.55rem;
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    padding: 0.85rem 0.95rem 0.1rem;
+    padding: 0.95rem 1rem 0.65rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
@@ -323,9 +325,9 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 3.6rem;
-    height: 3.6rem;
-    padding: 0.25rem;
+    width: 4.4rem;
+    height: 4.4rem;
+    padding: 0.3rem;
     border: 1px solid rgb(243 241 235 / 0.14);
     border-radius: 999px;
     background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.18), rgb(9 11 15 / 0.5));
@@ -346,7 +348,7 @@
     margin: 0;
     color: var(--hs-rim-text);
     font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
+    font-size: clamp(0.68rem, 0.9vw, 0.8rem);
     font-weight: 700;
     letter-spacing: 0.07em;
     text-transform: uppercase;
@@ -369,7 +371,7 @@
     overflow: hidden;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.5rem, 2.7vw, 2.05rem);
+    font-size: clamp(1.9rem, 3.2vw, 2.7rem);
     font-weight: 800;
     line-height: 0.9;
     text-overflow: ellipsis;
@@ -380,41 +382,44 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.5rem;
     color: var(--hs-muted);
-    font-size: 0.64rem;
+    font-size: 0.8rem;
   }
   .hs-shell-record {
     display: inline-flex;
     align-items: baseline;
-    gap: 0.28rem;
-    padding: 0.16rem 0.45rem;
+    gap: 0.4rem;
+    padding: 0.3rem 0.7rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.25rem;
-    background: rgb(243 241 235 / 0.04);
+    border-radius: 0.3rem;
+    background: rgb(243 241 235 / 0.05);
   }
   .hs-shell-record-value {
     color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
     font-weight: 800;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
   .hs-shell-record-label {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.55rem;
+    font-size: 0.62rem;
     text-transform: uppercase;
   }
   .hs-shell-seat,
   .hs-shell-deadline {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.16rem 0.45rem;
+    gap: 0.3rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: 999px;
-    font-size: 0.62rem;
-    font-weight: 600;
+    font-size: 0.78rem;
+    font-weight: 700;
   }
   .hs-shell-deadline[data-urgent='true'] {
     border-color: rgb(239 77 77 / 0.45);
@@ -428,18 +433,20 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: 0.38rem;
+    gap: 0.45rem;
   }
   .hs-shell-modes {
     display: inline-flex;
     align-items: center;
-    gap: 0.32rem;
-    padding: 0.3rem 0.5rem;
+    gap: 0.35rem;
+    min-height: 2.65rem;
+    padding: 0.4rem 0.7rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.25rem;
+    border-radius: 0.3rem;
     background: rgb(243 241 235 / 0.04);
     color: var(--hs-muted);
-    font-size: 0.62rem;
+    font-size: 0.82rem;
+    font-weight: 700;
     cursor: pointer;
   }
   .hs-shell-modes:hover {
@@ -453,7 +460,7 @@
   .hs-shell-save {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.56rem;
+    font-size: 0.68rem;
   }
   .hs-wire-count {
     display: inline-grid;
@@ -469,14 +476,11 @@
     font-weight: 800;
   }
   .hs-shell-nav {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.6rem;
+    display: grid;
+    gap: 0.4rem;
     min-width: 0;
     border-top: 1px solid var(--hs-line-soft);
-    padding-top: 0.12rem;
+    padding-top: 0.35rem;
   }
   .hs-hub-tabs-wrap {
     width: 100%;
@@ -486,13 +490,7 @@
   .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
     width: 100%;
     max-width: 100%;
-  }
-  .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab) {
-    padding: 0.55rem 0.65rem;
-    border-radius: 0;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
+    border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled)) {
     color: var(--hs-ink);
@@ -502,14 +500,20 @@
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']::after) {
     background: var(--hs-select);
-    height: 2px;
+    height: 4px;
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab:focus-visible) {
     outline: 2px solid var(--hs-select);
     outline-offset: -2px;
   }
   .hs-shell-actions :global(.ui-btn) {
-    min-height: 2.2rem;
+    min-height: 2.65rem;
+    padding-inline: 0.85rem;
+  }
+  .hs-shell-actions :global(.hs-shell-primary) {
+    min-height: 2.85rem;
+    padding-inline: 1.15rem;
+    font-size: 0.95rem;
   }
   @media (min-width: 640px) {
     .hs-shell-banner {
@@ -530,15 +534,36 @@
     }
   }
   @media (max-width: 639px) {
+    .hs-shell-header {
+      padding: 0.8rem 0.8rem 0.55rem;
+    }
+    .hs-shell-banner {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hs-shell-pulse {
+      justify-content: flex-start;
+    }
     .hs-shell-actions {
       justify-content: flex-start;
     }
+    .hs-shell-actions :global(.ui-btn) {
+      min-height: 2.75rem;
+    }
     .hs-shell-crest {
-      width: 2.9rem;
-      height: 2.9rem;
+      width: 3.4rem;
+      height: 3.4rem;
     }
     .hs-shell-team {
-      font-size: 1.4rem;
+      font-size: 1.65rem;
+    }
+    .hs-shell-record-value {
+      font-size: 1.15rem;
+    }
+  }
+  @media (min-width: 1280px) {
+    .hs-shell-crest {
+      width: 5rem;
+      height: 5rem;
     }
   }
 </style>

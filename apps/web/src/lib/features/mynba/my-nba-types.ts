@@ -14,6 +14,13 @@
  * schema validation, and the `startMyNba(setup, name)` call.
  */
 import type { HotSeatController } from '../hot-seat/hot-seat-controller.svelte.js';
+import type { MyNbaSetup } from '@hoop-rush/data-contracts';
+
+export interface MyNbaSetupTeam {
+  readonly teamId: string;
+  readonly name: string;
+  readonly seasonKey: string;
+}
 
 export type {
   MyNbaFranchiseSetup,
@@ -53,11 +60,7 @@ export type MyNbaSlotController = Pick<
 /** Everything a variant setup component may ask the controller for. */
 export type MyNbaSetupController = Pick<
   HotSeatController,
-  | 'busy'
-  | 'error'
-  | 'listStartingSeasons'
-  | 'listDraftPlayers'
-  | 'listHistoricalScenarios'
+  'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers' | 'listHistoricalScenarios'
 >;
 
 /** Back-compatible name for the setup-component controller surface. */
@@ -65,5 +68,7 @@ export type MyNbaControllerLike = MyNbaSetupController;
 
 export interface MyNbaSetupComponentProps {
   readonly controller: MyNbaSetupController;
-  onstart: (setup: import('@hoop-rush/data-contracts').MyNbaSetup, name?: string) => void;
+  onstart: (setup: MyNbaSetup, name?: string) => void;
+  /** Reports the team currently previewed by this variant so the entry hero can follow it. */
+  onteamchange?: (team: MyNbaSetupTeam | null) => void;
 }

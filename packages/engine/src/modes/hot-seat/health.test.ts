@@ -28,10 +28,7 @@ import {
 } from './index.ts';
 import { scheduleForState, simulateHotSeatGame } from './phases/game-sim.ts';
 import { advanceHotSeatProgression } from './phases/progression.ts';
-import {
-  applyPermanentInjuryWear,
-  carryOverHotSeatHealthForNewSeason,
-} from './health.ts';
+import { applyPermanentInjuryWear, carryOverHotSeatHealthForNewSeason } from './health.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -622,6 +619,52 @@ describe('hot seat health controls and depth', () => {
     const forced = retirements.find((entry) => entry.playerId === vet.playerId);
     expect(forced).toBeDefined();
     expect(forced?.reason).toContain('Career-ending');
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('progression records season-by-season development snapshots', () => {
+    const state = buildLeague();
+    const star = must(userRoster(state)[0], 'star');
+    const before = {
+      seasonYear: state.seasonYear,
+      seasonKey: state.seasonKey,
+      age: star.age,
+      overallRating: star.summaryRatings.overallRating,
+      offenseRating: star.summaryRatings.offenseRating,
+      defenseRating: star.summaryRatings.defenseRating,
+      potentialOverall: star.potentialOverall,
+    };
+    expect(star.developmentHistory).toBeUndefined();
+
+    advanceHotSeatProgression(state);
+    const afterFirst = must(
+      state.players.find((entry) => entry.playerId === star.playerId),
+      'star after first progression',
+    );
+    expect(afterFirst.developmentHistory).toHaveLength(1);
+    expect(afterFirst.developmentHistory?.[0]).toEqual({
+      seasonYear: before.seasonYear,
+      seasonKey: before.seasonKey,
+      age: before.age,
+      overall: Math.round(before.overallRating),
+      offense: Math.round(before.offenseRating),
+      defense: Math.round(before.defenseRating),
+      potentialOverall: Math.round(before.potentialOverall),
+    });
+
+    // Next offseason (season advanced the way next-season setup does):
+    // the snapshot is the overall carried through that second season.
+    const overallAfterFirst = afterFirst.summaryRatings.overallRating;
+    state.seasonYear += 1;
+    state.seasonKey = seasonKeyForYear(state.seasonYear);
+    advanceHotSeatProgression(state);
+    const afterSecond = must(
+      state.players.find((entry) => entry.playerId === star.playerId),
+      'star after second progression',
+    );
+    expect(afterSecond.developmentHistory).toHaveLength(2);
+    expect(afterSecond.developmentHistory?.[1]?.overall).toBe(Math.round(overallAfterFirst));
+    expect(afterSecond.developmentHistory?.[1]?.seasonKey).toBe(state.seasonKey);
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
   });
 });
