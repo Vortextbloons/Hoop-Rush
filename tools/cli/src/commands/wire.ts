@@ -294,6 +294,9 @@ export async function labWire(
     blocks.map(async (block, index) => {
       const sparks = block.sparksReport.sparks;
       const template = () => buildTemplateFeed(sparks, era);
+      if (sparks.length === 0) {
+        return { feed: template(), note: 'no sparks cleared the bar: deterministic template feed' };
+      }
       if (args.offline === true) {
         return { feed: template(), note: 'offline flag: deterministic template feed' };
       }

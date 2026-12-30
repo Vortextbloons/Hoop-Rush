@@ -1,38 +1,15 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
-  import type { RewritePlayer, RewriteTier } from '@hoop-rush/data-contracts';
-  import type { computeRewriteMinutePlan } from '@hoop-rush/engine';
-  import { ArrowDown, ArrowUp, HeartPulse, ShieldCheck } from '@lucide/svelte';
+  import type { RewriteTier } from '@hoop-rush/data-contracts';
+  import { ArrowDown, ArrowUp, ShieldCheck } from '@lucide/svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import { REWRITE_TIER_OPTIONS, fatigueTone, freshnessLabel } from './rewrite-presentation.js';
-  interface RewriteRosterRow {
-    player: RewritePlayer;
-    tier: RewriteTier;
-    expectedMinutes: number;
-    realMinutes: number;
-    fatigue: number;
-    injuryGames: number;
-    injuryLabel: string | null;
-    gamesMissed: number;
-    fit: number;
-    warning: ReturnType<typeof computeRewriteMinutePlan>['warnings'][number] | null;
-    minutesDelta: number;
-  }
-
-  interface RewritePositionMinutes {
-    pos: string;
-    primary: number;
-    secondary: number;
-    count: number;
-    balanced: boolean;
-    pct: number;
-  }
+  import type { RewriteRosterRow } from './rewrite-roster-types.js';
 
   let {
     rosterRows,
-    positionMinutes,
     pinnedTargets,
     pinnedCount,
     busy = false,
@@ -46,7 +23,6 @@
     onSelect,
   }: {
     rosterRows: readonly RewriteRosterRow[];
-    positionMinutes: readonly RewritePositionMinutes[];
     pinnedTargets: Record<string, number>;
     pinnedCount: number;
     busy?: boolean;
@@ -184,129 +160,92 @@
   }
 </script>
 
-<!-- Minutes Per Position Balance Bars (Screenshot 5!) -->
-<Panel as="section" padding="sm" aria-labelledby="rw-pos-title">
-  <div class="mb-2 flex flex-wrap items-baseline justify-between gap-1.5">
-    <h3 id="rw-pos-title" class="m-0 font-display text-[1.12rem] font-extrabold tracking-wide">
-      MINUTES PER POSITION
-    </h3>
-    <span class="font-mono text-[0.6875rem] font-bold tracking-[0.08em] text-[var(--rw-dim)]">
-      TARGET: 48 MIN PRIMARY
-    </span>
-  </div>
-  <div class="grid gap-1.5">
-    {#each positionMinutes as p (p.pos)}
-      <div class="grid grid-cols-[2.1rem_minmax(0,1fr)_2.2rem_3.4rem] items-center gap-2.5">
-        <span
-          class="font-display text-[0.92rem] font-extrabold tracking-[0.04em] text-[var(--rw-ink)]"
-        >
-          {p.pos}
-        </span>
-        <div class="relative h-[0.45rem] rounded-full bg-[#272a36]">
-          <span
-            class="block h-full rounded-full transition-[width] duration-300 {p.balanced
-              ? 'bg-[linear-gradient(90deg,#16a34a,#4ade80)]'
-              : 'bg-[linear-gradient(90deg,#d97706,#f59e0b)]'}"
-            data-balanced={p.balanced ? 'true' : 'false'}
-            style:width={`${p.pct}%`}
-          ></span>
-          <i class="absolute -top-[0.2rem] -bottom-[0.2rem] w-0.5 bg-white/55" style:left="66.6%"
-          ></i>
-        </div>
-        <span class="text-right font-mono text-[0.6875rem] font-extrabold text-white">
-          {p.primary}
-        </span>
-        <span class="text-right font-mono text-[0.6875rem] text-[var(--rw-dim)]">
-          {p.secondary} SEC
-        </span>
-      </div>
-    {/each}
-  </div>
-</Panel>
-
-<!-- Volt-Lime Highlighted Rotation Board (Screenshots 4 & 5!) -->
-<Panel as="section" padding="sm" aria-labelledby="rw-roster-table-title">
-  <div
-    class="mb-3 flex items-start justify-between gap-3 [&_h3]:mt-0.5 [&_h3]:font-display [&_h3]:text-[1.35rem] [&_h3]:leading-none [&_h3]:font-extrabold [&_h3]:uppercase"
-  >
-    <div>
-      <p class="bcast-kicker">
-        DRAG, TYPE, OR TAP – / +
-        <span class="rw-hold-hint">(HOLD TO REPEAT)</span> · APPLIES INSTANTLY
-      </p>
+<!-- Focused rotation manager: roomy toolbar, readable table, minute planning only. -->
+<Panel as="section" padding="md" aria-labelledby="rw-roster-table-title">
+  <div class="rw-board-head">
+    <div class="rw-board-title">
+      <p class="bcast-kicker">ROTATION PLANNER</p>
       <h3
         id="rw-roster-table-title"
-        class="mt-0.5 font-display text-[1.35rem] leading-none font-extrabold uppercase"
+        class="mt-0.5 mb-0 font-display text-[1.35rem] leading-none font-extrabold uppercase"
       >
         Rotation Board
       </h3>
-    </div>
-    <div class="flex flex-col items-end gap-1.5">
-      <p
-        class="m-0 flex flex-wrap items-center justify-end gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.06em] uppercase"
-        aria-live="polite"
-      >
-        {#if pinnedCount > 0}
-          <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
-            Pinned {pinnedCount} · {pinnedSum} min
-          </span>
-          <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
-            {pinnedSum >= 240 ? 'Pins scaled to fit 240' : `${autoPool} min auto`}
-          </span>
-        {:else}
-          <span class="rw-budget-chip">Auto rotation · 240 min</span>
-        {/if}
+      <p class="rw-board-hint">
+        Tap ± or drag to pin minutes
+        <span class="rw-hold-hint">· hold to repeat</span>
       </p>
-      {#if onSetMinuteTargets !== undefined}
-        <div class="flex flex-wrap items-center justify-end gap-1.5">
-          <button
-            type="button"
-            class="rw-preset-btn"
-            data-active={activePreset === 'real' ? 'true' : undefined}
-            aria-pressed={activePreset === 'real'}
-            disabled={busy || !hasRealPreset}
-            onclick={() => applyPreset('real')}
-          >
-            Match real minutes
-          </button>
-          <button
-            type="button"
-            class="rw-preset-btn"
-            data-active={activePreset === 'even' ? 'true' : undefined}
-            aria-pressed={activePreset === 'even'}
-            disabled={busy || rotationPool.length === 0}
-            onclick={() => applyPreset('even')}
-          >
-            Even top 10
-          </button>
-          <button
-            type="button"
-            class="rw-preset-btn"
-            data-active={activePreset === 'heavy' ? 'true' : undefined}
-            aria-pressed={activePreset === 'heavy'}
-            disabled={busy || rotationPool.length === 0}
-            onclick={() => applyPreset('heavy')}
-          >
-            Heavy starters
-          </button>
-          {#if pinnedCount > 0 && onResetMinutes}
-            <button
-              type="button"
-              class="rw-preset-btn rw-preset-reset"
-              disabled={busy}
-              onclick={() => onResetMinutes()}
-            >
-              Reset auto ({pinnedCount})
-            </button>
-          {/if}
-        </div>
-      {/if}
     </div>
+
+    <p class="rw-board-budget" aria-live="polite">
+      {#if pinnedCount > 0}
+        <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
+          Pinned {pinnedCount} · {pinnedSum} min
+        </span>
+        <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
+          {pinnedSum >= 240 ? 'Pins scaled to fit 240' : `${autoPool} min auto`}
+        </span>
+      {:else}
+        <span class="rw-budget-chip">Auto rotation · 240 min</span>
+      {/if}
+    </p>
   </div>
+
+  {#if onSetMinuteTargets !== undefined}
+    <div class="rw-board-presets">
+      <span class="rw-board-presets-label">Quick rotations</span>
+      <div class="rw-board-presets-buttons">
+        <button
+          type="button"
+          class="rw-preset-btn"
+          title="Pin every player to his real minutes per game"
+          data-active={activePreset === 'real' ? 'true' : undefined}
+          aria-pressed={activePreset === 'real'}
+          disabled={busy || !hasRealPreset}
+          onclick={() => applyPreset('real')}
+        >
+          Match real minutes
+        </button>
+        <button
+          type="button"
+          class="rw-preset-btn"
+          title="Split 24 minutes evenly across the top ten rotation players"
+          data-active={activePreset === 'even' ? 'true' : undefined}
+          aria-pressed={activePreset === 'even'}
+          disabled={busy || rotationPool.length === 0}
+          onclick={() => applyPreset('even')}
+        >
+          Even top 10
+        </button>
+        <button
+          type="button"
+          class="rw-preset-btn"
+          title="Pin starters for 34 minutes and the next five for 14"
+          data-active={activePreset === 'heavy' ? 'true' : undefined}
+          aria-pressed={activePreset === 'heavy'}
+          disabled={busy || rotationPool.length === 0}
+          onclick={() => applyPreset('heavy')}
+        >
+          Heavy starters
+        </button>
+        {#if pinnedCount > 0 && onResetMinutes}
+          <button
+            type="button"
+            class="rw-preset-btn rw-preset-reset"
+            title="Release every pinned minute target"
+            disabled={busy}
+            onclick={() => onResetMinutes()}
+          >
+            Reset auto ({pinnedCount})
+          </button>
+        {/if}
+      </div>
+    </div>
+  {/if}
 
   <div class="overflow-x-auto rounded-[0.22rem] border border-[var(--rw-line)]">
     <table
-      class="rw-roster-table w-full min-w-202 border-collapse text-[0.76rem] [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-2 [&_tbody_th]:py-1.5 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-2 [&_thead_th]:py-2 [&_thead_th]:font-mono [&_thead_th]:text-[0.6875rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
+      class="rw-roster-table w-full border-collapse text-[0.76rem] [&_tbody_td]:px-3 [&_tbody_td]:py-2 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-3 [&_tbody_th]:py-2 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-3 [&_thead_th]:py-2.5 [&_thead_th]:font-mono [&_thead_th]:text-[0.6875rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
     >
       <thead>
         <tr>
@@ -340,7 +279,7 @@
                   ring={selected ? 'none' : 'soft'}
                   legacyMask
                 />
-                <div class="grid min-w-34">
+                <div class="grid min-w-36">
                   <span class="inline-flex items-center gap-1 font-bold leading-[1.15]">
                     {row.player.displayName}
                     {#if row.player.isRookie}<em
@@ -354,6 +293,15 @@
                     {#if row.injuryGames > 0}
                       · <b class="text-[var(--rw-bad)]">
                         {row.injuryLabel ?? 'OUT'} ({row.injuryGames}G)
+                      </b>
+                    {/if}
+                    {#if row.warning}
+                      · <b
+                        class="text-[var(--rw-warn)] uppercase"
+                        title={row.warning.message}
+                        data-kind={row.warning.kind}
+                      >
+                        {row.warning.kind === 'star-underused' ? 'Low star min' : 'Bench heavy'}
                       </b>
                     {/if}
                   </span>
@@ -377,6 +325,7 @@
                 class="rw-tier-group"
                 role="group"
                 aria-label={`Minute tier for ${row.player.displayName}`}
+                title="Changing tier releases this player's pinned minutes"
               >
                 {#each REWRITE_TIER_OPTIONS as option (option.value)}
                   <button
@@ -396,7 +345,11 @@
               </div>
             </td>
             <td data-label="Minutes">
-              <div role="presentation" onclick={(event) => event.stopPropagation()}>
+              <div
+                class="rw-min-cell"
+                role="presentation"
+                onclick={(event) => event.stopPropagation()}
+              >
                 <div class="rw-min-ctrl" data-pinned={isPinned ? 'true' : undefined}>
                   {#if onSetMinutes}
                     <button
@@ -500,6 +453,7 @@
                     <button
                       type="button"
                       disabled={busy}
+                      title={`Pin to real ${Math.round(row.realMinutes)} minutes`}
                       aria-label={`Pin ${row.player.displayName} to his real ${Math.round(row.realMinutes)} minutes`}
                       onclick={() => commitMinutes(row.player.playerId, row.realMinutes)}
                     >
@@ -508,6 +462,7 @@
                     <button
                       type="button"
                       disabled={busy}
+                      title="Set minutes to zero"
                       aria-label={`Set ${row.player.displayName} to zero minutes`}
                       onclick={() => commitMinutes(row.player.playerId, 0)}
                     >
@@ -517,6 +472,7 @@
                       <button
                         type="button"
                         disabled={busy}
+                        title="Release pin and return to auto minutes"
                         aria-label={`Release ${row.player.displayName} back to auto minutes`}
                         onclick={() => releaseMinutes(row.player.playerId)}
                       >
@@ -561,25 +517,101 @@
     </table>
   </div>
 
-  <p
-    class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.72rem] text-[var(--rw-muted)]"
-  >
-    <HeartPulse size={13} aria-hidden="true" />
-    Drag a slider, type a number, or tap <strong>– / +</strong> (hold to repeat) to pin exact
-    minutes (0–40) — changes apply instantly. Unpinned teammates absorb the remainder at 240 total;
-    pins reaching 240 are scaled to fit. <strong>Auto</strong> releases one player back to the auto
-    rotation, <strong>Reset auto</strong> releases everyone, and changing a tier releases that
-    player's pin.
+  <div class="rw-board-footer">
+    <p class="m-0">
+      Drag, type, or tap <strong>– / +</strong> to pin minutes (0–40). Unpinned teammates fill the
+      remaining 240; <strong>Auto</strong> releases one player, <strong>Reset auto</strong> releases everyone.
+    </p>
     {#if !hasWarnings}
-      <span class="inline-flex items-center gap-1 font-bold text-[var(--rw-good)]">
-        <ShieldCheck size={13} aria-hidden="true" /> All roles aligned.
+      <span class="rw-board-aligned">
+        <ShieldCheck size={13} aria-hidden="true" /> Roles aligned
       </span>
     {/if}
-  </p>
+  </div>
 </Panel>
 
 <style>
+  .rw-board-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.65rem 1rem;
+    margin-bottom: 0.85rem;
+  }
+  .rw-board-title {
+    display: grid;
+    gap: 0.22rem;
+  }
+  .rw-board-hint {
+    margin: 0;
+    color: var(--rw-muted);
+    font-size: 0.74rem;
+    line-height: 1.4;
+  }
+  .rw-board-budget {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.45rem;
+    margin: 0;
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+  .rw-board-presets {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.55rem 0.85rem;
+    margin-bottom: 0.95rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.22rem;
+    background: #101116;
+  }
+  .rw-board-presets-label {
+    color: var(--rw-dim);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .rw-board-presets-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem;
+  }
+  .rw-board-footer {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem 0.9rem;
+    margin-top: 0.9rem;
+    color: var(--rw-muted);
+    font-size: 0.74rem;
+    line-height: 1.5;
+  }
+  .rw-board-aligned {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    color: var(--rw-good);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
   /* Rotation table row states + signature volt-lime selected row */
+  .rw-roster-table {
+    min-width: 60rem;
+  }
   .rw-roster-table tbody tr {
     cursor: pointer;
     border-bottom: 1px solid rgb(255 255 255 / 0.11);
@@ -701,11 +733,18 @@
     opacity: 0.55;
   }
   /* Minute stepper + slider (variable-driven fill; pinned = lime) */
+  .rw-min-cell {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+  }
   .rw-min-ctrl {
     display: flex;
     align-items: center;
     gap: 0.35rem;
-    min-width: 11.4rem;
+    width: 100%;
+    max-width: 16.5rem;
+    min-width: 0;
   }
   .rw-min-step {
     display: grid;
@@ -834,9 +873,6 @@
     white-space: nowrap;
   }
   /* Typeable minutes value + quick-set actions + header presets/budget */
-  .rw-min-ctrl {
-    min-width: 13.8rem;
-  }
   .rw-min-step {
     touch-action: manipulation;
     -webkit-user-select: none;
@@ -876,12 +912,13 @@
   }
   .rw-min-quick {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.3rem;
-    margin-top: 0.24rem;
+    gap: 0.35rem;
+    margin-top: 0;
   }
   .rw-min-quick button {
-    padding: 0.1rem 0.36rem;
+    padding: 0.18rem 0.48rem;
     border: 1px solid rgb(255 255 255 / 0.18);
     border-radius: 0.14rem;
     background: transparent;
@@ -987,7 +1024,7 @@
     min-height: 2.25rem;
   }
   .rw-min-quick button {
-    min-height: 2.25rem;
+    min-height: 1.75rem;
   }
   .rw-tier-pill {
     min-height: 2.25rem;
@@ -1022,7 +1059,7 @@
       min-height: 2.75rem;
     }
   }
-  @media (max-width: 900px) {
+  @media (max-width: 1080px) {
     .rw-roster-table {
       min-width: 0;
       border-collapse: separate;
@@ -1080,10 +1117,7 @@
       color: rgb(11 13 16 / 0.7) !important;
     }
     .rw-min-ctrl {
-      min-width: 0;
-    }
-    .rw-min-quick {
-      flex-wrap: wrap;
+      max-width: none;
     }
   }
 </style>

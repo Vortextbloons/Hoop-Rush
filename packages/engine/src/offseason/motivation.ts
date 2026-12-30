@@ -84,8 +84,7 @@ function round2(value: number): number {
 
 export function roleUtilityFor(role: ProjectedRole): number {
   const rank = Math.max(1, Math.min(5, role.rotationRank));
-  const rankScore =
-    rank === 1 ? 100 : rank === 2 ? 82 : rank === 3 ? 60 : rank === 4 ? 38 : 18;
+  const rankScore = rank === 1 ? 100 : rank === 2 ? 82 : rank === 3 ? 60 : rank === 4 ? 38 : 18;
   const usageScore = clamp((role.usageRate / 0.32) * 100, 0, 100);
   const minutesScore = clamp(((role.projectedMinutes - 8) / 28) * 100, 0, 100);
   return round1(rankScore * 0.55 + usageScore * 0.25 + minutesScore * 0.2);
@@ -119,9 +118,7 @@ export function motivationWeightsFor(
     'bag-chaser': round2(
       2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0),
     ),
-    'spotlight-seeker': round2(
-      1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0),
-    ),
+    'spotlight-seeker': round2(1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0)),
     loyalist: round2(0.8 + (player.birdRights ? 4 : 0) + (age >= 27 ? 1.2 : 0)),
   };
 }
@@ -131,9 +128,7 @@ export function motivationForPlayer(
   seed: Seed,
   seasonYear: number,
 ): OffseasonMotivation {
-  const rng = createRng(
-    `${seed}:offseason:motivation:${String(seasonYear)}:${player.playerId}`,
-  );
+  const rng = createRng(`${seed}:offseason:motivation:${String(seasonYear)}:${player.playerId}`);
   const weights = motivationWeightsFor(player);
   const ordered = [...OFFSEASON_MOTIVATION_TAGS];
   const weightList = ordered.map((motivation) => weights[motivation]);
@@ -348,13 +343,15 @@ export function describeSigningReason(
       ? null
       : winner.team.teamId === player.incumbentTeamId
         ? winnerTeam
-        : (runnerUp?.team.teamId === player.incumbentTeamId
-            ? runnerTeam
-            : player.incumbentTeamId);
+        : runnerUp?.team.teamId === player.incumbentTeamId
+          ? runnerTeam
+          : player.incumbentTeamId;
 
   if (player.motivation === 'bag-chaser') {
     const runnerGuaranteed =
-      runnerUp === null ? '' : ` (${moneyMillions(runnerUp.offer.guaranteedDollars)} was the next best)`;
+      runnerUp === null
+        ? ''
+        : ` (${moneyMillions(runnerUp.offer.guaranteedDollars)} was the next best)`;
     return truncateReason(
       `Bag Chaser took the highest guaranteed check: ${winnerGuaranteed} from ${winnerTeam}${runnerGuaranteed}.`,
     );
@@ -449,12 +446,4 @@ export function evaluateFreeAgentOffers(input: {
     evaluated,
     motivation: player.motivation,
   };
-}
-
-export function formatGuaranteedMillions(dollars: number): string {
-  return round1(dollars / 1_000_000).toFixed(1);
-}
-
-export function evaluateTitleOddsForWins(wins: number): number {
-  return championshipOddsFromWins(wins);
 }

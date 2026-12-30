@@ -47,6 +47,7 @@ lab wire
 bracket audit
 lab draft
 lab trade
+lab free-agency
 benchmark
 replay
 calibrate run

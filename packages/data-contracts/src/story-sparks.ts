@@ -87,6 +87,7 @@ export const WIRE_PERSONAS = [
   'stat-nerd',
   'petty-fan',
   'player-quote',
+  'captain-obvious',
 ] as const;
 export const wirePersonaSchema = z.enum(WIRE_PERSONAS);
 export type WirePersona = z.infer<typeof wirePersonaSchema>;

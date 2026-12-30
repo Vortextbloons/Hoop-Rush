@@ -1,5 +1,6 @@
 import { hasOption } from '../args.ts';
 import { labDraft } from '../commands/lab-draft.ts';
+import { labFreeAgency } from '../commands/lab-free-agency.ts';
 import { labProgression } from '../commands/lab-progression.ts';
 import { labTrade } from '../commands/lab-trade.ts';
 import { labWire } from '../commands/wire.ts';
@@ -120,6 +121,24 @@ export const labCommands: CommandSpec[] = [
                          --seed <n|hex>       Run seed; integers derive a hex seed`,
     run: (args) =>
       labTrade({
+        season: s(args, 'season'),
+        seed: s(args, 'seed'),
+      }),
+  },
+  {
+    name: 'lab free-agency',
+    options: {
+      season: 'string',
+      seed: 'string',
+    },
+    help: `  lab free-agency        Inspect the headless offseason engine on a real 30-team
+                         league snapshot: expiring contracts, option decisions, early
+                         extensions, aprons/exceptions, a 3-wave free-agent market with
+                         motivation tags, and the star patience stress test.
+                         --season <year>      Starting season year, 2002-2026 (default 2026)
+                         --seed <n|hex>       Run seed; integers derive a hex seed`,
+    run: (args) =>
+      labFreeAgency({
         season: s(args, 'season'),
         seed: s(args, 'seed'),
       }),

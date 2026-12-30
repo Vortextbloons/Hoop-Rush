@@ -127,9 +127,11 @@ describe('generateWireFeedWithAi', () => {
     expect(seenHeaders['x-opencode-session']).toBe('hoop-wire-test-session');
     const parsedBody = JSON.parse(seenBody) as {
       model: string;
+      reasoning_effort?: string;
       messages: Array<{ role: string; content: string }>;
     };
     expect(parsedBody.model).toBe('gpt-4o-mini');
+    expect(parsedBody.reasoning_effort).toBe('low');
     expect(parsedBody.messages[0]?.content).toContain('Never invent');
     expect(parsedBody.messages[0]?.content).toContain('a couple in a feed is fine');
     expect(parsedBody.messages[0]?.content).toContain('Use plain words');
@@ -137,7 +139,7 @@ describe('generateWireFeedWithAi', () => {
     expect(parsedBody.messages[1]?.content).toContain(SPARK.sparkId);
     expect(feed.source).toBe('ai');
     expect(feed.model).toBe('gpt-4o-mini');
-    expect(feed.posts).toHaveLength(5);
+    expect(feed.posts).toHaveLength(6);
   });
 
   test('surfaces HTTP and transport failures as WireAiError for template fallback', async () => {

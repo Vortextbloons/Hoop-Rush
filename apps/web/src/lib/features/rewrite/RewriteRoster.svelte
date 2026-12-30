@@ -4,7 +4,6 @@
   import { AlertTriangle } from '@lucide/svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerHero from '#lib/components/basketball/PlayerHero.svelte';
   import {
     formatHeightLabel,
@@ -21,7 +20,8 @@
     userTeamOf,
   } from './rewrite-presentation.js';
   import RewriteRosterBoard from './RewriteRosterBoard.svelte';
-  import RewriteRosterCourt from './RewriteRosterCourt.svelte';
+  import RewriteRosterList from './RewriteRosterList.svelte';
+  import RewriteRosterPositions from './RewriteRosterPositions.svelte';
 
   let {
     scenario,
@@ -53,7 +53,14 @@
     new Map(plan.warnings.map((warning) => [warning.playerId, warning])),
   );
 
-  let viewMode = $state<'rotations' | 'court'>('rotations');
+  type RosterSection = 'rotation' | 'players' | 'positions';
+  const rosterSectionOptions: readonly { readonly value: RosterSection; readonly label: string }[] =
+    [
+      { value: 'rotation', label: 'Rotation Board' },
+      { value: 'players', label: 'Player List' },
+      { value: 'positions', label: 'Position Minutes' },
+    ];
+  let rosterSection = $state<RosterSection>('rotation');
 
   const rosterRows = $derived.by(() => {
     const tierOrder: Record<RewriteTier, number> = { star: 0, rotation: 1, bench: 2 };
@@ -116,9 +123,6 @@
     });
   });
 
-  const starterPlayers = $derived(
-    plan.starters.map((playerId) => playerOf(team, playerId) ?? null),
-  );
   const injuredCount = $derived(rosterRows.filter((row) => row.injuryGames > 0).length);
   const avgFatigue = $derived(
     rosterRows.length === 0
@@ -190,63 +194,8 @@
   }
 </script>
 
-<div class="grid gap-3 text-[var(--rw-ink)]">
-  <!-- Compact Franchise Status Header (Screenshot 4 top bar) -->
-  <div
-    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-3.5 py-2.5"
-  >
-    <div class="flex items-center gap-2.5">
-      <TeamLogo {team} seasonKey={scenario.seasonKey} size="md" eager />
-      <div>
-        <p class="bcast-kicker">ROSTER & ROTATIONS · {scenario.seasonKey}</p>
-        <h2 class="mt-0.5 font-display text-[1.45rem] leading-none font-extrabold uppercase">
-          {team.displayName}
-        </h2>
-      </div>
-    </div>
-
-    <div
-      class="flex flex-wrap gap-x-2.5 gap-y-1.5 font-mono text-[0.6875rem] font-bold text-[var(--rw-muted)]"
-    >
-      <span
-        class="inline-flex items-center gap-1 rounded-[0.18rem] border border-[var(--rw-line-soft)] bg-[#111218] px-2 py-1 [&>b]:text-white"
-      >
-        FIT <b>{Math.round(run.identityFit)}%</b>
-      </span>
-      <span
-        class="inline-flex items-center gap-1 rounded-[0.18rem] border border-[var(--rw-line-soft)] bg-[#111218] px-2 py-1 [&>b]:text-white"
-      >
-        AVG FATIGUE <b>{avgFatigue}%</b>
-      </span>
-      <span
-        class={[
-          'inline-flex items-center gap-1 rounded-[0.18rem] border border-[var(--rw-line-soft)] bg-[#111218] px-2 py-1 [&>b]:text-white',
-          injuredCount > 0 && '[&>b]:text-[var(--rw-bad)]',
-        ]}
-      >
-        INJURED <b>{injuredCount}</b>
-      </span>
-      <span
-        class="inline-flex items-center gap-1 rounded-[0.18rem] border border-[var(--rw-line-soft)] bg-[#111218] px-2 py-1 [&>b]:text-white max-[640px]:hidden"
-      >
-        {#each positionMinutes as p, i (p.pos)}
-          {p.pos}:<b>{p.count}</b>{#if i < positionMinutes.length - 1}&nbsp;{/if}
-        {/each}
-      </span>
-    </div>
-
-    <SegmentedControl
-      label="Roster view"
-      value={viewMode}
-      options={[
-        { value: 'rotations', label: 'Rotations' },
-        { value: 'court', label: 'Court View' },
-      ]}
-      onchange={(next) => (viewMode = next)}
-    />
-  </div>
-
-  <!-- Selected Player Hero Inspector (shared presentation; Rewrite owns the data) -->
+<div class="grid gap-3.5 text-[var(--rw-ink)]">
+  <!-- Selected Player 2K-style band (shared presentation; Rewrite owns the data) -->
   {#if selectedRow !== null}
     <PlayerHero
       player={selectedRow.player}
@@ -265,7 +214,7 @@
   <!-- Expectation flags strip -->
   {#if plan.warnings.length > 0}
     <div
-      class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded border border-amber-500/35 bg-amber-500/10 px-3 py-2"
+      class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded border border-amber-500/35 bg-amber-500/10 px-3 py-1.5"
       aria-live="polite"
     >
       <p
@@ -290,19 +239,39 @@
     </div>
   {/if}
 
-  {#if viewMode === 'court'}
-    <RewriteRosterCourt
-      {run}
-      starters={starterPlayers}
-      {health}
-      expectedMinutes={plan.expectedMinutes}
+  <!-- 2K-style view tab strip: roster management tabs lead, team telemetry sits right. -->
+  <div class="rw-roster-viewbar">
+    <div class="rw-view-tabs">
+      <SegmentedControl
+        label="Roster section"
+        value={rosterSection}
+        size="md"
+        options={rosterSectionOptions}
+        onchange={(next) => (rosterSection = next)}
+      />
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2" aria-label="Team roster summary">
+      <span class="rw-summary-chip">FIT <b>{Math.round(run.identityFit)}%</b></span>
+      <span class="rw-summary-chip">AVG FATIGUE <b>{avgFatigue}%</b></span>
+      <span class="rw-summary-chip" data-warn={injuredCount > 0 ? 'true' : undefined}>
+        INJURED <b>{injuredCount}</b>
+      </span>
+    </div>
+  </div>
+
+  {#if rosterSection === 'players'}
+    <RewriteRosterList
+      {rosterRows}
+      {pinnedTargets}
       selectedPlayerId={selectedRow?.player.playerId ?? null}
       onSelect={selectPlayer}
     />
+  {:else if rosterSection === 'positions'}
+    <RewriteRosterPositions {positionMinutes} />
   {:else}
     <RewriteRosterBoard
       {rosterRows}
-      {positionMinutes}
       {pinnedTargets}
       {pinnedCount}
       {busy}
@@ -317,3 +286,76 @@
     />
   {/if}
 </div>
+
+<style>
+  .rw-roster-viewbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 0.9rem;
+    padding: 0.42rem 0.5rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.25rem;
+    background: #0d0e13;
+  }
+
+  /* Off-white active tab echoes 2K's roster-view strip without leaving the Rewrite skin. */
+  .rw-view-tabs {
+    display: inline-flex;
+    min-width: 0;
+  }
+  .rw-view-tabs :global(.ui-segmented) {
+    border-color: var(--rw-line-strong);
+    background: #08090d;
+  }
+  .rw-view-tabs :global(button) {
+    min-height: 2.15rem;
+    padding: 0.42rem 0.9rem;
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .rw-view-tabs :global(button[aria-pressed='true']) {
+    background: #f4f1e8;
+    color: #0b0d10;
+  }
+
+  .rw-summary-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.32rem 0.55rem;
+    border: 1px solid var(--rw-line-soft);
+    border-radius: 0.16rem;
+    background: #111218;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.1;
+    white-space: nowrap;
+  }
+  .rw-summary-chip b {
+    color: #ffffff;
+  }
+  .rw-summary-chip[data-warn='true'] b {
+    color: var(--rw-bad);
+  }
+
+  @media (max-width: 680px) {
+    .rw-roster-viewbar {
+      align-items: stretch;
+    }
+    .rw-view-tabs {
+      display: flex;
+      width: 100%;
+    }
+    .rw-view-tabs :global(.ui-segmented) {
+      width: 100%;
+    }
+    .rw-view-tabs :global(button) {
+      flex: 1;
+      padding-inline: 0.4rem;
+    }
+  }
+</style>

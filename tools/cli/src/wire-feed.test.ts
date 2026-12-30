@@ -3,7 +3,9 @@ import type { StorySpark } from '@hoop-rush/data-contracts';
 import {
   WireFeedValidationError,
   buildTemplateFeed,
+  buildWirePrompt,
   formatWireFeed,
+  heroDetailFor,
   parseWireFeedResponse,
 } from './wire-feed.ts';
 
@@ -61,7 +63,9 @@ const SPARKS: StorySpark[] = [
 
 function validAiPosts() {
   return SPARKS.flatMap((spark) =>
-    (['insider', 'hot-take', 'stat-nerd', 'petty-fan', 'player-quote'] as const).map((persona) => ({
+    (
+      ['insider', 'hot-take', 'stat-nerd', 'petty-fan', 'player-quote', 'captain-obvious'] as const
+    ).map((persona) => ({
       persona,
       sparkId: spark.sparkId,
       playerName: spark.playerName,
@@ -69,11 +73,11 @@ function validAiPosts() {
       headline: `Headline about ${String(spark.facts['points'] ?? spark.facts['fieldGoalsMade'])} things`,
       body: `Body for ${persona} with grounded numbers only.`,
     })),
-  ).slice(0, 5);
+  ).slice(0, 6);
 }
 
 describe('template wire feed', () => {
-  test('covers all five personas in both era skins and stays grounded', () => {
+  test('covers all six personas in both era skins and stays grounded', () => {
     for (const era of ['modern', 'classic'] as const) {
       const feed = buildTemplateFeed(SPARKS, era);
       expect(feed.source).toBe('template');
@@ -85,6 +89,7 @@ describe('template wire feed', () => {
         'stat-nerd',
         'petty-fan',
         'player-quote',
+        'captain-obvious',
       ]);
       expect(feed.posts.every((post) => post.era === era)).toBe(true);
       // The template feed itself must pass the AI grounding validator.
@@ -94,7 +99,7 @@ describe('template wire feed', () => {
         era,
         'test-model',
       );
-      expect(roundTripped.posts).toHaveLength(5);
+      expect(roundTripped.posts).toHaveLength(6);
     }
     const modern = buildTemplateFeed(SPARKS, 'modern');
     const classic = buildTemplateFeed(SPARKS, 'classic');
@@ -105,6 +110,59 @@ describe('template wire feed', () => {
     // Deterministic.
     expect(buildTemplateFeed(SPARKS, 'modern')).toEqual(modern);
     expect(formatWireFeed(modern)[0]).toContain('modern');
+  });
+
+  test('prompt assigns one slim spark per persona with tropes and no raw facts dump', () => {
+    const { system, user } = buildWirePrompt(SPARKS, 'modern');
+    expect(system).toContain('ONE absurd detail');
+    expect(system).toContain('captain-obvious');
+    expect(system).toContain('get ready to learn Chinese');
+    expect(system).toContain('I owe');
+    expect(system).toContain('what happened to the game I love');
+    expect(system).toContain('Never invent career history');
+    expect(system).toContain('46 pts');
+    expect(system).toContain('must not repeat its headline');
+    expect(system).toContain('only the most recent one');
+    expect(user).toContain('captain-obvious -> spark');
+    // The slump spark is multi-game, so its assignment must not name
+    // the most recent opponent next to a four-game stretch.
+    expect(user).toContain('opponent: various over the stretch');
+    expect(user).toContain('hero detail:');
+    expect(user).not.toContain('fieldGoalsAttempted');
+    expect(user).not.toContain('"facts"');
+    const baseSpark = SPARKS[0];
+    if (baseSpark === undefined) throw new Error('missing spark fixture');
+    const benchSpark: StorySpark = {
+      ...baseSpark,
+      kind: 'bench-heater',
+      facts: { games: 3, pointsPerGame: 26.3, baselinePointsPerGame: 14.1, overallRating: 73 },
+    };
+    expect(heroDetailFor(benchSpark)).toContain('was at 14.1');
+    expect(heroDetailFor(benchSpark)).not.toContain('baseline');
+  });
+
+  test('validator salvages posts with baseline, spelled numbers, or repeated headlines', () => {
+    const withInsider = (body: string, headline?: string) =>
+      validAiPosts().map((post, index) =>
+        index === 0 ? { ...post, body, headline: headline ?? post.headline } : post,
+      );
+    const parse = (posts: ReturnType<typeof validAiPosts>) =>
+      parseWireFeedResponse(JSON.stringify({ posts }), SPARKS, 'modern', 'm');
+
+    const baselineFeed = parse(withInsider('Player One is up from a 9 baseline.'));
+    expect(baselineFeed.source).toBe('mixed');
+    expect(baselineFeed.posts[0]?.headline).toStartWith('BREAKING:');
+
+    const spelledFeed = parse(withInsider('Player One scored thirty points.'));
+    expect(spelledFeed.source).toBe('mixed');
+
+    const repeatFeed = parse(
+      withInsider(
+        'Headline about 30 things and even more context here.',
+        'Headline about 30 things',
+      ),
+    );
+    expect(repeatFeed.source).toBe('mixed');
   });
 
   test('empty spark list yields an honest quiet-slate post', () => {
@@ -130,7 +188,7 @@ describe('wire feed grounding validator', () => {
     const feed = parseWireFeedResponse(text, SPARKS, 'modern', 'some-model');
     expect(feed.source).toBe('ai');
     expect(feed.model).toBe('some-model');
-    expect(feed.posts).toHaveLength(5);
+    expect(feed.posts).toHaveLength(6);
   });
 
   test('salvages valid posts and template-fills invalid or missing ones', () => {
@@ -144,7 +202,7 @@ describe('wire feed grounding validator', () => {
       'm',
     );
     expect(salvaged.source).toBe('mixed');
-    expect(salvaged.posts).toHaveLength(5);
+    expect(salvaged.posts).toHaveLength(6);
     // Insider was replaced by the template post, the rest stayed model-written.
     expect(salvaged.posts[0]?.headline).toStartWith('BREAKING:');
     expect(salvaged.posts[1]?.headline).toContain('Headline about');
@@ -172,7 +230,7 @@ describe('wire feed grounding validator', () => {
       'm',
     );
     expect(filled.source).toBe('mixed');
-    expect(filled.posts).toHaveLength(5);
+    expect(filled.posts).toHaveLength(6);
     expect(filled.posts[4]?.headline).toContain('Postgame');
 
     // Every post invalid still throws, with the first grounding error.
@@ -189,7 +247,10 @@ describe('wire feed grounding validator', () => {
   test('accepts margin written as a positive loss and hyphenated shooting lines', () => {
     const posts = validAiPosts().map((post, index) =>
       index === 0
-        ? { ...post, body: 'Player One scored 30 in a 17-point loss, going 12-for-20.' }
+        ? {
+            ...post,
+            body: 'Player One scored 30 in a 17-point loss over three games, going 12-for-20.',
+          }
         : post,
     );
     const feed = parseWireFeedResponse(JSON.stringify({ posts }), SPARKS, 'modern', 'm');

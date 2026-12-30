@@ -13,6 +13,13 @@ import { buildWirePrompt, parseWireFeedResponse } from './wire-feed.ts';
 export const DEFAULT_WIRE_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_WIRE_MODEL = 'gpt-4o-mini';
 export const DEFAULT_WIRE_TIMEOUT_MS = 30_000;
+/**
+ * Fixed for every provider call. A little reasoning helps the model pick
+ * the absurd detail and keep numbers straight. Full thinking modes burn
+ * most of the response time on internal reasoning (the NVIDIA probe
+ * spent 23k chars reasoning against 2.4k of post text).
+ */
+export const WIRE_REASONING_EFFORT = 'low' as const;
 
 export class WireConfigError extends Error {}
 export class WireAiError extends Error {}
@@ -138,6 +145,7 @@ export async function generateWireFeedWithAi(input: {
       body: JSON.stringify({
         model: config.model,
         temperature: 0.85,
+        reasoning_effort: WIRE_REASONING_EFFORT,
         messages: [
           { role: 'system', content: prompt.system },
           { role: 'user', content: prompt.user },

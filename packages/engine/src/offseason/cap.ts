@@ -9,7 +9,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_CONTRACT_TYPES,
   OFFSEASON_FIRST_APRON_DOLLARS,
   OFFSEASON_FULL_MLE_DOLLARS,
   OFFSEASON_FULL_MLE_MAX_YEARS,
@@ -57,8 +56,6 @@ export const OFFSEASON_ONE_TIME_TOOLS: readonly OffseasonContractType[] = [
   'full-mle',
   'taxpayer-mle',
 ];
-
-export const OFFSEASON_ZERO_YEAR_OPTION: OffseasonContractOption = 'none';
 
 export function formatOffseasonMoneyCompact(dollars: number): string {
   const rounded = Math.round(dollars);
@@ -177,7 +174,7 @@ export function buildOffseasonSigningTools(
       input.tier === 'under-cap'
         ? 'Under the cap: use cap space or the Room Exception.'
         : input.tier === 'between-aprons'
-          ? 'Blocked above the first apron: Taxpayer MLE only.'
+          ? 'Buyout and Full MLE tools are blocked above the first apron; Taxpayer MLE only.'
           : input.tier === 'above-second-apron'
             ? 'Blocked above the second apron: no MLE is available.'
             : usedFullMle
@@ -370,12 +367,9 @@ export function evaluateOfferLegality(
   const guaranteedYears = offer.years - (offer.option === 'none' ? 0 : 1);
   if (
     offer.totalDollars !== offer.firstYearSalaryDollars * offer.years ||
-    offer.guaranteedDollars !== offer.firstYearSalaryDollars * guaranteeYearsSafe(guaranteedYears)
+    offer.guaranteedDollars !== offer.firstYearSalaryDollars * guaranteedYears
   ) {
-    add(
-      'offer-arithmetic',
-      'Offer total and guaranteed dollars must match a flat annual salary.',
-    );
+    add('offer-arithmetic', 'Offer total and guaranteed dollars must match a flat annual salary.');
   }
 
   if (
@@ -392,7 +386,7 @@ export function evaluateOfferLegality(
   if (offer.contractType === 'full-mle' && capSheet.tier === 'between-aprons') {
     add(
       'apron-tool-blocked',
-      'Full MLE is blocked above the first apron; use the Taxpayer MLE (up to 2 years) or Veteran Minimums.',
+      'Buyout and Full MLE tools are blocked above the first apron; use the Taxpayer MLE (up to 2 years) or Veteran Minimums.',
     );
   } else if (
     capSheet.tier === 'above-second-apron' &&
@@ -448,15 +442,15 @@ export function evaluateOfferLegality(
     return { legal: false, violations };
   }
   if (isOneTimeOffseasonTool(offer.contractType) && used.has(offer.contractType)) {
-    add(
-      'exception-already-used',
-      `${typeLabel} has already been used this offseason.`,
-    );
+    add('exception-already-used', `${typeLabel} has already been used this offseason.`);
   } else if (!tool.available) {
     add('tool-unavailable', `${typeLabel} is unavailable: ${tool.reason}`);
   }
 
-  if (offer.contractType !== 'veteran-minimum' && offer.firstYearSalaryDollars > tool.maxSalaryDollars) {
+  if (
+    offer.contractType !== 'veteran-minimum' &&
+    offer.firstYearSalaryDollars > tool.maxSalaryDollars
+  ) {
     add(
       'salary-above-tool-max',
       `${typeLabel} max salary is ${formatOffseasonMoneyCompact(tool.maxSalaryDollars)} (offer ${formatOffseasonMoneyCompact(offer.firstYearSalaryDollars)}).`,
@@ -472,10 +466,6 @@ export function evaluateOfferLegality(
   return { legal: violations.length === 0, violations };
 }
 
-function guaranteeYearsSafe(years: number): number {
-  return Math.max(1, years);
-}
-
 export function offerGuaranteedYears(option: OffseasonContractOption, years: number): number {
   return Math.max(1, years - (option === 'none' ? 0 : 1));
 }
@@ -487,12 +477,6 @@ export function toolFor(
   return capSheet.tools.find((entry) => entry.tool === tool);
 }
 
-export function availableToolsFor(
-  capSheet: OffseasonCapSheet,
-): readonly OffseasonSigningTool[] {
+export function availableToolsFor(capSheet: OffseasonCapSheet): readonly OffseasonSigningTool[] {
   return capSheet.tools.filter((entry) => entry.available);
-}
-
-export function allOffseasonContractTypes(): readonly OffseasonContractType[] {
-  return OFFSEASON_CONTRACT_TYPES;
 }

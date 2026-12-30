@@ -301,6 +301,11 @@ describe('story spark detector', () => {
     expect(revenge?.playerId).toBe(oppStar);
     expect(revenge?.facts.priorPointsPerGameVsOpponent).toBe(8);
     expect(revenge?.facts.points).toBe(38);
+    // A rematch bounce-back is not an ex-team revenge game. The spark
+    // must say so, because downstream writers otherwise invent trades.
+    expect(revenge?.facts.matchupType).toBe('rematch-bounce-back');
+    expect(revenge?.facts.exTeam).toBe(false);
+    expect(revenge?.summary).toContain('not a homecoming');
     const monster = sparks.find(
       (spark) => spark.kind === 'monster-night' && spark.playerId === star,
     );
@@ -347,6 +352,7 @@ describe('story spark detector', () => {
     expect(heater?.playerId).toBe(bench);
     expect(heater?.facts.games).toBe(3);
     expect(heater?.facts.pointsPerGame).toBeGreaterThan(16);
+    expect(heater?.summary.toLowerCase()).not.toContain('baseline');
     expect(heater?.slotRange).toEqual({ first: 1, last: 3 });
     expectValidSparks(scenario, state);
   });

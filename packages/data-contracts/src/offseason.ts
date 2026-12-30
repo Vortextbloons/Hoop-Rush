@@ -65,11 +65,7 @@ export type OffseasonContractType = z.infer<typeof offseasonContractTypeSchema>;
 export const offseasonContractOptionSchema = z.enum(['none', 'team', 'player']);
 export type OffseasonContractOption = z.infer<typeof offseasonContractOptionSchema>;
 
-export const offseasonWaveSchema = z.enum([
-  'wave-1-star',
-  'wave-2-starter',
-  'wave-3-roster-fill',
-]);
+export const offseasonWaveSchema = z.enum(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']);
 export type OffseasonWave = z.infer<typeof offseasonWaveSchema>;
 
 export const offseasonContractOfferSchema = z
@@ -214,7 +210,11 @@ export const STAR_PLAYOFF_RESULTS = [
 export const starPlayoffResultSchema = z.enum(STAR_PLAYOFF_RESULTS);
 export type StarPlayoffResult = z.infer<typeof starPlayoffResultSchema>;
 
-export const STAR_PATIENCE_EVENT_KINDS = ['leak-rumor', 'extension-refusal', 'trade-demand'] as const;
+export const STAR_PATIENCE_EVENT_KINDS = [
+  'leak-rumor',
+  'extension-refusal',
+  'trade-demand',
+] as const;
 export const starPatienceEventKindSchema = z.enum(STAR_PATIENCE_EVENT_KINDS);
 export type StarPatienceEventKind = z.infer<typeof starPatienceEventKindSchema>;
 

@@ -5,6 +5,7 @@
   import RewriteLeagueAwards from './RewriteLeagueAwards.svelte';
   import RewriteLeagueLeaders from './RewriteLeagueLeaders.svelte';
   import RewriteLeagueStandings from './RewriteLeagueStandings.svelte';
+  import RewriteTeamStats from './RewriteTeamStats.svelte';
 
   let {
     scenario,
@@ -16,7 +17,7 @@
 
   const hasPlayoffs = $derived(run.completedRegularSlots >= 82 || run.playoffs.series.length > 0);
 
-  type LeagueSection = 'standings' | 'awards' | 'leaders' | 'playoffs';
+  type LeagueSection = 'standings' | 'awards' | 'leaders' | 'stats' | 'playoffs';
   let section = $state<LeagueSection>('standings');
 
   type ConfView = 'west' | 'east' | 'both';
@@ -30,8 +31,9 @@
     readonly { readonly value: LeagueSection; readonly label: string }[]
   >([
     { value: 'standings', label: 'Standings' },
-    { value: 'awards', label: 'Awards' },
     { value: 'leaders', label: 'Leaders' },
+    { value: 'stats', label: 'Stats' },
+    { value: 'awards', label: 'Awards' },
     ...(hasPlayoffs ? [{ value: 'playoffs' as const, label: 'Playoffs' }] : []),
   ]);
 </script>
@@ -48,10 +50,12 @@
       >
         {#if section === 'standings'}
           Standings &amp; Pace
+        {:else if section === 'leaders'}
+          Around the League
+        {:else if section === 'stats'}
+          Team Profile
         {:else if section === 'awards'}
           Live Award Races
-        {:else if section === 'leaders'}
-          Statistical Leaders
         {:else}
           Playoff Bracket
         {/if}
@@ -75,6 +79,8 @@
       {confView}
       onConfViewChange={(next) => (confView = next)}
     />
+  {:else if section === 'stats'}
+    <RewriteTeamStats {scenario} {run} />
   {:else if section === 'awards'}
     <RewriteLeagueAwards {scenario} {run} />
   {:else if section === 'leaders'}

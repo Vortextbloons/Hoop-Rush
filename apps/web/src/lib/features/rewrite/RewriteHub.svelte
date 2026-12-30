@@ -12,6 +12,7 @@
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
+  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import RewriteBlockReport from './RewriteBlockReport.svelte';
   import RewriteCalendar from './RewriteCalendar.svelte';
@@ -20,7 +21,6 @@
   import RewriteLeague from './RewriteLeague.svelte';
   import RewriteRoster from './RewriteRoster.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import RewriteTeamStats from './RewriteTeamStats.svelte';
   import type { RewriteController } from './rewrite-controller.svelte.js';
   import {
     formatRewriteShortDate,
@@ -45,7 +45,8 @@
     run: RewriteRunState;
   } = $props();
 
-  type HubTab = 'calendar' | 'roster' | 'stats' | 'coaching' | 'league' | 'history';
+  type HubTab = 'calendar' | 'roster' | 'league' | 'history';
+  type CalendarSection = 'schedule' | 'coaching';
   const injuredCount = $derived(
     Object.values(run.health[scenario.teamId]?.players ?? {}).filter(
       (entry) => entry.injuryGamesRemaining > 0,
@@ -62,8 +63,6 @@
       label: 'Roster',
       badge: injuredCount > 0 ? String(injuredCount) : null,
     },
-    { value: 'stats', label: 'Stats' },
-    { value: 'coaching', label: 'Coaching' },
     {
       value: 'league',
       label: inPostseason ? 'Playoffs' : 'League',
@@ -71,6 +70,7 @@
     { value: 'history', label: 'History' },
   ]);
   let tab = $state<HubTab>('calendar');
+  let calendarSection = $state<CalendarSection>('schedule');
   let confirmAbandon = $state(false);
 
   const team = $derived(userTeamOf(scenario));
@@ -98,8 +98,17 @@
   });
 
   function selectTab(next: HubTab): void {
-    if (next === tab) return;
+    if (next === tab) {
+      if (next === 'calendar') calendarSection = 'schedule';
+      return;
+    }
     tab = next;
+    if (next === 'calendar') calendarSection = 'schedule';
+    controller.clearError();
+  }
+
+  function selectCalendarSection(next: CalendarSection): void {
+    calendarSection = next;
     controller.clearError();
   }
 
@@ -375,24 +384,58 @@
     class="min-w-0"
   >
     {#if tab === 'calendar'}
-      <RewriteCalendar
-        {scenario}
-        {run}
-        simulating={controller.simulating}
-        progress={controller.progress}
-        onSimNext={simNext}
-        onSimTen={simTen}
-        onSimToSlot={simToSlot}
-        onSimPlayoff={simPlayoff}
-        onSimPlayoffSeries={simPlayoffSeries}
-        onSetEmphasis={setEmphasis}
-        onGoCoaching={() => selectTab('coaching')}
-        onStop={() => controller.requestStopSim()}
-        stopRequested={controller.stopRequested}
-        simSpeed={controller.simSpeed}
-        onToggleSpeed={() =>
-          controller.setSimSpeed(controller.simSpeed === 'normal' ? 'fast' : 'normal')}
-      />
+      <div class="grid gap-2.5">
+        <div class="rw-hub-subbar">
+          <div class="rw-hub-subtabs">
+            <SegmentedControl
+              label="Calendar section"
+              value={calendarSection}
+              size="md"
+              options={[
+                { value: 'schedule', label: 'Schedule' },
+                { value: 'coaching', label: 'Coaching' },
+              ]}
+              onchange={selectCalendarSection}
+            />
+          </div>
+          <p class="rw-hub-subhint">
+            {#if calendarSection === 'coaching'}
+              System, game plan, and training focus
+            {:else}
+              Game day, sim controls, and the full season calendar
+            {/if}
+          </p>
+        </div>
+
+        {#if calendarSection === 'coaching'}
+          <RewriteCoaching
+            {scenario}
+            {run}
+            busy={controller.busy || controller.simulating}
+            onSave={saveCoaching}
+            onSetEmphasis={setEmphasis}
+          />
+        {:else}
+          <RewriteCalendar
+            {scenario}
+            {run}
+            simulating={controller.simulating}
+            progress={controller.progress}
+            onSimNext={simNext}
+            onSimTen={simTen}
+            onSimToSlot={simToSlot}
+            onSimPlayoff={simPlayoff}
+            onSimPlayoffSeries={simPlayoffSeries}
+            onSetEmphasis={setEmphasis}
+            onGoCoaching={() => selectCalendarSection('coaching')}
+            onStop={() => controller.requestStopSim()}
+            stopRequested={controller.stopRequested}
+            simSpeed={controller.simSpeed}
+            onToggleSpeed={() =>
+              controller.setSimSpeed(controller.simSpeed === 'normal' ? 'fast' : 'normal')}
+          />
+        {/if}
+      </div>
     {:else if tab === 'roster'}
       <RewriteRoster
         {scenario}
@@ -403,16 +446,6 @@
         onClearMinutes={(playerId) => void controller.clearPlayerMinutes(playerId)}
         onSetMinuteTargets={(targets) => void controller.setMinuteTargets(targets)}
         onResetMinutes={() => void controller.resetMinutes()}
-      />
-    {:else if tab === 'stats'}
-      <RewriteTeamStats {scenario} {run} />
-    {:else if tab === 'coaching'}
-      <RewriteCoaching
-        {scenario}
-        {run}
-        busy={controller.busy || controller.simulating}
-        onSave={saveCoaching}
-        onSetEmphasis={setEmphasis}
       />
     {:else if tab === 'league'}
       <RewriteLeague {scenario} {run} />
@@ -459,6 +492,61 @@
 />
 
 <style>
+  .rw-hub-subbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem 0.75rem;
+    padding: 0.32rem 0.42rem;
+    border: 1px solid var(--rw-line);
+    border-radius: 0.25rem;
+    background: #0d0e13;
+  }
+
+  .rw-hub-subtabs {
+    display: inline-flex;
+    min-width: 0;
+  }
+  .rw-hub-subtabs :global(.ui-segmented) {
+    border-color: var(--rw-line-strong);
+    background: #08090d;
+  }
+  .rw-hub-subtabs :global(button) {
+    min-height: 2rem;
+    padding: 0.35rem 0.85rem;
+    font-size: 0.7rem;
+  }
+  .rw-hub-subtabs :global(button[aria-pressed='true']) {
+    background: #f4f1e8;
+    color: #0b0d10;
+  }
+
+  .rw-hub-subhint {
+    margin: 0;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  @media (max-width: 560px) {
+    .rw-hub-subhint {
+      display: none;
+    }
+    .rw-hub-subtabs {
+      width: 100%;
+    }
+    .rw-hub-subtabs :global(.ui-segmented) {
+      width: 100%;
+    }
+    .rw-hub-subtabs :global(button) {
+      flex: 1;
+    }
+  }
+
   /* Constrain the portal to the viewport so the report body scrolls internally
      and its footer stays reachable/visible (desktop and mobile). */
   :global(.ui-dialog-center.rw-report-dialog) {

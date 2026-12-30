@@ -20,6 +20,7 @@ export const WIRE_PERSONA_LABELS: Record<WirePersona, string> = {
   'stat-nerd': 'The Stat Nerd',
   'petty-fan': 'Petty Fan / Burner Account',
   'player-quote': 'Player / Coach Quote',
+  'captain-obvious': 'Captain Obvious',
 };
 
 export class WireFeedValidationError extends Error {}
@@ -78,6 +79,77 @@ function quoteFor(spark: StorySpark): string {
         : QUOTES['drama'];
   const index = Math.abs(spark.sparkId.length) % (pool?.length ?? 1);
   return pool?.[index] ?? 'No comment beyond the box score.';
+}
+
+/**
+ * The one absurd detail a post is allowed to build on. Deliberately
+ * narrow: the model gets this and a result line, not the full box score,
+ * so posts come out like fan posts instead of stat recitals.
+ */
+export function heroDetailFor(spark: StorySpark): string {
+  const facts = spark.facts;
+  const num = (key: string): number | null => {
+    const value = facts[key];
+    return typeof value === 'number' ? value : null;
+  };
+  const points = num('points');
+  const shooting =
+    num('fieldGoalsMade') !== null && num('fieldGoalsAttempted') !== null
+      ? ` on ${String(num('fieldGoalsMade'))}-for-${String(num('fieldGoalsAttempted'))}`
+      : '';
+  switch (spark.kind) {
+    case 'empty-stats':
+      return `${String(points)} points in a ${String(Math.abs(num('margin') ?? 0))}-point loss${shooting}`;
+    case 'triple-double':
+      return `${String(points)} PTS, ${String(num('rebounds'))} REB, ${String(num('assists'))} AST triple-double`;
+    case 'monster-night': {
+      const blocks = num('blocks');
+      const steals = num('steals');
+      if (blocks !== null && blocks >= 5)
+        return `${String(points)} points with ${String(blocks)} blocks`;
+      if (steals !== null && steals >= 4)
+        return `${String(points)} points with ${String(steals)} steals`;
+      return `${String(points)} points${shooting}`;
+    }
+    case 'revenge-game':
+      return `${String(points)} points after averaging ${String(num('priorPointsPerGameVsOpponent'))} against ${spark.opponentTeamName ?? 'them'}`;
+    case 'bench-heater':
+      return `${String(num('pointsPerGame'))} a game over ${String(num('games'))} games off the bench (was at ${String(num('baselinePointsPerGame'))} a game before, ${String(num('overallRating'))} OVR)`;
+    case 'slump':
+      return `${String(num('fieldGoalsMade'))}-for-${String(num('fieldGoalsAttempted'))} over ${String(num('games'))} games`;
+    case 'minutes-drama':
+      return `${String(num('minutesPerGame'))} minutes a night instead of ${String(num('expectedMinutesPerGame'))}`;
+    case 'timeline-divergence':
+      return `${String(num('wins'))}-${String(num('losses'))} record, ${String(num('winPace82'))}-win pace against ${String(num('realWins'))} real wins`;
+    case 'chaos-deck':
+      return typeof facts.flavorNote === 'string' ? facts.flavorNote : spark.title;
+  }
+}
+
+export interface WirePersonaAssignment {
+  persona: WirePersona;
+  spark: StorySpark;
+}
+
+/**
+ * One spark per persona. Captain Obvious gets the most screenshot-able
+ * spark (an empty-stats line first, then a monster night, then a
+ * timeline swing). Other personas take sparks in ranked order and wrap
+ * around when a block produced fewer than five sparks.
+ */
+export function assignWirePersonas(sparks: readonly StorySpark[]): WirePersonaAssignment[] {
+  if (sparks.length === 0) return [];
+  const captain =
+    sparks.find((spark) => spark.kind === 'empty-stats') ??
+    sparks.find((spark) => spark.kind === 'monster-night') ??
+    sparks.find((spark) => spark.kind === 'timeline-divergence') ??
+    sparks[0];
+  const assignments: WirePersonaAssignment[] = [];
+  for (const [index, persona] of WIRE_PERSONAS.entries()) {
+    const spark = persona === 'captain-obvious' ? captain : (sparks[index] ?? sparks[0]);
+    if (spark !== undefined) assignments.push({ persona, spark });
+  }
+  return assignments;
 }
 
 function templatePostText(
@@ -163,6 +235,22 @@ function templatePostText(
             headline: fit(`FROM THE PRESS ROOM: ${subject}`, 160),
             body: fit(`“${quoteFor(spark)}” — as heard on the late radio hit.`, 360),
           };
+    case 'captain-obvious':
+      return modern
+        ? {
+            headline: fit(`Captain Obvious checks in: ${subject}`, 160),
+            body: fit(
+              `${spark.summary} When that happens, the other team usually has to play better. Just an observation.`,
+              360,
+            ),
+          }
+        : {
+            headline: fit(`CAPTAIN OBVIOUS SAYS IT PLAIN: ${subject}`, 160),
+            body: fit(
+              `${spark.summary} Folks, that is what the scoreboard says. Play better defense, win more games.`,
+              360,
+            ),
+          };
   }
 }
 
@@ -197,9 +285,7 @@ export function buildTemplateFeed(sparks: readonly StorySpark[], era: WireEra): 
       ],
     });
   }
-  const posts = WIRE_PERSONAS.map((persona, index) => {
-    const spark = sparks[index] ?? sparks[0];
-    if (spark === undefined) throw new Error('unreachable: sparks checked non-empty');
+  const posts = assignWirePersonas(sparks).map(({ persona, spark }) => {
     const { headline, body } = templatePostText(persona, spark, era);
     return {
       persona,
@@ -233,18 +319,60 @@ export function buildWirePrompt(
     era === 'modern'
       ? 'modern NBA social/podcast voice: timelines, burner accounts, group chats, hashtags sparingly'
       : 'classic newspaper back-page and sports-talk radio voice: agate-type box scores, letter-to-the-editor callers, press-room quotes';
+  const assignments = assignWirePersonas(sparks);
+  const userLines: string[] = [
+    `Era: ${era}`,
+    '',
+    'Assignments. Write exactly one post per persona using only its own block:',
+    '',
+  ];
+  for (const assignment of assignments) {
+    const { persona, spark } = assignment;
+    const marginValue = spark.facts.margin;
+    const result =
+      typeof marginValue !== 'number'
+        ? 'result not listed'
+        : marginValue > 0
+          ? `won by ${String(marginValue)}`
+          : marginValue < 0
+            ? `lost by ${String(Math.abs(marginValue))}`
+            : 'tied';
+    // Multi-game sparks span several opponents. Naming the most recent
+    // one next to a stretch average makes the model claim every game
+    // was against that team, so multi-game assignments omit it.
+    const multiGame =
+      spark.kind === 'bench-heater' ||
+      spark.kind === 'slump' ||
+      spark.kind === 'minutes-drama' ||
+      spark.kind === 'timeline-divergence';
+    const opponentText = multiGame
+      ? 'various over the stretch'
+      : (spark.opponentTeamName ?? 'none');
+    const resultText = multiGame ? `tonight: ${result}` : result;
+    userLines.push(
+      `${persona} -> spark ${spark.sparkId}`,
+      `player: ${spark.playerName ?? 'none'} | team: ${spark.teamName ?? 'none'} | opponent: ${opponentText} | kind: ${spark.kind} | ${resultText}`,
+      `hero detail: ${heroDetailFor(spark)}`,
+      '',
+    );
+  }
+  if (assignments.length === 0) {
+    userLines.push('No sparks cleared the bar. Write one quiet insider post with no numbers.');
+  }
   return {
     system: [
       'You are Hoop Wire, the in-universe media feed for a basketball simulation.',
-      'Write one punchy post for each persona: insider (breaking news/locker-room sources), hot-take (wild overreaction), stat-nerd (hyper-specific cherry-picked stat), petty-fan (roast/meme burner account), player-quote (cryptic or salty postgame line).',
+      'Write exactly six posts, one per persona, using only the assignment block for that persona in the user message: insider (dry breaking-news voice, locker-room sources, no hype), hot-take (wild overreaction, leap to the wildest conclusion the one detail supports), stat-nerd (exactly one cherry-picked number or shooting split, in a full sentence naming the player and the opponent. One number does the talking, but the sentence still needs a subject and a verb, never a bare number), petty-fan (burner account, pure pettiness and delusion), player-quote (one salty or cryptic quote in quotation marks, no stat recital), captain-obvious (a legendary ex-player account in the Magic Johnson mold, deadpan and painfully obvious: restate the result and the lesson a child could see, with total confidence. Screenshot bait).',
       `Era skin: ${eraSkin}.`,
+      'HUMOR RULE: real NBA humor comes from delusion, pettiness, wild overreactions, and bizarre specificity, not from reciting stats. Each post picks ONE absurd detail from its assigned hero detail and ignores the rest of the stat line. Never list a full box score. At most three numbers per post, four for stat-nerd. If a post reads like a recap paragraph, rewrite it like a fan post with a grudge. Write every stat, score, margin, and shooting split with digits (46 pts, 16-for-20, lost by 17). Never spell numbers out as words. The stat-nerd body must not repeat its headline. The headline makes the claim, the body adds new context in different words.',
+      'BURNER TROPES (petty-fan only, use at most one and only when the assigned spark fits): a bench or role player suddenly heated up, use the apology bit ("I owe X an apology. I was not really familiar with your game") or demand a statue after three good games. A star bricked shot after shot in the hero detail, use "get ready to learn Chinese". A cursed stat combo or shooting disaster, use "what happened to the game I love".',
       'WRITING STYLE (unslop): write like a person talking basketball, not like a press release. Cut puffery and promotional words (pivotal, vibrant, breathtaking, groundbreaking, renowned, nestled, stunning, must-visit). Use plain words. Say "is" or "has", not "serves as", "stands as", "boasts", or "features". Cut AI vocabulary (additionally, crucial, delve, enduring, enhance, fostering, garner, interplay, intricate, showcase, tapestry, testament, underscore). Cut filler ("in order to", "due to the fact that", "it is important to note that"). Cut superficial -ing tails (highlighting, ensuring, showcasing) and stock framing ("despite challenges, continues to thrive"). Use em dashes sparingly, a couple in a feed is fine, but let periods and commas do most of the work. Use straight quotes. Do not use colons as mid-sentence connectors. Do not use bold labels followed by colons. Headlines use sentence case. No decorative emojis. State points directly, no "not just X, but Y" framing. Do not force groups of three. Do not cycle synonyms for one person or team, pick one name and repeat it. No false ranges ("from X to Y") unless X and Y sit on a real scale. No vague attributions ("experts believe", "industry reports suggest", "some critics argue"). Name the spark fact or cut the claim. No chatbot phrases or sycophancy ("I hope this helps", "great question", "of course", "certainly"). No generic conclusions. Avoid abstract metaphor nouns (substrate, wedge, vector, nexus, paradigm, flywheel, north star, gold-plating, ratchet, endgame). Use the concrete word for the thing.',
       'Voice: have a point of view and react to the facts instead of listing them neutrally. Vary rhythm. Short sentences work. Then a longer one that takes its time. Be specific. Name the number, the opponent, or the minutes from the spark. Say what happened, not how it feels. Prefer active voice and name the actor. Cut adverbs that prop up weak verbs. One idea per sentence. Prefer the plain word ("use", not "utilize"). If a line could run unchanged in any team coverage, cut it and write the fact from this spark instead.',
-      'GROUNDING RULES (strict): use ONLY the Story Sparks JSON in the user message. Never invent stats, scores, dates, standings, injuries, trades, or names that are not in that JSON. Every number in your headlines and bodies must appear in the referenced spark facts, title, or summary.',
-      'Chaos-deck sparks carry flavorOnly=true facts: riff on the flavor hook as flavor, never as reported fact, and add no new numbers.',
-      'Return ONLY a JSON object shaped as {"posts":[{"persona":"insider","sparkId":"...","playerName":"...","teamName":"...","headline":"...","body":"..."}]} with exactly one post per persona. sparkId must be copied from the JSON (or null). playerName/teamName must match the referenced spark.',
+      'GROUNDING RULES (strict): each post may use only its own assignment block in the user message. Never invent stats, scores, dates, standings, injuries, trades, or names that are not in that block. Every number in a headline or body must appear in that assignment hero detail or result line. Do not move numbers between posts. A rematch or bounce-back spark means the player struggled against this opponent earlier in this sim. It never means he played for that team. Never invent career history, former teams, trades, being let go, homecomings, or drafts. Multi-game stretches cover several opponents. Never claim every game in a stretch was against the listed opponent. For a multi-game hero detail, the listed opponent is only the most recent one, so never attach that opponent to the stretch average.',
+      'Chaos-deck assignments carry a flavor hook: riff on it as flavor, never as reported fact, and add no new numbers.',
+      'Return ONLY a JSON object shaped as {"posts":[{"persona":"insider","sparkId":"...","playerName":"...","teamName":"...","headline":"...","body":"..."}]} with exactly one post per persona, six in total. Copy sparkId, playerName, and teamName from the assignment block for that persona.',
     ].join('\n'),
-    user: `Era: ${era}\nStory Sparks JSON:\n${JSON.stringify(sparks, null, 2)}`,
+    user: userLines.join('\n'),
   };
 }
 
@@ -263,6 +391,12 @@ const aiFeedResponseSchema = z.object({
     .min(1)
     .max(12),
 });
+
+// Stat-size numbers spelled out ("forty-nine", "sixteen-for-26") read
+// wrong on NBA Twitter. Small counts in plain prose ("three games",
+// "won two") stay legal, so the pattern starts at fifteen.
+const SPELLED_NUMBER_PATTERN =
+  /\b(?:fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?\b/i;
 
 export function extractNumbers(text: string): string[] {
   const found: string[] = [];
@@ -392,6 +526,26 @@ export function parseWireFeedResponse(
       ) {
         throw new WireFeedValidationError(`model feed invents team name: ${post.teamName}`);
       }
+    }
+    const combined = `${post.headline} ${post.body}`;
+    if (/\bbaseline\b/i.test(combined)) {
+      throw new WireFeedValidationError(
+        `model feed uses the word baseline (persona: ${post.persona})`,
+      );
+    }
+    if (SPELLED_NUMBER_PATTERN.test(combined)) {
+      throw new WireFeedValidationError(`model feed spells out numbers (persona: ${post.persona})`);
+    }
+    const normalize = (value: string): string =>
+      value
+        .toLowerCase()
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/[.!?]+$/, '');
+    if (normalize(post.body).startsWith(normalize(post.headline))) {
+      throw new WireFeedValidationError(
+        `model feed repeats its headline in the body (persona: ${post.persona})`,
+      );
     }
     const allowed = spark === undefined ? allAllowed : allowedNumbersForSpark(spark);
     for (const token of extractNumbers(`${post.headline} ${post.body}`)) {

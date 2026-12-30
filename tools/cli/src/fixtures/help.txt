@@ -100,6 +100,12 @@ Commands:
                          and the automated cheese stress test.
                          --season <year>      Starting season year, 2002-2026 (default 2026)
                          --seed <n|hex>       Run seed; integers derive a hex seed
+  lab free-agency        Inspect the headless offseason engine on a real 30-team
+                         league snapshot: expiring contracts, option decisions, early
+                         extensions, aprons/exceptions, a 3-wave free-agent market with
+                         motivation tags, and the star patience stress test.
+                         --season <year>      Starting season year, 2002-2026 (default 2026)
+                         --seed <n|hex>       Run seed; integers derive a hex seed
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N

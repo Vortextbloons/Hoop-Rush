@@ -88,7 +88,7 @@ describe('lab wire command', () => {
     expect(report.details.some((line) => line.includes('Hoop Wire'))).toBe(true);
     const personas = new Set(payload.feed.posts.map((post) => post.persona));
     if (payload.sparksReport.sparks.length > 0) {
-      expect(personas.size).toBe(5);
+      expect(personas.size).toBe(6);
     }
   }, 60_000);
 

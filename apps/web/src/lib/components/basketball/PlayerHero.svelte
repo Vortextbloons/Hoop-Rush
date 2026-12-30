@@ -52,57 +52,53 @@
     {/if}
   </div>
 
-  <div class="player-hero-main">
-    <div class="player-hero-top">
-      <div class="player-hero-id">
-        <p class="player-hero-kicker">
-          <span>{kicker}</span>
-          {#each tags as tag (tag.label)}
-            <span class="player-hero-tag" data-tone={tag.tone ?? 'neutral'}>{tag.label}</span>
-          {/each}
-        </p>
-        <h3 class="player-hero-name">{player.displayName}</h3>
-        {#if vitals.length > 0}
-          <p class="player-hero-vitals">
-            {#each vitals as vital, index (vital.label)}
-              {#if index > 0}<span aria-hidden="true">/</span>{/if}
-              {vital.label} <b>{vital.value}</b>
-            {/each}
-          </p>
-        {/if}
-      </div>
-
-      <div
-        class="player-hero-ring"
-        style={`--player-hero-ring-color:${ringColor}; --player-hero-ring-pct:${ringPct}%`}
-        role="img"
-        aria-label={`Overall rating ${overall}`}
-      >
-        <div class="player-hero-ring-inner">
-          <span>OVR</span>
-          <strong>{overall}</strong>
-        </div>
-      </div>
+  <div
+    class="player-hero-rating"
+    style={`--player-hero-ring-color:${ringColor}; --player-hero-ring-pct:${ringPct}%`}
+    role="img"
+    aria-label={`Overall rating ${overall}`}
+  >
+    <div class="player-hero-ring-inner">
+      <span>OVR</span>
+      <strong>{overall}</strong>
     </div>
+  </div>
 
-    {#if attributes.length > 0}
-      <div class="player-hero-attrs" aria-label="Key attributes">
-        {#each attributes as attribute (attribute.label)}
-          {@const value = clampRating(attribute.value)}
-          <div class="player-hero-attr">
-            <span class="player-hero-attr-label">{attribute.label}</span>
-            <div class="player-hero-attr-track">
-              <span style:width={`${value}%`} style:background={ratingBarColor(value)}></span>
-            </div>
-            <span class="player-hero-attr-val">{value}</span>
-          </div>
+  <div class="player-hero-id">
+    <p class="player-hero-kicker">
+      <span class="player-hero-pos">{kicker}</span>
+      {#each tags as tag (tag.label)}
+        <span class="player-hero-tag" data-tone={tag.tone ?? 'neutral'}>{tag.label}</span>
+      {/each}
+    </p>
+    <h3 class="player-hero-name">{player.displayName}</h3>
+    {#if vitals.length > 0}
+      <p class="player-hero-vitals">
+        {#each vitals as vital, index (vital.label)}
+          {#if index > 0}<span aria-hidden="true">/</span>{/if}
+          {vital.label} <b>{vital.value}</b>
         {/each}
-      </div>
+      </p>
     {/if}
   </div>
 
+  {#if attributes.length > 0}
+    <div class="player-hero-attrs" aria-label="Key attributes">
+      {#each attributes as attribute (attribute.label)}
+        {@const value = clampRating(attribute.value)}
+        <div class="player-hero-attr">
+          <span class="player-hero-attr-label">{attribute.label}</span>
+          <div class="player-hero-attr-track">
+            <span style:width={`${value}%`} style:background={ratingBarColor(value)}></span>
+          </div>
+          <span class="player-hero-attr-val">{value}</span>
+        </div>
+      {/each}
+    </div>
+  {/if}
+
   {#if stats.length > 0}
-    <aside class="player-hero-stats">
+    <aside class="player-hero-stats" aria-label="Player status and production">
       {#each stats as stat (stat.label)}
         <div class="player-hero-stat">
           <span>{stat.label}</span>
@@ -116,42 +112,48 @@
 </section>
 
 <style>
+  /* Compact 2K-style player band: portrait, OVR ring, nameplate, stats rail. */
   .player-hero {
     display: grid;
-    gap: 0.9rem;
-    padding: 0.9rem 1rem;
+    grid-template-columns: 8.5rem 5.7rem minmax(0, 1fr) minmax(10.5rem, 12.5rem);
+    grid-template-areas:
+      'portrait rating id stats'
+      'portrait rating attrs stats';
+    align-items: center;
+    gap: 0.35rem 0.95rem;
+    padding: 0.65rem 0.9rem;
     border: 1px solid var(--rw-line-strong, rgb(255 255 255 / 0.2));
+    border-top: 2px solid color-mix(in oklab, var(--rw-accent, #1968b8) 72%, #ffffff);
     border-radius: 0.3rem;
     color: var(--rw-ink, #f8f9fb);
     background:
       radial-gradient(
-        60% 120% at 8% 10%,
-        color-mix(in oklab, var(--rw-accent, #1968b8) 28%, transparent) 0%,
-        transparent 62%
+        62% 145% at 6% 12%,
+        color-mix(in oklab, var(--rw-accent, #1968b8) 34%, transparent) 0%,
+        transparent 64%
       ),
-      linear-gradient(135deg, #1b1d25 0%, #111218 100%);
-  }
-
-  @media (min-width: 880px) {
-    .player-hero {
-      grid-template-columns: 9.5rem minmax(0, 1fr) 11.5rem;
-      align-items: center;
-    }
+      linear-gradient(105deg, #1c1e26 0%, #111218 62%, #0f1015 100%);
   }
 
   .player-hero-portrait {
+    grid-area: portrait;
     position: relative;
-    height: 10.5rem;
+    align-self: stretch;
+    min-height: 8.25rem;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    border-bottom: 2px solid var(--rw-lime, #d4f536);
-    background: radial-gradient(
-      85% 95% at 50% 85%,
-      color-mix(in oklab, var(--rw-accent, #1968b8) 34%, #222530) 0%,
-      transparent 76%
-    );
     overflow: hidden;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-bottom: 2px solid var(--rw-lime, #d4f536);
+    border-radius: 0.2rem;
+    background:
+      radial-gradient(
+        92% 95% at 50% 85%,
+        color-mix(in oklab, var(--rw-accent, #1968b8) 44%, #222530) 0%,
+        transparent 78%
+      ),
+      #14161c;
   }
 
   .player-hero-portrait :global(.player-face) {
@@ -183,20 +185,36 @@
     color: #0b0d10;
   }
 
-  .player-hero-main {
+  .player-hero-rating {
+    grid-area: rating;
+    justify-self: center;
     display: grid;
-    gap: 0.7rem;
-    min-width: 0;
+    place-items: center;
+    width: 5.6rem;
+    height: 5.6rem;
+    padding: 0.4rem;
+    border-radius: 999px;
+    background: conic-gradient(
+      var(--player-hero-ring-color) 0 var(--player-hero-ring-pct),
+      #2a2d3a var(--player-hero-ring-pct) 100%
+    );
+    box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.85);
   }
 
-  .player-hero-top {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
+  .player-hero-ring-inner {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    width: 100%;
+    height: 100%;
+    border-radius: 999px;
+    background: #12131a;
+    line-height: 1;
   }
 
   .player-hero-id {
+    grid-area: id;
+    align-self: end;
     min-width: 0;
   }
 
@@ -220,6 +238,17 @@
     font-size: 0.6875rem;
   }
 
+  .player-hero-pos {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.12rem 0.4rem;
+    border-left: 2px solid var(--rw-lime, #d4f536);
+    background: #0b0d10;
+    color: #ffffff;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+  }
+
   .player-hero-tag {
     background: #252834;
     color: #f8f9fb;
@@ -235,16 +264,20 @@
   }
 
   .player-hero-name {
-    margin: 0.15rem 0 0;
+    margin: 0.18rem 0 0;
     font-family: var(--font-display);
-    font-size: clamp(1.85rem, 4vw, 2.85rem);
+    font-size: clamp(1.6rem, 2.9vw, 2.5rem);
     font-weight: 800;
-    line-height: 0.9;
+    line-height: 0.92;
     text-transform: uppercase;
   }
 
   .player-hero-vitals {
-    margin: 0.35rem 0 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.08rem 0.3rem;
+    margin: 0.28rem 0 0;
     color: var(--rw-muted, #9ca3b0);
     font-size: 0.6875rem;
   }
@@ -252,36 +285,9 @@
     color: #ffffff;
   }
   .player-hero-vitals span {
-    margin-inline: 0.25rem;
     color: var(--rw-dim, #6e7584);
   }
 
-  /* Signature OVR ring gauge */
-  .player-hero-ring {
-    flex: none;
-    display: grid;
-    place-items: center;
-    width: 4.9rem;
-    height: 4.9rem;
-    border-radius: 999px;
-    background: conic-gradient(
-      var(--player-hero-ring-color) 0 var(--player-hero-ring-pct),
-      #2a2d3a var(--player-hero-ring-pct) 100%
-    );
-    padding: 0.42rem;
-    box-shadow: 0 8px 20px -8px rgb(0 0 0 / 0.8);
-  }
-
-  .player-hero-ring-inner {
-    display: grid;
-    place-items: center;
-    align-content: center;
-    width: 100%;
-    height: 100%;
-    border-radius: 999px;
-    background: #14151c;
-    line-height: 1;
-  }
   .player-hero-ring-inner span {
     color: var(--rw-muted, #9ca3b0);
     font-size: 0.6875rem;
@@ -294,32 +300,32 @@
   }
   .player-hero-ring-inner strong {
     color: #ffffff;
-    font-size: 1.85rem;
+    font-size: 2.05rem;
   }
 
   .player-hero-attrs {
+    grid-area: attrs;
+    align-self: start;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.35rem 1rem;
-  }
-
-  @media (max-width: 520px) {
-    .player-hero-attrs {
-      grid-template-columns: 1fr;
-    }
+    gap: 0.28rem 0.9rem;
+    width: 100%;
   }
 
   .player-hero-attr {
     display: grid;
-    grid-template-columns: 5.8rem minmax(0, 1fr) 1.7rem;
+    grid-template-columns: 5.4rem minmax(0, 1fr) 1.6rem;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.4rem;
   }
 
   .player-hero-attr-label {
+    overflow: hidden;
     color: var(--rw-muted, #9ca3b0);
     font-size: 0.6875rem;
+    text-overflow: ellipsis;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .player-hero-attr-track {
@@ -343,18 +349,20 @@
   }
 
   .player-hero-stats {
+    grid-area: stats;
+    align-self: stretch;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.45rem;
+    align-content: center;
+    gap: 0.3rem 0.75rem;
+    padding-left: 0.85rem;
+    border-left: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.08));
   }
 
   .player-hero-stat {
     display: grid;
-    gap: 0.1rem;
-    padding: 0.45rem 0.55rem;
-    border: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.06));
-    border-radius: 0.2rem;
-    background: #101116;
+    gap: 0.12rem;
+    padding: 0.28rem 0;
   }
   .player-hero-stat span {
     color: var(--rw-dim, #6e7584);
@@ -362,7 +370,7 @@
     font-weight: 800;
   }
   .player-hero-stat strong {
-    font-size: 1.08rem;
+    font-size: 1.05rem;
     line-height: 1.05;
     text-transform: uppercase;
   }
@@ -382,5 +390,90 @@
   }
   .player-hero-stat strong[data-tone='accent'] {
     color: var(--rw-real, #f5b82e);
+  }
+
+  @media (min-width: 760px) and (max-width: 1059px) {
+    .player-hero {
+      grid-template-columns: 7.2rem 5.1rem minmax(0, 1fr);
+      grid-template-areas:
+        'portrait rating id'
+        'portrait rating attrs'
+        'stats stats stats';
+      gap: 0.35rem 0.85rem;
+    }
+
+    .player-hero-portrait {
+      min-height: 7.4rem;
+    }
+
+    .player-hero-rating {
+      width: 5rem;
+      height: 5rem;
+      padding: 0.36rem;
+    }
+
+    .player-hero-ring-inner strong {
+      font-size: 1.85rem;
+    }
+
+    .player-hero-stats {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      margin-top: 0.15rem;
+      padding: 0.5rem 0 0;
+      border-top: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.08));
+      border-left: 0;
+    }
+  }
+
+  @media (max-width: 759px) {
+    .player-hero {
+      grid-template-columns: 5.4rem 4.35rem minmax(0, 1fr);
+      grid-template-areas:
+        'portrait rating id'
+        'attrs attrs attrs'
+        'stats stats stats';
+      gap: 0.55rem 0.65rem;
+      padding: 0.6rem 0.65rem;
+    }
+
+    .player-hero-portrait {
+      align-self: center;
+      width: 100%;
+      height: 5.4rem;
+      min-height: 5.4rem;
+    }
+
+    .player-hero-rating {
+      width: 4.1rem;
+      height: 4.1rem;
+      padding: 0.3rem;
+    }
+
+    .player-hero-ring-inner strong {
+      font-size: 1.5rem;
+    }
+
+    .player-hero-id {
+      align-self: center;
+    }
+
+    .player-hero-name {
+      font-size: clamp(1.35rem, 6.5vw, 1.8rem);
+      line-height: 0.95;
+    }
+
+    .player-hero-stats {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      margin-top: 0.1rem;
+      padding: 0.5rem 0 0;
+      border-top: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.08));
+      border-left: 0;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .player-hero-attrs {
+      grid-template-columns: 1fr;
+    }
   }
 </style>
