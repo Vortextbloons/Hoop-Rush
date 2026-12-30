@@ -191,8 +191,8 @@
     <p class="hs-kicker">League pulse · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">League center</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Track leaders, standings, awards, and the archive. Tap any team for
-      its roster, ratings, and season stats.
+      {seasonProgressLabel} · Track leaders, standings, awards, and the archive. Tap any team for its
+      roster, ratings, and season stats.
     </p>
   </header>
 
@@ -401,7 +401,8 @@
                             <span class="hs-archive-leader-label">{group.label}</span>
                             <strong>{top.displayName}</strong>
                             <span class="hs-archive-leader-value">
-                              {top.displayValue} {group.unit}
+                              {top.displayValue}
+                              {group.unit}
                             </span>
                           </span>
                         {/if}
