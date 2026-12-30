@@ -3,7 +3,7 @@ import type { GameResult } from '@hoop-rush/data-contracts';
 import { workerMessageSchema, workerRequestSchema } from '@hoop-rush/data-contracts';
 import * as worker from '../lib/workers/worker-protocol';
 const CHALLENGE_GAMES_PER_RUN = 82;
-const BATCH_SIZE = 8;
+const BATCH_SIZE = 21;
 const YIELD_INTERVAL_MS = 8;
 let currentRequestId: string | null = null;
 let requestToken = 0;

@@ -53,6 +53,7 @@
     simStatusLine = null,
     latestResult = null,
     headerLead = undefined,
+    aboveCalendar = undefined,
     children = undefined,
     footer = undefined,
   }: {
@@ -87,6 +88,7 @@
     simStatusLine?: string | null;
     latestResult?: SeasonSimLatestResult | null;
     headerLead?: Snippet | undefined;
+    aboveCalendar?: Snippet | undefined;
     children?: Snippet | undefined;
     footer?: Snippet | undefined;
   } = $props();
@@ -166,6 +168,10 @@
       <i class="sim-live-dot" aria-hidden="true"></i>
       <span>{liveStatus}</span>
     </p>
+  {/if}
+
+  {#if aboveCalendar !== undefined}
+    {@render aboveCalendar()}
   {/if}
 
   <SeasonCalendar {months} {games} {label} {onSelectGame} {offDay} {offDayTitle} />

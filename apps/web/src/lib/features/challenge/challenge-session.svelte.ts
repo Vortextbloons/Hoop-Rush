@@ -54,7 +54,7 @@ export class ChallengeRunPresenter {
   }
   start(): void {
     this.reducedMotion = prefersReducedMotion();
-    this.session?.start({ reducedMotion: this.reducedMotion });
+    this.session?.start({ reducedMotion: this.reducedMotion, fastSim: true });
     this.mirror();
   }
   resume(): void {

@@ -411,16 +411,18 @@
     </div>
   {/snippet}
 
-  <!-- Optional Inline Postseason Bracket Banner when in Playoffs -->
-  {#if showBracket}
-    <section aria-label="Playoff bracket">
-      <RewriteBracket
-        {scenario}
-        series={run.playoffs.series}
-        championTeamId={run.playoffs.championTeamId}
-      />
-    </section>
-  {/if}
+  {#snippet aboveCalendar()}
+    <!-- Inline Postseason Bracket above the regular-season calendar when in Playoffs -->
+    {#if showBracket}
+      <section aria-label="Playoff bracket">
+        <RewriteBracket
+          {scenario}
+          series={run.playoffs.series}
+          championTeamId={run.playoffs.championTeamId}
+        />
+      </section>
+    {/if}
+  {/snippet}
 
   <!-- Focused Inline Matchup / Emphasis / Box-Score Strip -->
   {#if selectedEntry !== null && selectedOpponent !== null}
