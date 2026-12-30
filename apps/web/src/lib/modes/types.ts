@@ -63,6 +63,7 @@ export interface ModeResumeEntry {
   readonly href: SoloEntryPath;
   readonly label: string;
   readonly progress?: string;
+  readonly completed?: boolean;
 }
 
 /** Repositories a solo mode's home-resume provider may read. */

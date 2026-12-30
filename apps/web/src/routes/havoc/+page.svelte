@@ -70,7 +70,7 @@
   .multiplayer-entry {
     display: flex;
     justify-content: flex-end;
-    max-width: 1180px;
+    max-width: var(--shell-max-width, 80rem);
     margin: 0 auto;
     padding: 16px 24px 0;
   }

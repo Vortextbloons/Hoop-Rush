@@ -89,7 +89,7 @@
 
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
-<PageShell width="xl" padding="xl" class="pb-28 md:pb-10">
+<PageShell width="xl" padding="md" class="pb-28 md:pb-10">
   <PageHeader eyebrow="Your basketball career" title="Player profile">
     {#snippet actions()}
       <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
@@ -101,8 +101,8 @@
   {#if profile}
     <Panel
       as="section"
-      padding="lg"
-      class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+      padding="md"
+      class="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]"
       style={profile.border === 'gold'
         ? 'box-shadow: inset 0 0 0 2px var(--color-accent)'
         : undefined}
@@ -134,19 +134,19 @@
           </div>
         </div>
         <div
-          class="mt-6 grid grid-cols-3 divide-x divide-border border-y border-border text-center"
+          class="mt-5 grid grid-cols-3 divide-x divide-border border-y border-border text-center"
         >
           <div class="px-2 py-3">
-            <strong class="text-2xl tabular-nums">{profile.wins}</strong>
-            <p class="text-sm text-muted-foreground">Wins</p>
+            <strong class="text-stat text-3xl font-extrabold">{profile.wins}</strong>
+            <p class="ui-micro mt-0.5">Wins</p>
           </div>
           <div class="px-2 py-3">
-            <strong class="text-2xl tabular-nums">{profile.games}</strong>
-            <p class="text-sm text-muted-foreground">Games</p>
+            <strong class="text-stat text-3xl font-extrabold">{profile.games}</strong>
+            <p class="ui-micro mt-0.5">Games</p>
           </div>
           <div class="px-2 py-3">
-            <strong class="text-2xl tabular-nums">{profile.bestStreak}</strong>
-            <p class="text-sm text-muted-foreground">Best streak</p>
+            <strong class="text-stat text-3xl font-extrabold">{profile.bestStreak}</strong>
+            <p class="ui-micro mt-0.5">Best streak</p>
           </div>
         </div>
         {#if profile.featuredAchievement}

@@ -48,16 +48,13 @@
     ...manifest.eras.map((entry) => ({ value: entry.eraId, label: entry.label })),
   ]);
   const triggerClass = $derived(
-    `flex w-full items-center justify-between gap-3 rounded-lg border border-input bg-card px-3.5 text-sm font-semibold text-foreground outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'mt-2 h-11' : 'mt-3 h-12'}`,
+    `flex w-full items-center justify-between gap-2 rounded-[var(--ui-control-radius,0.625rem)] border border-[var(--ui-field-border)] bg-[var(--ui-field-bg)] px-3 text-sm font-semibold text-foreground outline-none transition-colors hover:border-[var(--ui-field-border-hover)] focus-visible:ring-2 focus-visible:ring-ring ${compact ? 'mt-1.5 h-[var(--ui-control-height,2.75rem)]' : 'mt-2 h-12'}`,
   );
 </script>
 
-<div class="grid {compact ? 'gap-4' : 'gap-6'} sm:grid-cols-2">
+<div class="grid grid-cols-2 {compact ? 'gap-2.5 sm:gap-4' : 'gap-3 sm:gap-5'}">
   <div>
-    <h2
-      id="{idPrefix}-franchise-label"
-      class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase"
-    >
+    <h2 id="{idPrefix}-franchise-label" class="ui-label" data-tone="muted">
       {franchiseLabel}
     </h2>
     <Select.Root
@@ -145,12 +142,7 @@
   </div>
 
   <div>
-    <h2
-      id="{idPrefix}-decade-label"
-      class="font-mono text-[11px] tracking-[0.14em] text-muted-foreground uppercase"
-    >
-      Decade
-    </h2>
+    <h2 id="{idPrefix}-decade-label" class="ui-label" data-tone="muted">Decade</h2>
     <Select.Root type="single" value={eraId} onValueChange={onSelectEra} items={eraItems}>
       <Select.Trigger aria-labelledby="{idPrefix}-decade-label" class={triggerClass}>
         <Select.Value placeholder="Any decade…">

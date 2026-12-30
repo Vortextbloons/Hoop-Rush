@@ -372,7 +372,7 @@
   <title>Sandbox | Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="xl" padding="lg">
+<PageShell as="section" width="xl" padding="md">
   <PageHeader eyebrow="Sandbox" title="Draft any five">
     {#snippet actions()}
       <ActionLink href={resolve('/')} tone="ghost" size="sm">Back</ActionLink>

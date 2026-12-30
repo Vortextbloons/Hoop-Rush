@@ -28,10 +28,10 @@
 
 <nav
   aria-label={label}
-  class="fixed inset-x-0 bottom-0 z-40 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:hidden"
+  class="fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom,0px)] md:hidden"
 >
   <div
-    class="relative flex w-full items-stretch gap-0.5 border-t border-border bg-background p-1 shadow-2xl shadow-black/30 sm:rounded-none"
+    class="relative flex w-full items-stretch gap-1 border-t border-border bg-background/95 px-2 py-1.5 backdrop-blur-md shadow-2xl shadow-black/40"
   >
     {#each items as item (item.id)}
       {@const active = isNavItemActive(item, routeId)}
@@ -42,8 +42,8 @@
           onpointerenter={() => intent(item.id)}
           onfocus={() => intent(item.id)}
           ontouchstart={() => intent(item.id)}
-          class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--ui-control-radius,0.75rem)] px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
-            ? 'bg-primary text-primary-foreground'
+          class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[10px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
+            ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]'
             : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         >
           <span aria-hidden="true" class="contents">
@@ -58,8 +58,8 @@
         type="button"
         aria-expanded={overflowOpen}
         aria-controls="bottom-nav-overflow"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--ui-control-radius,0.75rem)] px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
-          ? 'bg-primary text-primary-foreground'
+        class="flex min-h-[2.875rem] min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--ui-control-radius,0.625rem)] px-1 py-1.5 text-[10px] font-bold leading-none tracking-wide uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
+          ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]'
           : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         onclick={() => (overflowOpen = !overflowOpen)}
       >

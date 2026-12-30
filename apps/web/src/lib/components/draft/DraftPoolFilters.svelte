@@ -27,49 +27,27 @@
       oninput={(event) => onsearch(event.currentTarget.value)}
       placeholder="Search players…"
       aria-label="Search players by name"
-      class="draft-filter-search h-10 w-full rounded-lg bg-surface-2 pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+      class="draft-filter-search h-[var(--ui-control-height,2.75rem)] w-full rounded-[var(--ui-control-radius,0.625rem)] border border-[var(--ui-field-border)] bg-[var(--ui-field-bg)] pr-3 pl-9 text-sm outline-none transition-colors placeholder:text-muted-foreground hover:border-[var(--ui-field-border-hover)] focus-visible:ring-2 focus-visible:ring-ring"
     />
   </div>
-  <div
-    class="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    role="group"
-    aria-label="Filter by position"
-  >
+  <div class="ui-chip-strip" role="group" aria-label="Filter by position">
     <button
       type="button"
+      class="ui-chip"
       aria-pressed={position === null}
       onclick={() => onposition(null)}
-      class="draft-filter-pill min-h-11 shrink-0 touch-manipulation rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
-      null
-        ? 'bg-primary text-primary-foreground'
-        : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
     >
       All
     </button>
     {#each SLOT_LABELS as label, index (label)}
       <button
         type="button"
+        class="ui-chip"
         aria-pressed={position === index}
         onclick={() => onposition(position === index ? null : index)}
-        class="draft-filter-pill min-h-11 shrink-0 touch-manipulation rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
-        index
-          ? 'bg-primary text-primary-foreground'
-          : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
       >
         {label}
       </button>
     {/each}
   </div>
 </div>
-
-<style>
-  @media (pointer: coarse) {
-    .draft-filter-pill {
-      min-height: 2.75rem;
-      padding-inline: 0.875rem;
-    }
-    .draft-filter-search {
-      min-height: 2.75rem;
-    }
-  }
-</style>

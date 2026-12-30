@@ -47,24 +47,30 @@
   }
   button {
     min-width: 0;
-    padding: 12px 10px;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 8px;
+    padding: 12px 11px;
+    border: 1px solid var(--ui-field-border, var(--color-line-soft));
+    border-radius: var(--ui-control-radius, 0.625rem);
     text-align: left;
-    background: var(--color-surface-1);
+    background: var(--ui-field-bg, var(--color-surface-1));
     cursor: pointer;
+    transition:
+      border-color var(--duration-fast, 150ms) var(--ease-standard, ease),
+      background-color var(--duration-fast, 150ms) var(--ease-standard, ease);
+  }
+  button:hover:not(:disabled) {
+    border-color: var(--ui-field-border-hover, var(--color-line-strong));
   }
   button:disabled {
-    opacity: 0.5;
+    opacity: var(--ui-disabled-opacity, 0.45);
     cursor: default;
   }
   button:focus-visible {
-    outline: 2px solid var(--color-ring);
-    outline-offset: 4px;
+    outline: 2px solid var(--ui-focus, var(--color-ring));
+    outline-offset: 2px;
   }
   button.active {
-    border-color: var(--color-primary);
-    background: color-mix(in srgb, var(--color-primary) 9%, var(--color-card));
+    border-color: var(--ui-active-soft-border, var(--color-primary));
+    background: var(--ui-active-soft-bg);
   }
   strong {
     display: block;

@@ -408,7 +408,7 @@
   <title>Classic | Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="xl" padding="lg">
+<PageShell as="section" width="xl" padding="md">
   <PageHeader
     eyebrow="Classic"
     title={draft ? `Classic · ${variantLabel(draft.variant)}` : 'Five draft rounds'}

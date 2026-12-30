@@ -201,10 +201,10 @@
 {#snippet calendarFactIcon()}<CalendarDays size={14} aria-hidden="true" />{/snippet}
 
 <section
-  class="mx-auto w-full max-w-[var(--shell-max-width,72rem)] px-3 pt-7 pb-24 sm:px-6 sm:pt-10 md:pb-16"
+  class="mx-auto w-full max-w-[var(--shell-max-width,80rem)] px-3.5 pt-5 pb-24 sm:px-6 sm:pt-7 md:pb-14"
 >
   <PageHeader
-    class="mb-7 md:mb-10"
+    class="mb-6 md:mb-8"
     eyebrow="Multiplayer · Live rooms"
     title={view === 'choose'
       ? 'Play together'
@@ -269,15 +269,18 @@
       </div>
     {/if}
     <aside
-      class="overflow-hidden border border-border border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
+      class="overflow-hidden rounded-[var(--ui-panel-radius,0.875rem)] border border-border border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
       aria-label="Match setup"
     >
       {#if view !== 'choose'}
-        <div class="grid grid-cols-2 border-b border-line-soft" aria-label="Room action">
+        <div
+          class="grid grid-cols-2 gap-1 border-b border-line-soft bg-surface-2/60 p-1.5"
+          aria-label="Room action"
+        >
           <button
             type="button"
             aria-pressed={view === 'create'}
-            class={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
+            class={`flex min-h-[var(--ui-control-height-sm,2.25rem)] items-center justify-center gap-1.5 rounded-[var(--ui-control-radius-sm,0.5rem)] px-2.5 py-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === 'create' ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}
             disabled={busy}
             onclick={openCreate}
           >
@@ -286,11 +289,11 @@
           <button
             type="button"
             aria-pressed={view === 'join'}
-            class={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${view === 'join' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
+            class={`flex min-h-[var(--ui-control-height-sm,2.25rem)] items-center justify-center gap-1.5 rounded-[var(--ui-control-radius-sm,0.5rem)] px-2.5 py-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring ${view === 'join' ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]' : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}`}
             disabled={busy}
             onclick={() => switchView('join')}
           >
-            <LogIn size={15} aria-hidden="true" /> Join a room
+            <LogIn size={14} aria-hidden="true" /> Join a room
           </button>
         </div>
       {/if}
@@ -378,7 +381,7 @@
               oninput={cleanCode}
               onpaste={handleCodePaste}
               disabled={busy}
-              class="min-h-14 w-full border border-input bg-surface-2 p-4 text-center font-mono text-[28px] tracking-[0.4em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="min-h-14 w-full rounded-[var(--ui-control-radius,0.625rem)] border border-[var(--ui-field-border)] bg-[var(--ui-field-bg)] p-4 text-center font-mono text-[28px] tracking-[0.4em] outline-none hover:border-[var(--ui-field-border-hover)] focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div class="mt-3.5 flex gap-2.5">
               <Button

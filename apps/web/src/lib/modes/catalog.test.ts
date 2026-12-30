@@ -4,7 +4,13 @@ import {
   multiplayerFormatIdSchema,
   multiplayerGameKindSchema,
 } from '@hoop-rush/data-contracts';
-import { homeModes, modeCatalog, multiplayerFormats, multiplayerMode } from './catalog';
+import {
+  homeModes,
+  modeCatalog,
+  modeNavigation,
+  multiplayerFormats,
+  multiplayerMode,
+} from './catalog';
 
 describe('mode catalog', () => {
   it('registers every validated mode, protocol, and format exactly once', () => {
@@ -17,6 +23,13 @@ describe('mode catalog', () => {
     expect(
       modeCatalog.flatMap((mode) => (mode.multiplayer ? [mode.multiplayer.gameKind] : [])).sort(),
     ).toEqual([...multiplayerGameKindSchema.options].sort());
+  });
+
+  it('places rewrite last in both home discovery and navigation order', () => {
+    const home = homeModes();
+    const nav = modeNavigation();
+    expect(home[home.length - 1]?.id).toBe('rewrite');
+    expect(nav[nav.length - 1]?.id).toBe('rewrite');
   });
 
   it('registers typed resume and history metadata for every home solo mode', () => {

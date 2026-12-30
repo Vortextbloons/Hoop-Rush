@@ -10,7 +10,12 @@ import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types
 export function rewriteResumeEntry(summary: RewriteRunSummary | null): ModeResumeEntry | null {
   if (summary === null) return null;
   if (summary.status === 'completed') {
-    return { href: 'rewrite/', label: 'View season report', progress: 'Season complete' };
+    return {
+      href: 'rewrite/',
+      label: 'View season report',
+      progress: 'Season complete',
+      completed: true,
+    };
   }
   return {
     href: 'rewrite/',
@@ -68,7 +73,7 @@ export function capRushResumeEntry(
     };
   }
   if (stage === 'completed') {
-    return { href: 'cap-rush/result/', label: 'View season report' };
+    return { href: 'cap-rush/result/', label: 'View season report', completed: true };
   }
   if (stage !== null && stage !== 'abandoned') {
     return { href: 'cap-rush/', label: 'Resume draft' };
@@ -83,6 +88,7 @@ export function havocResumeEntry(state: HavocCompletionState | null): ModeResume
     return {
       href: 'havoc/result/',
       label: state === 'complete' ? 'View season report' : 'Resume season report',
+      completed: state === 'complete',
     };
   }
   return null;

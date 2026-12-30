@@ -200,7 +200,7 @@ function collectIssues(
 }
 
 function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
-  let value: unknown = row;
+  let value = row;
   for (const segment of path) {
     if (typeof value !== 'object' || value === null) return undefined;
     value = (value as Record<string, unknown>)[segment as string];

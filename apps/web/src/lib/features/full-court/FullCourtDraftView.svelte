@@ -1059,7 +1059,6 @@
         <FullCourtAbandonRun {busy} {onAbandon} />
       </div>
     {/if}
-
   </div>
 </PageShell>
 

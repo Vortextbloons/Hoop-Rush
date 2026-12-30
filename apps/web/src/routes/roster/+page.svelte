@@ -451,21 +451,21 @@
 <PageShell
   as="section"
   width="xl"
-  padding="lg"
+  padding="md"
   class={compareSelection.length > 0
     ? 'pb-[calc(13.5rem+env(safe-area-inset-bottom))] md:pb-10'
     : 'pb-24 md:pb-10'}
 >
   <PageHeader eyebrow="Roster" title="Player database">
     {#snippet actions()}
-      <ActionLink href={resolve('sandbox/')} tone="ghost" size="sm" class="min-h-11 shrink-0">
+      <ActionLink href={resolve('sandbox/')} tone="secondary" size="sm" class="shrink-0">
         Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
       </ActionLink>
     {/snippet}
   </PageHeader>
 
   {#if manifestError}
-    <div class="mt-8">
+    <div class="mt-5">
       <EmptyState
         kind="error"
         title="Data unavailable"
@@ -474,23 +474,24 @@
       />
     </div>
   {:else if !manifest}
-    <div class="mt-8">
+    <div class="mt-5">
       <EmptyState kind="loading" title="Loading…" message="Loading…" />
     </div>
   {:else}
-    <div class="mt-8">
+    <div class="mt-5">
       <RosterFilters
         {manifest}
         {franchiseId}
         {eraId}
         idPrefix="roster"
+        compact
         onSelectFranchise={selectFranchise}
         onSelectEra={selectEra}
       />
     </div>
 
     {#if indexError || detailsError}
-      <div class="mt-8">
+      <div class="mt-5">
         <EmptyState
           kind="error"
           title="Players unavailable"
@@ -499,12 +500,12 @@
         />
       </div>
     {:else if !index}
-      <div class="mt-8">
+      <div class="mt-5">
         <EmptyState kind="loading" title="Loading players…" message="Getting rosters ready." />
       </div>
     {:else}
-      <div class="mt-8 flex flex-col gap-4 border-t border-border pt-4">
-        <div class="flex flex-col gap-2">
+      <div class="mt-4 flex flex-col gap-3 border-t border-border pt-4">
+        <div class="flex flex-col gap-2.5">
           <FilterBar
             bind:search={searchInput}
             searchLabel="Search players by name"
@@ -519,21 +520,14 @@
             optionsLabel="Filter by position"
             countLabel={`${filteredRows.length.toLocaleString()} players`}
           />
-          <div
-            class="flex items-center gap-1 overflow-x-auto pb-0.5"
-            role="group"
-            aria-label="Sort players"
-          >
-            <span class="text-label shrink-0 pr-1 text-muted-foreground">Sort</span>
+          <div class="ui-chip-strip" role="group" aria-label="Sort players">
+            <span class="ui-label shrink-0 pr-1" data-tone="muted">Sort</span>
             {#each SORT_OPTIONS as opt (opt.id)}
               <button
                 type="button"
+                class="ui-chip"
                 aria-pressed={sortId === opt.id}
                 onclick={() => chooseSort(opt.id)}
-                class="min-h-11 shrink-0 rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {sortId ===
-                opt.id
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
               >
                 {opt.label}
               </button>
@@ -541,11 +535,11 @@
             {#if sortId !== 'none'}
               <button
                 type="button"
+                class="ui-chip"
                 onclick={() => chooseSort(sortId)}
                 aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
-                class="min-h-11 shrink-0 rounded-md bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3"
               >
-                {sortDir === 'asc' ? '↑' : '↓'}
+                {sortDir === 'asc' ? '↑ Asc' : '↓ Desc'}
               </button>
             {/if}
           </div>

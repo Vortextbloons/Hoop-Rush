@@ -31,7 +31,7 @@
   as="section"
   width="lg"
   padding="none"
-  class="px-4 pt-10 pb-24 sm:px-6 md:pt-16 md:pb-12"
+  class="px-3.5 pt-6 pb-24 sm:px-6 md:pt-10 md:pb-12"
 >
   <PageHeader eyebrow="Cap Rush">
     {#snippet title()}Build a contender.<br /><span class="text-primary">

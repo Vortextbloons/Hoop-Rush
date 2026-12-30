@@ -158,7 +158,7 @@
 {#if desktop}
   <div aria-label={heading}>
     <div
-      class="overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-card [scrollbar-gutter:stable]"
+      class="overflow-x-auto overscroll-x-contain rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-card [scrollbar-gutter:stable]"
       style="scrollbar-gutter: stable;"
     >
       <table class="min-w-[720px] w-full border-separate border-spacing-0 text-left">
@@ -310,12 +310,10 @@
     </div>
   </div>
 {:else}
-  <ul class="flex flex-col gap-2" aria-label={heading}>
+  <ul class="flex flex-col gap-2.5" aria-label={heading}>
     {#each items as item (groupKey(item))}
       {#if item.type === 'group'}
-        <li
-          class="px-1 pt-3 pb-1 text-xs font-bold tracking-[0.1em] text-muted-foreground uppercase"
-        >
+        <li class="ui-label px-1 pt-2 pb-0.5" data-tone="muted">
           {groupLabel(item.franchiseId, item.eraId)} · {eraLabel.get(item.eraId) ?? item.eraId} · {item.count}
           players
         </li>
@@ -336,11 +334,11 @@
                 openPlayerRow(player);
               }
             }}
-            class="cursor-pointer border-b border-border px-1 py-4 transition-colors hover:bg-surface-2/60"
+            class="cursor-pointer rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-card p-3 transition-colors hover:border-line-strong hover:bg-surface-2/60"
           >
-            <div class="flex items-start gap-3">
+            <div class="flex items-center gap-2.5">
               <label
-                class="-mt-2 -ml-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center"
+                class="-ml-1.5 flex min-h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center"
               >
                 <input
                   type="checkbox"
@@ -359,7 +357,9 @@
                 fallbackInitials={player.firstName[0]! + player.lastName[0]!}
               />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-base font-bold">{player.displayName}</span>
+                <span class="block truncate text-base font-bold leading-tight">
+                  {player.displayName}
+                </span>
                 {#if playerMetaLine(player)}
                   <span
                     class="mt-0.5 flex items-center gap-1.5 text-xs leading-snug text-muted-foreground"
@@ -377,7 +377,7 @@
                   </span>
                 {/if}
                 <span
-                  class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0 font-mono text-[10px] tabular-nums"
+                  class="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0 font-mono text-[11px] tabular-nums"
                   aria-label="Ratings"
                 >
                   <span class="font-bold text-primary" title="Overall">O {player.overall}</span>
@@ -386,36 +386,52 @@
                 </span>
               </span>
             </div>
-            <div
-              class="mt-3 grid grid-cols-3 gap-1 border-t border-border pt-3 text-center text-xs"
-            >
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">Games</span>
-                <span class="text-stat block font-bold">{cellValue(player, 'games')}</span>
+            <div class="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-border pt-2.5 text-center">
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">Games</span>
+                <span class="text-stat block text-sm font-extrabold">
+                  {cellValue(player, 'games')}
+                </span>
               </span>
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">USG%</span>
-                <span class="text-stat block font-bold">{cellValue(player, 'usage')}</span>
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">USG%</span>
+                <span class="text-stat block text-sm font-extrabold">
+                  {cellValue(player, 'usage')}
+                </span>
               </span>
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">PER</span>
-                <span class="text-stat block font-bold">{cellValue(player, 'per')}</span>
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">PER</span>
+                <span class="text-stat block text-sm font-extrabold">
+                  {cellValue(player, 'per')}
+                </span>
               </span>
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">PTS</span>
-                <span class="text-stat block font-bold">
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">PTS</span>
+                <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'points')) : '…'}
                 </span>
               </span>
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">REB</span>
-                <span class="text-stat block font-bold">
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">REB</span>
+                <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'rebounds')) : '…'}
                 </span>
               </span>
-              <span class="rounded px-1 py-0.5">
-                <span class="block text-[10px] text-muted-foreground uppercase">AST</span>
-                <span class="text-stat block font-bold">
+              <span
+                class="rounded-[var(--ui-control-radius-sm,0.5rem)] bg-surface-2/60 px-1.5 py-1"
+              >
+                <span class="ui-micro block">AST</span>
+                <span class="text-stat block text-sm font-extrabold">
                   {player.detail ? formatPerGame(perGame(player.detail.stats, 'assists')) : '…'}
                 </span>
               </span>

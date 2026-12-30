@@ -27,18 +27,19 @@
 <style>
   .ui-toggle-pill {
     display: inline-flex;
-    min-height: 2rem;
+    min-height: var(--ui-chip-height, 2.25rem);
     align-items: center;
+    justify-content: center;
     gap: 0.375rem;
-    padding: 0.375rem 0.75rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: 999px;
+    padding: 0.375rem var(--ui-chip-padding-inline, 0.875rem);
+    border: 1px solid var(--ui-field-border, var(--color-line-soft));
+    border-radius: var(--ui-chip-radius, 999px);
     background: var(--color-card);
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--ui-chip-font-size, 0.6875rem);
     font-weight: 700;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
     white-space: nowrap;
     cursor: pointer;
@@ -51,14 +52,14 @@
   }
 
   .ui-toggle-pill:hover {
-    border-color: var(--color-line-strong);
+    border-color: var(--ui-field-border-hover, var(--color-line-strong));
     color: var(--color-foreground);
   }
 
   .ui-toggle-pill[data-active='true'] {
-    border-color: color-mix(in oklab, var(--color-primary) 50%, transparent);
-    background: color-mix(in oklab, var(--color-primary) 12%, var(--color-card));
-    color: var(--color-primary);
+    border-color: var(--ui-active-soft-border);
+    background: var(--ui-active-soft-bg);
+    color: var(--ui-active-soft-fg);
   }
 
   .ui-toggle-pill:focus-visible {

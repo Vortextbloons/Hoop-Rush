@@ -63,6 +63,7 @@ describe('home resume entries', () => {
       href: 'rewrite/',
       label: 'View season report',
       progress: 'Season complete',
+      completed: true,
     });
   });
 
@@ -122,6 +123,7 @@ describe('home resume entries', () => {
     expect(capRushResumeEntry('completed')).toEqual({
       href: 'cap-rush/result/',
       label: 'View season report',
+      completed: true,
     });
     expect(capRushResumeEntry('abandoned')).toBeNull();
     expect(havocResumeEntry('season')).toEqual({

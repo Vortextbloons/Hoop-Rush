@@ -18,7 +18,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       'Take over a real NBA team and coach its 82-game season and playoffs. Get graded against what really happened.',
     discovery: {
       homeOrder: 5,
-      navigationOrder: 0,
+      navigationOrder: 5,
       cta: 'Start a rewrite',
       accent: true,
       artwork: 'images/modes/rewrite.jpg',
@@ -33,7 +33,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
     description: '5 rounds. Each assigns a franchise + decade. One reroll each, then build.',
     discovery: {
       homeOrder: 0,
-      navigationOrder: 1,
+      navigationOrder: 0,
       cta: 'Start classic',
       artwork: 'images/modes/classic.jpg',
       heroArtwork: 'images/heroes/classic.png',
@@ -86,7 +86,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
     description: 'Pick any 5 peak seasons, then play all 30 teams.',
     discovery: {
       homeOrder: 1,
-      navigationOrder: 2,
+      navigationOrder: 1,
       cta: 'Start sandbox',
       artwork: 'images/modes/sandbox.jpg',
       heroArtwork: 'images/heroes/sandbox.png',
@@ -106,7 +106,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       'Draft five mutated freaks, run an automatic 82-game season, then replay it without powers to see what changed.',
     discovery: {
       homeOrder: 2,
-      navigationOrder: 3,
+      navigationOrder: 2,
       cta: 'Start Havoc',
       artwork: 'images/modes/havoc.jpg',
       heroArtwork: 'images/heroes/havoc.png',
@@ -147,7 +147,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       'Draft five historical seasons at exact positions, manage the apron, and build the lineup you would take into an 82-game run.',
     discovery: {
       homeOrder: 3,
-      navigationOrder: 4,
+      navigationOrder: 3,
       cta: 'Start Cap Rush',
       artwork: 'images/modes/cap-rush.jpg',
       heroArtwork: 'images/heroes/cap-rush.png',
@@ -187,7 +187,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       'Regular or Sandbox: draft six to twelve historical players and put your bench to work across an 82-game season and four playoff rounds.',
     discovery: {
       homeOrder: 4,
-      navigationOrder: 5,
+      navigationOrder: 4,
       cta: 'Start Full Court',
       artwork: 'images/modes/full-court.jpg',
       heroArtwork: 'images/heroes/full-court.png',

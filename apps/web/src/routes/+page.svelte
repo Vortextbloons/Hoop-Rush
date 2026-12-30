@@ -15,10 +15,11 @@
   import { ArrowRight } from '@lucide/svelte';
   import HistoryEntryCard from '#lib/components/basketball/HistoryEntryCard.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
   import ModeCard from '#lib/components/ui/ModeCard.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import type { BadgeTone } from '#lib/components/ui/types.js';
 
-  const road = Array.from({ length: 82 }, (_, i) => i);
   const modes = homeModes();
   const tabModes = [...modes].sort(
     (a, b) => (a.discovery.navigationOrder ?? 99) - (b.discovery.navigationOrder ?? 99),
@@ -91,31 +92,27 @@
     return 'default';
   }
   const imagePositionForMode: Record<string, string> = {
-    rewrite: '72% 42%',
-    classic: '50% 42%',
-    sandbox: '50% 45%',
-    havoc: '50% 40%',
-    'cap-rush': '50% 50%',
-    'full-court': '50% 45%',
-  };
-  // Hero renders are 3:4 portraits; positions keep heads/balls in frame on
-  // both the tall desktop panel and the short mobile strip.
-  const heroImagePositionForMode: Record<string, string> = {
-    rewrite: '62% 34%',
-    classic: '55% 22%',
-    sandbox: '58% 40%',
-    havoc: '66% 16%',
-    'cap-rush': '60% 34%',
-    'full-court': '62% 30%',
+    rewrite: '62% 28%',
+    classic: '50% 30%',
+    sandbox: '52% 28%',
+    havoc: '54% 26%',
+    'cap-rush': '54% 24%',
+    'full-court': '54% 24%',
   };
   const selectedMode = $derived(tabModes.find((mode) => mode.id === selectedId) ?? tabModes[0]);
   const selectedSaved = $derived(selectedMode ? savedEntries[selectedMode.id] : undefined);
-  const selectedTag = $derived.by(() => {
+  const selectedTone = $derived(selectedMode ? toneForMode(selectedMode.id) : 'default');
+  const selectedTag = $derived.by((): { label: string; tone: BadgeTone } | null => {
     if (!selectedMode) return null;
-    if (recent[0]?.mode === selectedMode.id) return 'Last played';
-    if (selectedSaved) return 'In progress';
-    if (selectedMode.id === 'rewrite') return 'Featured';
+    if (selectedSaved?.completed) return { label: 'Season complete', tone: 'positive' };
+    if (selectedSaved) return { label: 'In progress', tone: 'primary' };
+    if (recent[0]?.mode === selectedMode.id) return { label: 'Last played', tone: 'accent' };
+    if (selectedMode.id === 'rewrite') return { label: 'New', tone: 'accent' };
     return null;
+  });
+  const showSavedProgress = $derived.by(() => {
+    if (!selectedSaved?.progress) return false;
+    return selectedSaved.progress.toLowerCase() !== selectedTag?.label.toLowerCase();
   });
   let heroArtFailed = $state(false);
   $effect(() => {
@@ -158,71 +155,61 @@
   as="section"
   width="full"
   padding="none"
-  class="pb-24 sm:pb-24 md:pb-10"
+  class="pb-24 sm:pb-24 md:pb-12"
   aria-label="Hoop Rush home"
 >
-  <section class="home-hero" aria-label="Hoop Rush modes">
-    <div class="home-stage-lights" aria-hidden="true">
-      <span class="home-light home-light-1"></span>
-      <span class="home-light home-light-2"></span>
-      <span class="home-light home-light-3"></span>
-      <span class="home-light home-light-4"></span>
-    </div>
-    <div class="home-art" aria-hidden="true">
-      <span class="home-art-glow"></span>
-      {#if heroArtSrc && selectedMode}
-        {#key selectedMode.id}
-          <img
-            class="home-art-img"
-            src={heroArtSrc}
-            alt=""
-            fetchpriority="high"
-            style="object-position:{heroImagePositionForMode[selectedMode.id] ?? '50% 50%'}"
-            onerror={() => (heroArtFailed = true)}
-          />
-        {/key}
-      {/if}
-    </div>
+  <section class="home-hero" data-tone={selectedTone} aria-label="Hoop Rush modes">
+    <div class="home-hero-backdrop" aria-hidden="true"></div>
     <div class="home-hero-inner">
-      <div class="home-topbar">
-        <p class="home-wordmark">Hoop<span>&nbsp;Rush</span></p>
-        <div class="home-tabs" role="tablist" aria-label="Game modes" onkeydown={onTabKeydown}>
-          {#each tabModes as mode (mode.id)}
-            <button
-              type="button"
-              role="tab"
-              id={`home-tab-${mode.id}`}
-              aria-selected={mode.id === selectedId}
-              aria-controls="home-mode-panel"
-              tabindex={mode.id === selectedId ? 0 : -1}
-              class="home-tab"
-              data-home-tab={mode.id}
-              onclick={() => selectMode(mode.id)}
-              onpointerenter={() => {
-                if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
-              }}
-              onfocus={() => {
-                if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
-              }}
-            >
-              {mode.label}{#if savedEntries[mode.id]}<span class="home-tab-badge" aria-hidden="true"
-                ></span><span class="sr-only">(in progress)</span>{/if}
-            </button>
-          {/each}
-        </div>
+      <div
+        class="home-tabs ui-chip-strip"
+        role="tablist"
+        aria-label="Game modes"
+        onkeydown={onTabKeydown}
+      >
+        {#each tabModes as mode (mode.id)}
+          {@const saved = savedEntries[mode.id]}
+          <button
+            type="button"
+            role="tab"
+            id={`home-tab-${mode.id}`}
+            aria-selected={mode.id === selectedId}
+            aria-controls="home-mode-panel"
+            tabindex={mode.id === selectedId ? 0 : -1}
+            class="ui-chip home-tab"
+            data-home-tab={mode.id}
+            onclick={() => selectMode(mode.id)}
+            onpointerenter={() => {
+              if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
+            }}
+            onfocus={() => {
+              if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
+            }}
+          >
+            <span>{mode.label}</span>
+            {#if saved}
+              <span
+                class="home-tab-dot"
+                data-state={saved.completed ? 'complete' : 'active'}
+                aria-hidden="true"
+              ></span>
+              <span class="sr-only">({saved.completed ? 'season complete' : 'in progress'})</span>
+            {/if}
+          </button>
+        {/each}
       </div>
 
       {#if selectedMode}
         <div
-          class="home-hero-copy"
+          class="home-stage"
           id="home-mode-panel"
           role="tabpanel"
           aria-labelledby={`home-tab-${selectedMode.id}`}
         >
           {#key selectedMode.id}
-            <div class="home-copy-anim">
+            <div class="home-copy home-copy-anim">
               {#if selectedTag}
-                <p class="home-mode-tag">{selectedTag}</p>
+                <Badge tone={selectedTag.tone} class="home-mode-badge">{selectedTag.label}</Badge>
               {/if}
               <h1 id="home-headline" class="font-display home-mode-title">
                 {selectedMode.label}
@@ -230,13 +217,13 @@
               {#if selectedMode.discovery.highlights}
                 <p class="home-highlights">
                   {#each selectedMode.discovery.highlights as highlight, i (highlight)}
-                    {#if i > 0}<span class="home-highlight-sep" aria-hidden="true">|</span
-                      >{/if}<span>{highlight}</span>
+                    {#if i > 0}<span class="home-highlight-sep" aria-hidden="true">/</span>{/if}
+                    <span>{highlight}</span>
                   {/each}
                 </p>
               {/if}
               <p class="home-mode-desc">{selectedMode.description}</p>
-              {#if selectedSaved?.progress}
+              {#if showSavedProgress && selectedSaved?.progress}
                 <p class="home-mode-progress">{selectedSaved.progress}</p>
               {/if}
               <div class="home-hero-actions">
@@ -246,7 +233,7 @@
                       ? resolve(selectedSaved.href)
                       : resolve(selectedMode.solo.href)}
                     tone="primary"
-                    class="home-pill-cta"
+                    class="home-cta"
                     data-sveltekit-preload-code="hover"
                     onpointerenter={() => warmPlayersIndexForMode(selectedMode.solo!.href)}
                     onfocus={() => warmPlayersIndexForMode(selectedMode.solo!.href)}
@@ -259,8 +246,8 @@
                   {#if selectedMode.solo.history}
                     <ActionLink
                       href={resolve(selectedMode.solo.history.href)}
-                      tone="ghost"
-                      class="home-pill-ghost"
+                      tone="secondary"
+                      class="home-secondary-cta"
                       aria-label={`${selectedMode.label} run history`}
                     >
                       {selectedMode.solo.history.label ?? 'Run history'}
@@ -268,29 +255,27 @@
                   {/if}
                 {/if}
               </div>
+              <div class="home-hero-meta" aria-hidden="true">
+                <span>Local saves</span>
+                <span class="home-hero-meta-dot">·</span>
+                <span>No account required</span>
+              </div>
+            </div>
+
+            <div class="home-art" aria-hidden="true">
+              <span class="home-art-glow"></span>
+              {#if heroArtSrc}
+                <img
+                  class="home-art-img"
+                  class:home-art-img-fallback={heroArtFailed}
+                  src={heroArtSrc}
+                  alt=""
+                  fetchpriority="high"
+                  onerror={() => (heroArtFailed = true)}
+                />
+              {/if}
             </div>
           {/key}
-          <div class="home-hero-meta" aria-hidden="true">
-            <span>82-game seasons</span>
-            <span class="home-hero-meta-dot">·</span>
-            <span>Playoffs</span>
-            <span class="home-hero-meta-dot">·</span>
-            <span>Local saves</span>
-            <span class="home-hero-meta-dot">·</span>
-            <span>No account</span>
-          </div>
-          <div class="home-road" aria-hidden="true">
-            {#each road as i (i)}
-              <span
-                class="home-road-dot {i === 20
-                  ? 'bg-negative'
-                  : i % 9 === 8
-                    ? 'bg-accent'
-                    : 'bg-line-soft'}"
-              ></span>
-            {/each}
-            <span class="home-road-label">82 games</span>
-          </div>
         </div>
       {/if}
     </div>
@@ -299,8 +284,11 @@
   <div class="home-column">
     <section id="modes" aria-labelledby="modes-heading">
       <div class="home-section-head">
-        <h2 id="modes-heading" class="font-display home-section-title">All modes</h2>
-        <span class="home-section-meta">{modes.length} ways to lose a season</span>
+        <div>
+          <p class="ui-label">Modes</p>
+          <h2 id="modes-heading" class="font-display home-section-title">All modes</h2>
+        </div>
+        <span class="ui-micro">{modes.length} ways to play</span>
       </div>
       <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {#each modes as mode (mode.id)}
@@ -310,7 +298,8 @@
             <ModeCard
               href={saved ? resolve(saved.href) : resolve(mode.solo.href)}
               imageSrc={mode.discovery.artwork ? staticAsset(`/${mode.discovery.artwork}`) : null}
-              imagePosition={imagePositionForMode[mode.id] ?? '50% 50%'}
+              imagePosition={imagePositionForMode[mode.id] ?? '50% 35%'}
+              eyebrow={mode.id === 'rewrite' ? 'New' : null}
               title={mode.label}
               description={mode.description}
               tone={toneForMode(mode.id)}
@@ -328,8 +317,9 @@
                     aria-label={`${mode.label} run history`}
                     tone="ghost"
                     size="sm"
+                    class="home-card-history"
                   >
-                    {history.label ?? 'Run history'}
+                    {history.label ?? 'History'}
                   </ActionLink>
                 {/if}
               {/snippet}
@@ -347,10 +337,13 @@
     </section>
 
     {#if recent.length > 0}
-      <section aria-labelledby="recent-heading" class="home-recent">
+      <section aria-labelledby="recent-heading">
         <div class="home-section-head">
-          <h2 id="recent-heading" class="font-display home-section-title">Recent challenges</h2>
-          <span class="home-section-meta">Last {recent.length} completed runs</span>
+          <div>
+            <p class="ui-label">Recent</p>
+            <h2 id="recent-heading" class="font-display home-section-title">Recent challenges</h2>
+          </div>
+          <span class="ui-micro">Last {recent.length} runs</span>
         </div>
         <ul class="home-recent-list">
           {#each recent as row (row.runId)}
@@ -361,7 +354,7 @@
             >
               {#snippet title()}
                 <span
-                  class="font-display block truncate text-base font-extrabold tracking-tight uppercase"
+                  class="font-display block truncate text-lg font-extrabold tracking-tight uppercase"
                 >
                   {#if row.mode === 'classic'}
                     Classic · {variantLabel(row.variant ?? 'ratings')}
@@ -397,6 +390,7 @@
         Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
         DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
         Caldwell · Håkan Dahlström.
+        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- static asset link -->
         <a href={staticAsset('/images/README.md')}>Full credits &amp; licenses</a>
       </p>
     </footer>
@@ -405,232 +399,93 @@
 
 <style>
   .home-hero {
+    --hero-accent: var(--color-primary);
     position: relative;
-    display: flex;
-    flex-direction: column;
     overflow: hidden;
-    border-bottom: 1px solid var(--color-line-strong);
-    background: linear-gradient(180deg, #05070b 0%, var(--color-background) 72%);
+    border-bottom: 1px solid var(--color-line-soft);
+    background: #05070b;
   }
 
-  .home-stage-lights {
+  .home-hero[data-tone='broadcast'] {
+    --hero-accent: var(--bcast-signal, #d4f536);
+  }
+
+  .home-hero[data-tone='gold'] {
+    --hero-accent: var(--color-accent);
+  }
+
+  .home-hero-backdrop {
     position: absolute;
     inset: 0;
-    z-index: 0;
     pointer-events: none;
-  }
-
-  .home-light {
-    position: absolute;
-    width: 190px;
-    height: 20px;
-    background: linear-gradient(
-      100deg,
-      transparent 0%,
-      rgb(255 246 232 / 0.85) 18%,
-      rgb(255 246 232 / 0.45) 55%,
-      transparent 82%
-    );
-    filter: blur(0.6px);
-    transform: skewX(-28deg);
-    opacity: 0.7;
-  }
-
-  .home-light-1 {
-    top: 74px;
-    left: 5%;
-  }
-
-  .home-light-2 {
-    top: 128px;
-    left: 37%;
-    width: 150px;
-    opacity: 0.45;
-  }
-
-  .home-light-3 {
-    top: 92px;
-    right: 16%;
-    width: 215px;
-  }
-
-  .home-light-4 {
-    top: 208px;
-    left: 58%;
-    width: 130px;
-    opacity: 0.32;
-  }
-
-  .home-art {
-    position: relative;
-    order: 2;
-    height: 14.5rem;
-    overflow: hidden;
-    -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 34%);
-    mask-image: linear-gradient(to bottom, transparent 0%, #000 34%);
-  }
-
-  .home-art-glow {
-    position: absolute;
-    inset: 10% 0 0 30%;
-    background: radial-gradient(
-      closest-side,
-      color-mix(in srgb, var(--color-primary) 17%, transparent) 0%,
-      transparent 72%
-    );
-    pointer-events: none;
-  }
-
-  .home-art-img {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    filter: brightness(0.94) contrast(1.05) saturate(0.96);
-    animation: home-art-in 520ms ease both;
-  }
-
-  @keyframes home-art-in {
-    from {
-      opacity: 0;
-      transform: scale(1.045);
-    }
-    to {
-      opacity: 1;
-      transform: none;
-    }
+    background:
+      radial-gradient(
+        60% 90% at 78% 58%,
+        color-mix(in srgb, var(--hero-accent) 18%, transparent) 0%,
+        transparent 68%
+      ),
+      radial-gradient(
+        45% 65% at 15% 12%,
+        color-mix(in srgb, var(--hero-accent) 8%, transparent) 0%,
+        transparent 70%
+      ),
+      linear-gradient(180deg, #05070b 0%, var(--color-background) 100%);
   }
 
   .home-hero-inner {
     position: relative;
-    z-index: 2;
-    order: 1;
-    display: flex;
-    flex-direction: column;
+    z-index: 1;
     width: 100%;
-    max-width: 72rem;
+    max-width: var(--shell-max-width, 80rem);
     margin-inline: auto;
-    padding: 1.75rem 1rem 2.5rem;
-  }
-
-  .home-topbar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem 1.5rem;
-  }
-
-  .home-wordmark {
-    color: var(--color-foreground);
-    font-family: var(--font-display);
-    font-size: 1.65rem;
-    font-weight: 800;
-    font-style: italic;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    text-transform: uppercase;
-    white-space: nowrap;
-  }
-
-  .home-wordmark span {
-    color: var(--color-primary);
+    padding: 0.875rem 0.875rem 0;
   }
 
   .home-tabs {
-    display: flex;
-    gap: 0.15rem;
-    overflow-x: auto;
-    scrollbar-width: none;
-    -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
-    mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+    padding-bottom: 0.25rem;
   }
 
-  .home-tabs::-webkit-scrollbar {
-    display: none;
-  }
-
-  .home-tab {
-    position: relative;
-    flex: none;
-    min-height: 44px;
-    padding: 0.8rem 0.85rem;
-    border: 0;
-    background: none;
-    color: hsl(40 12% 72%);
-    font-family: var(--font-sans);
-    font-size: 0.9375rem;
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    white-space: nowrap;
-    cursor: pointer;
-  }
-
-  .home-tab:hover {
-    color: var(--color-foreground);
-  }
-
-  .home-tab[aria-selected='true'] {
-    color: var(--color-foreground);
-    font-weight: 800;
-    box-shadow: inset 0 -2px 0 var(--color-foreground);
-  }
-
-  .home-tab[aria-selected='true']::after {
-    content: '';
-    position: absolute;
-    left: 10%;
-    right: 10%;
-    bottom: 1px;
-    height: 14px;
-    background: radial-gradient(
-      ellipse at center,
-      rgb(255 255 255 / 0.8) 0%,
-      rgb(255 255 255 / 0.22) 48%,
-      transparent 72%
-    );
-    filter: blur(1px);
-    pointer-events: none;
-  }
-
-  .home-tab:focus-visible {
-    outline: 2px solid var(--ui-focus);
-    outline-offset: -2px;
-    border-radius: var(--ui-control-radius-sm, 0.625rem);
-  }
-
-  .home-tab-badge {
+  .home-tab-dot {
     display: inline-block;
-    width: 6px;
-    height: 6px;
-    margin-left: 6px;
-    border-radius: 50%;
+    width: 0.4rem;
+    height: 0.4rem;
+    border-radius: 999px;
     background: var(--color-primary);
-    vertical-align: middle;
   }
 
-  .home-hero-copy {
+  .home-tab[aria-selected='true'] .home-tab-dot {
+    background: currentColor;
+    opacity: 0.9;
+  }
+
+  .home-tab[aria-selected='false'] .home-tab-dot[data-state='complete'] {
+    background: var(--color-positive);
+  }
+
+  .home-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 1rem;
+    padding-top: 1.15rem;
+  }
+
+  .home-copy {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 1.15rem;
-    max-width: 36rem;
-    margin-top: 2rem;
+    gap: 0.85rem;
+    min-width: 0;
   }
 
   .home-copy-anim {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 1rem;
-    animation: home-copy-in 380ms ease both;
+    animation: home-copy-in 320ms var(--ease-out, ease-out) both;
   }
 
   @keyframes home-copy-in {
     from {
       opacity: 0;
-      transform: translateY(10px);
+      transform: translateY(8px);
     }
     to {
       opacity: 1;
@@ -638,25 +493,17 @@
     }
   }
 
-  .home-mode-tag {
-    display: inline-block;
-    padding: 0.32rem 0.62rem;
-    border-radius: 3px;
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+  .home-mode-badge {
+    font-size: 0.65rem;
+    padding: 0.25rem 0.65rem;
   }
 
   .home-mode-title {
-    font-size: clamp(3.1rem, 9vw, 5.75rem);
+    font-size: clamp(2.85rem, 11vw, 5.75rem);
     font-weight: 800;
     font-style: italic;
-    line-height: 0.92;
-    letter-spacing: 0;
+    line-height: 0.9;
+    letter-spacing: -0.01em;
     text-transform: uppercase;
     color: var(--color-foreground);
   }
@@ -665,72 +512,72 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
-    color: var(--color-primary);
+    gap: 0.35rem 0.5rem;
+    color: var(--hero-accent);
     font-family: var(--font-display);
-    font-size: 1.08rem;
+    font-size: clamp(0.95rem, 2.2vw, 1.15rem);
     font-weight: 700;
     font-style: italic;
-    letter-spacing: 0.03em;
+    letter-spacing: 0.04em;
+    line-height: 1.15;
     text-transform: uppercase;
   }
 
   .home-highlight-sep {
-    opacity: 0.55;
+    opacity: 0.45;
   }
 
   .home-mode-desc {
-    max-width: 30rem;
-    color: hsl(40 14% 84%);
-    font-size: 1.0625rem;
+    max-width: 34rem;
+    color: hsl(40 16% 84%);
+    font-size: 0.975rem;
     line-height: 1.5;
   }
 
   .home-mode-progress {
     padding-left: 0.65rem;
-    border-left: 3px solid var(--color-primary);
+    border-left: 3px solid var(--hero-accent);
     color: var(--color-accent);
     font-family: var(--font-mono);
     font-size: 0.6875rem;
     font-weight: 700;
     letter-spacing: 0.1em;
-    line-height: 1.5;
     text-transform: uppercase;
   }
 
-  .home-hero-actions a.home-pill-cta {
-    min-height: 3rem;
-    padding: 0.45rem 1.2rem 0.45rem 0.5rem;
-    border-radius: 999px;
+  .home-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
     gap: 0.6rem;
-    font-size: 0.95rem;
+    width: 100%;
+    padding-top: 0.2rem;
   }
 
-  .home-hero-actions a.home-pill-ghost {
+  .home-hero-actions :global(a.home-cta) {
+    min-height: 3rem;
+    padding: 0.45rem 1.35rem 0.45rem 0.5rem;
+    border-radius: var(--ui-pill-radius, 999px);
+    gap: 0.65rem;
+    font-size: 1rem;
+  }
+
+  .home-hero-actions :global(a.home-secondary-cta) {
     min-height: 3rem;
     padding: 0.45rem 1.15rem;
-    border: 1px solid rgb(255 255 255 / 0.3);
-    border-radius: 999px;
-    color: var(--color-foreground);
+    border-radius: var(--ui-pill-radius, 999px);
     font-size: 0.9rem;
   }
 
   .home-cta-icon {
     display: grid;
     flex: none;
-    width: 1.8rem;
-    height: 1.8rem;
+    width: 1.95rem;
+    height: 1.95rem;
     place-items: center;
     border-radius: 50%;
     background: var(--color-foreground);
-    color: var(--color-primary);
-  }
-
-  .home-hero-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.65rem;
-    margin-top: 0.25rem;
+    color: var(--color-primary-foreground);
   }
 
   .home-hero-meta {
@@ -738,54 +585,79 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
-    color: hsl(40 12% 78%);
+    color: var(--color-muted-foreground);
     font-family: var(--font-mono);
     font-size: 0.625rem;
     font-weight: 700;
-    letter-spacing: 0.18em;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
   }
 
   .home-hero-meta-dot {
-    color: var(--color-primary);
+    color: var(--hero-accent);
   }
 
-  .home-road {
+  .home-art {
+    position: relative;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 3px;
-    max-width: 30rem;
+    align-items: flex-end;
+    justify-content: center;
+    height: 17.5rem;
+    margin-inline: -0.875rem;
+    overflow: hidden;
   }
 
-  .home-road-dot {
-    width: 0.45rem;
-    height: 0.45rem;
-    border-radius: 2px;
+  .home-art-glow {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(
+      62% 72% at 50% 58%,
+      color-mix(in srgb, var(--hero-accent) 26%, transparent) 0%,
+      transparent 72%
+    );
+    pointer-events: none;
   }
 
-  .home-road-label {
-    margin-left: 0.5rem;
-    color: hsl(40 12% 72%);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
+  .home-art-img {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: contrast(1.04) saturate(1.02);
+    animation: home-art-in 420ms var(--ease-out, ease-out) both;
+  }
+
+  .home-art-img-fallback {
+    object-fit: cover;
+    object-position: center 25%;
+  }
+
+  @keyframes home-art-in {
+    from {
+      opacity: 0;
+      transform: translateY(10px) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
   }
 
   .home-column {
     display: flex;
     flex-direction: column;
-    gap: 2.75rem;
-    max-width: 72rem;
+    gap: 2.5rem;
+    width: 100%;
+    max-width: var(--shell-max-width, 80rem);
     margin-inline: auto;
-    padding: 2.25rem 1rem 0;
+    padding: 1.75rem 0.875rem 0;
   }
 
   .home-section-head {
     display: flex;
-    align-items: baseline;
+    align-items: flex-end;
     justify-content: space-between;
     gap: 1rem;
     margin-bottom: 1rem;
@@ -794,20 +666,21 @@
   }
 
   .home-section-title {
-    font-size: 1.35rem;
+    margin-top: 0.15rem;
+    font-size: clamp(1.5rem, 3vw, 1.9rem);
     font-weight: 800;
-    letter-spacing: 0;
+    letter-spacing: -0.01em;
+    line-height: 1;
     text-transform: uppercase;
   }
 
-  .home-section-meta {
+  :global(.home-card-history) {
     color: var(--color-muted-foreground);
-    font-family: var(--font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
     white-space: nowrap;
+  }
+
+  :global(.home-card-history:hover) {
+    color: var(--color-foreground);
   }
 
   .home-recent-list {
@@ -848,71 +721,60 @@
 
   @media (min-width: 640px) {
     .home-hero-inner {
-      padding: 2rem 1.5rem 3rem;
-    }
-
-    .home-column {
-      padding: 2.75rem 1.5rem 0;
-    }
-  }
-
-  @media (min-width: 900px) {
-    .home-hero-inner {
-      min-height: 35rem;
-      padding-bottom: 3.5rem;
-    }
-
-    .home-hero-copy {
-      margin-top: clamp(2.5rem, 7vh, 4.5rem);
+      padding: 1.15rem 1.5rem 0;
     }
 
     .home-art {
-      position: absolute;
-      top: 0;
-      right: 0;
-      bottom: 0;
-      left: auto;
-      order: 0;
-      width: min(47%, 660px);
-      height: auto;
-      -webkit-mask-image:
-        linear-gradient(to right, transparent 0%, #000 26%),
-        linear-gradient(to top, #000 76%, transparent 100%);
-      mask-image:
-        linear-gradient(to right, transparent 0%, #000 26%),
-        linear-gradient(to top, #000 76%, transparent 100%);
-      -webkit-mask-composite: source-in;
-      mask-composite: intersect;
+      height: 22rem;
+      margin-inline: 0;
     }
 
-    .home-tabs {
-      -webkit-mask-image: none;
-      mask-image: none;
+    .home-column {
+      padding: 2.25rem 1.5rem 0;
     }
   }
 
-  @media (max-width: 899px) {
-    .home-tabs {
-      flex-basis: 100%;
+  @media (min-width: 860px) {
+    .home-stage {
+      grid-template-columns: minmax(0, 1.15fr) minmax(20rem, 0.85fr);
+      align-items: end;
+      gap: 2rem;
+      min-height: 27.5rem;
+      padding-top: 0.75rem;
+    }
+
+    .home-copy {
+      gap: 1rem;
+      align-self: center;
+      padding-block: 2rem 2.75rem;
+    }
+
+    .home-mode-desc {
+      font-size: 1.075rem;
+    }
+
+    .home-art {
+      height: 28rem;
+      justify-content: flex-end;
+    }
+
+    .home-art-img {
+      object-position: right bottom;
+    }
+
+    .home-art-glow {
+      background: radial-gradient(
+        68% 76% at 62% 52%,
+        color-mix(in srgb, var(--hero-accent) 24%, transparent) 0%,
+        transparent 72%
+      );
     }
   }
 
   @media (max-width: 480px) {
-    .home-hero-inner {
-      padding: 1.4rem 1rem 2rem;
-    }
-
-    .home-hero-copy {
-      margin-top: 1.25rem;
-    }
-
-    .home-light {
-      width: 120px;
-    }
-
-    .home-light-2,
-    .home-light-4 {
-      display: none;
+    .home-hero-actions :global(a.home-cta) {
+      flex: 1 1 auto;
+      justify-content: center;
     }
   }
 </style>

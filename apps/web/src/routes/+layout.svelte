@@ -82,7 +82,7 @@
   data-shell-mode={shellMode}
 >
   <div
-    class="mx-auto flex h-16 w-full max-w-[var(--shell-max-width,72rem)] items-center justify-between px-3 sm:px-6"
+    class="mx-auto flex h-[var(--ui-header-height,3.5rem)] w-full max-w-[var(--shell-max-width,80rem)] items-center justify-between px-3.5 sm:px-6 md:h-[var(--ui-header-height-desktop,4rem)]"
   >
     <a
       href={homeHref}
@@ -91,13 +91,13 @@
       <img
         src={asset('app-icon-96.png')}
         alt=""
-        class="h-9 w-9 rounded-[var(--ui-panel-radius,0.875rem)] object-contain"
+        class="h-8 w-8 rounded-[var(--ui-control-radius-sm,0.5rem)] object-contain md:h-9 md:w-9"
         width="36"
         height="36"
         fetchpriority="high"
         decoding="async"
       />
-      <span class="font-display text-2xl font-extrabold tracking-tight">
+      <span class="font-display text-xl font-extrabold tracking-tight uppercase md:text-2xl">
         Hoop <span class="text-primary">Rush</span>
       </span>
     </a>
@@ -112,8 +112,8 @@
               aria-current={active ? 'page' : undefined}
               onpointerenter={() => warmForRoster(item.id)}
               onfocus={() => warmForRoster(item.id)}
-              class="inline-flex items-center gap-2 rounded-[var(--ui-control-radius,0.75rem)] px-4 py-2 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
-                ? 'bg-primary text-primary-foreground'
+              class="inline-flex min-h-[var(--ui-control-height-sm,2.25rem)] items-center gap-2 rounded-[var(--ui-control-radius,0.625rem)] px-4 py-1.5 text-sm font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
+                ? 'bg-[var(--ui-active-bg)] text-[var(--ui-active-fg)]'
                 : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
             >
               <item.icon class="h-4 w-4 shrink-0" />

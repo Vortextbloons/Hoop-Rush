@@ -65,9 +65,9 @@
 
 /* Havoc-only layout still owned by the draft and setup screens. */
 .havoc-world .h-shell {
-  max-width: 1180px;
+  max-width: var(--shell-max-width, 80rem);
   margin: auto;
-  padding: 40px 24px 64px;
+  padding: 28px 24px 64px;
 }
 .havoc-world .h-eyebrow {
   color: var(--h-blue);

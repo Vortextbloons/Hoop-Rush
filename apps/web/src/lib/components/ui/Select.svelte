@@ -61,9 +61,9 @@
     min-width: 0;
     min-height: var(--ui-control-height, 2.75rem);
     padding: 0.5rem 0.75rem;
-    border: 1px solid var(--color-line-soft);
-    border-radius: var(--ui-control-radius, 0.75rem);
-    background: var(--ui-control-bg, var(--color-surface-2));
+    border: 1px solid var(--ui-field-border, var(--color-line-soft));
+    border-radius: var(--ui-control-radius, 0.625rem);
+    background: var(--ui-field-bg, var(--color-surface-2));
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-size: 0.875rem;

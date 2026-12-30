@@ -68,7 +68,7 @@
         {/snippet}
         {#snippet trailing()}
           <span
-            class="inline-flex rounded-lg border border-line-soft bg-surface-1 px-3 py-2 font-mono text-[10px] font-bold text-foreground uppercase"
+            class="inline-flex rounded-[var(--ui-control-radius-sm,0.5rem)] border border-line-soft bg-surface-2 px-3 py-2 font-mono text-[10px] font-bold text-foreground uppercase"
           >
             Open report →
           </span>

@@ -136,13 +136,13 @@
     align-items: center;
     justify-content: center;
     gap: 0.4rem;
-    min-height: 2.5rem;
-    padding: 0.5rem 0.9rem;
+    min-height: var(--ui-tab-height, 2.5rem);
+    padding: 0.5rem var(--ui-tab-padding-inline, 0.9rem);
     border: 0;
     background: transparent;
     color: var(--color-muted-foreground);
     font-family: var(--font-mono);
-    font-size: 0.6875rem;
+    font-size: var(--ui-chip-font-size, 0.6875rem);
     font-weight: 700;
     letter-spacing: 0.08em;
     text-transform: uppercase;
@@ -162,7 +162,7 @@
   .ui-tab:focus-visible {
     outline: 2px solid var(--ui-focus);
     outline-offset: -2px;
-    border-radius: var(--ui-control-radius-sm, 0.625rem);
+    border-radius: var(--ui-tab-radius, var(--ui-control-radius-sm, 0.5rem));
   }
 
   .ui-tab:disabled {
@@ -176,8 +176,8 @@
     inset-inline: 0.5rem;
     bottom: 0;
     height: 2px;
-    border-radius: 999px;
-    background: var(--color-primary);
+    border-radius: var(--ui-pill-radius, 999px);
+    background: var(--ui-active-bg, var(--color-primary));
     transform: scaleX(0);
     transition: transform var(--duration-base, 220ms) var(--ease-out, ease-out);
   }
@@ -191,14 +191,14 @@
   }
 
   .ui-tabs[data-variant='pill'] .ui-tab {
-    min-height: 2.125rem;
-    padding: 0.375rem 0.75rem;
-    border-radius: var(--ui-control-radius-sm, 0.625rem);
+    min-height: var(--ui-control-height-sm, 2.25rem);
+    padding: 0.375rem var(--ui-chip-padding-inline, 0.875rem);
+    border-radius: var(--ui-tab-radius, var(--ui-control-radius-sm, 0.5rem));
   }
 
   .ui-tabs[data-variant='pill'] .ui-tab[aria-selected='true'] {
-    background: var(--color-primary);
-    color: var(--color-primary-foreground);
+    background: var(--ui-active-bg, var(--color-primary));
+    color: var(--ui-active-fg, var(--color-primary-foreground));
   }
 
   .ui-tab-icon {

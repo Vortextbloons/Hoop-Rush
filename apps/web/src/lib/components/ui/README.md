@@ -42,6 +42,14 @@ Two text roles cover the small-type scale: `.ui-label` for section eyebrows and
 `.ui-micro` for stat labels and metadata. Do not hand-roll
 `font-mono text-[9px] … uppercase` combinations.
 
+Uniform layout/interactive constants live in `lib/styles/foundations.css` (`:root`):
+`--shell-max-width` (`80rem`), `--ui-header-height`, `--ui-pill-radius`,
+`--ui-chip-*`, `--ui-tab-*`, `--ui-field-*`, and `--ui-active-*` /
+`--ui-active-soft-*`. Use `.ui-chip-strip` + `.ui-chip` for scrollable filter,
+sort, and mode-selection pills so active states, touch targets, and focus rings
+stay uniform while mode skins (`html[data-mode='rewrite']`, `.broadcast-root`,
+`.havoc-world`) keep their custom geometry and palette.
+
 ## Usage
 
 ```svelte
