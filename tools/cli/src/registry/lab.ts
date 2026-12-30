@@ -2,6 +2,7 @@ import { hasOption } from '../args.ts';
 import { labDraft } from '../commands/lab-draft.ts';
 import { labFreeAgency } from '../commands/lab-free-agency.ts';
 import { labHotSeat } from '../commands/lab-hot-seat.ts';
+import { labMoraleExperiment } from '../commands/lab-morale-experiment.ts';
 import { labProgression } from '../commands/lab-progression.ts';
 import { labPortraitDeck } from '../commands/lab-portrait-deck.ts';
 import { labProspectGen } from '../commands/lab-prospect-gen.ts';
@@ -230,6 +231,36 @@ export const labCommands: CommandSpec[] = [
         cooldown: s(args, 'cooldown'),
         seed: s(args, 'seed'),
         'deck-manifest': s(args, 'deck-manifest'),
+      }),
+  },
+  {
+    name: 'lab morale-experiment',
+    options: {
+      seed: 'string',
+      teams: 'string',
+      seasons: 'string',
+      'probe-slots': 'string',
+      manifest: 'string',
+    },
+    help: `  lab morale-experiment  TEMPORARY headless A/B lab (no UI, no persistence):
+                         Display-Only Baseline vs Persisted Morale + Historical
+                         Identities over the same seeded Hot Seat league.
+                         Prints the box-score mood-shift probe, drama/trade-demand
+                         audit, historical identity spotlight, and the talent-vs-
+                         vibes guardrail. Shipped defaults are never changed.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --teams <even 6..30> League size (default 6)
+                         --seasons <1..3>      Seasons per arm (default 3)
+                         --probe-slots <1..41>  Schedule slots per forced-mood
+                                              probe condition (default 30)
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
+    run: (args) =>
+      labMoraleExperiment({
+        seed: s(args, 'seed'),
+        teams: s(args, 'teams'),
+        seasons: s(args, 'seasons'),
+        probeSlots: s(args, 'probe-slots'),
+        manifest: s(args, 'manifest'),
       }),
   },
   {

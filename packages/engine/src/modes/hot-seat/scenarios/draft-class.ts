@@ -365,11 +365,7 @@ export function buildHistoricalDraftClass(
     usedNicknames: new Set(state.usedNicknames),
   });
   for (let index = realCount; index < classSize; index += 1) {
-    const profileSeed = hotSeatProspectProfileSeed(
-      input.runSeed,
-      input.draftYear,
-      String(index),
-    );
+    const profileSeed = hotSeatProspectProfileSeed(input.runSeed, input.draftYear, String(index));
     let attemptState = cloneBuildState(buildState);
     let candidate = createHotSeatProspect({
       draftYear: input.draftYear,

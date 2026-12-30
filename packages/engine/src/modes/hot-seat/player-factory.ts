@@ -436,10 +436,7 @@ export function createSyntheticHotSeatPlayer(input: SyntheticPlayerInput): HotSe
  * Era-gate origin paths: prep-to-pro and one-and-done did not exist before
  * the 1990s, so early synthetic classes draw college/overseas paths only.
  */
-function eraAllowedOriginPath(
-  path: ProspectOriginPath,
-  draftYear: number,
-): ProspectOriginPath {
+function eraAllowedOriginPath(path: ProspectOriginPath, draftYear: number): ProspectOriginPath {
   if (draftYear < 1996 && (path === 'one-and-done' || path === 'prep-academy')) {
     return 'four-year-college';
   }
@@ -563,9 +560,7 @@ export function createHotSeatProspect(input: {
   const originPath = eraAllowedOriginPath(rolledOriginPath, input.draftYear);
   const pathDef = ORIGIN_PATH_DEFINITIONS[originPath];
   const primaryPosition =
-    bloodlineParent !== undefined &&
-    bloodlineRelation !== undefined &&
-    bloodlineRng.chance(0.68)
+    bloodlineParent !== undefined && bloodlineRelation !== undefined && bloodlineRng.chance(0.68)
       ? bloodlineParent.primaryPosition
       : choosePosition(
           createRng(seededRngSeed(input.profileSeed, 'position', input.draftYear, input.index)),
@@ -637,9 +632,7 @@ export function createHotSeatProspect(input: {
     seed: input.profileSeed,
     extras: ratingExtras,
   });
-  const bodyRng = createRng(
-    seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index),
-  );
+  const bodyRng = createRng(seededRngSeed(input.profileSeed, 'body', input.draftYear, input.index));
   const body = buildProspectBody({
     rng: bodyRng,
     primaryPosition,
@@ -714,9 +707,7 @@ export function createHotSeatProspect(input: {
     region,
     city: generatedName.hometown.split(',')[0] ?? generatedName.hometown,
     ...(bloodlineParent === undefined ? {} : { parentName: bloodlineParent.displayName }),
-    ...(bloodlineRelation === undefined
-      ? {}
-      : { relationLabel: relationLabel(bloodlineRelation) }),
+    ...(bloodlineRelation === undefined ? {} : { relationLabel: relationLabel(bloodlineRelation) }),
   });
   // G League Ignite (2020-24) and Overtime Elite (2021+) programs cannot
   // appear in earlier classes' prep details.

@@ -364,7 +364,9 @@
 <style>
   .hs-roster-view-tabs {
     min-width: 0;
-    max-width: 100%;
+    /* Keep the three view tabs a sane width on ultrawide monitors instead
+       of stretching one tab across a third of the screen. */
+    max-width: min(100%, 46rem);
     border-bottom: 1px solid var(--hs-line-soft);
   }
 

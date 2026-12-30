@@ -10,11 +10,7 @@ import {
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from './player-factory.ts';
-import {
-  COLLEGE_PROGRAMS,
-  OVERSEAS_CLUBS,
-  PREP_PROGRAMS,
-} from '../../prospect-gen/backgrounds.ts';
+import { COLLEGE_PROGRAMS, OVERSEAS_CLUBS, PREP_PROGRAMS } from '../../prospect-gen/backgrounds.ts';
 import {
   hotSeatProgressionCareerSeed,
   hotSeatReplacementNameSeed,

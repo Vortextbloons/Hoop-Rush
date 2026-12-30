@@ -479,12 +479,12 @@
                 <div class="min-w-0">
                   <p class="hs-prospect-kicker">{s.primaryPosition} · Age {s.age} · {scouting}</p>
                   <h3 class="hs-prospect-name">
-                    {s.displayName}{#if selectedProspect.nickname} <span
-                        class="hs-prospect-nickname">"{selectedProspect.nickname}"</span
-                      >{/if}
+                    {s.displayName}{#if selectedProspect.nickname}
+                      <span class="hs-prospect-nickname">"{selectedProspect.nickname}"</span>{/if}
                   </h3>
                   <p class="hs-prospect-archetype">
-                    {s.compArchetype}{#if selectedProspect.hometown} · {selectedProspect.hometown}{/if}
+                    {s.compArchetype}{#if selectedProspect.hometown}
+                      · {selectedProspect.hometown}{/if}
                   </p>
                   {#if selectedProspect.hypeTag}
                     <p class="hs-prospect-hype"><span>{selectedProspect.hypeTag}</span></p>

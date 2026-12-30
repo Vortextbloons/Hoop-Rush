@@ -983,6 +983,7 @@
 
 <style>
   .hs-coaching-tabs {
+    max-width: min(100%, 36rem);
     border-bottom: 1px solid var(--hs-line-soft);
   }
 

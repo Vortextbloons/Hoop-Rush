@@ -56,6 +56,7 @@ lab draft
 lab trade
 lab free-agency
 lab hot-seat
+lab morale-experiment
 lab prospect-gen
 lab portrait-deck
 benchmark

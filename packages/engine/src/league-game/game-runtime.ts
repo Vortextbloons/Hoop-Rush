@@ -106,10 +106,43 @@ export interface FullCourtInGameInjury {
   readonly clockSeconds: number;
 }
 
+export interface FullCourtCoachRosterEntry {
+  readonly playerId: string;
+  readonly playerVersionId: string | undefined;
+  readonly displayName: string;
+}
+
+export interface FullCourtCoachContext {
+  /** 0-based period index (0 = first quarter, 3 = fourth quarter, 4+ = overtime). */
+  readonly period: number;
+  readonly secondsRemaining: number;
+  readonly periodSecondsRemaining: number;
+  readonly globalSeconds: number;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+  readonly homePlayerIds: readonly string[];
+  readonly awayPlayerIds: readonly string[];
+  readonly homeFouls: Readonly<Record<string, number>>;
+  readonly awayFouls: Readonly<Record<string, number>>;
+  readonly homeRoster: readonly FullCourtCoachRosterEntry[];
+  readonly awayRoster: readonly FullCourtCoachRosterEntry[];
+  readonly deadBall: boolean;
+}
+
+export interface FullCourtCoachDecision {
+  readonly homeClosingFive?: readonly string[];
+  readonly awayClosingFive?: readonly string[];
+  readonly homeTimeout?: boolean;
+  readonly awayTimeout?: boolean;
+  readonly homeChallenge?: { readonly playerId: string; readonly upheld: boolean };
+  readonly awayChallenge?: { readonly playerId: string; readonly upheld: boolean };
+}
+
 export interface FullCourtGameOptions {
   readonly record?: boolean;
   readonly lineupFacts?: boolean;
   readonly effects?: EffectsHook;
+  readonly coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
   readonly inGameInjuryHazards?: Readonly<
     Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
   >;
@@ -353,6 +386,27 @@ export class RotationRuntime {
       return true;
     }
     return false;
+  }
+
+  /** Lab-only live coaching lever: swap the closing five used in crunch time. */
+  setClosingFive(playerIds: readonly string[]): boolean {
+    const indices: number[] = [];
+    const used = new Set<number>();
+    for (const playerId of playerIds) {
+      const index = this.plan.roster.findIndex(
+        (player) =>
+          player.playerId === playerId ||
+          player.playerVersionId === playerId ||
+          this.plan.playerKeys[this.plan.roster.indexOf(player)] === playerId,
+      );
+      if (index < 0 || used.has(index) || this.plan.available[index] !== true) return false;
+      if (this.injured[index] === true) return false;
+      used.add(index);
+      indices.push(index);
+    }
+    if (indices.length !== 5) return false;
+    (this.plan as { closingSlots: readonly number[] }).closingSlots = indices;
+    return true;
   }
 
   snapshot(): FullCourtRotationSnapshot {

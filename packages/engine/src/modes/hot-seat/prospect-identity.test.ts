@@ -170,8 +170,7 @@ describe('generated profile coherence', () => {
       createHotSeatProspectClass({
         draftYear,
         classSeed: testSeed(`coherence-class-${String(classIndex)}`),
-        profileSeedFor: (index) =>
-          testSeed(`coherence-${String(classIndex)}-${String(index)}`),
+        profileSeedFor: (index) => testSeed(`coherence-${String(classIndex)}-${String(index)}`),
       }),
     );
   }
@@ -264,7 +263,10 @@ describe('generated profile coherence', () => {
               abbreviation: 'T2',
               conference: 'west',
               roster: [
-                { ...makeReal('p-real-beta', 2, 'Beta Guard', 2), franchiseId: franchiseIdSchema.parse('team-02') },
+                {
+                  ...makeReal('p-real-beta', 2, 'Beta Guard', 2),
+                  franchiseId: franchiseIdSchema.parse('team-02'),
+                },
               ],
             },
           ],

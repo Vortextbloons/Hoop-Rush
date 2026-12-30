@@ -15,6 +15,8 @@ import type { EffectsHook } from '../game/effects.ts';
 import {
   checkFullCourtGameResult,
   runFullCourtGame,
+  type FullCourtCoachContext,
+  type FullCourtCoachDecision,
   type FullCourtGameInput,
   type FullCourtGameLineupFacts,
   type FullCourtGameResult,
@@ -130,6 +132,7 @@ export interface SimulateLeagueGameInput {
   readonly away: FullCourtTeamGameInput;
   readonly context: EngineContext;
   readonly effects?: EffectsHook;
+  readonly coach?: (context: FullCourtCoachContext) => FullCourtCoachDecision | void;
   readonly label?: string;
   // Record the possession tape alongside the result for read-only replay.
   // Recording never changes the result (seeded determinism is preserved).
@@ -194,6 +197,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.record === true ? { record: true } : {}),
     ...(input.lineupFacts === true ? { lineupFacts: true } : {}),
     ...(input.effects === undefined ? {} : { effects: input.effects }),
+    ...(input.coach === undefined ? {} : { coach: input.coach }),
     ...(input.inGameInjuryHazards === undefined
       ? {}
       : { inGameInjuryHazards: input.inGameInjuryHazards }),

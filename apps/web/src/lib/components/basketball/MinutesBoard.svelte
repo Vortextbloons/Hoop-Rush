@@ -271,9 +271,13 @@
   {/if}
 
   <div class="min-groups">
-    {#each groups as group (group.key)}
+    {#each groups as group, groupIndex (group.key)}
       {@const groupTotal = group.rows.reduce((sum, row) => sum + row.minutes, 0)}
-      <section class="min-group" aria-label={`${group.label} minutes`}>
+      <section
+        class="min-group"
+        data-first={groupIndex === 0 ? 'true' : undefined}
+        aria-label={`${group.label} minutes`}
+      >
         <header class="min-group-head">
           <p class="min-kicker">{group.label}</p>
           <p class="min-group-total">{groupTotal} min</p>
@@ -308,7 +312,7 @@
                       <span>{row.meta}</span>
                     {/if}
                     {#if row.overall !== undefined && row.overall !== null}
-                      <RatingRing overall={row.overall} size="xs" />
+                      <RatingRing overall={row.overall} size="sm" />
                     {/if}
                     {#if row.injured}
                       <span class="min-tag" data-kind="out">Out</span>
@@ -337,7 +341,7 @@
                     onpointerleave={stopHold}
                     oncontextmenu={(event) => event.preventDefault()}
                   >
-                    <Minus size={13} aria-hidden="true" />
+                    <Minus size={17} aria-hidden="true" />
                   </button>
                   <label class="min-number-wrap">
                     <span class="sr-only">Minutes for {row.name}</span>
@@ -383,7 +387,7 @@
                     onpointerleave={stopHold}
                     oncontextmenu={(event) => event.preventDefault()}
                   >
-                    <Plus size={13} aria-hidden="true" />
+                    <Plus size={17} aria-hidden="true" />
                   </button>
                   {#if canLock}
                     <button
@@ -398,9 +402,9 @@
                       onclick={() => onToggleLock?.(row.id)}
                     >
                       {#if locked}
-                        <Lock size={13} aria-hidden="true" />
+                        <Lock size={16} aria-hidden="true" />
                       {:else}
-                        <LockOpen size={13} aria-hidden="true" />
+                        <LockOpen size={16} aria-hidden="true" />
                       {/if}
                     </button>
                   {/if}
@@ -459,10 +463,10 @@
     /* Layout breakpoints below are against the board's own width, not the
        viewport: the board often shares a row with a preview sidebar. */
     container-type: inline-size;
-    --min-thumb: 1.15rem;
+    --min-thumb: 1.45rem;
     display: grid;
     min-width: 0;
-    gap: 0.75rem;
+    gap: 0.9rem;
   }
 
   .min-sentinel {
@@ -473,11 +477,12 @@
   .min-kicker {
     margin: 0;
     color: var(--ui-muted, #a8b0be);
-    font-family: var(--ui-font-body, var(--font-sans));
-    font-size: var(--ui-text-label, 0.75rem);
-    font-weight: 600;
-    letter-spacing: 0.01em;
-    line-height: 1.3;
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1.05rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
   }
 
   .min-budget {
@@ -489,9 +494,9 @@
     align-self: start;
     display: grid;
     gap: 0.4rem;
-    padding: 0.65rem 0.75rem;
+    padding: 0.85rem 0.95rem;
     border: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.32rem;
+    border-radius: 0.4rem;
     background:
       radial-gradient(
         65% 130% at 0% 0%,
@@ -520,15 +525,15 @@
   .min-autobalance {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    min-height: 1.75rem;
-    padding: 0.28rem 0.6rem;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.8rem;
     border: 1px solid var(--ui-accent-border, var(--ui-accent));
-    border-radius: 0.2rem;
+    border-radius: 0.3rem;
     background: var(--ui-accent-soft, color-mix(in oklab, var(--ui-accent) 16%, transparent));
     color: var(--ui-accent-text, var(--ui-accent));
     font-family: var(--ui-font-body, var(--font-sans));
-    font-size: 0.6875rem;
+    font-size: 0.85rem;
     font-weight: 700;
     line-height: 1.2;
     cursor: pointer;
@@ -560,7 +565,7 @@
     margin: 0;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.78rem;
     font-weight: 600;
     letter-spacing: 0.02em;
   }
@@ -642,13 +647,14 @@
   .min-chip {
     display: inline-flex;
     align-items: center;
-    padding: 0.2rem 0.48rem;
+    min-height: 2rem;
+    padding: 0.3rem 0.65rem;
     border: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.2rem;
+    border-radius: 999px;
     background: color-mix(in oklab, var(--ui-surface-2, #171b23) 82%, transparent);
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.78rem;
     font-weight: 700;
     letter-spacing: 0.03em;
     line-height: 1.2;
@@ -676,7 +682,8 @@
   .min-status {
     margin: 0;
     color: var(--ui-muted, #a8b0be);
-    font-size: 0.72rem;
+    font-size: 0.9rem;
+    font-weight: 600;
     line-height: 1.35;
   }
 
@@ -738,10 +745,14 @@
 
   .min-group-total {
     margin: 0;
-    color: var(--ui-muted, #a8b0be);
+    padding: 0.2rem 0.55rem;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--ui-surface-2, #171b23) 82%, transparent);
+    color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
-    font-weight: 600;
+    font-size: 0.8rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
   }
 
   .min-scale {
@@ -751,10 +762,10 @@
     margin: 0 calc(var(--min-thumb, 1.15rem) / 2);
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.5625rem;
+    font-size: 0.68rem;
     font-weight: 600;
     line-height: 1.2;
-    opacity: 0.75;
+    opacity: 0.85;
   }
 
   .min-scale span:first-child {
@@ -767,7 +778,7 @@
 
   .min-rows {
     display: grid;
-    gap: 0.375rem;
+    gap: 0.5rem;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -776,12 +787,21 @@
   .min-row {
     display: grid;
     min-width: 0;
-    gap: 0.45rem;
-    padding: 0.5rem 0.55rem;
+    gap: 0.6rem;
+    padding: 0.75rem 0.8rem;
     border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-left: 3px solid color-mix(in oklab, var(--ui-accent) 55%, transparent);
-    border-radius: 0.3rem;
+    border-left: 4px solid color-mix(in oklab, var(--ui-accent) 55%, transparent);
+    border-radius: 0.4rem;
     background: color-mix(in oklab, var(--ui-surface-1, #11141a) 76%, transparent);
+  }
+
+  .min-group[data-first='true'] .min-row {
+    border-left-color: var(--color-accent, var(--ui-accent));
+    background: color-mix(
+      in oklab,
+      var(--color-accent, var(--ui-accent)) 6%,
+      color-mix(in oklab, var(--ui-surface-1, #11141a) 82%, transparent)
+    );
   }
 
   .min-row[data-locked='true'] {
@@ -807,8 +827,8 @@
 
   .min-avatar {
     display: block;
-    width: 2.25rem;
-    height: 2.25rem;
+    width: 3rem;
+    height: 3rem;
     flex: none;
     overflow: hidden;
     border-radius: 999px;
@@ -824,9 +844,12 @@
   .min-name {
     overflow: hidden;
     color: var(--ui-ink, #f3f1eb);
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1.15;
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -835,10 +858,11 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.1875rem 0.375rem;
+    gap: 0.25rem 0.45rem;
+    margin-top: 0.15rem;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.78rem;
   }
 
   .min-control {
@@ -858,12 +882,12 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 2.25rem;
-    height: 2.25rem;
-    min-width: 2.25rem;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
     padding: 0;
     border: 1px solid var(--ui-line-strong, rgb(243 241 235 / 0.22));
-    border-radius: 0.24rem;
+    border-radius: 0.3rem;
     background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 82%, transparent);
     color: var(--ui-ink, #f3f1eb);
     cursor: pointer;
@@ -920,26 +944,26 @@
        row pinned −/+ to opposite edges and wasted the tap travel. */
     display: inline-flex;
     flex: none;
-    width: 4.4rem;
-    min-height: 2.25rem;
+    width: 5.1rem;
+    min-height: 2.75rem;
     align-items: center;
     justify-content: center;
-    gap: 0.22rem;
-    padding: 0.15rem 0.35rem;
+    gap: 0.25rem;
+    padding: 0.15rem 0.4rem;
     border: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-    border-radius: 0.24rem;
+    border-radius: 0.3rem;
     background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 62%, transparent);
   }
 
   .min-number {
-    width: 2.25rem;
+    width: 2.6rem;
     min-width: 0;
     border: 0;
     background: transparent;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.86rem;
-    font-weight: 700;
+    font-size: 1.15rem;
+    font-weight: 800;
     text-align: right;
     outline: none;
     font-variant-numeric: tabular-nums;
@@ -960,8 +984,8 @@
   .min-unit {
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
-    font-weight: 600;
+    font-size: 0.75rem;
+    font-weight: 700;
   }
 
   .min-slider-wrap {
@@ -991,8 +1015,8 @@
     background: var(--ui-accent);
     color: var(--ui-accent-ink, #f7f9fc);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.6875rem;
-    font-weight: 700;
+    font-size: 0.85rem;
+    font-weight: 800;
     line-height: 1.3;
     white-space: nowrap;
     pointer-events: none;
@@ -1028,7 +1052,7 @@
 
   .min-slider {
     width: 100%;
-    height: 1.6rem;
+    height: 2.1rem;
     margin: 0;
     background: transparent;
     cursor: grab;
@@ -1047,7 +1071,7 @@
   }
 
   .min-slider::-webkit-slider-runnable-track {
-    height: 0.5rem;
+    height: 0.8rem;
     border: 1px solid var(--ui-line-strong, rgb(243 241 235 / 0.22));
     border-radius: 999px;
     background: linear-gradient(
@@ -1062,7 +1086,7 @@
     box-sizing: border-box;
     width: var(--min-thumb);
     height: var(--min-thumb);
-    margin-top: calc((0.5rem - var(--min-thumb)) / 2);
+    margin-top: calc((0.8rem - var(--min-thumb)) / 2);
     border: 2px solid var(--ui-surface-well, #0b0d10);
     border-radius: 999px;
     background: var(--ui-ink, #f3f1eb);
@@ -1072,14 +1096,14 @@
   }
 
   .min-slider::-moz-range-track {
-    height: 0.5rem;
+    height: 0.8rem;
     border: 1px solid var(--ui-line-strong, rgb(243 241 235 / 0.22));
     border-radius: 999px;
     background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 90%, transparent);
   }
 
   .min-slider::-moz-range-progress {
-    height: 0.5rem;
+    height: 0.8rem;
     border-radius: 999px;
     background: var(--min-fill);
   }
@@ -1129,7 +1153,7 @@
     }
 
     .minutes-board {
-      --min-thumb: 1.4rem;
+      --min-thumb: 1.75rem;
     }
 
     .min-slider {
@@ -1140,10 +1164,10 @@
   .min-tag {
     display: inline-flex;
     align-items: center;
-    padding: 0.05rem 0.26rem;
-    border-radius: 0.12rem;
+    padding: 0.12rem 0.4rem;
+    border-radius: 999px;
     font-family: var(--ui-font-body, var(--font-sans));
-    font-size: 0.5625rem;
+    font-size: 0.7rem;
     font-weight: 700;
     line-height: 1.2;
   }
@@ -1170,77 +1194,44 @@
   .min-note {
     margin: 0;
     color: var(--ui-muted, #a8b0be);
-    font-size: 0.72rem;
-    line-height: 1.35;
+    font-size: 0.85rem;
+    line-height: 1.45;
   }
 
-  /* Shared desktop scale-up (>=1024px) — keeps the Hot Seat density. */
+  /* Desktop scale-up (>=1024px): a further step up from the chunky base
+     sizes so rows stay big and tactile on large monitors. */
   @media (min-width: 1024px) {
-    .min-budget {
-      gap: 0.488rem;
-      padding: 0.793rem 0.915rem;
-    }
-    .min-budget-head {
-      gap: 0.61rem;
-    }
-    .min-total {
-      gap: 0.3904rem;
-    }
-    .min-total span {
-      font-size: 0.8731rem;
-    }
     .min-chip {
-      padding: 0.244rem 0.5856rem;
-      font-size: 0.7937rem;
-    }
-    .min-groups {
-      gap: 1.037rem;
+      font-size: 0.9rem;
     }
     .min-row {
-      gap: 0.549rem;
-      padding: 0.61rem 0.671rem;
+      gap: 0.7rem;
+      padding: 0.9rem 0.95rem;
     }
-    .min-player {
-      gap: 0.61rem;
+    .min-avatar {
+      width: 3.4rem;
+      height: 3.4rem;
     }
-    .min-control {
-      gap: 0.427rem;
+    .min-name {
+      font-size: 1.3rem;
     }
-    .min-line {
-      gap: 0.366rem;
+    .min-meta {
+      font-size: 0.88rem;
     }
     .min-step,
     .min-lock {
-      width: 2.79rem;
-      height: 2.79rem;
-      min-width: 2.79rem;
+      width: 3rem;
+      height: 3rem;
+      min-width: 3rem;
     }
     .min-number-wrap {
-      gap: 0.2684rem;
-      padding: 0.183rem 0.427rem;
+      min-height: 3rem;
     }
     .min-number {
-      font-size: 1.0492rem;
-    }
-    .min-unit {
-      font-size: 0.7937rem;
+      font-size: 1.3rem;
     }
     .minutes-board {
-      --min-thumb: 1.3rem;
-    }
-    .min-avatar {
-      width: 2.75rem;
-      height: 2.75rem;
-    }
-    .min-name {
-      font-size: 0.95rem;
-    }
-    .min-meta {
-      font-size: 0.75rem;
-    }
-    .min-tag {
-      padding: 0.061rem 0.3172rem;
-      font-size: 0.7425rem;
+      --min-thumb: 1.65rem;
     }
   }
 </style>

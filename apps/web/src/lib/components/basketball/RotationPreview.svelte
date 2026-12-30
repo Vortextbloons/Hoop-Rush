@@ -74,7 +74,7 @@
         <strong class="preview-row-name">{row.name}</strong>
         <span class="preview-row-meta">
           {starter ? 'Starter' : 'Reserve'}
-          <RatingRing overall={row.overall} size="xs" />
+          <RatingRing overall={row.overall} size="sm" />
           {#if row.injured}· <b class={flagClass('out')}>Out</b>{/if}
           {#if row.resting}· <b class={flagClass('warn')}>Rest</b>{/if}
           {#if (row.returnGamesRemaining ?? 0) > 0}
@@ -167,7 +167,7 @@
     margin: 0;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1.35rem;
+    font-size: 1.6rem;
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
@@ -179,8 +179,8 @@
     gap: 0.375rem;
     margin: 0;
     color: var(--ui-muted, #a8b0be);
-    font-size: 0.72rem;
-    line-height: 1.35;
+    font-size: 0.85rem;
+    line-height: 1.4;
   }
 
   .preview-description-icon {
@@ -206,10 +206,10 @@
     display: flex;
     min-width: 0;
     align-items: center;
-    gap: 0.5rem;
-    padding: 0.4rem 0.45rem;
+    gap: 0.65rem;
+    padding: 0.55rem 0.65rem;
     border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.24rem;
+    border-radius: 0.35rem;
     background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 55%, transparent);
   }
 
@@ -224,8 +224,8 @@
 
   .preview-avatar {
     display: block;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.5rem;
+    height: 2.5rem;
     flex: none;
     overflow: hidden;
     border-radius: 999px;
@@ -242,9 +242,12 @@
   .preview-row-name {
     overflow: hidden;
     color: var(--ui-ink, #f3f1eb);
-    font-size: 0.75rem;
-    font-weight: 700;
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1.02rem;
+    font-weight: 800;
     line-height: 1.15;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -253,10 +256,10 @@
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.375rem;
+    gap: 0.4rem;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
-    font-size: 0.625rem;
+    font-size: 0.75rem;
   }
 
   .preview-row-meta b {
@@ -295,10 +298,10 @@
 
   .preview-min {
     flex: none;
-    min-width: 2rem;
+    min-width: 2.4rem;
     color: var(--ui-ink, #f3f1eb);
     font-family: var(--ui-font-display, var(--font-display));
-    font-size: 1.35rem;
+    font-size: 1.6rem;
     font-weight: 800;
     line-height: 1;
     text-align: right;
@@ -309,7 +312,7 @@
     margin-left: 0.05rem;
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-body, var(--font-sans));
-    font-size: 0.5625rem;
+    font-size: 0.7rem;
     font-weight: 600;
   }
 
@@ -317,17 +320,24 @@
     color: var(--ui-dim, #818a9a);
   }
 
-  /* Shared desktop scale-up (>=1024px) — keeps the Hot Seat density. */
+  /* Desktop scale-up (>=1024px): one more step up from the chunky base. */
   @media (min-width: 1024px) {
     .preview-row {
-      gap: 0.61rem;
-      padding: 0.488rem 0.549rem;
+      gap: 0.75rem;
+      padding: 0.65rem 0.75rem;
+    }
+    .preview-avatar {
+      width: 2.9rem;
+      height: 2.9rem;
+    }
+    .preview-row-name {
+      font-size: 1.15rem;
     }
     .preview-min {
-      font-size: 1.512rem;
+      font-size: 1.85rem;
     }
     .preview-min small {
-      font-size: 0.7425rem;
+      font-size: 0.8rem;
     }
   }
 </style>

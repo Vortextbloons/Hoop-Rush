@@ -91,5 +91,5 @@
   {onMinutes}
   {onToggleLock}
   {onAutoBalance}
-  note={`Drag, type, or tap − / + (press and hold to repeat) to set minutes (0–${HOT_SEAT_MAX_PLAYER_MINUTES}). Lock a player to protect their minutes when auto-balancing. Starters and reserves both count toward the ${HOT_SEAT_MINUTE_TOTAL}-minute budget.`}
+  note={`Drag the bar or tap − / + (hold to repeat) · 0–${HOT_SEAT_MAX_PLAYER_MINUTES} min each · lock to protect minutes when auto-balancing`}
 />

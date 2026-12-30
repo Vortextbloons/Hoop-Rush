@@ -1,4 +1,5 @@
 import {
+  FULL_COURT_MAX_ROTATION_PLAYERS,
   HOT_SEAT_MAX_PLAYER_MINUTES,
   HOT_SEAT_MINUTE_TOTAL,
   HOT_SEAT_MIN_ROSTER_SIZE,
@@ -516,9 +517,37 @@ export function resolveHotSeatRotation(
       resolvedForAvailable.get(player.playerId) ?? 0,
     );
   }
-  const selected = available.filter(
+  const selectedWithMinutes = available.filter(
     (player) => (resolvedForAvailable.get(player.playerId) ?? 0) > 0,
   );
+  // The full-court game accepts at most FULL_COURT_MAX_ROTATION_PLAYERS on
+  // a game roster. A deep roster (15 standard + two-ways) can resolve
+  // positive minutes for more than that — keep the starters and the
+  // highest-minute players, and zero the rest so the game input is legal.
+  let selected = selectedWithMinutes;
+  if (selectedWithMinutes.length > FULL_COURT_MAX_ROTATION_PLAYERS) {
+    const ranked = [...selectedWithMinutes].sort(
+      (left, right) =>
+        (resolvedForAvailable.get(right.playerId) ?? 0) -
+          (resolvedForAvailable.get(left.playerId) ?? 0) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    );
+    const keep = new Set<string>();
+    for (const starterId of starterResult.starters) {
+      if (selectedWithMinutes.some((player) => player.playerId === starterId)) {
+        keep.add(starterId);
+      }
+    }
+    for (const player of ranked) {
+      if (keep.size >= FULL_COURT_MAX_ROTATION_PLAYERS) break;
+      keep.add(player.playerId);
+    }
+    selected = selectedWithMinutes.filter((player) => keep.has(player.playerId));
+    for (const player of selectedWithMinutes) {
+      if (!keep.has(player.playerId)) minuteTargets[player.playerId] = 0;
+    }
+  }
   return {
     starters: starterResult.starters,
     selected,

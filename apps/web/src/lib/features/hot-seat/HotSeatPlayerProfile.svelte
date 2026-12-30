@@ -235,7 +235,8 @@
       </h2>
       {#if player.hometown}
         <p class="hs-profile-hometown">
-          {player.hometown}{#if player.country} · {player.country}{/if}
+          {player.hometown}{#if player.country}
+            · {player.country}{/if}
         </p>
       {/if}
 
