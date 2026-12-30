@@ -17,6 +17,8 @@
     patienceBandTone,
     seatStatusLabel,
     seatStatusTone,
+    showsOwnerPressure,
+    variantOfRun,
   } from './hot-seat-presentation.js';
   import { flipDurationMs } from './hot-seat-motion.js';
 
@@ -29,6 +31,7 @@
   } = $props();
 
   const controller = useHotSeatController();
+  const ownerPressure = $derived(showsOwnerPressure(variantOfRun(run)));
 
   const patience = $derived(controller.patienceBoard);
   const riskyPlayers = $derived(
@@ -82,7 +85,7 @@
     </Alert>
   {/if}
 
-  {#if run.seatAssessments.length > 0}
+  {#if ownerPressure && run.seatAssessments.length > 0}
     <section class="hs-seat-log hs-deck" aria-label="Annual ownership reviews">
       <header class="hs-seat-log-head">
         <div class="grid gap-0.5">
@@ -91,7 +94,7 @@
         </div>
         {#if run.frozenOutcome !== null}
           <Button tone="secondary" size="sm" onclick={() => controller.openFrozenReport()}>
-            View frozen report
+            View challenge report
           </Button>
         {/if}
       </header>

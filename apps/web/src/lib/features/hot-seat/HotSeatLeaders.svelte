@@ -160,15 +160,19 @@
   }
 </script>
 
-{#snippet entryRowContent(entry: LeaderBoardEntry)}
-  <span class="hs-leader-rank">{entry.rank}</span>
-  <span class="hs-leader-face" data-team={scope === 'teams' ? 'true' : undefined}>
+{#snippet leaderFace(entry: LeaderBoardEntry, faceClass: string)}
+  <span class={faceClass} data-team={scope === 'teams' ? 'true' : undefined}>
     {#if scope === 'teams'}
       <TeamLogo team={teamIdentityFor(entry)} seasonKey={run.seasonKey} size="xs" />
     {:else}
       <PlayerPortrait playerId={entry.primaryId} displayName={entry.displayName} variant="circle" />
     {/if}
   </span>
+{/snippet}
+
+{#snippet entryRowContent(entry: LeaderBoardEntry)}
+  <span class="hs-leader-rank">{entry.rank}</span>
+  {@render leaderFace(entry, 'hs-leader-face')}
   <span class="hs-leader-id">
     <span class="hs-leader-name">
       <strong>{entry.displayName}</strong>
@@ -190,6 +194,19 @@
   {:else}
     <span class="hs-leader-chevron-space" aria-hidden="true"></span>
   {/if}
+{/snippet}
+
+{#snippet pursuitRowContent(entry: LeaderBoardEntry)}
+  <span class="hs-pursuit-rank">#{entry.rank}</span>
+  {@render leaderFace(entry, 'hs-pursuit-face')}
+  <span class="hs-pursuit-id">
+    <strong>{entry.displayName}</strong>
+    <span>{entry.detail}</span>
+  </span>
+  <span class="hs-pursuit-gap">
+    <strong>{entry.displayValue}</strong>
+    <span>{pursuitGap(entry)}</span>
+  </span>
 {/snippet}
 
 {#snippet spotlightContent(entry: LeaderBoardEntry)}
@@ -326,30 +343,7 @@
                       aria-label={entryAriaLabel(entry)}
                       onclick={() => openEntry(entry)}
                     >
-                      <span class="hs-pursuit-rank">#{entry.rank}</span>
-                      <span class="hs-pursuit-face">
-                        {#if scope === 'teams'}
-                          <TeamLogo
-                            team={teamIdentityFor(entry)}
-                            seasonKey={run.seasonKey}
-                            size="xs"
-                          />
-                        {:else}
-                          <PlayerPortrait
-                            playerId={entry.primaryId}
-                            displayName={entry.displayName}
-                            variant="circle"
-                          />
-                        {/if}
-                      </span>
-                      <span class="hs-pursuit-id">
-                        <strong>{entry.displayName}</strong>
-                        <span>{entry.detail}</span>
-                      </span>
-                      <span class="hs-pursuit-gap">
-                        <strong>{entry.displayValue}</strong>
-                        <span>{pursuitGap(entry)}</span>
-                      </span>
+                      {@render pursuitRowContent(entry)}
                     </button>
                   {:else}
                     <div
@@ -357,30 +351,7 @@
                       data-user={entry.isUserTeam ? 'true' : undefined}
                       style={`--team-primary:${teamColorsOf(entry.teamId).primary}`}
                     >
-                      <span class="hs-pursuit-rank">#{entry.rank}</span>
-                      <span class="hs-pursuit-face">
-                        {#if scope === 'teams'}
-                          <TeamLogo
-                            team={teamIdentityFor(entry)}
-                            seasonKey={run.seasonKey}
-                            size="xs"
-                          />
-                        {:else}
-                          <PlayerPortrait
-                            playerId={entry.primaryId}
-                            displayName={entry.displayName}
-                            variant="circle"
-                          />
-                        {/if}
-                      </span>
-                      <span class="hs-pursuit-id">
-                        <strong>{entry.displayName}</strong>
-                        <span>{entry.detail}</span>
-                      </span>
-                      <span class="hs-pursuit-gap">
-                        <strong>{entry.displayValue}</strong>
-                        <span>{pursuitGap(entry)}</span>
-                      </span>
+                      {@render pursuitRowContent(entry)}
                     </div>
                   {/if}
                 </li>

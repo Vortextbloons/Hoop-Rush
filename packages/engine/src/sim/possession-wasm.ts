@@ -8,7 +8,6 @@ import { havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { creationScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { ENGINE_CONSTANTS as C } from './constants.ts';
-import { shootingFoulProbability } from './fouls.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { prepareTeam, type TeamPrep } from './prepare.ts';
 import type { GameRecorder, RecorderPlayer, RecorderSide, SideIndex } from './recorder.ts';
@@ -948,9 +947,7 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
       data.push(...(blockVariants[1]?.[1] ?? blockVariants[0]?.[1] ?? []));
       for (const shooter of team.players) {
         for (const defender of teams[other].players) {
-          for (const zone of SHOT_ZONES) {
-            data.push(shootingFoulProbability(shooter, defender, zone, profile));
-          }
+          data.push(...shootingFoulRatesForPair(shooter, defender, profile));
         }
       }
       const assistVariants = buildAssistVariants(

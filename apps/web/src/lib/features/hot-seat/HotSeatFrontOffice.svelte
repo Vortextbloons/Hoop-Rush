@@ -51,7 +51,7 @@
     capTierTone,
     contractTypeLabel,
     deadlineStatusOf,
-    displayDollarYearLabel,
+    displayDollarYearLabelForRun,
     displayDollarsOf,
     formatMoneyForScenario,
     frozenAssetIdsOf,
@@ -83,7 +83,7 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
   const section = $derived(controller.frontOfficeSection);
   const deadline = $derived(deadlineStatusOf(run));
@@ -763,7 +763,7 @@
                                 {:else}
                                   <div class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
                                     <TextField
-                                      label={`$/yr (M � ${displayDollarYearLabel(scenarioId)})`}
+                                      label={`$/yr (M � ${displayDollarYearLabelForRun(run)})`}
                                       size="sm"
                                       type="number"
                                       step="0.5"
@@ -1079,7 +1079,7 @@
 
                                   <div class="grid grid-cols-3 gap-2">
                                     <TextField
-                                      label={`$/yr (M � ${displayDollarYearLabel(scenarioId)})`}
+                                      label={`$/yr (M � ${displayDollarYearLabelForRun(run)})`}
                                       size="sm"
                                       type="number"
                                       step="0.5"
@@ -1300,7 +1300,7 @@
                                       </p>
                                       <div class="grid grid-cols-2 gap-2">
                                         <TextField
-                                          label={`New deal $/yr (M � ${displayDollarYearLabel(scenarioId)})`}
+                                          label={`New deal $/yr (M � ${displayDollarYearLabelForRun(run)})`}
                                           size="sm"
                                           type="number"
                                           step="0.5"
@@ -1527,8 +1527,8 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p class="hs-kicker">
-                  {team.abbreviation} cap sheet � {capSeasonYear} � {displayDollarYearLabel(
-                    scenarioId,
+                  {team.abbreviation} cap sheet � {capSeasonYear} � {displayDollarYearLabelForRun(
+                    run,
                   )}
                 </p>
                 <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
@@ -1536,7 +1536,7 @@
                 </h2>
                 <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
                   Season-aware cap lines, luxury tax, both aprons, and every contract on the books �
-                  in {displayDollarYearLabel(scenarioId)}.
+                  in {displayDollarYearLabelForRun(run)}.
                 </p>
               </div>
               <Badge tone={capTierTone(capPresentation.tier)}>

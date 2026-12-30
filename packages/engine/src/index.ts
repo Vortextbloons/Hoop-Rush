@@ -1,5 +1,6 @@
 export { canPlay } from './domain/positions.ts';
 export { seriesWinnerOf, seriesWinsOf } from './league/playoffs.ts';
+export { PLAYOFF_EFFECT_STRENGTH } from './modes/shared/playoff-performance.ts';
 export { slotRequirement, validateLineup } from './domain/lineup.ts';
 export {
   planLineupReposition,
@@ -129,147 +130,26 @@ export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
 export * from './modes/rewrite/index.ts';
 export {
-  fullCourtDraftIndexOf,
-  fullCourtEligibleCandidates,
-  fullCourtSalaryDollarsOf,
-  type FullCourtCatalogIndex,
-} from './modes/full-court/draft-catalog.ts';
-export {
-  applyFullCourtCommand,
-  createFullCourtDraftState,
-  fullCourtPurchasePhaseRejection,
-  fullCourtSwapPhaseRejection,
-  type FullCourtPurchasePhase,
-} from './modes/full-court/draft-commands.ts';
-export {
-  fullCourtInsuranceAvailable,
-  fullCourtInsuranceAvailablePlayoffs,
-  fullCourtPerkHealth,
-  type FullCourtPerkEffects,
-  type FullCourtPerkHealth,
-} from './modes/full-court/perks.ts';
-export {
-  fullCourtAbsenceTolerance,
-  fullCourtAssessPick,
-  fullCourtDepthForecast,
-  fullCourtPayrollDollars,
-  fullCourtPayrollStatus,
-  fullCourtPerkSpendDollars,
-  fullCourtWarChestDollars,
-} from './modes/full-court/draft-economy.ts';
-export { fullCourtStateDigest } from './modes/full-court/state-digest.ts';
-export {
-  assertFullCourtCoachingRoster,
-  defaultFullCourtCoachingRotation,
-  fullCourtCoachingRuleIdsUnique,
-  fullCourtFoulTroubleReplacementValid,
-  fullCourtIsRosterFive,
-  fullCourtNamedUnitPlannedMinutes,
-  fullCourtPlayerIdsOnRoster,
-  fullCourtScoringOptionsConflict,
-} from './modes/full-court/coaching.ts';
-export {
   projectFullCourtRotation,
   unitNameForPlayerIds,
   type FullCourtRotationPlanInput,
   type FullCourtRotationProjection,
-} from './modes/full-court/rotation.ts';
+} from './league-game/rotation.ts';
 export {
   simulateRecordedFullCourtGame,
   type FullCourtGameInput,
   type FullCourtGameResult,
   type FullCourtTapeEvent,
-} from './modes/full-court/game.ts';
-export {
-  buildFullCourtRegularSeason,
-  fullCourtRegularSeasonGameInput,
-  type FullCourtRegularSeason,
-} from './modes/full-court/regular-season.ts';
-export {
-  fullCourtTrainingCampSeed,
-  simulateFullCourtTrainingCamp,
-  type FullCourtTrainingCampOptions,
-} from './modes/full-court/preparation.ts';
-export {
-  FULL_COURT_HEAVY_LOAD_BASIS_POINTS,
-  fullCourtHealthProjection,
-  type FullCourtGameHealthOutcome,
-  type FullCourtHealthProjection,
-} from './modes/full-court/health.ts';
-export {
-  createFullCourtSeasonCheckpoint,
-  lockFullCourtRegularSeason,
-  assembleFullCourtSlot,
-  simulateFullCourtAiGames,
-  simulateFullCourtSeasonSlot,
-  simulateFullCourtUserSlot,
-  type FullCourtAiGameChunk,
-  type FullCourtUserSlotOutcome,
-  type FullCourtSeasonLock,
-  type FullCourtSeasonSlotOptions,
-  type FullCourtSeasonSlotOutcome,
-} from './modes/full-court/season-slot.ts';
-export { type FullCourtInjuryEvent } from './modes/full-court/injuries.ts';
-export { fullCourtPressureEnergyScale } from './modes/full-court/tactics.ts';
-export {
-  fullCourtLineupFitReport,
-  type FullCourtLineupFinding,
-} from './modes/full-court/scouting.ts';
-export {
-  fullCourtLeagueWeaknesses,
-  type FullCourtOpponentWeaknessCode,
-} from './modes/full-court/opponent-film.ts';
+} from './league-game/game.ts';
+export { type FullCourtInjuryEvent } from './league-game/injuries.ts';
+export { fullCourtPressureEnergyScale } from './league-game/tactics.ts';
 export {
   buildFullCourtGameLineups,
   buildFullCourtGameLineupsFromFacts,
   buildFullCourtGameReport,
   fullCourtUserGameView,
-} from './modes/full-court/report.ts';
-export {
-  buildFullCourtAwards,
-  buildFullCourtPlayerSeasonStats,
-  restoreFullCourtAwards,
-  type FullCourtAwardCandidate,
-  type FullCourtAwardResult,
-  type FullCourtAwardsBoard,
-  type FullCourtPlayerSeasonRow,
-} from './modes/full-court/awards.ts';
-export { evaluateFullCourtAchievements } from './modes/full-court/achievements.ts';
-export {
-  buildFullCourtCompletedSeason,
-  buildFullCourtSeasonStats,
-  buildFullCourtSeasonSummary,
-  fullCourtCompletedGameScoreFacts,
-} from './modes/full-court/report-season.ts';
-export { fullCourtTeamPlayerStats } from './modes/full-court/score.ts';
-export {
-  FULL_COURT_IMPACT_MIN_POSSESSIONS,
-  buildFullCourtImpact,
-  type FullCourtImpactComponent,
-  type FullCourtImpactModelKey,
-  type FullCourtImpactRow,
-  type FullCourtImpactSummary,
-} from './modes/full-court/impact.ts';
+} from './league-game/report.ts';
 export * from './impact/index.ts';
-export {
-  fullCourtPlayoffSeeds,
-  fullCourtStandings,
-  type FullCourtStandings,
-  type FullCourtStandingsRow,
-} from './modes/full-court/standings.ts';
-export {
-  lockFullCourtPlayoffs,
-  createFullCourtPlayoffCheckpoint,
-  fullCourtPlayoffView,
-  fullCourtUserNextPlayoffMatchup,
-  simulateFullCourtPlayoffGame,
-  fullCourtIndependentPlayoffFixtures,
-  prepareFullCourtPlayoffAiGame,
-  type FullCourtPlayoffGameOutcome,
-  type FullCourtPlayoffLock,
-  type FullCourtPlayoffOpponentPreview,
-  type FullCourtPlayoffSeries,
-} from './modes/full-court/playoffs.ts';
 export * from './profile.ts';
 export * from './draft-lab/index.ts';
 export * from './prospect-gen/index.ts';

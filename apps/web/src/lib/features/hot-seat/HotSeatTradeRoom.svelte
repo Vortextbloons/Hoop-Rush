@@ -40,10 +40,13 @@
     userTeamOf,
   } from './hot-seat-presentation.js';
   import {
+    formatSignedValue,
     incomingOfferExpiryLabel,
     liveHotSeatIncomingOffers,
     offerValueDelta,
     sortOffersByValue,
+    sumTradeSalaries,
+    toggleTradePieceId,
     tradeMarketWindowOf,
     tradeProposalLines,
     tradeSalaryImpact,
@@ -83,7 +86,7 @@
     if (takeTradeViewRequest()) view = 'incoming';
   });
 
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
   const deadline = $derived(deadlineStatusOf(run));
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
   const frozenAssetIds = $derived(frozenAssetIdsOf(run));
@@ -243,25 +246,12 @@
   // partner/third). Package salary sums below stay player-only by design.
   const currentPayrollSim = $derived(capPresentation.payrollDollars);
   const partnerPayrollSim = $derived(teamPayrollDollarsOf(run, effectivePartnerId));
-  const outgoingSalarySim = $derived(
-    sendPlayerIds.reduce(
-      (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
-      0,
-    ),
-  );
-  const incomingSalarySim = $derived(
-    recvPlayerIds.reduce(
-      (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
-      0,
-    ),
-  );
+  const salaryOfPlayer = (id: string): number | undefined =>
+    playerById.get(id as PlayerId)?.contract.salaryDollars;
+  const outgoingSalarySim = $derived(sumTradeSalaries(sendPlayerIds, salaryOfPlayer));
+  const incomingSalarySim = $derived(sumTradeSalaries(recvPlayerIds, salaryOfPlayer));
   const thirdPayrollSim = $derived(teamPayrollDollarsOf(run, effectiveThirdId));
-  const thirdOutgoingSalarySim = $derived(
-    thirdPlayerIds.reduce(
-      (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
-      0,
-    ),
-  );
+  const thirdOutgoingSalarySim = $derived(sumTradeSalaries(thirdPlayerIds, salaryOfPlayer));
   // Cycle routing [you -> partner -> third -> you]: each club's incoming
   // salary is its predecessor's outgoing package.
   const userIncomingSalarySim = $derived(
@@ -380,14 +370,6 @@
     return assetShortLabel(asset, abbrOf);
   }
 
-  function toggleId(list: string[], id: string): string[] {
-    return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
-  }
-
-  function signedValue(value: number): string {
-    return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
-  }
-
   function changeShopKind(next: 'player' | 'draft-asset'): void {
     shopKind = next;
     shopTargetId = '';
@@ -449,11 +431,11 @@
 
   function toggleBuilderPlayer(side: 'user' | 'partner' | 'third', playerId: string): void {
     if (side === 'user') {
-      sendPlayerIds = toggleId(sendPlayerIds, playerId);
+      sendPlayerIds = toggleTradePieceId(sendPlayerIds, playerId);
     } else if (side === 'third') {
-      thirdPlayerIds = toggleId(thirdPlayerIds, playerId);
+      thirdPlayerIds = toggleTradePieceId(thirdPlayerIds, playerId);
     } else {
-      recvPlayerIds = toggleId(recvPlayerIds, playerId);
+      recvPlayerIds = toggleTradePieceId(recvPlayerIds, playerId);
     }
     resetReviewState();
     scheduleAutoEvaluate();
@@ -461,11 +443,11 @@
 
   function toggleBuilderAsset(side: 'user' | 'partner' | 'third', assetId: string): void {
     if (side === 'user') {
-      sendAssetIds = toggleId(sendAssetIds, assetId);
+      sendAssetIds = toggleTradePieceId(sendAssetIds, assetId);
     } else if (side === 'third') {
-      thirdAssetIds = toggleId(thirdAssetIds, assetId);
+      thirdAssetIds = toggleTradePieceId(thirdAssetIds, assetId);
     } else {
-      recvAssetIds = toggleId(recvAssetIds, assetId);
+      recvAssetIds = toggleTradePieceId(recvAssetIds, assetId);
     }
     resetReviewState();
     scheduleAutoEvaluate();
@@ -1236,13 +1218,13 @@
                           class="trade-counter-net"
                           data-tone={c.userNetGain >= 0 ? 'good' : 'bad'}
                         >
-                          You {signedValue(c.userNetGain)}
+                          You {formatSignedValue(c.userNetGain)}
                         </span>
                         <span
                           class="trade-counter-net"
                           data-tone={c.partnerNetGain >= 0 ? 'good' : 'bad'}
                         >
-                          Them {signedValue(c.partnerNetGain)}
+                          Them {formatSignedValue(c.partnerNetGain)}
                         </span>
                       </div>
                       <Button

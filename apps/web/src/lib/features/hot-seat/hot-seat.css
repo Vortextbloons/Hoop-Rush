@@ -21,9 +21,10 @@
   --hs-muted: #a8b0be;
   --hs-dim: #818a9a;
 
-  /* Team-color identity (overridden inline via themeVarsForScenario & per data-scenario) */
-  --hs-rim: #007ac1;
-  --hs-rim-2: #ef3b24;
+  /* Team-color identity (overridden inline from the run's user team;
+     scripted scenarios keep their era rim via data-scenario below) */
+  --hs-rim: #4c7ea8;
+  --hs-rim-2: #737b8a;
   --hs-rim-ink: #f7f9fc;
   --hs-rim-text: color-mix(in oklab, var(--hs-rim) 58%, #f3f1eb);
   --hs-rim-soft: color-mix(in oklab, var(--hs-rim) 16%, transparent);

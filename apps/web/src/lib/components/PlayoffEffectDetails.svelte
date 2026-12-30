@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { PlayoffAdjustment, CapRushPlayoffApplied } from '@hoop-rush/data-contracts';
-  import { CAP_RUSH_PLAYOFF_EFFECT_STRENGTH } from '@hoop-rush/engine';
+  import { PLAYOFF_EFFECT_STRENGTH } from '@hoop-rush/engine';
 
   let { adjustment, applied }: { adjustment: PlayoffAdjustment; applied: CapRushPlayoffApplied } =
     $props();
@@ -177,8 +177,8 @@
     Expected and actual counting stats are per 100 estimated possessions.
     {#if adjustment.modelVersion === 'opponent-pace-v2'}
       Shot volume uses attempts, independently of shooting efficiency. Free throws use the player's
-      regular-season baseline. Supported effects use {CAP_RUSH_PLAYOFF_EFFECT_STRENGTH}x gameplay
-      strength before caps.
+      regular-season baseline. Supported effects use {PLAYOFF_EFFECT_STRENGTH}x gameplay strength
+      before caps.
     {:else}
       This saved model uses combined true shooting and scoring-derived shot volume.
     {/if}

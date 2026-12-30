@@ -9,6 +9,10 @@ export type JsonData =
   | { readonly [key: string]: JsonData | undefined };
 
 export function canonicalJsonData(value: JsonData): string {
+  const parts: string[] = [];
+  if (encodeCanonical(value, parts, true)) return parts.join('');
+  // Exotic inputs (class instances, toJSON, bigint, top-level undefined) keep the
+  // historical JSON round-trip behavior exactly.
   return canonicalJson(JSON.parse(JSON.stringify(value)) as JsonData);
 }
 
@@ -92,44 +96,83 @@ export function immutableCanonicalSchema<T extends object>(schema: z.ZodType<T>)
 
 const encodedKeyCache = new Map<string, string>();
 
-export function canonicalJson(value: unknown): string {
-  return encode(value);
-
-  function encode(value: unknown): string {
-    if (value === null) return 'null';
-    if (typeof value === 'object') {
-      const cached = immutableJson.get(value);
-      if (cached !== undefined) return cached;
-    }
-    if (Array.isArray(value)) {
-      let out = '[';
-      for (let i = 0; i < value.length; i += 1) {
-        if (i > 0) out += ',';
-        out += encode(value[i]);
-      }
-      return `${out}]`;
-    }
-    if (typeof value === 'object') {
-      const record = value as Record<string, unknown>;
-      const keys = Object.keys(record).sort();
-      let out = '{';
-      let first = true;
-      for (let i = 0; i < keys.length; i += 1) {
-        const key = keys[i];
-        if (key === undefined) continue;
-        const entry = record[key];
-        if (entry === undefined) continue;
-        let encodedKey = encodedKeyCache.get(key);
-        if (encodedKey === undefined) {
-          encodedKey = JSON.stringify(key);
-          if (encodedKeyCache.size < 4096) encodedKeyCache.set(key, encodedKey);
-        }
-        if (!first) out += ',';
-        first = false;
-        out += `${encodedKey}:${encode(entry)}`;
-      }
-      return `${out}}`;
-    }
-    return JSON.stringify(value);
+function encodedKey(key: string): string {
+  let encoded = encodedKeyCache.get(key);
+  if (encoded === undefined) {
+    encoded = JSON.stringify(key);
+    if (encodedKeyCache.size < 4096) encodedKeyCache.set(key, encoded);
   }
+  return encoded;
+}
+
+/**
+ * Shared canonical encoder writing into `parts`. General mode preserves
+ * canonicalJson's historical output byte-for-byte; JsonData mode is
+ * round-trip faithful for plain data and returns false for exotic values.
+ */
+function encodeCanonical(value: unknown, parts: string[], jsonData: boolean): boolean {
+  if (value === null) {
+    parts.push('null');
+    return true;
+  }
+  if (!jsonData && typeof value === 'object') {
+    const cached = immutableJson.get(value);
+    if (cached !== undefined) {
+      parts.push(cached);
+      return true;
+    }
+  }
+  if (Array.isArray(value)) {
+    if (jsonData && typeof (value as { toJSON?: unknown }).toJSON === 'function') return false;
+    parts.push('[');
+    for (let i = 0; i < value.length; i += 1) {
+      if (i > 0) parts.push(',');
+      const entry: unknown = value[i];
+      if (
+        jsonData &&
+        (entry === undefined || typeof entry === 'function' || typeof entry === 'symbol')
+      ) {
+        parts.push('null');
+      } else if (!encodeCanonical(entry, parts, jsonData)) {
+        return false;
+      }
+    }
+    parts.push(']');
+    return true;
+  }
+  if (typeof value === 'object') {
+    if (jsonData) {
+      const proto: unknown = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) return false;
+      if (typeof (value as { toJSON?: unknown }).toJSON === 'function') return false;
+    }
+    const record = value as Record<string, unknown>;
+    parts.push('{');
+    let first = true;
+    for (const key of Object.keys(record).sort()) {
+      const entry: unknown = record[key];
+      if (entry === undefined) continue;
+      if (jsonData && (typeof entry === 'function' || typeof entry === 'symbol')) continue;
+      if (!first) parts.push(',');
+      first = false;
+      parts.push(encodedKey(key), ':');
+      if (!encodeCanonical(entry, parts, jsonData)) return false;
+    }
+    parts.push('}');
+    return true;
+  }
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    parts.push(JSON.stringify(value));
+    return true;
+  }
+  if (jsonData) return false;
+  parts.push(JSON.stringify(value) ?? 'undefined');
+  return true;
+}
+
+export function canonicalJson(value: unknown): string {
+  if (typeof value !== 'object') return JSON.stringify(value) as string;
+  const parts: string[] = [];
+  encodeCanonical(value, parts, false);
+  return parts.join('');
 }

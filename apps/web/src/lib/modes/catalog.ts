@@ -4,37 +4,38 @@ import type { ModeDefinition } from './types';
 import {
   capRushResumeLoader,
   classicResumeLoader,
-  fullCourtResumeLoader,
   havocResumeLoader,
-  hotSeatResumeLoader,
-  rewriteResumeLoader,
-  sandboxResumeLoader,
+  mynbaResumeLoader,
 } from './resume';
 
 export const modeCatalog: readonly ModeDefinition[] = [
   {
-    id: 'rewrite',
-    label: 'Rewrite',
+    id: 'mynba',
+    label: 'MyNBA',
     description:
-      'Take over a real NBA team and coach its 82-game season and playoffs. Get graded against what really happened.',
+      'Your franchise universe: run any team in any season, survive the Hot Seat clock, replay history, or draft a fantasy roster — each save lives in its own slot.',
     discovery: {
-      homeOrder: 5,
-      navigationOrder: 5,
-      cta: 'Start a rewrite',
-      accent: true,
-      artwork: 'images/modes/rewrite.jpg',
-      heroArtwork: 'images/heroes/rewrite.webp',
-      highlights: ['82-Game Season', 'Real History', 'Coach the Run'],
+      homeOrder: 0,
+      navigationOrder: 0,
+      cta: 'Enter MyNBA',
+      artwork: 'images/modes/hot-seat.png',
+      heroArtwork: 'images/heroes/mynba.jpg',
+      highlights: ['Franchise', 'Hot Seat', 'Historical', 'Fantasy Draft'],
     },
-    solo: { href: '/rewrite', warmPlayersIndex: true, loadResume: rewriteResumeLoader },
+    solo: {
+      href: '/mynba',
+      warmPlayersIndex: true,
+      loadResume: mynbaResumeLoader,
+    },
   },
   {
     id: 'classic',
     label: 'Classic',
-    description: '5 rounds. Each assigns a franchise + decade. One reroll each, then build.',
+    description:
+      '5 rounds. Each assigns a franchise + decade. One reroll each, then build — or jump in Sandbox-free with any five peak seasons.',
     discovery: {
-      homeOrder: 0,
-      navigationOrder: 0,
+      homeOrder: 1,
+      navigationOrder: 1,
       cta: 'Start classic',
       artwork: 'images/modes/classic.jpg',
       heroArtwork: 'images/heroes/classic.webp',
@@ -79,25 +80,6 @@ export const modeCatalog: readonly ModeDefinition[] = [
       ],
       load: () =>
         import('../features/fixed-five/mode-adapter').then((module) => module.fixedFiveModeAdapter),
-    },
-  },
-  {
-    id: 'sandbox',
-    label: 'Sandbox',
-    description: 'Pick any 5 peak seasons, then play all 30 teams.',
-    discovery: {
-      homeOrder: 1,
-      navigationOrder: 1,
-      cta: 'Start sandbox',
-      artwork: 'images/modes/sandbox.jpg',
-      heroArtwork: 'images/heroes/sandbox.webp',
-      highlights: ['Any 5 Peak Seasons', 'All 30 Teams', 'No Rules'],
-    },
-    solo: {
-      href: '/sandbox',
-      warmPlayersIndex: true,
-      history: { href: 'sandbox/history/' },
-      loadResume: sandboxResumeLoader,
     },
   },
   {
@@ -181,40 +163,22 @@ export const modeCatalog: readonly ModeDefinition[] = [
         ),
     },
   },
-  {
-    id: 'full-court',
-    label: 'Full Court',
-    description:
-      'Regular or Sandbox: draft six to twelve historical players and put your bench to work across an 82-game season and four playoff rounds.',
-    discovery: {
-      homeOrder: 4,
-      navigationOrder: 4,
-      cta: 'Start Full Court',
-      artwork: 'images/modes/full-court.jpg',
-      heroArtwork: 'images/heroes/full-court.webp',
-      highlights: ['Deep Bench', '6–12 Players', 'Four Playoff Rounds'],
-    },
-    solo: {
-      href: '/full-court',
-      history: { href: 'full-court/history/' },
-      loadResume: fullCourtResumeLoader,
-    },
-  },
+  // Hot Seat is no longer a standalone discovery — it lives inside MyNBA as
+  // a variant. Its /hot-seat entry route stays as a deep link (no
+  // home/navigation order). Rewrite and Full Court are removed entirely
+  // (absorbed into MyNBA Historical and Fantasy Draft variants).
   {
     id: 'hot-seat',
     label: 'Hot Seat',
     description:
       'Run a franchise on a four-season clock: manage the roster, survive the owner, and chase a title before the seat goes cold.',
     discovery: {
-      homeOrder: 6,
-      navigationOrder: 6,
       cta: 'Take the seat',
       artwork: 'images/modes/hot-seat.png',
       highlights: ['Four-Season Clock', 'Run the Front Office', 'Survive the Owner'],
     },
     solo: {
       href: '/hot-seat',
-      loadResume: hotSeatResumeLoader,
     },
   },
 ] satisfies readonly ModeDefinition[];

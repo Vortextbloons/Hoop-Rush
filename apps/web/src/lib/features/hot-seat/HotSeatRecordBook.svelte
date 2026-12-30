@@ -4,14 +4,15 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
+  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     buildHotSeatRecordBookView,
     recentGameLabel,
     type RecordBookPlayerGameEntry,
     type RecordBookSeasonLeaderCategory,
+    type RecordBookSeasonLeaderEntry,
   } from './hot-seat-record-book.ts';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
   import type { HotSeatTeam } from '@hoop-rush/data-contracts';
@@ -116,26 +117,30 @@
   {/if}
 {/snippet}
 
+{#snippet seasonRowContent(entry: RecordBookSeasonLeaderEntry, index: number)}
+  <span class="hs-record-season-rank">{index + 1}</span>
+  <span class="hs-record-season-id">
+    <strong>{seasonLeaderName(entry)}</strong>
+    <span>{entry.teamName} · {entry.seasonKey}</span>
+  </span>
+  <strong class="hs-record-season-value">
+    {entry.displayValue}
+  </strong>
+{/snippet}
+
 <div class="hs-record-book grid min-w-0 gap-4">
-  <Panel
-    as="section"
-    padding="md"
+  <HotSeatSectionPanel
     class="hs-glass hs-record-wall"
     aria-label="Franchise record wall"
+    eyebrow="Franchise record book"
+    title="Record wall"
+    description="All-time single-season and single-game marks from your franchise, combining archived seasons and the current campaign."
   >
-    <header class="hs-record-head">
-      <div class="min-w-0">
-        <p class="hs-kicker">Franchise record book</p>
-        <h3 class="hs-heading m-0 mt-0.5">Record wall</h3>
-        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-          All-time single-season and single-game marks from your franchise, combining archived
-          seasons and the current campaign.
-        </p>
-      </div>
+    {#snippet actions()}
       <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>
         {view.archivedSeasons} archived {view.archivedSeasons === 1 ? 'season' : 'seasons'}
       </Badge>
-    </header>
+    {/snippet}
 
     <div class="hs-record-wall-grid">
       <article class="hs-record-card" data-empty={comeback === null ? 'true' : undefined}>
@@ -218,21 +223,15 @@
         </p>
       </article>
     </div>
-  </Panel>
+  </HotSeatSectionPanel>
 
   <div class="hs-record-columns">
-    <Panel
-      as="section"
-      padding="md"
+    <HotSeatSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="Team game records"
+      eyebrow="Team single-game marks"
+      title="Scoreboard records"
     >
-      <header class="hs-record-head">
-        <div>
-          <p class="hs-kicker">Team single-game marks</p>
-          <h3 class="hs-heading m-0 mt-0.5">Scoreboard records</h3>
-        </div>
-      </header>
       <div class="grid gap-2.5">
         <article class="hs-record-line" data-empty={mostPoints === null ? 'true' : undefined}>
           <div class="hs-record-line-main">
@@ -274,21 +273,17 @@
           </p>
         </article>
       </div>
-    </Panel>
+    </HotSeatSectionPanel>
 
-    <Panel
-      as="section"
-      padding="md"
+    <HotSeatSectionPanel
       class="hs-glass grid content-start gap-3"
       aria-label="All-time season leaders"
+      eyebrow="All-time single-season leaders"
+      title="Season leaderboards"
     >
-      <header class="hs-record-head">
-        <div>
-          <p class="hs-kicker">All-time single-season leaders</p>
-          <h3 class="hs-heading m-0 mt-0.5">Season leaderboards</h3>
-        </div>
+      {#snippet actions()}
         <Badge tone="neutral">Top 5 each</Badge>
-      </header>
+      {/snippet}
 
       <div class="hs-record-season-grid">
         {#each seasonColumns as column (column.key)}
@@ -313,28 +308,14 @@
                         aria-haspopup="dialog"
                         onclick={() => openPlayer(entry.playerId)}
                       >
-                        <span class="hs-record-season-rank">{index + 1}</span>
-                        <span class="hs-record-season-id">
-                          <strong>{seasonLeaderName(entry)}</strong>
-                          <span>{entry.teamName} · {entry.seasonKey}</span>
-                        </span>
-                        <strong class="hs-record-season-value">
-                          {entry.displayValue}
-                        </strong>
+                        {@render seasonRowContent(entry, index)}
                       </button>
                     {:else}
                       <div
                         class="hs-record-season-row"
                         data-user={entry.teamId === run.userTeamId ? 'true' : undefined}
                       >
-                        <span class="hs-record-season-rank">{index + 1}</span>
-                        <span class="hs-record-season-id">
-                          <strong>{seasonLeaderName(entry)}</strong>
-                          <span>{entry.teamName} · {entry.seasonKey}</span>
-                        </span>
-                        <strong class="hs-record-season-value">
-                          {entry.displayValue}
-                        </strong>
+                        {@render seasonRowContent(entry, index)}
                       </div>
                     {/if}
                   </li>
@@ -344,22 +325,18 @@
           </div>
         {/each}
       </div>
-    </Panel>
+    </HotSeatSectionPanel>
   </div>
 
-  <Panel
-    as="section"
-    padding="md"
+  <HotSeatSectionPanel
     class="hs-glass grid content-start gap-3"
     aria-label="Franchise single-game player highs"
+    eyebrow="Franchise single-game highs"
+    title="Player record book"
   >
-    <header class="hs-record-head">
-      <div>
-        <p class="hs-kicker">Franchise single-game highs</p>
-        <h3 class="hs-heading m-0 mt-0.5">Player record book</h3>
-      </div>
+    {#snippet actions()}
       <Badge tone="neutral">Regular season + playoffs</Badge>
-    </header>
+    {/snippet}
     <div class="hs-record-player-grid">
       {#each categories as category (category.key)}
         {@const entry = view.franchisePlayerGameHighs[category.key]}
@@ -423,16 +400,12 @@
         message="Sim regular-season games to populate the record wall and all-time leaderboards."
       />
     {/if}
-  </Panel>
+  </HotSeatSectionPanel>
 </div>
 
 <HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
-  .hs-record-head {
-    display: grid;
-    gap: 0.25rem;
-  }
   .hs-record-wall {
     display: grid;
     gap: 0.55rem;

@@ -1,6 +1,5 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { resolve } from '$app/paths';
   import {
     achievementTitleFor,
     collectionAchievementIdSchema,
@@ -15,7 +14,6 @@
     profileRepository,
     selectedProfile,
   } from '#lib/features/profile/profile.js';
-  import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -90,13 +88,7 @@
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
 <PageShell width="xl" padding="md" class="pb-28 md:pb-10">
-  <PageHeader eyebrow="Your basketball career" title="Player profile">
-    {#snippet actions()}
-      <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
-        Full Court history
-      </ActionLink>
-    {/snippet}
-  </PageHeader>
+  <PageHeader eyebrow="Your basketball career" title="Player profile" />
   {#if error}<Alert class="mt-4" tone="danger">{error}</Alert>{/if}
   {#if profile}
     <Panel

@@ -11,7 +11,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_FINALS_MVP_VERSION,
-  CAP_RUSH_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_ROUNDS,
   capRushPlayoffGameSeed,
   playerIdSchema,
 } from '@hoop-rush/data-contracts';
@@ -104,7 +104,7 @@ export function capRushNextPlayoffGamePlan(input: {
     series,
     seed: capRushPlayoffGameSeed(runSeed, series.round, series.seriesSlot, ordinal),
     userTeamId,
-    finalsRound: CAP_RUSH_PLAYOFF_ROUNDS,
+    finalsRound: NBA_PLAYOFF_ROUNDS,
   });
 }
 
@@ -187,7 +187,7 @@ export function capRushPlayoffSummaryOf(input: {
     inputDigest: input.inputDigest,
     resultDigest: input.resultDigest,
     box: capRushBoxOf(result.home, result.away, result.overtimePeriods),
-    ...(plan.round === CAP_RUSH_PLAYOFF_ROUNDS
+    ...(plan.round === NBA_PLAYOFF_ROUNDS
       ? {
           finalsLines: [
             ...finalsLinesOf({

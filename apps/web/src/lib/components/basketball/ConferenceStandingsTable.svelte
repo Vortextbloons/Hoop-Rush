@@ -1,9 +1,6 @@
 <script lang="ts" generics="Row extends StandingsTableRow = StandingsTableRow">
   import type { Snippet } from 'svelte';
-  import {
-    CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
-    type HoopRushManifest,
-  } from '@hoop-rush/data-contracts';
+  import { NBA_CONFERENCE_PLAYOFF_TEAMS, type HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { StandingsExtraColumn, StandingsTableRow } from './standings.ts';
@@ -15,7 +12,7 @@
     userTeamId = null,
     onTeamSelect = null,
     manifest = null,
-    cutoffSeed = CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
+    cutoffSeed = NBA_CONFERENCE_PLAYOFF_TEAMS,
     extraColumns = [],
     teamLogo = null,
     showFullTeamName = false,

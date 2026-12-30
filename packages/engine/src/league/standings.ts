@@ -1,6 +1,6 @@
 import {
-  CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
-  CAP_RUSH_CONFERENCE_SIZE,
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
+  NBA_CONFERENCE_SIZE,
   capRushAlignmentOf,
   type CapRushConference,
   type CapRushDivision,
@@ -294,7 +294,7 @@ export function buildNbaConferenceStandings<Raw>(input: {
   const qualifiedTeamIds: string[] = [];
   for (const conference of ['west', 'east'] as const) {
     const teams = [...totals.values()].filter((team) => team.conference === conference);
-    if (teams.length !== CAP_RUSH_CONFERENCE_SIZE) {
+    if (teams.length !== NBA_CONFERENCE_SIZE) {
       throw new Error(
         input.conferenceSizeMessage?.(conference, teams.length) ??
           `${input.label} standings: ${conference} holds ${String(teams.length)} teams`,
@@ -302,9 +302,9 @@ export function buildNbaConferenceStandings<Raw>(input: {
     }
     const ordered = rankConferenceTeams(teams, input.tiebreak);
     byConference[conference] = ordered.map((team, index) =>
-      conferenceStandingOf(team, index + 1, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS),
+      conferenceStandingOf(team, index + 1, NBA_CONFERENCE_PLAYOFF_TEAMS),
     );
-    for (const team of ordered.slice(0, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)) {
+    for (const team of ordered.slice(0, NBA_CONFERENCE_PLAYOFF_TEAMS)) {
       qualifiedTeamIds.push(team.teamId);
     }
   }

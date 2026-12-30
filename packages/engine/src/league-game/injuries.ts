@@ -4,10 +4,10 @@ import {
   type Seed,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { hexSeed } from '../../challenge/seeds.ts';
-import { clamp } from '../../domain/math.ts';
-import type { EngineContext } from '../../sim/kernel.ts';
-import type { Rng } from '../../sim/rng.ts';
+import { hexSeed } from '../challenge/seeds.ts';
+import { clamp } from '../domain/math.ts';
+import type { EngineContext } from '../sim/kernel.ts';
+import type { Rng } from '../sim/rng.ts';
 import type { FullCourtPlayerLine } from './game.ts';
 
 export const FULL_COURT_INJURY_VERSION = 'full-court-injury-v1';

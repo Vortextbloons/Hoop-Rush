@@ -16,7 +16,7 @@ import type {
 import {
   CAP_RUSH_CONFERENCE_POSTSEASON_VERSION,
   CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION,
-  CAP_RUSH_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_ROUNDS,
   capRushPlayoffGameSummarySchema,
   capRushSeriesComplete,
   capRushSeriesWinner,
@@ -187,11 +187,11 @@ function outcomeForSeat(input: {
   const teamId = input.locked.seats[input.seat].franchise.franchiseId;
   if (input.postseason.championTeamId !== null) {
     if (input.postseason.championTeamId === teamId) {
-      return outcomeOf('champion', CAP_RUSH_PLAYOFF_ROUNDS);
+      return outcomeOf('champion', NBA_PLAYOFF_ROUNDS);
     }
     const qualified = input.postseason.standings?.qualifiedTeamIds.includes(teamId) ?? false;
     return qualified
-      ? outcomeOf('eliminated', CAP_RUSH_PLAYOFF_ROUNDS)
+      ? outcomeOf('eliminated', NBA_PLAYOFF_ROUNDS)
       : outcomeOf('not-qualified', null);
   }
   const rounds = input.postseason.series

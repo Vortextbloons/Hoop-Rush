@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { collectHotSeatRunMetrics, isUngradedMyNbaRun, myNbaRunVariantOf } from '@hoop-rush/engine';
 import type {
   HotSeatGameSummary,
   HotSeatPlayer,
@@ -8,6 +9,8 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   cutoffContextOf,
+  defaultHistorySection,
+  defaultLeagueSection,
   formatGamesBehind,
   formatPct,
   formatSignedDiffPerGame,
@@ -342,5 +345,165 @@ describe('cutoffContextOf', () => {
 
   test('unknown team returns null', () => {
     expect(cutoffContextOf(rows, fid('missing'))).toBeNull();
+  });
+});
+
+describe('league/history default sections', () => {
+  test('league opens on standings until the bracket is seeded', () => {
+    expect(defaultLeagueSection(false)).toBe('standings');
+    expect(defaultLeagueSection(true)).toBe('playoffs');
+  });
+
+  test('history opens on legacy in year one and awards after a completed season', () => {
+    const base = { history: [], playoffs: null } as never;
+    expect(defaultHistorySection(base)).toBe('legacy');
+
+    const archived = { history: [{}], playoffs: null } as never;
+    expect(defaultHistorySection(archived)).toBe('awards');
+
+    const seeded = {
+      history: [],
+      playoffs: { series: [{}], championTeamId: null },
+    } as never;
+    expect(defaultHistorySection(seeded)).toBe('awards');
+
+    const crowned = {
+      history: [],
+      playoffs: { series: [], championTeamId: 'thunder' },
+    } as never;
+    expect(defaultHistorySection(crowned)).toBe('awards');
+  });
+});
+
+describe('Legacy career totals composition', () => {
+  // Legacy résumé tiles read collectHotSeatRunMetrics with
+  // includeCurrentSeason = current season not yet archived. careerTotals
+  // holds only seasons evicted from the 60-season detail window; retained
+  // archives and careerTotals must each be counted exactly once.
+  function careerFixture(overrides: {
+    careerTotals?: Record<string, number> | null;
+    archiveSeasonKey?: string;
+  }): never {
+    const archive = {
+      seasonKey: overrides.archiveSeasonKey ?? '2012-13',
+      userTeamId: 'thunder',
+      championTeamId: 'other',
+      userPlayoffFinish: 'finals',
+      userRegularWins: 50,
+      userRegularLosses: 32,
+      playoffs: null,
+    };
+    return {
+      schemaVersion: 1,
+      runId: 'run-1',
+      runSeed: '0123456789abcdef0123456789abcdef',
+      status: 'active',
+      createdAt: '2026-01-01T00:00:00.000Z',
+      updatedAtIso: '2026-01-01T00:00:00.000Z',
+      seasonYear: 2013,
+      seasonKey: '2013-14',
+      phase: 'regular-season',
+      revision: 0,
+      userTeamId: 'thunder',
+      variant: 'hot-seat',
+      careerTotals: overrides.careerTotals ?? undefined,
+      header: {
+        clockYears: 4,
+        startedSeasonYear: 2012,
+        tradeDeadlineSlot: 52,
+        scenarioId: 'okc-2012',
+        ownerMandate: {
+          kind: 'win-titles',
+          label: 'Win 2 Championships',
+          description: 'Raise two banners.',
+          targetTitles: 2,
+        },
+        stretchBadge: null,
+        stretchBadges: [],
+      },
+      teams: [
+        {
+          teamId: 'thunder',
+          displayName: 'Oklahoma City Thunder',
+          abbreviation: 'OKC',
+          conference: 'west',
+          gmPersonality: 'balanced',
+        },
+      ],
+      players: [],
+      draftAssets: [],
+      gmLedger: [],
+      coaching: {},
+      season: { completedRegularSlots: 0, games: [], playerStats: [], health: {} },
+      playoffs: null,
+      draft: null,
+      offseason: null,
+      progression: null,
+      history: [archive],
+      seatAssessments: [],
+      frozenOutcome: null,
+      patienceEvents: [],
+      leagueTransactions: [],
+      incomingTradeOffers: [],
+    } as never;
+  }
+
+  const evictedTotals = {
+    seasons: 60,
+    wins: 3000,
+    losses: 1960,
+    playoffBerths: 55,
+    playoffSeriesWins: 80,
+    conferenceFinals: 30,
+    finals: 12,
+    titles: 5,
+  };
+
+  test('without careerTotals, retained archives plus current season count once', () => {
+    const totals = collectHotSeatRunMetrics(careerFixture({}), {
+      includeCurrentSeason: true,
+    });
+    expect(totals.totalWins).toBe(50);
+    expect(totals.totalLosses).toBe(32);
+    expect(totals.titles).toBe(0);
+    expect(totals.finals).toBe(1);
+    expect(totals.playoffBerths).toBe(1);
+    expect(totals.seasonsAssessed).toBe(2);
+  });
+
+  test('careerTotals fold in evicted seasons without double-counting retained history', () => {
+    const totals = collectHotSeatRunMetrics(careerFixture({ careerTotals: evictedTotals }), {
+      includeCurrentSeason: true,
+    });
+    expect(totals.totalWins).toBe(3050);
+    expect(totals.totalLosses).toBe(1992);
+    expect(totals.titles).toBe(5);
+    expect(totals.finals).toBe(13);
+    expect(totals.playoffBerths).toBe(56);
+    // 80 evicted + 3 for the retained Finals archive (finish-based fallback).
+    expect(totals.seriesWins).toBe(83);
+    expect(totals.seasonsAssessed).toBe(62);
+  });
+
+  test('variant helpers gate ungraded ownership surfaces in Legacy', () => {
+    const franchise = { variant: 'franchise' } as never;
+    const fantasy = { variant: 'fantasy-draft' } as never;
+    const historical = { variant: 'historical' } as never;
+    const legacy = {} as never;
+    expect(myNbaRunVariantOf(franchise)).toBe('franchise');
+    expect(myNbaRunVariantOf(legacy)).toBe('hot-seat');
+    expect(isUngradedMyNbaRun(franchise)).toBe(true);
+    expect(isUngradedMyNbaRun(fantasy)).toBe(true);
+    expect(isUngradedMyNbaRun(historical)).toBe(false);
+    expect(isUngradedMyNbaRun(legacy)).toBe(false);
+  });
+
+  test('an archived current season is not counted a second time', () => {
+    const totals = collectHotSeatRunMetrics(
+      careerFixture({ careerTotals: evictedTotals, archiveSeasonKey: '2013-14' }),
+      { includeCurrentSeason: false },
+    );
+    expect(totals.totalWins).toBe(3050);
+    expect(totals.seasonsAssessed).toBe(61);
   });
 });

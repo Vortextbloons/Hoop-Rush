@@ -1,5 +1,6 @@
 import { OFFSEASON_CAP_LINE_DOLLARS } from '@hoop-rush/data-contracts';
 import { roundToHundredThousands } from '../../../offseason/index.ts';
+import { HOT_SEAT_SCENARIO_IDS } from './types.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
 import type { HotSeatScenarioId } from './types.ts';
 
@@ -32,6 +33,16 @@ export function historicalOpeningCapDollarsForScenario(scenarioId: string): numb
   );
 }
 
+/**
+ * Hot Seat scenario dollars scaling only applies to the four researched
+ * Hot Seat starts. Other run ids (historical challenge ids) already work in
+ * simulation dollars and stay unscaled.
+ */
+function scenarioScaleFor(scenarioId: string): number | null {
+  if (!(HOT_SEAT_SCENARIO_IDS as readonly string[]).includes(scenarioId)) return null;
+  return OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+}
+
 function assertAmount(amount: number, helper: string): void {
   if (!Number.isFinite(amount) || amount < 0) {
     throw new Error(
@@ -51,7 +62,8 @@ function assertAmount(amount: number, helper: string): void {
 export function hotSeatSimulationDollars(amount: number, scenarioId?: string): number {
   assertAmount(amount, 'hotSeatSimulationDollars');
   if (scenarioId === undefined) return amount;
-  const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+  const scale = scenarioScaleFor(scenarioId);
+  if (scale === null) return roundToHundredThousands(amount);
   return roundToHundredThousands(amount * scale);
 }
 
@@ -68,11 +80,12 @@ export function hotSeatSimulationDollarsForSeasonYear(amount: number, seasonYear
 export function hotSeatDisplayDollars(amount: number, scenarioId?: string): number {
   assertAmount(amount, 'hotSeatDisplayDollars');
   if (scenarioId === undefined) return amount;
-  const scale = OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+  const scale = scenarioScaleFor(scenarioId);
+  if (scale === null) return Math.round(amount);
   return Math.round(amount / scale);
 }
 
 export function hotSeatScenarioDollarsScale(scenarioId?: string): number {
   if (scenarioId === undefined) return 1;
-  return OFFSEASON_CAP_LINE_DOLLARS / historicalOpeningCapDollarsForScenario(scenarioId);
+  return scenarioScaleFor(scenarioId) ?? 1;
 }

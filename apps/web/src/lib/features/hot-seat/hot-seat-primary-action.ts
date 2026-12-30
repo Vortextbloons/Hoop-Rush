@@ -4,6 +4,7 @@ import {
   offseasonPrimaryActionOf,
   regularSeasonPacingOf,
 } from '@hoop-rush/engine';
+import { variantOfRun } from '../mynba/my-nba-shell.js';
 import type { HotSeatController } from './hot-seat-controller.svelte.js';
 import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
 
@@ -150,7 +151,8 @@ export function primaryActionFor(
       };
     case 'next-season':
       return {
-        label: 'Next season',
+        // Historical runs are one season compared with the actual outcome.
+        label: variantOfRun(run) === 'historical' ? 'Complete season' : 'Next season',
         run: () =>
           void controller.dispatch(
             { type: 'advance-hot-seat-next-season' },

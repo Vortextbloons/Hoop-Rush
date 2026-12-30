@@ -52,7 +52,6 @@ bracket audit
 classic audit
 sandbox audit
 rewrite audit
-full-court audit
 lab draft
 lab trade
 lab free-agency

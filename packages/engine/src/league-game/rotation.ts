@@ -13,9 +13,9 @@ import {
   FULL_COURT_UNIT_MINUTE_BUDGET,
   LINEUP_STRUCTURE,
 } from '@hoop-rush/data-contracts';
-import { clamp } from '../../domain/math.ts';
-import { canPlay } from '../../domain/positions.ts';
-import { slotRequirement } from '../../domain/lineup.ts';
+import { clamp } from '../domain/math.ts';
+import { canPlay } from '../domain/positions.ts';
+import { slotRequirement } from '../domain/lineup.ts';
 
 export const FULL_COURT_ROTATION_VERSION = 'full-court-rotation-v2';
 

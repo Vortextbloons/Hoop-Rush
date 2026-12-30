@@ -41,7 +41,6 @@ import {
   type HavocBattleLedgerParticipant,
 } from './battle-ledger.ts';
 import { SHOT_ZONES } from '../../../domain/zones.ts';
-import { shootingFoulProbability } from '../../../sim/fouls.ts';
 import {
   buildAssistVariants,
   buildBlockVariants,
@@ -905,9 +904,7 @@ function buildBattleTeamBlock(
   const foulStart = data.length;
   for (const shooter of team.players) {
     for (const defender of defense.prepared.team.players) {
-      for (const zone of SHOT_ZONES) {
-        data.push(shootingFoulProbability(shooter, defender, zone, profile));
-      }
+      data.push(...shootingFoulRatesForPair(shooter, defender, profile));
     }
   }
   const assistVariants = buildAssistVariants(

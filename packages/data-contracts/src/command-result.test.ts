@@ -1,10 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { capRushCommandResultSchema } from './cap-rush-commands.ts';
 import { CAP_RUSH_SCHEMA_VERSION } from './cap-rush-versions.ts';
-import {
-  FULL_COURT_DRAFT_SCHEMA_VERSION,
-  fullCourtCommandResultSchema,
-} from './full-court-draft.ts';
 import { havocCommandResultSchema } from './havoc-commands.ts';
 import { HAVOC_SCHEMA_VERSION } from './havoc-versions.ts';
 
@@ -38,11 +34,6 @@ const cases = [
     name: 'cap rush',
     schema: capRushCommandResultSchema,
     schemaVersion: CAP_RUSH_SCHEMA_VERSION,
-  },
-  {
-    name: 'full court',
-    schema: fullCourtCommandResultSchema,
-    schemaVersion: FULL_COURT_DRAFT_SCHEMA_VERSION,
   },
 ] as const;
 

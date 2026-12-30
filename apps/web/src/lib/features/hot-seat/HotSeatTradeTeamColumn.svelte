@@ -1,10 +1,11 @@
 <script lang="ts">
   import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { ArrowRight, Ticket } from '@lucide/svelte';
+  import { Ticket } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeAssetSlot from './HotSeatTradeAssetSlot.svelte';
+  import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
+  import TradeSalaryTotals from '#lib/components/basketball/trade/TradeSalaryTotals.svelte';
   import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
   import {
     assetShortLabel,
@@ -14,7 +15,15 @@
     teamColorsOf,
     teamIdentityOf,
   } from './hot-seat-presentation.js';
-  import { formatSignedTradeMoney, headlineAssetFor, packageCountLabel } from './hot-seat-trade.js';
+  import {
+    draftAssetTradePieceOf,
+    formatSignedTradeMoney,
+    headlineAssetFor,
+    packageCountLabel,
+    playerTradePieceOf,
+    salaryDeltaToneOf,
+    tradeBlockTagLabel,
+  } from './hot-seat-trade.js';
 
   let {
     side,
@@ -38,7 +47,7 @@
     side: 'user' | 'partner' | 'third';
     team: HotSeatTeam;
     seasonKey: string;
-    scenarioId: string;
+    scenarioId: string | undefined;
     roster: readonly HotSeatPlayer[];
     assets: readonly HotSeatDraftAsset[];
     selectedPlayerIds: readonly string[];
@@ -74,13 +83,18 @@
   const packageLabel = $derived(
     packageCountLabel(selectedPlayerIds.length, selectedAssetIds.length),
   );
-  const deltaTone = $derived(
-    payrollDeltaSim > 0 ? 'increase' : payrollDeltaSim < 0 ? 'decrease' : 'flat',
-  );
   const deltaText = $derived(formatSignedTradeMoney(payrollDeltaSim, scenarioId));
   const roleLabel = $derived(
     side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner',
   );
+
+  function assetPieceOf(asset: HotSeatDraftAsset) {
+    return draftAssetTradePieceOf(asset, abbrOf, {
+      tags: assetTagsById?.get(asset.pickId) ?? [],
+      frozen: frozenAssetIds?.has(asset.pickId) ?? false,
+      meta: `${asset.round === 1 ? '1st' : '2nd'} · ${asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · ${asset.protection}`,
+    });
+  }
 </script>
 
 <article
@@ -177,13 +191,16 @@
     {:else}
       <div class="trade-slot-list">
         {#each roster as player (player.playerId)}
-          <HotSeatTradeAssetSlot
-            kind="player"
-            {player}
-            selected={selectedPlayerIds.includes(player.playerId)}
-            {scenarioId}
-            {abbrOf}
-            tags={playerTagsById?.get(player.playerId) ?? []}
+          {@const selected = selectedPlayerIds.includes(player.playerId)}
+          <TradePieceOptionRow
+            piece={playerTradePieceOf(
+              player,
+              scenarioId,
+              playerTagsById?.get(player.playerId) ?? [],
+            )}
+            {selected}
+            ariaLabel={`${selected ? 'Remove' : 'Add'} ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)} salary`}
+            tagLabelOf={tradeBlockTagLabel}
             onToggle={() => onTogglePlayer(player.playerId)}
           />
         {/each}
@@ -199,14 +216,10 @@
     {:else}
       <div class="trade-slot-list trade-slot-list-picks">
         {#each assets as asset (asset.pickId)}
-          <HotSeatTradeAssetSlot
-            kind="pick"
-            {asset}
+          <TradePieceOptionRow
+            piece={assetPieceOf(asset)}
             selected={selectedAssetIds.includes(asset.pickId)}
-            {scenarioId}
-            {abbrOf}
-            tags={assetTagsById?.get(asset.pickId) ?? []}
-            frozen={frozenAssetIds?.has(asset.pickId) ?? false}
+            tagLabelOf={tradeBlockTagLabel}
             onToggle={() => onToggleAsset(asset.pickId)}
           />
         {/each}
@@ -215,25 +228,13 @@
   </section>
 
   <footer class="trade-salary" aria-label={`${team.displayName} salary impact`}>
-    <div class="trade-salary-head">
-      <span class="hs-kicker">Salary impact</span>
-      <span class="trade-salary-delta" data-tone={deltaTone}>{deltaText}</span>
-    </div>
-    <div class="trade-salary-flow">
-      <div class="trade-salary-cell">
-        <span>Before</span>
-        <strong>{formatMoneyForScenario(currentPayrollSim, scenarioId)}</strong>
-      </div>
-      <span class="trade-salary-arrow" aria-hidden="true">
-        <ArrowRight size={15} />
-      </span>
-      <div class="trade-salary-cell">
-        <span>After trade</span>
-        <strong class="trade-salary-after"
-          >{formatMoneyForScenario(projectedPayrollSim, scenarioId)}</strong
-        >
-      </div>
-    </div>
+    <TradeSalaryTotals
+      heading="Salary impact"
+      currentLabel={formatMoneyForScenario(currentPayrollSim, scenarioId)}
+      projectedLabel={formatMoneyForScenario(projectedPayrollSim, scenarioId)}
+      deltaLabel={deltaText}
+      deltaTone={salaryDeltaToneOf(payrollDeltaSim)}
+    />
   </footer>
 </article>
 
@@ -461,65 +462,5 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
-  }
-  .trade-salary-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.4rem;
-    color: var(--hs-muted);
-    font-size: 0.6rem;
-  }
-  .trade-salary-delta {
-    display: inline-flex;
-    align-items: center;
-    padding: 0.12rem 0.35rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-  .trade-salary-delta[data-tone='increase'] {
-    background: rgb(239 77 77 / 0.15);
-    color: #fca5a5;
-  }
-  .trade-salary-delta[data-tone='decrease'] {
-    background: rgb(46 201 113 / 0.14);
-    color: #86efac;
-  }
-  .trade-salary-delta[data-tone='flat'] {
-    background: rgb(243 241 235 / 0.06);
-    color: var(--hs-muted);
-  }
-  .trade-salary-flow {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.4rem;
-  }
-  .trade-salary-cell {
-    display: grid;
-    gap: 0.06rem;
-  }
-  .trade-salary-cell span {
-    color: var(--hs-dim);
-    font-size: 0.54rem;
-    text-transform: uppercase;
-  }
-  .trade-salary-cell strong {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .trade-salary-cell.trade-salary-after {
-    padding: 0.28rem 0.35rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(243 241 235 / 0.03);
-  }
-  .trade-salary-arrow {
-    color: var(--hs-dim);
   }
 </style>

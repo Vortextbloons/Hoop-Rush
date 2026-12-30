@@ -13,18 +13,18 @@ import {
   type SimulationPlayer,
   type SimulationTeam,
 } from '@hoop-rush/data-contracts';
-import { hexSeed } from '../../challenge/seeds.ts';
-import type { EffectsHook } from '../../game/effects.ts';
-import { freeThrowProbability } from '../../sim/fouls.ts';
+import { hexSeed } from '../challenge/seeds.ts';
+import type { EffectsHook } from '../game/effects.ts';
+import { freeThrowProbability } from '../sim/fouls.ts';
 import {
   eraProfileContentId,
   markTeamPrepContentStable,
   simulationPlayerContentId,
-} from '../../sim/possession-wasm.ts';
-import { prepareTeam, type TeamPrep } from '../../sim/prepare.ts';
-import { GameRecorder, type SideIndex } from '../../sim/recorder.ts';
-import type { TripContext } from '../../sim/possession.ts';
-import { type Rng } from '../../sim/rng.ts';
+} from '../sim/possession-wasm.ts';
+import { prepareTeam, type TeamPrep } from '../sim/prepare.ts';
+import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
+import type { TripContext } from '../sim/possession.ts';
+import { type Rng } from '../sim/rng.ts';
 import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_HALFTIME_RECOVERY,

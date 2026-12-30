@@ -1,7 +1,9 @@
 import type {
   HotSeatCapSummary,
   HotSeatDraftBoardView,
+  HotSeatDraftPlayerView,
   HotSeatDraftTradePreviewView,
+  HotSeatHistoricalScenarioSummary,
   HotSeatLotteryRevealView,
   HotSeatOffseasonBoard,
   HotSeatOffseasonOfferResult,
@@ -10,6 +12,7 @@ import type {
   HotSeatRotationProjection,
   HotSeatSeatOutlook,
   HotSeatStandingRowView,
+  HotSeatStartingSeason,
   HotSeatTradeBlock,
   HotSeatTradeCounter,
   HotSeatTradeEvaluationView,
@@ -168,3 +171,40 @@ export type HotSeatQueryParams<K extends HotSeatQueryKey> = Omit<
 export type HotSeatQueryInput<K extends HotSeatQueryKey> = keyof HotSeatQueryParams<K> extends never
   ? undefined
   : HotSeatQueryParams<K>;
+
+/**
+ * Stateless catalog queries for the MyNBA setup pickers. Unlike the
+ * state-bound queries above these need no run snapshot: the worker answers
+ * straight from its cached historical/Rewrite catalogs, so the transport
+ * sends them without a state ref and the controller caches per season.
+ */
+export interface HotSeatCatalogQueryResults {
+  readonly startingSeasons: HotSeatStartingSeason[];
+  readonly draftPlayers: HotSeatDraftPlayerView[];
+  readonly historicalScenarios: HotSeatHistoricalScenarioSummary[];
+}
+
+export const HOT_SEAT_CATALOG_QUERY_SPECS = {
+  startingSeasons: {
+    requestType: 'hot-seat-starting-seasons-query',
+    responseType: 'hot-seat-starting-seasons',
+    pick: (message: HotSeatWorkerMessage) =>
+      pick(message, 'hot-seat-starting-seasons', (value) => value.seasons),
+  },
+  draftPlayers: {
+    requestType: 'hot-seat-draft-players-query',
+    responseType: 'hot-seat-draft-players',
+    pick: (message: HotSeatWorkerMessage) =>
+      pick(message, 'hot-seat-draft-players', (value) => value.players),
+  },
+  historicalScenarios: {
+    requestType: 'hot-seat-historical-scenarios-query',
+    responseType: 'hot-seat-historical-scenarios',
+    pick: (message: HotSeatWorkerMessage) =>
+      pick(message, 'hot-seat-historical-scenarios', (value) => value.scenarios),
+  },
+} as const satisfies Record<keyof HotSeatCatalogQueryResults, unknown>;
+
+export type HotSeatCatalogQueryKey = keyof typeof HOT_SEAT_CATALOG_QUERY_SPECS;
+export type HotSeatCatalogQueryResult<K extends HotSeatCatalogQueryKey> =
+  HotSeatCatalogQueryResults[K];

@@ -1,27 +1,31 @@
 import { z } from 'zod';
 import {
   HOT_SEAT_STATE_SCHEMA_VERSION,
+  franchiseIdSchema,
   hotSeatFrozenOutcomeSchema,
   hotSeatGradeSchema,
   hotSeatScenarioIdSchema,
   hotSeatStateSchema,
+  myNbaRunVariantSchema,
+  seasonKeySchema,
 } from '@hoop-rush/data-contracts';
 
 const idString = z.string().min(1).max(64);
 const isoDateTime = z.string().min(1).max(64);
+export const hotSeatSlotNameSchema = z.string().trim().min(1).max(64);
 
 export const HOT_SEAT_ACTIVE_RECORD_ID = 'active';
+export const HOT_SEAT_DEFAULT_SLOT_NAME = 'MyNBA Save';
 
 /**
- * The full validated `HotSeatState` is the only payload stored for the active
- * run. The historical catalog is never persisted here: it is build input for
- * the worker that creates a run, and every roster/draft/offseason fact the
- * player has decided on lives inside the state itself.
+ * Full state for one named Hot Seat / MyNBA run slot. The historical catalog
+ * is never persisted: it is build input for the worker that creates a run, and
+ * every roster/draft/offseason fact the player decided on lives inside the
+ * state itself.
  */
-export const hotSeatActiveRecordSchema = z
+export const hotSeatRunRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
-    recordId: z.literal(HOT_SEAT_ACTIVE_RECORD_ID),
     runId: idString,
     updatedAtIso: isoDateTime,
     state: hotSeatStateSchema,
@@ -42,6 +46,36 @@ export const hotSeatActiveRecordSchema = z
       });
     }
   });
+export type StoredHotSeatRun = z.infer<typeof hotSeatRunRecordSchema>;
+
+/**
+ * Lightweight save-manager metadata kept beside the full state so listing
+ * slots never loads or parses every save, and a corrupt state row cannot hide
+ * healthy slots. Writes keep it in the same transaction as the run state.
+ */
+export const hotSeatSlotSummaryRecordSchema = z.object({
+  saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
+  runId: idString,
+  name: hotSeatSlotNameSchema,
+  updatedAtIso: isoDateTime,
+  seasonKey: seasonKeySchema,
+  userTeamId: franchiseIdSchema,
+  scenarioId: z.string().min(1).max(64).optional(),
+  kind: myNbaRunVariantSchema,
+});
+export type StoredHotSeatSlotSummary = z.infer<typeof hotSeatSlotSummaryRecordSchema>;
+
+/**
+ * Durable active-slot pointer. Strict so a stray full-row payload is reported
+ * as corrupt instead of being mistaken for a pointer to a missing run.
+ */
+export const hotSeatActiveRecordSchema = z
+  .object({
+    saveSchemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
+    recordId: z.literal(HOT_SEAT_ACTIVE_RECORD_ID),
+    runId: idString,
+  })
+  .strict();
 export type StoredHotSeatActive = z.infer<typeof hotSeatActiveRecordSchema>;
 
 export const hotSeatBestRecordSchema = z
@@ -77,9 +111,9 @@ export const hotSeatFinalRecordSchema = z.object({
 export type HotSeatFinalRecord = z.infer<typeof hotSeatFinalRecordSchema>;
 
 /**
- * Per-scenario durable record kept outside the single active save so a final
- * report and the best grade survive discarding the finished run, replaying
- * the scenario, and ungraded continued play.
+ * Per-scenario durable record kept outside the run slots so a final report
+ * and the best grade survive discarding a finished run, replaying the
+ * scenario, and ungraded continued play.
  */
 export const hotSeatScenarioRecordSchema = z
   .object({

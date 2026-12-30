@@ -6,7 +6,7 @@ import {
   type FullCourtHealthProfileSet,
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import { fullCourtTestRoster, fullCourtTestSeed } from './game-test-support.ts';
 import {
   drawFullCourtInjuries,

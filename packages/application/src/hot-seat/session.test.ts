@@ -5,6 +5,8 @@ import {
   hotSeatStateSchema,
   playerIdSchema,
   playerVersionId,
+  positionSchema,
+  seasonKeySchema,
   seedFromString,
   seedSchema,
   type HotSeatCommand,
@@ -18,12 +20,14 @@ import {
   HotSeatServiceError,
   HotSeatSession,
   type HotSeatCommandDraft,
+  type HotSeatCreateMyNbaRunRequest,
   type HotSeatCreateRunRequest,
   type HotSeatDispatchRequest,
   type HotSeatRepositoryPort,
   type HotSeatScenarioRecord,
   type HotSeatWorkerOutcome,
   type HotSeatWorkerPort,
+  type MyNbaSaveSummary,
 } from './index.ts';
 
 const NOW = '2026-02-01T00:00:00.000Z';
@@ -40,10 +44,14 @@ const SCENARIO_YEARS: Record<HotSeatScenarioId, number> = {
 
 function buildState(input: {
   runId: string;
-  scenarioId: HotSeatScenarioId;
+  scenarioId?: HotSeatScenarioId;
   nowIso: string;
+  variant?: HotSeatState['variant'];
+  seasonYear?: number;
+  userTeamId?: HotSeatState['userTeamId'];
+  headerScenarioId?: string;
 }): HotSeatState {
-  const seasonYear = SCENARIO_YEARS[input.scenarioId];
+  const seasonYear = input.seasonYear ?? SCENARIO_YEARS[input.scenarioId ?? 'okc-2012'];
   const seasonKey =
     `${String(seasonYear)}-${String((seasonYear + 1) % 100).padStart(2, '0')}` as HotSeatState['seasonKey'];
   const teams = [
@@ -77,16 +85,29 @@ function buildState(input: {
       });
     }),
   );
-  return createHotSeatState({
+  const created = createHotSeatState({
     runId: input.runId,
     runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
     nowIso: input.nowIso,
     seasonYear,
-    userTeamId: TEAM_A,
+    userTeamId: input.userTeamId ?? TEAM_A,
     clockYears: 4,
-    scenarioId: input.scenarioId,
+    ...(input.scenarioId === undefined ? {} : { scenarioId: input.scenarioId }),
     teams,
     players,
+  });
+  if (input.variant === undefined && input.headerScenarioId === undefined) return created;
+  return hotSeatStateSchema.parse({
+    ...created,
+    ...(input.variant === undefined ? {} : { variant: input.variant }),
+    header: {
+      ...created.header,
+      ...(input.headerScenarioId === undefined
+        ? 'scenarioId' in created.header
+          ? { scenarioId: created.header.scenarioId }
+          : {}
+        : { scenarioId: input.headerScenarioId }),
+    },
   });
 }
 
@@ -121,7 +142,34 @@ class MemoryRepository implements HotSeatRepositoryPort {
   loadError: Error | null = null;
   failNextSaveRun = false;
   readonly saveRunCalls: { revision: number; expectedRevision: number }[] = [];
+  readonly slots = new Map<string, { state: HotSeatState; name: string }>();
   private readonly records = new Map<HotSeatScenarioId, HotSeatScenarioRecord>();
+
+  private summaryOf(runId: string): MyNbaSaveSummary {
+    const slot = this.slots.get(runId);
+    if (slot === undefined) throw new Error(`no slot ${runId}`);
+    const state = slot.state;
+    return {
+      runId: state.runId,
+      name: slot.name,
+      updatedAtIso: state.updatedAtIso,
+      seasonKey: state.seasonKey,
+      userTeamId: state.userTeamId,
+      ...(state.header.scenarioId === undefined
+        ? {}
+        : { scenarioId: state.header.scenarioId }),
+      kind: state.variant ?? 'hot-seat',
+      isActive: this.active?.runId === runId,
+    };
+  }
+
+  private registerSlot(state: HotSeatState, name = 'MyNBA Save'): void {
+    const existing = this.slots.get(state.runId);
+    this.slots.set(state.runId, {
+      state: structuredClone(state),
+      name: existing?.name ?? name,
+    });
+  }
 
   private capture(state: HotSeatState): void {
     const scenarioId = state.header.scenarioId as HotSeatScenarioId | undefined;
@@ -154,6 +202,7 @@ class MemoryRepository implements HotSeatRepositoryPort {
   async saveNewRun(state: HotSeatState): Promise<void> {
     if (this.active !== null) throw new Error('active exists');
     this.active = structuredClone(state);
+    this.registerSlot(state);
     this.capture(state);
   }
 
@@ -166,16 +215,51 @@ class MemoryRepository implements HotSeatRepositoryPort {
     if (this.active === null || this.active.runId !== state.runId) throw new Error('run mismatch');
     if (this.active.revision !== expectedRevision) throw new Error('stale revision');
     this.active = structuredClone(state);
+    this.registerSlot(state);
     this.capture(state);
   }
 
   async replaceActiveRun(state: HotSeatState): Promise<void> {
     this.active = structuredClone(state);
+    this.registerSlot(state);
     this.capture(state);
   }
 
   async clearActiveRun(): Promise<void> {
     this.active = null;
+  }
+
+  async createSlot(state: HotSeatState, name: string): Promise<void> {
+    if (this.slots.has(state.runId)) throw new Error('slot exists');
+    this.slots.set(state.runId, { state: structuredClone(state), name });
+    this.active = structuredClone(state);
+    this.capture(state);
+  }
+
+  async listSlots(): Promise<MyNbaSaveSummary[]> {
+    return [...this.slots.keys()].map((runId) => this.summaryOf(runId));
+  }
+
+  async selectSlot(runId: string): Promise<void> {
+    const slot = this.slots.get(runId);
+    if (slot === undefined) throw new Error('slot missing');
+    this.active = structuredClone(slot.state);
+  }
+
+  async loadRun(runId: string): Promise<HotSeatState | null> {
+    const slot = this.slots.get(runId);
+    return slot === undefined ? null : structuredClone(slot.state);
+  }
+
+  async deleteSlot(runId: string): Promise<void> {
+    if (!this.slots.delete(runId)) throw new Error('slot missing');
+    if (this.active?.runId === runId) this.active = null;
+  }
+
+  async renameSlot(runId: string, name: string): Promise<void> {
+    const slot = this.slots.get(runId);
+    if (slot === undefined) throw new Error('slot missing');
+    slot.name = name;
   }
 
   async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null> {
@@ -189,8 +273,11 @@ class MemoryRepository implements HotSeatRepositoryPort {
 
 class FakeWorker implements HotSeatWorkerPort {
   readonly createRequests: HotSeatCreateRunRequest[] = [];
+  readonly createMyNbaRequests: HotSeatCreateMyNbaRunRequest[] = [];
   readonly dispatchRequests: HotSeatDispatchRequest[] = [];
   failCreate = false;
+  failCreateMyNba = false;
+  variantLocation: 'top-level' | 'header-only' = 'top-level';
   failDispatch = false;
   rejectNext = false;
   dispatchDelayMs = 0;
@@ -206,6 +293,97 @@ class FakeWorker implements HotSeatWorkerPort {
       scenarioId: request.scenarioId,
       nowIso: request.nowIso,
     });
+  }
+
+  async createMyNbaRun(request: HotSeatCreateMyNbaRunRequest): Promise<HotSeatState> {
+    this.createMyNbaRequests.push(request);
+    if (this.failCreateMyNba) throw new Error('simulated worker MyNBA create failure');
+    const { setup } = request;
+    let built: HotSeatState;
+    switch (setup.kind) {
+      case 'franchise':
+        built = buildState({
+          runId: request.runId,
+          nowIso: request.nowIso,
+          variant: 'franchise',
+          seasonYear: Number(setup.seasonKey.slice(0, 4)),
+          userTeamId: setup.userTeamId as HotSeatState['userTeamId'],
+        });
+        break;
+      case 'fantasy-draft':
+        built = buildState({
+          runId: request.runId,
+          nowIso: request.nowIso,
+          variant: 'fantasy-draft',
+          seasonYear: Number(setup.seasonKey.slice(0, 4)),
+          userTeamId: setup.userTeamId as HotSeatState['userTeamId'],
+        });
+        break;
+      case 'hot-seat':
+        built = buildState({
+          runId: request.runId,
+          scenarioId: setup.scenarioId,
+          nowIso: request.nowIso,
+          variant: 'hot-seat',
+        });
+        break;
+      case 'historical':
+        built = buildState({
+          runId: request.runId,
+          scenarioId: 'okc-2012',
+          nowIso: request.nowIso,
+          variant: 'historical',
+          headerScenarioId: setup.scenarioId,
+        });
+        break;
+    }
+    if (this.variantLocation === 'header-only') {
+      const { variant: _dropped, ...rest } = built;
+      return {
+        ...rest,
+        header: { ...rest.header, variant: setup.kind },
+      } as HotSeatState;
+    }
+    return built;
+  }
+
+  async listStartingSeasons() {
+    return [
+      {
+        seasonKey: seasonKeySchema.parse('2012-13'),
+        teams: [
+          { teamId: franchiseIdSchema.parse('team-a'), name: 'Team A' },
+          { teamId: franchiseIdSchema.parse('team-b'), name: 'Team B' },
+        ],
+      },
+    ];
+  }
+
+  async listDraftPlayers(seasonKey: string) {
+    return [
+      {
+        playerId: playerIdSchema.parse(`pool-${seasonKey}`),
+        name: 'Pool Player',
+        displayName: 'Pool Player',
+        teamId: franchiseIdSchema.parse('team-a'),
+        position: positionSchema.parse('PG'),
+        playable: [positionSchema.parse('PG')],
+        overall: 88,
+      },
+    ];
+  }
+
+  async listHistoricalScenarios() {
+    return [
+      {
+        scenarioId: '1995-96-bulls',
+        seasonKey: seasonKeySchema.parse('1995-96'),
+        teamId: franchiseIdSchema.parse('bulls'),
+        teamName: 'Chicago Bulls',
+        title: '72-One',
+        premise: 'Chase 72 wins.',
+      },
+    ];
   }
 
   async dispatchCommand(request: HotSeatDispatchRequest): Promise<HotSeatWorkerOutcome> {
@@ -583,5 +761,198 @@ describe('HotSeatSession', () => {
     repository.loadError = Object.assign(new Error('damaged'), { kind: 'corrupt' });
     const corrupt = await session.loadActive().catch((error: unknown) => error);
     expect((corrupt as HotSeatServiceError).code).toBe('corrupt-save');
+  });
+
+  test('startMyNba creates independent named slots and adopts each new run', async () => {
+    const { session, repository, worker } = makeSession();
+
+    const franchise = await session.startMyNba(
+      { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_B },
+      '  Rebuild  ',
+    );
+    expect(worker.createMyNbaRequests).toHaveLength(1);
+    expect(worker.createMyNbaRequests[0]?.setup).toEqual({
+      kind: 'franchise',
+      seasonKey: seasonKeySchema.parse('2012-13'),
+      userTeamId: TEAM_B,
+    });
+    expect(franchise.variant).toBe('franchise');
+    expect(franchise.userTeamId).toBe(TEAM_B);
+    expect(session.getSnapshot().state?.runId).toBe(franchise.runId);
+
+    const historical = await session.startMyNba(
+      { kind: 'historical', scenarioId: '1995-96-bulls' },
+      '72-One',
+    );
+    expect(historical.variant).toBe('historical');
+    expect(session.getSnapshot().state?.runId).toBe(historical.runId);
+
+    // The first slot survives the second start untouched.
+    const slots = await session.listSlots();
+    expect(slots).toHaveLength(2);
+    expect(slots.map((slot) => slot.name).sort()).toEqual(['72-One', 'Rebuild']);
+    const franchiseSlot = slots.find((slot) => slot.runId === franchise.runId);
+    expect(franchiseSlot).toMatchObject({
+      kind: 'franchise',
+      seasonKey: seasonKeySchema.parse('2012-13'),
+      userTeamId: TEAM_B,
+      isActive: false,
+    });
+    expect(franchiseSlot?.scenarioId).toBeUndefined();
+    const historicalSlot = slots.find((slot) => slot.runId === historical.runId);
+    expect(historicalSlot).toMatchObject({
+      kind: 'historical',
+      scenarioId: '1995-96-bulls',
+      isActive: true,
+    });
+    expect(repository.active?.runId).toBe(historical.runId);
+  });
+
+  test('startMyNba rejects invalid setups and names without touching the worker or storage', async () => {
+    const { session, repository, worker } = makeSession();
+
+    const badSeason = await session
+      .startMyNba(
+        { kind: 'franchise', seasonKey: 'nope' as never, userTeamId: TEAM_A },
+        'Ok',
+      )
+      .catch((error: unknown) => error);
+    expect((badSeason as HotSeatServiceError).code).toBe('invalid-command');
+
+    const emptyName = await session
+      .startMyNba({ kind: 'hot-seat', scenarioId: 'okc-2012' }, '   ')
+      .catch((error: unknown) => error);
+    expect((emptyName as HotSeatServiceError).code).toBe('invalid-command');
+
+    const duplicatePicks = await session
+      .startMyNba(
+        {
+          kind: 'fantasy-draft',
+          seasonKey: seasonKeySchema.parse('2012-13'),
+          userTeamId: TEAM_A,
+          playerIds: ['player-a', 'player-a'] as never,
+        },
+        'Dupes',
+      )
+      .catch((error: unknown) => error);
+    expect((duplicatePicks as HotSeatServiceError).code).toBe('invalid-command');
+
+    expect(worker.createMyNbaRequests).toHaveLength(0);
+    expect(repository.slots.size).toBe(0);
+    expect(session.getSnapshot().state).toBeNull();
+  });
+
+  test('selectSlot switches to the correct run, and dispatches save against it', async () => {
+    const { session, repository } = makeSession();
+    const first = await session.startMyNba(
+      { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A },
+      'First',
+    );
+    const second = await session.startMyNba(
+      { kind: 'hot-seat', scenarioId: 'sas-2023' },
+      'Second',
+    );
+
+    const switched = await session.selectSlot(first.runId);
+    expect(switched.runId).toBe(first.runId);
+    expect(session.getSnapshot().state?.runId).toBe(first.runId);
+    expect(repository.active?.runId).toBe(first.runId);
+
+    const outcome = await session.dispatch(ADVANCE);
+    expect(outcome.state.runId).toBe(first.runId);
+    expect(repository.slots.get(first.runId)?.state.revision).toBe(1);
+    // The other slot is untouched by the dispatch.
+    expect(repository.slots.get(second.runId)?.state.revision).toBe(0);
+
+    const missing = await session.selectSlot('run-missing').catch((error: unknown) => error);
+    expect(missing).toBeInstanceOf(HotSeatServiceError);
+    expect((missing as HotSeatServiceError).code).toBe('storage');
+    expect(session.getSnapshot().state?.runId).toBe(first.runId);
+
+    const back = await session.selectSlot(second.runId);
+    expect(back.runId).toBe(second.runId);
+    const slots = await session.listSlots();
+    expect(slots.find((slot) => slot.runId === second.runId)?.isActive).toBe(true);
+  });
+
+  test('renameSlot and deleteSlot keep the snapshot honest', async () => {
+    const { session, repository } = makeSession();
+    const keep = await session.startMyNba(
+      { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A },
+      'Keep Me',
+    );
+    const drop = await session.startMyNba(
+      { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_B },
+      'Drop Me',
+    );
+
+    await session.renameSlot(keep.runId, '  Renamed Kings  ');
+    let slots = await session.listSlots();
+    expect(slots.find((slot) => slot.runId === keep.runId)?.name).toBe('Renamed Kings');
+
+    // Deleting a non-active slot keeps the current snapshot.
+    await session.deleteSlot(keep.runId);
+    expect(session.getSnapshot().state?.runId).toBe(drop.runId);
+    slots = await session.listSlots();
+    expect(slots.map((slot) => slot.runId)).toEqual([drop.runId]);
+
+    // Deleting the active slot clears the snapshot (no auto-select).
+    await session.deleteSlot(drop.runId);
+    expect(session.getSnapshot().state).toBeNull();
+    expect(await session.listSlots()).toEqual([]);
+    expect(repository.active).toBeNull();
+
+    const noRun = await session.dispatch(ADVANCE).catch((error: unknown) => error);
+    expect((noRun as HotSeatServiceError).code).toBe('no-active-run');
+  });
+
+  test('catalog passthroughs reach the worker port and surface safe errors', async () => {
+    const { session, worker } = makeSession();
+    expect(await session.listStartingSeasons()).toEqual([
+      {
+        seasonKey: seasonKeySchema.parse('2012-13'),
+        teams: [
+          { teamId: franchiseIdSchema.parse('team-a'), name: 'Team A' },
+          { teamId: franchiseIdSchema.parse('team-b'), name: 'Team B' },
+        ],
+      },
+    ]);
+    const players = await session.listDraftPlayers('2012-13');
+    expect(players[0]).toMatchObject({ playerId: 'pool-2012-13', overall: 88 });
+    const scenarios = await session.listHistoricalScenarios();
+    expect(scenarios[0]?.scenarioId).toBe('1995-96-bulls');
+
+    const blankSeason = await session
+      .listDraftPlayers('  ')
+      .catch((error: unknown) => error);
+    expect((blankSeason as HotSeatServiceError).code).toBe('invalid-command');
+
+    worker.failCreateMyNba = true;
+    const failed = await session
+      .startMyNba({ kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A }, 'Nope')
+      .catch((error: unknown) => error);
+    expect((failed as HotSeatServiceError).code).toBe('worker');
+    expect(session.getSnapshot().state).toBeNull();
+    expect(worker.createMyNbaRequests).toHaveLength(1);
+  });
+
+  test('startMyNba rejects states that declare variant only on the header', async () => {
+    const { session, repository, worker } = makeSession();
+    worker.variantLocation = 'header-only';
+
+    const failed = await session
+      .startMyNba(
+        {
+          kind: 'franchise',
+          seasonKey: seasonKeySchema.parse('2012-13'),
+          userTeamId: TEAM_A,
+        },
+        'Header Only',
+      )
+      .catch((error: unknown) => error);
+    expect(failed).toBeInstanceOf(HotSeatServiceError);
+    expect((failed as HotSeatServiceError).code).toBe('worker');
+    expect(repository.slots.size).toBe(0);
+    expect(session.getSnapshot().state).toBeNull();
   });
 });

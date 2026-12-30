@@ -3,7 +3,7 @@
 Package overview and verification commands: **README.md**.
 
 IndexedDB/Dexie repository adapters for challenge (classic/sandbox), cap-rush,
-havoc, fixed-five, havoc-multiplayer, and Full Court saves.
+havoc, fixed-five, havoc-multiplayer, profiles, and Hot Seat / MyNBA saves.
 Record-level schemas live here; domain schemas live in
 `@hoop-rush/data-contracts`.
 
@@ -23,42 +23,27 @@ Record-level schemas live here; domain schemas live in
   history, and profiles during upgrade. The version-25 upgrade clears every
   game-mode save table while leaving the profile stores intact. The version-31
   upgrade drops Full Court saves for the paired-lineup score contract and keeps
-  profile stores. The version-32 layout removes the retired Hoop Legacy tables,
-  and version 33 adds the Rewrite run and active-pointer tables without clearing
-  any older saves. Version 35 adds the Hot Seat tables without clearing any
-  older saves. Do not restore historical migrations or reintroduce retired stores.
-- **Hot Seat save layout.** Dexie v35 adds `hotSeatActive` (`recordId`, id
-  `active`, the single active save) and `hotSeatScenarioRecords` (key
-  `scenarioId`) without clearing older saves. The active row stores the full
-  validated `HotSeatState` only — never the historical catalog. `saveRun` is
-  a revision compare-and-swap; the frozen outcome capture (latest `final`
-  plus highest-score `best` per scenario) commits in the same transaction,
-  and `clearActiveRun` retains scenario records so finals and best grades
-  survive replay and discard.
-- **Rewrite save layout.** Dexie v33 adds `rewriteRuns` (`runId, updatedAtIso`)
-  and `rewriteActive` (`recordId`, id `active`) without clearing older saves.
-  `rewriteRuns` stores each validated `RewriteRunState` inside a
-  `saveSchemaVersion: 1` record envelope; `rewriteActive` points at the run the
-  home card and scenario shelf resume. `deleteRun` removes the run and clears
-  the pointer atomically when it matches.
-- **Full Court save layout.** Save schema 2 stores both sides of each lineup
-  pair in `outcome.lineups` for lineup-adjusted impact; the version-31 Dexie
-  upgrade drops older Full Court saves because they cannot supply those facts.
-  The season checkpoint lives in
-  `fullCourtSeasonCheckpoints` (key `runId`) and compact results in
-  `fullCourtSeasonScores` (key `[runId+gameId]`). A slot commit writes the
-  checkpoint and its 15 score rows in one transaction. It requires the
-  checkpoint's next slot and lock digest to match, and it validates unique
-  fixtures plus 30 advancing health rows before writing. Postseason checkpoint
-  rows in `fullCourtPlayoffs` advance one game at a time and save playoff scores
-  and health together. Per-run coaching settings live in `fullCourtCoaching`
-  (key `runId`) as a validated `FullCourtCoachingPlan`, and the pinned next-game rest and defensive
-  matchup plan lives in `fullCourtNextGamePlans` (key `runId`). A guarded clear
-  compares the stored plan's fixture id before deleting. The durable active-run
-  pointer lives in `fullCourtActive` (key `recordId`, id `active`) and is written
-  with the draft/command transaction. There is no watched-replay store: a
-  watched single game replays from the tape returned by the simulation worker,
-  and the recorder keeps no second stored copy of a game.
+  profile stores. The version-32 layout removes the retired Hoop Legacy tables;
+  version 35 adds the Hot Seat tables. Version 36 resets the obsolete
+  single-save Hot Seat stores (`hotSeatActive`, `hotSeatScenarioRecords`), drops
+  the retired standalone Full Court and Rewrite stores (`fullCourt*`,
+  `rewrite*`), and starts the named-slot layout while preserving profiles and
+  unrelated mode saves. Do not restore historical migrations or reintroduce
+  retired stores.
+- **Hot Seat / MyNBA save layout.** Dexie v36 stores each named run's full
+  validated `HotSeatState` in `hotSeatRuns` (key `runId`), lightweight
+  save-manager metadata in `hotSeatSlotSummaries` (key `runId`, index
+  `updatedAtIso`: name, timestamp, season, user team, optional scenario id,
+  kind), and only a durable pointer in `hotSeatActive` (`recordId`, id
+  `active`, `runId`). `listSlots` reads only summaries so it never loads full
+  saves and corrupt/unreadable rows are isolated from healthy slots.
+  `hotSeatScenarioRecords` (key `scenarioId`) remains the global best/final
+  record store. `createSlot` creates and activates without replacing;
+  `selectSlot`, `renameSlot`, and `deleteSlot` mutate slots/summaries/pointer
+  atomically, and `deleteSlot`/`clearActiveRun` retain scenario records.
+  `saveRun` is a revision compare-and-swap against the active slot, so stale
+  or cross-tab writes fail; the frozen outcome capture commits in the same
+  transaction as the state write.
 - **Record envelopes**: every stored record carries its domain
   `saveSchemaVersion`. Readers raise unsupported-version errors through the
   mode's load error; never silently delete or rewrite a record on read.

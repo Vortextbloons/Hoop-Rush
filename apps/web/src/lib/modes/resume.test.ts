@@ -1,40 +1,16 @@
 import { describe, expect, it } from 'bun:test';
-import type { ActiveRunCheckpoint, RewriteRunSummary } from '@hoop-rush/persistence';
+import type { ActiveRunCheckpoint } from '@hoop-rush/persistence';
 import type { HotSeatState } from '@hoop-rush/data-contracts';
 import {
   capRushResumeEntry,
   classicResumeEntry,
   classicResumeLoader,
-  fullCourtResumeEntry,
   havocResumeEntry,
   hotSeatResumeEntry,
   loadHomeResumeEntries,
-  rewriteResumeEntry,
-  sandboxResumeEntry,
+  myNbaResumeEntry,
 } from './resume';
 import type { ModeDefinition, SoloResumeContext } from './types';
-
-function rewriteSummary(overrides: Partial<RewriteRunSummary> = {}): RewriteRunSummary {
-  return {
-    runId: 'rewrite-1',
-    scenarioId: '1995-96-bulls',
-    status: 'active',
-    createdAtIso: '2026-01-01T00:00:00.000Z',
-    updatedAtIso: '2026-01-01T00:00:00.000Z',
-    completedAtIso: null,
-    completedRegularSlots: 0,
-    systemId: 'triangle',
-    userTeamId: 'chi',
-    regularWins: 0,
-    regularLosses: 0,
-    playoffFinish: null,
-    champion: false,
-    grade: null,
-    directiveMet: null,
-    revisionist: null,
-    ...overrides,
-  };
-}
 
 function hotSeatState(overrides: Record<string, unknown> = {}): HotSeatState {
   return {
@@ -61,25 +37,6 @@ function checkpoint(
 }
 
 describe('home resume entries', () => {
-  it('maps a rewrite summary to the existing destinations', () => {
-    expect(rewriteResumeEntry(null)).toBeNull();
-    expect(rewriteResumeEntry(rewriteSummary())).toEqual({
-      href: 'rewrite/',
-      label: 'Resume rewrite',
-      progress: 'Game 1 of 82',
-    });
-    expect(rewriteResumeEntry(rewriteSummary({ completedRegularSlots: 82 }))).toMatchObject({
-      label: 'Resume rewrite',
-      progress: 'Postseason',
-    });
-    expect(rewriteResumeEntry(rewriteSummary({ status: 'completed' }))).toEqual({
-      href: 'rewrite/',
-      label: 'View season report',
-      progress: 'Season complete',
-      completed: true,
-    });
-  });
-
   it('maps a hot seat run to season and phase progress', () => {
     expect(hotSeatResumeEntry(null)).toBeNull();
     expect(hotSeatResumeEntry(hotSeatState())).toEqual({
@@ -122,12 +79,33 @@ describe('home resume entries', () => {
       label: 'Resume season',
       progress: 'Game 6 · 4–1',
     });
+    // Sandbox-free runs share the Classic challenge route.
     expect(classicResumeEntry(checkpoint('sandbox', 4, 1), draft)).toEqual({
+      href: 'classic/challenge/',
+      label: 'Resume season',
+      progress: 'Game 6 · 4–1',
+    });
+    expect(classicResumeEntry(null, draft)).toEqual({
       href: 'classic/',
       label: 'Resume draft',
       progress: 'Round 3/5',
     });
     expect(classicResumeEntry(null, null)).toBeNull();
+  });
+
+  it('maps a MyNBA franchise run to the /mynba entry', () => {
+    expect(myNbaResumeEntry(null)).toBeNull();
+    expect(myNbaResumeEntry(hotSeatState())).toEqual({
+      href: 'mynba/',
+      label: 'Resume MyNBA',
+      progress: 'Season 1 of 4 · Regular season',
+    });
+    expect(myNbaResumeEntry(hotSeatState({ status: 'completed' }))).toEqual({
+      href: 'mynba/',
+      label: 'View final report',
+      progress: 'Run complete',
+      completed: true,
+    });
   });
 
   it('isolates classic draft and checkpoint failures from each other', async () => {
@@ -156,12 +134,13 @@ describe('home resume entries', () => {
     });
   });
 
-  it('resumes sandbox only from its own checkpoint', () => {
-    expect(sandboxResumeEntry(checkpoint('sandbox', 2, 0))?.href).toBe('sandbox/challenge/');
-    expect(sandboxResumeEntry(checkpoint('classic', 2, 0))).toBeNull();
+  it('has no separate sandbox resume destination', () => {
+    // Both Quick Play run modes resume through the classic entry helper.
+    expect(classicResumeEntry(checkpoint('sandbox', 2, 0), null)?.href).toBe('classic/challenge/');
+    expect(classicResumeEntry(checkpoint('classic', 2, 0), null)?.href).toBe('classic/challenge/');
   });
 
-  it('keeps cap-rush, havoc, and full-court stage destinations', () => {
+  it('keeps cap-rush and havoc stage destinations', () => {
     expect(capRushResumeEntry('postseason')).toEqual({
       href: 'cap-rush/run/',
       label: 'Resume postseason',
@@ -177,47 +156,42 @@ describe('home resume entries', () => {
       label: 'Resume season',
     });
     expect(havocResumeEntry('complete')?.label).toBe('View season report');
-    expect(fullCourtResumeEntry('drafting')).toEqual({
-      href: 'full-court/',
-      label: 'Resume draft',
-    });
-    expect(fullCourtResumeEntry(null)).toBeNull();
   });
 
   it('isolates a failing mode loader from the others', async () => {
     const modes: ModeDefinition[] = [
       {
-        id: 'rewrite',
-        label: 'Rewrite',
+        id: 'havoc',
+        label: 'Havoc',
         description: '',
         discovery: {},
         solo: {
-          href: '/rewrite',
-          loadResume: () => Promise.reject(new Error('corrupt rewrite save')),
+          href: '/havoc',
+          loadResume: () => Promise.reject(new Error('corrupt havoc save')),
         },
       },
       {
-        id: 'sandbox',
-        label: 'Sandbox',
+        id: 'classic',
+        label: 'Classic',
         description: '',
         discovery: {},
         solo: {
-          href: '/sandbox',
-          loadResume: () => Promise.resolve(sandboxResumeEntry(checkpoint('sandbox', 1, 0))),
+          href: '/classic',
+          loadResume: () => Promise.resolve(classicResumeEntry(checkpoint('sandbox', 1, 0), null)),
         },
       },
       {
-        id: 'full-court',
-        label: 'Full Court',
+        id: 'cap-rush',
+        label: 'Cap Rush',
         description: '',
         discovery: {},
-        solo: { href: '/full-court', loadResume: () => Promise.resolve(null) },
+        solo: { href: '/cap-rush', loadResume: () => Promise.resolve(null) },
       },
     ];
     const context = {} as SoloResumeContext;
     expect(await loadHomeResumeEntries(modes, context)).toEqual({
-      sandbox: {
-        href: 'sandbox/challenge/',
+      classic: {
+        href: 'classic/challenge/',
         label: 'Resume season',
         progress: 'Game 2 · 1–0',
       },

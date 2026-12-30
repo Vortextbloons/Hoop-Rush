@@ -1,5 +1,5 @@
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import { GameRecorder, type SideIndex } from '../../sim/recorder.ts';
+import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
 import {
   applyLineupPairDeltas,
   lineupFactKey,

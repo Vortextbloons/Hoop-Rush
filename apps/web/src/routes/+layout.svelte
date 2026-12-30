@@ -27,15 +27,16 @@
   function shellModeForRoute(id: string | null): ShellMode {
     if (id?.startsWith('/havoc')) return 'havoc';
     if (id?.startsWith('/rewrite')) return 'rewrite';
-    if (id?.startsWith('/hot-seat')) return 'hotseat';
+    if (id?.startsWith('/hot-seat') || id?.startsWith('/mynba')) return 'hotseat';
     return 'default';
   }
   const shellMode = $derived(shellModeForRoute(routeId));
   const isHavoc = $derived(shellMode === 'havoc');
   const isMultiplayerLobby = $derived(routeId === '/multiplayer');
-  // Hot Seat runs full-bleed with its own chrome (back-to-modes link and lite
-  // toggle live in its shell header), so the global app bar steps aside.
-  const isHotSeat = $derived(routeId === '/hot-seat');
+  // MyNBA / Hot Seat run full-bleed with their own chrome (back-to-modes link
+  // and lite toggle live in the mode shell header), so the global app bar
+  // steps aside.
+  const isHotSeat = $derived(routeId === '/hot-seat' || routeId === '/mynba');
   const showBottomNav = $derived(
     routeId === '/' ||
       routeId === '/roster' ||

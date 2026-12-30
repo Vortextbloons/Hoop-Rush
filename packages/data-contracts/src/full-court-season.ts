@@ -1,44 +1,8 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
-import { fullCourtTeamHealthSchema } from './full-court-health.ts';
-import { idSchema, seedSchema } from './ids.ts';
+import { NBA_REGULAR_SEASON_GAMES_PER_TEAM } from './nba-league-format.ts';
 import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
 import { nonnegativeIntegerSchema, playerCountingTotalsShape } from './schema-primitives.ts';
-
-export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 2;
-
-export const fullCourtPerkRuntimeSchema = z.object({
-  insuranceUsedSlot: z.number().int().nonnegative().optional(),
-  insuranceUsedPlayoffGame: z.number().int().nonnegative().optional(),
-  filmUsedSlot: z.number().int().nonnegative().optional(),
-  filmUsedSeriesIds: z.array(z.string().min(1).max(64)).max(64).optional(),
-});
-
-export const fullCourtSeasonAiCheckpointSchema = z
-  .object({
-    schemaVersion: z.literal(FULL_COURT_SEASON_SAVE_SCHEMA_VERSION),
-    runId: idSchema,
-    lockDigest: seedSchema,
-    completedThroughSlot: z.number().int().min(0).max(NBA_REGULAR_SEASON_GAMES_PER_TEAM),
-    healthByTeam: z.record(z.string().min(1), fullCourtTeamHealthSchema),
-    perkRuntime: fullCourtPerkRuntimeSchema.optional(),
-  })
-  .refine((checkpoint) => {
-    const teams = Object.entries(checkpoint.healthByTeam);
-    return (
-      teams.length <= (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT) &&
-      teams.every(([teamId, health]) => health.teamId === teamId)
-    );
-  }, 'Full Court checkpoint health must match its team keys');
-
-export const fullCourtSeasonCheckpointSchema = fullCourtSeasonAiCheckpointSchema.refine(
-  (checkpoint) =>
-    Object.keys(checkpoint.healthByTeam).length ===
-    (checkpoint.completedThroughSlot === 0 ? 0 : NBA_TEAM_COUNT),
-  'Full Court checkpoint health must cover the completed slot',
-);
-export type FullCourtSeasonCheckpoint = z.infer<typeof fullCourtSeasonCheckpointSchema>;
 
 const sideSchema = z.enum(['home', 'away']);
 

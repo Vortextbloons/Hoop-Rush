@@ -413,21 +413,6 @@ export const rewriteAuditReportSchema = z.object({
 });
 export type RewriteAuditReport = z.infer<typeof rewriteAuditReportSchema>;
 
-export const fullCourtAuditReportSchema = z.object({
-  schemaVersion: z.literal(1),
-  command: z.literal('full-court audit'),
-  dataVersion: z.string().min(1).max(64),
-  catalogVersion: z.string().min(1).max(64),
-  candidates: z.number().int().nonnegative(),
-  positionCoverage: z.record(z.string(), z.number().int().nonnegative()),
-  healthCohorts: z.number().int().nonnegative(),
-  healthPlayers: z.number().int().nonnegative(),
-  draftPoolSize: z.number().int().nonnegative(),
-  deterministic: z.boolean(),
-  pass: z.boolean(),
-});
-export type FullCourtAuditReport = z.infer<typeof fullCourtAuditReportSchema>;
-
 const perfSectionSchema = z.object({
   id: z.string().min(1).max(64),
   ok: z.boolean(),

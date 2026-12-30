@@ -87,8 +87,8 @@
     );
   }
   function toneForMode(modeId: string): 'default' | 'broadcast' | 'gold' {
-    if (modeId === 'rewrite') return 'broadcast';
     if (modeId === 'havoc') return 'gold';
+    if (modeId === 'mynba') return 'gold';
     return 'default';
   }
   const selectedMode = $derived(tabModes.find((mode) => mode.id === selectedId) ?? tabModes[0]);
@@ -99,8 +99,7 @@
     if (selectedSaved?.completed) return { label: 'Season complete', tone: 'positive' };
     if (selectedSaved) return { label: 'In progress', tone: 'primary' };
     if (recent[0]?.mode === selectedMode.id) return { label: 'Last played', tone: 'accent' };
-    if (selectedMode.id === 'rewrite' || selectedMode.id === 'hot-seat')
-      return { label: 'New', tone: 'accent' };
+    if (selectedMode.id === 'mynba') return { label: 'New', tone: 'accent' };
     return null;
   });
   const showSavedProgress = $derived.by(() => {
@@ -239,6 +238,16 @@
                       {selectedMode.solo.history.label ?? 'Run history'}
                     </ActionLink>
                   {/if}
+                  {#if selectedMode.id === 'classic'}
+                    <ActionLink
+                      href={resolve('classic/?variant=sandbox')}
+                      tone="secondary"
+                      class="home-secondary-cta"
+                      aria-label="Sandbox-free Quick Play"
+                    >
+                      Sandbox-free
+                    </ActionLink>
+                  {/if}
                 {/if}
               </div>
             </div>
@@ -281,7 +290,7 @@
                   ? staticAsset(`/${mode.discovery.artwork}`)
                   : null}
               imagePosition="58% 31%"
-              eyebrow={mode.id === 'rewrite' || mode.id === 'hot-seat' ? 'New' : null}
+              eyebrow={mode.id === 'mynba' ? 'New' : null}
               title={mode.label}
               description={mode.description}
               tone={toneForMode(mode.id)}
@@ -330,9 +339,7 @@
         <ul class="home-recent-list">
           {#each recent as row (row.runId)}
             <HistoryEntryCard
-              href={row.mode === 'classic'
-                ? resolve(`classic/result/?runId=${encodeURIComponent(row.runId)}`)
-                : resolve(`sandbox/result/?runId=${encodeURIComponent(row.runId)}`)}
+              href={resolve(`classic/result/?runId=${encodeURIComponent(row.runId)}`)}
             >
               {#snippet title()}
                 <span
@@ -371,7 +378,10 @@
       <p>
         Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
         DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
-        Caldwell · Håkan Dahlström.
+        Caldwell · Håkan Dahlström · Erik Drost. MyNBA hero: LeBron James by
+        <a href="https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg">
+          Erik Drost
+        </a>, CC BY 2.0, via Wikimedia Commons.
         <a href={staticAsset('/images/README.md')}>Full credits &amp; licenses</a>
       </p>
     </footer>

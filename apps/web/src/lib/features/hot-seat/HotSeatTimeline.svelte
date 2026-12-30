@@ -3,8 +3,8 @@
   import { AlertTriangle, ArrowLeftRight, Check, Sparkles, Ticket } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
+  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import {
     buildHotSeatTimeline,
     type TimelineEvent,
@@ -105,22 +105,16 @@
   </span>
 {/snippet}
 
-<Panel
-  as="section"
-  padding="md"
+<HotSeatSectionPanel
   class="hs-glass hs-timeline-panel grid content-start gap-3"
   aria-label="Transaction and injury timeline"
+  eyebrow="Franchise ledger"
+  title="Transaction & injury timeline"
+  description="Trades, draft picks, free-agent moves, and injuries across your Hot Seat run."
 >
-  <header class="hs-timeline-head">
-    <div class="min-w-0">
-      <p class="hs-kicker">Franchise ledger</p>
-      <h3 class="hs-heading m-0 mt-0.5">Transaction &amp; injury timeline</h3>
-      <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-        Trades, draft picks, free-agent moves, and injuries across your Hot Seat run.
-      </p>
-    </div>
+  {#snippet actions()}
     <Badge tone="neutral">{events.length} total events</Badge>
-  </header>
+  {/snippet}
 
   <div class="ui-chip-strip" role="group" aria-label="Timeline filters">
     {#each filters as item (item.value)}
@@ -179,19 +173,11 @@
       {/each}
     </ol>
   {/if}
-</Panel>
+</HotSeatSectionPanel>
 
 <HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
-  .hs-timeline-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.6rem 1rem;
-  }
-
   .hs-timeline-list {
     display: grid;
     gap: 0.45rem;
@@ -333,9 +319,6 @@
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
-    .hs-timeline-head {
-      gap: 0.732rem 1.22rem;
-    }
     .hs-timeline-list {
       gap: 0.549rem;
     }

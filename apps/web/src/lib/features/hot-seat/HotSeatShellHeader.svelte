@@ -20,16 +20,23 @@
   import { useHotSeatController } from './hot-seat-context.js';
   import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
   import {
+    brandOfRun,
+    clockLabelForRun,
+    controllerTabForShellTab,
     deadlineStatusOf,
     isDarkLogoTeam,
     phaseLabel,
     regularSeasonPacingOf,
-    seasonIndexOf,
     seasonLoopSteps,
+    shellTabForControllerTab,
+    showsChallengeReport,
+    showsOwnerPressure,
     teamIdentityOf,
     titlesWonByUser,
     userRecordOf,
     userTeamOf,
+    variantOfRun,
+    type MyNbaShellTab,
   } from './hot-seat-presentation.js';
 
   let {
@@ -57,6 +64,10 @@
     ).length,
   );
   const liveOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
+  const variant = $derived(variantOfRun(run));
+  const brand = $derived(brandOfRun(run));
+  const ownerPressure = $derived(showsOwnerPressure(variant));
+  const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
   const officeNeedsAction = $derived(
     (run.phase === 'lottery-and-draft' && run.draft?.completed !== true) ||
       (run.phase === 'options-extensions-fa' && run.offseason?.completed !== true) ||
@@ -74,14 +85,12 @@
     },
     {
       value: 'office' as const,
-      label: 'Office',
+      label: 'Front Office',
       badge: liveOfferCount > 0 ? String(liveOfferCount) : officeNeedsAction ? '!' : null,
     },
-    { value: 'around' as const, label: 'Around', badge: null },
     { value: 'league' as const, label: 'League', badge: null },
-    { value: 'awards' as const, label: 'Awards', badge: null },
-    { value: 'legacy' as const, label: 'Legacy', badge: null },
-  ]);
+    { value: 'history' as const, label: 'History', badge: null },
+  ] satisfies readonly { value: MyNbaShellTab; label: string; badge: string | null }[]);
 </script>
 
 <header class="hs-shell-header hs-glass" aria-label="Franchise scorebar">
@@ -92,9 +101,11 @@
       </span>
       <div class="hs-shell-titles">
         <p class="hs-shell-kicker">
+          <span class="hs-shell-brand">{brand.label}</span>
+          <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span>{run.seasonKey}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
-          <span>Year {seasonIndexOf(run)} of {run.header.clockYears}</span>
+          <span>{clockLabelForRun(run, variant)}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span class="hs-shell-phase">{phaseLabel(run.phase)}</span>
         </p>
@@ -132,11 +143,13 @@
       </div>
 
       <div class="hs-shell-seat">
-        <HotSeatSeatGauge
-          status={outlook?.seatStatus ?? 'safe'}
-          ungraded={run.status === 'continued'}
-          variant="compact"
-        />
+        {#if ownerPressure}
+          <HotSeatSeatGauge
+            status={outlook?.seatStatus ?? 'safe'}
+            ungraded={run.status === 'continued'}
+            variant="compact"
+          />
+        {/if}
         <span
           class={['hs-shell-deadline', !deadline.open && 'hs-shell-deadline-muted']}
           data-urgent={deadline.urgent ? 'true' : undefined}
@@ -173,15 +186,17 @@
       <Button
         size="sm"
         tone="ghost"
-        aria-label="Back to Pressure Wall"
+        aria-label={ownerPressure ? 'Back to Pressure Wall' : 'Back to saves'}
         onclick={() => controller.backToShelf()}
       >
         <ArrowLeft size={14} aria-hidden="true" />
-        <span class="hidden sm:inline">Wall</span>
+        <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
       </Button>
 
       {#if run.frozenOutcome !== null}
-        <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>Report</Button>
+        <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
+          {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
+        </Button>
       {/if}
 
       <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
@@ -239,10 +254,10 @@
   <div class="hs-shell-nav">
     <div class="hs-hub-tabs-wrap">
       <Tabs
-        label="Hot Seat hub"
-        value={controller.activeTab}
+        label="MyNBA hub"
+        value={shellTab}
         options={tabOptions}
-        onchange={(next) => controller.setTab(next)}
+        onchange={(next) => controller.setTab(controllerTabForShellTab(next))}
         variant="underline"
         idPrefix="hs-hub"
       />
@@ -339,6 +354,9 @@
   .hs-shell-phase {
     margin-left: 0.35rem;
     color: var(--hs-muted);
+  }
+  .hs-shell-brand {
+    color: var(--hs-ink);
   }
   .hs-shell-name-row {
     display: flex;

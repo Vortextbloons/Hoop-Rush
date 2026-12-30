@@ -385,18 +385,22 @@ function findPerfectMatchingShuffled(
   const solve = (): boolean => {
     if (used.size === teams.length) return true;
     let chosen: string | null = null;
-    let options: string[] = [];
+    let chosenCount = Number.POSITIVE_INFINITY;
     for (const team of teams) {
       if (used.has(team)) continue;
-      const available = (adjacency.get(team) ?? []).filter((other) => !used.has(other));
-      if (available.length === 0) return false;
-      if (chosen === null || available.length < options.length) {
-        chosen = team;
-        options = available;
+      let availableCount = 0;
+      for (const other of adjacency.get(team) ?? []) {
+        if (!used.has(other)) availableCount += 1;
       }
-      if (options.length === 1) break;
+      if (availableCount === 0) return false;
+      if (availableCount < chosenCount) {
+        chosen = team;
+        chosenCount = availableCount;
+        if (availableCount === 1) break;
+      }
     }
     if (chosen === null) return true;
+    const options = (adjacency.get(chosen) ?? []).filter((other) => !used.has(other));
     for (const other of options) {
       used.add(chosen);
       used.add(other);

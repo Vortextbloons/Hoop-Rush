@@ -102,10 +102,6 @@ Commands:
                           --slots N           Regular slots per scenario (default 1, max 10)
                           --samples N         Scenarios to check (default all)
                           --manifest <path>     Manifest path
-  full-court audit       Validate draft catalog coverage, health profiles,
-                          and a seeded draft-pool draw.
-                          --seed <hex>          Draft seed (default derived)
-                          --manifest <path>     Manifest path
   lab draft              Simulate a seeded two-round draft night from the
                          packaged draft catalog for a rookie class year.
                          --class <year>       Rookie class year (default 2024)

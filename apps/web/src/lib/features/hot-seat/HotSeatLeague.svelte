@@ -6,7 +6,7 @@
     HotSeatGameSummary,
     HotSeatState,
     HotSeatTeam,
-    RewritePlayoffSeries,
+    LeaguePlayoffSeries,
   } from '@hoop-rush/data-contracts';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
@@ -17,28 +17,45 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { SeriesRecapGame } from '#lib/components/ui/types.js';
+  import HotSeatAroundLeague from './HotSeatAroundLeague.svelte';
   import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
   import HotSeatLeaders from './HotSeatLeaders.svelte';
   import HotSeatStandings from './HotSeatStandings.svelte';
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
+  import { defaultLeagueSection, type LeagueSection } from './hot-seat-league.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
   import { regularSeasonPacingOf } from './hot-seat-presentation.js';
 
+  /**
+   * The single League tab: standings, leaders, playoffs, and the league-wide
+   * News feed (Around League + Hoop Wire). Controlled via
+   * `section`/`onSectionChange` when the shell deep-links; uncontrolled
+   * (internal state) otherwise.
+   */
   let {
     run,
+    section: sectionProp = null,
+    onSectionChange = null,
   }: {
     run: HotSeatState;
+    section?: LeagueSection | null;
+    onSectionChange?: ((section: LeagueSection) => void) | null;
   } = $props();
 
   const controller = useHotSeatController();
 
-  type LeagueSection = 'standings' | 'leaders' | 'playoffs';
   // Open on the bracket when this season's playoffs are seeded; otherwise standings.
-  let section = $state<LeagueSection>(
-    run.playoffs !== null && run.playoffs.series.length > 0 ? 'playoffs' : 'standings',
+  let internalSection = $state<LeagueSection>(
+    defaultLeagueSection(run.playoffs !== null && run.playoffs.series.length > 0),
   );
+  const section = $derived(sectionProp ?? internalSection);
+
+  function setSection(next: LeagueSection): void {
+    internalSection = next;
+    onSectionChange?.(next);
+  }
 
   let lastSection = section;
   $effect(() => {
@@ -59,6 +76,7 @@
       latestPlayoffs.series.length > 0 &&
       latestPlayoffs.championTeamId === null,
   );
+  const wirePostCount = $derived(controller.wireFeed?.posts.length ?? 0);
   const leagueTabOptions = $derived([
     { value: 'standings' as const, label: 'Standings', badge: null },
     { value: 'leaders' as const, label: 'Leaders', badge: null },
@@ -66,6 +84,11 @@
       value: 'playoffs' as const,
       label: 'Playoffs',
       badge: playoffsLive ? 'Live' : null,
+    },
+    {
+      value: 'news' as const,
+      label: 'News',
+      badge: wirePostCount > 0 ? String(Math.min(wirePostCount, 99)) : null,
     },
   ]);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
@@ -101,7 +124,7 @@
   }
 
   let selectedSeriesId = $state<string | null>(null);
-  const selectedSeries = $derived.by((): RewritePlayoffSeries | null => {
+  const selectedSeries = $derived.by((): LeaguePlayoffSeries | null => {
     if (latestPlayoffs === null || latestPlayoffs.series.length === 0) return null;
     if (selectedSeriesId !== null) {
       const found = latestPlayoffs.series.find((entry) => entry.seriesId === selectedSeriesId);
@@ -174,7 +197,7 @@
     selectedSeriesId = entry.seriesId;
   }
 
-  function openPlayoffGame(series: RewritePlayoffSeries, gameOrdinal: number): void {
+  function openPlayoffGame(series: LeaguePlayoffSeries, gameOrdinal: number): void {
     const game = series.games.find((entry) => entry.gameOrdinal === gameOrdinal);
     if (game === undefined) return;
     const summary =
@@ -198,8 +221,8 @@
     <p class="hs-kicker">League pulse · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">League center</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Track league leaders, standings, and the playoff chase. Tap any team for
-      its roster, ratings, and season stats.
+      {seasonProgressLabel} · Track league leaders, standings, the playoff chase, and the league wire.
+      Tap any team for its roster, ratings, and season stats.
     </p>
   </header>
 
@@ -207,7 +230,7 @@
     <Tabs
       label="League view"
       value={section}
-      onchange={(next) => (section = next)}
+      onchange={setSection}
       variant="underline"
       fullWidth
       idPrefix="hs-league"
@@ -291,6 +314,8 @@
               {/key}
             {/if}
           </div>
+        {:else if section === 'news'}
+          <HotSeatAroundLeague {run} embedded />
         {/if}
       </div>
     {/key}

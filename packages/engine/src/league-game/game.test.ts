@@ -4,8 +4,8 @@ import {
   fullCourtTapeEventSchema,
   type FullCourtCoachingRule,
 } from '@hoop-rush/data-contracts';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { fnv1a32 } from '../../sim/rng.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { fnv1a32 } from '../sim/rng.ts';
 import {
   checkFullCourtGameResult,
   fullCourtGameDigest,

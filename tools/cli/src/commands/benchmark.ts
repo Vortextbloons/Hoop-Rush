@@ -95,7 +95,7 @@ function startConstraints(spec: DeviceProfileSpec): () => void {
   }
   return () => {
     for (const worker of workers) void worker.terminate();
-    pressure = null;
+    if (pressure !== null) pressure = null;
   };
 }
 export function benchmark(args: {

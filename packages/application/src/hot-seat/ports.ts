@@ -3,9 +3,16 @@ import type {
   HotSeatCommandResult,
   HotSeatScenarioId,
   HotSeatState,
+  MyNbaSetup,
   Seed,
 } from '@hoop-rush/data-contracts';
-import type { HotSeatScenarioRecord } from './contract.ts';
+import type {
+  HotSeatScenarioRecord,
+  MyNbaDraftPlayer,
+  MyNbaHistoricalScenario,
+  MyNbaSaveSummary,
+  MyNbaStartingSeason,
+} from './contract.ts';
 
 export interface HotSeatClockPort {
   nowIso(): string;
@@ -49,9 +56,29 @@ export interface HotSeatWorkerOutcome {
  * must stamp accepted states with the request's `nowIso`/`revision + 1`;
  * the session verifies both before autosaving.
  */
+export interface HotSeatCreateMyNbaRunRequest {
+  readonly setup: MyNbaSetup;
+  readonly runId: string;
+  readonly runSeed: Seed;
+  readonly nowIso: string;
+}
+
 export interface HotSeatWorkerPort {
   createRun(request: HotSeatCreateRunRequest): Promise<HotSeatState>;
   dispatchCommand(request: HotSeatDispatchRequest): Promise<HotSeatWorkerOutcome>;
+  /**
+   * Builds a fresh revision-0 MyNBA state for any `MyNbaSetup` kind (the
+   * worker owns the catalogs and the engine's `createMyNbaState`). Optional
+   * so existing worker adapters keep satisfying this port; the session
+   * surfaces a safe `worker` error when it is absent.
+   */
+  createMyNbaRun?(request: HotSeatCreateMyNbaRunRequest): Promise<HotSeatState>;
+  /** Season/team picker summaries from the worker's catalog. */
+  listStartingSeasons?(): Promise<MyNbaStartingSeason[]>;
+  /** Fantasy-draft pool rows for one catalog season. */
+  listDraftPlayers?(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
+  /** Historical (Rewrite) season choices for the setup shelf. */
+  listHistoricalScenarios?(): Promise<MyNbaHistoricalScenario[]>;
 }
 
 /**
@@ -71,4 +98,17 @@ export interface HotSeatRepositoryPort {
   clearActiveRun(): Promise<void>;
   loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
+  /**
+   * MyNBA save slots. Optional so single-save implementations and test
+   * fakes keep satisfying this port; the session surfaces a safe `storage`
+   * error when a slot operation is unavailable. `createSlot` also makes
+   * the new slot active; `selectSlot` only moves the active pointer (the
+   * state is then read back through `loadRun`/`loadActiveRun`).
+   */
+  createSlot?(state: HotSeatState, name: string): Promise<void>;
+  listSlots?(): Promise<MyNbaSaveSummary[]>;
+  selectSlot?(runId: string): Promise<void>;
+  loadRun?(runId: string): Promise<HotSeatState | null>;
+  deleteSlot?(runId: string): Promise<void>;
+  renameSlot?(runId: string, name: string): Promise<void>;
 }

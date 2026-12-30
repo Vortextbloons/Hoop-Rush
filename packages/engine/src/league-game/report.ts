@@ -15,7 +15,7 @@ import type {
   FullCourtTapeEvent,
 } from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
-import { round1 } from '../../domain/math.ts';
+import { round1 } from '../domain/math.ts';
 import {
   addLineupTotals,
   applyLineupPairDeltas,

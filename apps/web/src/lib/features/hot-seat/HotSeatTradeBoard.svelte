@@ -40,7 +40,7 @@
     userTeam: HotSeatTeam;
     partnerTeam: HotSeatTeam | null;
     seasonKey: string;
-    scenarioId: string;
+    scenarioId: string | undefined;
     userRoster: readonly HotSeatPlayer[];
     partnerRoster: readonly HotSeatPlayer[];
     userAssets: readonly HotSeatDraftAsset[];

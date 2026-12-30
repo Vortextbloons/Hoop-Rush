@@ -26,7 +26,7 @@
     active: ActiveRunCheckpoint | null;
     modeLabel: string;
     emptyTitle: string;
-    emptyHref: '/classic' | '/sandbox';
+    emptyHref: '/classic';
     emptyCta: string;
     continueHref: string | null;
   } = $props();
@@ -44,19 +44,12 @@
     const date = new Date(iso);
     return Number.isNaN(date.getTime()) ? iso : date.toLocaleString();
   }
-  const emptyHrefResolved = $derived(
-    emptyHref === '/sandbox' ? resolve('/sandbox') : resolve('/classic'),
-  );
+  const emptyHrefResolved = $derived(resolve(emptyHref));
   const continueHrefResolved = $derived(
-    continueHref === null
-      ? null
-      : continueHref === '/sandbox/challenge'
-        ? resolve('/sandbox/challenge')
-        : resolve('/classic/challenge'),
+    continueHref === null ? null : resolve('/classic/challenge'),
   );
-  function resultHref(runId: string, mode: CompletedRunIndex['mode']): string {
-    const base = mode === 'classic' ? resolve('/classic/result') : resolve('/sandbox/result');
-    return `${base}?runId=${encodeURIComponent(runId)}`;
+  function resultHref(runId: string): string {
+    return `${resolve('/classic/result')}?runId=${encodeURIComponent(runId)}`;
   }
 </script>
 
@@ -90,7 +83,7 @@
   <ul class="mt-8 flex flex-col gap-3">
     {#each rows as row (row.runId)}
       {@const isClassic = row.mode === 'classic'}
-      <HistoryEntryCard href={resultHref(row.runId, row.mode)}>
+      <HistoryEntryCard href={resultHref(row.runId)}>
         {#snippet leading()}
           <span class="grid h-10 w-10 place-items-center rounded-lg bg-primary/15 text-primary">
             <Trophy class="h-5 w-5" />
@@ -103,7 +96,7 @@
             {#if isClassic}
               Classic · {variantLabel(row.variant ?? 'ratings')}
             {:else}
-              {franchiseName(row.franchiseId)} · {eraName(manifest, row.eraId)}
+              Sandbox · {franchiseName(row.franchiseId)} · {eraName(manifest, row.eraId)}
             {/if}
           </span>
         {/snippet}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   buildFullCourtGameReport,
   fullCourtCompletedGameFacts,

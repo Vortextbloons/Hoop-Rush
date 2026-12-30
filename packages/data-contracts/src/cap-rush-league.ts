@@ -3,7 +3,12 @@ import { addIssue } from './validation-issue.ts';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
-import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
+import {
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
+  NBA_CONFERENCE_SIZE,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+  NBA_TEAM_COUNT,
+} from './nba-league-format.ts';
 import { capRushParticipantCountingShape, leagueValueTotalsShape } from './schema-primitives.ts';
 import { immutableCanonicalSchema } from './season-hash.ts';
 
@@ -13,9 +18,6 @@ export const CAP_RUSH_CONFERENCE_GAMES_PER_TEAM = NBA_REGULAR_SEASON_GAMES_PER_T
 export const CAP_RUSH_CONFERENCE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_TEAM) / 2;
 export const CAP_RUSH_CONFERENCE_AI_GAMES =
   CAP_RUSH_CONFERENCE_GAMES - NBA_REGULAR_SEASON_GAMES_PER_TEAM;
-export const CAP_RUSH_CONFERENCE_SIZE = 15;
-export const CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS = 8;
-
 export const capRushConferenceSchema = z.enum(['east', 'west']);
 export type CapRushConference = z.infer<typeof capRushConferenceSchema>;
 
@@ -258,7 +260,7 @@ export const capRushLeagueStandingsEntrySchema = z
     pointsFor: z.number().int(),
     pointsAgainst: z.number().int(),
     pointDifferential: z.number().int(),
-    seed: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_SIZE),
+    seed: z.number().int().min(1).max(NBA_CONFERENCE_SIZE),
     qualified: z.boolean(),
   })
   .superRefine((entry, ctx) => {
@@ -271,7 +273,7 @@ export const capRushLeagueStandingsEntrySchema = z
     if (entry.pointDifferential !== entry.pointsFor - entry.pointsAgainst) {
       addIssue(ctx, 'point differential must match its points');
     }
-    if (entry.qualified !== entry.seed <= CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS) {
+    if (entry.qualified !== entry.seed <= NBA_CONFERENCE_PLAYOFF_TEAMS) {
       addIssue(ctx, 'only the top eight conference seeds qualify');
     }
     if (capRushAlignmentOf(entry.teamId).conference !== entry.conference) {
@@ -285,7 +287,7 @@ export type CapRushLeagueStandingsEntry = z.infer<typeof capRushLeagueStandingsE
 
 export const capRushConferenceCutoffSchema = z.object({
   conference: capRushConferenceSchema,
-  seed: z.literal(CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS),
+  seed: z.literal(NBA_CONFERENCE_PLAYOFF_TEAMS),
   teamId: z.string().min(1).max(64),
   wins: z.number().int().min(0).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
   losses: z.number().int().min(0).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
@@ -304,7 +306,7 @@ export const capRushConferenceCutoffSchema = z.object({
 export const capRushConferenceTableSchema = z
   .object({
     conference: capRushConferenceSchema,
-    entries: z.array(capRushLeagueStandingsEntrySchema).length(CAP_RUSH_CONFERENCE_SIZE),
+    entries: z.array(capRushLeagueStandingsEntrySchema).length(NBA_CONFERENCE_SIZE),
     cutoff: capRushConferenceCutoffSchema,
   })
   .superRefine((table, ctx) => {
@@ -319,7 +321,7 @@ export const capRushConferenceTableSchema = z
     if (table.cutoff.conference !== table.conference) {
       addIssue(ctx, 'conference cutoff does not match its table');
     }
-    const cutoff = table.entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS - 1];
+    const cutoff = table.entries[NBA_CONFERENCE_PLAYOFF_TEAMS - 1];
     if (cutoff === undefined || cutoff.teamId !== table.cutoff.teamId) {
       addIssue(ctx, 'conference cutoff must be the eighth seed');
     }

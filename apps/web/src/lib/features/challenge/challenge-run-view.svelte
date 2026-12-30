@@ -5,18 +5,12 @@
   import type { ChallengeRun, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
   import type { RouteId } from '$app/types';
   import { clearDataLoaderCaches, getManifest } from '#lib/data.js';
+  import { variantLabel } from '#lib/draft-presentation.js';
   import { loadRunPlayersById } from './sandbox-lineup';
   import { ChallengeRunPresenter } from './challenge-session.svelte.js';
   import ChallengeOverlay from './challenge-overlay.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
-  let {
-    mode,
-    modeLabelFor,
-  }: {
-    mode: 'sandbox' | 'classic';
-    modeLabelFor: (run: ChallengeRun | null) => string;
-  } = $props();
   const presenter = new ChallengeRunPresenter();
   let manifest = $state.raw<HoopRushManifest | null>(null);
   let manifestError = $state<string | null>(null);
@@ -114,12 +108,18 @@
   }
   function resultHrefFor(current: ChallengeRun): RouteId {
     const runId = encodeURIComponent(current.runId);
-    return mode === 'sandbox'
-      ? (`/sandbox/result?runId=${runId}` as any)
-      : (`/classic/result?runId=${runId}` as any);
+    return `/classic/result?runId=${runId}` as any;
   }
-  const draftPath = $derived((mode === 'sandbox' ? '/sandbox' : '/classic') as any);
-  const modeLabel = $derived(modeLabelFor(presenter.run));
+  const draftPath = $derived<'/classic' | '/classic?variant=sandbox'>(
+    presenter.run?.mode === 'sandbox' ? '/classic?variant=sandbox' : '/classic',
+  );
+  const modeLabel = $derived(
+    presenter.run?.mode === 'sandbox'
+      ? 'Sandbox'
+      : presenter.run
+        ? `Classic · ${variantLabel(presenter.run.variant ?? 'ratings')}`
+        : 'Quick Play',
+  );
   const resultHref = $derived(presenter.run ? resultHrefFor(presenter.run) : null);
   const loadError = $derived(manifestError ?? presenter.loadError);
 </script>
@@ -136,7 +136,7 @@
         retry={retryChallenge}
       />
       <a
-        href={resolve(draftPath as any)}
+        href={resolve(draftPath)}
         class="mt-3 inline-flex rounded-lg bg-primary px-4 py-2 font-semibold text-primary-foreground"
       >
         Back to the draft

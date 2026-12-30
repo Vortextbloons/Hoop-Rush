@@ -9,6 +9,7 @@ import {
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import type {
+  HotSeatCreateMyNbaRunRequest,
   HotSeatCreateRunRequest,
   HotSeatDispatchRequest,
   HotSeatWorkerOutcome,
@@ -17,7 +18,9 @@ import type {
 import { resolveAssetUrl } from '#lib/asset-url.js';
 import { newRequestId } from '#lib/ids.js';
 import {
+  HOT_SEAT_CATALOG_QUERY_SPECS,
   HOT_SEAT_QUERY_SPECS,
+  type HotSeatCatalogQueryResult,
   type HotSeatQueryInput,
   type HotSeatQueryKey,
   type HotSeatQueryResult,
@@ -36,6 +39,8 @@ export interface HotSeatWorkerTransportOptions {
   catalogUrl?: string;
   /** Absolute (base-aware) manifest URL. Defaults to the packaged manifest. */
   manifestUrl?: string;
+  /** Absolute (base-aware) Rewrite catalog URL (historical MyNBA starts). */
+  rewriteCatalogUrl?: string;
   newRequestId?: () => string;
   /** Per-request timeout. Omit for no timeout (long simulations included). */
   timeoutMs?: number;
@@ -123,6 +128,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
   private readonly createWorker: () => HotSeatWorkerLike;
   private readonly catalogUrl: string;
   private readonly manifestUrl: string;
+  private readonly rewriteCatalogUrl: string;
   private readonly nextRequestId: () => string;
   private readonly timeoutMs: number | null;
   private worker: HotSeatWorkerLike | null = null;
@@ -142,6 +148,9 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     );
     this.manifestUrl = absolutizeWithLocation(
       options.manifestUrl ?? resolveAssetUrl('manifest.json'),
+    );
+    this.rewriteCatalogUrl = absolutizeWithLocation(
+      options.rewriteCatalogUrl ?? resolveAssetUrl('/data/rewrite/catalog.json'),
     );
     this.nextRequestId = options.newRequestId ?? (() => newRequestId('hot-seat'));
     this.timeoutMs = options.timeoutMs ?? null;
@@ -191,6 +200,55 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     }
     this.registerState(message.state, message.stateToken);
     return message.state;
+  }
+
+  async createMyNbaRun(
+    request: HotSeatCreateMyNbaRunRequest,
+    options: HotSeatQueryOptions = {},
+  ): Promise<HotSeatState> {
+    const message = await this.call(
+      {
+        type: 'hot-seat-create-my-nba-run',
+        setup: request.setup,
+        runId: request.runId,
+        runSeed: request.runSeed,
+        nowIso: request.nowIso,
+      },
+      options,
+    );
+    if (message.type !== 'hot-seat-created') {
+      throw new Error('hot seat worker returned an unexpected MyNBA create response');
+    }
+    this.registerState(message.state, message.stateToken);
+    return message.state;
+  }
+
+  /** Season/team picker summaries, straight from the worker's catalog. */
+  async listStartingSeasons(
+    options: HotSeatQueryOptions = {},
+  ): Promise<HotSeatCatalogQueryResult<'startingSeasons'>> {
+    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.startingSeasons;
+    const message = await this.call({ type: spec.requestType }, options);
+    return spec.pick(message) as HotSeatCatalogQueryResult<'startingSeasons'>;
+  }
+
+  /** Fantasy-draft pool rows for one catalog season (same catalog as starts). */
+  async listDraftPlayers(
+    seasonKey: string,
+    options: HotSeatQueryOptions = {},
+  ): Promise<HotSeatCatalogQueryResult<'draftPlayers'>> {
+    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.draftPlayers;
+    const message = await this.call({ type: spec.requestType, seasonKey }, options);
+    return spec.pick(message) as HotSeatCatalogQueryResult<'draftPlayers'>;
+  }
+
+  /** Historical (Rewrite) season choices for the MyNBA setup shelf. */
+  async listHistoricalScenarios(
+    options: HotSeatQueryOptions = {},
+  ): Promise<HotSeatCatalogQueryResult<'historicalScenarios'>> {
+    const spec = HOT_SEAT_CATALOG_QUERY_SPECS.historicalScenarios;
+    const message = await this.call({ type: spec.requestType }, options);
+    return spec.pick(message) as HotSeatCatalogQueryResult<'historicalScenarios'>;
   }
 
   async dispatchCommand(
@@ -363,6 +421,7 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       requestId,
       catalogUrl: this.catalogUrl,
       manifestUrl: this.manifestUrl,
+      rewriteCatalogUrl: this.rewriteCatalogUrl,
       ...requestFields,
       ...stateFields,
     });

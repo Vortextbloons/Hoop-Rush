@@ -38,7 +38,7 @@
     formatMoneyForScenario,
     isGoldGrade,
     playoffFinishLabel,
-    scenarioMetaOf,
+    scenarioMetaForId,
     seatStatusLabel,
     seatStatusTone,
     teamColorsOf,
@@ -62,8 +62,10 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
-  const meta = $derived(scenarioMetaOf(scenarioId));
+  const scenarioId = $derived(run.header.scenarioId);
+  const meta = $derived(scenarioMetaForId(scenarioId));
+  const shortName = $derived(meta?.shortName ?? team.abbreviation);
+  const startYear = $derived(meta?.startYear ?? run.header.startedSeasonYear);
   const teamPalette = $derived(teamColorsOf(team.teamId));
   const reportStyle = $derived(
     `--hs-report-accent:${teamPalette.primary};--hs-report-accent-2:${teamPalette.secondary};`,
@@ -166,7 +168,7 @@
                     : `${team.displayName} · Window closed`}
                 </p>
                 <h1 class="hs-report-headline">
-                  {report?.headline ?? (isFired ? `Fired by ${meta.shortName}` : 'Final Edition')}
+                  {report?.headline ?? (isFired ? `Fired by ${shortName}` : 'Final Edition')}
                 </h1>
               </div>
             </div>
@@ -225,8 +227,8 @@
           <ArrowLeft size={15} aria-hidden="true" /> Pressure wall
         </Button>
         <Button tone="secondary" onclick={onReplay}>
-          <RotateCcw size={15} aria-hidden="true" /> Replay {meta.shortName}
-          {meta.startYear}
+          <RotateCcw size={15} aria-hidden="true" /> Replay {shortName}
+          {startYear}
         </Button>
       </div>
       {#if canContinue}
@@ -268,7 +270,7 @@
     recordLine={`${run.history.reduce((s, h) => s + h.userRegularWins, 0)}–${run.history.reduce((s, h) => s + h.userRegularLosses, 0)} over ${run.history.length} season(s)`}
     emptyTitle="No banner raised inside the scored window"
     emptyCopy={isFired
-      ? `Ownership ended the ${meta.shortName} run early before a banner could hang in the rafters.`
+      ? `Ownership ended the ${shortName} run early before a banner could hang in the rafters.`
       : `The four-year clock closed without a championship in ${team.displayName}.`}
   >
     {#snippet logo()}
@@ -610,8 +612,8 @@
     {/snippet}
     {#snippet secondary()}
       <Button tone="secondary" onclick={onReplay}>
-        <RotateCcw size={15} aria-hidden="true" /> Replay {meta.shortName}
-        {meta.startYear}
+        <RotateCcw size={15} aria-hidden="true" /> Replay {shortName}
+        {startYear}
       </Button>
     {/snippet}
   </ActionRow>

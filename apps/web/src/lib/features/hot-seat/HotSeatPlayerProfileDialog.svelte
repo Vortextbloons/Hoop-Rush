@@ -26,7 +26,7 @@
     zLayer?: 'default' | 'top';
   } = $props();
 
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
 </script>
 
 <DialogShell

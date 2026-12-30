@@ -16,8 +16,27 @@
   import HotSeatReport from './HotSeatReport.svelte';
   import { HotSeatController } from './hot-seat-controller.svelte.js';
   import { provideHotSeatController } from './hot-seat-context.js';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import {
+    scenarioMetaForId,
+    scenarioMetaOf,
+    themeVarsForScenario,
+  } from './hot-seat-presentation.js';
+  import { isHistoricalMyNbaRun } from '@hoop-rush/engine';
+  import HistoricalResult from '../mynba/HistoricalResult.svelte';
+  import MyNbaEntry from '../mynba/MyNbaEntry.svelte';
+  import { resolveSaveName, validateMyNbaSetup } from '../mynba/my-nba-setup.js';
+  import type { MyNbaKind } from '../mynba/my-nba-types.js';
   import './hot-seat.css';
+
+  let {
+    surface = 'hot-seat',
+    initialVariant = null,
+  }: {
+    surface?: 'hot-seat' | 'mynba';
+    initialVariant?: MyNbaKind | null;
+  } = $props();
+
+  const isMyNba = surface === 'mynba';
 
   let controller = $state.raw<HotSeatController | null>(null);
 
@@ -45,9 +64,40 @@
     }
   });
 
+  async function startHotSeatSlot(
+    scenarioId: 'okc-2012' | 'phi-2013' | 'bkn-2013' | 'sas-2023',
+  ): Promise<void> {
+    if (controller === null) return;
+    // New runs always create an independent slot (never replace a save).
+    const validated = validateMyNbaSetup({ kind: 'hot-seat', scenarioId });
+    if (!validated.ok) {
+      controller.error = validated.message;
+      return;
+    }
+    await controller.startMyNba(
+      validated.setup,
+      `${scenarioMetaOf(scenarioId).teamName} — Hot Seat`,
+    );
+  }
+
+  async function replayHistorical(scenarioId: string): Promise<void> {
+    if (controller === null) return;
+    // Replay starts a fresh independent historical slot for the same scenario.
+    const validated = validateMyNbaSetup({ kind: 'historical', scenarioId });
+    if (!validated.ok) {
+      controller.error = validated.message;
+      return;
+    }
+    const teamName = controller.run?.teams.find(
+      (team) => team.teamId === controller?.run?.userTeamId,
+    )?.displayName;
+    const name = resolveSaveName(undefined, validated.setup, teamName);
+    await controller.startMyNba(validated.setup, name);
+  }
+
   const activeRun = $derived(controller?.run ?? null);
   const activeScenarioId = $derived(
-    activeRun?.header.scenarioId ?? controller?.selectedScenarioId ?? 'okc-2012',
+    activeRun?.header.scenarioId ?? controller?.selectedScenarioId,
   );
   const backdropMode = $derived<'entry' | 'hub'>(
     controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry',
@@ -84,6 +134,9 @@
           <ArrowLeft size={16} aria-hidden="true" />
           <span>Modes</span>
         </a>
+        {#if isMyNba}
+          <span class="hs-mode-surface" aria-hidden="true">MyNBA</span>
+        {/if}
         <LiteModeToggle />
       </div>
     {/if}
@@ -99,31 +152,37 @@
             <LoadingState
               variant="skeleton"
               lines={5}
-              title="Opening Hot Seat"
+              title={isMyNba ? 'Opening MyNBA' : 'Opening Hot Seat'}
               message="Loading saved franchise state and records."
             />
           </div>
         {:else if controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'}
-          <Alert tone="danger" title="Hot Seat failed to load">
+          <Alert tone="danger" title={isMyNba ? 'MyNBA failed to load' : 'Hot Seat failed to load'}>
             {controller.error}
             {#snippet actions()}
-              <Button size="sm" tone="secondary" onclick={() => void controller?.load()}
-                >Retry</Button
-              >
+              <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>
+                Retry
+              </Button>
             {/snippet}
           </Alert>
         {:else if controller.viewMode === 'report' && activeRun !== null}
-          <HotSeatReport
-            run={activeRun}
-            onBackToShelf={() => controller?.backToShelf()}
-            onReplay={() =>
-              void controller?.startScenario(
-                (activeRun.header.scenarioId ?? 'okc-2012') as
-                  'okc-2012' | 'phi-2013' | 'bkn-2013' | 'sas-2023',
-                true,
-              )}
-            onReturnToHub={() => controller?.openActiveRun()}
-          />
+          {#if isHistoricalMyNbaRun(activeRun)}
+            <HistoricalResult
+              state={activeRun}
+              onBack={() => controller?.backToShelf()}
+              onReplayScenario={(scenarioId) => void replayHistorical(scenarioId)}
+            />
+          {:else}
+            <HotSeatReport
+              run={activeRun}
+              onBackToShelf={() => controller?.backToShelf()}
+              onReplay={() => {
+                const meta = scenarioMetaForId(activeRun.header.scenarioId);
+                if (meta !== null) void startHotSeatSlot(meta.id);
+              }}
+              onReturnToHub={() => controller?.openActiveRun()}
+            />
+          {/if}
         {:else if controller.viewMode === 'hub' && activeRun !== null}
           <HotSeatHub run={activeRun} />
           <HotSeatAwardsNight run={activeRun} />
@@ -163,6 +222,8 @@
               />
             </DialogShell>
           {/if}
+        {:else if isMyNba}
+          <MyNbaEntry {controller} {initialVariant} />
         {:else}
           <HotSeatEntry
             {activeRun}
@@ -170,7 +231,7 @@
             records={controller.records}
             busy={controller.busy}
             onSelect={(id) => controller?.selectScenario(id)}
-            onStart={(id, replace) => void controller?.startScenario(id, replace)}
+            onStart={(id) => void startHotSeatSlot(id)}
             onResume={() => controller?.openActiveRun()}
             onOpenFrozenReport={() => controller?.openFrozenReport()}
           />
@@ -181,6 +242,16 @@
 </PageShell>
 
 <style>
+  .hs-mode-surface {
+    margin-inline-start: auto;
+    font-family: var(--hs-font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--hs-dim);
+  }
+
   .hs-mode-topbar {
     display: flex;
     align-items: center;

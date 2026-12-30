@@ -5,10 +5,10 @@ import type {
   ShotZone,
   SimulationPlayer,
 } from '@hoop-rush/data-contracts';
-import { SHOT_ZONES } from '../../domain/zones.ts';
-import type { EffectsHook } from '../../game/effects.ts';
-import { createEngineContext } from '../../sim/kernel.ts';
-import { prepareTeam } from '../../sim/prepare.ts';
+import { SHOT_ZONES } from '../domain/zones.ts';
+import type { EffectsHook } from '../game/effects.ts';
+import { createEngineContext } from '../sim/kernel.ts';
+import { prepareTeam } from '../sim/prepare.ts';
 import {
   checkFullCourtGameResult,
   fullCourtGameDigest,

@@ -15,6 +15,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { awardHotSeatBadge } from './badges.ts';
 import { archiveHotSeatSeason, buildHotSeatReportCard } from './history.ts';
+import { isUngradedMyNbaRun } from './run-variant.ts';
 import {
   applyHotSeatMandateGradePolicy,
   buildHotSeatCapSummary,
@@ -526,6 +527,11 @@ export function applyHotSeatPostseasonAssessment(state: HotSeatState): {
   assessment: HotSeatSeatAssessment;
   fired: boolean;
 } {
+  if (isUngradedMyNbaRun(state)) {
+    throw new Error(
+      `hot seat: ungraded ${state.variant ?? 'open'} runs do not take seat assessments`,
+    );
+  }
   const existing = state.seatAssessments.find((entry) => entry.seasonKey === state.seasonKey);
   const assessment = existing ?? buildHotSeatSeatAssessment(state);
   if (existing === undefined) {
@@ -581,6 +587,7 @@ export function freezeCompletedHotSeatOutcome(
   state: HotSeatState,
   finalAssessment?: HotSeatSeatAssessment | null,
 ): void {
+  if (isUngradedMyNbaRun(state)) return;
   if (state.frozenOutcome !== null) return;
   if (!historyHasCurrentSeason(state)) archiveHotSeatSeason(state);
   const reportCard = buildHotSeatReportCard(state);
@@ -671,7 +678,7 @@ export function buildHotSeatOutcomeView(state: HotSeatState): HotSeatOutcomeView
   const finalGrade = state.frozenOutcome?.finalGrade ?? fallbackSnapshot?.finalGrade;
   return hotSeatOutcomeViewSchema.parse({
     frozen: state.status !== 'active',
-    graded: state.status !== 'continued',
+    graded: !isUngradedMyNbaRun(state) && state.status !== 'continued',
     reportCard,
     frozenOutcome: state.frozenOutcome,
     finalAssessment: lastAssessment,

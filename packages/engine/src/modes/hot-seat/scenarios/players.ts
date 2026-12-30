@@ -198,6 +198,18 @@ function matchesMove(
   return move.playerName !== undefined && move.playerName === player.displayName;
 }
 
+export interface BuildHistoricalSeasonPlayersInput {
+  readonly season: HotSeatHistoricalSeason;
+  readonly runSeed: Seed;
+  /** Error-message subject, e.g. `scenario okc-2012` or `franchise`. */
+  readonly label: string;
+  readonly seasonYear?: number;
+  readonly seasonKey?: HotSeatHistoricalSeason['seasonKey'];
+  readonly rosterMoves?: readonly HotSeatScenarioDefinition['rosterMoves'][number][];
+  readonly contractSpecs?: readonly HotSeatScenarioContractSpec[];
+  readonly featuredPlayerNames?: readonly string[];
+}
+
 /**
  * Deterministic bench-depth player for a historical catalog team that
  * carries fewer than the 12-man roster minimum (the packaged catalogs
@@ -207,15 +219,19 @@ function matchesMove(
  * previously generated name in the league so depth names stay unique
  * and clear of historical identities.
  */
-export function buildScenarioPlayers(
-  definition: HotSeatScenarioDefinition,
-  season: HotSeatHistoricalSeason,
-  runSeed: Seed,
+export function buildHistoricalSeasonPlayers(
+  input: BuildHistoricalSeasonPlayersInput,
 ): HotSeatPlayer[] {
+  const { season, runSeed } = input;
+  const seasonYear = input.seasonYear ?? season.seasonYear;
+  const seasonKey = input.seasonKey ?? season.seasonKey;
+  const rosterMoves = input.rosterMoves ?? [];
+  const contractSpecs = input.contractSpecs ?? [];
+  const featuredPlayerNames = input.featuredPlayerNames ?? [];
   const placed = new Map<FranchiseId, HotSeatHistoricalPlayer[]>();
   for (const team of season.teams) placed.set(team.teamId, [...team.roster]);
 
-  for (const move of definition.rosterMoves) {
+  for (const move of rosterMoves) {
     if (move.kind === 'remove-player') {
       const pool = move.fromTeamId !== undefined ? placed.get(move.fromTeamId) : undefined;
       const source =
@@ -251,10 +267,8 @@ export function buildScenarioPlayers(
   }
 
   const protectedNames = new Set<string>([
-    ...definition.featuredPlayerNames,
-    ...definition.contractSpecs.flatMap((spec) =>
-      spec.playerName !== undefined ? [spec.playerName] : [],
-    ),
+    ...featuredPlayerNames,
+    ...contractSpecs.flatMap((spec) => (spec.playerName !== undefined ? [spec.playerName] : [])),
   ]);
   const seen = new Set<string>();
   // Reserve every historical name in the placed pools up front so generated
@@ -279,7 +293,7 @@ export function buildScenarioPlayers(
     const trimmed = ranked.slice(0, HOT_SEAT_MAX_ROSTER_SIZE);
     if (trimmed.length === 0) {
       throw new Error(
-        `hot seat scenario ${definition.id}: team ${team.teamId} has no historical players to build a roster from`,
+        `hot seat ${input.label}: team ${team.teamId} has no historical players to build a roster from`,
       );
     }
     let teamCount = 0;
@@ -290,10 +304,10 @@ export function buildScenarioPlayers(
       players.push(
         toHotSeatHistoricalPlayer(candidate, {
           teamId: team.teamId,
-          seasonYear: definition.seasonYear,
-          seasonKey: definition.seasonKey,
+          seasonYear,
+          seasonKey,
           runSeed,
-          specs: definition.contractSpecs,
+          specs: contractSpecs,
         }),
       );
     }
@@ -304,19 +318,19 @@ export function buildScenarioPlayers(
     while (teamCount < HOT_SEAT_MIN_ROSTER_SIZE) {
       supplementIndex += 1;
       const playerId =
-        `hs-depth-${String(definition.seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
+        `hs-depth-${String(seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
       const depth = createHotSeatReplacementPlayer({
         runSeed,
-        seasonYear: definition.seasonYear,
-        seasonKey: definition.seasonKey,
+        seasonYear,
+        seasonKey,
         teamId: team.teamId,
         index: supplementIndex,
         playerId,
         takenNames,
         // Opening-season depth: priced at the scenario year's own cap
         // rules, preserving the historical opening salary.
-        baseSeasonYear: definition.seasonYear,
-        capSeasonYear: definition.seasonYear,
+        baseSeasonYear: seasonYear,
+        capSeasonYear: seasonYear,
       });
       if (seen.has(depth.playerId)) continue;
       seen.add(depth.playerId);
@@ -329,4 +343,21 @@ export function buildScenarioPlayers(
     (left, right) =>
       compareIds(left.teamId, right.teamId) || compareIds(left.playerId, right.playerId),
   );
+}
+
+export function buildScenarioPlayers(
+  definition: HotSeatScenarioDefinition,
+  season: HotSeatHistoricalSeason,
+  runSeed: Seed,
+): HotSeatPlayer[] {
+  return buildHistoricalSeasonPlayers({
+    season,
+    runSeed,
+    label: `scenario ${definition.id}`,
+    seasonYear: definition.seasonYear,
+    seasonKey: definition.seasonKey,
+    rosterMoves: definition.rosterMoves,
+    contractSpecs: definition.contractSpecs,
+    featuredPlayerNames: definition.featuredPlayerNames,
+  });
 }

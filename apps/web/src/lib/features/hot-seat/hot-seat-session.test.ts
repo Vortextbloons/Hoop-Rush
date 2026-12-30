@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import Dexie from 'dexie';
-import { franchiseIdSchema } from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, seasonKeySchema } from '@hoop-rush/data-contracts';
 import { HoopRushDatabase, createHotSeatRepository } from '@hoop-rush/persistence';
 import { createBrowserHotSeatSession } from './hot-seat-session.ts';
 import { HotSeatWorkerCore } from './hot-seat-worker-core.ts';
@@ -140,6 +140,83 @@ describe('browser hot seat session', () => {
       expect(followUps.every((request) => request.state === undefined)).toBe(true);
       expect(followUps.every((request) => typeof request.stateToken === 'string')).toBe(true);
       created.factory.dispose();
+    } finally {
+      db.close();
+    }
+  });
+
+  test('MyNBA slots start independently, switch correctly, and reload durably', async () => {
+    installTestEnvironment();
+    const db = new HoopRushDatabase(testDatabaseName('hot-seat-session-mynba'));
+    const fetch = createFixtureFetch();
+    try {
+      const first = makeFactory(db, fetch.fetchBytes);
+      const franchise = await first.factory.session.startMyNba(
+        {
+          kind: 'franchise',
+          seasonKey: seasonKeySchema.parse('2023-24'),
+          userTeamId: franchiseIdSchema.parse('spurs'),
+        },
+        'Spurs Rebuild',
+      );
+      expect(franchise.variant).toBe('franchise');
+      expect(franchise.userTeamId).toBe(franchiseIdSchema.parse('spurs'));
+
+      first.setClock('2026-01-02T00:00:00.000Z');
+      const dispatched = await first.factory.session.dispatch({
+        type: 'set-hot-seat-coaching',
+        trainingIntensity: 'heavy',
+      });
+      expect(dispatched.state.revision).toBe(1);
+
+      const scenario = await first.factory.session.startMyNba(
+        { kind: 'hot-seat', scenarioId: 'sas-2023' },
+        'Wemby Window',
+      );
+      expect(scenario.variant).toBe('hot-seat');
+      expect(scenario.header.scenarioId).toBe('sas-2023');
+
+      const slots = await first.factory.session.listSlots();
+      expect(slots).toHaveLength(2);
+      expect(slots.find((slot) => slot.runId === franchise.runId)).toMatchObject({
+        name: 'Spurs Rebuild',
+        kind: 'franchise',
+        seasonKey: '2023-24',
+        isActive: false,
+      });
+      expect(slots.find((slot) => slot.runId === scenario.runId)).toMatchObject({
+        name: 'Wemby Window',
+        kind: 'hot-seat',
+        scenarioId: 'sas-2023',
+        isActive: true,
+      });
+
+      // Switching back loads the franchise run at its last durable revision.
+      const switched = await first.factory.session.selectSlot(franchise.runId);
+      expect(switched.runId).toBe(franchise.runId);
+      expect(switched.revision).toBe(1);
+      expect(switched.coaching.trainingIntensity).toBe('heavy');
+      first.factory.dispose();
+
+      // A fresh session over the same database resumes the active slot and
+      // still sees both slots; rename + delete behave on the real repository.
+      const second = makeFactory(db, fetch.fetchBytes);
+      const snapshot = await second.factory.session.loadActive();
+      expect(snapshot.state?.runId).toBe(franchise.runId);
+      expect(await second.factory.session.listSlots()).toHaveLength(2);
+
+      await second.factory.session.renameSlot(scenario.runId, 'Wemby Window II');
+      const renamed = (await second.factory.session.listSlots()).find(
+        (slot) => slot.runId === scenario.runId,
+      );
+      expect(renamed?.name).toBe('Wemby Window II');
+
+      await second.factory.session.deleteSlot(scenario.runId);
+      expect((await second.factory.session.listSlots()).map((slot) => slot.runId)).toEqual([
+        franchise.runId,
+      ]);
+      expect(second.factory.session.getSnapshot().state?.runId).toBe(franchise.runId);
+      second.factory.dispose();
     } finally {
       db.close();
     }

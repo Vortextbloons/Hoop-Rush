@@ -7,7 +7,7 @@ import type {
 import {
   CAP_RUSH_CONFERENCE_GAMES,
   CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
+  NBA_CONFERENCE_PLAYOFF_TEAMS,
   CAP_RUSH_LEAGUE_VERSION,
   CAP_RUSH_TAKEOVER_TEAMS,
   capRushConferenceStandingsSchema,
@@ -139,10 +139,10 @@ function buildTable(
   entries: readonly CapRushLeagueStandingsEntry[],
   totals: ReadonlyMap<string, TeamTotals>,
 ): CapRushConferenceTable {
-  const cutoff = entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS - 1];
+  const cutoff = entries[NBA_CONFERENCE_PLAYOFF_TEAMS - 1];
   if (cutoff === undefined) throw new Error('cap rush standings: missing conference cutoff');
   const inside = totals.get(cutoff.teamId);
-  const outsideEntry = entries[CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS];
+  const outsideEntry = entries[NBA_CONFERENCE_PLAYOFF_TEAMS];
   const outside = outsideEntry === undefined ? undefined : totals.get(outsideEntry.teamId);
   const tieBreak =
     inside === undefined || outside === undefined ? 'wins' : cutoffTieBreakOf(inside, outside);
@@ -151,7 +151,7 @@ function buildTable(
     entries: [...entries],
     cutoff: {
       conference,
-      seed: CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS,
+      seed: NBA_CONFERENCE_PLAYOFF_TEAMS,
       teamId: cutoff.teamId,
       wins: cutoff.wins,
       losses: cutoff.losses,

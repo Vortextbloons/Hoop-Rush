@@ -1,39 +1,27 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import {
   advanceRewriteRegular,
   buildRewriteSchedule,
   canPlay,
   classic,
   createEngineContext,
-  createFullCourtDraftState,
   createRewriteRun,
   fnv1a32,
-  fullCourtDraftIndexOf,
-  fullCourtEligibleCandidates,
   hex32,
   slotRequirement,
   toSimulationPlayer,
   validateLineup,
 } from '@hoop-rush/engine';
 import {
-  fullCourtCreateDraftCommandSchema,
-  fullCourtHealthProfileSetSchema,
-  idSchema,
-  seasonDraftCatalogIdentityHash,
   seedSchema,
   simulationPlayerSchema,
   slotIndexSchema,
-  commandIdSchema,
   type ClassicDraftCatalog,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { parseCount, parseSeed } from '../args.ts';
-import { sha256Hex } from '../io.ts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import {
   classicAuditReportSchema,
-  fullCourtAuditReportSchema,
   rewriteAuditReportSchema,
   sandboxAuditReportSchema,
 } from '../report-schemas.ts';
@@ -88,9 +76,14 @@ export function classicAudit(args: ModeAuditArgs): CliReport {
     limit === Number.POSITIVE_INFINITY ? undefined : limit,
   );
   const catalog: ClassicDraftCatalog = [];
+  const overallByPool = new Map<string, Map<string, number>>();
   let minSlotCoverage = Number.POSITIVE_INFINITY;
   for (const entry of data.manifest.pools) {
     const pool = data.pool(entry.franchiseId, entry.eraId);
+    overallByPool.set(
+      `${entry.franchiseId}|${entry.eraId}`,
+      new Map(pool.players.map((player) => [player.playerId, player.summaryRatings.overallRating])),
+    );
     catalog.push({
       franchiseId: entry.franchiseId,
       eraId: entry.eraId,
@@ -101,8 +94,11 @@ export function classicAudit(args: ModeAuditArgs): CliReport {
     });
   }
   const sorted = classic.sortClassicCatalog(catalog);
+  const sortedByKey = new Map(
+    sorted.map((entry) => [`${entry.franchiseId}|${entry.eraId}`, entry] as const),
+  );
   for (const entry of entries) {
-    const full = sorted.find((e) => e.franchiseId === entry.franchiseId && e.eraId === entry.eraId);
+    const full = sortedByKey.get(`${entry.franchiseId}|${entry.eraId}`);
     if (full === undefined) {
       failures.push(`catalog missing entry ${entry.franchiseId}/${entry.eraId}`);
       continue;
@@ -131,11 +127,6 @@ export function classicAudit(args: ModeAuditArgs): CliReport {
   if (minSlotCoverage === Number.POSITIVE_INFINITY) minSlotCoverage = 0;
 
   const seed = auditSeed(args.seed, 'classic');
-  const overallOf = (franchiseId: string, eraId: string, playerId: string): number => {
-    const pool = data.pool(franchiseId as never, eraId as never);
-    const player = pool.players.find((p) => p.playerId === playerId);
-    return player?.summaryRatings.overallRating ?? 0;
-  };
   const runDraft = () => {
     const context = createEngineContext();
     let state = classic.createClassicDraft(
@@ -153,20 +144,15 @@ export function classicAudit(args: ModeAuditArgs): CliReport {
       const roll = state.roll;
       if (roll === null) throw new Error('drafting state lost its roll');
       rolls.push({ round: state.round, franchiseId: roll.franchiseId, eraId: roll.eraId });
-      const entry = sorted.find(
-        (e) => e.franchiseId === roll.franchiseId && e.eraId === roll.eraId,
-      );
+      const entry = sortedByKey.get(`${roll.franchiseId}|${roll.eraId}`);
       if (entry === undefined)
         throw new Error(`no catalog entry for roll ${roll.franchiseId}/${roll.eraId}`);
       const requirement = slotRequirement(slotIndexSchema.parse(state.round - 1));
       const taken = new Set(state.picks.map((p) => p.playerId));
+      const overall = overallByPool.get(`${roll.franchiseId}|${roll.eraId}`);
       const choice = entry.players
         .filter((p) => !taken.has(p.playerId) && canPlay(p.positions, requirement))
-        .sort(
-          (a, b) =>
-            overallOf(roll.franchiseId, roll.eraId, b.playerId) -
-            overallOf(roll.franchiseId, roll.eraId, a.playerId),
-        )[0];
+        .sort((a, b) => (overall?.get(b.playerId) ?? 0) - (overall?.get(a.playerId) ?? 0))[0];
       if (choice === undefined)
         throw new Error(`no legal pick for round ${String(state.round)} (${requirement})`);
       state = classic.draftClassicPlayer(
@@ -424,119 +410,6 @@ export function rewriteAudit(args: ModeAuditArgs): CliReport {
   return makeReport(
     'rewrite audit',
     { scenarios: rows.length, slots },
-    { failures: capped(failures), details, payload },
-  );
-}
-
-export function fullCourtAudit(args: ModeAuditArgs): CliReport {
-  const failures: string[] = [];
-  const details: string[] = [];
-  let data: PackagedData;
-  try {
-    data = packData(args.manifest);
-  } catch (error) {
-    return makeReport(
-      'full-court audit',
-      {},
-      { failures: [(error as Error).message], exitCode: EXIT_USAGE_OR_DATA_ERROR },
-    );
-  }
-  const catalogEntry = data.manifest.draftCatalog;
-  if (catalogEntry === undefined) {
-    return makeReport(
-      'full-court audit',
-      {},
-      { failures: ['manifest has no draft catalog'], exitCode: EXIT_USAGE_OR_DATA_ERROR },
-    );
-  }
-  const catalog = data.draftCatalog();
-  const source = {
-    catalogVersion: catalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-    dataVersion: catalog.dataVersion,
-    ratingsVersion: catalog.ratingsVersion,
-    playerVersionIdVersion: catalog.playerVersionIdVersion,
-    positionNormalizationVersion: catalog.positionNormalizationVersion,
-  };
-
-  let healthCohorts = 0;
-  let healthPlayers = 0;
-  const healthEntry = data.manifest.fullCourtHealthProfiles;
-  if (healthEntry === undefined) {
-    failures.push('manifest has no full-court health profiles');
-  } else {
-    try {
-      const path = resolve(data.dir, healthEntry.url);
-      const bytes = readFileSync(path);
-      if (sha256Hex(bytes) !== healthEntry.contentHash)
-        failures.push('health profiles content hash mismatch');
-      const parsed = fullCourtHealthProfileSetSchema.parse(
-        JSON.parse(bytes.toString('utf8')) as unknown,
-      );
-      healthCohorts = Object.keys(parsed.cohorts).length;
-      healthPlayers = Object.keys(parsed.players).length;
-      if (healthCohorts === 0 || healthPlayers === 0) failures.push('health profiles are empty');
-    } catch (error) {
-      failures.push(`health profiles invalid: ${(error as Error).message}`);
-    }
-  }
-
-  let candidates = 0;
-  const coverage: Record<string, number> = {};
-  let draftPoolSize = 0;
-  let deterministic = false;
-  try {
-    const index = fullCourtDraftIndexOf(catalog, source);
-    const eligible = fullCourtEligibleCandidates(index);
-    candidates = eligible.length;
-    for (let slot = 0; slot < 5; slot += 1) {
-      const requirement = slotRequirement(slotIndexSchema.parse(slot));
-      coverage[requirement] = eligible.filter((p) => canPlay(p.positions, requirement)).length;
-      if (coverage[requirement] === 0) failures.push(`no draft candidate can fill ${requirement}`);
-    }
-    const seed = auditSeed(args.seed, 'full-court');
-    const makeState = () =>
-      createFullCourtDraftState(
-        fullCourtCreateDraftCommandSchema.parse({
-          command: 'create-full-court-draft',
-          commandId: commandIdSchema.parse('fc-audit-create'),
-          runId: idSchema.parse('full-court-audit'),
-          runSeed: seed,
-          variant: 'standard',
-          catalog: source,
-        }),
-        index,
-      );
-    const first = makeState();
-    const second = makeState();
-    draftPoolSize = first.pool?.playerVersionIds.length ?? 0;
-    if (draftPoolSize < 6) failures.push(`seeded draft pool too small (${String(draftPoolSize)})`);
-    deterministic =
-      JSON.stringify(first.pool?.playerVersionIds ?? []) ===
-      JSON.stringify(second.pool?.playerVersionIds ?? []);
-    if (!deterministic) failures.push('seeded draft pool is not deterministic');
-    details.push(`catalog index built: ${String(candidates)} candidates`);
-  } catch (error) {
-    failures.push(`draft smoke failed: ${(error as Error).message}`);
-  }
-
-  const pass = failures.length === 0;
-  const payload = fullCourtAuditReportSchema.parse({
-    schemaVersion: 1,
-    command: 'full-court audit',
-    dataVersion: data.manifest.dataVersion,
-    catalogVersion: catalog.catalogVersion,
-    candidates,
-    positionCoverage: coverage,
-    healthCohorts,
-    healthPlayers,
-    draftPoolSize,
-    deterministic,
-    pass,
-  });
-  return makeReport(
-    'full-court audit',
-    { candidates },
     { failures: capped(failures), details, payload },
   );
 }

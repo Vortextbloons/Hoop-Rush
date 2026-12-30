@@ -7,7 +7,6 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     HOT_SEAT_SCENARIO_UI_LIST,
@@ -44,8 +43,6 @@
     onOpenFrozenReport: () => void;
   } = $props();
 
-  let pendingStart = $state<HotSeatScenarioUiMeta | null>(null);
-
   const heroArtUrl = staticAsset('images/modes/hot-seat.png');
   const scenario = $derived(scenarioMetaOf(selectedId));
   const activeScenarioId = $derived(activeRun?.header.scenarioId ?? null);
@@ -74,17 +71,9 @@
 
   function requestStart(target: HotSeatScenarioUiMeta): void {
     if (busy) return;
-    if (activeRun !== null) {
-      pendingStart = target;
-      return;
-    }
+    // Every start creates an independent slot — an existing save is never
+    // replaced, so no confirmation is needed.
     onStart(target.id, false);
-  }
-
-  function confirmReplace(): void {
-    const target = pendingStart;
-    pendingStart = null;
-    if (target !== null) onStart(target.id, true);
   }
 </script>
 
@@ -143,8 +132,8 @@
   {#if activeRun !== null && activeTeam !== null && activeRecord !== null}
     <section
       class="hs-glass hs-glass-rim relative flex flex-wrap items-center gap-4 px-4 py-3.5 sm:px-5"
-      data-scenario={activeScenarioId ?? 'okc-2012'}
-      style={themeVarsForScenario(activeScenarioId ?? 'okc-2012')}
+      data-scenario={activeScenarioId}
+      style={themeVarsForScenario(activeScenarioId)}
       aria-label="Saved Hot Seat run"
     >
       <span class={['shrink-0', isDarkLogoTeam(activeTeam.teamId) && 'hs-logo-plate']}>
@@ -294,7 +283,7 @@
                   <ArrowRight size={17} aria-hidden="true" />
                 </Button>
                 <Button tone="secondary" disabled={busy} onclick={() => requestStart(item)}>
-                  <RotateCcw size={15} aria-hidden="true" /> New run
+                  <RotateCcw size={15} aria-hidden="true" /> New slot
                 </Button>
               {:else}
                 <Button tone="primary" loading={busy} onclick={() => requestStart(item)}>
@@ -426,22 +415,6 @@
     </div>
   </ScenarioShelf>
 </div>
-
-<ConfirmDialog
-  open={pendingStart !== null}
-  onOpenChange={(open) => {
-    if (!open) pendingStart = null;
-  }}
-  title={`Replace your saved ${activeTeam?.displayName ?? 'Hot Seat'} run?`}
-  description={pendingStart === null
-    ? ''
-    : `Your active save will be replaced with a fresh ${pendingStart.seasonKey} ${pendingStart.teamName} run. Your best recorded grades and frozen reports stay preserved.`}
-  confirmLabel="Start fresh run"
-  cancelLabel="Keep current save"
-  tone="danger"
-  {busy}
-  onConfirm={confirmReplace}
-/>
 
 <style>
   .hs-hero-photo {

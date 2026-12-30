@@ -1,4 +1,4 @@
-import { auditSideAccounting } from '../../sim/accounting-core.ts';
+import { auditSideAccounting } from '../sim/accounting-core.ts';
 import type { FullCourtGameResult, FullCourtTeamResult } from './game-runtime.ts';
 import {
   FULL_COURT_FOUL_LIMIT,

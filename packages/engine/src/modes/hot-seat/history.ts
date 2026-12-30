@@ -1,4 +1,5 @@
 import {
+  HOT_SEAT_MAX_HISTORY_SEASONS,
   hotSeatReportCardSchema,
   type HotSeatPlayerLeader,
   type HotSeatReportCard,
@@ -15,12 +16,14 @@ import {
 } from './awards.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import {
+  addHotSeatCareerTotals,
   applyHotSeatMandateGradePolicy,
   buildHotSeatCapSummary,
   collectHotSeatRunMetrics,
   describeTradePieces,
   draftLedgerStats,
   evaluateHotSeatMandate,
+  hotSeatArchiveTotalsOf,
   tradeLedgerStats,
 } from './insights.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
@@ -104,6 +107,18 @@ export function archiveHotSeatSeason(state: HotSeatState): HotSeatSeasonArchive 
   ensureHotSeatAwardsLocks(state);
   const archive = buildHotSeatSeasonArchive(state);
   state.history.push(archive);
+  // Endless runs can outlive the detailed archive window. Fold evicted
+  // seasons into durable career totals before dropping their detail.
+  if (state.history.length > HOT_SEAT_MAX_HISTORY_SEASONS) {
+    const overflow = state.history.length - HOT_SEAT_MAX_HISTORY_SEASONS;
+    const dropped = state.history.splice(0, overflow);
+    for (const entry of dropped) {
+      state.careerTotals = addHotSeatCareerTotals(
+        state.careerTotals,
+        hotSeatArchiveTotalsOf(entry),
+      );
+    }
+  }
   return archive;
 }
 
@@ -339,7 +354,7 @@ export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
       stat: `${String(state.header.stretchBadges.length)} earned`,
     });
   }
-  const summary = `${String(metrics.totalWins)}-${String(metrics.totalLosses)} across ${String(state.history.length)} season(s), ${String(metrics.playoffBerths)} playoff berth(s), ${String(metrics.seriesWins)} series win(s), ${String(metrics.titles)} title(s).`;
+  const summary = `${String(metrics.totalWins)}-${String(metrics.totalLosses)} across ${String(metrics.seasonsAssessed)} season(s), ${String(metrics.playoffBerths)} playoff berth(s), ${String(metrics.seriesWins)} series win(s), ${String(metrics.titles)} title(s).`;
   return hotSeatReportCardSchema.parse({
     grade,
     score,

@@ -1,12 +1,10 @@
 import { z } from 'zod';
 
 export const modeIdSchema = z.enum([
+  'mynba',
   'classic',
-  'sandbox',
   'havoc',
   'cap-rush',
-  'full-court',
-  'rewrite',
   'hot-seat',
 ]);
 export type ModeId = z.infer<typeof modeIdSchema>;

@@ -15,6 +15,7 @@ import {
 } from './insights.ts';
 import { getHotSeatScenarioRule } from './scenario-rules.ts';
 import { computeHotSeatStandings } from './projections.ts';
+import { isUngradedMyNbaRun } from './run-variant.ts';
 import { round1 } from './util.ts';
 
 export interface HotSeatWireOptions {
@@ -85,15 +86,20 @@ function buildSeasonSpark(state: HotSeatState): StorySpark | null {
   const winPace82 = Math.round((record.wins / totalGames) * 82);
   const metrics = collectHotSeatRunMetrics(state, { includeCurrentSeason: true });
   const rule = getHotSeatScenarioRule(state.header.scenarioId);
-  const summary =
-    rule === null
-      ? `${teamName(state, state.userTeamId)} sit at ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}, chasing ${state.header.ownerMandate.label}.`
-      : `${rule.label}: ${teamName(state, state.userTeamId)} are ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}. Goal: ${rule.mandate.label} — ${rule.mandateEvidence(metrics)}.`;
+  const ungraded = isUngradedMyNbaRun(state);
+  const team = teamName(state, state.userTeamId);
+  const summary = ungraded
+    ? `${team} sit at ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}.`
+    : rule === null
+      ? `${team} sit at ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}, chasing ${state.header.ownerMandate.label}.`
+      : `${rule.label}: ${team} are ${String(record.wins)}-${String(record.losses)} in ${state.seasonKey}. Goal: ${rule.mandate.label} — ${rule.mandateEvidence(metrics)}.`;
   return makeSpark({
     sparkId: `hot-seat:season:${state.seasonKey}:${state.userTeamId}`,
     kind: 'timeline-divergence',
     dramaScore: state.header.scenarioId === undefined ? 42 : 58,
-    title: `${state.seasonKey} Check-In: ${state.header.ownerMandate.label}`,
+    title: ungraded
+      ? `${state.seasonKey} Check-In: ${team}`
+      : `${state.seasonKey} Check-In: ${state.header.ownerMandate.label}`,
     summary,
     teamId: state.userTeamId,
     teamName: teamName(state, state.userTeamId),
@@ -323,8 +329,7 @@ function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
       return Math.max(best, player?.summaryRatings.overallRating ?? 0);
     }, 0);
     const threeTeamBonus = transaction.teamCName === null ? 0 : 6;
-    const baseDrama =
-      maxOvr >= 90 ? 92 : maxOvr >= 85 ? 84 : maxOvr >= 80 ? 70 : 54;
+    const baseDrama = maxOvr >= 90 ? 92 : maxOvr >= 85 ? 84 : maxOvr >= 80 ? 70 : 54;
     const isBlockbuster = maxOvr >= 85;
     const spark = makeSpark({
       sparkId: `hot-seat:league-trade:${transaction.transactionId}`,
@@ -506,7 +511,9 @@ function buildFrontOfficeSpark(state: HotSeatState): StorySpark | null {
     sparkId: `hot-seat:front-office:${state.seasonKey}:${String(state.revision)}`,
     kind: 'chaos-deck',
     dramaScore: 36,
-    title: `Front Office Audit: ${state.header.ownerMandate.label}`,
+    title: isUngradedMyNbaRun(state)
+      ? 'Front Office Audit'
+      : `Front Office Audit: ${state.header.ownerMandate.label}`,
     summary: `Cap sheet: ${capLine}. Young core: ${String(metrics.youngCoreCount)} players age 25 or younger (${String(metrics.blueChipYoungCoreCount)} blue-chip). ${active === null ? 'No trades on record.' : `Most recent headline deal: ${active.note}`}`,
     teamId: state.userTeamId,
     teamName: teamName(state, state.userTeamId),

@@ -35,8 +35,8 @@ import type {
   FullCourtGameResult,
   FullCourtInGameInjury,
   FullCourtTeamGameInput,
-} from '../../full-court/game.ts';
-import { buildFullCourtGameLineupsFromFacts } from '../../full-court/report.ts';
+} from '../../../league-game/game.ts';
+import { buildFullCourtGameLineupsFromFacts } from '../../../league-game/report.ts';
 import {
   HOT_SEAT_POST_GAME_INJURY_SHARE,
   advanceHotSeatInjuryAfterMissedGame,

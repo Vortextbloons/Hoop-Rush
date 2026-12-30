@@ -5,7 +5,7 @@
     HotSeatState,
     HotSeatTeam,
   } from '@hoop-rush/data-contracts';
-  import { CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
+  import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -53,7 +53,7 @@
 
   type RosterSort = 'rating' | 'scoring' | 'salary';
 
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
   const colors = $derived(teamColorsOf(team.teamId));
   const isUserTeam = $derived(team.teamId === run.userTeamId);
   const conferenceLabel = $derived(
@@ -70,7 +70,7 @@
   const topAverage = $derived(rotationAverageOverall(roster, 8));
   const context = $derived(
     standing !== null
-      ? cutoffContextOf(conferenceRows, team.teamId, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)
+      ? cutoffContextOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS)
       : null,
   );
 

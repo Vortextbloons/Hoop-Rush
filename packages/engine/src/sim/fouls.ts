@@ -7,10 +7,9 @@ import type {
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
 import { isThreePointZone } from './usage.ts';
-export function shootingFoulProbability(
+/** Shooter+profile part of the shooting-foul rate (`base * drawsFouls`), factored for reuse across defenders/zones. */
+export function shootingFoulShooterFactor(
   shooter: SimulationPlayer,
-  defender: SimulationPlayer,
-  zone: ShotZone,
   profile: EraSimulationProfile,
 ): number {
   const p = profile.parameters;
@@ -24,11 +23,36 @@ export function shootingFoulProbability(
   const drawsFouls =
     tendencyFactor * (1 - ENGINE_CONSTANTS.observedFoulDrawBlend) +
     anchorFactor * ENGINE_CONSTANTS.observedFoulDrawBlend;
-  const zoneFactor = zone === 'rim' ? 1.4 : isThreePointZone(zone) ? 0.7 : 1;
-  const discipline =
+  return base * drawsFouls;
+}
+
+/** Defender part of the shooting-foul rate (profile-independent). */
+export function shootingFoulDefenderFactor(defender: SimulationPlayer): number {
+  return (
     (1 - (defender.ratings.defensiveIq - 50) / 200) *
-    (0.85 + Math.min(15, defender.tendencies.foulRate) / 50);
-  return Math.min(0.25, Math.max(0.01, base * drawsFouls * zoneFactor * discipline));
+    (0.85 + Math.min(15, defender.tendencies.foulRate) / 50)
+  );
+}
+
+export function shootingFoulZoneFactor(zone: ShotZone): number {
+  return zone === 'rim' ? 1.4 : isThreePointZone(zone) ? 0.7 : 1;
+}
+
+export function shootingFoulProbability(
+  shooter: SimulationPlayer,
+  defender: SimulationPlayer,
+  zone: ShotZone,
+  profile: EraSimulationProfile,
+): number {
+  return Math.min(
+    0.25,
+    Math.max(
+      0.01,
+      shootingFoulShooterFactor(shooter, profile) *
+        shootingFoulZoneFactor(zone) *
+        shootingFoulDefenderFactor(defender),
+    ),
+  );
 }
 export function nonShootingFoulProbability(profile: EraSimulationProfile): number {
   const p = profile.parameters;

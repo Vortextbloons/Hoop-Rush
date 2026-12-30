@@ -34,8 +34,11 @@
 
   let {
     run,
+    embedded = false,
   }: {
     run: HotSeatState;
+    /** Rendered inside the League tab's News section: skip the page header. */
+    embedded?: boolean;
   } = $props();
 
   const controller = useHotSeatController();
@@ -196,38 +199,40 @@
 </script>
 
 <div class="hs-around grid min-w-0 gap-4" aria-label="Around the League">
-  <header class="hs-around-head">
-    <div class="min-w-0">
-      <p class="hs-wire-live-line">
-        <span class="hs-wire-live-dot" aria-hidden="true"></span>
-        League pulse · {run.seasonKey}
-        {#if allPosts.length > 0}
-          · {allPosts.length} on the Wire
+  {#if !embedded}
+    <header class="hs-around-head">
+      <div class="min-w-0">
+        <p class="hs-wire-live-line">
+          <span class="hs-wire-live-dot" aria-hidden="true"></span>
+          League pulse · {run.seasonKey}
+          {#if allPosts.length > 0}
+            · {allPosts.length} on the Wire
+          {/if}
+        </p>
+        <h2 class="hs-wire-title">Around the League</h2>
+        <p class="hs-wire-subtitle">
+          Scores, moves, and the loudest timeline in the league — all in one place.
+        </p>
+      </div>
+      <div class="hs-around-head-actions">
+        {#if feedPersonas.length > 0}
+          <div class="hs-wire-avatar-stack" aria-hidden="true">
+            {#each feedPersonas.slice(0, 4) as persona (persona)}
+              <span class="hs-wire-avatar-stack-item">
+                <HotSeatWireAvatar {persona} size="sm" />
+              </span>
+            {/each}
+          </div>
         {/if}
-      </p>
-      <h2 class="hs-wire-title">Around the League</h2>
-      <p class="hs-wire-subtitle">
-        Scores, moves, and the loudest timeline in the league — all in one place.
-      </p>
-    </div>
-    <div class="hs-around-head-actions">
-      {#if feedPersonas.length > 0}
-        <div class="hs-wire-avatar-stack" aria-hidden="true">
-          {#each feedPersonas.slice(0, 4) as persona (persona)}
-            <span class="hs-wire-avatar-stack-item">
-              <HotSeatWireAvatar {persona} size="sm" />
-            </span>
-          {/each}
-        </div>
-      {/if}
-      <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
-        <Newspaper size={14} aria-hidden="true" /> Open Wire
-      </Button>
-      <Button size="sm" tone="ghost" onclick={() => controller.setTab('league')}>
-        League center <ArrowRight size={13} aria-hidden="true" />
-      </Button>
-    </div>
-  </header>
+        <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
+          <Newspaper size={14} aria-hidden="true" /> Open Wire
+        </Button>
+        <Button size="sm" tone="ghost" onclick={() => controller.setTab('league')}>
+          League center <ArrowRight size={13} aria-hidden="true" />
+        </Button>
+      </div>
+    </header>
+  {/if}
 
   <div class="hs-around-grid">
     <!-- Hoop Wire timeline -->

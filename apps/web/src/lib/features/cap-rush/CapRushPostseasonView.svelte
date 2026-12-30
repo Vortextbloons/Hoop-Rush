@@ -1,7 +1,7 @@
 <script lang="ts">
   import PauseSimulationButton from '#lib/components/screens/PauseSimulationButton.svelte';
   import {
-    CAP_RUSH_SERIES_WINS,
+    NBA_PLAYOFF_SERIES_WINS,
     capRushConferenceStandingsEntries,
     capRushConferenceRoundName,
     capRushSeriesWins,
@@ -99,8 +99,8 @@
   );
   const userSeriesActive = $derived(
     userSeries !== null &&
-      capRushSeriesWins(userSeries, userSeries.highTeamId) < CAP_RUSH_SERIES_WINS &&
-      capRushSeriesWins(userSeries, userSeries.lowTeamId) < CAP_RUSH_SERIES_WINS,
+      capRushSeriesWins(userSeries, userSeries.highTeamId) < NBA_PLAYOFF_SERIES_WINS &&
+      capRushSeriesWins(userSeries, userSeries.lowTeamId) < NBA_PLAYOFF_SERIES_WINS,
   );
 
   let reviewingSeason = $state(false);
@@ -437,7 +437,7 @@
   teamNameOf={nameOf}
   teamSeedOf={seedOf}
   teamIdentityOf={identityOf}
-  winsNeeded={CAP_RUSH_SERIES_WINS}
+  winsNeeded={NBA_PLAYOFF_SERIES_WINS}
   onTeamSelect={(teamId) => (selectedTeamId = teamId)}
   onGameSelect={(game) => {
     const original = userSeries?.games.find((entry) => entry.gameId === game.gameId);

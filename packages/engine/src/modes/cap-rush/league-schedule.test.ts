@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   CAP_RUSH_CONFERENCE_GAMES,
-  CAP_RUSH_CONFERENCE_SIZE,
+  NBA_CONFERENCE_SIZE,
   CAP_RUSH_DIVISION_TEAMS,
   CAP_RUSH_FRANCHISE_ALIGNMENT,
   CAP_RUSH_TAKEOVER_TEAMS,
@@ -151,7 +151,7 @@ describe('cap rush conference schedule', () => {
     }
     expect(bySlot.size).toBe(82);
     for (let slot = 1; slot <= 82; slot += 1) expect(bySlot.get(slot)).toBe(14);
-    expect(CAP_RUSH_CONFERENCE_SIZE).toBe(15);
+    expect(NBA_CONFERENCE_SIZE).toBe(15);
     expect(Object.keys(CAP_RUSH_DIVISION_TEAMS)).toHaveLength(6);
   });
 });

@@ -1,10 +1,5 @@
 import { pickU } from './core.ts';
-import {
-  classicAudit,
-  fullCourtAudit,
-  rewriteAudit,
-  sandboxAudit,
-} from '../commands/mode-audit.ts';
+import { classicAudit, rewriteAudit, sandboxAudit } from '../commands/mode-audit.ts';
 
 import type { CommandSpec } from './core.ts';
 
@@ -43,14 +38,5 @@ export const modeAuditCommands: CommandSpec[] = [
                           --samples N         Scenarios to check (default all)
                           --manifest <path>     Manifest path`,
     run: (args) => rewriteAudit(pickU(args, ['seed', 'samples', 'slots', 'manifest'])),
-  },
-  {
-    name: 'full-court audit',
-    options: auditOptions,
-    help: `  full-court audit       Validate draft catalog coverage, health profiles,
-                          and a seeded draft-pool draw.
-                          --seed <hex>          Draft seed (default derived)
-                          --manifest <path>     Manifest path`,
-    run: (args) => fullCourtAudit(pickU(args, ['seed', 'samples', 'manifest'])),
   },
 ];

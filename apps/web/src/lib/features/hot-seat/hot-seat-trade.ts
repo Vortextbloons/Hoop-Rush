@@ -17,15 +17,24 @@ import {
 
 export const TRADE_GOLD = '#ffda46';
 
-export type TradeVerdictTone =
-  'empty' | 'incomplete' | 'pending' | 'approved' | 'declined' | 'illegal' | 'locked' | 'error';
+// Shared trade-editor view models live with the reusable basketball trade
+// components so other modes (MyNBA) can render the same selection, totals,
+// and verdict UI from plain data. Re-exported here for Hot Seat callers.
+export type {
+  TradePieceKind,
+  TradePieceOptionView,
+  TradeSalaryDeltaTone,
+  TradeVerdictTone,
+  TradeVerdictView,
+} from '#lib/components/basketball/trade/trade-view.ts';
+export { salaryDeltaToneOf } from '#lib/components/basketball/trade/trade-view.ts';
+import type {
+  TradePieceOptionView,
+  TradeVerdictView,
+} from '#lib/components/basketball/trade/trade-view.ts';
 
-export interface TradeVerdict {
-  readonly tone: TradeVerdictTone;
-  readonly label: string;
-  readonly detail: string;
-  readonly canExecute: boolean;
-}
+export type TradeVerdict = TradeVerdictView;
+export type TradePieceOption = TradePieceOptionView;
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;
@@ -189,6 +198,278 @@ export function packageCountLabel(playerCount: number, assetCount: number): stri
   const players = `${String(playerCount)} player${playerCount === 1 ? '' : 's'}`;
   const picks = `${String(assetCount)} pick${assetCount === 1 ? '' : 's'}`;
   return `${players} · ${picks}`;
+}
+
+/** Signed one-decimal value delta used on offer cards, counters, and eval cards. */
+export function formatSignedValue(value: number): string {
+  return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+}
+
+export function toggleTradePieceId(ids: readonly string[], id: string): string[] {
+  return ids.includes(id) ? ids.filter((entry) => entry !== id) : [...ids, id];
+}
+
+export function sumTradeSalaries(
+  ids: readonly string[],
+  salaryOf: (id: string) => number | undefined,
+): number {
+  return ids.reduce((sum, id) => sum + (salaryOf(id) ?? 0), 0);
+}
+
+export function filterTradePieces(
+  pieces: readonly TradePieceOption[],
+  query: string,
+): TradePieceOption[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === '') return [...pieces];
+  return pieces.filter(
+    (piece) =>
+      piece.label.toLowerCase().includes(needle) || piece.meta.toLowerCase().includes(needle),
+  );
+}
+
+export function playerTradePieceOf(
+  player: HotSeatPlayer,
+  scenarioId: string | undefined,
+  tags: readonly string[] = [],
+): TradePieceOption {
+  return {
+    id: player.playerId,
+    kind: 'player',
+    group: 'player',
+    label: player.displayName,
+    meta: `${player.positions.primary} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}`,
+    overall: Math.round(player.summaryRatings.overallRating),
+    playerId: player.playerId,
+    locked: false,
+    lockLabel: null,
+    tags,
+    frozen: false,
+    trailingLabel: null,
+    salaryDollars: player.contract.salaryDollars,
+  };
+}
+
+export function draftAssetTradePieceOf(
+  asset: HotSeatDraftAsset,
+  abbrOf: (id: string) => string,
+  opts: {
+    readonly tags?: readonly string[];
+    readonly frozen?: boolean;
+    readonly meta?: string;
+    readonly locked?: boolean;
+    readonly lockLabel?: string | null;
+  } = {},
+): TradePieceOption {
+  const isSwap = asset.kind === 'swap';
+  return {
+    id: asset.pickId,
+    kind: isSwap ? 'swap' : 'pick',
+    group: isSwap ? 'swap' : 'pick',
+    label: assetShortLabel(asset, abbrOf),
+    meta: opts.meta ?? `${isSwap ? 'Pick swap' : 'Draft pick'} · ${asset.protection}`,
+    overall: null,
+    playerId: null,
+    locked: opts.locked ?? false,
+    lockLabel: opts.lockLabel ?? null,
+    tags: opts.tags ?? [],
+    frozen: opts.frozen ?? false,
+    trailingLabel: isSwap ? `vs ${abbrOf(asset.counterpartyTeamId)}` : String(asset.draftYear),
+    salaryDollars: 0,
+  };
+}
+
+export interface DraftNightSlot {
+  readonly pickId: string;
+  readonly pickNumber: number;
+  readonly round: number;
+  readonly teamId: string;
+  readonly originalTeamId: string;
+}
+
+/**
+ * Draft-night pieces for one team, in the order the old draft builder showed
+ * them: live picks still on the board, future picks, swaps (locked on draft
+ * night), then players by overall. No-trade-clause players are locked.
+ */
+export function draftNightPiecesForTeam(input: {
+  readonly teamId: string;
+  readonly draftYear: number;
+  readonly remainingSlots: readonly DraftNightSlot[];
+  readonly draftAssets: readonly HotSeatDraftAsset[];
+  readonly players: readonly HotSeatPlayer[];
+  readonly abbrOf: (id: string) => string;
+  readonly scenarioId: string | undefined;
+}): TradePieceOption[] {
+  const live: TradePieceOption[] = input.remainingSlots
+    .filter((slot) => slot.teamId === input.teamId)
+    .map((slot) => ({
+      id: slot.pickId,
+      kind: 'live-pick' as const,
+      group: 'live',
+      label: `#${String(slot.pickNumber)} live pick`,
+      meta: `Round ${String(slot.round)}${slot.originalTeamId !== slot.teamId ? ` · ${input.abbrOf(slot.originalTeamId)} pick` : ''}`,
+      overall: null,
+      playerId: null,
+      locked: false,
+      lockLabel: null,
+      tags: [],
+      frozen: false,
+      trailingLabel: `R${String(slot.round)}`,
+      salaryDollars: 0,
+    }));
+  const future = input.draftAssets
+    .filter(
+      (asset) =>
+        asset.ownerTeamId === input.teamId &&
+        asset.kind === 'pick' &&
+        asset.draftYear > input.draftYear,
+    )
+    .sort((left, right) => left.draftYear - right.draftYear || left.round - right.round)
+    .map((asset) =>
+      draftAssetTradePieceOf(asset, input.abbrOf, {
+        meta: `${asset.protection} · ${String(asset.draftYear)}`,
+      }),
+    )
+    .map((piece) => ({ ...piece, group: 'future' }));
+  const swaps = input.draftAssets
+    .filter(
+      (asset) =>
+        asset.ownerTeamId === input.teamId &&
+        asset.kind === 'swap' &&
+        asset.draftYear > input.draftYear,
+    )
+    .sort((left, right) => left.draftYear - right.draftYear)
+    .map((asset) =>
+      draftAssetTradePieceOf(asset, input.abbrOf, {
+        meta: 'Swap rights stay put on draft night',
+        locked: true,
+        lockLabel: 'Swap locked',
+      }),
+    );
+  const players = [...input.players]
+    .filter((player) => player.teamId === input.teamId)
+    .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)
+    .map((player) => {
+      const piece = playerTradePieceOf(player, input.scenarioId);
+      const locked = player.contract.noTradeClause === true;
+      return {
+        ...piece,
+        meta: `${player.positions.primary} · ${String(Math.round(player.summaryRatings.overallRating))} OVR · ${formatMoneyForScenario(player.contract.salaryDollars, input.scenarioId)}`,
+        locked,
+        lockLabel: locked ? 'No-trade' : null,
+      };
+    });
+  return [...live, ...future, ...swaps, ...players];
+}
+
+export function tradePieceLineOf(piece: TradePieceOption): TradeAssetLine {
+  if (piece.kind === 'player') {
+    return {
+      kind: 'player',
+      id: piece.id,
+      playerId: piece.playerId,
+      label: piece.label,
+      meta: piece.meta,
+      overall: piece.overall,
+    };
+  }
+  return { kind: 'pick', id: piece.id, label: piece.label, meta: piece.meta };
+}
+
+export function tradeSelectionLines(
+  pieces: readonly TradePieceOption[],
+  selectedIds: readonly string[],
+): TradeAssetLine[] {
+  const selected = new Set(selectedIds);
+  return pieces.filter((piece) => selected.has(piece.id)).map(tradePieceLineOf);
+}
+
+/** Selected player/asset ids that are still available pieces for a team. */
+export function availableTradeSelection(
+  pieces: readonly TradePieceOption[],
+  playerIds: readonly string[],
+  assetIds: readonly string[],
+): { readonly playerIds: PlayerId[]; readonly assetIds: string[] } {
+  const available = new Set(pieces.map((piece) => piece.id));
+  return {
+    playerIds: playerIds.filter((id) => available.has(id)) as PlayerId[],
+    assetIds: assetIds.filter((id) => available.has(id)),
+  };
+}
+
+export interface DraftTradeVerdictInput {
+  readonly hasUserSide: boolean;
+  readonly hasPartnerSide: boolean;
+  readonly busy: boolean;
+  readonly previewBusy: boolean;
+  readonly previewCurrent: boolean;
+  readonly preview: {
+    readonly executable: boolean;
+    readonly reasons: readonly string[];
+  } | null;
+}
+
+/**
+ * Maps the draft-night preview (worker-priced, same engine legality as the
+ * regular room) onto the shared verdict presentation. A missing preview does
+ * not block the offer — the engine prices it on dispatch, as before.
+ */
+export function draftTradeVerdictOf(input: DraftTradeVerdictInput): TradeVerdict {
+  if (!input.hasUserSide && !input.hasPartnerSide) {
+    return {
+      tone: 'empty',
+      label: 'Build a two-sided deal',
+      detail: 'Add at least one piece from each side to price the package.',
+      canExecute: false,
+    };
+  }
+  if (!input.hasUserSide) {
+    return {
+      tone: 'incomplete',
+      label: 'Your side is empty',
+      detail: 'Add a live pick, future pick, or player from your board to send out.',
+      canExecute: false,
+    };
+  }
+  if (!input.hasPartnerSide) {
+    return {
+      tone: 'incomplete',
+      label: 'Waiting on the return',
+      detail: 'Add a piece from your trade partner’s board.',
+      canExecute: false,
+    };
+  }
+  if (input.previewBusy && !input.previewCurrent) {
+    return {
+      tone: 'pending',
+      label: 'Pricing the package…',
+      detail: 'The front office is checking legality and value.',
+      canExecute: false,
+    };
+  }
+  if (input.previewCurrent && input.preview !== null) {
+    if (input.preview.executable) {
+      return {
+        tone: 'approved',
+        label: 'Partner accepts — legal package',
+        detail: 'Both sides clear. Offer the package when ready.',
+        canExecute: !input.busy,
+      };
+    }
+    return {
+      tone: 'declined',
+      label: 'Package will not clear',
+      detail: input.preview.reasons[0] ?? 'This package will not clear.',
+      canExecute: false,
+    };
+  }
+  return {
+    tone: 'pending',
+    label: 'Preview unavailable',
+    detail: 'The front office will still price it on the offer.',
+    canExecute: !input.busy,
+  };
 }
 
 export function buildTradeSideLines(

@@ -6,7 +6,7 @@ import {
   lineupPossessions,
   rawLineupNetRatingPer100,
   type LineupTotals as FullCourtLineupTotals,
-} from '../../impact/lineup-totals.ts';
+} from '../impact/lineup-totals.ts';
 
 export {
   emptyLineupTotals,

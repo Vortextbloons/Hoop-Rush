@@ -18,6 +18,7 @@ import {
   type HotSeatState,
   type HotSeatTeam,
   type HotSeatTeamHealth,
+  type MyNbaRunVariant,
   type PickProtection,
   type Seed,
   type TradeDraftAsset,
@@ -47,7 +48,8 @@ export interface CreateHotSeatStateInput {
   readonly nowIso: string;
   readonly seasonYear: number;
   readonly userTeamId: FranchiseId;
-  readonly clockYears?: 4 | 5;
+  readonly clockYears?: number;
+  readonly variant?: MyNbaRunVariant;
   readonly scenarioId?: HotSeatScenarioId;
   readonly tradeDeadlineSlot?: number;
   readonly teams: readonly HotSeatInitialTeam[];
@@ -374,10 +376,16 @@ export function freshSeasonHealthForState(
 
 export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState {
   const seasonKey = seasonKeyForYear(input.seasonYear);
-  if (input.scenarioId !== undefined && input.clockYears !== undefined && input.clockYears !== 4) {
+  const variant = input.variant;
+  const legacyScenarioRun =
+    input.scenarioId !== undefined && (variant === undefined || variant === 'hot-seat');
+  if (legacyScenarioRun && input.clockYears !== undefined && input.clockYears !== 4) {
     throw new Error('hot seat: scenario runs use a four-season clock');
   }
-  const clockYears = input.scenarioId !== undefined ? 4 : (input.clockYears ?? 4);
+  const clockYears = legacyScenarioRun ? 4 : (input.clockYears ?? 4);
+  if (!Number.isInteger(clockYears) || clockYears < 1 || clockYears > 5) {
+    throw new Error('hot seat: clockYears must be an integer between 1 and 5');
+  }
   const teamsInitial = [...input.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   );
@@ -424,14 +432,14 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     tradeDeadlineSlot: input.tradeDeadlineSlot ?? HOT_SEAT_TRADE_DEADLINE_SLOT,
     ownerMandate:
       input.ownerMandate ??
-      (input.scenarioId === undefined
-        ? chooseOwnerMandate({
+      (legacyScenarioRun
+        ? scenarioMandateFor(input.scenarioId as HotSeatScenarioId)
+        : chooseOwnerMandate({
             teams: teamsInitial,
             players,
             userTeamId: input.userTeamId,
             clockYears,
-          })
-        : scenarioMandateFor(input.scenarioId)),
+          })),
     stretchBadge: null,
     stretchBadges: [],
     ...(input.scenarioId === undefined ? {} : { scenarioId: input.scenarioId }),
@@ -440,6 +448,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     schemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
     runId: input.runId as HotSeatState['runId'],
     runSeed: input.runSeed,
+    ...(variant === undefined ? {} : { variant }),
     status: 'active',
     createdAtIso: input.nowIso,
     updatedAtIso: input.nowIso,

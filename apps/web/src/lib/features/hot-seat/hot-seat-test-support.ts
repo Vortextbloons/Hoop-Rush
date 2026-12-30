@@ -161,6 +161,10 @@ export function createFixtureFetch(): FixtureFetch {
         }
         return encoder.encode(JSON.stringify(fixtureCatalogJson())).buffer;
       }
+      if (url.includes('/rewrite/catalog.json')) {
+        state.catalogFetches += 1;
+        return staticBytes('rewrite/catalog.json');
+      }
       if (url.endsWith('/manifest.json')) {
         state.manifestFetches += 1;
         if (manifestGate !== null) await manifestGate;

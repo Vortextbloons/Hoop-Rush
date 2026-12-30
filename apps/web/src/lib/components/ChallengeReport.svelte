@@ -24,7 +24,7 @@
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
-  import type { SandboxHref } from '#lib/sandbox-url.js';
+  import type { QuickPlayHref } from '#lib/quick-play-url.js';
   import { explainSeason, leagueMvp, perGamePlayer, selectMemorableGames } from '@hoop-rush/engine';
   import { resolve } from '$app/paths';
   import GameStrip from '#lib/components/GameStrip.svelte';
@@ -69,7 +69,7 @@
     running: boolean;
     onRunAgain: () => void;
     onRetrySameTeam?: (() => void) | null;
-    editTeamHref?: SandboxHref | null;
+    editTeamHref?: QuickPlayHref | null;
   } = $props();
   let tab = $state<'overview' | 'games' | 'players' | 'team'>('overview');
   function franchiseLabel(franchiseId: string | null): string {

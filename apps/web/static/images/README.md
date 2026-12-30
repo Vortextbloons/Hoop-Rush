@@ -10,6 +10,16 @@ Home screen. (Custom generated hero renders will land in
 `heroes/<mode>.png` — see `heroes/README.md` — and fall back to the `modes/`
 photos below until they exist.)
 
+## Home hero (`heroes/`)
+
+| Local file                          | Subject                                         | Author      | License   | Source                                                                                                                                    |
+| ----------------------------------- | ----------------------------------------------- | ----------- | --------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `heroes/mynba.jpg`                  | LeBron James in Lakers jersey, 25 Nov 2023 (at Cleveland) | Erik Drost | CC BY 2.0 | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:LeBron_James,_25_November_2023_01.jpg) |
+
+`mynba.jpg` is the unmodified 1280×853 JPEG thumbnail from Wikimedia Commons
+(no cropping, resizing, or color grading), used as the MyNBA home hero. The
+Hot Seat chair photograph (`modes/hot-seat.png`) remains its fallback artwork.
+
 ## Solo mode artwork (`modes/`)
 
 | Local file          | Subject                                  | Author              | License      | Source                                                                                                                                    |

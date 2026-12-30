@@ -1,8 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import { classicAudit, fullCourtAudit, rewriteAudit, sandboxAudit } from './mode-audit.ts';
+import { classicAudit, rewriteAudit, sandboxAudit } from './mode-audit.ts';
 import {
   classicAuditReportSchema,
-  fullCourtAuditReportSchema,
   rewriteAuditReportSchema,
   sandboxAuditReportSchema,
 } from '../report-schemas.ts';
@@ -41,17 +40,5 @@ describe('rewrite audit', () => {
     expect(row?.gamesSimulated).toBeGreaterThan(0);
     expect(row?.userGames).toBeGreaterThan(0);
     expect(row?.deterministic).toBe(true);
-  });
-});
-
-describe('full-court audit', () => {
-  test('validates catalog coverage, health profiles, and the seeded pool draw', () => {
-    const report = fullCourtAudit({});
-    expect(report.ok).toBe(true);
-    const payload = fullCourtAuditReportSchema.parse(report.payload);
-    expect(payload.candidates).toBeGreaterThan(0);
-    expect(payload.healthPlayers).toBeGreaterThan(0);
-    expect(payload.draftPoolSize).toBeGreaterThanOrEqual(6);
-    expect(payload.deterministic).toBe(true);
   });
 });

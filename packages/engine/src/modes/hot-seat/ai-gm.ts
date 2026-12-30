@@ -1018,8 +1018,10 @@ export function runProactiveAiTrades(
         const found = findProposalForCandidate(state, candidate, rumorRng, {
           allowThreeTeam: allowThree,
         });
-        createRumor(state, slot, window, candidate, found, rumorRng);
-        rumorsCreated += 1;
+        if (found === null || proposalTotalPlayers(found.proposal) > 0) {
+          createRumor(state, slot, window, candidate, found, rumorRng);
+          rumorsCreated += 1;
+        }
       }
     }
   }
@@ -1097,6 +1099,41 @@ export function runProactiveAiTrades(
         slot,
         dealSummary(state, found.proposal, found.reason),
         { demandDriven: found.demandDriven === true },
+      );
+      if (applied) {
+        tradesExecuted += 1;
+        break;
+      }
+    }
+  }
+  // If deadline day ends with zero completed deals, let AI front offices
+  // explore broader rotation swaps (still strictly player-for-player and
+  // gated by every legality, salary, roster, and acceptance check).
+  if (slot === deadline && tradesExecuted === 0 && seasonDeals < 14) {
+    const fallbackPlayers = [...state.players]
+      .filter((player) => player.teamId !== state.userTeamId)
+      .sort(
+        (left, right) =>
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      )
+      .slice(0, 12);
+    for (const player of fallbackPlayers) {
+      const candidate: MarketCandidate = {
+        sellerTeamId: player.teamId,
+        playerId: player.playerId,
+        assetId: null,
+        kind: 'quiet-feeler',
+      };
+      const found = findProposalForCandidate(state, candidate, dealRng, {
+        allowThreeTeam: true,
+      });
+      if (found === null) continue;
+      const applied = executeAiTrade(
+        state,
+        found.proposal,
+        slot,
+        dealSummary(state, found.proposal, found.reason),
       );
       if (applied) {
         tradesExecuted += 1;

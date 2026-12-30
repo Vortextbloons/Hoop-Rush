@@ -4,7 +4,7 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
+  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
   let {
@@ -164,17 +164,16 @@
 {/snippet}
 
 <div class="hs-power-board grid min-w-0 gap-4">
-  <Panel as="section" padding="md" class="hs-glass hs-power-panel" aria-label="Power rankings">
-    <header class="hs-power-head">
-      <div class="min-w-0">
-        <p class="hs-kicker">League pulse · {run.seasonKey}</p>
-        <h3 class="hs-heading m-0 mt-0.5">Power rankings</h3>
-        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-          Weighted blend of roster talent, win rate, point differential, and last-10 form.
-        </p>
-      </div>
+  <HotSeatSectionPanel
+    class="hs-glass hs-power-panel"
+    aria-label="Power rankings"
+    eyebrow={`League pulse · ${run.seasonKey}`}
+    title="Power rankings"
+    description="Weighted blend of roster talent, win rate, point differential, and last-10 form."
+  >
+    {#snippet actions()}
       <Badge tone="neutral">1–{board.rows.length} of {board.rows.length}</Badge>
-    </header>
+    {/snippet}
 
     <ol class="hs-power-list">
       {#each powerRows as row (row.teamId)}
@@ -195,22 +194,18 @@
         </Button>
       </div>
     {/if}
-  </Panel>
+  </HotSeatSectionPanel>
 
-  <Panel as="section" padding="md" class="hs-glass hs-power-panel" aria-label="Playoff odds">
-    <header class="hs-power-head">
-      <div class="min-w-0">
-        <p class="hs-kicker">Playoff picture · {run.seasonKey}</p>
-        <h3 class="hs-heading m-0 mt-0.5">Playoff odds</h3>
-        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-          {#if board.regularSeasonComplete}
-            Regular season complete — final seeding is locked.
-          {:else}
-            {board.remainingGames.toLocaleString()} games remaining · {board.simulations.toLocaleString()}
-            simulated seasons from roster strength and point differential.
-          {/if}
-        </p>
-      </div>
+  <HotSeatSectionPanel
+    class="hs-glass hs-power-panel"
+    aria-label="Playoff odds"
+    eyebrow={`Playoff picture · ${run.seasonKey}`}
+    title="Playoff odds"
+    description={board.regularSeasonComplete
+      ? 'Regular season complete — final seeding is locked.'
+      : `${board.remainingGames.toLocaleString()} games remaining · ${board.simulations.toLocaleString()} simulated seasons from roster strength and point differential.`}
+  >
+    {#snippet actions()}
       {#if userRow !== null}
         <Badge
           tone={oddsTone(board.odds.find((row) => row.teamId === run.userTeamId)?.playoffOdds ?? 0)}
@@ -220,7 +215,7 @@
           )}
         </Badge>
       {/if}
-    </header>
+    {/snippet}
 
     <div class="hs-odds-grid">
       {@render oddsTable('Western Conference', westOdds)}
@@ -230,17 +225,10 @@
       Odds are a deterministic projection, not a guarantee — roster talent anchors early-season
       projections and results take over as games are played.
     </p>
-  </Panel>
+  </HotSeatSectionPanel>
 </div>
 
 <style>
-  .hs-power-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
   .hs-power-tier {
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);

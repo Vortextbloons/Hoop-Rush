@@ -4,20 +4,28 @@
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatAroundLeague from './HotSeatAroundLeague.svelte';
-  import HotSeatAwards from './HotSeatAwards.svelte';
   import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
+  import HotSeatHistory from './HotSeatHistory.svelte';
   import HotSeatLeague from './HotSeatLeague.svelte';
-  import HotSeatLegacy from './HotSeatLegacy.svelte';
   import HotSeatLiveOfferAlert from './HotSeatLiveOfferAlert.svelte';
   import HotSeatOverview from './HotSeatOverview.svelte';
   import HotSeatShellHeader from './HotSeatShellHeader.svelte';
   import HotSeatTeam from './HotSeatTeam.svelte';
   import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
+  import HistoricalResult from '../mynba/HistoricalResult.svelte';
+  import type { HistorySection, LeagueSection } from './hot-seat-league.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import { revealTabPanel } from './hot-seat-motion.js';
-  import { themeVarsForScenario } from './hot-seat-presentation.js';
+  import {
+    brandOfRun,
+    historySectionDeepLink,
+    leagueSectionDeepLink,
+    shellTabForControllerTab,
+    themeVarsForRun,
+    userTeamOf,
+    variantOfRun,
+  } from './hot-seat-presentation.js';
   import { primaryActionFor } from './hot-seat-primary-action.js';
 
   let {
@@ -28,15 +36,57 @@
 
   const controller = useHotSeatController();
 
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const variant = $derived(variantOfRun(run));
+  const brand = $derived(brandOfRun(run));
+  const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
+  // Historical grade is final only once the one-season challenge completes;
+  // mid-season the History tab stays with the archive/record book.
+  const historicalComplete = $derived(
+    variant === 'historical' &&
+      (run.status === 'completed' || run.status === 'fired' || run.frozenOutcome !== null),
+  );
+  const userTeam = $derived(userTeamOf(run));
   const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
 
-  let lastTab = controller.activeTab;
+  let lastTab = shellTab;
   $effect(() => {
-    const tab = controller.activeTab;
+    const tab = shellTab;
     if (tab === lastTab) return;
     lastTab = tab;
     void tick().then(() => revealTabPanel(`hs-hub-panel-${tab}`));
+  });
+
+  // League/History section deep-links: the legacy controller tabs 'around'
+  // and 'awards' open the matching section inside the single League/History
+  // tabs; every other entry leaves section choice to those components'
+  // defaults. Internal section clicks flow back through onSectionChange.
+  let leagueSection = $state<LeagueSection | null>(null);
+  let historySection = $state<HistorySection | null>(null);
+  let lastShellTab = shellTab;
+  $effect(() => {
+    const tab = shellTab;
+    const ctrlTab = controller.activeTab;
+    if (tab !== lastShellTab) {
+      lastShellTab = tab;
+      if (tab === 'league') {
+        leagueSection = leagueSectionDeepLink(ctrlTab);
+        // Entering via the 'around' alias skips the controller's standings
+        // load, and the News badge reads wireFeed — warm both (cached by
+        // revision, fire-and-forget).
+        void controller.ensureStandings();
+        void controller.ensureWire();
+      }
+      if (tab === 'history') historySection = historySectionDeepLink(ctrlTab);
+      return;
+    }
+    const leagueLink = leagueSectionDeepLink(ctrlTab);
+    if (leagueLink !== null) leagueSection = leagueLink;
+    const historyLink = historySectionDeepLink(ctrlTab);
+    if (historyLink !== null) historySection = historyLink;
+  });
+
+  $effect(() => {
+    if (leagueSection === 'news') void controller.ensureWire();
   });
 
   const primaryAction = $derived(primaryActionFor(controller, run));
@@ -44,13 +94,14 @@
 
 <div
   class="hs-hub hs-grid-safe grid w-full min-w-0 max-w-full gap-3 sm:gap-3.5 lg:gap-5"
-  data-scenario={scenarioId}
-  style={themeVarsForScenario(scenarioId)}
+  data-scenario={run.header.scenarioId ?? variant}
+  data-variant={variant}
+  style={themeVarsForRun(run)}
 >
   <HotSeatShellHeader {run} primaryAction={showHeaderPrimary ? primaryAction : null} />
 
   {#if controller.error !== null}
-    <Alert tone="danger" title="Hot Seat action failed">
+    <Alert tone="danger" title={`${brand.shortLabel} action failed`}>
       {controller.error}
       {#snippet actions()}
         <Button size="sm" tone="secondary" onclick={() => void controller.load()}>
@@ -85,27 +136,48 @@
   <HotSeatLiveOfferAlert {run} />
 
   <div
-    id={`hs-hub-panel-${controller.activeTab}`}
+    id={`hs-hub-panel-${shellTab}`}
     role="tabpanel"
-    aria-labelledby={`hs-hub-tab-${controller.activeTab}`}
+    aria-labelledby={`hs-hub-tab-${shellTab}`}
     class="hs-tab-panel min-w-0"
   >
-    {#key controller.activeTab}
+    {#key shellTab}
       <div class="hs-enter min-w-0">
-        {#if controller.activeTab === 'home'}
+        {#if shellTab === 'home'}
           <HotSeatOverview {run} />
-        {:else if controller.activeTab === 'team'}
+        {:else if shellTab === 'team'}
           <HotSeatTeam {run} />
-        {:else if controller.activeTab === 'office'}
+        {:else if shellTab === 'office'}
           <HotSeatFrontOffice {run} />
-        {:else if controller.activeTab === 'around'}
-          <HotSeatAroundLeague {run} />
-        {:else if controller.activeTab === 'league'}
-          <HotSeatLeague {run} />
-        {:else if controller.activeTab === 'awards'}
-          <HotSeatAwards {run} />
+        {:else if shellTab === 'league'}
+          <HotSeatLeague
+            {run}
+            section={leagueSection}
+            onSectionChange={(next) => (leagueSection = next)}
+          />
+        {:else if historicalComplete}
+          <div class="grid min-w-0 gap-4">
+            <HistoricalResult
+              state={run}
+              onBack={() => controller.backToShelf()}
+              onReplayScenario={(scenarioId) =>
+                void controller.startMyNba(
+                  { kind: 'historical', scenarioId },
+                  `${userTeam.displayName} ${run.seasonKey} — Historical`,
+                )}
+            />
+            <HotSeatHistory
+              {run}
+              section={historySection}
+              onSectionChange={(next) => (historySection = next)}
+            />
+          </div>
         {:else}
-          <HotSeatLegacy {run} />
+          <HotSeatHistory
+            {run}
+            section={historySection}
+            onSectionChange={(next) => (historySection = next)}
+          />
         {/if}
       </div>
     {/key}

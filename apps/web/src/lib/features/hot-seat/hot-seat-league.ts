@@ -3,8 +3,37 @@ import type {
   HotSeatPlayer,
   HotSeatPlayerSeasonStats,
   HotSeatStandingRowView,
+  HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
+
+/**
+ * Section ownership for the single League and History tabs. The shell only
+ * mounts `HotSeatLeague` / `HotSeatHistory`; these unions are the contract it
+ * may deep-link through the controlled `section` props.
+ */
+export type LeagueSection = 'standings' | 'leaders' | 'playoffs' | 'news';
+
+export type HistorySection = 'awards' | 'legacy';
+
+/** Open on the bracket once this season's playoffs are seeded, else standings. */
+export function defaultLeagueSection(hasSeededPlayoffs: boolean): LeagueSection {
+  return hasSeededPlayoffs ? 'playoffs' : 'standings';
+}
+
+/**
+ * Open on Awards once a completed season exists (races locked or archived
+ * honors to show); a first-season run opens on the franchise Legacy ledger.
+ */
+export function defaultHistorySection(
+  run: Pick<HotSeatState, 'history' | 'playoffs'>,
+): HistorySection {
+  const hasCompletedSeason =
+    run.history.length > 0 ||
+    (run.playoffs !== null &&
+      (run.playoffs.series.length > 0 || run.playoffs.championTeamId !== null));
+  return hasCompletedSeason ? 'awards' : 'legacy';
+}
 
 /**
  * Pure presentation math for the League standings board and team sheet.

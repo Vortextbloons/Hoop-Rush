@@ -8,7 +8,7 @@ import type {
   Seed,
 } from '@hoop-rush/data-contracts';
 import {
-  CAP_RUSH_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_ROUNDS,
   capRushPlayoffSeriesId,
   capRushSeriesConferenceOf,
   capRushSeriesComplete,
@@ -63,7 +63,7 @@ function createNextRound(input: {
   const standings = postseason.standings;
   if (standings === null || postseason.series.length === 0) return [];
   const currentRound = Math.max(...postseason.series.map((series) => series.round));
-  if (currentRound >= CAP_RUSH_PLAYOFF_ROUNDS) return [];
+  if (currentRound >= NBA_PLAYOFF_ROUNDS) return [];
   const current = postseason.series
     .filter((series) => series.round === currentRound)
     .sort((left, right) => left.seriesSlot - right.seriesSlot);
@@ -73,7 +73,7 @@ function createNextRound(input: {
     round: currentRound + 1,
     previous: current,
     rows: [...standings.west.entries, ...standings.east.entries],
-    finalsRound: CAP_RUSH_PLAYOFF_ROUNDS,
+    finalsRound: NBA_PLAYOFF_ROUNDS,
     seriesOf: (round, seriesSlot, homeCourt, road) => seriesOf(round, seriesSlot, homeCourt, road),
     finalsHomeCourtId: (left, right) => {
       if (left.conference === right.conference) {
@@ -117,7 +117,7 @@ export function capRushRefreshConferencePostseason(input: {
   const added = createNextRound({ postseason: next });
   if (added.length > 0) next = { ...next, series: [...next.series, ...added] };
   const finals = next.series.find(
-    (series) => series.round === CAP_RUSH_PLAYOFF_ROUNDS && series.seriesSlot === 0,
+    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
   );
   const finalsWinner = finals === undefined ? null : capRushSeriesWinner(finals);
   if (finalsWinner !== null) {
@@ -126,9 +126,9 @@ export function capRushRefreshConferencePostseason(input: {
       ...next,
       championTeamId: finalsWinner,
       userOutcome: decided
-        ? { status: 'champion', round: CAP_RUSH_PLAYOFF_ROUNDS }
+        ? { status: 'champion', round: NBA_PLAYOFF_ROUNDS }
         : next.userOutcome.status === 'pending'
-          ? { status: 'eliminated', round: CAP_RUSH_PLAYOFF_ROUNDS }
+          ? { status: 'eliminated', round: NBA_PLAYOFF_ROUNDS }
           : next.userOutcome,
     };
   }
@@ -197,7 +197,7 @@ export function capRushConferenceFinalsMvp(
   const champion = postseason.championTeamId;
   if (champion === null) return null;
   const finals = postseason.series.find(
-    (series) => series.round === CAP_RUSH_PLAYOFF_ROUNDS && series.seriesSlot === 0,
+    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
   );
   if (finals === undefined || capRushSeriesWinner(finals) !== champion) return null;
   return capRushFinalsMvpOf({ games: finals.games, championTeamId: champion, userTeamId });

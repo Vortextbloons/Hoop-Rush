@@ -4,8 +4,8 @@ import type {
   HotSeatGamePlayback,
   HotSeatPlayoffState,
   HotSeatState,
-  RewritePlayoffFinish,
-  RewritePlayoffSeries,
+  LeaguePlayoffFinish,
+  LeaguePlayoffSeries,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import {
@@ -24,14 +24,14 @@ import { compareIds } from '../util.ts';
 
 const SERIES_WINS_NEEDED = winsNeededForBestOf(7);
 
-function seriesWinner(series: RewritePlayoffSeries): string | null {
+function seriesWinner(series: LeaguePlayoffSeries): string | null {
   return seriesWinnerOf(series, SERIES_WINS_NEEDED);
 }
 
 export function finishForLostRoundForTotal(
   round: number,
   totalRounds: number,
-): RewritePlayoffFinish {
+): LeaguePlayoffFinish {
   if (round >= totalRounds) return 'finals';
   if (round === totalRounds - 1) return 'conference-finals';
   if (round === totalRounds - 2) return 'semifinals';
@@ -54,7 +54,7 @@ function matchupSeries(
   seriesSlot: number,
   high: { teamId: string; seed: number },
   low: { teamId: string; seed: number },
-): RewritePlayoffSeries {
+): LeaguePlayoffSeries {
   return {
     seriesId,
     ...playoffSeriesFields(round, seriesSlot, high, low),
@@ -71,7 +71,7 @@ export function seedHotSeatPlayoffs(state: HotSeatState): HotSeatPlayoffState {
     { prefix: 'e', rows: standings.east },
     { prefix: 'w', rows: standings.west },
   ];
-  const series: RewritePlayoffSeries[] = [];
+  const series: LeaguePlayoffSeries[] = [];
   for (const { prefix, rows } of conferences) {
     const qualified = rows.filter((row) => row.qualified).slice(0, qualifiedPerConference);
     for (const [slot, [highSeed, lowSeed]] of openingPairings(qualifiedPerConference).entries()) {
@@ -110,7 +110,7 @@ function maybeAdvanceRounds(state: HotSeatState): void {
     rows.set(series.highTeamId, { teamId: series.highTeamId, seed: series.highSeed });
     rows.set(series.lowTeamId, { teamId: series.lowTeamId, seed: series.lowSeed });
   }
-  const roundSeries = (round: number, prefix: 'e' | 'w'): RewritePlayoffSeries[] =>
+  const roundSeries = (round: number, prefix: 'e' | 'w'): LeaguePlayoffSeries[] =>
     playoffs.series
       .filter(
         (series) =>

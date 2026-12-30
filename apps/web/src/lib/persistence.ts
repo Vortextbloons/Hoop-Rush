@@ -3,18 +3,11 @@ import {
   DexieCapRushMultiplayerRepository,
   DexieChallengeRepository,
   DexieFixedFiveRepository,
-  DexieFullCourtDraftRepository,
   DexieHavocMultiplayerRepository,
   DexieHavocRepository,
   DexieHotSeatRepository,
   DexieProfileRepository,
   HoopRushDatabase,
-  createFullCourtCoachingRepository,
-  createFullCourtHistoryRepository,
-  createFullCourtNextGamePlanRepository,
-  createFullCourtPlayoffRepository,
-  createFullCourtSeasonRepository,
-  createRewriteRepository,
 } from '@hoop-rush/persistence';
 
 export interface Persistence {
@@ -25,13 +18,6 @@ export interface Persistence {
   havocMultiplayerRepository: DexieHavocMultiplayerRepository;
   capRushRepository: DexieCapRushRepository;
   capRushMultiplayerRepository: DexieCapRushMultiplayerRepository;
-  fullCourtDraftRepository: DexieFullCourtDraftRepository;
-  fullCourtSeasonRepository: ReturnType<typeof createFullCourtSeasonRepository>;
-  fullCourtPlayoffRepository: ReturnType<typeof createFullCourtPlayoffRepository>;
-  fullCourtCoachingRepository: ReturnType<typeof createFullCourtCoachingRepository>;
-  fullCourtHistoryRepository: ReturnType<typeof createFullCourtHistoryRepository>;
-  fullCourtNextGamePlanRepository: ReturnType<typeof createFullCourtNextGamePlanRepository>;
-  rewriteRepository: ReturnType<typeof createRewriteRepository>;
   hotSeatRepository: DexieHotSeatRepository;
   profileRepository: DexieProfileRepository;
 }
@@ -49,13 +35,6 @@ export function getPersistence(): Persistence {
       havocMultiplayerRepository: new DexieHavocMultiplayerRepository(db),
       capRushRepository: new DexieCapRushRepository(db),
       capRushMultiplayerRepository: new DexieCapRushMultiplayerRepository(db),
-      fullCourtDraftRepository: new DexieFullCourtDraftRepository(db),
-      fullCourtSeasonRepository: createFullCourtSeasonRepository(db),
-      fullCourtPlayoffRepository: createFullCourtPlayoffRepository(db),
-      fullCourtCoachingRepository: createFullCourtCoachingRepository(db),
-      fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
-      fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),
-      rewriteRepository: createRewriteRepository(db),
       hotSeatRepository: new DexieHotSeatRepository(db),
       profileRepository: new DexieProfileRepository(db),
     };

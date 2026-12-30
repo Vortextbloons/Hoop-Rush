@@ -37,7 +37,7 @@
 
   const controller = useHotSeatController();
 
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
   const counts = $derived(rosterCountsForTeam(run, run.userTeamId));
   const roster = $derived(userRosterOf(run));
   const pool = $derived(run.freeAgentPlayers);

@@ -9,9 +9,14 @@ export {
   type HotSeatServiceErrorCode,
   type HotSeatSessionService,
   type HotSeatSnapshot,
+  type MyNbaDraftPlayer,
+  type MyNbaHistoricalScenario,
+  type MyNbaSaveSummary,
+  type MyNbaStartingSeason,
 } from './contract.ts';
 export type {
   HotSeatClockPort,
+  HotSeatCreateMyNbaRunRequest,
   HotSeatCreateRunRequest,
   HotSeatDispatchRequest,
   HotSeatIdPort,

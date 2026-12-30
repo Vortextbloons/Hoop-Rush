@@ -75,20 +75,10 @@ import type {
   StoredCapRushMultiplayerHistoryRow,
 } from '../schemas/cap-rush-multiplayer-record.ts';
 import type {
-  StoredFullCourtActive,
-  StoredFullCourtCoaching,
-  StoredFullCourtDraft,
-  StoredFullCourtDraftCommand,
-  StoredFullCourtHistory,
-  StoredFullCourtNextGamePlan,
-  StoredFullCourtPlayoffs,
-  StoredFullCourtSeasonCheckpoint,
-  StoredFullCourtSeasonScore,
-} from '../schemas/full-court-record.ts';
-import type { StoredRewriteActive, StoredRewriteRun } from '../schemas/rewrite-record.ts';
-import type {
   StoredHotSeatActive,
+  StoredHotSeatRun,
   StoredHotSeatScenarioRecord,
+  StoredHotSeatSlotSummary,
 } from '../schemas/hot-seat-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
@@ -191,7 +181,34 @@ export const HOOP_RUSH_DATABASE_STORES_V35: Record<string, string> = {
   hotSeatScenarioRecords: 'scenarioId',
 };
 
-export const HOOP_RUSH_DATABASE_STORES = HOOP_RUSH_DATABASE_STORES_V35;
+const RETIRED_STANDALONE_STORES = [
+  'fullCourtDrafts',
+  'fullCourtDraftCommands',
+  'fullCourtSeasonCheckpoints',
+  'fullCourtSeasonScores',
+  'fullCourtPlayoffs',
+  'fullCourtCoaching',
+  'fullCourtBlueprints',
+  'fullCourtHistory',
+  'fullCourtNextGamePlans',
+  'fullCourtActive',
+  'rewriteRuns',
+  'rewriteActive',
+] as const;
+
+export const HOOP_RUSH_DATABASE_STORES_V36: Record<string, string | null> = {
+  ...HOOP_RUSH_DATABASE_STORES_V35,
+  ...(Object.fromEntries(RETIRED_STANDALONE_STORES.map((name) => [name, null])) as Record<
+    string,
+    null
+  >),
+  hotSeatRuns: 'runId, updatedAtIso',
+  hotSeatSlotSummaries: 'runId, updatedAtIso',
+};
+
+export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = Object.fromEntries(
+  Object.entries(HOOP_RUSH_DATABASE_STORES_V36).filter(([, spec]) => spec !== null),
+) as Record<string, string>;
 
 const PROFILE_SAVE_TABLES = [
   'profiles',
@@ -264,17 +281,8 @@ export class HoopRushDatabase extends Dexie {
   capRushMultiplayerGames!: Table<StoredCapRushMultiplayerGameRow, [string, string]>;
   capRushMultiplayerCompleted!: EntityTable<StoredCapRushMultiplayerCompletedRow, 'roomId'>;
   capRushMultiplayerHistory!: EntityTable<StoredCapRushMultiplayerHistoryRow, 'recordId'>;
-  fullCourtDrafts!: EntityTable<StoredFullCourtDraft, 'runId'>;
-  fullCourtDraftCommands!: Table<StoredFullCourtDraftCommand, [string, string]>;
-  fullCourtSeasonCheckpoints!: EntityTable<StoredFullCourtSeasonCheckpoint, 'runId'>;
-  fullCourtSeasonScores!: Table<StoredFullCourtSeasonScore, [string, string]>;
-  fullCourtPlayoffs!: EntityTable<StoredFullCourtPlayoffs, 'runId'>;
-  fullCourtCoaching!: EntityTable<StoredFullCourtCoaching, 'runId'>;
-  fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
-  fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
-  fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;
-  rewriteRuns!: EntityTable<StoredRewriteRun, 'runId'>;
-  rewriteActive!: EntityTable<StoredRewriteActive, 'recordId'>;
+  hotSeatRuns!: EntityTable<StoredHotSeatRun, 'runId'>;
+  hotSeatSlotSummaries!: EntityTable<StoredHotSeatSlotSummary, 'runId'>;
   hotSeatActive!: EntityTable<StoredHotSeatActive, 'recordId'>;
   hotSeatScenarioRecords!: EntityTable<StoredHotSeatScenarioRecord, 'scenarioId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
@@ -296,6 +304,14 @@ export class HoopRushDatabase extends Dexie {
     // v35 only adds the Hot Seat tables; no upgrade callback, so every
     // existing save table (all other modes) is preserved untouched.
     this.version(35).stores(HOOP_RUSH_DATABASE_STORES_V35);
+    // v36 resets the obsolete single-save Hot Seat stores, drops the retired
+    // standalone Full Court and Rewrite tables, and starts the named-slot
+    // layout; profiles and every unrelated mode save stay untouched.
+    this.version(36)
+      .stores(HOOP_RUSH_DATABASE_STORES_V36)
+      .upgrade((transaction) =>
+        clearStores(transaction, ['hotSeatActive', 'hotSeatScenarioRecords']),
+      );
   }
 }
 function individualPlayerLines(

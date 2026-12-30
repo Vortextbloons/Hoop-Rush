@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { fullCourtGameLineupsSchema } from '@hoop-rush/data-contracts';
-import { createEngineContext } from '../../sim/kernel.ts';
+import { createEngineContext } from '../sim/kernel.ts';
 import {
   checkFullCourtGameResult,
   fullCourtGameDigest,

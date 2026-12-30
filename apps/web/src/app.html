@@ -58,6 +58,7 @@
         link.rel = 'preload';
         link.href = '%sveltekit.assets%/data/manifest.json';
         link.as = 'fetch';
+        link.crossOrigin = 'anonymous';
         link.fetchPriority = 'low';
         document.head.appendChild(link);
       })();

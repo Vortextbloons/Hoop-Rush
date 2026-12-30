@@ -8,6 +8,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import HotSeatWirePost from './HotSeatWirePost.svelte';
+  import HotSeatWireSection from './HotSeatWireSection.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     moodDotColor,
@@ -99,8 +100,11 @@
     {#key filter}
       <div class="hs-enter-fast grid min-w-0 content-start gap-3">
         {#if filter === 'all' || filter === 'wire'}
-          <section class="grid gap-2.5" aria-label="League headlines">
-            <p class="hs-kicker">Feed · {feed ? feed.era : 'classic'} wire</p>
+          <HotSeatWireSection
+            ariaLabel="League headlines"
+            gapClass="gap-2.5"
+            title={`Feed · ${feed ? feed.era : 'classic'} wire`}
+          >
             {#if loading && feed === null}
               <LoadingState variant="skeleton" lines={3} title="Loading headlines" />
             {:else if error !== null}
@@ -128,14 +132,14 @@
                 />
               {/each}
             {/if}
-          </section>
+          </HotSeatWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'rumors'}
-          <section class="grid gap-2" aria-label="Trade rumors">
-            <p class="hs-kicker">
-              Rumor mill · {rumors.filter((r) => r.status === 'open').length} open
-            </p>
+          <HotSeatWireSection
+            ariaLabel="Trade rumors"
+            title={`Rumor mill · ${rumors.filter((r) => r.status === 'open').length} open`}
+          >
             {#if rumors.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">
                 No market buzz yet. Simming toward the deadline lights up the rumor mill before
@@ -175,12 +179,11 @@
                 </article>
               {/each}
             {/if}
-          </section>
+          </HotSeatWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'patience'}
-          <section class="grid gap-2" aria-label="Star patience alerts">
-            <p class="hs-kicker">Patience &amp; locker room</p>
+          <HotSeatWireSection ariaLabel="Star patience alerts" title="Patience & locker room">
             {#if patienceEvents.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">No patience incidents logged yet.</p>
             {:else}
@@ -205,12 +208,14 @@
                 </article>
               {/each}
             {/if}
-          </section>
+          </HotSeatWireSection>
         {/if}
 
         {#if filter === 'all' || filter === 'ledger'}
-          <section class="grid gap-2" aria-label="Front-office receipts">
-            <p class="hs-kicker">GM ledger ({ledger.length})</p>
+          <HotSeatWireSection
+            ariaLabel="Front-office receipts"
+            title={`GM ledger (${ledger.length})`}
+          >
             {#if ledger.length === 0 && aiTrades.length === 0}
               <p class="m-0 text-xs text-[var(--hs-muted)]">
                 No draft picks or trades recorded yet.
@@ -241,7 +246,7 @@
                 </article>
               {/each}
             {/if}
-          </section>
+          </HotSeatWireSection>
         {/if}
       </div>
     {/key}

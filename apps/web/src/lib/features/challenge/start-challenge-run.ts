@@ -148,5 +148,5 @@ export async function startSandboxRun(players: PeakPlayerSeason[], seed: Seed): 
     saveSchemaVersion: SAVE_SCHEMA_VERSION,
     run: firstAttemptRun,
   });
-  void goto(resolve('sandbox/challenge/'));
+  void goto(resolve('classic/challenge/'));
 }

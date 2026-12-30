@@ -1,33 +1,12 @@
 import type {
   CapRushDraftState,
   ClassicDraftState,
-  FullCourtDraftStage,
   HavocCompletionState,
   HotSeatPhase,
   HotSeatState,
 } from '@hoop-rush/data-contracts';
-import type { ActiveRunCheckpoint, RewriteRunSummary } from '@hoop-rush/persistence';
+import type { ActiveRunCheckpoint } from '@hoop-rush/persistence';
 import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types.js';
-
-export function rewriteResumeEntry(summary: RewriteRunSummary | null): ModeResumeEntry | null {
-  if (summary === null) return null;
-  if (summary.status === 'completed') {
-    return {
-      href: 'rewrite/',
-      label: 'View season report',
-      progress: 'Season complete',
-      completed: true,
-    };
-  }
-  return {
-    href: 'rewrite/',
-    label: 'Resume rewrite',
-    progress:
-      summary.completedRegularSlots >= 82
-        ? 'Postseason'
-        : `Game ${String(summary.completedRegularSlots + 1)} of 82`,
-  };
-}
 
 const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
   'regular-season': 'Regular season',
@@ -38,11 +17,12 @@ const HOT_SEAT_PHASE_LABELS: Record<HotSeatPhase, string> = {
   'next-season-setup': 'Next season',
 };
 
-export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
-  if (state === null) return null;
+function franchiseResumeFields(
+  state: HotSeatState,
+  resumeLabel: string,
+): Omit<ModeResumeEntry, 'href'> {
   if (state.status === 'completed' || state.status === 'fired') {
     return {
-      href: 'hot-seat/',
       label: 'View final report',
       progress: state.status === 'fired' ? 'Fired' : 'Run complete',
       completed: true,
@@ -52,28 +32,35 @@ export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry 
   const actualSeason = Math.max(1, state.seasonYear - state.header.startedSeasonYear + 1);
   if (state.status === 'continued') {
     return {
-      href: 'hot-seat/',
-      label: 'Resume hot seat',
+      label: resumeLabel,
       progress: `Season ${String(actualSeason)} · Ungraded · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
     };
   }
   const seasonNumber = Math.min(clockYears, actualSeason);
   return {
-    href: 'hot-seat/',
-    label: 'Resume hot seat',
+    label: resumeLabel,
     progress: `Season ${String(seasonNumber)} of ${String(clockYears)} · ${HOT_SEAT_PHASE_LABELS[state.phase]}`,
   };
 }
 
-function challengeResumeEntry(
-  mode: 'classic' | 'sandbox',
-  checkpoint: ActiveRunCheckpoint | null,
-): ModeResumeEntry | null {
-  if (checkpoint === null || checkpoint.status !== 'active' || checkpoint.mode !== mode) {
+export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
+  if (state === null) return null;
+  return { href: 'hot-seat/', ...franchiseResumeFields(state, 'Resume hot seat') };
+}
+
+export function myNbaResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
+  if (state === null) return null;
+  return { href: 'mynba/', ...franchiseResumeFields(state, 'Resume MyNBA') };
+}
+
+function challengeResumeEntry(checkpoint: ActiveRunCheckpoint | null): ModeResumeEntry | null {
+  // Quick Play is mode-agnostic at /classic: classic and sandbox-free runs
+  // (checkpoint.mode) both resume into the shared challenge route.
+  if (checkpoint === null || checkpoint.status !== 'active') {
     return null;
   }
   return {
-    href: mode === 'classic' ? 'classic/challenge/' : 'sandbox/challenge/',
+    href: 'classic/challenge/',
     label: 'Resume season',
     progress: `Game ${String(checkpoint.gamesPlayed + 1)} · ${String(checkpoint.aggregates.team.wins)}–${String(checkpoint.aggregates.team.losses)}`,
   };
@@ -83,7 +70,7 @@ export function classicResumeEntry(
   checkpoint: ActiveRunCheckpoint | null,
   draft: ClassicDraftState | null,
 ): ModeResumeEntry | null {
-  const season = challengeResumeEntry('classic', checkpoint);
+  const season = challengeResumeEntry(checkpoint);
   if (season !== null) return season;
   if (draft?.status === 'drafting') {
     return {
@@ -93,10 +80,6 @@ export function classicResumeEntry(
     };
   }
   return null;
-}
-
-export function sandboxResumeEntry(checkpoint: ActiveRunCheckpoint | null): ModeResumeEntry | null {
-  return challengeResumeEntry('sandbox', checkpoint);
 }
 
 export function capRushResumeEntry(
@@ -130,14 +113,6 @@ export function havocResumeEntry(state: HavocCompletionState | null): ModeResume
   return null;
 }
 
-export function fullCourtResumeEntry(stage: FullCourtDraftStage | null): ModeResumeEntry | null {
-  if (stage === null) return null;
-  return {
-    href: 'full-court/',
-    label: stage === 'drafting' ? 'Resume draft' : 'Open season',
-  };
-}
-
 async function settled<T>(promise: Promise<T>): Promise<T | null> {
   try {
     return await promise;
@@ -146,15 +121,15 @@ async function settled<T>(promise: Promise<T>): Promise<T | null> {
   }
 }
 
-export const rewriteResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
-  rewriteResumeEntry(await context.rewriteRepository.loadActiveSummary());
-
 export const hotSeatResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
   hotSeatResumeEntry(await context.hotSeatRepository.loadActiveRun());
+
+export const mynbaResumeLoader = async (
+  context: SoloResumeContext,
+): Promise<ModeResumeEntry | null> =>
+  myNbaResumeEntry(await context.hotSeatRepository.loadActiveRun());
 
 export const classicResumeLoader = async (
   context: SoloResumeContext,
@@ -166,11 +141,6 @@ export const classicResumeLoader = async (
   return classicResumeEntry(checkpoint, draftRecord?.draft ?? null);
 };
 
-export const sandboxResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
-  sandboxResumeEntry(await context.challengeRepository.loadActiveRunCheckpoint());
-
 export const capRushResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
@@ -180,15 +150,6 @@ export const havocResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>
   havocResumeEntry((await context.havocRepository.loadActiveRun())?.completionState ?? null);
-
-export const fullCourtResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> => {
-  const runId = await context.fullCourtDraftRepository.loadActiveRunId();
-  if (runId === null) return null;
-  const run = await context.fullCourtDraftRepository.load(runId);
-  return fullCourtResumeEntry(run?.stage ?? null);
-};
 
 export async function loadHomeResumeEntries(
   modes: readonly ModeDefinition<string>[],

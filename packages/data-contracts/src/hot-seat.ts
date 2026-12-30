@@ -38,8 +38,11 @@ import {
   starPatienceEventSchema,
 } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
-import { rewritePlayoffFinishSchema, rewritePlayoffSeriesSchema } from './rewrite.ts';
-import { HOT_SEAT_STATE_SCHEMA_VERSION } from './hot-seat-versions.ts';
+import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
+import {
+  HOT_SEAT_MAX_HISTORY_SEASONS,
+  HOT_SEAT_STATE_SCHEMA_VERSION,
+} from './hot-seat-versions.ts';
 import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
 import {
   HOT_SEAT_MAX_INJURY_GAMES,
@@ -79,6 +82,11 @@ const assetIdSchema = z
 export const HOT_SEAT_SCENARIO_IDS = ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const;
 export const hotSeatScenarioIdSchema = z.enum(HOT_SEAT_SCENARIO_IDS);
 export type HotSeatScenarioId = z.infer<typeof hotSeatScenarioIdSchema>;
+
+/** Starting conditions a MyNBA run keeps after creation. */
+export const MYNBA_RUN_VARIANTS = ['franchise', 'hot-seat', 'historical', 'fantasy-draft'] as const;
+export const myNbaRunVariantSchema = z.enum(MYNBA_RUN_VARIANTS);
+export type MyNbaRunVariant = z.infer<typeof myNbaRunVariantSchema>;
 
 export const HOT_SEAT_PHASES = [
   'regular-season',
@@ -496,7 +504,7 @@ export const hotSeatStretchBadgeSchema = z.object({
 export type HotSeatStretchBadge = z.infer<typeof hotSeatStretchBadgeSchema>;
 
 export const hotSeatHeaderSchema = z.object({
-  clockYears: z.number().int().min(4).max(5),
+  clockYears: z.number().int().min(1).max(5),
   startedSeasonYear: z.number().int().min(1900).max(2100),
   tradeDeadlineSlot: z.number().int().min(50).max(55),
   ownerMandate: hotSeatMandateSchema,
@@ -904,9 +912,9 @@ export type HotSeatSeasonState = z.infer<typeof hotSeatSeasonStateSchema>;
 
 export const hotSeatPlayoffStateSchema = z.object({
   totalRounds: z.number().int().min(1).max(4),
-  series: z.array(rewritePlayoffSeriesSchema).max(15),
+  series: z.array(leaguePlayoffSeriesSchema).max(15),
   championTeamId: franchiseIdSchema.nullable(),
-  userFinish: rewritePlayoffFinishSchema.nullable(),
+  userFinish: leaguePlayoffFinishSchema.nullable(),
 });
 export type HotSeatPlayoffState = z.infer<typeof hotSeatPlayoffStateSchema>;
 
@@ -1252,7 +1260,7 @@ export const hotSeatSeasonArchiveSchema = z.object({
   userTeamId: franchiseIdSchema,
   userRegularWins: nonnegativeInt,
   userRegularLosses: nonnegativeInt,
-  userPlayoffFinish: rewritePlayoffFinishSchema,
+  userPlayoffFinish: leaguePlayoffFinishSchema,
   standings: z.array(hotSeatStandingRowSchema),
   playoffs: hotSeatPlayoffStateSchema.nullable(),
   awards: z.array(hotSeatAwardWinnerSchema),
@@ -1363,6 +1371,19 @@ export const hotSeatSeatAssessmentSchema = z.object({
 });
 export type HotSeatSeatAssessment = z.infer<typeof hotSeatSeatAssessmentSchema>;
 
+/** Durable totals for archived seasons whose detailed history was evicted. */
+export const hotSeatCareerTotalsSchema = z.object({
+  seasons: nonnegativeInt,
+  wins: nonnegativeInt,
+  losses: nonnegativeInt,
+  playoffBerths: nonnegativeInt,
+  playoffSeriesWins: nonnegativeInt,
+  conferenceFinals: nonnegativeInt,
+  finals: nonnegativeInt,
+  titles: nonnegativeInt,
+});
+export type HotSeatCareerTotals = z.infer<typeof hotSeatCareerTotalsSchema>;
+
 export const hotSeatFrozenOutcomeSchema = z.object({
   kind: z.enum(['completed', 'fired']),
   seasonKey: seasonKeySchema,
@@ -1383,6 +1404,7 @@ export const hotSeatStateSchema = z
     schemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
     runId: idSchema,
     runSeed: seedSchema,
+    variant: myNbaRunVariantSchema.optional(),
     status: hotSeatStatusSchema,
     createdAtIso: isoDateTime,
     updatedAtIso: isoDateTime,
@@ -1402,7 +1424,8 @@ export const hotSeatStateSchema = z
     draft: hotSeatDraftStateSchema.nullable(),
     offseason: hotSeatOffseasonStateSchema.nullable(),
     progression: hotSeatProgressionStateSchema.nullable(),
-    history: z.array(hotSeatSeasonArchiveSchema).max(60),
+    history: z.array(hotSeatSeasonArchiveSchema).max(HOT_SEAT_MAX_HISTORY_SEASONS),
+    careerTotals: hotSeatCareerTotalsSchema.optional(),
     seatAssessments: z.array(hotSeatSeatAssessmentSchema).max(20).default([]),
     frozenOutcome: hotSeatFrozenOutcomeSchema.nullable().default(null),
     patienceEvents: z.array(starPatienceEventSchema).max(100).default([]),
@@ -1434,14 +1457,42 @@ export const hotSeatStateSchema = z
     if (state.header.startedSeasonYear > state.seasonYear) {
       addIssue(ctx, ['header', 'startedSeasonYear'], 'startedSeasonYear cannot exceed seasonYear');
     }
-    if (state.header.scenarioId !== undefined && state.header.clockYears !== 4) {
+    const variant = state.variant ?? 'hot-seat';
+    const ungradedEndless = variant === 'franchise' || variant === 'fantasy-draft';
+    if (
+      variant === 'hot-seat' &&
+      state.header.scenarioId !== undefined &&
+      state.header.clockYears !== 4
+    ) {
       addIssue(ctx, ['header', 'clockYears'], 'scenario runs use a four-season clock');
     }
-    if (state.history.length > state.header.clockYears && state.status !== 'continued') {
-      addIssue(ctx, ['history'], 'history can only exceed the clock during continued play');
-    }
-    if (state.status === 'completed' && state.history.length < state.header.clockYears) {
-      addIssue(ctx, ['status'], 'completed runs require a full history window');
+    if (ungradedEndless) {
+      if (state.status !== 'active') {
+        addIssue(ctx, ['status'], `${variant} runs stay active without a scored clock`);
+      }
+      if (state.seatAssessments.length > 0) {
+        addIssue(ctx, ['seatAssessments'], `${variant} runs do not carry seat assessments`);
+      }
+      if (state.frozenOutcome !== null) {
+        addIssue(ctx, ['frozenOutcome'], `${variant} runs stay ungraded and unfrozen`);
+      }
+    } else {
+      if (state.history.length > state.header.clockYears && state.status !== 'continued') {
+        addIssue(ctx, ['history'], 'history can only exceed the clock during continued play');
+      }
+      if (state.status === 'completed' && state.history.length < state.header.clockYears) {
+        addIssue(ctx, ['status'], 'completed runs require a full history window');
+      }
+      if (state.seatAssessments.length > state.header.clockYears) {
+        addIssue(ctx, ['seatAssessments'], 'seat assessments cannot exceed the clock length');
+      }
+      if (
+        state.status === 'continued' &&
+        state.frozenOutcome?.kind === 'completed' &&
+        state.history.length < state.header.clockYears
+      ) {
+        addIssue(ctx, ['history'], 'continued runs must preserve the scored history window');
+      }
     }
     if (
       (state.status === 'fired' || state.status === 'continued') &&
@@ -1451,16 +1502,6 @@ export const hotSeatStateSchema = z
     }
     if (state.status === 'active' && state.frozenOutcome !== null) {
       addIssue(ctx, ['frozenOutcome'], 'active runs cannot carry a frozen outcome');
-    }
-    if (state.seatAssessments.length > state.header.clockYears) {
-      addIssue(ctx, ['seatAssessments'], 'seat assessments cannot exceed the clock length');
-    }
-    if (
-      state.status === 'continued' &&
-      state.frozenOutcome?.kind === 'completed' &&
-      state.history.length < state.header.clockYears
-    ) {
-      addIssue(ctx, ['history'], 'continued runs must preserve the scored history window');
     }
     const teamIds = new Set<string>();
     for (const team of state.teams) {
@@ -1542,6 +1583,9 @@ export const hotSeatStateSchema = z
     }
   })
   .transform((state) => {
+    // Hot Seat scenario mandate alignment is challenge-only; other MyNBA
+    // variants keep the mandate their builder derived.
+    if (state.variant !== undefined && state.variant !== 'hot-seat') return state;
     const scenarioId = state.header.scenarioId;
     if (scenarioId === undefined) return state;
     if (!Object.hasOwn(SCENARIO_MANDATE_ALIGNMENT, scenarioId)) return state;

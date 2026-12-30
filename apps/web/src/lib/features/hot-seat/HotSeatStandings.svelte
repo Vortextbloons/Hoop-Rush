@@ -4,14 +4,14 @@
     HotSeatState,
     HotSeatTeam,
   } from '@hoop-rush/data-contracts';
-  import { CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
+  import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import HotSeatPowerBoard from './HotSeatPowerBoard.svelte';
+  import HotSeatSectionPanel from './HotSeatSectionPanel.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -43,7 +43,7 @@
   const userTeam = $derived(userTeamOf(run));
   const userContext = $derived.by((): CutoffContext | null => {
     const rows = userTeam.conference === 'east' ? east : west;
-    return cutoffContextOf(rows, run.userTeamId, CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS);
+    return cutoffContextOf(rows, run.userTeamId, NBA_CONFERENCE_PLAYOFF_TEAMS);
   });
 
   let mobileConference = $state<'west' | 'east'>(userTeamOf(run).conference);
@@ -71,7 +71,7 @@
         : 'In the playoff picture';
     }
     return context.cutoffGap !== null
-      ? `${formatGamesBehind(context.cutoffGap)} GB of ${otherSide} (${String(CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS)}th)`
+      ? `${formatGamesBehind(context.cutoffGap)} GB of ${otherSide} (${String(NBA_CONFERENCE_PLAYOFF_TEAMS)}th)`
       : 'Outside the playoff picture';
   }
 </script>
@@ -81,13 +81,16 @@
   rows: readonly HotSeatStandingRowView[],
   panelClass: string,
 )}
-  <Panel as="section" padding="sm" class={['hs-glass hs-standings-panel', panelClass]}>
-    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <h3 class="hs-heading m-0">{label}</h3>
+  <HotSeatSectionPanel
+    padding="sm"
+    class={['hs-glass hs-standings-panel', panelClass]}
+    title={label}
+  >
+    {#snippet actions()}
       <span class="text-xs text-[var(--hs-muted)]">
-        Top {CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS} qualify
+        Top {NBA_CONFERENCE_PLAYOFF_TEAMS} qualify
       </span>
-    </div>
+    {/snippet}
 
     <div class="hs-standings-head" aria-hidden="true">
       <span class="text-center">#</span>
@@ -107,7 +110,7 @@
             ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1)
             : null}
         <div animate:flip={{ duration: flipDuration }} class="min-w-0">
-          {#if row.seed === CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS + 1}
+          {#if row.seed === NBA_CONFERENCE_PLAYOFF_TEAMS + 1}
             <div class="hs-cutoff" role="presentation">
               <span class="hs-cutoff-line"></span>
               <span class="hs-cutoff-label">Playoff cutoff</span>
@@ -177,7 +180,7 @@
     <p class="hs-standings-foot">
       Diff is total point differential — tap a team for its roster and per-game margin.
     </p>
-  </Panel>
+  </HotSeatSectionPanel>
 {/snippet}
 
 <div class="hs-enter-fast grid gap-4">

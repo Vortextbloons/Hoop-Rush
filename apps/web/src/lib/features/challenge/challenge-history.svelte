@@ -9,13 +9,7 @@
   import LeagueHistoryList from '#lib/components/basketball/LeagueHistoryList.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import HistoryList from './challenge-history-list.svelte';
-  let {
-    mode,
-    eyebrow,
-  }: {
-    mode: 'sandbox' | 'classic';
-    eyebrow: string;
-  } = $props();
+  const eyebrow = 'Quick Play · Challenge history';
   let manifest = $state<HoopRushManifest | null>(null);
   let rows = $state.raw<CompletedRunIndex[]>([]);
   let active = $state.raw<ActiveRunCheckpoint | null>(null);
@@ -34,7 +28,7 @@
       ([m, history, activeCheckpoint]) => {
         if (cancelled) return;
         manifest = m;
-        rows = history.filter((r) => r.mode === mode);
+        rows = history;
         active = activeCheckpoint;
         loading = false;
       },
@@ -57,8 +51,8 @@
     clearDataLoaderCaches();
     retryCount += 1;
   }
-  const modeLabel = $derived(mode === 'sandbox' ? 'Sandbox' : 'Classic');
-  const continueHref = $derived(active?.mode === mode ? `/${mode}/challenge` : null);
+  const modeLabel = 'Quick Play';
+  const continueHref = $derived(active ? '/classic/challenge' : null);
 </script>
 
 <LeagueHistoryList
@@ -71,7 +65,7 @@
   error={null}
   hasEntries={true}
   emptyTitle="No completed challenges yet."
-  emptyActionLabel={mode === 'sandbox' ? 'Start a sandbox challenge' : 'Start a classic challenge'}
+  emptyActionLabel="Start a Quick Play challenge"
 >
   {#if error}
     <EmptyState
@@ -87,8 +81,8 @@
       {active}
       {modeLabel}
       emptyTitle="No completed challenges yet."
-      emptyHref={mode === 'sandbox' ? '/sandbox' : '/classic'}
-      emptyCta={mode === 'sandbox' ? 'Start a sandbox challenge' : 'Start a classic challenge'}
+      emptyHref="/classic"
+      emptyCta="Start a Quick Play challenge"
       {continueHref}
     />
   {/if}

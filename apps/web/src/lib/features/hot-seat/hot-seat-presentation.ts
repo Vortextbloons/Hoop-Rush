@@ -12,7 +12,7 @@ import type {
   OffseasonContractType,
   OffseasonMotivation,
   OffseasonWave,
-  RewritePlayoffFinish,
+  LeaguePlayoffFinish,
   StarPatienceBand,
   TradeGmPersonality,
   WirePersona,
@@ -45,6 +45,32 @@ export {
   type HotSeatTeamCapPresentation,
 } from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
+import { economicsYearLabelForRun, themeVarsForTeamColors } from '../mynba/my-nba-shell.js';
+
+export {
+  brandOfRun,
+  clockLabelForRun,
+  controllerTabForShellTab,
+  economicsYearLabelForRun,
+  historySectionDeepLink,
+  isHotSeatScenarioId,
+  leagueSectionDeepLink,
+  runBriefing,
+  shellTabForControllerTab,
+  showsChallengeReport,
+  showsOwnerPressure,
+  showsSeasonClock,
+  themeVarsForTeamColors,
+  variantBrand,
+  variantOfRun,
+  MY_NBA_SHELL_TABS,
+  type MyNbaControllerTab,
+  type MyNbaRunBriefing,
+  type MyNbaShellTab,
+  type MyNbaVariant,
+  type MyNbaVariantBrand,
+  type MyNbaVariantSource,
+} from '../mynba/my-nba-shell.js';
 
 export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room';
@@ -174,12 +200,22 @@ export const HOT_SEAT_SCENARIO_UI_LIST: readonly HotSeatScenarioUiMeta[] = [
   },
 ];
 
+/** Known scripted-scenario meta, or null for ordinary franchise/Fantasy/Historical runs. */
+export function scenarioMetaForId(
+  scenarioId: string | null | undefined,
+): HotSeatScenarioUiMeta | null {
+  return HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId) ?? null;
+}
+
+/**
+ * Meta for a known scripted scenario. Throws on unknown ids instead of
+ * dressing another franchise up as the OKC 2012 Thunder; gameplay code for
+ * non-scenario runs should use {@link scenarioMetaForId}.
+ */
 export function scenarioMetaOf(scenarioId: string | undefined): HotSeatScenarioUiMeta {
-  const found = HOT_SEAT_SCENARIO_UI_LIST.find((item) => item.id === scenarioId);
-  if (found !== undefined) return found;
-  const fallback = HOT_SEAT_SCENARIO_UI_LIST[0];
-  if (fallback === undefined) throw new Error('Hot Seat scenario list is empty');
-  return fallback;
+  const found = scenarioMetaForId(scenarioId);
+  if (found !== undefined && found !== null) return found;
+  throw new Error(`Unknown Hot Seat scenario: ${scenarioId ?? '(none)'}`);
 }
 
 export const HOT_SEAT_TEAM_COLORS: Readonly<
@@ -224,9 +260,19 @@ export function teamColorsOf(teamId: string): {
   return HOT_SEAT_TEAM_COLORS[teamId] ?? { primary: '#4c7ea8', secondary: '#737b8a' };
 }
 
-export function themeVarsForScenario(scenarioId: string | undefined): string {
-  const meta = scenarioMetaOf(scenarioId);
-  return `--hs-rim:${meta.rim};--hs-rim-2:${meta.rimSecondary};--ui-accent:${meta.rim};--ui-accent-2:${meta.rimSecondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${meta.rim} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${meta.rim} 52%, transparent);`;
+export function themeVarsForScenario(scenarioId: string | null | undefined): string {
+  const meta = scenarioMetaForId(scenarioId);
+  if (meta === null) {
+    // Ordinary franchise/Fantasy/Historical runs take their rim from the
+    // user's team colors (see themeVarsForRun); the bare shell stays neutral.
+    return themeVarsForTeamColors({ primary: '#4c7ea8', secondary: '#737b8a' });
+  }
+  return themeVarsForTeamColors({ primary: meta.rim, secondary: meta.rimSecondary });
+}
+
+/** Rim theme vars from the run's actual user team — the shared-shell default. */
+export function themeVarsForRun(run: HotSeatState): string {
+  return themeVarsForTeamColors(teamColorsOf(run.userTeamId));
 }
 
 export function teamIdentityOf(team: Pick<HotSeatTeam, 'teamId' | 'abbreviation'>) {
@@ -276,8 +322,15 @@ export function frozenAssetIdsOf(state: HotSeatState): ReadonlySet<string> {
   }
 }
 
-export function displayDollarYearLabel(scenarioId: string | undefined): string {
-  return `${scenarioMetaOf(scenarioId).startYear}$`;
+export function displayDollarYearLabel(scenarioId: string | null | undefined): string {
+  const meta = scenarioMetaForId(scenarioId);
+  return meta === null ? 'current$' : `${meta.startYear}$`;
+}
+
+/** Era dollar label for the actual run (its starting season), any variant. */
+export function displayDollarYearLabelForRun(run: HotSeatState): string {
+  const meta = scenarioMetaForId(run.header.scenarioId);
+  return meta === null ? economicsYearLabelForRun(run) : `${meta.startYear}$`;
 }
 
 export function capTierLabel(tier: string): string {
@@ -347,7 +400,7 @@ export function seatStatusTone(
   }
 }
 
-export function playoffFinishLabel(finish: RewritePlayoffFinish | null): string {
+export function playoffFinishLabel(finish: LeaguePlayoffFinish | null): string {
   switch (finish) {
     case 'champion':
       return 'Champion';
@@ -725,16 +778,17 @@ export function userRecordOf(state: HotSeatState): {
 }
 
 export function userTeamOf(state: HotSeatState): HotSeatTeam {
-  const meta = scenarioMetaOf(state.header.scenarioId);
-  return (
-    state.teams.find((team) => team.teamId === state.userTeamId) ?? {
-      teamId: state.userTeamId,
-      displayName: meta.teamName,
-      abbreviation: meta.abbreviation,
-      conference: meta.conference,
-      gmPersonality: 'balanced',
-    }
-  );
+  const found = state.teams.find((team) => team.teamId === state.userTeamId);
+  if (found !== undefined) return found;
+  // Defensive only (real runs always carry their user team): stay neutral
+  // about the actual franchise instead of borrowing another team's name.
+  return {
+    teamId: state.userTeamId,
+    displayName: state.userTeamId,
+    abbreviation: state.userTeamId.slice(0, 3).toUpperCase(),
+    conference: 'west',
+    gmPersonality: 'balanced',
+  };
 }
 
 export function seasonIndexOf(state: HotSeatState): number {
@@ -820,7 +874,23 @@ export function scenarioCoreCards(state: HotSeatState): {
 } {
   const roster = userRosterOf(state);
   const scenarioId = state.header.scenarioId;
-  const meta = scenarioMetaOf(scenarioId);
+  const meta = scenarioMetaForId(scenarioId);
+  if (meta === null) {
+    // Ordinary franchise/Fantasy/Historical runs have no scripted core:
+    // spotlight the roster's top-rated players as-skated today.
+    const top = [...roster]
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
+      .slice(0, 3);
+    return {
+      label: 'Roster core',
+      mandatory: false,
+      cards: top.map((player) => ({
+        name: player.displayName,
+        onTeam: true,
+        player,
+      })),
+    };
+  }
   const rule = getHotSeatScenarioRule(scenarioId);
   if (rule !== null && rule.corePlayers.length > 0) {
     return {

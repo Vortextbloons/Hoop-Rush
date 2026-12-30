@@ -7,13 +7,15 @@ import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { havocGameAuditSchema, havocGameResultSchema } from './havoc-game.ts';
 import {
+  NBA_CONFERENCE_PLAYOFF_ROUND_NAMES,
+  NBA_CONFERENCE_SIZE,
+  NBA_PLAYOFF_ROUND_NAMES,
   NBA_PLAYOFF_ROUNDS,
   NBA_PLAYOFF_SERIES_MAX_GAMES,
   NBA_PLAYOFF_SERIES_WINS,
   NBA_PLAYOFF_TEAM_COUNT,
 } from './nba-league-format.ts';
 import {
-  CAP_RUSH_CONFERENCE_SIZE,
   capRushConferenceSchema,
   capRushBoxScoreSchema,
   capRushConferenceStandingsSchema,
@@ -22,35 +24,17 @@ import { capRushParticipantCountingShape } from './schema-primitives.ts';
 
 export const CAP_RUSH_CONFERENCE_POSTSEASON_VERSION = 'cap-rush-postseason-v2';
 export const CAP_RUSH_FINALS_MVP_VERSION = 'cap-rush-finals-mvp-v1';
-export const CAP_RUSH_PLAYOFF_TEAMS = NBA_PLAYOFF_TEAM_COUNT;
-export const CAP_RUSH_PLAYOFF_ROUNDS = NBA_PLAYOFF_ROUNDS;
-export const CAP_RUSH_SERIES_WINS = NBA_PLAYOFF_SERIES_WINS;
-export const CAP_RUSH_SERIES_GAMES = NBA_PLAYOFF_SERIES_MAX_GAMES;
 export const CAP_RUSH_LEAGUE_TEAMS = 31;
 export const CAP_RUSH_USER_TEAM_ID = 'cap-rush-human';
 
-export const capRushPlayoffRoundSchema = z.number().int().min(1).max(CAP_RUSH_PLAYOFF_ROUNDS);
-
-export const CAP_RUSH_PLAYOFF_ROUND_NAMES = [
-  'First round',
-  'Quarterfinals',
-  'Semifinals',
-  'Finals',
-] as const;
-
-export const CAP_RUSH_CONFERENCE_ROUND_NAMES = [
-  'First round',
-  'Conference semifinals',
-  'Conference finals',
-  'NBA Finals',
-] as const;
+export const capRushPlayoffRoundSchema = z.number().int().min(1).max(NBA_PLAYOFF_ROUNDS);
 
 export function capRushRoundName(round: number): string {
-  return CAP_RUSH_PLAYOFF_ROUND_NAMES[round - 1] ?? `Round ${String(round)}`;
+  return NBA_PLAYOFF_ROUND_NAMES[round - 1] ?? `Round ${String(round)}`;
 }
 
 export function capRushConferenceRoundName(round: number): string {
-  return CAP_RUSH_CONFERENCE_ROUND_NAMES[round - 1] ?? `Round ${String(round)}`;
+  return NBA_CONFERENCE_PLAYOFF_ROUND_NAMES[round - 1] ?? `Round ${String(round)}`;
 }
 
 export const capRushSeriesIdSchema = z.string().regex(/^crs-[1-4]-[0-7]$/);
@@ -78,7 +62,7 @@ const capRushPlayoffGameSummaryValueSchema = z
     seriesId: capRushSeriesIdSchema,
     round: capRushPlayoffRoundSchema,
     seriesSlot: z.number().int().min(0).max(7),
-    gameOrdinal: z.number().int().min(1).max(CAP_RUSH_SERIES_GAMES),
+    gameOrdinal: z.number().int().min(1).max(NBA_PLAYOFF_SERIES_MAX_GAMES),
     seed: seedSchema,
     homeTeamId: z.string().min(1).max(64),
     awayTeamId: z.string().min(1).max(64),
@@ -113,10 +97,10 @@ const capRushPlayoffGameSummaryValueSchema = z
     if (game.userSide !== null && game.homeTeamId === game.awayTeamId) {
       addIssue(ctx, 'a playoff game needs two teams');
     }
-    if (game.round !== CAP_RUSH_PLAYOFF_ROUNDS && game.finalsLines !== undefined) {
+    if (game.round !== NBA_PLAYOFF_ROUNDS && game.finalsLines !== undefined) {
       addIssue(ctx, 'only Finals games carry participant evidence');
     }
-    if (game.round === CAP_RUSH_PLAYOFF_ROUNDS && game.finalsLines === undefined) {
+    if (game.round === NBA_PLAYOFF_ROUNDS && game.finalsLines === undefined) {
       addIssue(ctx, 'Finals games require participant evidence');
     }
   });
@@ -164,13 +148,13 @@ function addPlayoffSeriesGameIssues(
   });
   const highWins = series.games.filter((game) => game.winnerTeamId === series.highTeamId).length;
   const lowWins = series.games.filter((game) => game.winnerTeamId === series.lowTeamId).length;
-  if (highWins > CAP_RUSH_SERIES_WINS || lowWins > CAP_RUSH_SERIES_WINS) {
+  if (highWins > NBA_PLAYOFF_SERIES_WINS || lowWins > NBA_PLAYOFF_SERIES_WINS) {
     addIssue(ctx, 'a series cannot exceed four wins');
   }
   if (
-    (highWins === CAP_RUSH_SERIES_WINS || lowWins === CAP_RUSH_SERIES_WINS) &&
+    (highWins === NBA_PLAYOFF_SERIES_WINS || lowWins === NBA_PLAYOFF_SERIES_WINS) &&
     series.games.at(-1)?.winnerTeamId !==
-      (highWins === CAP_RUSH_SERIES_WINS ? series.highTeamId : series.lowTeamId)
+      (highWins === NBA_PLAYOFF_SERIES_WINS ? series.highTeamId : series.lowTeamId)
   ) {
     addIssue(ctx, 'a series must end on its clinching win');
   }
@@ -181,11 +165,11 @@ export const capRushPlayoffSeriesSchema = z
     seriesId: capRushSeriesIdSchema,
     round: capRushPlayoffRoundSchema,
     seriesSlot: z.number().int().min(0).max(7),
-    highSeed: z.number().int().min(1).max(CAP_RUSH_PLAYOFF_TEAMS),
-    lowSeed: z.number().int().min(1).max(CAP_RUSH_PLAYOFF_TEAMS),
+    highSeed: z.number().int().min(1).max(NBA_PLAYOFF_TEAM_COUNT),
+    lowSeed: z.number().int().min(1).max(NBA_PLAYOFF_TEAM_COUNT),
     highTeamId: z.string().min(1).max(64),
     lowTeamId: z.string().min(1).max(64),
-    games: z.array(capRushPlayoffGameSummarySchema).max(CAP_RUSH_SERIES_GAMES),
+    games: z.array(capRushPlayoffGameSummarySchema).max(NBA_PLAYOFF_SERIES_MAX_GAMES),
   })
   .superRefine((series, ctx) => {
     const expectedId = `crs-${String(series.round)}-${String(series.seriesSlot)}`;
@@ -205,11 +189,11 @@ export const capRushConferenceSeriesSchema = z
     round: capRushPlayoffRoundSchema,
     seriesSlot: z.number().int().min(0).max(7),
     conference: capRushConferenceSchema.nullable(),
-    highSeed: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_SIZE),
-    lowSeed: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_SIZE),
+    highSeed: z.number().int().min(1).max(NBA_CONFERENCE_SIZE),
+    lowSeed: z.number().int().min(1).max(NBA_CONFERENCE_SIZE),
     highTeamId: z.string().min(1).max(64),
     lowTeamId: z.string().min(1).max(64),
-    games: z.array(capRushPlayoffGameSummarySchema).max(CAP_RUSH_SERIES_GAMES),
+    games: z.array(capRushPlayoffGameSummarySchema).max(NBA_PLAYOFF_SERIES_MAX_GAMES),
   })
   .superRefine((series, ctx) => {
     const expectedId = `crs-${String(series.round)}-${String(series.seriesSlot)}`;
@@ -220,7 +204,7 @@ export const capRushConferenceSeriesSchema = z
     if (series.conference !== expectedConference) {
       addIssue(ctx, 'series conference does not match its slot');
     }
-    if (series.round < CAP_RUSH_PLAYOFF_ROUNDS && series.highSeed >= series.lowSeed) {
+    if (series.round < NBA_PLAYOFF_ROUNDS && series.highSeed >= series.lowSeed) {
       addIssue(ctx, 'the higher seed must carry the lower seed number');
     }
     if (series.highTeamId === series.lowTeamId) {
@@ -314,7 +298,7 @@ export const capRushConferencePostseasonSchema = z
       }
     }
     if (postseason.championTeamId !== null && postseason.userOutcome.status === 'champion') {
-      if (postseason.userOutcome.round !== CAP_RUSH_PLAYOFF_ROUNDS) {
+      if (postseason.userOutcome.round !== NBA_PLAYOFF_ROUNDS) {
         addIssue(ctx, 'a user championship ends in the Finals');
       }
     }
@@ -358,7 +342,7 @@ export const capRushConferencePostseasonReportSchema = z.object({
   championName: z.string().min(1).max(96),
   isUserChampion: z.boolean(),
   userOutcome: capRushPostseasonUserOutcomeSchema,
-  seed: z.number().int().min(1).max(CAP_RUSH_CONFERENCE_SIZE).nullable(),
+  seed: z.number().int().min(1).max(NBA_CONFERENCE_SIZE).nullable(),
   conference: capRushConferenceSchema,
   series: z.array(capRushConferenceSeriesSchema).length(15),
   standings: capRushConferenceStandingsSchema,
@@ -371,7 +355,7 @@ export const capRushPlayoffGamePlanSchema = z.object({
   seriesId: capRushSeriesIdSchema,
   round: capRushPlayoffRoundSchema,
   seriesSlot: z.number().int().min(0).max(7),
-  gameOrdinal: z.number().int().min(1).max(CAP_RUSH_SERIES_GAMES),
+  gameOrdinal: z.number().int().min(1).max(NBA_PLAYOFF_SERIES_MAX_GAMES),
   homeTeamId: z.string().min(1).max(64),
   awayTeamId: z.string().min(1).max(64),
   homeSeed: z.number().int().min(1).max(CAP_RUSH_LEAGUE_TEAMS),
@@ -408,8 +392,8 @@ export function capRushSeriesWins(series: SeriesWinEvidence, teamId: string): nu
 export function capRushSeriesWinner(series: SeriesWinEvidence): string | null {
   const high = capRushSeriesWins(series, series.highTeamId);
   const low = capRushSeriesWins(series, series.lowTeamId);
-  if (high >= CAP_RUSH_SERIES_WINS) return series.highTeamId;
-  if (low >= CAP_RUSH_SERIES_WINS) return series.lowTeamId;
+  if (high >= NBA_PLAYOFF_SERIES_WINS) return series.highTeamId;
+  if (low >= NBA_PLAYOFF_SERIES_WINS) return series.lowTeamId;
   return null;
 }
 

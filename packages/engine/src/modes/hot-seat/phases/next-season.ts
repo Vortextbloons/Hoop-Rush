@@ -13,6 +13,7 @@ import { archiveHotSeatSeason } from '../history.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { isUngradedMyNbaRun } from '../run-variant.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoaching } from '../state.ts';
@@ -186,10 +187,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
     for (const playerId of Object.keys(teamNext)) {
       const prior = teamPrev[playerId];
       if (prior === undefined) continue;
-      teamNext[playerId] = carryOverHotSeatHealthForNewSeason(
-        prior,
-        playerId as PlayerId,
-      );
+      teamNext[playerId] = carryOverHotSeatHealthForNewSeason(prior, playerId as PlayerId);
     }
   }
   if (priorRegularStats !== undefined) {
@@ -216,9 +214,9 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
       detail: `${archive.seasonKey} title`,
       earnedSeasonKey: archive.seasonKey,
     });
-    const titleCount = state.history.filter(
-      (entry) => entry.championTeamId === state.userTeamId,
-    ).length;
+    const titleCount =
+      (state.careerTotals?.titles ?? 0) +
+      state.history.filter((entry) => entry.championTeamId === state.userTeamId).length;
     if (titleCount >= 2) {
       awardHotSeatBadge(state, {
         id: 'dynasty-builder',
@@ -231,6 +229,7 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
   if (
     state.frozenOutcome === null &&
     state.status !== 'continued' &&
+    !isUngradedMyNbaRun(state) &&
     state.history.length >= state.header.clockYears
   ) {
     const finalAssessment =

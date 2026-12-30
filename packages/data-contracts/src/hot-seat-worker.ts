@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { franchiseIdSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts';
+import {
+  franchiseIdSchema,
+  idSchema,
+  playerIdSchema,
+  seasonKeySchema,
+  seedSchema,
+} from './ids.ts';
+import { myNbaSetupSchema } from './mynba-setup.ts';
+import { positionSchema } from './positions.ts';
 import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './hot-seat-commands.ts';
 import {
   HOT_SEAT_MAX_PLAYER_MINUTES,
@@ -58,6 +66,8 @@ const workerBase = z.object({
   requestId: boundedRequestId,
   catalogUrl: assetUrl,
   manifestUrl: assetUrl,
+  /** Rewrite catalog asset, loaded only for historical MyNBA starts/lists. */
+  rewriteCatalogUrl: assetUrl.optional(),
 });
 
 export const hotSeatCreateRunRequestSchema = workerBase.extend({
@@ -68,6 +78,36 @@ export const hotSeatCreateRunRequestSchema = workerBase.extend({
   nowIso: isoDateTime,
 });
 export type HotSeatCreateRunWorkerRequest = z.infer<typeof hotSeatCreateRunRequestSchema>;
+
+export const hotSeatCreateMyNbaRunRequestSchema = workerBase.extend({
+  type: z.literal('hot-seat-create-my-nba-run'),
+  setup: myNbaSetupSchema,
+  runId: idSchema,
+  runSeed: seedSchema,
+  nowIso: isoDateTime,
+});
+export type HotSeatCreateMyNbaRunWorkerRequest = z.infer<
+  typeof hotSeatCreateMyNbaRunRequestSchema
+>;
+
+/** Stateless catalog lists for the MyNBA setup pickers (worker-loaded). */
+export const hotSeatStartingSeasonsRequestSchema = workerBase.extend({
+  type: z.literal('hot-seat-starting-seasons-query'),
+});
+export type HotSeatStartingSeasonsQuery = z.infer<typeof hotSeatStartingSeasonsRequestSchema>;
+
+export const hotSeatDraftPlayersRequestSchema = workerBase.extend({
+  type: z.literal('hot-seat-draft-players-query'),
+  seasonKey: seasonKeySchema,
+});
+export type HotSeatDraftPlayersQuery = z.infer<typeof hotSeatDraftPlayersRequestSchema>;
+
+export const hotSeatHistoricalScenariosRequestSchema = workerBase.extend({
+  type: z.literal('hot-seat-historical-scenarios-query'),
+});
+export type HotSeatHistoricalScenariosQuery = z.infer<
+  typeof hotSeatHistoricalScenariosRequestSchema
+>;
 
 export const hotSeatWarmRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-warm'),
@@ -168,6 +208,10 @@ export const hotSeatWireFeedQuerySchema = queryRequest('hot-seat-wire-feed-query
 
 export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
   hotSeatCreateRunRequestSchema,
+  hotSeatCreateMyNbaRunRequestSchema,
+  hotSeatStartingSeasonsRequestSchema,
+  hotSeatDraftPlayersRequestSchema,
+  hotSeatHistoricalScenariosRequestSchema,
   hotSeatWarmRequestSchema,
   hotSeatDispatchRequestSchema,
   hotSeatDraftBoardQuerySchema,
@@ -322,6 +366,44 @@ export const hotSeatStandingRowViewSchema = z.object({
 });
 export type HotSeatStandingRowView = z.infer<typeof hotSeatStandingRowViewSchema>;
 
+/** One team choice in the MyNBA season/team picker. */
+export const hotSeatStartingSeasonTeamSchema = z.object({
+  teamId: franchiseIdSchema,
+  name: z.string().min(1).max(96),
+});
+export type HotSeatStartingSeasonTeam = z.infer<typeof hotSeatStartingSeasonTeamSchema>;
+
+export const hotSeatStartingSeasonSchema = z.object({
+  seasonKey: seasonKeySchema,
+  teams: z.array(hotSeatStartingSeasonTeamSchema).min(1).max(30),
+});
+export type HotSeatStartingSeason = z.infer<typeof hotSeatStartingSeasonSchema>;
+
+/** One fantasy-draft pool row (primary position plus every playable slot). */
+export const hotSeatDraftPlayerViewSchema = z.object({
+  playerId: playerIdSchema,
+  name: z.string().min(1).max(96),
+  displayName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  position: positionSchema,
+  playable: z.array(positionSchema).min(1).max(5),
+  overall: z.number().int().min(0).max(100),
+});
+export type HotSeatDraftPlayerView = z.infer<typeof hotSeatDraftPlayerViewSchema>;
+
+/** One historical (Rewrite) season choice for the MyNBA setup shelf. */
+export const hotSeatHistoricalScenarioSummarySchema = z.object({
+  scenarioId: z.string().min(1).max(64),
+  seasonKey: seasonKeySchema,
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  title: z.string().min(1).max(128),
+  premise: z.string().min(1).max(512),
+});
+export type HotSeatHistoricalScenarioSummary = z.infer<
+  typeof hotSeatHistoricalScenarioSummarySchema
+>;
+
 const responseBase = z.object({
   schemaVersion: z.literal(HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION),
   requestId: boundedRequestId,
@@ -363,6 +445,15 @@ export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
   queryResponse('hot-seat-seat-outlook', { outlook: hotSeatSeatOutlookSchema }),
   queryResponse('hot-seat-outcome-view', { view: hotSeatOutcomeViewSchema }),
   queryResponse('hot-seat-wire-feed', { feed: wireFeedSchema }),
+  queryResponse('hot-seat-starting-seasons', {
+    seasons: z.array(hotSeatStartingSeasonSchema).max(100),
+  }),
+  queryResponse('hot-seat-draft-players', {
+    players: z.array(hotSeatDraftPlayerViewSchema).max(1000),
+  }),
+  queryResponse('hot-seat-historical-scenarios', {
+    scenarios: z.array(hotSeatHistoricalScenarioSummarySchema).max(64),
+  }),
   queryResponse('hot-seat-error', {
     code: z.enum(['cancelled', 'invalid-query', 'assets-unavailable', 'internal']),
     message: z.string().min(1).max(512),

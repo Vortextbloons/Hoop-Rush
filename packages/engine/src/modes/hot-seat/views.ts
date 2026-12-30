@@ -80,7 +80,7 @@ export function seasonCapLinesFor(
   state: HotSeatState,
   summary?: HotSeatCapSummary | null,
 ): HotSeatSeasonCapLines {
-  const scenarioId = state.header.scenarioId ?? 'okc-2012';
+  const scenarioId = state.header.scenarioId;
   let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
   try {
     rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);

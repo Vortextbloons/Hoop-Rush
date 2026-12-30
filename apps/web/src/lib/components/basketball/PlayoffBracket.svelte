@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
   import { Trophy } from '@lucide/svelte';
   import {
-    CAP_RUSH_CONFERENCE_ROUND_NAMES,
+    NBA_CONFERENCE_PLAYOFF_ROUND_NAMES,
     type HoopRushManifest,
   } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -71,7 +71,7 @@
     hideHeading?: boolean;
   } = $props();
 
-  const roundNames = CAP_RUSH_CONFERENCE_ROUND_NAMES;
+  const roundNames = NBA_CONFERENCE_PLAYOFF_ROUND_NAMES;
   const latestRound = $derived(
     series.length === 0 ? 1 : Math.max(...series.map((entry) => entry.round)),
   );
@@ -375,16 +375,16 @@
               onclick={() => onTeamSelect(teamId)}
             >
               <span class="team-name-full">{teamNameOf(teamId)}</span>
-              <span class="team-name-short"
-                >{isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}</span
-              >
+              <span class="team-name-short">
+                {isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}
+              </span>
             </button>
           {:else}
             <span class="team-name" title={teamNameOf(teamId)}>
               <span class="team-name-full">{teamNameOf(teamId)}</span>
-              <span class="team-name-short"
-                >{isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}</span
-              >
+              <span class="team-name-short">
+                {isFinals ? finalsNameOf(teamId) : shortNameOf(teamId)}
+              </span>
             </span>
           {/if}
           {#if won}<span class="sr-only">Series winner</span>{/if}

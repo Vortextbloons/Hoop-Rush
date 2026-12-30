@@ -7,32 +7,29 @@
     HoopRushManifest,
     PeakPlayerSeason,
     PlayersIndexEntry,
+    Seed,
   } from '@hoop-rush/data-contracts';
-  import type { SandboxHref } from '#lib/sandbox-url.js';
+  import { variantLabel } from '#lib/draft-presentation.js';
+  import {
+    buildQuickPlaySandboxHref,
+    generateSeed,
+    type QuickPlayHref,
+  } from '#lib/quick-play-url.js';
   import { errorMessageOf } from '#lib/errors.js';
   import { clearDataLoaderCaches, getManifest, getPlayersIndex } from '#lib/data.js';
   import { challengeRepository } from './challenge-repo';
-  import { loadRunPlayersById } from './sandbox-lineup';
+  import { lineupPlayersFromRun, loadRunPlayersById } from './sandbox-lineup';
+  import { startSandboxRun } from './start-challenge-run.js';
+  import { leaguePrecompute } from './league-precompute.js';
   import ChallengeReport from '#lib/components/ChallengeReport.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   let {
-    mode,
-    eyebrow,
-    modeLabelFor,
     onRunAgain,
-    onRetrySameTeam = null,
-    editTeamHrefFor = null,
   }: {
-    mode: 'sandbox' | 'classic';
-    eyebrow: string;
-    modeLabelFor: (run: ChallengeRun | null) => string;
     onRunAgain: () => Promise<void>;
-    onRetrySameTeam?:
-      ((run: ChallengeRun, byId: Map<string, PeakPlayerSeason>) => Promise<void> | void) | null;
-    editTeamHrefFor?: ((run: ChallengeRun) => SandboxHref | null) | null;
   } = $props();
   let manifest = $state.raw<HoopRushManifest | null>(null);
   let byId = $state<Map<string, PeakPlayerSeason> | null>(null);
@@ -48,10 +45,37 @@
     if (manifestLoaded && runLoaded) loading = false;
   }
   const { url } = $derived(page);
-  const modeLabel = $derived(modeLabelFor(run));
-  const editTeamHref = $derived<SandboxHref | null>(
-    run && editTeamHrefFor ? editTeamHrefFor(run) : null,
+  const isSandboxRun = $derived(run?.mode === 'sandbox');
+  const modeLabel = $derived(
+    run?.mode === 'sandbox'
+      ? 'Sandbox'
+      : run
+        ? `Classic · ${variantLabel(run.variant ?? 'ratings')}`
+        : 'Quick Play',
   );
+  const eyebrow = $derived(isSandboxRun ? 'Sandbox · Result' : 'Classic · Result');
+  const editTeamHref = $derived<QuickPlayHref | null>(
+    run && run.mode === 'sandbox' && run.selections
+      ? buildQuickPlaySandboxHref(run.selections)
+      : null,
+  );
+  let retrySeed = $state<Seed | null>(null);
+  $effect(() => {
+    if (retrySeed !== null) return;
+    const seed = generateSeed();
+    retrySeed = seed;
+    leaguePrecompute.prime(seed);
+  });
+  async function runRetrySameTeam(
+    currentRun: ChallengeRun,
+    playersById: Map<string, PeakPlayerSeason>,
+  ) {
+    const players = lineupPlayersFromRun(currentRun, playersById);
+    if (!players) {
+      throw new Error('Could not restore the lineup for another run.');
+    }
+    await startSandboxRun(players, retrySeed ?? generateSeed());
+  }
   $effect(() => {
     if (!browser) return;
     void retryCount;
@@ -140,11 +164,10 @@
     };
   });
   function retrySameTeam() {
-    const handler = onRetrySameTeam;
-    if (!handler || !run || !byId || running) return;
+    if (!isSandboxRun || !run || !byId || running) return;
     running = true;
     error = null;
-    Promise.resolve(handler(run, byId))
+    Promise.resolve(runRetrySameTeam(run, byId))
       .catch((e: unknown) => {
         error = errorMessageOf(e);
       })
@@ -161,7 +184,7 @@
     <EmptyState class="mt-8" kind="error" title="Result unavailable" message={error}>
       {#snippet actions()}
         <Button size="sm" onclick={retryResult}>Try again</Button>
-        <ActionLink href={resolve(`${mode}/history/`)} tone="primary">Challenge history</ActionLink>
+        <ActionLink href={resolve('classic/history/')} tone="primary">Challenge history</ActionLink>
       {/snippet}
     </EmptyState>
   {:else if loading || !run}
@@ -180,7 +203,7 @@
       {modeLabel}
       {running}
       {onRunAgain}
-      onRetrySameTeam={onRetrySameTeam ? retrySameTeam : null}
+      onRetrySameTeam={isSandboxRun ? retrySameTeam : null}
       {editTeamHref}
     />
   {/if}

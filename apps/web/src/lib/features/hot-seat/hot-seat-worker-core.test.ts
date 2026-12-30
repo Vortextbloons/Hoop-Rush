@@ -5,6 +5,8 @@ import {
   franchiseIdSchema,
   hotSeatWorkerMessageSchema,
   idSchema,
+  playerIdSchema,
+  seasonKeySchema,
   seedSchema,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
@@ -621,5 +623,195 @@ describe('relative asset URLs (P0 regression)', () => {
     expect(posted[0]?.manifestUrl).toBe('https://example.test/base/data/manifest.json');
     expect(posted[1]?.catalogUrl).toBe('https://cdn.example/cat.json');
     expect(posted[1]?.manifestUrl).toBe('https://cdn.example/manifest.json');
+  });
+
+  test('creates a franchise MyNBA run tagged with its variant', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const message = await core.handle({
+      ...base('req-mynba-franchise'),
+      type: 'hot-seat-create-my-nba-run',
+      setup: {
+        kind: 'franchise',
+        seasonKey: seasonKeySchema.parse('2023-24'),
+        userTeamId: franchiseIdSchema.parse('spurs'),
+      },
+      runId: idSchema.parse('run-franchise-1'),
+      runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+      nowIso: NOW,
+    });
+    if (message?.type !== 'hot-seat-created') {
+      throw new Error(`expected created, got ${String(message?.type)}`);
+    }
+    expect(message.state.variant).toBe('franchise');
+    expect(String(message.state.seasonKey)).toBe('2023-24');
+    expect(message.state.userTeamId).toBe(franchiseIdSchema.parse('spurs'));
+    expect(message.state.revision).toBe(0);
+    expect(message.state.status).toBe('active');
+    expect(message.state.header.scenarioId).toBeUndefined();
+  });
+
+  test('answers starting-season picker rows from the catalog', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const message = await core.handle({
+      ...base('req-seasons'),
+      type: 'hot-seat-starting-seasons-query',
+    });
+    if (message?.type !== 'hot-seat-starting-seasons') {
+      throw new Error(`expected starting seasons, got ${String(message?.type)}`);
+    }
+    expect(message.seasons.map((season) => String(season.seasonKey))).toEqual([
+      '2023-24',
+      '2024-25',
+    ]);
+    const spursSeason = message.seasons.find((season) => season.seasonKey === '2023-24');
+    expect(spursSeason?.teams).toContainEqual({
+      teamId: franchiseIdSchema.parse('spurs'),
+      name: 'Fixture spurs',
+    });
+  });
+
+  test('answers fantasy draft-pool rows for a season, best first', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const message = await core.handle({
+      ...base('req-draft-players'),
+      type: 'hot-seat-draft-players-query',
+      seasonKey: seasonKeySchema.parse('2023-24'),
+    });
+    if (message?.type !== 'hot-seat-draft-players') {
+      throw new Error(`expected draft players, got ${String(message?.type)}`);
+    }
+    expect(message.players).toHaveLength(72);
+    const wemby = message.players.find((player) => player.displayName === 'Victor Wembanyama');
+    expect(wemby?.teamId).toBe(franchiseIdSchema.parse('spurs'));
+    expect(wemby?.overall).toBeGreaterThanOrEqual(60);
+    expect(wemby?.playable).toContain(wemby?.position);
+    for (let index = 1; index < message.players.length; index += 1) {
+      const previous = message.players[index - 1] as (typeof message.players)[number];
+      const current = message.players[index] as (typeof message.players)[number];
+      expect(previous.overall).toBeGreaterThanOrEqual(current.overall);
+    }
+
+    const unknown = await core.handle({
+      ...base('req-draft-players-unknown'),
+      type: 'hot-seat-draft-players-query',
+      seasonKey: seasonKeySchema.parse('1999-00'),
+    });
+    if (unknown?.type !== 'hot-seat-draft-players') {
+      throw new Error(`expected draft players, got ${String(unknown?.type)}`);
+    }
+    expect(unknown.players).toEqual([]);
+  });
+
+  test('creates a fantasy-draft run from catalog player ids', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const poolMessage = await core.handle({
+      ...base('req-fantasy-pool'),
+      type: 'hot-seat-draft-players-query',
+      seasonKey: seasonKeySchema.parse('2023-24'),
+    });
+    if (poolMessage?.type !== 'hot-seat-draft-players') {
+      throw new Error(`expected draft players, got ${String(poolMessage?.type)}`);
+    }
+    // Best player per primary position first, then fill by overall to 12.
+    const picked: string[] = [];
+    for (const slot of ['PG', 'SG', 'SF', 'PF', 'C']) {
+      const best = poolMessage.players.find(
+        (player) =>
+          player.position === slot && !picked.includes(player.playerId),
+      );
+      if (best !== undefined) picked.push(best.playerId);
+    }
+    for (const player of poolMessage.players) {
+      if (picked.length >= 12) break;
+      if (!picked.includes(player.playerId)) picked.push(player.playerId);
+    }
+    expect(picked).toHaveLength(12);
+
+    const message = await core.handle({
+      ...base('req-mynba-fantasy'),
+      type: 'hot-seat-create-my-nba-run',
+      setup: {
+        kind: 'fantasy-draft',
+        seasonKey: seasonKeySchema.parse('2023-24'),
+        userTeamId: franchiseIdSchema.parse('spurs'),
+        playerIds: picked.map((playerId) => playerIdSchema.parse(playerId)),
+      },
+      runId: idSchema.parse('run-fantasy-1'),
+      runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+      nowIso: NOW,
+    });
+    if (message?.type !== 'hot-seat-created') {
+      throw new Error(`expected created, got ${String(message?.type)}`);
+    }
+    expect(message.state.variant).toBe('fantasy-draft');
+    expect(message.state.userTeamId).toBe(franchiseIdSchema.parse('spurs'));
+    const rosterIds = new Set(message.state.players.map((player) => player.playerId));
+    for (const playerId of picked) expect(rosterIds.has(playerId as never)).toBe(true);
+  });
+
+  test('lists historical scenarios from the rewrite catalog and creates a historical run', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const rewriteUrl = 'https://example.test/base/data/rewrite/catalog.json';
+    const listed = await core.handle({
+      ...base('req-historical-list'),
+      type: 'hot-seat-historical-scenarios-query',
+      rewriteCatalogUrl: rewriteUrl,
+    });
+    if (listed?.type !== 'hot-seat-historical-scenarios') {
+      throw new Error(`expected historical scenarios, got ${String(listed?.type)}`);
+    }
+    expect(listed.scenarios).toHaveLength(12);
+    expect(listed.scenarios.map((scenario) => scenario.scenarioId)).toContain('2023-24-spurs');
+    const spurs = listed.scenarios.find((scenario) => scenario.scenarioId === '2023-24-spurs');
+    expect(String(spurs?.seasonKey)).toBe('2023-24');
+    expect(spurs?.teamId).toBe(franchiseIdSchema.parse('spurs'));
+    expect(spurs?.title.length).toBeGreaterThan(0);
+
+    const created = await core.handle({
+      ...base('req-mynba-historical'),
+      type: 'hot-seat-create-my-nba-run',
+      rewriteCatalogUrl: rewriteUrl,
+      setup: { kind: 'historical', scenarioId: '2023-24-spurs' },
+      runId: idSchema.parse('run-historical-1'),
+      runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+      nowIso: NOW,
+    });
+    if (created?.type !== 'hot-seat-created') {
+      throw new Error(`expected created, got ${String(created?.type)}: ${JSON.stringify(created)}`);
+    }
+    expect(created.state.variant).toBe('historical');
+    expect(created.state.revision).toBe(0);
+  });
+
+  test('transport creates MyNBA runs and lists catalogs over the wire', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const transport = new HotSeatWorkerTransport({
+      createWorker: () => createInProcessWorker(core),
+      catalogUrl: TEST_CATALOG_URL,
+      manifestUrl: TEST_MANIFEST_URL,
+      rewriteCatalogUrl: 'https://example.test/base/data/rewrite/catalog.json',
+    });
+    try {
+      const seasons = await transport.listStartingSeasons();
+      expect(seasons.map((season) => String(season.seasonKey))).toEqual(['2023-24', '2024-25']);
+
+      const players = await transport.listDraftPlayers('2023-24');
+      expect(players.some((player) => player.name === 'Victor Wembanyama')).toBe(true);
+
+      const state = await transport.createMyNbaRun({
+        setup: {
+          kind: 'franchise',
+          seasonKey: seasonKeySchema.parse('2023-24'),
+          userTeamId: franchiseIdSchema.parse('lakers'),
+        },
+        runId: idSchema.parse('run-transport-1'),
+        runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+        nowIso: NOW,
+      });
+      expect(state.variant).toBe('franchise');
+      expect(state.userTeamId).toBe(franchiseIdSchema.parse('lakers'));
+    } finally {
+      transport.dispose();
+    }
   });
 });

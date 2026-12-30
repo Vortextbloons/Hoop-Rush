@@ -1,6 +1,6 @@
 import {
   type RewriteLeagueTeam,
-  type RewritePlayoffFinish,
+  type LeaguePlayoffFinish,
   type RewritePlayer,
   type RewriteRunState,
   type RewriteScenario,
@@ -79,7 +79,7 @@ export function rewriteCpuRotation(eligible: readonly RewritePlayer[]) {
   return cpuRotationFor(eligible);
 }
 
-export const PLAYOFF_FINISH_RANK: Readonly<Record<RewritePlayoffFinish, number>> = {
+export const PLAYOFF_FINISH_RANK: Readonly<Record<LeaguePlayoffFinish, number>> = {
   missed: 0,
   'first-round': 1,
   semifinals: 2,
@@ -88,7 +88,7 @@ export const PLAYOFF_FINISH_RANK: Readonly<Record<RewritePlayoffFinish, number>>
   champion: 5,
 };
 
-export const PLAYOFF_FINISH_LABELS: Readonly<Record<RewritePlayoffFinish, string>> = {
+export const PLAYOFF_FINISH_LABELS: Readonly<Record<LeaguePlayoffFinish, string>> = {
   missed: 'Missed Playoffs',
   'first-round': 'First Round',
   semifinals: 'Semifinals',
@@ -97,7 +97,7 @@ export const PLAYOFF_FINISH_LABELS: Readonly<Record<RewritePlayoffFinish, string
   champion: 'Champion',
 };
 
-export function finishForLostRound(round: number): RewritePlayoffFinish {
+export function finishForLostRound(round: number): LeaguePlayoffFinish {
   switch (round) {
     case 1:
       return 'first-round';
@@ -216,7 +216,7 @@ export function userRegularRecord(
 export function deriveUserPlayoffFinish(
   state: RewriteRunState,
   scenario: RewriteScenario,
-): RewritePlayoffFinish {
+): LeaguePlayoffFinish {
   if (state.playoffs.userFinish !== null) return state.playoffs.userFinish;
   if (state.playoffs.championTeamId === scenario.teamId) return 'champion';
   for (const series of state.playoffs.series) {

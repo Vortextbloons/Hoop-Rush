@@ -2,7 +2,12 @@ import type { EraSimulationProfile, SimulationPlayer } from '@hoop-rush/data-con
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { meanTripSeconds } from './clock.ts';
 import { ENGINE_CONSTANTS as C } from './constants.ts';
-import { nonShootingFoulProbability, shootingFoulProbability } from './fouls.ts';
+import {
+  nonShootingFoulProbability,
+  shootingFoulDefenderFactor,
+  shootingFoulShooterFactor,
+  shootingFoulZoneFactor,
+} from './fouls.ts';
 import { eraPossEstimatePerTrip } from './security.ts';
 import { POSSESSION_WASM_BYTES } from './wasm/possession-wasm.gen.ts';
 
@@ -43,35 +48,35 @@ export function possessionProfileFields(
   ];
 }
 
-const shootingFoulCache = new WeakMap<
-  EraSimulationProfile,
-  WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>
->();
+const SHOOTING_FOUL_ZONE_FACTORS: readonly number[] = SHOT_ZONES.map(shootingFoulZoneFactor);
+const shooterFactorCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, number>>();
+const defenderFactorCache = new WeakMap<SimulationPlayer, number>();
 
 export function shootingFoulRatesForPair(
   shooter: SimulationPlayer,
   defender: SimulationPlayer,
   profile: EraSimulationProfile,
 ): Float64Array {
-  let byShooter = shootingFoulCache.get(profile);
+  let byShooter = shooterFactorCache.get(profile);
   if (byShooter === undefined) {
     byShooter = new WeakMap();
-    shootingFoulCache.set(profile, byShooter);
+    shooterFactorCache.set(profile, byShooter);
   }
-  let byDefender = byShooter.get(shooter);
-  if (byDefender === undefined) {
-    byDefender = new WeakMap();
-    byShooter.set(shooter, byDefender);
+  let shooterFactor = byShooter.get(shooter);
+  if (shooterFactor === undefined) {
+    shooterFactor = shootingFoulShooterFactor(shooter, profile);
+    byShooter.set(shooter, shooterFactor);
   }
-  let rates = byDefender.get(defender);
-  if (rates === undefined) {
-    rates = new Float64Array(SHOT_ZONES.length);
-    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
-      const zone = SHOT_ZONES[zoneIndex];
-      if (zone === undefined) continue;
-      rates[zoneIndex] = shootingFoulProbability(shooter, defender, zone, profile);
-    }
-    byDefender.set(defender, rates);
+  let defenderFactor = defenderFactorCache.get(defender);
+  if (defenderFactor === undefined) {
+    defenderFactor = shootingFoulDefenderFactor(defender);
+    defenderFactorCache.set(defender, defenderFactor);
+  }
+  const rates = new Float64Array(SHOT_ZONES.length);
+  for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
+    const zoneFactor = SHOOTING_FOUL_ZONE_FACTORS[zoneIndex];
+    if (zoneFactor === undefined) continue;
+    rates[zoneIndex] = Math.min(0.25, Math.max(0.01, shooterFactor * zoneFactor * defenderFactor));
   }
   return rates;
 }

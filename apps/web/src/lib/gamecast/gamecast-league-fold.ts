@@ -1,12 +1,12 @@
 import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
-import type {
-  FullCourtGameHealthOutcome,
-  FullCourtGameResult,
-  FullCourtTapeEvent,
-} from '@hoop-rush/engine';
+import { unitNameForPlayerIds } from '@hoop-rush/engine';
+import type { FullCourtGameResult, FullCourtTapeEvent } from '@hoop-rush/engine';
 import { clampedCursorCount } from '#lib/gamecast/gamecast-playback.js';
 
-type PlayedGame = Extract<FullCourtGameHealthOutcome, { kind: 'played' }>;
+export interface LeagueGamecastGame {
+  readonly result: FullCourtGameResult;
+  readonly tape: readonly FullCourtTapeEvent[] | null;
+}
 type Substitution = Extract<FullCourtTapeEvent, { kind: 'substitution' }>;
 type PlayerLine = FullCourtGameResult['home']['players'][number];
 type TapeStatField = (typeof FULL_COURT_TAPE_STAT_FIELDS)[number];
@@ -22,53 +22,8 @@ const REASON_LABELS: Record<Substitution['reason'], string> = {
   'emergency-continuation': 'emergency',
 };
 
-export function fullCourtSubstitutionReasonLabel(reason: Substitution['reason']): string {
+export function leagueSubstitutionReasonLabel(reason: Substitution['reason']): string {
   return REASON_LABELS[reason];
-}
-
-export function fullCourtRotationSummary(
-  team: FullCourtGameResult['home'],
-  side: 0 | 1,
-  tape: readonly FullCourtTapeEvent[] | null,
-) {
-  const substitutions = (tape ?? []).filter(
-    (event): event is Substitution => event.kind === 'substitution' && event.side === side,
-  );
-  const counts = new Map<string, number>();
-  for (const event of substitutions) {
-    const label = fullCourtSubstitutionReasonLabel(event.reason);
-    counts.set(label, (counts.get(label) ?? 0) + 1);
-  }
-  const minutesFor = (started: boolean): number =>
-    team.players
-      .filter((player) => player.startedGame === started)
-      .reduce((total, player) => total + player.minutes, 0);
-  return {
-    substitutions,
-    reasonSummary: [...counts].map(([label, count]) => `${String(count)} ${label}`).join(' · '),
-    firstSubstitution: substitutions[0] ?? null,
-    foulTrouble: team.players.filter((player) => player.fouls >= 4 || player.foulsOut),
-    playersUsed: team.players.filter((player) => player.minutes > 0).length,
-    starterMinutes: minutesFor(true),
-    benchMinutes: minutesFor(false),
-    disqualifications: team.disqualifications,
-  };
-}
-
-export function fullCourtBestLineup<
-  Row extends {
-    players: readonly { displayName: string }[];
-    sampleMet: boolean;
-    netRatingPer100: number | null;
-    pacePossessions: number;
-  },
->(rows: readonly Row[]): Row | null {
-  let best: Row | null = null;
-  for (const row of rows) {
-    if (!row.sampleMet || row.netRatingPer100 === null) continue;
-    if (best === null || row.netRatingPer100 > (best.netRatingPer100 ?? 0)) best = row;
-  }
-  return best;
 }
 
 interface Frame {
@@ -107,7 +62,7 @@ const LIVE_FIELD_MAP = {
 
 type LiveCounterKey = keyof typeof LIVE_FIELD_MAP;
 
-export type FullCourtLiveLine = {
+export type LeagueLiveLine = {
   readonly playerId: string;
   readonly displayName: string;
   readonly startedGame: boolean;
@@ -120,7 +75,7 @@ const ZERO_COUNTERS = Object.fromEntries(
   Object.keys(LIVE_FIELD_MAP).map((key) => [key, 0]),
 ) as Record<LiveCounterKey, number>;
 
-function blankLiveLine(player: PlayerLine): FullCourtLiveLine {
+function blankLiveLine(player: PlayerLine): LeagueLiveLine {
   return {
     playerId: player.playerId,
     displayName: player.displayName,
@@ -129,7 +84,7 @@ function blankLiveLine(player: PlayerLine): FullCourtLiveLine {
   };
 }
 
-function finalLiveLine(player: PlayerLine): FullCourtLiveLine {
+function finalLiveLine(player: PlayerLine): LeagueLiveLine {
   return {
     ...blankLiveLine(player),
     points: player.points,
@@ -143,7 +98,7 @@ function finalLiveLine(player: PlayerLine): FullCourtLiveLine {
   };
 }
 
-function applyDelta(line: FullCourtLiveLine, delta: { readonly line: readonly number[] }): void {
+function applyDelta(line: LeagueLiveLine, delta: { readonly line: readonly number[] }): void {
   for (const key of Object.keys(LIVE_FIELD_MAP) as LiveCounterKey[]) {
     for (const field of LIVE_FIELD_MAP[key])
       line[key] += delta.line[STAT_INDEX.get(field) ?? -1] ?? 0;
@@ -215,7 +170,7 @@ function nextFrame(frame: Frame, event: FullCourtTapeEvent, names: FrameNames): 
       [unitKey]: frame[unitKey].map((id) => (id === event.outPlayerId ? event.inPlayerId : id)),
       side: event.side,
       kind: event.kind,
-      caption: `${sideNames.get(event.inPlayerId) ?? 'Reserve'} replaces ${sideNames.get(event.outPlayerId) ?? 'Player'} · ${fullCourtSubstitutionReasonLabel(event.reason)}`,
+      caption: `${sideNames.get(event.inPlayerId) ?? 'Reserve'} replaces ${sideNames.get(event.outPlayerId) ?? 'Player'} · ${leagueSubstitutionReasonLabel(event.reason)}`,
     };
   }
   const scoreKey = event.side === 0 ? 'homeScore' : 'awayScore';
@@ -233,10 +188,29 @@ function nextFrame(frame: Frame, event: FullCourtTapeEvent, names: FrameNames): 
 
 const FEED_TAIL = 16;
 
-export function fullCourtGamecastFold(game: Pick<PlayedGame, 'result' | 'tape'>): {
+export function leagueUnitNameFor(
+  team: FullCourtGameResult['home'],
+  playerIds: readonly string[],
+): string | null {
+  return unitNameForPlayerIds(
+    team.units,
+    team.players.map((player) => player.playerId),
+    playerIds,
+  );
+}
+
+export function leaguePossessionLabel(
+  frame: { readonly kind: string | null; readonly side: 0 | 1 | null },
+  userSideIndex: 0 | 1,
+): string | null {
+  if (frame.kind !== 'trip' || frame.side === null) return null;
+  return frame.side === userSideIndex ? 'Your ball' : 'Opponent ball';
+}
+
+export function leagueGamecastFold(game: Pick<LeagueGamecastGame, 'result' | 'tape'>): {
   viewAt(cursor: number): {
     frame: Frame;
-    box: { home: FullCourtLiveLine[]; away: FullCourtLiveLine[] };
+    box: { home: LeagueLiveLine[]; away: LeagueLiveLine[] };
     feed: FeedLine[];
   };
 } {
@@ -306,7 +280,7 @@ export function fullCourtGamecastFold(game: Pick<PlayedGame, 'result' | 'tape'>)
   };
 }
 
-export function fullCourtPossessionCursor(
+export function leaguePossessionCursor(
   tape: readonly FullCourtTapeEvent[],
   cursor: number,
   direction: -1 | 1,

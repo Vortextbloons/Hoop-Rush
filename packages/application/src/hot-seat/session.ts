@@ -4,10 +4,12 @@ import {
   hotSeatScenarioIdSchema,
   hotSeatStateSchema,
   idSchema,
+  myNbaSetupSchema,
   seedSchema,
   type HotSeatCommand,
   type HotSeatScenarioId,
   type HotSeatState,
+  type MyNbaSetup,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
@@ -16,6 +18,10 @@ import {
   type HotSeatDispatchOutcome,
   type HotSeatScenarioRecord,
   type HotSeatSnapshot,
+  type MyNbaDraftPlayer,
+  type MyNbaHistoricalScenario,
+  type MyNbaSaveSummary,
+  type MyNbaStartingSeason,
 } from './contract.ts';
 import type {
   HotSeatClockPort,
@@ -63,6 +69,85 @@ function storageError(error: unknown, fallback: string): HotSeatServiceError {
 function workerError(error: unknown, fallback: string): HotSeatServiceError {
   if (error instanceof HotSeatServiceError) return error;
   return new HotSeatServiceError('worker', errorMessage(error, fallback));
+}
+
+/** Slot-operation storage failures stay `storage` (never `active-exists`). */
+function slotStorageError(error: unknown, fallback: string): HotSeatServiceError {
+  if (error instanceof HotSeatServiceError) return error;
+  const kind = saveLoadKind(error);
+  if (kind === 'unsupported')
+    return new HotSeatServiceError('unsupported-version', OUTDATED_SAVE_MESSAGE);
+  if (kind === 'corrupt') return new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
+  return new HotSeatServiceError('storage', errorMessage(error, fallback));
+}
+
+/** Trims/collapses a save name; rejects empty or over-long names locally. */
+function slotName(name: string): string {
+  const trimmed = typeof name === 'string' ? name.trim().replace(/\s+/g, ' ') : '';
+  if (trimmed.length === 0 || trimmed.length > 64) {
+    throw new HotSeatServiceError(
+      'invalid-command',
+      'give this save a name between 1 and 64 characters',
+    );
+  }
+  return trimmed;
+}
+
+function slotRunId(runId: string): string {
+  const parsed = idSchema.safeParse(runId);
+  if (!parsed.success) {
+    throw new HotSeatServiceError('invalid-command', 'that save slot could not be found');
+  }
+  return parsed.data;
+}
+
+/**
+ * The run variant a state declares: top-level `state.variant` (the engine
+ * agreement). Legacy states without it fall back to `'hot-seat'`.
+ */
+function variantOf(state: HotSeatState): string {
+  const top = (state as { readonly variant?: unknown }).variant;
+  return typeof top === 'string' && top.length > 0 ? top : 'hot-seat';
+}
+
+function assertCreatedMyNbaState(state: HotSeatState, setup: MyNbaSetup, runId: string): void {
+  const mismatch = (): HotSeatServiceError =>
+    new HotSeatServiceError(
+      'worker',
+      'hot seat worker returned a state that does not match the requested MyNBA setup',
+    );
+  if (
+    state.runId !== runId ||
+    variantOf(state) !== setup.kind ||
+    state.revision !== 0 ||
+    state.status !== 'active' ||
+    state.frozenOutcome !== null
+  ) {
+    throw mismatch();
+  }
+  switch (setup.kind) {
+    case 'franchise':
+      if (
+        state.seasonKey !== setup.seasonKey ||
+        state.userTeamId !== setup.userTeamId ||
+        state.header.scenarioId !== undefined
+      ) {
+        throw mismatch();
+      }
+      break;
+    case 'fantasy-draft':
+      if (state.seasonKey !== setup.seasonKey || state.userTeamId !== setup.userTeamId) {
+        throw mismatch();
+      }
+      break;
+    case 'hot-seat':
+      if (state.header.scenarioId !== setup.scenarioId) throw mismatch();
+      break;
+    case 'historical':
+      // Variant/run identity checks above are authoritative; the historical
+      // builder owns how (or whether) it records its scenario id on the header.
+      break;
+  }
 }
 
 function parseState(value: unknown): HotSeatState {
@@ -206,6 +291,256 @@ export class HotSeatSession {
       this.state = state;
       return state;
     });
+  }
+
+  /**
+   * Starts a brand-new MyNBA slot from `setup` under `name`, makes it the
+   * active run, and adopts its state. Independent of every other slot:
+   * starting here never overwrites or deletes an existing save.
+   */
+  async startMyNba(setup: MyNbaSetup, name: string): Promise<HotSeatState> {
+    return this.enqueue(async () => {
+      let requested: MyNbaSetup;
+      try {
+        requested = myNbaSetupSchema.parse(setup);
+      } catch (error) {
+        throw new HotSeatServiceError(
+          'invalid-command',
+          errorMessage(error, 'invalid MyNBA setup'),
+        );
+      }
+      const label = slotName(name);
+      if (typeof this.worker.createMyNbaRun !== 'function') {
+        throw new HotSeatServiceError(
+          'worker',
+          'this hot seat worker cannot start MyNBA runs yet',
+        );
+      }
+      if (typeof this.repository.createSlot !== 'function') {
+        throw new HotSeatServiceError(
+          'storage',
+          'this save storage does not support MyNBA save slots yet',
+        );
+      }
+      const runId = this.newRunId();
+      const runSeed = this.seedFromRng();
+      const nowIso = this.nowIso();
+      let created: unknown;
+      try {
+        created = await this.worker.createMyNbaRun({ setup: requested, runId, runSeed, nowIso });
+      } catch (error) {
+        throw workerError(error, 'hot seat worker failed to create the MyNBA run');
+      }
+      let state: HotSeatState;
+      try {
+        if (typeof created !== 'object' || created === null) {
+          throw new Error('hot seat worker returned a non-object state');
+        }
+        state = created as HotSeatState;
+      } catch (error) {
+        throw workerError(error, 'hot seat worker returned an invalid state');
+      }
+      assertCreatedMyNbaState(state, requested, runId);
+      try {
+        await this.repository.createSlot(state, label);
+      } catch (error) {
+        throw slotStorageError(error, 'unknown hot seat storage failure');
+      }
+      this.state = state;
+      return state;
+    });
+  }
+
+  async listSlots(): Promise<MyNbaSaveSummary[]> {
+    if (typeof this.repository.listSlots !== 'function') {
+      throw new HotSeatServiceError(
+        'storage',
+        'this save storage does not support MyNBA save slots yet',
+      );
+    }
+    let raw: MyNbaSaveSummary[];
+    try {
+      raw = await this.repository.listSlots();
+    } catch (error) {
+      throw slotStorageError(error, 'unknown hot seat storage failure');
+    }
+    if (!Array.isArray(raw)) {
+      throw new HotSeatServiceError('storage', 'the saved games list was damaged');
+    }
+    const summaries: MyNbaSaveSummary[] = [];
+    for (const entry of raw) {
+      if (
+        typeof entry !== 'object' ||
+        entry === null ||
+        typeof entry.runId !== 'string' ||
+        entry.runId.length === 0 ||
+        typeof entry.name !== 'string' ||
+        entry.name.length === 0 ||
+        typeof entry.updatedAtIso !== 'string' ||
+        typeof entry.seasonKey !== 'string' ||
+        typeof entry.userTeamId !== 'string' ||
+        typeof entry.isActive !== 'boolean'
+      ) {
+        continue;
+      }
+      summaries.push({
+        runId: entry.runId,
+        name: entry.name,
+        updatedAtIso: entry.updatedAtIso,
+        seasonKey: entry.seasonKey,
+        userTeamId: entry.userTeamId,
+        ...(typeof entry.scenarioId === 'string' && entry.scenarioId.length > 0
+          ? { scenarioId: entry.scenarioId }
+          : {}),
+        kind: entry.kind,
+        isActive: entry.isActive,
+      });
+    }
+    summaries.sort((left, right) => right.updatedAtIso.localeCompare(left.updatedAtIso));
+    return summaries;
+  }
+
+  async selectSlot(runId: string): Promise<HotSeatState> {
+    return this.enqueue(async () => {
+      const requestedId = slotRunId(runId);
+      const current = this.state;
+      if (current !== null && current.runId === requestedId) return current;
+      if (
+        typeof this.repository.selectSlot !== 'function' &&
+        typeof this.repository.loadRun !== 'function'
+      ) {
+        throw new HotSeatServiceError(
+          'storage',
+          'this save storage does not support MyNBA save slots yet',
+        );
+      }
+      try {
+        if (typeof this.repository.selectSlot === 'function') {
+          await this.repository.selectSlot(requestedId);
+        }
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be opened');
+      }
+      let loaded: HotSeatState | null = null;
+      try {
+        if (typeof this.repository.loadRun === 'function') {
+          loaded = await this.repository.loadRun(requestedId);
+        }
+        if (loaded === null) loaded = await this.repository.loadActiveRun();
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be loaded');
+      }
+      if (loaded === null) {
+        throw new HotSeatServiceError('storage', 'that save slot could not be found');
+      }
+      let parsed: HotSeatState;
+      try {
+        parsed = parseState(loaded);
+      } catch {
+        throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
+      }
+      if (parsed.runId !== requestedId) {
+        throw new HotSeatServiceError('storage', 'that save slot could not be opened');
+      }
+      this.state = parsed;
+      return parsed;
+    });
+  }
+
+  async deleteSlot(runId: string): Promise<void> {
+    return this.enqueue(async () => {
+      const requestedId = slotRunId(runId);
+      if (typeof this.repository.deleteSlot !== 'function') {
+        throw new HotSeatServiceError(
+          'storage',
+          'this save storage does not support MyNBA save slots yet',
+        );
+      }
+      const wasActive = this.state?.runId === requestedId;
+      try {
+        await this.repository.deleteSlot(requestedId);
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be deleted');
+      }
+      if (wasActive) {
+        this.state = null;
+        try {
+          const loaded = await this.repository.loadActiveRun();
+          this.state = loaded === null ? null : parseState(loaded);
+        } catch {
+          this.state = null;
+        }
+      }
+    });
+  }
+
+  async renameSlot(runId: string, name: string): Promise<void> {
+    return this.enqueue(async () => {
+      const requestedId = slotRunId(runId);
+      const label = slotName(name);
+      if (typeof this.repository.renameSlot !== 'function') {
+        throw new HotSeatServiceError(
+          'storage',
+          'this save storage does not support MyNBA save slots yet',
+        );
+      }
+      try {
+        await this.repository.renameSlot(requestedId, label);
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be renamed');
+      }
+    });
+  }
+
+  async listStartingSeasons(): Promise<MyNbaStartingSeason[]> {
+    if (typeof this.worker.listStartingSeasons !== 'function') {
+      throw new HotSeatServiceError(
+        'worker',
+        'this hot seat worker cannot list starting seasons yet',
+      );
+    }
+    try {
+      const seasons = await this.worker.listStartingSeasons();
+      if (!Array.isArray(seasons)) throw new Error('worker returned a non-list season catalog');
+      return seasons;
+    } catch (error) {
+      throw workerError(error, 'hot seat worker failed to list starting seasons');
+    }
+  }
+
+  async listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
+    if (typeof seasonKey !== 'string' || seasonKey.trim().length === 0) {
+      throw new HotSeatServiceError('invalid-command', 'pick a season to list its players');
+    }
+    if (typeof this.worker.listDraftPlayers !== 'function') {
+      throw new HotSeatServiceError(
+        'worker',
+        'this hot seat worker cannot list draft players yet',
+      );
+    }
+    try {
+      const players = await this.worker.listDraftPlayers(seasonKey.trim());
+      if (!Array.isArray(players)) throw new Error('worker returned a non-list player pool');
+      return players;
+    } catch (error) {
+      throw workerError(error, 'hot seat worker failed to list draft players');
+    }
+  }
+
+  async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
+    if (typeof this.worker.listHistoricalScenarios !== 'function') {
+      throw new HotSeatServiceError(
+        'worker',
+        'this hot seat worker cannot list historical seasons yet',
+      );
+    }
+    try {
+      const scenarios = await this.worker.listHistoricalScenarios();
+      if (!Array.isArray(scenarios)) throw new Error('worker returned a non-list scenario shelf');
+      return scenarios;
+    } catch (error) {
+      throw workerError(error, 'hot seat worker failed to list historical seasons');
+    }
   }
 
   async dispatch(draft: HotSeatCommandDraft): Promise<HotSeatDispatchOutcome> {

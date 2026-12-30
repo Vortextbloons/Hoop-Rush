@@ -23,7 +23,6 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/cap-rush        cap rush solo session (draft/season/postseason)
 @hoop-rush/application/cap-rush-multiplayer cap rush room session and ports
 @hoop-rush/application/challenge  challenge run session (classic/sandbox job lifecycle)
-@hoop-rush/application/full-court full-court session (draft/coaching/season/playoffs)
 @hoop-rush/application/fixed-five fixed-five room session + command policy/retry helpers
 @hoop-rush/application/havoc    havoc session + run/history view contract
 @hoop-rush/application/havoc-multiplayer havoc room session and ports

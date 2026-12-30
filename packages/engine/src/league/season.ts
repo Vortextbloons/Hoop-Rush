@@ -21,7 +21,7 @@ import {
   type FullCourtInGameInjury,
   type FullCourtTapeEvent,
   type FullCourtTeamGameInput,
-} from '../modes/full-court/game.ts';
+} from '../league-game/game.ts';
 import type { EngineContext } from '../sim/kernel.ts';
 import {
   compareSimpleStandings,

@@ -25,11 +25,40 @@ describe('mode catalog', () => {
     ).toEqual([...multiplayerGameKindSchema.options].sort());
   });
 
-  it('places hot-seat last in both home discovery and navigation order', () => {
+  it('places MyNBA first in both home discovery and navigation order', () => {
     const home = homeModes();
     const nav = modeNavigation();
-    expect(home[home.length - 1]?.id).toBe('hot-seat');
-    expect(nav[nav.length - 1]?.id).toBe('hot-seat');
+    expect(home[0]?.id).toBe('mynba');
+    expect(nav[0]?.id).toBe('mynba');
+  });
+
+  it('keeps retired standalone modes out of home discovery but in the catalog', () => {
+    const homeIds = homeModes().map((mode) => mode.id);
+    const navIds = modeNavigation().map((mode) => mode.id);
+    for (const retired of ['hot-seat'] as const) {
+      expect(homeIds).not.toContain(retired);
+      expect(navIds).not.toContain(retired);
+      expect(modeCatalog.some((mode) => mode.id === retired)).toBe(true);
+    }
+    // Rewrite is retired entirely (absorbed into MyNBA Historical).
+    expect(modeIdSchema.options).not.toContain('rewrite');
+    // Sandbox is no longer a standalone catalog mode; it lives inside
+    // Classic Quick Play as the ?variant=sandbox preset.
+    expect(modeIdSchema.options).not.toContain('sandbox');
+    expect(homeIds).toContain('classic');
+  });
+
+  it('registers MyNBA as a solo mode at /mynba with Franchise/Hot Seat/Historical/Fantasy highlights', () => {
+    const mode = modeCatalog.find((entry) => entry.id === 'mynba');
+    expect(mode?.label).toBe('MyNBA');
+    expect(mode?.solo?.href).toBe('/mynba');
+    expect(mode?.solo?.loadResume).toBeTypeOf('function');
+    expect(mode?.discovery.highlights).toEqual([
+      'Franchise',
+      'Hot Seat',
+      'Historical',
+      'Fantasy Draft',
+    ]);
   });
 
   it('registers hot seat as a solo mode at /hot-seat with dedicated artwork', () => {
@@ -47,11 +76,12 @@ describe('mode catalog', () => {
     }
     const byId = new Map(modeCatalog.map((mode) => [mode.id, mode]));
     expect(byId.get('classic')?.solo?.history?.href).toBe('classic/history/');
-    expect(byId.get('sandbox')?.solo?.history?.href).toBe('sandbox/history/');
     expect(byId.get('cap-rush')?.solo?.history?.href).toBe('cap-rush/history/');
     expect(byId.get('havoc')?.solo?.history?.href).toBe('havoc/history/');
-    expect(byId.get('rewrite')?.solo?.history).toBeUndefined();
-    expect(byId.get('full-court')?.solo?.history?.href).toBe('full-court/history/');
+    // Rewrite and Full Court are retired entirely (absorbed into MyNBA
+    // Historical and Fantasy Draft variants).
+    expect(modeIdSchema.options).not.toContain('rewrite');
+    expect(modeIdSchema.options).not.toContain('full-court');
   });
 
   it.each(multiplayerGameKindSchema.options)(

@@ -4,7 +4,7 @@
     HotSeatGameSummary,
     HotSeatState,
     HotSeatTeam,
-    RewritePlayoffSeries,
+    LeaguePlayoffSeries,
   } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
   import { flip } from 'svelte/animate';
@@ -429,11 +429,11 @@
     return 'First Round';
   }
 
-  function seriesWinsFor(series: RewritePlayoffSeries, teamId: string): number {
+  function seriesWinsFor(series: LeaguePlayoffSeries, teamId: string): number {
     return series.games.filter((game) => game.winnerTeamId === teamId).length;
   }
 
-  const userLatestSeries = $derived.by((): RewritePlayoffSeries | null => {
+  const userLatestSeries = $derived.by((): LeaguePlayoffSeries | null => {
     if (playoffs === null) return null;
     const matches = playoffs.series.filter(
       (entry) => entry.highTeamId === run.userTeamId || entry.lowTeamId === run.userTeamId,
@@ -448,7 +448,7 @@
   });
 
   let selectedSeriesId = $state<string | null>(null);
-  const activeSeries = $derived.by((): RewritePlayoffSeries | null => {
+  const activeSeries = $derived.by((): LeaguePlayoffSeries | null => {
     if (playoffs === null || playoffs.series.length === 0) return null;
     if (selectedSeriesId !== null) {
       const found = playoffs.series.find((entry) => entry.seriesId === selectedSeriesId);
@@ -532,7 +532,7 @@
     };
   }
 
-  function openPlayoffGameBoxScore(series: RewritePlayoffSeries, gameOrdinal: number): void {
+  function openPlayoffGameBoxScore(series: LeaguePlayoffSeries, gameOrdinal: number): void {
     const game = series.games.find((entry) => entry.gameOrdinal === gameOrdinal);
     if (game === undefined || playoffs === null) return;
     const summary =
@@ -1102,7 +1102,7 @@
             </Button>
           {/if}
           <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
-            League &amp; history <ArrowRight size={13} aria-hidden="true" />
+            Open League <ArrowRight size={13} aria-hidden="true" />
           </Button>
         </div>
       </div>
@@ -1202,7 +1202,7 @@
           </h2>
         </div>
         <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
-          League &amp; history <ArrowRight size={13} aria-hidden="true" />
+          Open League <ArrowRight size={13} aria-hidden="true" />
         </Button>
       </div>
       {#if playoffs !== null && playoffs.series.length > 0}

@@ -14,13 +14,17 @@
     capPresentationForState,
     capTierLabel,
     capTierTone,
+    clockLabelForRun,
+    displayDollarYearLabelForRun,
     displayDollarsOf,
     formatMoneyForScenario,
     mandateProgressOf,
     moodDotColor,
+    runBriefing,
     scenarioCoreCards,
-    seasonIndexOf,
+    showsOwnerPressure,
     userTeamOf,
+    variantOfRun,
   } from './hot-seat-presentation.js';
 
   let {
@@ -32,7 +36,10 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
+  const variant = $derived(variantOfRun(run));
+  const ownerPressure = $derived(showsOwnerPressure(variant));
+  const briefing = $derived(runBriefing(variant));
   const progress = $derived(mandateProgressOf(run));
   const core = $derived(scenarioCoreCards(run));
   const outlook = $derived(controller.seatOutlook);
@@ -50,12 +57,16 @@
   const confLabel = $derived(team.conference === 'east' ? 'East' : 'West');
 </script>
 
-<aside class="hs-stakes hs-deck" aria-label="Franchise mandate, core, and payroll">
-  <section class="hs-stakes-section hs-stakes-mandate">
-    <div class="hs-stakes-mandate-head">
-      <div class="hs-stakes-mandate-copy">
-        <p class="hs-label text-[var(--hs-rim-text)]">
-          Owner mandate · Year {seasonIndexOf(run)} of {run.header.clockYears}
+<aside
+  class="hs-stakes hs-deck"
+  aria-label={ownerPressure ? 'Franchise mandate, core, and payroll' : 'Run briefing, core, and payroll'}
+>
+  {#if ownerPressure}
+    <section class="hs-stakes-section hs-stakes-mandate">
+      <div class="hs-stakes-mandate-head">
+        <div class="hs-stakes-mandate-copy">
+          <p class="hs-label text-[var(--hs-rim-text)]">
+            Owner mandate · {clockLabelForRun(run, variant)}
           {#if run.status === 'continued'}
             · Ungraded
           {/if}
@@ -142,7 +153,32 @@
         </ul>
       </Disclosure>
     {/if}
-  </section>
+    </section>
+  {:else}
+    <section class="hs-stakes-section hs-stakes-mandate" aria-label={briefing.title}>
+      <div class="hs-stakes-mandate-head">
+        <div class="hs-stakes-mandate-copy">
+          <p class="hs-label text-[var(--hs-rim-text)]">
+            {team.displayName} · {clockLabelForRun(run, variant)}
+          </p>
+          <h2 class="hs-stakes-mandate-title">{briefing.title}</h2>
+        </div>
+        {#if standingsRow !== null}
+          <Badge tone="neutral" class="shrink-0">{confLabel} #{standingsRow.seed}</Badge>
+        {/if}
+      </div>
+      <p class="hs-stakes-desc">{briefing.copy}</p>
+      {#if variant === 'historical'}
+        <div class="hs-stakes-callout" role="note">
+          <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          <div class="min-w-0">
+            <strong>Directive · {run.header.ownerMandate.label}</strong>
+            <span>{run.header.ownerMandate.description}</span>
+          </div>
+        </div>
+      {/if}
+    </section>
+  {/if}
 
   <section class="hs-stakes-section hs-stakes-core hs-deck-band" aria-label={core.label}>
     <div class="hs-stakes-section-head">
@@ -206,7 +242,9 @@
 
   <section class="hs-stakes-section hs-stakes-payroll hs-deck-band" aria-label="Payroll snapshot">
     <div class="hs-stakes-section-head">
-      <span class="hs-label">Payroll snapshot · {run.seasonYear}</span>
+      <span class="hs-label">
+        Payroll snapshot · {run.seasonYear} ({displayDollarYearLabelForRun(run)})
+      </span>
       <Badge tone={capTierTone(capPresentation.tier)}>{capTierLabel(capPresentation.tier)}</Badge>
     </div>
     <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">

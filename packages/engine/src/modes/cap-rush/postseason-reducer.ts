@@ -10,8 +10,8 @@ import {
   CAP_RUSH_CONFERENCE_AI_GAMES,
   CAP_RUSH_CONFERENCE_GAMES,
   CAP_RUSH_GAME_COUNT,
-  CAP_RUSH_PLAYOFF_ROUNDS,
-  CAP_RUSH_SERIES_GAMES,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_MAX_GAMES,
   CAP_RUSH_USER_TEAM_ID,
   canonicalJson,
   capRushDraftStateSchema,
@@ -229,7 +229,7 @@ function applyFinalizeConferencePostseason(
     );
   }
   const finalsSeries = postseason.series.find(
-    (series) => series.round === CAP_RUSH_PLAYOFF_ROUNDS && series.seriesSlot === 0,
+    (series) => series.round === NBA_PLAYOFF_ROUNDS && series.seriesSlot === 0,
   );
   if (finalsSeries === undefined || !capRushSeriesComplete(finalsSeries)) {
     return rejectCapRushCommand(
@@ -308,7 +308,7 @@ function applyAcceptConferencePlayoffGame(
     );
   }
   const expectedOrdinal = series.games.length + 1;
-  if (game.gameOrdinal !== expectedOrdinal || expectedOrdinal > CAP_RUSH_SERIES_GAMES) {
+  if (game.gameOrdinal !== expectedOrdinal || expectedOrdinal > NBA_PLAYOFF_SERIES_MAX_GAMES) {
     return rejectCapRushCommand(
       state,
       command,

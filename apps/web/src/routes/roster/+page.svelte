@@ -444,7 +444,12 @@
 >
   <PageHeader eyebrow="Roster" title="Player database">
     {#snippet actions()}
-      <ActionLink href={resolve('sandbox/')} tone="secondary" size="sm" class="shrink-0">
+      <ActionLink
+        href={resolve('/classic?variant=sandbox')}
+        tone="secondary"
+        size="sm"
+        class="shrink-0"
+      >
         Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
       </ActionLink>
     {/snippet}

@@ -11,10 +11,8 @@ import type {
 import type {
   DexieCapRushRepository,
   DexieChallengeRepository,
-  DexieFullCourtDraftRepository,
   DexieHavocRepository,
   DexieHotSeatRepository,
-  DexieRewriteRepository,
 } from '@hoop-rush/persistence';
 
 export interface SettingsChoice {
@@ -45,24 +43,20 @@ export interface MultiplayerModeAdapter {
   pickTimer: (settings: MultiplayerSetup, format: MultiplayerFormatId) => string;
 }
 export type SoloEntryPath =
-  | 'rewrite/'
+  | 'mynba/'
   | 'classic/'
   | 'classic/challenge/'
-  | 'sandbox/challenge/'
   | 'cap-rush/'
   | 'cap-rush/run/'
   | 'cap-rush/result/'
   | 'havoc/'
   | 'havoc/run/'
   | 'havoc/result/'
-  | 'full-court/'
   | 'hot-seat/';
 export type SoloHistoryPath =
   | 'classic/history/'
-  | 'sandbox/history/'
   | 'cap-rush/history/'
-  | 'havoc/history/'
-  | 'full-court/history/';
+  | 'havoc/history/';
 
 export interface ModeResumeEntry {
   readonly href: SoloEntryPath;
@@ -75,8 +69,6 @@ export interface SoloResumeContext {
   readonly challengeRepository: DexieChallengeRepository;
   readonly capRushRepository: DexieCapRushRepository;
   readonly havocRepository: DexieHavocRepository;
-  readonly fullCourtDraftRepository: DexieFullCourtDraftRepository;
-  readonly rewriteRepository: DexieRewriteRepository;
   readonly hotSeatRepository: DexieHotSeatRepository;
 }
 

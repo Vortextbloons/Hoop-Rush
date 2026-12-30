@@ -196,6 +196,10 @@ the components never import engine or data-contract domain types.
 | `MinutesBoard.svelte` | Team minute budget meter + grouped rows with −/numeric/+/slider/lock controls, optional presets and row-extras snippets. Used by Hot Seat and Rewrite (Full Court next). |
 | `LineupSlots.svelte` | Five starting-five slot cards with animated replacement picker and injured auto-replace note. |
 | `RotationPreview.svelte` | "What the sim will run" panel: projected starters/reserves, flags, fatigue meter, warnings, total badge. |
+| `trade/TradePieceOptionRow.svelte` | Selectable trade asset row (player/pick/swap/live pick) from a plain `TradePieceOptionView`: portrait or ticket avatar, overall ring or trailing readout, tags, frozen/locked chips, gold selected state. Used by the Hot Seat trade board, shop picker, and draft-night builder; MyNBA maps its assets into the same view. |
+| `trade/TradeSalaryTotals.svelte` | Before → after payroll totals with a signed delta pill, from formatted labels + a delta tone. |
+| `trade/TradeVerdictBar.svelte` | Shared trade verdict bar (tone icon, label, detail, optional reasons and execute action) driven by a plain `TradeVerdictView`. |
+| `trade/trade-view.ts` | Neutral trade view types (`TradePieceOptionView`, `TradeVerdictView`, `TradeSalaryDeltaTone`) and `salaryDeltaToneOf`. Modes build these from domain data; the components never import engine types. |
 
 `lib/ui/motion.ts` owns `flipDurationMs`, `prefersReducedMotion`, and
 `revealTabPanel`; `foundations-motion.css` owns `.ui-enter`, `.ui-enter-fast`,

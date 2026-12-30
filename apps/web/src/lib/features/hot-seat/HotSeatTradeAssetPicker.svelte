@@ -5,15 +5,16 @@
     HotSeatTeam,
     Position,
   } from '@hoop-rush/data-contracts';
-  import { Check, Lock, Search, Ticket } from '@lucide/svelte';
+  import { Lock, Search, Ticket } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import TradePieceOptionRow from '#lib/components/basketball/trade/TradePieceOptionRow.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
   import { assetShortLabel, formatMoneyForScenario } from './hot-seat-presentation.js';
+  import { draftAssetTradePieceOf, playerTradePieceOf } from './hot-seat-trade.js';
 
   type PositionFilter = 'ALL' | Position;
 
@@ -49,7 +50,7 @@
     assets: readonly HotSeatDraftAsset[];
     selectedPlayerId: string;
     selectedAssetId: string;
-    scenarioId: string;
+    scenarioId: string | undefined;
     team: HotSeatTeam;
     teamColors: { readonly primary: string; readonly secondary: string };
     abbrOf: (id: string) => string;
@@ -121,6 +122,20 @@
     search = '';
     positionFilter = 'ALL';
   }
+
+  function shopPlayerPiece(player: HotSeatPlayer) {
+    return {
+      ...playerTradePieceOf(player, scenarioId),
+      meta: `${player.positions.primary} \u00B7 Age ${String(player.age)} \u00B7 ${String(player.contract.yearsRemaining)}y left`,
+    };
+  }
+
+  function shopPickPiece(asset: HotSeatDraftAsset) {
+    return {
+      ...draftAssetTradePieceOf(asset, abbrOf),
+      trailingLabel: `${String(asset.draftYear)} R${String(asset.round)}`,
+    };
+  }
 </script>
 
 <div
@@ -178,38 +193,13 @@
             <div class="shop-player-grid">
               {#each filteredPlayers as player (player.playerId)}
                 {@const active = player.playerId === selectedPlayerId}
-                {@const ovr = Math.round(player.summaryRatings.overallRating)}
                 {@const salary = formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
-                <button
-                  type="button"
-                  class="shop-player-card"
-                  data-selected={active ? 'true' : undefined}
-                  aria-pressed={active}
-                  aria-label={`Select ${player.displayName}, ${player.positions.primary}, ${ovr} overall, ${salary} salary`}
-                  onclick={() => onSelectPlayer(player.playerId)}
-                >
-                  <span class="shop-card-avatar" aria-hidden="true">
-                    <PlayerPortrait
-                      playerId={player.playerId}
-                      displayName={player.displayName}
-                      variant="circle"
-                    />
-                    {#if active}
-                      <span class="shop-card-check"><Check size={11} strokeWidth={3.2} /></span>
-                    {/if}
-                  </span>
-                  <span class="shop-card-body">
-                    <strong class="shop-card-name">{player.displayName}</strong>
-                    <span class="shop-card-meta">
-                      <span class="shop-card-pos">{player.positions.primary}</span>
-                      Age {player.age} · {player.contract.yearsRemaining}y left
-                    </span>
-                    <span class="shop-card-money">{salary}</span>
-                  </span>
-                  <span class="shop-card-side">
-                    <RatingRing overall={ovr} size="sm" />
-                  </span>
-                </button>
+                <TradePieceOptionRow
+                  piece={shopPlayerPiece(player)}
+                  selected={active}
+                  ariaLabel={`Select ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${salary} salary`}
+                  onToggle={() => onSelectPlayer(player.playerId)}
+                />
               {/each}
             </div>
           </div>
@@ -227,37 +217,12 @@
           <div class="shop-pick-grid">
             {#each filteredAssets as asset (asset.pickId)}
               {@const active = asset.pickId === selectedAssetId}
-              {@const label = assetShortLabel(asset, abbrOf)}
-              <button
-                type="button"
-                class="shop-pick-card"
-                data-selected={active ? 'true' : undefined}
-                aria-pressed={active}
-                aria-label={`Select ${label}, ${asset.kind === 'swap' ? 'pick swap' : 'draft pick'}, ${asset.protection}`}
-                onclick={() => onSelectAsset(asset.pickId)}
-              >
-                <span class="shop-card-avatar shop-card-avatar-pick" aria-hidden="true">
-                  <Ticket size={21} />
-                  {#if active}
-                    <span class="shop-card-check"><Check size={11} strokeWidth={3.2} /></span>
-                  {/if}
-                </span>
-                <span class="shop-card-body">
-                  <strong class="shop-card-name">{label}</strong>
-                  <span class="shop-card-meta">
-                    {asset.kind === 'swap' ? 'Pick swap' : 'Draft pick'} · {asset.protection}
-                  </span>
-                  <span class="shop-card-money">
-                    {asset.kind === 'swap'
-                      ? `Swap vs ${abbrOf(asset.counterpartyTeamId)}`
-                      : `Originally ${abbrOf(asset.originalTeamId)}`}
-                  </span>
-                </span>
-                <span class="shop-pick-side">
-                  <strong>{asset.draftYear}</strong>
-                  <span>R{asset.round}</span>
-                </span>
-              </button>
+              <TradePieceOptionRow
+                piece={shopPickPiece(asset)}
+                selected={active}
+                ariaLabel={`Select ${assetShortLabel(asset, abbrOf)}, ${asset.kind === 'swap' ? 'pick swap' : 'draft pick'}, ${asset.protection}`}
+                onToggle={() => onSelectAsset(asset.pickId)}
+              />
             {/each}
           </div>
         </div>
@@ -454,7 +419,7 @@
   }
   .shop-player-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 0.35rem;
   }
   .shop-pick-grid {
@@ -478,111 +443,6 @@
   }
   .shop-browser-empty strong {
     color: var(--hs-ink);
-  }
-  .shop-player-card,
-  .shop-pick-card {
-    display: grid;
-    align-items: center;
-    gap: 0.45rem;
-    width: 100%;
-    min-width: 0;
-    padding: 0.42rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-    color: var(--hs-ink);
-    font: inherit;
-    text-align: left;
-    cursor: pointer;
-  }
-  .shop-player-card {
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
-  }
-  .shop-pick-card {
-    grid-template-columns: 2rem minmax(0, 1fr) auto;
-  }
-  .shop-player-card:hover,
-  .shop-pick-card:hover {
-    border-color: color-mix(in oklab, var(--hs-select) 45%, var(--hs-line));
-  }
-  .shop-player-card:focus-visible,
-  .shop-pick-card:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 1px;
-  }
-  .shop-player-card[data-selected='true'],
-  .shop-pick-card[data-selected='true'] {
-    border-color: var(--hs-select);
-    background: color-mix(in oklab, var(--hs-select) 9%, transparent);
-  }
-  .shop-card-avatar {
-    display: grid;
-    place-items: center;
-    width: 2rem;
-    height: 2rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(18 21 30 / 0.9);
-  }
-  .shop-card-avatar :global(.hs-portrait) {
-    width: 100%;
-    height: 100%;
-  }
-  .shop-card-avatar-pick {
-    border-radius: 0.35rem;
-  }
-  .shop-player-card[data-selected='true'] .shop-card-avatar,
-  .shop-pick-card[data-selected='true'] .shop-card-avatar {
-    box-shadow: 0 0 0 2px var(--hs-select);
-  }
-  .shop-card-check {
-    color: var(--hs-select);
-  }
-  .shop-card-body {
-    display: grid;
-    gap: 0.06rem;
-    min-width: 0;
-  }
-  .shop-card-name {
-    overflow: hidden;
-    font-size: 0.72rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .shop-pick-card[data-selected='true'] .shop-card-name {
-    color: var(--hs-ink);
-  }
-  .shop-card-meta,
-  .shop-card-pos {
-    color: var(--hs-muted);
-    font-size: 0.56rem;
-  }
-  .shop-card-money {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-  .shop-card-side {
-    display: grid;
-    justify-items: end;
-    gap: 0.05rem;
-  }
-  .shop-pick-side {
-    display: grid;
-    justify-items: end;
-    gap: 0.05rem;
-    text-align: right;
-  }
-  .shop-pick-side strong {
-    color: var(--hs-ink);
-    font-size: 0.68rem;
-  }
-  .shop-pick-side span {
-    color: var(--hs-muted);
-    font-size: 0.56rem;
   }
   .shop-target-aside {
     display: grid;

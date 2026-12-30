@@ -4,7 +4,7 @@ import {
   type RewriteGameResult,
   type RewriteLeagueTeam,
   type RewritePlayer,
-  type RewritePlayoffSeries,
+  type LeaguePlayoffSeries,
   type RewriteRunState,
   type RewriteScenario,
   type Seed,
@@ -23,7 +23,7 @@ import {
 } from '../../league/season.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
-import type { FullCourtTeamGameInput } from '../full-court/game.ts';
+import type { FullCourtTeamGameInput } from '../../league-game/game.ts';
 import { rewriteRotationForPlayers } from './coaching.ts';
 import {
   clamp,
@@ -575,7 +575,7 @@ function matchupSeries(
   seriesSlot: number,
   first: { teamId: string; seed: number },
   second: { teamId: string; seed: number },
-): RewritePlayoffSeries {
+): LeaguePlayoffSeries {
   const high = first.seed <= second.seed ? first : second;
   const low = high === first ? second : first;
   return {
@@ -586,7 +586,7 @@ function matchupSeries(
 }
 
 function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario): void {
-  const winnerOfSeries = (series: RewritePlayoffSeries): string | null =>
+  const winnerOfSeries = (series: LeaguePlayoffSeries): string | null =>
     seriesWinner(scenario, series);
   const roundDone = (round: number): boolean => {
     const roundSeries = state.playoffs.series.filter((series) => series.round === round);
@@ -599,7 +599,7 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
     rows.set(series.highTeamId, { teamId: series.highTeamId, seed: series.highSeed });
     rows.set(series.lowTeamId, { teamId: series.lowTeamId, seed: series.lowSeed });
   }
-  const conferenceSeries = (round: number, prefix: 'e' | 'w'): RewritePlayoffSeries[] =>
+  const conferenceSeries = (round: number, prefix: 'e' | 'w'): LeaguePlayoffSeries[] =>
     state.playoffs.series
       .filter(
         (series) =>

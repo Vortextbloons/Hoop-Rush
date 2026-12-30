@@ -1,4 +1,11 @@
-import type { HotSeatCommandDraft, HotSeatScenarioRecord } from '@hoop-rush/application/hot-seat';
+import type {
+  HotSeatCommandDraft,
+  HotSeatScenarioRecord,
+  MyNbaDraftPlayer,
+  MyNbaHistoricalScenario,
+  MyNbaSaveSummary,
+  MyNbaStartingSeason,
+} from '@hoop-rush/application/hot-seat';
 import type { HotSeatQueryKey, HotSeatQueryResult } from './hot-seat-queries.js';
 import type {
   HotSeatDraftTradePreviewView,
@@ -8,16 +15,20 @@ import type {
   HotSeatRoleExpectation,
   HotSeatScenarioId,
   HotSeatState,
+  MyNbaSetup,
   HotSeatTradeCounter,
   HotSeatTradeEvaluationView,
   HotSeatTradeShopTarget,
   OffseasonContractOption,
   OffseasonContractType,
-  RewritePlayoffSeries,
+  LeaguePlayoffSeries,
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
+import {
+  NBA_PLAYOFF_SERIES_WINS,
+  hotSeatScenarioIdSchema,
+} from '@hoop-rush/data-contracts';
 import {
   defaultFrontOfficeSectionFor,
   regularSeasonPacingOf,
@@ -131,6 +142,14 @@ export class HotSeatController {
 
   run = $state.raw<HotSeatState | null>(null);
   records = $state.raw<readonly HotSeatScenarioRecord[]>([]);
+  slots = $state.raw<readonly MyNbaSaveSummary[]>([]);
+  slotsLoading = $state(false);
+  startingSeasons = $state.raw<readonly MyNbaStartingSeason[]>([]);
+  historicalScenarios = $state.raw<readonly MyNbaHistoricalScenario[]>([]);
+
+  private startingSeasonsLoaded = false;
+  private historicalScenariosLoaded = false;
+  private readonly draftPlayersCache = new Map<string, readonly MyNbaDraftPlayer[]>();
 
   queryCache = $state.raw<Partial<Record<HotSeatQueryKey, RevisionCache<unknown>>>>({});
 
@@ -143,6 +162,19 @@ export class HotSeatController {
 
   recordFor(scenarioId: HotSeatScenarioId): HotSeatScenarioRecord | null {
     return this.records.find((record) => record.scenarioId === scenarioId) ?? null;
+  }
+
+  /**
+   * Adopts a run's scenario into the Hot Seat shelf selection only when the
+   * run really is a Hot Seat challenge: the variant gate (absent variant on
+   * legacy saves reads as hot-seat) plus schema validation, so historical
+   * scenario ids (e.g. Rewrite ids) never contaminate the shelf selection.
+   */
+  private adoptScenarioSelection(state: HotSeatState): void {
+    const variant = state.variant ?? 'hot-seat';
+    if (variant !== 'hot-seat') return;
+    const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
+    if (parsed.success) this.selectedScenarioId = parsed.data;
   }
 
   private currentQuery<K extends HotSeatQueryKey>(key: K): HotSeatQueryResult<K> | null {
@@ -186,12 +218,11 @@ export class HotSeatController {
       ]);
       if (this.isDisposed()) return;
       this.records = records;
+      void this.refreshSlots();
       this.run = snapshot.state;
       this.loaded = true;
       if (snapshot.state !== null) {
-        if (snapshot.state.header.scenarioId) {
-          this.selectedScenarioId = snapshot.state.header.scenarioId as HotSeatScenarioId;
-        }
+        this.adoptScenarioSelection(snapshot.state);
         this.frontOfficeSection = defaultFrontOfficeSectionFor(snapshot.state);
         if (snapshot.state.status === 'completed' || snapshot.state.status === 'fired') {
           this.viewMode = 'report';
@@ -223,6 +254,62 @@ export class HotSeatController {
     }
   }
 
+  /** Reloads the save-slot summaries into reactive state (never throws). */
+  async refreshSlots(): Promise<MyNbaSaveSummary[]> {
+    if (this.isDisposed()) return [...this.slots];
+    this.slotsLoading = true;
+    try {
+      const next = await this.browserSession.session.listSlots();
+      if (!this.isDisposed()) this.slots = next;
+      return next;
+    } catch (cause) {
+      if (!this.isDisposed()) this.error = friendlyErrorMessage(cause);
+      return [...this.slots];
+    } finally {
+      if (!this.isDisposed()) this.slotsLoading = false;
+    }
+  }
+
+  async listSlots(): Promise<MyNbaSaveSummary[]> {
+    return this.refreshSlots();
+  }
+
+  /** Season/team picker rows from the worker catalog (cached after first load). */
+  async listStartingSeasons(): Promise<MyNbaStartingSeason[]> {
+    if (this.startingSeasonsLoaded || this.isDisposed()) return [...this.startingSeasons];
+    const seasons = await this.browserSession.session.listStartingSeasons();
+    if (this.isDisposed()) return seasons;
+    this.startingSeasons = seasons;
+    this.startingSeasonsLoaded = true;
+    return seasons;
+  }
+
+  /** Fantasy-draft pool rows for a season (cached per season). */
+  async listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
+    const cached = this.draftPlayersCache.get(seasonKey);
+    if (cached !== undefined) return [...cached];
+    const players = await this.browserSession.session.listDraftPlayers(seasonKey);
+    if (!this.isDisposed()) this.draftPlayersCache.set(seasonKey, players);
+    return players;
+  }
+
+  /** Alias matching the setup shelf's `listSeasonPlayers` name. */
+  async listSeasonPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
+    return this.listDraftPlayers(seasonKey);
+  }
+
+  /** Historical (Rewrite) season choices for the setup shelf (cached). */
+  async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
+    if (this.historicalScenariosLoaded || this.isDisposed()) {
+      return [...this.historicalScenarios];
+    }
+    const scenarios = await this.browserSession.session.listHistoricalScenarios();
+    if (this.isDisposed()) return scenarios;
+    this.historicalScenarios = scenarios;
+    this.historicalScenariosLoaded = true;
+    return scenarios;
+  }
+
   selectScenario(scenarioId: HotSeatScenarioId): void {
     this.selectedScenarioId = scenarioId;
   }
@@ -251,11 +338,165 @@ export class HotSeatController {
         tone: 'positive',
         text: `Started ${meta.teamName} (${meta.seasonKey}). Save created locally.`,
       };
+      void this.refreshSlots();
       void this.loadVisibleQueries();
       return true;
     } catch (cause) {
       if (this.isDisposed()) return false;
       this.saveStatus = 'error';
+      this.error = friendlyErrorMessage(cause);
+      return false;
+    } finally {
+      if (!this.isDisposed()) {
+        this.busy = false;
+        this.busyLabel = null;
+      }
+    }
+  }
+
+  /**
+   * Starts a new independent MyNBA save slot (`setup` + player-chosen
+   * `name`), makes it active, and opens it in the hub. Existing slots are
+   * untouched. Returns false (with `error` set) when the start fails.
+   */
+  async startMyNba(setup: MyNbaSetup, name: string): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    this.abortAllQueries();
+    this.busy = true;
+    const kindLabel =
+      setup.kind === 'franchise'
+        ? 'Franchise'
+        : setup.kind === 'historical'
+          ? 'Historical season'
+          : setup.kind === 'fantasy-draft'
+            ? 'Fantasy Draft'
+            : 'Hot Seat scenario';
+    this.busyLabel = `Starting ${kindLabel}…`;
+    this.saveStatus = 'saving';
+    this.error = null;
+    this.notice = null;
+    try {
+      const state = await this.browserSession.session.startMyNba(setup, name);
+      if (this.isDisposed()) return false;
+      this.clearCaches();
+      this.run = state;
+      if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
+      this.viewMode =
+        state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.activeTab = 'home';
+      this.teamSection = 'roster';
+      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
+      this.saveStatus = 'saved';
+      const label = name.trim();
+      this.notice = {
+        tone: 'positive',
+        text:
+          label.length > 0
+            ? `Started “${label}”. Save created locally.`
+            : `Started your ${kindLabel}. Save created locally.`,
+      };
+      void this.refreshSlots();
+      if (this.viewMode === 'report') void this.ensureOutcome();
+      else void this.loadVisibleQueries();
+      return true;
+    } catch (cause) {
+      if (this.isDisposed()) return false;
+      this.saveStatus = 'error';
+      this.error = friendlyErrorMessage(cause);
+      return false;
+    } finally {
+      if (!this.isDisposed()) {
+        this.busy = false;
+        this.busyLabel = null;
+      }
+    }
+  }
+
+  /** Switches the active slot to `runId` and opens that run. */
+  async selectSlot(runId: string): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    this.abortAllQueries();
+    this.busy = true;
+    this.busyLabel = 'Loading save…';
+    this.error = null;
+    const slotName = this.slots.find((slot) => slot.runId === runId)?.name;
+    try {
+      const state = await this.browserSession.session.selectSlot(runId);
+      if (this.isDisposed()) return false;
+      this.clearCaches();
+      this.run = state;
+      this.adoptScenarioSelection(state);
+      this.viewMode =
+        state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.activeTab = 'home';
+      this.teamSection = 'roster';
+      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
+      this.saveStatus = 'saved';
+      this.notice = {
+        tone: 'positive',
+        text: slotName !== undefined ? `Loaded “${slotName}”.` : 'Save loaded.',
+      };
+      void this.refreshSlots();
+      if (this.viewMode === 'report') void this.ensureOutcome();
+      else void this.loadVisibleQueries();
+      return true;
+    } catch (cause) {
+      if (this.isDisposed()) return false;
+      this.error = friendlyErrorMessage(cause);
+      return false;
+    } finally {
+      if (!this.isDisposed()) {
+        this.busy = false;
+        this.busyLabel = null;
+      }
+    }
+  }
+
+  /** Deletes a slot; deleting the active slot returns to the shelf. */
+  async deleteSlot(runId: string): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    this.abortAllQueries();
+    this.busy = true;
+    this.busyLabel = 'Deleting save…';
+    this.error = null;
+    const wasActive = this.run?.runId === runId;
+    try {
+      await this.browserSession.session.deleteSlot(runId);
+      if (this.isDisposed()) return false;
+      if (wasActive) {
+        this.clearCaches();
+        this.run = null;
+        this.viewMode = 'shelf';
+        this.saveStatus = 'idle';
+      }
+      this.notice = { tone: 'positive', text: 'Save deleted.' };
+      void this.refreshSlots();
+      return true;
+    } catch (cause) {
+      if (this.isDisposed()) return false;
+      this.error = friendlyErrorMessage(cause);
+      return false;
+    } finally {
+      if (!this.isDisposed()) {
+        this.busy = false;
+        this.busyLabel = null;
+      }
+    }
+  }
+
+  async renameSlot(runId: string, name: string): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    this.busy = true;
+    this.busyLabel = 'Renaming save…';
+    this.error = null;
+    try {
+      await this.browserSession.session.renameSlot(runId, name);
+      if (this.isDisposed()) return false;
+      this.notice = { tone: 'positive', text: 'Save renamed.' };
+      void this.refreshSlots();
+      return true;
+    } catch (cause) {
+      if (this.isDisposed()) return false;
       this.error = friendlyErrorMessage(cause);
       return false;
     } finally {
@@ -290,6 +531,7 @@ export class HotSeatController {
     this.wireOpen = false;
     this.error = null;
     void this.refreshRecords();
+    void this.refreshSlots();
   }
 
   setTab(tab: HotSeatHubTab): void {
@@ -413,7 +655,7 @@ export class HotSeatController {
     return state !== null && state.phase === 'playoffs' ? state : null;
   }
 
-  private activeUserPlayoffSeries(state: HotSeatState): RewritePlayoffSeries | null {
+  private activeUserPlayoffSeries(state: HotSeatState): LeaguePlayoffSeries | null {
     const matches = (state.playoffs?.series ?? []).filter(
       (entry) => entry.highTeamId === state.userTeamId || entry.lowTeamId === state.userTeamId,
     );

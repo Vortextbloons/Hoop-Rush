@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  fullCourtHistoryBenchSchema,
-  fullCourtSeasonScoreSchema,
-  fullCourtTapeEventSchema,
-} from './index.ts';
+import { fullCourtSeasonScoreSchema, fullCourtTapeEventSchema } from './index.ts';
 
 function score(outcome: Record<string, unknown>) {
   return {
@@ -125,33 +121,6 @@ describe('signed Full Court scoring contract', () => {
     expect(fullCourtTapeEventSchema.parse({ ...trip, kind: 'period', period: 1 })).toMatchObject({
       homeScore: -1,
     });
-  });
-
-  it('validates signed aggregate bench history and its average', () => {
-    expect(
-      fullCourtHistoryBenchSchema.parse({
-        gamesRecorded: 2,
-        totalBenchPoints: -3,
-        averageBenchPoints: -1.5,
-        bestGame: { gameId: 'crl-1', gameNumber: 1, benchPoints: -1 },
-      }),
-    ).toMatchObject({ totalBenchPoints: -3 });
-    expect(() =>
-      fullCourtHistoryBenchSchema.parse({
-        gamesRecorded: 2,
-        totalBenchPoints: -3,
-        averageBenchPoints: -1.4,
-        bestGame: { gameId: 'crl-1', gameNumber: 1, benchPoints: -1 },
-      }),
-    ).toThrow(/average must match/);
-    expect(() =>
-      fullCourtHistoryBenchSchema.parse({
-        gamesRecorded: 0,
-        totalBenchPoints: 0,
-        averageBenchPoints: 0,
-        bestGame: { gameId: 'crl-1', gameNumber: 1, benchPoints: 0 },
-      }),
-    ).toThrow(/Empty bench history/);
   });
 
   it('keeps legacy compact scores readable without lineup facts', () => {

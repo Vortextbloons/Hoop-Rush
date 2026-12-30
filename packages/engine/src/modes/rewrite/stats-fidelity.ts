@@ -1,5 +1,5 @@
 import type {
-  RewritePlayoffFinish,
+  LeaguePlayoffFinish,
   RewriteRunState,
   RewriteScenario,
 } from '@hoop-rush/data-contracts';
@@ -25,7 +25,7 @@ export interface RewriteFidelityResult {
   losses: number;
   realWins: number;
   realLosses: number;
-  playoffFinish: RewritePlayoffFinish;
+  playoffFinish: LeaguePlayoffFinish;
   playoffWins: number;
   playoffLosses: number;
   realPlayoffFinish: RewriteScenario['realPlayoffFinish'];

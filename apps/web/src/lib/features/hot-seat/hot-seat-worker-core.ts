@@ -5,6 +5,7 @@ import {
   hoopRushManifestSchema,
   hotSeatStateSchema,
   hotSeatWorkerMessageSchema,
+  rewriteCatalogSchema,
   verifySha256,
   type EraSimulationProfile,
   type HoopRushManifest,
@@ -16,6 +17,7 @@ import {
   type HotSeatWorkerErrorCode,
   type HotSeatWorkerMessage,
   type HotSeatWorkerRequest,
+  type RewriteCatalog,
   type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import {
@@ -28,6 +30,7 @@ import {
   computeHotSeatStandings,
   createEngineContext,
   createHotSeatScenarioState,
+  createMyNbaState,
   evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
   hotSeatDraftBoard,
@@ -93,6 +96,12 @@ function errorMessage(error: unknown, fallback: string): string {
 
 function seasonYearOfSeasonKey(seasonKey: string): number {
   return Number(seasonKey.slice(0, 4));
+}
+
+/** Declared run variant: top-level `state.variant` (the engine agreement). */
+function variantOf(state: HotSeatState): string | null {
+  const top = (state as { readonly variant?: unknown }).variant;
+  return typeof top === 'string' && top.length > 0 ? top : null;
 }
 
 function isAbsoluteUrl(url: string): boolean {
@@ -189,6 +198,7 @@ export class HotSeatWorkerCore {
   private readonly engineContext: EngineContext;
   private readonly baseOrigin: string | undefined;
   private readonly catalogCache = new Map<string, Promise<HotSeatHistoricalCatalog>>();
+  private readonly rewriteCatalogCache = new Map<string, Promise<RewriteCatalog>>();
   private readonly manifestCache = new Map<string, Promise<HoopRushManifest>>();
   private readonly profileCache = new Map<string, Promise<EraSimulationProfile>>();
   private readonly rememberedDispatches = new Map<
@@ -345,6 +355,51 @@ export class HotSeatWorkerCore {
       }
       this.throwIfCancelled(request.requestId);
       return { type: 'hot-seat-warmed' };
+    }
+
+    if (request.type === 'hot-seat-create-my-nba-run') {
+      const catalog = await this.catalogFor(request.catalogUrl);
+      this.throwIfCancelled(request.requestId);
+      const rewriteCatalog =
+        request.setup.kind === 'historical'
+          ? await this.rewriteCatalogForRequest(request)
+          : undefined;
+      this.throwIfCancelled(request.requestId);
+      const state = createMyNbaState({
+        setup: request.setup,
+        catalog,
+        runId: request.runId,
+        runSeed: request.runSeed,
+        nowIso: request.nowIso,
+        ...(rewriteCatalog === undefined ? {} : { rewriteCatalog }),
+      });
+      const validated = hotSeatStateSchema.parse(state);
+      if (variantOf(validated) !== request.setup.kind) {
+        throw new HotSeatWorkerRequestError(
+          'internal',
+          `hot seat MyNBA ${request.setup.kind} run did not preserve its variant on the created state`,
+        );
+      }
+      return {
+        type: 'hot-seat-created',
+        state: validated,
+        stateToken: this.rememberState(validated),
+      };
+    }
+    if (request.type === 'hot-seat-starting-seasons-query') {
+      return { type: 'hot-seat-starting-seasons', seasons: await this.startingSeasons(request) };
+    }
+    if (request.type === 'hot-seat-draft-players-query') {
+      return {
+        type: 'hot-seat-draft-players',
+        players: await this.draftPlayers(request),
+      };
+    }
+    if (request.type === 'hot-seat-historical-scenarios-query') {
+      return {
+        type: 'hot-seat-historical-scenarios',
+        scenarios: await this.historicalScenarios(request),
+      };
     }
 
     const state = this.stateFor(request);
@@ -634,6 +689,106 @@ export class HotSeatWorkerCore {
       partnerAccepted: verdict.partnerAccepted,
       acceptedByAll: verdict.executable,
     };
+  }
+
+  /** Season/team rows for the setup picker, from the cached catalog. */
+  private async startingSeasons(
+    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-starting-seasons-query' }>,
+  ): Promise<ResponseFields['seasons']> {
+    const catalog = await this.catalogFor(request.catalogUrl);
+    this.throwIfCancelled(request.requestId);
+    return [...catalog.seasons]
+      .sort((left, right) => left.seasonKey.localeCompare(right.seasonKey))
+      .map((season) => ({
+        seasonKey: season.seasonKey,
+        teams: season.teams.map((team) => ({
+          teamId: team.teamId,
+          name: team.displayName,
+        })),
+      }));
+  }
+
+  /**
+   * Fantasy-draft pool for one season, from the same catalog instance that
+   * `createMyNbaState` receives, so every listed playerId is draftable.
+   */
+  private async draftPlayers(
+    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-draft-players-query' }>,
+  ): Promise<ResponseFields['players']> {
+    const catalog = await this.catalogFor(request.catalogUrl);
+    this.throwIfCancelled(request.requestId);
+    const season = catalog.seasons.find((entry) => entry.seasonKey === request.seasonKey);
+    if (season === undefined) return [];
+    const players = season.teams.flatMap((team) =>
+      team.roster.map((player) => ({
+        playerId: player.playerId,
+        name: player.displayName,
+        displayName: player.displayName,
+        teamId: team.teamId,
+        position: player.positions.primary,
+        playable: [...player.positions.playable],
+        overall: Math.round(player.summaryRatings.overallRating),
+      })),
+    );
+    players.sort(
+      (left, right) => right.overall - left.overall || left.name.localeCompare(right.name),
+    );
+    return players;
+  }
+
+  /** Historical (Rewrite) season choices, from the shipped Rewrite catalog. */
+  private async historicalScenarios(
+    request: Extract<HotSeatWorkerRequest, { type: 'hot-seat-historical-scenarios-query' }>,
+  ): Promise<ResponseFields['scenarios']> {
+    const catalog = await this.rewriteCatalogForRequest(request);
+    this.throwIfCancelled(request.requestId);
+    return catalog.scenarios.map((scenario) => ({
+      scenarioId: scenario.id,
+      seasonKey: scenario.seasonKey,
+      teamId: scenario.teamId,
+      teamName: scenario.teamName,
+      title: scenario.directiveTitle,
+      premise: scenario.directiveDescription,
+    }));
+  }
+
+  private rewriteCatalogForRequest(request: {
+    readonly rewriteCatalogUrl?: string;
+  }): Promise<RewriteCatalog> {
+    if (request.rewriteCatalogUrl === undefined) {
+      return Promise.reject(
+        new HotSeatWorkerRequestError(
+          'assets-unavailable',
+          'hot seat historical catalog unavailable: no rewrite catalog url supplied',
+        ),
+      );
+    }
+    return this.rewriteCatalogFor(request.rewriteCatalogUrl);
+  }
+
+  private rewriteCatalogFor(rawUrl: string): Promise<RewriteCatalog> {
+    const url = this.absolute(rawUrl);
+    const cached = this.rewriteCatalogCache.get(url);
+    if (cached !== undefined) return cached;
+    const promise = this.loadRewriteCatalog(url);
+    this.rewriteCatalogCache.set(url, promise);
+    promise.catch(() => {
+      if (this.rewriteCatalogCache.get(url) === promise) this.rewriteCatalogCache.delete(url);
+    });
+    return promise;
+  }
+
+  private async loadRewriteCatalog(url: string): Promise<RewriteCatalog> {
+    try {
+      const bytes = await this.fetchBytesWithRetry(url);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+      return rewriteCatalogSchema.parse(parsed);
+    } catch (error) {
+      throw new HotSeatWorkerRequestError(
+        'assets-unavailable',
+        `hot seat historical catalog unavailable: ${errorMessage(error, 'unknown load failure')}`,
+      );
+    }
   }
 
   private catalogFor(rawUrl: string): Promise<HotSeatHistoricalCatalog> {

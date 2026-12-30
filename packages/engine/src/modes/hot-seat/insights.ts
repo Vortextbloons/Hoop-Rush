@@ -9,7 +9,8 @@ import {
   type HotSeatSeasonArchive,
   type HotSeatState,
   type HotSeatTradeLedgerEntry,
-  type RewritePlayoffFinish,
+  type HotSeatCareerTotals,
+  type LeaguePlayoffFinish,
 } from '@hoop-rush/data-contracts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../../league/playoffs.ts';
 import {
@@ -55,7 +56,7 @@ export function playoffSeriesWinsForPlayoffs(
   return wins;
 }
 
-function seriesWinsFromFinish(finish: RewritePlayoffFinish, totalRounds = 4): number {
+function seriesWinsFromFinish(finish: LeaguePlayoffFinish, totalRounds = 4): number {
   if (finish === 'champion') return totalRounds;
   if (finish === 'finals') return Math.max(0, totalRounds - 1);
   if (finish === 'conference-finals') return Math.max(0, totalRounds - 2);
@@ -77,11 +78,45 @@ function archiveSeriesWins(archive: HotSeatSeasonArchive): number {
   return seriesWinsFromFinish(archive.userPlayoffFinish, archive.playoffs?.totalRounds ?? 4);
 }
 
-function finalAppearance(finish: RewritePlayoffFinish): boolean {
+export type HotSeatArchiveTotals = HotSeatCareerTotals;
+
+/** Durable per-season contribution of one archived season to career totals. */
+export function hotSeatArchiveTotalsOf(archive: HotSeatSeasonArchive): HotSeatArchiveTotals {
+  const champion =
+    archive.championTeamId === archive.userTeamId || archive.userPlayoffFinish === 'champion';
+  return {
+    seasons: 1,
+    wins: archive.userRegularWins,
+    losses: archive.userRegularLosses,
+    playoffBerths: archive.userPlayoffFinish !== 'missed' ? 1 : 0,
+    playoffSeriesWins: archiveSeriesWins(archive),
+    conferenceFinals: conferenceFinalsAppearance(archive.userPlayoffFinish) ? 1 : 0,
+    finals: finalAppearance(archive.userPlayoffFinish) ? 1 : 0,
+    titles: champion ? 1 : 0,
+  };
+}
+
+export function addHotSeatCareerTotals(
+  totals: HotSeatCareerTotals | undefined,
+  add: HotSeatCareerTotals,
+): HotSeatCareerTotals {
+  return {
+    seasons: (totals?.seasons ?? 0) + add.seasons,
+    wins: (totals?.wins ?? 0) + add.wins,
+    losses: (totals?.losses ?? 0) + add.losses,
+    playoffBerths: (totals?.playoffBerths ?? 0) + add.playoffBerths,
+    playoffSeriesWins: (totals?.playoffSeriesWins ?? 0) + add.playoffSeriesWins,
+    conferenceFinals: (totals?.conferenceFinals ?? 0) + add.conferenceFinals,
+    finals: (totals?.finals ?? 0) + add.finals,
+    titles: (totals?.titles ?? 0) + add.titles,
+  };
+}
+
+function finalAppearance(finish: LeaguePlayoffFinish): boolean {
   return finish === 'finals' || finish === 'champion';
 }
 
-function conferenceFinalsAppearance(finish: RewritePlayoffFinish): boolean {
+function conferenceFinalsAppearance(finish: LeaguePlayoffFinish): boolean {
   return finish === 'conference-finals' || finalAppearance(finish);
 }
 
@@ -94,31 +129,26 @@ export function collectHotSeatRunMetrics(
   options: HotSeatRunMetricsOptions = {},
 ): HotSeatRunTotals {
   const includeCurrent = options.includeCurrentSeason === true;
-  let titles = 0;
-  let finals = 0;
-  let conferenceFinals = 0;
-  let playoffBerths = 0;
-  let seriesWins = 0;
-  let totalWins = 0;
-  let totalLosses = 0;
-  let seasonsAssessed = 0;
+  let titles = state.careerTotals?.titles ?? 0;
+  let finals = state.careerTotals?.finals ?? 0;
+  let conferenceFinals = state.careerTotals?.conferenceFinals ?? 0;
+  let playoffBerths = state.careerTotals?.playoffBerths ?? 0;
+  let seriesWins = state.careerTotals?.playoffSeriesWins ?? 0;
+  let totalWins = state.careerTotals?.wins ?? 0;
+  let totalLosses = state.careerTotals?.losses ?? 0;
+  let seasonsAssessed = state.careerTotals?.seasons ?? 0;
   const winsBySeason: number[] = [];
   for (const archive of state.history) {
-    seasonsAssessed += 1;
-    totalWins += archive.userRegularWins;
-    totalLosses += archive.userRegularLosses;
+    const archiveTotals = hotSeatArchiveTotalsOf(archive);
+    seasonsAssessed += archiveTotals.seasons;
+    totalWins += archiveTotals.wins;
+    totalLosses += archiveTotals.losses;
     winsBySeason.push(archive.userRegularWins);
-    const champion =
-      archive.championTeamId === state.userTeamId || archive.userPlayoffFinish === 'champion';
-    if (champion) {
-      titles += 1;
-      finals += 1;
-    } else if (finalAppearance(archive.userPlayoffFinish)) {
-      finals += 1;
-    }
-    if (conferenceFinalsAppearance(archive.userPlayoffFinish)) conferenceFinals += 1;
-    if (archive.userPlayoffFinish !== 'missed') playoffBerths += 1;
-    seriesWins += archiveSeriesWins(archive);
+    titles += archiveTotals.titles;
+    finals += archiveTotals.finals;
+    conferenceFinals += archiveTotals.conferenceFinals;
+    playoffBerths += archiveTotals.playoffBerths;
+    seriesWins += archiveTotals.playoffSeriesWins;
   }
   let currentWins = 0;
   let currentLosses = 0;

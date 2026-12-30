@@ -1,7 +1,14 @@
 import { clamp } from '../domain/math.ts';
-import { excessWorkloadMinutes, staminaStrainScale } from '../modes/full-court/health.ts';
 import type { Rng } from '../sim/rng.ts';
 import { minutesBaselineOf } from './rotation.ts';
+
+export function staminaStrainScale(rating: number | undefined): number {
+  return rating === undefined ? 1 : clamp(1 - (rating - 75) * 0.01, 0.75, 1.35);
+}
+
+export function excessWorkloadMinutes(minutes: number, historicalMpg: number): number {
+  return Math.max(0, minutes - Math.max(18, historicalMpg) - 1);
+}
 
 export interface LeagueStaminaHealthProfile {
   readonly anchors?:

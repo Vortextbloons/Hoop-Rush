@@ -1,4 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
+import Dexie from 'dexie';
 import {
   franchiseIdSchema,
   hotSeatStateSchema,
@@ -17,7 +18,8 @@ import {
   restoreIndexedDb,
   testDatabaseName,
 } from '../testing/repo-test-support.ts';
-import { HoopRushDatabase } from './dexie.ts';
+import type { StoredHotSeatActive } from '../schemas/hot-seat-record.ts';
+import { HOOP_RUSH_DATABASE_STORES_V35, HoopRushDatabase } from './dexie.ts';
 import { createHotSeatRepository } from './hot-seat.ts';
 import { SaveConflictError, SaveLoadError, SaveStaleError } from './save-envelope.ts';
 
@@ -272,8 +274,11 @@ test('saves one active run, refuses a second new run, and reloads the exact stat
     const reopened = createHotSeatRepository(db);
     expect(await reopened.loadActiveRun()).toEqual(manual);
 
-    const row = await db.hotSeatActive.get('active');
-    expect(row?.runId).toBe('run-1');
+    const pointer = await db.hotSeatActive.get('active');
+    expect(pointer?.runId).toBe('run-1');
+    const summary = await db.hotSeatSlotSummaries.get('run-1');
+    expect(summary?.name).toBe('MyNBA Save');
+    const row = await db.hotSeatRuns.get('run-1');
     expect(Object.keys(row?.state ?? {}).sort()).not.toContain('historicalCatalog');
     expect(Object.keys(row?.state ?? {}).sort()).not.toContain('catalog');
   } finally {
@@ -299,12 +304,26 @@ test('legacy saves with tier coaching and partial minute pins still load and adv
       minuteTargets: { [star.playerId]: 36, [bench.playerId]: 6 },
       trainingIntensity: 'standard',
     };
+    await db.hotSeatRuns.put({
+      saveSchemaVersion: 1,
+      runId: base.runId,
+      updatedAtIso: base.updatedAtIso,
+      state: legacyState as unknown as HotSeatState,
+    });
+    await db.hotSeatSlotSummaries.put({
+      saveSchemaVersion: 1,
+      runId: base.runId,
+      name: 'Legacy Coaching',
+      updatedAtIso: base.updatedAtIso,
+      seasonKey: base.seasonKey,
+      userTeamId: base.userTeamId,
+      scenarioId: 'okc-2012',
+      kind: 'hot-seat',
+    });
     await db.hotSeatActive.put({
       saveSchemaVersion: 1,
       recordId: 'active',
       runId: base.runId,
-      updatedAtIso: base.updatedAtIso,
-      state: legacyState as unknown as HotSeatState,
     });
 
     const loaded = await repository.loadActiveRun();
@@ -482,13 +501,15 @@ test('validates saves on read and rejects invalid writes without touching storag
     if (firstPlayer === undefined) throw new Error('expected a player');
     firstPlayer.age = 99;
     await expect(repository.saveNewRun(invalid)).rejects.toThrow();
+    expect(await db.hotSeatRuns.count()).toBe(0);
+    expect(await db.hotSeatSlotSummaries.count()).toBe(0);
     expect(await db.hotSeatActive.count()).toBe(0);
 
     await repository.saveNewRun(base);
-    const row = await db.hotSeatActive.get('active');
+    const row = await db.hotSeatRuns.get('run-1');
     if (row === undefined) throw new Error('expected a stored row');
 
-    await db.hotSeatActive.put({ ...row, saveSchemaVersion: 99 } as unknown as typeof row);
+    await db.hotSeatRuns.put({ ...row, saveSchemaVersion: 99 } as unknown as typeof row);
     const unsupported = await repository.loadActiveRun().catch((error: unknown) => error);
     expect(unsupported).toBeInstanceOf(SaveLoadError);
     expect((unsupported as SaveLoadError).kind).toBe('unsupported');
@@ -497,10 +518,561 @@ test('validates saves on read and rejects invalid writes without touching storag
     const corruptPlayer = corruptState.players[0];
     if (corruptPlayer === undefined) throw new Error('expected a player');
     corruptPlayer.age = 99;
-    await db.hotSeatActive.put({ ...row, state: corruptState });
+    await db.hotSeatRuns.put({ ...row, state: corruptState });
     const corrupt = await repository.loadActiveRun().catch((error: unknown) => error);
     expect(corrupt).toBeInstanceOf(SaveLoadError);
     expect((corrupt as SaveLoadError).kind).toBe('corrupt');
+  } finally {
+    db.close();
+  }
+});
+
+test('creates independent named slots, switches active pointer, and reloads every slot', async () => {
+  resetIndexedDb();
+  const name = testDatabaseName('hot-seat-slots');
+  const db = new HoopRushDatabase(name);
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const runB = buildState({ runId: 'run-b', scenarioId: 'phi-2013', seasonYear: 2013 });
+
+    await repository.createSlot(runA, '  Thunder Rebuild  ');
+    await repository.createSlot(runB, 'Knicks Era');
+    expect(await repository.loadActiveRun()).toEqual(runB);
+    expect(await repository.loadRun('run-a')).toEqual(runA);
+    expect(await repository.loadRun('run-b')).toEqual(runB);
+    expect(await repository.loadRun('missing')).toBeNull();
+
+    let slots = await repository.listSlots();
+    const initialById = new Map(slots.map((slot) => [slot.runId, slot]));
+    expect(initialById.get('run-a')).toEqual({
+      runId: 'run-a',
+      name: 'Thunder Rebuild',
+      updatedAtIso: NOW,
+      seasonKey: '2012-13',
+      userTeamId: TEAM_A,
+      scenarioId: 'okc-2012',
+      kind: 'hot-seat',
+      isActive: false,
+    });
+    expect(initialById.get('run-b')).toEqual({
+      runId: 'run-b',
+      name: 'Knicks Era',
+      updatedAtIso: NOW,
+      seasonKey: '2013-14',
+      userTeamId: TEAM_A,
+      scenarioId: 'phi-2013',
+      kind: 'hot-seat',
+      isActive: true,
+    });
+
+    const b1 = advanced(runB, 1, LATER);
+    await repository.saveRun(b1, 0);
+    expect(await repository.loadRun('run-b')).toEqual(b1);
+    expect(await repository.loadRun('run-a')).toEqual(runA);
+    expect((await repository.listSlots()).find((slot) => slot.runId === 'run-b')?.name).toBe(
+      'Knicks Era',
+    );
+
+    await repository.selectSlot('run-a');
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    // A save for the previously active slot cannot write while another slot is active.
+    await expect(
+      repository.saveRun(advanced(b1, 2, EVEN_LATER), 1),
+    ).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await repository.loadRun('run-b')).toEqual(b1);
+
+    const a1 = advanced(runA, 1, EVEN_LATER);
+    await repository.saveRun(a1, 0);
+    expect(await repository.loadRun('run-a')).toEqual(a1);
+    expect(await repository.loadRun('run-b')).toEqual(b1);
+
+    await repository.renameSlot('run-b', '  Knicks Dynasty  ');
+    slots = await repository.listSlots();
+    expect(slots.map((slot) => slot.runId)).toEqual(['run-a', 'run-b']);
+    expect(slots.map((slot) => slot.name)).toEqual(['Thunder Rebuild', 'Knicks Dynasty']);
+    expect(slots.map((slot) => slot.isActive)).toEqual([true, false]);
+    expect(await repository.loadRun('run-b')).toEqual(b1);
+
+    await repository.deleteSlot('run-b');
+    expect(await repository.loadRun('run-b')).toBeNull();
+    expect(await repository.loadActiveRun()).toEqual(a1);
+    slots = await repository.listSlots();
+    expect(slots).toHaveLength(1);
+    expect(slots[0]?.runId).toBe('run-a');
+    expect(slots[0]?.isActive).toBe(true);
+  } finally {
+    db.close();
+  }
+
+  const reopenedDb = new HoopRushDatabase(name);
+  try {
+    const repository = createHotSeatRepository(reopenedDb);
+    const active = await repository.loadActiveRun();
+    expect(String(active?.runId)).toBe('run-a');
+    expect(active?.revision).toBe(1);
+    expect(await repository.loadRun('run-b')).toBeNull();
+    const slots = await repository.listSlots();
+    expect(slots.map((slot) => [slot.runId, slot.name, slot.isActive])).toEqual([
+      ['run-a', 'Thunder Rebuild', true],
+    ]);
+  } finally {
+    reopenedDb.close();
+  }
+});
+
+test('failed create, switch, rename, and duplicate operations leave storage untouched', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-slot-failures'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const runB = buildState({ runId: 'run-b', scenarioId: 'sas-2023', seasonYear: 2023 });
+    await repository.createSlot(runA, 'Slot A');
+
+    await expect(repository.createSlot(runA, 'Duplicate A')).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
+    await expect(repository.createSlot(runB, '   ')).rejects.toThrow();
+    const invalid = structuredClone(runB);
+    const invalidPlayer = invalid.players[0];
+    if (invalidPlayer === undefined) throw new Error('expected a player');
+    invalidPlayer.age = 99;
+    await expect(repository.createSlot(invalid, 'Bad State')).rejects.toThrow();
+    expect(await db.hotSeatRuns.count()).toBe(1);
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    expect((await repository.listSlots())[0]?.name).toBe('Slot A');
+
+    await expect(repository.selectSlot('missing')).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    await expect(repository.renameSlot('missing', 'Nope')).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
+    await expect(repository.renameSlot('run-a', '   ')).rejects.toThrow();
+    expect((await repository.listSlots())[0]?.name).toBe('Slot A');
+
+    // Deleting an unknown slot is a no-op and keeps the active pointer.
+    await repository.deleteSlot('missing');
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    expect(await repository.listSlots()).toHaveLength(1);
+
+    await repository.createSlot(runB, 'Slot B');
+    await repository.renameSlot('run-b', 'Slot B Renamed');
+    expect((await repository.listSlots()).map((slot) => [slot.runId, slot.isActive])).toEqual([
+      ['run-b', true],
+      ['run-a', false],
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
+test('cross-tab stale saves and slot switches reject without overwriting storage', async () => {
+  resetIndexedDb();
+  const name = testDatabaseName('hot-seat-cross-tab');
+  const firstDb = new HoopRushDatabase(name);
+  const secondDb = new HoopRushDatabase(name);
+  try {
+    const first = createHotSeatRepository(firstDb);
+    const second = createHotSeatRepository(secondDb);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'bkn-2013', seasonYear: 2013 });
+    await first.createSlot(runA, 'Slot A');
+
+    const staleCopy = await second.loadActiveRun();
+    expect(staleCopy).toEqual(runA);
+    const fresh = advanced(runA, 1, LATER);
+    await first.saveRun(fresh, 0);
+
+    const staleNext = advanced(runA, 1, EVEN_LATER);
+    await expect(second.saveRun(staleNext, 0)).rejects.toBeInstanceOf(SaveStaleError);
+    expect(await first.loadActiveRun()).toEqual(fresh);
+
+    const runB = buildState({ runId: 'run-b', scenarioId: 'bkn-2013', seasonYear: 2013 });
+    await first.createSlot(runB, 'Slot B');
+    // The second tab still holds run-a at revision 1, but run-b is now active.
+    await expect(
+      second.saveRun(advanced(fresh, 2, EVEN_LATER), 1),
+    ).rejects.toBeInstanceOf(SaveConflictError);
+    expect(await first.loadRun('run-a')).toEqual(fresh);
+    expect(await first.loadActiveRun()).toEqual(runB);
+
+    await second.selectSlot('run-a');
+    expect(await first.loadActiveRun()).toEqual(fresh);
+  } finally {
+    firstDb.close();
+    secondDb.close();
+  }
+});
+
+test('safe delete clears only the matching active pointer and retains scenario records', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-delete'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const runB = buildState({ runId: 'run-b', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const runC = buildState({ runId: 'run-c', scenarioId: 'okc-2012', seasonYear: 2012 });
+
+    await repository.createSlot(runA, 'Slot A');
+    await repository.saveRun(
+      completed(runA, { score: 88, grade: 'A-', revision: 1, updatedAtIso: LATER }),
+      0,
+    );
+    await repository.createSlot(runB, 'Slot B');
+    await repository.selectSlot('run-a');
+
+    // Deleting an inactive slot leaves the active pointer and scenario record alone.
+    await repository.deleteSlot('run-b');
+    expect(await repository.loadRun('run-b')).toBeNull();
+    expect(String((await repository.loadActiveRun())?.runId)).toBe('run-a');
+    expect((await repository.loadScenarioRecord('okc-2012'))?.best?.score).toBe(88);
+
+    await repository.createSlot(runC, 'Slot C');
+    await repository.selectSlot('run-a');
+    await repository.deleteSlot('run-a');
+    expect(await repository.loadActiveRun()).toBeNull();
+    expect(await repository.loadRun('run-a')).toBeNull();
+    expect((await repository.listSlots()).map((slot) => [slot.runId, slot.isActive])).toEqual([
+      ['run-c', false],
+    ]);
+    expect((await repository.loadScenarioRecord('okc-2012'))?.final?.runId).toBe('run-a');
+
+    await repository.selectSlot('run-c');
+    await repository.clearActiveRun();
+    expect(await repository.loadActiveRun()).toBeNull();
+    expect(await repository.loadRun('run-c')).toBeNull();
+    expect(await repository.listSlots()).toEqual([]);
+    expect((await repository.loadScenarioRecord('okc-2012'))?.best?.score).toBe(88);
+  } finally {
+    db.close();
+  }
+});
+
+test('replaceActiveRun replaces only the active slot and rejects inactive collisions', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-replace-slot'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'phi-2013', seasonYear: 2013 });
+    const replacement = buildState({
+      runId: 'run-replacement',
+      scenarioId: 'phi-2013',
+      seasonYear: 2013,
+    });
+    const inactive = buildState({
+      runId: 'run-inactive',
+      scenarioId: 'phi-2013',
+      seasonYear: 2013,
+    });
+
+    await repository.createSlot(runA, 'My Custom Name');
+    await repository.replaceActiveRun(replacement);
+    expect(await repository.loadRun('run-a')).toBeNull();
+    expect(await repository.loadActiveRun()).toEqual(replacement);
+    expect((await repository.listSlots()).map((slot) => [slot.runId, slot.name, slot.isActive])).toEqual([
+      ['run-replacement', 'My Custom Name', true],
+    ]);
+
+    await repository.createSlot(inactive, 'Inactive Slot');
+    await repository.selectSlot('run-replacement');
+    await expect(repository.replaceActiveRun(inactive)).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
+    expect(String((await repository.loadActiveRun())?.runId)).toBe('run-replacement');
+    expect(await repository.loadRun('run-inactive')).toEqual(inactive);
+    expect((await repository.listSlots()).map((slot) => slot.runId).sort()).toEqual([
+      'run-inactive',
+      'run-replacement',
+    ]);
+
+    const invalid = structuredClone(replacement);
+    const invalidPlayer = invalid.players[0];
+    if (invalidPlayer === undefined) throw new Error('expected a player');
+    invalidPlayer.age = 99;
+    await expect(repository.replaceActiveRun(invalid)).rejects.toThrow();
+    expect(await repository.loadRun('run-replacement')).toEqual(replacement);
+  } finally {
+    db.close();
+  }
+});
+
+test('corrupt slot state is isolated and healthy slots remain listed and selectable', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-slot-corrupt'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'sas-2023', seasonYear: 2023 });
+    const runB = buildState({ runId: 'run-b', scenarioId: 'phi-2013', seasonYear: 2013 });
+    await repository.createSlot(runA, 'Healthy');
+    await repository.createSlot(runB, 'Damaged');
+    const stored = await db.hotSeatRuns.get('run-b');
+    if (stored === undefined) throw new Error('expected stored run');
+
+    const corruptState = structuredClone(stored.state);
+    const corruptPlayer = corruptState.players[0];
+    if (corruptPlayer === undefined) throw new Error('expected player');
+    corruptPlayer.age = 99;
+    await db.hotSeatRuns.put({ ...stored, state: corruptState });
+
+    // listSlots reads only lightweight summaries, so both slots still list.
+    let slots = new Map((await repository.listSlots()).map((slot) => [slot.runId, slot]));
+    expect(slots.get('run-a')).toMatchObject({ name: 'Healthy', isActive: false });
+    expect(slots.get('run-b')).toMatchObject({
+      name: 'Damaged',
+      isActive: true,
+      scenarioId: 'phi-2013',
+      kind: 'hot-seat',
+    });
+
+    const corruptLoad = await repository.loadActiveRun().catch((error: unknown) => error);
+    expect(corruptLoad).toBeInstanceOf(SaveLoadError);
+    expect((corruptLoad as SaveLoadError).kind).toBe('corrupt');
+    const corruptRun = await repository.loadRun('run-b').catch((error: unknown) => error);
+    expect((corruptRun as SaveLoadError).kind).toBe('corrupt');
+    expect(await db.hotSeatRuns.get('run-b')).toMatchObject({ state: corruptState });
+
+    // The healthy slot can still be selected even though the active slot is corrupt.
+    await repository.selectSlot('run-a');
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    slots = new Map((await repository.listSlots()).map((slot) => [slot.runId, slot]));
+    expect(slots.get('run-a')?.isActive).toBe(true);
+    expect(slots.get('run-b')?.isActive).toBe(false);
+
+    await expect(repository.selectSlot('run-b')).rejects.toBeInstanceOf(SaveLoadError);
+    expect((await db.hotSeatActive.get('active'))?.runId).toBe('run-a');
+
+    const unsupportedRow = { ...stored, saveSchemaVersion: 99 };
+    await db.hotSeatRuns.put(unsupportedRow as unknown as typeof stored);
+    const unsupportedLoad = await repository.loadRun('run-b').catch((error: unknown) => error);
+    expect(unsupportedLoad).toBeInstanceOf(SaveLoadError);
+    expect((unsupportedLoad as SaveLoadError).kind).toBe('unsupported');
+    expect((await repository.listSlots()).some((slot) => slot.runId === 'run-b')).toBe(true);
+
+    // Deleting the corrupt slot cleans it up without touching the healthy active slot.
+    await repository.deleteSlot('run-b');
+    expect(await repository.loadRun('run-b')).toBeNull();
+    expect(await db.hotSeatSlotSummaries.get('run-b')).toBeUndefined();
+    expect(await repository.loadActiveRun()).toEqual(runA);
+    expect((await repository.listSlots()).map((slot) => slot.runId)).toEqual(['run-a']);
+  } finally {
+    db.close();
+  }
+});
+
+test('corrupt summary metadata or pointer is isolated in listSlots and healthy saves stay accessible', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-summary-corrupt'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const runB = buildState({ runId: 'run-b', scenarioId: 'sas-2023', seasonYear: 2023 });
+    await repository.createSlot(runA, 'Healthy A');
+    await repository.createSlot(runB, 'Damaged B');
+    const summaryB = await db.hotSeatSlotSummaries.get('run-b');
+    if (summaryB === undefined) throw new Error('expected stored summary');
+    await db.hotSeatSlotSummaries.put({ ...summaryB, saveSchemaVersion: 99 } as unknown as typeof summaryB);
+
+    let slots = await repository.listSlots();
+    expect(slots.map((slot) => [slot.runId, slot.name])).toEqual([['run-a', 'Healthy A']]);
+    expect(await db.hotSeatSlotSummaries.get('run-b')).toMatchObject({ saveSchemaVersion: 99 });
+    expect(await repository.loadRun('run-b')).toEqual(runB);
+    await expect(repository.selectSlot('run-b')).rejects.toBeInstanceOf(SaveLoadError);
+
+    await db.hotSeatSlotSummaries.delete('run-b');
+    await db.hotSeatRuns.delete('run-b');
+    await db.hotSeatActive.put({
+      saveSchemaVersion: 1,
+      recordId: 'active',
+      runId: 'run-a',
+      state: runA,
+    } as unknown as StoredHotSeatActive);
+    const badPointerLoad = await repository.loadActiveRun().catch((error: unknown) => error);
+    expect(badPointerLoad).toBeInstanceOf(SaveLoadError);
+    expect((badPointerLoad as SaveLoadError).kind).toBe('corrupt');
+    slots = await repository.listSlots();
+    expect(slots.map((slot) => [slot.runId, slot.isActive])).toEqual([['run-a', false]]);
+    await repository.selectSlot('run-a');
+    expect(String((await repository.loadActiveRun())?.runId)).toBe('run-a');
+    expect((await repository.listSlots())[0]?.isActive).toBe(true);
+
+    await db.hotSeatActive.put({
+      saveSchemaVersion: 1,
+      recordId: 'active',
+      runId: 'missing-run',
+    });
+    const danglingLoad = await repository.loadActiveRun().catch((error: unknown) => error);
+    expect((danglingLoad as SaveLoadError).kind).toBe('corrupt');
+    expect((await repository.listSlots()).map((slot) => [slot.runId, slot.isActive])).toEqual([
+      ['run-a', false],
+    ]);
+    const runC = buildState({ runId: 'run-c', scenarioId: 'bkn-2013', seasonYear: 2013 });
+    await repository.createSlot(runC, 'Recovered');
+    expect(String((await repository.loadActiveRun())?.runId)).toBe('run-c');
+    const afterRecover = new Map(
+      (await repository.listSlots()).map((slot) => [slot.runId, slot.isActive]),
+    );
+    expect(afterRecover.get('run-a')).toBe(false);
+    expect(afterRecover.get('run-c')).toBe(true);
+    await repository.clearActiveRun();
+    expect(await repository.loadActiveRun()).toBeNull();
+    expect((await repository.listSlots()).map((slot) => slot.runId)).toEqual(['run-a']);
+  } finally {
+    db.close();
+  }
+});
+
+test('v35 single-save database resets Hot Seat and drops retired stores on the real v36 upgrade', async () => {
+  resetIndexedDb();
+  const name = testDatabaseName('hot-seat-v35-upgrade');
+  const legacyState = buildState({
+    runId: 'legacy-run',
+    scenarioId: 'okc-2012',
+    seasonYear: 2012,
+  });
+  const old = new Dexie(name);
+  old.version(35).stores(HOOP_RUSH_DATABASE_STORES_V35);
+  await old.open();
+  await old.table('profiles').put({ id: 'profile-keep', displayName: 'Keep Me' });
+  await old.table('profileSelection').put({ id: 'selection', profileId: 'profile-keep' });
+  await old.table('classicDrafts').put({ recordId: 'classic-draft', marker: 'keep-classic' });
+  await old.table('rewriteActive').put({ recordId: 'active', runId: 'drop-rewrite' });
+  await old.table('fullCourtActive').put({ recordId: 'active', runId: 'drop-full-court' });
+  await old.table('capRushActive').put({ recordId: 'active', runId: 'keep-cap-rush' });
+  await old.table('hotSeatActive').put({
+    saveSchemaVersion: 1,
+    recordId: 'active',
+    runId: 'legacy-run',
+    updatedAtIso: legacyState.updatedAtIso,
+    state: legacyState,
+  });
+  await old.table('hotSeatScenarioRecords').put({
+    saveSchemaVersion: 1,
+    scenarioId: 'okc-2012',
+    best: null,
+    final: null,
+    updatedAtIso: legacyState.updatedAtIso,
+  });
+  old.close();
+
+  const current = new HoopRushDatabase(name);
+  await current.open();
+  expect(current.verno).toBe(36);
+  const declaredNames = current.tables.map((table) => table.name);
+  const underlyingStoreNames = current.backendDB().objectStoreNames;
+  expect(underlyingStoreNames.contains('profiles')).toBe(true);
+  expect(underlyingStoreNames.contains('fullCourtActive')).toBe(false);
+  expect(underlyingStoreNames.contains('rewriteActive')).toBe(false);
+  expect(declaredNames).not.toContain('fullCourtActive');
+  expect(declaredNames).not.toContain('rewriteActive');
+  expect(await current.table('profiles').get('profile-keep')).toEqual({
+    id: 'profile-keep',
+    displayName: 'Keep Me',
+  });
+  expect(await current.table('profileSelection').get('selection')).toEqual({
+    id: 'selection',
+    profileId: 'profile-keep',
+  });
+  expect(await current.table('classicDrafts').get('classic-draft')).toMatchObject({
+    marker: 'keep-classic',
+  });
+  expect(await current.table('capRushActive').get('active')).toMatchObject({
+    runId: 'keep-cap-rush',
+  });
+  expect(await current.hotSeatActive.count()).toBe(0);
+  expect(await current.hotSeatScenarioRecords.count()).toBe(0);
+  expect(await current.hotSeatRuns.count()).toBe(0);
+  expect(await current.hotSeatSlotSummaries.count()).toBe(0);
+
+  const repository = createHotSeatRepository(current);
+  expect(await repository.loadActiveRun()).toBeNull();
+  expect(await repository.listSlots()).toEqual([]);
+  const fresh = buildState({ runId: 'fresh-run', scenarioId: 'sas-2023', seasonYear: 2023 });
+  await repository.createSlot(fresh, 'Fresh Slot');
+  const finalState = completed(fresh, {
+    score: 81,
+    grade: 'B+',
+    revision: 1,
+    updatedAtIso: LATER,
+  });
+  await repository.saveRun(finalState, 0);
+  current.close();
+
+  const reopened = new HoopRushDatabase(name);
+  try {
+    const reopenedRepository = createHotSeatRepository(reopened);
+    expect(await reopenedRepository.loadActiveRun()).toEqual(finalState);
+    expect((await reopenedRepository.listSlots()).map((slot) => [slot.runId, slot.name])).toEqual([
+      ['fresh-run', 'Fresh Slot'],
+    ]);
+    expect((await reopenedRepository.loadScenarioRecord('sas-2023'))?.best).toMatchObject({
+      score: 81,
+      grade: 'B+',
+    });
+    expect(await reopened.table('profiles').get('profile-keep')).toEqual({
+      id: 'profile-keep',
+      displayName: 'Keep Me',
+    });
+  } finally {
+    reopened.close();
+  }
+});
+
+test('listSlots derives kind from state.variant and omits scenarioId when absent', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-kinds'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const legacy = stateWith(
+      buildState({ runId: 'run-legacy', scenarioId: 'okc-2012', seasonYear: 2012 }),
+      (state) => {
+        delete state.variant;
+      },
+    );
+    const franchise = stateWith(
+      buildState({ runId: 'run-franchise', scenarioId: 'okc-2012', seasonYear: 2012 }),
+      (state) => {
+        state.variant = 'franchise';
+        delete state.header.scenarioId;
+      },
+    );
+    const historical = stateWith(
+      buildState({ runId: 'run-historical', scenarioId: 'sas-2023', seasonYear: 2023 }),
+      (state) => {
+        state.variant = 'historical';
+      },
+    );
+    const fantasy = stateWith(
+      buildState({ runId: 'run-fantasy', scenarioId: 'phi-2013', seasonYear: 2013 }),
+      (state) => {
+        state.variant = 'fantasy-draft';
+        delete state.header.scenarioId;
+      },
+    );
+    const hotSeat = stateWith(
+      buildState({ runId: 'run-hot-seat', scenarioId: 'bkn-2013', seasonYear: 2013 }),
+      (state) => {
+        state.variant = 'hot-seat';
+      },
+    );
+
+    await repository.createSlot(legacy, 'Legacy');
+    await repository.createSlot(franchise, 'Franchise');
+    await repository.createSlot(historical, 'Historical');
+    await repository.createSlot(fantasy, 'Fantasy');
+    await repository.createSlot(hotSeat, 'Hot Seat');
+
+    const slots = new Map((await repository.listSlots()).map((slot) => [slot.runId, slot]));
+    expect(slots.get('run-legacy')?.kind).toBe('hot-seat');
+    expect(slots.get('run-legacy')?.scenarioId).toBe('okc-2012');
+    expect(slots.get('run-franchise')?.kind).toBe('franchise');
+    expect(slots.get('run-franchise') && 'scenarioId' in slots.get('run-franchise')!).toBe(false);
+    expect(slots.get('run-historical')?.kind).toBe('historical');
+    expect(slots.get('run-historical')?.scenarioId).toBe('sas-2023');
+    expect(slots.get('run-fantasy')?.kind).toBe('fantasy-draft');
+    expect(slots.get('run-fantasy') && 'scenarioId' in slots.get('run-fantasy')!).toBe(false);
+    expect(slots.get('run-hot-seat')?.kind).toBe('hot-seat');
+    expect(slots.get('run-hot-seat')?.isActive).toBe(true);
+    expect(slots.get('run-fantasy')?.isActive).toBe(false);
   } finally {
     db.close();
   }

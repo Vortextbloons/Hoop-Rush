@@ -28,7 +28,7 @@
     capTierLabel,
     capTierTone,
     deadlineStatusOf,
-    displayDollarYearLabel,
+    displayDollarYearLabelForRun,
     displayDollarsOf,
     formatMoneyForScenario,
     userRosterOf,
@@ -44,7 +44,7 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
+  const scenarioId = $derived(run.header.scenarioId);
   const roster = $derived(userRosterOf(run));
   const deadline = $derived(deadlineStatusOf(run));
   const tradeLockReason = $derived(
@@ -155,7 +155,7 @@
       <div class="flex items-center justify-between gap-3 lg:block">
         <div>
           <p class="hs-kicker">
-            Player payroll · {run.seasonYear} ({displayDollarYearLabel(scenarioId)})
+            Player payroll · {run.seasonYear} ({displayDollarYearLabelForRun(run)})
           </p>
           <p class="hs-num mt-0.5 text-3xl font-extrabold">
             {formatMoneyForScenario(capPresentation.payrollDollars, scenarioId)}

@@ -1,6 +1,7 @@
 <script lang="ts">
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
+  import { page } from '$app/state';
   import type { RouteId } from './$types';
   import type {
     ClassicDraftState,
@@ -26,11 +27,13 @@
     saveClassicDraftState,
   } from '#lib/classic-draft.js';
   import {
+    classicDraftVisibleToGuard,
     registerClassicDraftNavigationGuard,
     setClassicGuardBypass,
     type ClassicGuardTarget,
   } from '#lib/features/challenge/classic-nav-guard.js';
   import { startClassicRun } from '#lib/features/challenge/start-challenge-run.js';
+  import QuickPlaySandbox from '#lib/features/challenge/quick-play-sandbox.svelte';
   import { leaguePrecompute } from '#lib/features/challenge/league-precompute.js';
   import { randomUUID } from '#lib/ids.js';
   import { poolSortLabel, presentationForVariant, variantLabel } from '#lib/draft-presentation.js';
@@ -98,7 +101,7 @@
   let unregister: (() => void) | null = null;
   $effect(() => {
     unregister = registerClassicDraftNavigationGuard(
-      () => draft,
+      () => classicDraftVisibleToGuard(draft, sandboxPreset),
       (target) => {
         guardTarget = target;
         guardOpen = true;
@@ -164,6 +167,13 @@
     manifest && index ? buildClassicCatalog(manifest, index) : [],
   );
   const presentation = $derived(presentationForVariant(draft?.variant ?? 'ratings'));
+  const sandboxPreset = $derived(page.url.searchParams.get('variant') === 'sandbox');
+  function chooseSandboxFormat() {
+    void goto(resolve('/classic?variant=sandbox'), { replaceState: true });
+  }
+  function showClassicFormats() {
+    void goto(resolve('/classic'), { replaceState: true });
+  }
   const roll = $derived(draft?.roll ?? null);
 
   const rollFranchise = $derived(
@@ -405,13 +415,17 @@
 </script>
 
 <svelte:head>
-  <title>Classic | Hoop Rush</title>
+  <title>Quick Play | Hoop Rush</title>
 </svelte:head>
 
 <PageShell as="section" width="xl" padding="md">
   <PageHeader
-    eyebrow="Classic"
-    title={draft ? `Classic · ${variantLabel(draft.variant)}` : 'Five draft rounds'}
+    eyebrow="Quick Play"
+    title={sandboxPreset
+      ? 'Draft any five'
+      : draft
+        ? `Quick Play · ${variantLabel(draft.variant)}`
+        : 'Pick a format, play 82'}
   >
     {#snippet actions()}
       <ActionLink href={resolve('/')} tone="ghost" size="sm">Back</ActionLink>
@@ -445,6 +459,23 @@
       <div class="mt-8">
         <EmptyState kind="loading" title="Loading players…" message="Getting rosters ready." />
       </div>
+    {:else if sandboxPreset}
+      <div class="mt-10 flex flex-col gap-6">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <p class="text-sm text-muted-foreground">
+            <span class="font-semibold text-foreground">Sandbox free</span>
+            — any five peak seasons. No rounds, no rerolls.
+          </p>
+          <button
+            type="button"
+            onclick={showClassicFormats}
+            class="text-sm font-semibold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            All Quick Play formats
+          </button>
+        </div>
+        <QuickPlaySandbox {manifest} {index} />
+      </div>
     {:else if draftError}
       <div class="mt-8">
         <EmptyState
@@ -461,9 +492,9 @@
     {:else if !draft}
       <div class="mt-10 flex flex-col gap-6 pb-10">
         <div>
-          <span class="text-label text-muted-foreground"> Choose a variant </span>
+          <span class="text-label text-muted-foreground"> Choose a format </span>
         </div>
-        <div class="grid gap-3 sm:grid-cols-2 sm:gap-4">
+        <div class="grid gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
           <button
             type="button"
             onclick={() => startDraft('ratings')}
@@ -496,6 +527,27 @@
             </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ball Knowledge draft
+              <span
+                aria-hidden="true"
+                class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+              >
+                →
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            onclick={chooseSandboxFormat}
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+          >
+            <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
+              Sandbox Free
+            </h3>
+            <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+              Any five peak seasons. No rounds, no rerolls — you choose every slot.
+            </p>
+            <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
+              Start Sandbox free draft
               <span
                 aria-hidden="true"
                 class="transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"

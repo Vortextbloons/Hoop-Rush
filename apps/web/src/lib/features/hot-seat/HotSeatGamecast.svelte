@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { HotSeatGamePlayback, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import { unitNameForPlayerIds } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
@@ -14,10 +13,12 @@
   import { gamecastLiveScore } from '#lib/gamecast/gamecast-live-score.js';
   import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import {
-    fullCourtGamecastFold,
-    fullCourtPossessionCursor,
-    type FullCourtLiveLine,
-  } from '#lib/features/full-court/full-court-gamecast.js';
+    leagueGamecastFold,
+    leaguePossessionCursor,
+    leaguePossessionLabel,
+    leagueUnitNameFor,
+    type LeagueLiveLine,
+  } from '#lib/gamecast/gamecast-league-fold.js';
   import { formatClock } from '#lib/format.js';
   import { onMount, untrack } from 'svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -87,20 +88,14 @@
   const finished = $derived(total === 0 || cursor >= total);
   const progress = $derived(total === 0 ? 1 : Math.min(1, cursor / total));
 
-  const fold = $derived(fullCourtGamecastFold(game));
+  const fold = $derived(leagueGamecastFold(game));
   const view = $derived(fold.viewAt(cursor));
   const frame = $derived(view.frame);
   const userBox = $derived(homeIsUser ? view.box.home : view.box.away);
   const opponentBox = $derived(homeIsUser ? view.box.away : view.box.home);
   const liveScore = $derived(gamecastLiveScore(game.result, userSide, frame, finished));
   const { userScore, opponentScore, leader } = $derived(liveScore);
-  const possession = $derived(
-    frame.kind === 'trip' && frame.side !== null
-      ? frame.side === userSideIndex
-        ? 'Your ball'
-        : 'Opponent ball'
-      : null,
-  );
+  const possession = $derived(leaguePossessionLabel(frame, userSideIndex));
 
   const userTeamName = $derived(game.result[userSide].displayName);
   const opponentTeamName = $derived(game.result[homeIsUser ? 'away' : 'home'].displayName);
@@ -141,24 +136,13 @@
     readonly playerId: string;
   }
 
-  function unitNameFor(
-    team: HotSeatGamePlayback['result']['home'],
-    playerIds: readonly string[],
-  ): string | null {
-    return unitNameForPlayerIds(
-      team.units,
-      team.players.map((player) => player.playerId),
-      playerIds,
-    );
-  }
-
   function rowDetail(
-    line: FullCourtLiveLine,
+    line: LeagueLiveLine,
     team: HotSeatGamePlayback['result']['home'],
     onCourtIds: readonly string[],
   ): string {
     return (
-      (onCourtIds.includes(line.playerId) ? unitNameFor(team, onCourtIds) : null) ??
+      (onCourtIds.includes(line.playerId) ? leagueUnitNameFor(team, onCourtIds) : null) ??
       (line.startedGame ? 'Starter' : 'Bench')
     );
   }
@@ -168,7 +152,7 @@
       panelSide: 'home' | 'away',
       team: HotSeatGamePlayback['result']['home'],
       teamSide: 'home' | 'away',
-      box: readonly FullCourtLiveLine[],
+      box: readonly LeagueLiveLine[],
       score: number,
     ): GamecastLivePanelSide<HotSeatPanelRow> => ({
       side: panelSide,
@@ -205,7 +189,7 @@
 
   function step(direction: -1 | 1): void {
     playback.pause();
-    playback.seek(fullCourtPossessionCursor(game.tape, cursor, direction));
+    playback.seek(leaguePossessionCursor(game.tape, cursor, direction));
   }
 
   function seek(value: number): void {

@@ -10,14 +10,24 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { formatMoneyForScenario } from './hot-seat-presentation.js';
 import {
+  availableTradeSelection,
   buildTradeSideLines,
+  draftAssetTradePieceOf,
+  draftNightPiecesForTeam,
+  draftTradeVerdictOf,
+  filterTradePieces,
   formatSignedTradeMoney,
+  formatSignedValue,
   headlineAssetFor,
   offerValueDelta,
   packageCountLabel,
+  playerTradePieceOf,
   sortOffersByValue,
+  sumTradeSalaries,
+  toggleTradePieceId,
   tradeProposalLines,
   tradeSalaryImpact,
+  tradeSelectionLines,
   tradeVerdictOf,
   type TradeVerdictInput,
 } from './hot-seat-trade.js';
@@ -281,5 +291,139 @@ describe('hot-seat trade helpers', () => {
     });
     expect(tradeVerdictOf(verdictInput()).canExecute).toBe(true);
     expect(tradeVerdictOf(verdictInput({ busy: true })).canExecute).toBe(false);
+  });
+
+  test('toggle, salary sums, and signed values are shared by both builders', () => {
+    expect(toggleTradePieceId(['a'], 'b')).toEqual(['a', 'b']);
+    expect(toggleTradePieceId(['a', 'b'], 'a')).toEqual(['b']);
+    const salaries = new Map([
+      ['p1', 12],
+      ['p2', 8],
+    ]);
+    expect(sumTradeSalaries(['p1', 'missing', 'p2'], (id) => salaries.get(id))).toBe(20);
+    expect(formatSignedValue(3.25)).toBe('+3.3');
+    expect(formatSignedValue(-1.5)).toBe('-1.5');
+    expect(formatSignedValue(0)).toBe('+0.0');
+  });
+
+  test('piece options map players and picks into the shared row model', () => {
+    const p = player('p1', 'Chet Holmgren', 87.4, 9_000_000);
+    const piece = playerTradePieceOf(p, 'okc-2012', ['available']);
+    expect(piece).toMatchObject({
+      id: 'p1',
+      kind: 'player',
+      group: 'player',
+      label: 'Chet Holmgren',
+      overall: 87,
+      playerId: 'p1',
+      locked: false,
+      tags: ['available'],
+      salaryDollars: 9_000_000,
+    });
+    expect(piece.meta).toContain('SG');
+
+    const pick = draftAssetTradePieceOf(pickAsset('a2', 2027, 'lottery', 'swap'), () => 'BOS', {
+      frozen: true,
+    });
+    expect(pick).toMatchObject({
+      kind: 'swap',
+      label: '2027 1st swap vs BOS',
+      frozen: true,
+      trailingLabel: 'vs BOS',
+    });
+  });
+
+  test('draft-night pieces order live, future, locked swaps, then locked and free players', () => {
+    const lockedPlayer = {
+      ...player('p9', 'No Clause', 80),
+      contract: { salaryDollars: 5_000_000, yearsRemaining: 3, noTradeClause: true },
+    } as unknown as HotSeatPlayer;
+    const pieces = draftNightPiecesForTeam({
+      teamId: 'thunder',
+      draftYear: 2026,
+      remainingSlots: [
+        {
+          pickId: 'live-1',
+          pickNumber: 7,
+          round: 1,
+          teamId: 'thunder',
+          originalTeamId: 'thunder',
+        },
+        {
+          pickId: 'live-2',
+          pickNumber: 21,
+          round: 1,
+          teamId: 'celtics',
+          originalTeamId: 'thunder',
+        },
+      ],
+      draftAssets: [
+        pickAsset('future-1', 2028),
+        pickAsset('swap-1', 2027, 'unprotected', 'swap'),
+        pickAsset('past-1', 2025),
+      ],
+      players: [player('p1', 'Alpha', 90), lockedPlayer],
+      abbrOf: (id) => id.toUpperCase(),
+      scenarioId: 'okc-2012',
+    });
+
+    expect(pieces.map((piece) => piece.id)).toEqual(['live-1', 'future-1', 'swap-1', 'p1', 'p9']);
+    expect(pieces[0]).toMatchObject({ kind: 'live-pick', label: '#7 live pick' });
+    expect(pieces[2]).toMatchObject({ kind: 'swap', locked: true, lockLabel: 'Swap locked' });
+    expect(pieces[4]).toMatchObject({ locked: true, lockLabel: 'No-trade' });
+    expect(filterTradePieces(pieces, 'swap').map((piece) => piece.id)).toEqual(['swap-1']);
+    expect(filterTradePieces(pieces, '  ')).toHaveLength(5);
+  });
+
+  test('selection lines and availability prune stale draft-night picks', () => {
+    const pieces = draftNightPiecesForTeam({
+      teamId: 'thunder',
+      draftYear: 2026,
+      remainingSlots: [],
+      draftAssets: [pickAsset('future-1', 2028)],
+      players: [player('p1', 'Alpha Wing', 88, 11_000_000)],
+      abbrOf: (id) => id.toUpperCase(),
+      scenarioId: 'okc-2012',
+    });
+    expect(
+      tradeSelectionLines(pieces, ['future-1', 'p1', 'gone']).map((line) => line.label),
+    ).toEqual(['2028 1st (CELTICS)', 'Alpha Wing']);
+    expect(availableTradeSelection(pieces, ['p1', 'gone'], ['future-1', 'gone-2'])).toEqual({
+      playerIds: ['p1' as PlayerId],
+      assetIds: ['future-1'],
+    });
+  });
+
+  test('draft verdict shares tones with the regular room and preserves offer gating', () => {
+    const base = {
+      hasUserSide: true,
+      hasPartnerSide: true,
+      busy: false,
+      previewBusy: false,
+      previewCurrent: false,
+      preview: null,
+    };
+    expect(draftTradeVerdictOf({ ...base, hasUserSide: false, hasPartnerSide: false }).tone).toBe(
+      'empty',
+    );
+    expect(draftTradeVerdictOf({ ...base, hasPartnerSide: false }).tone).toBe('incomplete');
+    expect(draftTradeVerdictOf({ ...base, previewBusy: true }).tone).toBe('pending');
+    expect(
+      draftTradeVerdictOf({
+        ...base,
+        previewCurrent: true,
+        preview: { executable: true, reasons: [] },
+      }),
+    ).toMatchObject({ tone: 'approved', canExecute: true });
+    expect(
+      draftTradeVerdictOf({
+        ...base,
+        previewCurrent: true,
+        preview: { executable: false, reasons: ['Nope', 'Also nope'] },
+      }),
+    ).toMatchObject({ tone: 'declined', detail: 'Nope', canExecute: false });
+    // No preview yet: the engine still prices on dispatch.
+    expect(draftTradeVerdictOf(base).canExecute).toBe(true);
+    expect(draftTradeVerdictOf({ ...base, busy: true }).canExecute).toBe(false);
   });
 });

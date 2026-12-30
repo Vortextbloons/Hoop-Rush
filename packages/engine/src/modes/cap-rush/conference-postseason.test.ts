@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  CAP_RUSH_PLAYOFF_ROUNDS,
-  CAP_RUSH_SERIES_WINS,
+  NBA_PLAYOFF_ROUNDS,
+  NBA_PLAYOFF_SERIES_WINS,
   capRushSeriesComplete,
   capRushSeriesWinner,
   seedSchema,
@@ -101,7 +101,7 @@ describe('cap rush conference postseason', () => {
       finalsMvp: null,
       completedAt: null,
     };
-    for (let round = 1; round <= CAP_RUSH_PLAYOFF_ROUNDS; round += 1) {
+    for (let round = 1; round <= NBA_PLAYOFF_ROUNDS; round += 1) {
       if (round > 1) {
         postseason = capRushRefreshConferencePostseason({
           postseason,
@@ -129,10 +129,10 @@ describe('cap rush conference postseason', () => {
     expect(postseason.series.every(capRushSeriesComplete)).toBe(true);
     expect(postseason.championTeamId).not.toBeNull();
     const finals = postseason.series.find(
-      (entry) => entry.round === CAP_RUSH_PLAYOFF_ROUNDS && entry.seriesSlot === 0,
+      (entry) => entry.round === NBA_PLAYOFF_ROUNDS && entry.seriesSlot === 0,
     );
     expect(finals).toBeDefined();
     if (finals !== undefined) expect(capRushSeriesWinner(finals)).toBe(postseason.championTeamId);
-    expect(CAP_RUSH_SERIES_WINS).toBe(4);
+    expect(NBA_PLAYOFF_SERIES_WINS).toBe(4);
   });
 });

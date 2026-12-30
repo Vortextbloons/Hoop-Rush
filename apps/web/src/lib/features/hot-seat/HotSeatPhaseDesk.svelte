@@ -5,10 +5,12 @@
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
+    clockLabelForRun,
     phaseLabel,
-    seasonIndexOf,
     seasonLoopSteps,
+    showsOwnerPressure,
     userTeamOf,
+    variantOfRun,
   } from './hot-seat-presentation.js';
 
   let {
@@ -20,6 +22,8 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
+  const variant = $derived(variantOfRun(run));
+  const ownerPressure = $derived(showsOwnerPressure(variant));
   const steps = $derived(seasonLoopSteps(run.phase));
   const currentStep = $derived(
     Math.max(1, steps.findIndex((step) => step.state === 'current') + 1),
@@ -35,7 +39,7 @@
 >
   <div class="hs-phase-copy">
     <p class="hs-label text-[var(--hs-rim-text)]">
-      {run.seasonKey} · Year {seasonIndexOf(run)} of {run.header.clockYears} · {team.abbreviation}
+      {run.seasonKey} · {clockLabelForRun(run, variant)} · {team.abbreviation}
     </p>
     <h2 class="hs-phase-title">{phaseLabel(run.phase)}</h2>
 
@@ -113,8 +117,16 @@
           </div>
         {:else}
           <p class="hs-phase-body">
-            Roll the calendar forward to lock this season into the franchise archive and trigger the
-            annual ownership review.
+            {#if ownerPressure}
+              Roll the calendar forward to lock this season into the franchise archive and trigger
+              the annual ownership review.
+            {:else if variant === 'historical'}
+              Close out the one-season challenge and compare this ending against what actually
+              happened.
+            {:else}
+              Roll the calendar forward to lock this season into franchise history and start the
+              next year.
+            {/if}
           </p>
           <div class="hs-phase-actions">
             <Button

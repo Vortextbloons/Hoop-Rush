@@ -1,10 +1,10 @@
-import type { EffectsHook } from '../../game/effects.ts';
-import { MAX_PERIODS_HARD_CAP } from '../../sim/clock.ts';
-import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
-import type { EngineContext } from '../../sim/kernel.ts';
-import { createGameState, createTripContext, resolveTrip } from '../../sim/possession.ts';
-import { GameRecorder, type SideIndex } from '../../sim/recorder.ts';
-import { createRng } from '../../sim/rng.ts';
+import type { EffectsHook } from '../game/effects.ts';
+import { MAX_PERIODS_HARD_CAP } from '../sim/clock.ts';
+import { ENGINE_CONSTANTS } from '../sim/constants.ts';
+import type { EngineContext } from '../sim/kernel.ts';
+import { createGameState, createTripContext, resolveTrip } from '../sim/possession.ts';
+import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
+import { createRng } from '../sim/rng.ts';
 import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_MIN_ROSTER,
