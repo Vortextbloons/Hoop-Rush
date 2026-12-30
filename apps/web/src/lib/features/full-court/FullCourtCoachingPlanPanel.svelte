@@ -1,18 +1,12 @@
 <script lang="ts">
-  import type {
-    FullCourtBlueprint,
-    FullCourtCoachingPlan,
-    FullCourtTactics,
-    SimulationPlayer,
-  } from '@hoop-rush/data-contracts';
-  import type { SaveFullCourtBlueprintOptions } from '@hoop-rush/application/full-court';
-  import type { FullCourtBlueprintBindingPreview } from '@hoop-rush/engine';
+  import type { FullCourtTactics, SimulationPlayer } from '@hoop-rush/data-contracts';
+  import { FULL_COURT_HISTORICAL_PRESETS } from '@hoop-rush/application/full-court';
   import { Hand, Send, Target } from '@lucide/svelte';
   import type { LucideIcon } from '@lucide/svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import FullCourtBlueprintPicker from './FullCourtBlueprintPicker.svelte';
   import FullCourtHierarchyCards from './FullCourtHierarchyCards.svelte';
   import FullCourtRoleCards from './FullCourtRoleCards.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
@@ -20,7 +14,6 @@
     FULL_COURT_DEFENSE_LABELS,
     FULL_COURT_OFFENSE_LABELS,
     FULL_COURT_PACE_LABELS,
-    activeRotationForBlueprint,
     fullCourtPassingReadSummaries,
     fullCourtTacticsSummary,
     historicalThreePointShare,
@@ -33,7 +26,6 @@
   let {
     draft,
     roster,
-    defaultRotation,
     art = null,
     locked,
     readOnly,
@@ -47,16 +39,11 @@
     onShotEmphasisChange,
     onBallMovementChange,
     onApplyTactics,
-    onApplyBlueprint,
     onHierarchyRoleChange,
     onPlaymakingRoleChange,
-    onListBlueprints,
-    onSaveBlueprint,
-    onRemoveBlueprint,
   }: {
     draft: FullCourtCoachingDraft;
     roster: readonly SimulationPlayer[];
-    defaultRotation: NonNullable<FullCourtCoachingPlan['rotation']>;
     art?: FullCourtArt | null;
     locked: boolean;
     readOnly: boolean;
@@ -70,22 +57,11 @@
     onShotEmphasisChange: (value: string) => void;
     onBallMovementChange: (enabled: boolean) => void;
     onApplyTactics: (tactics: FullCourtTactics, label: string) => void;
-    onApplyBlueprint: (
-      blueprint: FullCourtBlueprint,
-      preview: FullCourtBlueprintBindingPreview,
-    ) => void;
     onHierarchyRoleChange: (
       role: keyof FullCourtOffensiveHierarchyDraft,
       playerId: string | null,
     ) => void;
     onPlaymakingRoleChange: (role: PlaymakingRole, playerId: string | null) => void;
-    onListBlueprints?: () => Promise<FullCourtBlueprint[]>;
-    onSaveBlueprint?: (
-      name: string,
-      tactics: FullCourtTactics,
-      options?: SaveFullCourtBlueprintOptions,
-    ) => Promise<FullCourtBlueprint>;
-    onRemoveBlueprint?: (name: string) => Promise<void>;
   } = $props();
 
   const labelOptions = (labels: Readonly<Record<string, string>>) =>
@@ -145,7 +121,6 @@
         ? 'Give up more outside shots to protect the rim and secure rebounds.'
         : "Use each player's usual defensive tendencies.",
   );
-  const blueprintRotation = $derived(activeRotationForBlueprint(draft, defaultRotation));
   const passingReadSummaries = $derived(fullCourtPassingReadSummaries(draft, roster));
   const reads = $derived(draft.passingReads?.[readHandler ?? ''] ?? []);
   const playmakingValues = $derived<Partial<Record<PlaymakingRole, string | null>>>({
@@ -274,19 +249,22 @@
       </p>
     {/if}
     {#if !readOnly}
-      <div class="mt-4 border-t border-line-soft pt-4">
-        <FullCourtBlueprintPicker
-          tactics={draft.tactics}
-          {roster}
-          rotation={blueprintRotation}
-          hierarchy={draft.hierarchy}
-          disabled={locked}
-          {onApplyTactics}
-          {onApplyBlueprint}
-          {onListBlueprints}
-          {onSaveBlueprint}
-          {onRemoveBlueprint}
-        />
+      <div class="mt-4 border-t border-line-soft pt-4" data-testid="full-court-strategy-presets">
+        <p class="ui-label">Historical tactics</p>
+        <div class="mt-2 flex flex-wrap gap-2">
+          {#each FULL_COURT_HISTORICAL_PRESETS as preset (preset.id)}
+            <Button
+              type="button"
+              tone="secondary"
+              size="sm"
+              disabled={locked}
+              title={preset.description}
+              onclick={() => onApplyTactics(preset.tactics, preset.name)}
+            >
+              {preset.name}
+            </Button>
+          {/each}
+        </div>
       </div>
     {/if}
   </Panel>

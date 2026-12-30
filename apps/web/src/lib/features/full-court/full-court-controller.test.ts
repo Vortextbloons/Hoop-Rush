@@ -537,54 +537,6 @@ describe('FullCourtController single-game broadcast', () => {
     }
   });
 
-  test('persists portable scoring roles through controller.saveBlueprint without player IDs', async () => {
-    const { first, second } = openFullCourtTestPair('fc-controller-blueprint');
-    try {
-      const { assets } = await seedCompletedDraft(first);
-      const controller = createFullCourtTestController({
-        db: first,
-        assets,
-      });
-      await controller.load();
-      const team = controller.season?.lock.season.teams.find(
-        (entry) => entry.teamId === controller.season?.lock.season.userTeamId,
-      );
-      if (team === undefined) throw new Error('Expected user team');
-
-      const saved = await controller.saveBlueprint(
-        '  Pace & Roles  ',
-        { pace: 'fast', offense: 'ball-movement', defense: 'pressure' },
-        {
-          hierarchy: {
-            primary: { kind: 'starter-slot', slot: 0, preferredPositions: ['PG'] },
-            secondary: { kind: 'bench-slot', benchIndex: 0, preferredPositions: ['PG'] },
-          },
-        },
-      );
-      expect(saved.name).toBe('Pace & Roles');
-      expect(saved.hierarchy).toEqual({
-        primary: { kind: 'starter-slot', slot: 0, preferredPositions: ['PG'] },
-        secondary: { kind: 'bench-slot', benchIndex: 0, preferredPositions: ['PG'] },
-      });
-      for (const player of team.roster) {
-        expect(JSON.stringify(saved)).not.toContain(player.playerId);
-      }
-
-      controller.dispose();
-      first.close();
-
-      const reloaded = createFullCourtTestController({
-        db: second,
-        assets,
-      });
-      expect(await reloaded.listBlueprints()).toEqual([saved]);
-      reloaded.dispose();
-    } finally {
-      first.close();
-      second.close();
-    }
-  });
-
   test('passes saved named units through simulation and reloads them', async () => {
     const { first, second } = openFullCourtTestPair('fc-controller-units');
     const worker = createFullCourtTestWorker();

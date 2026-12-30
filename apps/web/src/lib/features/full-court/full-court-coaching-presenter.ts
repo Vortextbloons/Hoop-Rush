@@ -4,8 +4,6 @@ import {
   FULL_COURT_MAX_PLAYER_MINUTES,
   FULL_COURT_MINUTE_TOTAL,
   FULL_COURT_MIN_ROTATION_PLAYERS,
-  type FullCourtBlueprint,
-  type FullCourtBlueprintHierarchy,
   type FullCourtCoachingPlan,
   type FullCourtPlayerHealth,
   type FullCourtTactics,
@@ -13,7 +11,6 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
-  buildFullCourtBlueprintHierarchy,
   defaultFullCourtCoachingRotation,
   fullCourtAvailabilityForGame,
   fullCourtIsRosterFive,
@@ -21,9 +18,6 @@ import {
   fullCourtPressureEnergyScale,
   fullCourtScoringOptionsConflict,
   projectFullCourtRotation,
-  resolveFullCourtBlueprintHierarchy,
-  type FullCourtBlueprintBindingPreview,
-  type FullCourtBlueprintRotationRef,
   type FullCourtGameInput,
   type FullCourtRotationPlanInput,
   type FullCourtRotationProjection,
@@ -586,71 +580,6 @@ export function fullCourtRotationSummary(minutes: FullCourtTeamMinutesView) {
             ? 'Rotation cleared to play.'
             : 'Availability appears once the season starts.',
   };
-}
-
-export function activeRotationForBlueprint(
-  draft: FullCourtCoachingDraft,
-  defaultRotation: CoachingRotation,
-): FullCourtBlueprintRotationRef {
-  return draft.rotationMode === 'custom'
-    ? { startingFive: draft.startingFive, minuteTargets: draft.minuteTargets }
-    : defaultRotation;
-}
-
-export function blueprintHierarchyFromDraft(
-  draft: FullCourtCoachingDraft,
-  roster: readonly SimulationPlayer[],
-  defaultRotation: CoachingRotation,
-): FullCourtBlueprintHierarchy | undefined {
-  const hierarchy = fullCourtOffensiveHierarchy(draft.hierarchy);
-  if (hierarchy === undefined) return undefined;
-  return buildFullCourtBlueprintHierarchy({
-    hierarchy,
-    roster,
-    rotation: activeRotationForBlueprint(draft, defaultRotation),
-  });
-}
-
-export interface FullCourtBlueprintChanges {
-  readonly tactics: FullCourtTactics;
-  readonly hierarchy: FullCourtOffensiveHierarchyDraft;
-  readonly preview: FullCourtBlueprintBindingPreview;
-  readonly changed: boolean;
-}
-
-/**
- * Resolves the tactics and portable scoring roles a saved blueprint contributes,
- * leaving the draft's rotation untouched.
- */
-export function fullCourtBlueprintChanges(
-  draft: FullCourtCoachingDraft,
-  blueprint: FullCourtBlueprint,
-  roster: readonly SimulationPlayer[],
-  defaultRotation: CoachingRotation,
-): FullCourtBlueprintChanges {
-  const preview = resolveFullCourtBlueprintHierarchy({
-    blueprint,
-    roster,
-    rotation: activeRotationForBlueprint(draft, defaultRotation),
-  });
-  const hierarchy: FullCourtOffensiveHierarchyDraft =
-    blueprint.hierarchy === undefined
-      ? { ...draft.hierarchy }
-      : {
-          primaryPlayerId: preview.hierarchy?.primaryPlayerId ?? null,
-          secondaryPlayerId: preview.hierarchy?.secondaryPlayerId ?? null,
-          floorGeneralPlayerId: preview.hierarchy?.floorGeneralPlayerId ?? null,
-        };
-  const changed =
-    blueprint.tactics.ballMovement !== draft.tactics.ballMovement ||
-    blueprint.tactics.pace !== draft.tactics.pace ||
-    blueprint.tactics.offense !== draft.tactics.offense ||
-    blueprint.tactics.defense !== draft.tactics.defense ||
-    hierarchy.primaryPlayerId !== draft.hierarchy.primaryPlayerId ||
-    hierarchy.secondaryPlayerId !== draft.hierarchy.secondaryPlayerId ||
-    hierarchy.floorGeneralPlayerId !== draft.hierarchy.floorGeneralPlayerId;
-
-  return { tactics: { ...blueprint.tactics }, hierarchy, preview, changed };
 }
 
 export function historicalThreePointShare(roster: readonly SimulationPlayer[]): number | null {

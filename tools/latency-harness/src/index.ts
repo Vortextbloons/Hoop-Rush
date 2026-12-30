@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 
-type Transport = 'cdc' | 'broadcast';
+type Transport = 'cdc' | 'broadcast' | 'room-broadcast';
 
 interface TimingStats {
   sampleCount: number;
@@ -122,6 +122,7 @@ function subscribeChannel(
   topic: string,
   configure: (channel: RealtimeChannel) => RealtimeChannel,
   timeoutMs: number,
+  channelOptions?: Parameters<SupabaseClient['channel']>[1],
 ): Promise<RealtimeChannel> {
   return new Promise((resolvePromise, reject) => {
     let settled = false;
@@ -131,7 +132,7 @@ function subscribeChannel(
         reject(new Error(`realtime subscribe timed out for ${topic}`));
       }
     }, timeoutMs);
-    const channel = configure(client.channel(topic)).subscribe((status, error) => {
+    const channel = configure(client.channel(topic, channelOptions)).subscribe((status, error) => {
       if (process.env.DEBUG === '1') {
         console.log(`  realtime ${topic} ${status}${error ? `: ${error.message}` : ''}`);
       }
@@ -259,6 +260,24 @@ async function runPair(
         ),
       config.eventTimeoutMs,
     );
+  } else if (transport === 'room-broadcast') {
+    const topic = `fixed-five:${roomId}`;
+    channel = await subscribeChannel(
+      clientB,
+      topic,
+      (c) =>
+        c.on('broadcast', { event: 'room-changed' }, (payload) => {
+          const commandId = (payload.payload as { commandId?: unknown } | undefined)?.commandId;
+          if (typeof commandId !== 'string') return;
+          const entry = pending.get(commandId);
+          if (!entry) return;
+          pending.delete(commandId);
+          entry.resolve(performance.now() - entry.sentAt);
+        }),
+      config.eventTimeoutMs,
+      { config: { private: true, broadcast: { self: false, ack: false } } },
+    );
+    await clientA.realtime.setAuth();
   } else {
     channel = await subscribeChannel(
       clientB,
@@ -284,7 +303,15 @@ async function runPair(
           (c) => c,
           config.eventTimeoutMs,
         )
-      : null;
+      : transport === 'room-broadcast'
+        ? await subscribeChannel(
+            clientA,
+            `fixed-five:${roomId}`,
+            (c) => c,
+            config.eventTimeoutMs,
+            { config: { private: true, broadcast: { self: false, ack: false } } },
+          )
+        : null;
 
   const probe = config.payloadBytes > 0 ? 'x'.repeat(config.payloadBytes) : undefined;
   const totalMessages = config.warmupPerPair + config.messagesPerPair;
@@ -307,6 +334,20 @@ async function runPair(
           pending.delete(commandId);
           throw new Error(`command rejected (${submitted.rejectionCode ?? 'unknown'})`);
         }
+      } else if (transport === 'room-broadcast') {
+        if (!sender) throw new Error('room-broadcast sender channel missing');
+        const sentAt = performance.now();
+        const submitted = await submitCommand(clientA, roomId, commandId, i % 2 === 0, probe);
+        submitAckMs = performance.now() - sentAt;
+        if (!submitted.accepted) {
+          pending.delete(commandId);
+          throw new Error(`command rejected (${submitted.rejectionCode ?? 'unknown'})`);
+        }
+        void sender.send({
+          type: 'broadcast',
+          event: 'room-changed',
+          payload: { commandId, probe },
+        });
       } else {
         if (!sender) throw new Error('broadcast sender channel missing');
         const sentAt = performance.now();
@@ -321,7 +362,7 @@ async function runPair(
       const peerDeliveryMs = await delivery;
       let clientToClientMs = peerDeliveryMs;
 
-      if (transport === 'cdc') {
+      if (transport === 'cdc' || transport === 'room-broadcast') {
         const syncStart = performance.now();
         const commands = await readCommandsAfter(clientB, roomId, bOrdinal);
         syncReadMs = performance.now() - syncStart;
@@ -408,7 +449,7 @@ function markdownReport(report: HarnessReport): string {
     const y = stage.syncReadMs;
     const c = stage.clientToClientMs;
     lines.push(
-      `| ${stage.transport} | ${stage.roomPairs} | ${stage.samples} | ${cell(s)} | ${a.p50Ms} | ${cell(r)} | ${stage.transport === 'cdc' ? y.p50Ms : '—'} | ${c.p50Ms} / ${c.p95Ms} / ${c.p99Ms} | ${stage.clientToClientVsSinglePlayer.p50Multiplier}x |`,
+      `| ${stage.transport} | ${stage.roomPairs} | ${stage.samples} | ${cell(s)} | ${a.p50Ms} | ${cell(r)} | ${stage.transport === 'broadcast' ? '—' : y.p50Ms} | ${c.p50Ms} / ${c.p95Ms} / ${c.p99Ms} | ${stage.clientToClientVsSinglePlayer.p50Multiplier}x |`,
     );
   }
   lines.push('', `Errors: ${report.errors.length === 0 ? 'none' : report.errors.join('; ')}`, '');
@@ -426,7 +467,10 @@ async function main(): Promise<void> {
   const transports: Transport[] = (process.env.TRANSPORTS ?? 'cdc,broadcast')
     .split(',')
     .map((part) => part.trim())
-    .filter((part): part is Transport => part === 'cdc' || part === 'broadcast');
+    .filter(
+      (part): part is Transport =>
+        part === 'cdc' || part === 'broadcast' || part === 'room-broadcast',
+    );
   if (transports.length === 0) throw new Error('TRANSPORTS must include cdc and/or broadcast');
 
   const config: HarnessReport['config'] = {

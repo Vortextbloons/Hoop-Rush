@@ -32,7 +32,7 @@ export {
 
 /**
  * Parent-owned tab selection. `home` is the matchup-led overview, `team` holds
- * the roster stats, moments, and lineup analysis, `awards` holds the award
+ * the roster stats and lineup analysis, `awards` holds the award
  * races and All-League teams, `league` holds the schedule and standings, and
  * `playoffs` holds the series and bracket.
  */

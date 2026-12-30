@@ -76,7 +76,6 @@ import type {
 } from '../schemas/cap-rush-multiplayer-record.ts';
 import type {
   StoredFullCourtActive,
-  StoredFullCourtBlueprint,
   StoredFullCourtCoaching,
   StoredFullCourtDraft,
   StoredFullCourtDraftCommand,
@@ -310,7 +309,6 @@ export class HoopRushDatabase extends Dexie {
   fullCourtSeasonScores!: Table<StoredFullCourtSeasonScore, [string, string]>;
   fullCourtPlayoffs!: EntityTable<StoredFullCourtPlayoffs, 'runId'>;
   fullCourtCoaching!: EntityTable<StoredFullCourtCoaching, 'runId'>;
-  fullCourtBlueprints!: EntityTable<StoredFullCourtBlueprint, 'key'>;
   fullCourtHistory!: EntityTable<StoredFullCourtHistory, 'runId'>;
   fullCourtNextGamePlans!: EntityTable<StoredFullCourtNextGamePlan, 'runId'>;
   fullCourtActive!: EntityTable<StoredFullCourtActive, 'recordId'>;

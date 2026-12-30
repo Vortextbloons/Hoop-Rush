@@ -1,30 +1,20 @@
 <script lang="ts">
-  import type {
-    FullCourtNotableMoment,
-    FullCourtPlayerSeasonRow,
-    FullCourtStandingsRow,
-  } from '@hoop-rush/engine';
+  import type { FullCourtPlayerSeasonRow, FullCourtStandingsRow } from '@hoop-rush/engine';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import type { FullCourtArt } from './full-court-art.ts';
   import type { FullCourtHistoryEntryView } from './full-court-history-presentation.ts';
-  import FullCourtGameMomentsStrip from './FullCourtGameMomentsStrip.svelte';
 
   let {
     entry,
     rosterStats,
     userRow,
-    art = null,
-    topMoments = [],
   }: {
     entry: FullCourtHistoryEntryView;
     rosterStats: readonly FullCourtPlayerSeasonRow[];
     userRow: FullCourtStandingsRow | null;
-    art?: FullCourtArt | null;
-    topMoments?: readonly FullCourtNotableMoment[];
   } = $props();
 
   const leader = $derived(
@@ -104,10 +94,3 @@
     <p class="mt-1 text-xs text-muted-foreground">{entry.benchBestGameLabel}</p>
   {/if}
 </Panel>
-
-{#if topMoments.length > 0}
-  <Panel as="section" padding="md" aria-label="Run notable moments">
-    <SectionHeading eyebrow="Highlights" title="Signature performances" level={2} size="sm" />
-    <FullCourtGameMomentsStrip moments={topMoments} {art} label="Signature performances" />
-  </Panel>
-{/if}

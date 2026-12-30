@@ -5,7 +5,6 @@ import {
   archiveFullCourtRun,
   fullCourtNextUserFixture,
   fullCourtRotationInputForPlan,
-  saveFullCourtBlueprint,
   saveFullCourtCoaching,
   startFullCourtPlayoffs,
   startFullCourtSeason,
@@ -17,7 +16,6 @@ import {
   type FullCourtAdvanceSeasonState,
   type FullCourtPinnedGamePlan,
   type FullCourtUserFixture,
-  type SaveFullCourtBlueprintOptions,
 } from '@hoop-rush/application/full-court';
 import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
@@ -26,7 +24,6 @@ import {
   canonicalJson,
   idSchema,
   seasonDigestHex,
-  type FullCourtBlueprint,
   type FullCourtCampFocus,
   type FullCourtCoachingPlan,
   type FullCourtCommand,
@@ -38,7 +35,6 @@ import {
   type FullCourtReportTarget,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
-  type FullCourtTactics,
   type FullCourtVariant,
   type Seed,
 } from '@hoop-rush/data-contracts';
@@ -658,27 +654,6 @@ export class FullCourtController {
       if (this.#isDisposed()) return;
       this.practice = report;
     });
-  }
-
-  listBlueprints(): Promise<FullCourtBlueprint[]> {
-    return this.#repositories.fullCourtBlueprintRepository.list();
-  }
-
-  saveBlueprint(
-    name: string,
-    tactics: FullCourtTactics,
-    options?: SaveFullCourtBlueprintOptions,
-  ): Promise<FullCourtBlueprint> {
-    return saveFullCourtBlueprint(
-      name,
-      tactics,
-      this.#repositories.fullCourtBlueprintRepository,
-      options,
-    );
-  }
-
-  removeBlueprint(name: string): Promise<void> {
-    return this.#repositories.fullCourtBlueprintRepository.remove(name);
   }
 
   async saveCoaching(plan: FullCourtCoachingPlan): Promise<boolean> {

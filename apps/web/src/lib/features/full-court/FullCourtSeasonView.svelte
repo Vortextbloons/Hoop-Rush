@@ -12,7 +12,6 @@
   import {
     buildFullCourtAwards,
     buildFullCourtImpact,
-    buildFullCourtNotableMoments,
     buildFullCourtSeasonStats,
     fullCourtStandings,
     type FullCourtCatalogIndex,
@@ -39,7 +38,6 @@
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
   import FullCourtGameDayPanel from './FullCourtGameDayPanel.svelte';
   import FullCourtLineupLab from './FullCourtLineupLab.svelte';
-  import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtRosterStatsPanel from './FullCourtRosterStatsPanel.svelte';
   import FullCourtPostseasonView from './FullCourtPostseasonView.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
@@ -190,14 +188,6 @@
   const regularComplete = $derived(played === NBA_REGULAR_SEASON_GAMES_PER_TEAM);
 
   const schedule = $derived(fullCourtUserSchedule(lock, scores));
-  const moments = $derived(
-    buildFullCourtNotableMoments({
-      teams: lock.season.teams,
-      userTeamId,
-      regularScores: scores,
-      ...(playoff === null ? {} : { series: playoff.series }),
-    }),
-  );
   let selectedSlot = $state<number | null>(null);
   const selectedSlotResolved = $derived.by(() => {
     if (selectedSlot !== null && schedule.some((cell) => cell.slot === selectedSlot)) {
@@ -210,9 +200,6 @@
     selectedSlotResolved === null
       ? null
       : (schedule.find((cell) => cell.slot === selectedSlotResolved) ?? null),
-  );
-  const selectedMoment = $derived(
-    selectedCell === null ? null : (moments.byGameId.get(selectedCell.gameId)?.[0] ?? null),
   );
 
   function opponentTeamOf(opponentId: string): TeamIdentity | null {
@@ -459,11 +446,6 @@
           <Button size="sm" tone="secondary" onclick={onEditRotation}>Review rotation</Button>
         {/if}
       </div>
-      {#if selectedMoment !== null}
-        <p class="w-full text-xs text-muted-foreground">
-          {selectedMoment.headline}: {selectedMoment.playerName ?? selectedMoment.teamName} ({selectedMoment.statLine})
-        </p>
-      {/if}
     </div>
   {/if}
 {/snippet}
@@ -678,12 +660,6 @@
     bind:impactOrder
     bind:showAllLineups
     bind:impactPlayerId
-  />
-
-  <FullCourtMomentsPanel
-    userMoments={moments.userMoments}
-    leagueMoments={moments.leagueMoments}
-    {art}
   />
 {/snippet}
 

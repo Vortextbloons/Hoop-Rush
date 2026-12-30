@@ -1,24 +1,17 @@
 <script lang="ts">
-  import {
-    buildFullCourtImpact,
-    buildFullCourtSeasonStats,
-    type FullCourtNotableMomentsSummary,
-  } from '@hoop-rush/engine';
+  import { buildFullCourtImpact, buildFullCourtSeasonStats } from '@hoop-rush/engine';
   import Badge from '#lib/components/ui/Badge.svelte';
   import LeagueScoringPanel from '#lib/components/basketball/LeagueScoringPanel.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import FullCourtLineupLab from './FullCourtLineupLab.svelte';
   import type { FullCourtReportData } from './full-court-report-data.ts';
-  import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtRosterStatsPanel from './FullCourtRosterStatsPanel.svelte';
 
   let {
     data,
-    moments = null,
     art = null,
   }: {
     data: FullCourtReportData;
-    moments?: FullCourtNotableMomentsSummary | null;
     art?: FullCourtArt | null;
   } = $props();
 
@@ -85,11 +78,3 @@
   bind:showAllLineups
   bind:impactPlayerId
 />
-
-{#if moments !== null}
-  <FullCourtMomentsPanel
-    userMoments={moments.userMoments}
-    leagueMoments={moments.leagueMoments}
-    {art}
-  />
-{/if}

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import {
-  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
@@ -9,7 +8,6 @@ import {
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   capRushLeagueGameId,
   commandIdSchema,
-  fullCourtBlueprintSchema,
   fullCourtCoachingPlanSchema,
   fullCourtCommandResultSchema,
   fullCourtCommandSchema,
@@ -130,15 +128,6 @@ export const fullCourtCoachingRecordSchema = z.object({
   plan: fullCourtCoachingPlanSchema,
 });
 export type StoredFullCourtCoaching = z.infer<typeof fullCourtCoachingRecordSchema>;
-
-// Tactics blueprints
-
-export const fullCourtBlueprintRecordSchema = z.object({
-  saveSchemaVersion: z.literal(FULL_COURT_BLUEPRINT_SCHEMA_VERSION),
-  key: z.string().min(1),
-  blueprint: fullCourtBlueprintSchema,
-});
-export type StoredFullCourtBlueprint = z.infer<typeof fullCourtBlueprintRecordSchema>;
 
 // Completed-run history
 

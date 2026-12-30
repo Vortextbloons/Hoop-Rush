@@ -1,49 +1,15 @@
 import { expect, test } from 'bun:test';
 import {
-  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
   idSchema,
   playerIdSchema,
   seedSchema,
-  type FullCourtBlueprint,
   type FullCourtCoachingPlan,
 } from '@hoop-rush/data-contracts';
-import { buildFullCourtBlueprintHierarchy, type FullCourtSeasonLock } from '@hoop-rush/engine';
+import type { FullCourtSeasonLock } from '@hoop-rush/engine';
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
-import { FULL_COURT_HISTORICAL_PRESETS } from './coaching-presets.ts';
-import {
-  applyFullCourtBlueprintToPlan,
-  fullCourtRotationInputForPlan,
-  saveFullCourtBlueprint,
-  saveFullCourtCoaching,
-} from './coaching.ts';
-
-test('saves edited tactics as a portable blueprint', async () => {
-  const saved: FullCourtBlueprint[] = [];
-  const tactics = { ...FULL_COURT_HISTORICAL_PRESETS[0].tactics, defense: 'pressure' } as const;
-  const blueprint = await saveFullCourtBlueprint('  My motion offense  ', tactics, {
-    create: (value) => {
-      saved.push(value);
-      return Promise.resolve();
-    },
-  });
-
-  expect(blueprint).toEqual({
-    schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-    name: 'My motion offense',
-    tactics,
-  });
-  expect(saved).toEqual([blueprint]);
-});
-
-test('does not write an invalid strategy name', async () => {
-  await expect(
-    saveFullCourtBlueprint('  ', FULL_COURT_HISTORICAL_PRESETS[0].tactics, {
-      create: () => Promise.reject(new Error('Invalid input reached storage')),
-    }),
-  ).rejects.toThrow('Enter a strategy name.');
-});
+import { fullCourtRotationInputForPlan, saveFullCourtCoaching } from './coaching.ts';
 
 const ROSTER = Array.from({ length: 8 }, (_value, index) =>
   buildSimulationPlayer({ playerId: playerIdSchema.parse(`p${String(index + 1)}`) }),
@@ -101,118 +67,6 @@ test('rejects a scoring hierarchy naming a player outside the roster', async () 
       { save: () => Promise.reject(new Error('Invalid input reached storage')) },
     ),
   ).rejects.toThrow('The saved scoring hierarchy includes a player outside your roster.');
-});
-
-test('saves and reapplies a blueprint with portable scoring roles across runs without overwriting the rotation', async () => {
-  const saved: FullCourtBlueprint[] = [];
-  const sourceRoster = Array.from({ length: 8 }, (_value, index) =>
-    buildSimulationPlayer({
-      playerId: playerIdSchema.parse(`src-${String(index + 1)}`),
-      displayName: `Source ${String(index + 1)}`,
-      positions: [
-        index === 0 ? 'PG' : index === 1 ? 'SG' : index === 2 ? 'SF' : index === 3 ? 'PF' : 'C',
-      ],
-    }),
-  );
-  const hierarchy = buildFullCourtBlueprintHierarchy({
-    hierarchy: {
-      primaryPlayerId: 'src-3',
-      secondaryPlayerId: 'src-6',
-      floorGeneralPlayerId: 'src-1',
-    },
-    roster: sourceRoster,
-  });
-  const blueprint = await saveFullCourtBlueprint(
-    'Motion Wing',
-    { pace: 'fast', offense: 'ball-movement', defense: 'pressure' },
-    {
-      create: (value) => {
-        saved.push(value);
-        return Promise.resolve();
-      },
-    },
-    { hierarchy },
-  );
-
-  expect(blueprint.hierarchy).toEqual(hierarchy);
-  expect(saved).toEqual([blueprint]);
-
-  const targetRoster = Array.from({ length: 8 }, (_value, index) =>
-    buildSimulationPlayer({
-      playerId: playerIdSchema.parse(`dst-${String(index + 1)}`),
-      displayName: `Target ${String(index + 1)}`,
-      positions: [
-        index === 0 ? 'PG' : index === 1 ? 'SG' : index === 2 ? 'SF' : index === 3 ? 'PF' : 'C',
-      ],
-    }),
-  );
-  const existingPlan: FullCourtCoachingPlan = {
-    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
-    tactics: { ...FULL_COURT_DEFAULT_TACTICS },
-    interfaceLevel: 'mastermind',
-    rotation: {
-      startingFive: ['dst-1', 'dst-2', 'dst-3', 'dst-4', 'dst-5'],
-      minuteTargets: {
-        'dst-1': 36,
-        'dst-2': 36,
-        'dst-3': 36,
-        'dst-4': 36,
-        'dst-5': 36,
-        'dst-6': 30,
-        'dst-7': 20,
-        'dst-8': 10,
-      },
-      closingFive: ['dst-1', 'dst-2', 'dst-3', 'dst-4', 'dst-6'],
-    },
-    units: [{ name: 'Bench Mob', playerIds: ['dst-1', 'dst-2', 'dst-3', 'dst-4', 'dst-6'] }],
-    staggerStars: true,
-    rules: [
-      {
-        ruleId: 'rule-1',
-        kind: 'foul-trouble',
-        playerId: 'dst-1',
-        foulLimit: 4,
-      },
-    ],
-  };
-
-  const applied = applyFullCourtBlueprintToPlan({
-    blueprint,
-    plan: existingPlan,
-    roster: targetRoster,
-  });
-  expect(applied.plan.tactics).toEqual(blueprint.tactics);
-  // Starters, closing lineup and minute targets are untouched by applying.
-  expect(applied.plan.rotation).toEqual(existingPlan.rotation);
-  expect(applied.plan.staggerStars).toBe(true);
-  // Retired extras are not carried into the applied plan.
-  expect(applied.plan.units).toBeUndefined();
-  expect(applied.plan.rules).toBeUndefined();
-  expect(applied.plan.interfaceLevel).toBeUndefined();
-  expect(applied.plan.hierarchy).toEqual({
-    primaryPlayerId: 'dst-3',
-    secondaryPlayerId: 'dst-6',
-    floorGeneralPlayerId: 'dst-1',
-  });
-
-  // Tactics-only blueprint preserves existing hierarchy and rotation.
-  const tacticsOnly = applyFullCourtBlueprintToPlan({
-    blueprint: {
-      schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
-      name: 'Legacy Tactics',
-      tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
-    },
-    plan: applied.plan,
-    roster: targetRoster,
-  });
-  expect(tacticsOnly.plan.tactics).toEqual({
-    pace: 'slow',
-    offense: 'interior',
-    defense: 'protect-paint',
-  });
-  expect(tacticsOnly.plan.hierarchy).toEqual(applied.plan.hierarchy);
-  expect(tacticsOnly.plan.rotation).toEqual(existingPlan.rotation);
-  expect(tacticsOnly.plan.staggerStars).toBe(true);
 });
 
 test('merges saved named units into the engine rotation input', () => {

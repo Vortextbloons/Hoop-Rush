@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { buildFullCourtNotableMoments, type FullCourtPlayerSeasonRow } from '@hoop-rush/engine';
+  import type { FullCourtPlayerSeasonRow } from '@hoop-rush/engine';
   import { Coins } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -35,14 +35,6 @@
   );
   const rosterStats = $derived<readonly FullCourtPlayerSeasonRow[]>(
     data.playerRows.filter((row) => row.teamId === data.userTeamId),
-  );
-  const moments = $derived(
-    buildFullCourtNotableMoments({
-      teams: data.seasonFacts.teams,
-      userTeamId: data.userTeamId,
-      regularScores: data.regularScores,
-      series: data.bracket.series,
-    }),
   );
 </script>
 
@@ -97,14 +89,8 @@
   {/if}
 
   <div class="report-panel">
-    <FullCourtReportSummary
-      {entry}
-      {rosterStats}
-      {userRow}
-      {art}
-      topMoments={moments.userMoments.slice(0, 3)}
-    />
-    <FullCourtReportRoster {data} {moments} {art} />
+    <FullCourtReportSummary {entry} {rosterStats} {userRow} />
+    <FullCourtReportRoster {data} {art} />
     <FullCourtReportStats
       awards={data.awards}
       userTeamId={data.userTeamId}

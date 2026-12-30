@@ -1,11 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
-  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_TACTICS,
-  fullCourtBlueprintSchema,
   fullCourtCoachingPlanSchema,
-  normalizeFullCourtBlueprint,
 } from './full-court-coaching.ts';
 
 const STARTERS = ['p1', 'p2', 'p3', 'p4', 'p5'] as const;
@@ -209,97 +206,5 @@ describe('Full Court coaching plan', () => {
       accepts(plan({ tactics: { pace: 'warp', offense: 'balanced', defense: 'balanced' } })),
     ).toBe(false);
     expect(accepts({ ...plan(), schemaVersion: 3 })).toBe(false);
-  });
-});
-
-describe('Full Court blueprint schema', () => {
-  it('accepts older tactics-only blueprints and optional portable scoring roles', () => {
-    const legacy = fullCourtBlueprintSchema.parse({
-      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      name: '  Fast Break  ',
-      tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
-    });
-    expect(legacy).toEqual({
-      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      name: 'Fast Break',
-      tactics: { pace: 'fast', offense: 'perimeter', defense: 'pressure' },
-    });
-    expect(normalizeFullCourtBlueprint(legacy)).toEqual(legacy);
-
-    const withHierarchy = normalizeFullCourtBlueprint(
-      fullCourtBlueprintSchema.parse({
-        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-        name: 'Motion Wing',
-        tactics: { pace: 'balanced', offense: 'ball-movement', defense: 'balanced' },
-        hierarchy: {
-          primary: {
-            kind: 'starter-slot',
-            slot: 2,
-            preferredPositions: ['SF', 'SG', 'SF'],
-            archetype: 'primaryCreator',
-          },
-          secondary: {
-            kind: 'bench-slot',
-            benchIndex: 0,
-            preferredPositions: ['SG'],
-            archetype: 'floorSpacer',
-          },
-          floorGeneral: {
-            kind: 'role-fit',
-            preferredPositions: ['PG'],
-            archetype: 'primaryCreator',
-          },
-        },
-      }),
-    );
-    expect(withHierarchy.hierarchy?.primary).toEqual({
-      kind: 'starter-slot',
-      slot: 2,
-      preferredPositions: ['SF', 'SG'],
-      archetype: 'primaryCreator',
-    });
-  });
-
-  it('rejects pinned run player IDs, duplicate slots, empty hierarchy, and empty role-fit refs', () => {
-    expect(
-      fullCourtBlueprintSchema.safeParse({
-        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-        name: 'Invalid Run ID',
-        tactics: FULL_COURT_DEFAULT_TACTICS,
-        hierarchy: { primaryPlayerId: 'p1' },
-      }).success,
-    ).toBe(false);
-
-    expect(
-      fullCourtBlueprintSchema.safeParse({
-        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-        name: 'Empty Hierarchy',
-        tactics: FULL_COURT_DEFAULT_TACTICS,
-        hierarchy: {},
-      }).success,
-    ).toBe(false);
-
-    expect(
-      fullCourtBlueprintSchema.safeParse({
-        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-        name: 'Duplicate Scoring Slot',
-        tactics: FULL_COURT_DEFAULT_TACTICS,
-        hierarchy: {
-          primary: { kind: 'starter-slot', slot: 0 },
-          secondary: { kind: 'starter-slot', slot: 0 },
-        },
-      }).success,
-    ).toBe(false);
-
-    expect(
-      fullCourtBlueprintSchema.safeParse({
-        schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-        name: 'Empty Role Fit',
-        tactics: FULL_COURT_DEFAULT_TACTICS,
-        hierarchy: {
-          primary: { kind: 'role-fit' },
-        },
-      }).success,
-    ).toBe(false);
   });
 });

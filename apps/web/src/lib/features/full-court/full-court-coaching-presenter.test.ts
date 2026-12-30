@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DEFAULT_COACHING_PLAN,
-  fullCourtBlueprintSchema,
   fullCourtCoachingPlanSchema,
   playerIdSchema,
   type FullCourtCoachingPlan,
@@ -11,10 +9,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
 import {
-  blueprintHierarchyFromDraft,
   clampFullCourtPlayerMinutes,
   defaultFullCourtCoachingDraft,
-  fullCourtBlueprintChanges,
   fullCourtCoachingDraft,
   fullCourtCoachingPlan,
   fullCourtCoachingSignature,
@@ -610,185 +606,6 @@ describe('Full Court coaching signature', () => {
       hierarchy: { unitRoles: [{ playerIds: ['p1', 'p2', 'p3', 'p4', 'p6'] }] },
     };
     expect(fullCourtCoachingSignature(withRetiredSettings)).toBe(fullCourtCoachingSignature(base));
-  });
-});
-
-describe('Full Court blueprint presenter glue', () => {
-  test('extracts portable roles using the active rotation (automatic vs custom) without pinning player IDs', () => {
-    const draft = fullCourtCoachingDraft(
-      {
-        ...CUSTOM_PLAN,
-        interfaceLevel: 'mastermind',
-        hierarchy: {
-          primaryPlayerId: 'p1',
-          secondaryPlayerId: 'p6',
-          floorGeneralPlayerId: 'p2',
-        },
-      },
-      DEFAULT_ROTATION,
-      ROSTER_IDS,
-    );
-
-    const customHierarchy = blueprintHierarchyFromDraft(draft, ROSTER, DEFAULT_ROTATION);
-    expect(customHierarchy).toMatchObject({
-      primary: {
-        kind: 'starter-slot',
-        slot: 0,
-        preferredPositions: ['PG'],
-      },
-      secondary: {
-        kind: 'bench-slot',
-        benchIndex: 0,
-        preferredPositions: ['C'],
-      },
-      floorGeneral: {
-        kind: 'starter-slot',
-        slot: 1,
-        preferredPositions: ['PG'],
-      },
-    });
-    expect(customHierarchy?.primary?.archetype).toBeUndefined();
-    expect(customHierarchy?.secondary?.archetype).toBeUndefined();
-    expect(customHierarchy?.floorGeneral?.archetype).toBeUndefined();
-
-    // When switching to automatic rotation, stale custom starter slots are ignored in favor of defaultRotation.
-    draft.rotationMode = 'automatic';
-    draft.startingFive = ['p8', 'p7', 'p6', 'p5', 'p4'];
-    const autoHierarchy = blueprintHierarchyFromDraft(draft, ROSTER, DEFAULT_ROTATION);
-    expect(autoHierarchy?.primary).toMatchObject({ kind: 'starter-slot', slot: 0 });
-  });
-
-  test('resolves blueprint tactics and portable roles without mutating the draft', () => {
-    const draft = fullCourtCoachingDraft(
-      {
-        ...CUSTOM_PLAN,
-        interfaceLevel: 'quick',
-        rules: [
-          {
-            ruleId: 'rule-1',
-            kind: 'closing-lineup',
-            secondsRemainingMax: 300,
-            scoreMarginMax: 5,
-            lineup: ['p1', 'p2', 'p3', 'p4', 'p6'],
-          },
-        ],
-        hierarchy: {
-          primaryPlayerId: 'p1',
-        },
-      },
-      DEFAULT_ROTATION,
-      ROSTER_IDS,
-    );
-    const before = JSON.stringify(draft);
-
-    // Tactics-only blueprint preserves existing hierarchy and rotation.
-    const legacyBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      name: 'Legacy Pace',
-      tactics: { pace: 'slow', offense: 'interior', defense: 'protect-paint' },
-    });
-    const afterLegacy = fullCourtBlueprintChanges(draft, legacyBlueprint, ROSTER, DEFAULT_ROTATION);
-    expect(afterLegacy.changed).toBe(true);
-    expect(afterLegacy.tactics).toEqual(legacyBlueprint.tactics);
-    expect(afterLegacy.hierarchy).toEqual({
-      primaryPlayerId: 'p1',
-      secondaryPlayerId: null,
-      floorGeneralPlayerId: null,
-    });
-    expect(draft.rotationMode).toBe('custom');
-    expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-
-    // Blueprint with portable roles updates tactics and binds distinct roles deterministically.
-    const roleBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      name: 'Two Guard Plus Wing',
-      tactics: { pace: 'fast', offense: 'ball-movement', defense: 'pressure' },
-      hierarchy: {
-        primary: { kind: 'starter-slot', slot: 3, preferredPositions: ['SF'] },
-        secondary: { kind: 'bench-slot', benchIndex: 4, preferredPositions: ['PG'] },
-        floorGeneral: { kind: 'starter-slot', slot: 0, preferredPositions: ['PG'] },
-      },
-    });
-    const afterRoles = fullCourtBlueprintChanges(draft, roleBlueprint, ROSTER, DEFAULT_ROTATION);
-    expect(afterRoles.tactics).toEqual(roleBlueprint.tactics);
-    expect(draft.rotationMode).toBe('custom');
-    expect(draft.startingFive).toEqual(DEFAULT_ROTATION.startingFive);
-    expect(afterRoles.hierarchy).toEqual({
-      primaryPlayerId: 'p4',
-      secondaryPlayerId: 'p2',
-      floorGeneralPlayerId: 'p1',
-    });
-    expect(afterRoles.preview.hasAmbiguous).toBe(false);
-    expect(afterRoles.preview.hasFallback).toBe(true);
-    expect(afterRoles.preview.hasMissingOrVacant).toBe(false);
-    expect(afterRoles.preview.bindings.map((b) => [b.role, b.status, b.playerId])).toEqual([
-      ['primary', 'matched', 'p4'],
-      ['secondary', 'fallback', 'p2'],
-      ['floorGeneral', 'matched', 'p1'],
-    ]);
-    expect(afterRoles.preview.bindings[1]?.tiedCandidates).toEqual([]);
-    expect(afterRoles.preview.bindings[1]?.reason).toContain('Saved slot unavailable');
-
-    // Clear fallback + vacant case on a distinct-rated 6-player roster.
-    const distinctSix: SimulationPlayer[] = [
-      buildSimulationPlayer({
-        playerId: playerIdSchema.parse('p1'),
-        displayName: 'Lead Guard',
-        positions: ['PG'],
-      }),
-      buildSimulationPlayer({
-        playerId: playerIdSchema.parse('p2'),
-        displayName: 'Shooting Guard',
-        positions: ['SG'],
-      }),
-      ...ROSTER.slice(2, 6).map((player, index) => {
-        const base = buildSimulationPlayer({
-          playerId: player.playerId,
-          displayName: player.displayName,
-          positions: [index === 0 ? 'SF' : index === 1 ? 'PF' : 'C'],
-        });
-        return {
-          ...base,
-          ratings: { ...base.ratings, passing: 35, ballHandling: 35 },
-        };
-      }),
-    ];
-    const sixRotation = {
-      startingFive: ['p1', 'p2', 'p3', 'p4', 'p5'],
-      minuteTargets: { p1: 42, p2: 42, p3: 42, p4: 42, p5: 42, p6: 30 },
-    };
-    const fallbackAndVacantBlueprint = fullCourtBlueprintSchema.parse({
-      schemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      name: 'Fallback And Vacant',
-      tactics: { pace: 'balanced', offense: 'perimeter', defense: 'balanced' },
-      hierarchy: {
-        primary: { kind: 'starter-slot', slot: 0, preferredPositions: ['PG'] },
-        secondary: { kind: 'bench-slot', benchIndex: 4, preferredPositions: ['SG'] },
-        floorGeneral: { kind: 'bench-slot', benchIndex: 2, preferredPositions: ['PG'] },
-      },
-    });
-    const afterFallbackAndVacant = fullCourtBlueprintChanges(
-      draft,
-      fallbackAndVacantBlueprint,
-      distinctSix,
-      sixRotation,
-    );
-    expect(afterFallbackAndVacant.preview.hasFallback).toBe(true);
-    expect(afterFallbackAndVacant.preview.hasMissingOrVacant).toBe(true);
-    expect(afterFallbackAndVacant.preview.hasAmbiguous).toBe(false);
-    expect(
-      afterFallbackAndVacant.preview.bindings.map((b) => [b.role, b.status, b.playerId]),
-    ).toEqual([
-      ['primary', 'matched', 'p1'],
-      ['secondary', 'fallback', 'p2'],
-      ['floorGeneral', 'vacant', null],
-    ]);
-    expect(afterFallbackAndVacant.hierarchy).toEqual({
-      primaryPlayerId: 'p1',
-      secondaryPlayerId: 'p2',
-      floorGeneralPlayerId: null,
-    });
-    expect(JSON.stringify(draft)).toBe(before);
   });
 });
 

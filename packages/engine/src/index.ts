@@ -170,13 +170,6 @@ export {
   type FullCourtRotationProjection,
 } from './modes/full-court/rotation.ts';
 export {
-  buildFullCourtBlueprintHierarchy,
-  resolveFullCourtBlueprintHierarchy,
-  type FullCourtBlueprintBindingPreview,
-  type FullCourtBlueprintRoleBindingStatus,
-  type FullCourtBlueprintRotationRef,
-} from './modes/full-court/blueprint.ts';
-export {
   simulateRecordedFullCourtGame,
   type FullCourtGameInput,
   type FullCourtGameResult,
@@ -229,12 +222,6 @@ export {
   type FullCourtAwardsBoard,
   type FullCourtPlayerSeasonRow,
 } from './modes/full-court/awards.ts';
-export {
-  buildFullCourtNotableMoments,
-  fullCourtGameMomentsFromResult,
-  type FullCourtNotableMoment,
-  type FullCourtNotableMomentsSummary,
-} from './modes/full-court/moments.ts';
 export { evaluateFullCourtAchievements } from './modes/full-court/achievements.ts';
 export {
   buildFullCourtSeasonStats,

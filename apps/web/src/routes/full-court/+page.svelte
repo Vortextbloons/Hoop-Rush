@@ -450,10 +450,6 @@
               onDirtyChange={(dirty) => {
                 dirtyCoachingRunId = dirty ? season.lock.season.runId : null;
               }}
-              onListBlueprints={() => current.listBlueprints()}
-              onSaveBlueprint={(name, tactics, options) =>
-                current.saveBlueprint(name, tactics, options)}
-              onRemoveBlueprint={(name) => current.removeBlueprint(name)}
             />
             {#if section === 'strategy' && draft?.stage === 'complete' && current.index !== null}
               <FullCourtPlayerScoutSheet

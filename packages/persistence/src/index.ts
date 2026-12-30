@@ -14,13 +14,11 @@ export * from './repositories/havoc-multiplayer.ts';
 export * from './schemas/cap-rush-multiplayer-record.ts';
 export * from './repositories/cap-rush-multiplayer.ts';
 export {
-  DexieFullCourtBlueprintRepository,
   DexieFullCourtCoachingRepository,
   DexieFullCourtDraftRepository,
   DexieFullCourtHistoryRepository,
   DexieFullCourtNextGamePlanRepository,
   DexieFullCourtSeasonRepository,
-  createFullCourtBlueprintRepository,
   createFullCourtCoachingRepository,
   createFullCourtHistoryRepository,
   createFullCourtNextGamePlanRepository,

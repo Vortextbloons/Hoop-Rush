@@ -44,9 +44,7 @@ Record-level schemas live here; domain schemas live in
   fixtures plus 30 advancing health rows before writing. Postseason checkpoint
   rows in `fullCourtPlayoffs` advance one game at a time and save playoff scores
   and health together. Per-run coaching settings live in `fullCourtCoaching`
-  (key `runId`) as a validated `FullCourtCoachingPlan`, saved tactics
-  blueprints live in `fullCourtBlueprints` (keyed by trimmed/NFC
-  case-insensitive name `key`), and the pinned next-game rest and defensive
+  (key `runId`) as a validated `FullCourtCoachingPlan`, and the pinned next-game rest and defensive
   matchup plan lives in `fullCourtNextGamePlans` (key `runId`). A guarded clear
   compares the stored plan's fixture id before deleting. The durable active-run
   pointer lives in `fullCourtActive` (key `recordId`, id `active`) and is written

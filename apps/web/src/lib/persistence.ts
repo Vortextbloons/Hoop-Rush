@@ -8,7 +8,6 @@ import {
   DexieHavocRepository,
   DexieProfileRepository,
   HoopRushDatabase,
-  createFullCourtBlueprintRepository,
   createFullCourtCoachingRepository,
   createFullCourtHistoryRepository,
   createFullCourtNextGamePlanRepository,
@@ -28,7 +27,6 @@ export interface Persistence {
   fullCourtDraftRepository: DexieFullCourtDraftRepository;
   fullCourtSeasonRepository: ReturnType<typeof createFullCourtSeasonRepository>;
   fullCourtPlayoffRepository: ReturnType<typeof createFullCourtPlayoffRepository>;
-  fullCourtBlueprintRepository: ReturnType<typeof createFullCourtBlueprintRepository>;
   fullCourtCoachingRepository: ReturnType<typeof createFullCourtCoachingRepository>;
   fullCourtHistoryRepository: ReturnType<typeof createFullCourtHistoryRepository>;
   fullCourtNextGamePlanRepository: ReturnType<typeof createFullCourtNextGamePlanRepository>;
@@ -52,7 +50,6 @@ export function getPersistence(): Persistence {
       fullCourtDraftRepository: new DexieFullCourtDraftRepository(db),
       fullCourtSeasonRepository: createFullCourtSeasonRepository(db),
       fullCourtPlayoffRepository: createFullCourtPlayoffRepository(db),
-      fullCourtBlueprintRepository: createFullCourtBlueprintRepository(db),
       fullCourtCoachingRepository: createFullCourtCoachingRepository(db),
       fullCourtHistoryRepository: createFullCourtHistoryRepository(db),
       fullCourtNextGamePlanRepository: createFullCourtNextGamePlanRepository(db),

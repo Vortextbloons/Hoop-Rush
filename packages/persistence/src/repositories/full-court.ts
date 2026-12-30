@@ -1,5 +1,4 @@
 import {
-  FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
   FULL_COURT_COACHING_SCHEMA_VERSION,
   FULL_COURT_DRAFT_SCHEMA_VERSION,
   FULL_COURT_HISTORY_SCHEMA_VERSION,
@@ -8,7 +7,6 @@ import {
   FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
   NBA_TEAM_COUNT,
   capRushLeagueGameId,
-  fullCourtBlueprintNameKey,
   fullCourtCoachingPlanSchema,
   fullCourtHistoryRecordSchema,
   fullCourtNextGamePlanSchema,
@@ -16,8 +14,6 @@ import {
   fullCourtSeasonCheckpointSchema,
   fullCourtSeasonScoreSchema,
   idSchema,
-  normalizeFullCourtBlueprint,
-  type FullCourtBlueprint,
   type FullCourtCoachingPlan,
   type FullCourtCommand,
   type FullCourtCommandResult,
@@ -37,7 +33,6 @@ import {
 import {
   FULL_COURT_ACTIVE_RECORD_ID,
   fullCourtActiveRunRecordSchema,
-  fullCourtBlueprintRecordSchema,
   fullCourtCoachingRecordSchema,
   fullCourtDraftCommandRecordSchema,
   fullCourtDraftRecordSchema,
@@ -47,7 +42,6 @@ import {
   fullCourtSeasonCheckpointRecordSchema,
   fullCourtSeasonScoreRecordSchema,
   type StoredFullCourtActive,
-  type StoredFullCourtBlueprint,
   type StoredFullCourtCoaching,
   type StoredFullCourtDraft,
   type StoredFullCourtHistory,
@@ -76,7 +70,7 @@ import {
 
 /**
  * Full Court repositories: draft, regular season, playoffs, coaching,
- * blueprints, completed-run history, and the pinned next-game plan. Every
+ * completed-run history, and the pinned next-game plan. Every
  * adapter follows the same record discipline — assert the envelope version,
  * Zod-parse on read, throw through the area's invalid-save factory — so the
  * parse step is shared here and only the version, label, and error type
@@ -803,66 +797,6 @@ export function createFullCourtCoachingRepository(
   db: HoopRushDatabase,
 ): DexieFullCourtCoachingRepository {
   return new DexieFullCourtCoachingRepository(db);
-}
-
-// Tactics blueprints
-
-const invalidBlueprintSave = plainInvalidSave('blueprint');
-
-export class DexieFullCourtBlueprintRepository {
-  private readonly db: HoopRushDatabase;
-
-  constructor(db: HoopRushDatabase) {
-    this.db = db;
-  }
-
-  private parseRecord(row: unknown): StoredFullCourtBlueprint {
-    const parsed = parseFullCourtRow(
-      fullCourtBlueprintRecordSchema,
-      row,
-      FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      'blueprint',
-      invalidBlueprintSave,
-    );
-    if (parsed.key !== fullCourtBlueprintNameKey(parsed.blueprint.name)) {
-      throw invalidBlueprintSave('blueprint key mismatch');
-    }
-    return parsed;
-  }
-
-  async list(): Promise<FullCourtBlueprint[]> {
-    const rows = await this.db.fullCourtBlueprints.orderBy('key').toArray();
-    return rows.map((row) => this.parseRecord(row).blueprint);
-  }
-
-  async create(blueprint: FullCourtBlueprint): Promise<void> {
-    const validated = normalizeFullCourtBlueprint(blueprint);
-    const record = fullCourtBlueprintRecordSchema.parse({
-      saveSchemaVersion: FULL_COURT_BLUEPRINT_SCHEMA_VERSION,
-      key: fullCourtBlueprintNameKey(validated.name),
-      blueprint: validated,
-    });
-    try {
-      await this.db.fullCourtBlueprints.add(record);
-    } catch (error) {
-      if (error instanceof Error && error.name === 'ConstraintError') {
-        throw new Error(`A saved strategy named "${validated.name}" already exists.`);
-      }
-      throw error;
-    }
-  }
-
-  async remove(name: string): Promise<void> {
-    const key = fullCourtBlueprintNameKey(name);
-    if (key.length === 0) return;
-    await this.db.fullCourtBlueprints.delete(key);
-  }
-}
-
-export function createFullCourtBlueprintRepository(
-  db: HoopRushDatabase,
-): DexieFullCourtBlueprintRepository {
-  return new DexieFullCourtBlueprintRepository(db);
 }
 
 // Completed-run history

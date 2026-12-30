@@ -20,8 +20,7 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
   the checkpoint and `fullCourtSeasonScores` (key `[runId+gameId]`) stores the
   compact results. A slot commit writes the checkpoint and all 15 score rows in
   one transaction, guarded by the next slot and the run's lock digest.
-  `fullCourtCoaching` (key `runId`) stores each run's validated coaching plan,
-  `fullCourtBlueprints` (key `key`) stores reusable tactics blueprints, and
+  `fullCourtCoaching` (key `runId`) stores each run's validated coaching plan, and
   `fullCourtNextGamePlans` (key `runId`) stores the pinned next-game rest and
   defensive matchup plan.
 - **Cap Rush save layout.** Save schema 5 keeps the immutable locked inputs in
@@ -54,7 +53,7 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
 - `src/index.ts`: runtime surface (repositories and record schemas).
 - `src/repositories/`: `dexie.ts`, `cap-rush.ts`, `cap-rush-multiplayer.ts`,
   `havoc.ts`, `fixed-five.ts`, `havoc-multiplayer.ts`,
-  `full-court.ts` (draft, season, playoffs, coaching, blueprints, history,
+  `full-court.ts` (draft, season, playoffs, coaching, history,
   and next-game-plan repositories in one module), `rewrite.ts`, `profile.ts`,
   `support.ts`, `save-envelope.ts`.
 - `src/schemas/`: record envelopes per mode; all Full Court envelopes live in

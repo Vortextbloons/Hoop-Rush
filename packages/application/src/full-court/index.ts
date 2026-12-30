@@ -55,14 +55,7 @@ export {
   type FullCourtSimulationStop,
   type FullCourtUserFixture,
 } from './progression.ts';
-export {
-  applyFullCourtBlueprintToPlan,
-  fullCourtRotationInputForPlan,
-  saveFullCourtBlueprint,
-  saveFullCourtCoaching,
-  type ApplyFullCourtBlueprintResult,
-  type SaveFullCourtBlueprintOptions,
-} from './coaching.ts';
+export { fullCourtRotationInputForPlan, saveFullCourtCoaching } from './coaching.ts';
 export { FULL_COURT_HISTORICAL_PRESETS } from './coaching-presets.ts';
 export {
   archiveFullCourtRun,

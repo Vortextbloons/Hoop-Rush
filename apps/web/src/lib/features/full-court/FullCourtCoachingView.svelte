@@ -1,8 +1,6 @@
 <script lang="ts">
   import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
-  import type { SaveFullCourtBlueprintOptions } from '@hoop-rush/application/full-court';
   import type {
-    FullCourtBlueprint,
     FullCourtCoachingPlan,
     FullCourtTactics,
     FullCourtTeamHealth,
@@ -18,7 +16,6 @@
     clampFullCourtPlayerMinutes,
     defaultFullCourtCoachingDraft,
     firstFullCourtReadHandler,
-    fullCourtBlueprintChanges,
     fullCourtCoachingDraft,
     fullCourtCoachingPlan,
     fullCourtCoachingSignature,
@@ -47,9 +44,6 @@
     onDirtyChange,
     onOpenPlayer,
     workspace = $bindable('plan'),
-    onListBlueprints,
-    onSaveBlueprint,
-    onRemoveBlueprint,
     readOnly = false,
     opponent = null,
     leagueThreePointShare = null,
@@ -66,13 +60,6 @@
     onOpenPlayer?: (playerId: string) => void;
     onDirtyChange?: (dirty: boolean) => void;
     workspace?: WorkspaceProp;
-    onListBlueprints?: () => Promise<FullCourtBlueprint[]>;
-    onSaveBlueprint?: (
-      name: string,
-      tactics: FullCourtTactics,
-      options?: SaveFullCourtBlueprintOptions,
-    ) => Promise<FullCourtBlueprint>;
-    onRemoveBlueprint?: (name: string) => Promise<void>;
     readOnly?: boolean;
     leagueThreePointShare?: number | null;
     opponent?: { displayName: string; roster: readonly SimulationPlayer[] } | null;
@@ -233,6 +220,7 @@
   function applyTactics(tactics: FullCourtTactics, label: string): void {
     if (
       tactics.pace === draft.tactics.pace &&
+      tactics.ballMovement === draft.tactics.ballMovement &&
       tactics.offense === draft.tactics.offense &&
       tactics.defense === draft.tactics.defense
     ) {
@@ -243,32 +231,6 @@
       () => (draft.tactics = { ...tactics }),
       `Applied ${label} tactics to draft. Save changes to use them.`,
     );
-  }
-  function applyBlueprint(blueprint: FullCourtBlueprint): void {
-    const changes = fullCourtBlueprintChanges(draft, blueprint, roster, defaultRotation);
-    if (!changes.changed) {
-      announcement = `${blueprint.name} strategy is already selected.`;
-      return;
-    }
-    edit(() => {
-      draft.tactics = changes.tactics;
-      draft.hierarchy = changes.hierarchy;
-    });
-    if (!changes.preview.hasHierarchy) {
-      announcement = `Applied ${blueprint.name} tactics to draft. Save changes to use them.`;
-      return;
-    }
-    const bindings = changes.preview.bindings;
-    const boundCount = bindings.filter((binding) => binding.playerId !== null).length;
-    const qualifiers = (['fallback', 'ambiguous', 'vacant'] as const).flatMap((status) => {
-      const count = bindings.filter((binding) => binding.status === status).length;
-      return count > 0 ? [`${String(count)} ${status}`] : [];
-    });
-    const roleLabel = `${String(boundCount)} scoring ${boundCount === 1 ? 'role' : 'roles'}`;
-    announcement =
-      qualifiers.length > 0
-        ? `Applied ${blueprint.name} to draft (${roleLabel} bound; ${qualifiers.join(', ')}). Save changes to use them.`
-        : `Applied ${blueprint.name} tactics and ${roleLabel} to draft. Save changes to use them.`;
   }
   function discard(): void {
     seed();
@@ -404,7 +366,6 @@
       <FullCourtCoachingPlanPanel
         {draft}
         {roster}
-        {defaultRotation}
         {art}
         {locked}
         {readOnly}
@@ -418,12 +379,8 @@
         onShotEmphasisChange={setShotEmphasis}
         onBallMovementChange={setBallMovement}
         onApplyTactics={applyTactics}
-        onApplyBlueprint={applyBlueprint}
         onHierarchyRoleChange={setHierarchyRole}
         onPlaymakingRoleChange={setPlaymakingRole}
-        {onListBlueprints}
-        {onSaveBlueprint}
-        {onRemoveBlueprint}
       />
       <FullCourtCoachingRotationPanel
         {draft}
