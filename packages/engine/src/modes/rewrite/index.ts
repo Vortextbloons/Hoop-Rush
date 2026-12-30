@@ -29,3 +29,8 @@ export {
   rewriteTeamStats,
 } from './stats.ts';
 export type { RewriteRosterStatsRow } from './stats.ts';
+export {
+  buildStorySparkReport,
+  detectStorySparks,
+  type StorySparkDetectorOptions,
+} from './story-sparks.ts';

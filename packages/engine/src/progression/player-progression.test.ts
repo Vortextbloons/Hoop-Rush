@@ -1,0 +1,405 @@
+import { describe, expect, it } from 'bun:test';
+import {
+  PROGRESSION_TENDENCY_KEYS,
+  PROGRESSION_TRAJECTORIES,
+  SIMULATION_RATINGS,
+  SIMULATION_TENDENCIES,
+  playerIdSchema,
+  positionUnionSchema,
+  seedFromString,
+  seedSchema,
+  simulationTendenciesSchema,
+  type ProgressionPlayerInput,
+  type ProgressionTrajectory,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import {
+  PROGRESSION_SKILL_FAMILIES,
+  SKILL_FAMILY_RATINGS,
+  progressionBaseDelta,
+} from './families.ts';
+import { retirementProbability } from './retirement.ts';
+import { progressionRoleOf, progressionSummaryOf, simulatePlayerProgression } from './simulate.ts';
+import { applyPlaystyleReinvention, type RatingRecord, type TendencyRecord } from './tendencies.ts';
+import { assignProgressionTrajectory, resolveCareerTrajectoryProfile } from './trajectories.ts';
+
+function seedOf(value: string): Seed {
+  return seedSchema.parse(seedFromString(value));
+}
+
+const SEED_A = seedOf('player-progression-test-a');
+const SEED_B = seedOf('player-progression-test-b');
+const SLASHER_TENDENCIES: TendencyRecord = {
+  ...SIMULATION_TENDENCIES,
+  usageRate: 26,
+  passRate: 10,
+  shotRate: 24,
+  driveRate: 42,
+  postUpRate: 4,
+  rimFrequency: 48,
+  shortMidFrequency: 14,
+  longMidFrequency: 8,
+  cornerThreeFrequency: 2,
+  aboveBreakThreeFrequency: 2,
+  threePointRate: 4,
+  freeThrowRate: 34,
+  turnoverRate: 12,
+  isolationRate: 12,
+  pickAndRollBallHandlerRate: 20,
+  pickAndRollRollManRate: 6,
+  spotUpRate: 6,
+  transitionRate: 30,
+  cutRate: 26,
+};
+const SLASHER_RATINGS: RatingRecord = {
+  ...SIMULATION_RATINGS,
+  insideScoring: 78,
+  closeShot: 70,
+  midrange: 58,
+  threePoint: 45,
+  freeThrow: 68,
+  ballHandling: 64,
+  passing: 52,
+  offensiveIq: 55,
+  offensiveRebound: 55,
+  defensiveRebound: 58,
+  perimeterDefense: 66,
+  interiorDefense: 58,
+  steal: 64,
+  block: 52,
+  defensiveIq: 60,
+  speed: 60,
+  strength: 66,
+  vertical: 62,
+};
+
+function prospect(overrides: Partial<ProgressionPlayerInput> = {}): ProgressionPlayerInput {
+  return {
+    playerId: playerIdSchema.parse('p-progression-prospect'),
+    displayName: 'Test Prospect',
+    positions: positionUnionSchema.parse(['SG', 'PG']),
+    age: 19,
+    ratings: { ...SIMULATION_RATINGS },
+    tendencies: { ...SIMULATION_TENDENCIES },
+    minutesPerGame: 28,
+    baselineSummary: { overallRating: 72, offenseRating: 70, defenseRating: 74 },
+    ...overrides,
+  };
+}
+
+describe('progression skill-family curves', () => {
+  it('covers every rating and tendency exactly once', () => {
+    const declaredKeys: string[] = [...PROGRESSION_TENDENCY_KEYS].sort();
+    expect(declaredKeys).toEqual(Object.keys(simulationTendenciesSchema.shape).sort());
+    const allRatings: string[] = PROGRESSION_SKILL_FAMILIES.flatMap((family) => [
+      ...SKILL_FAMILY_RATINGS[family],
+    ]);
+    expect(allRatings).toHaveLength(18);
+    expect(new Set(allRatings).size).toBe(18);
+  });
+
+  it('peaks athletics early, shooting late, and IQ latest with graceful decline', () => {
+    expect(progressionBaseDelta('athleticism', 22)).toBeGreaterThan(0);
+    expect(progressionBaseDelta('athleticism', 26)).toBeLessThan(0);
+    expect(progressionBaseDelta('shooting', 29)).toBeGreaterThan(0);
+    expect(progressionBaseDelta('shooting', 33)).toBeGreaterThan(-0.2);
+    expect(progressionBaseDelta('iq', 33)).toBeGreaterThanOrEqual(0);
+    expect(progressionBaseDelta('athleticism', 35)).toBeLessThan(
+      progressionBaseDelta('athleticism', 30),
+    );
+    expect(progressionBaseDelta('shooting', 38)).toBeGreaterThan(
+      progressionBaseDelta('athleticism', 38),
+    );
+    expect(progressionBaseDelta('iq', 38)).toBeGreaterThan(progressionBaseDelta('shooting', 38));
+  });
+
+  it('grows heavily used prospects and ages veterans along their athletic curve', () => {
+    const young = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 32, trajectory: 'Steady' }),
+    });
+    expect(young.rows[0]?.overall).toBe(72);
+    expect(young.rows).toHaveLength(6);
+    expect(young.rows[5]?.overall).toBeGreaterThan(young.rows[0]?.overall ?? 0);
+    expect(young.rows[5]?.familyScores.athleticism).toBeGreaterThan(
+      young.rows[0]?.familyScores.athleticism ?? 0,
+    );
+
+    const veteran = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 6,
+      player: prospect({
+        age: 31,
+        minutesPerGame: 26,
+        trajectory: 'Steady',
+        baselineSummary: { overallRating: 80, offenseRating: 80, defenseRating: 80 },
+      }),
+    });
+    const last = veteran.rows[veteran.rows.length - 1];
+    expect(last).toBeDefined();
+    expect(last?.familyScores.athleticism).toBeLessThan(
+      veteran.rows[0]?.familyScores.athleticism ?? 0,
+    );
+    expect(last?.familyDeltas.athleticism ?? 0).toBeLessThan(0);
+  });
+});
+
+describe('hidden career trajectories', () => {
+  it('assigns the same seeded arc deterministically and covers all trajectories', () => {
+    expect(assignProgressionTrajectory(SEED_A, 'p-hidden')).toBe(
+      assignProgressionTrajectory(SEED_A, 'p-hidden'),
+    );
+    const seen = new Set<ProgressionTrajectory>();
+    for (let index = 0; index < 500; index += 1) {
+      seen.add(assignProgressionTrajectory(seedOf(`trajectory-${String(index)}`), 'p-hidden'));
+    }
+    expect([...seen].sort()).toEqual([...PROGRESSION_TRAJECTORIES].sort());
+  });
+
+  it('shapes ceilings, declines, and boom-or-bust variance', () => {
+    const prodigy = resolveCareerTrajectoryProfile(SEED_A, 'p-hidden', 'Prodigy');
+    const steady = resolveCareerTrajectoryProfile(SEED_A, 'p-hidden', 'Steady');
+    const ironman = resolveCareerTrajectoryProfile(SEED_A, 'p-hidden', 'Ageless Ironman');
+    expect(prodigy.ceilingMultiplier).toBeGreaterThan(steady.ceilingMultiplier);
+    expect(ironman.declineMultiplier).toBeLessThan(steady.declineMultiplier);
+    expect(ironman.longevityYears).toBeGreaterThan(0);
+    const boomBustProfiles = Array.from({ length: 40 }, (_, index) =>
+      resolveCareerTrajectoryProfile(
+        seedOf(`boom-bust-${String(index)}`),
+        'p-hidden',
+        'Boom-or-Bust',
+      ),
+    );
+    const boom = boomBustProfiles.find((profile) => profile.boomOrBustOutcome === 'boom');
+    const bust = boomBustProfiles.find((profile) => profile.boomOrBustOutcome === 'bust');
+    expect(boom).toBeDefined();
+    expect(bust).toBeDefined();
+    expect(boom?.ceilingMultiplier ?? 0).toBeGreaterThan(steady.ceilingMultiplier);
+    expect(bust?.ceilingMultiplier ?? 1).toBeLessThan(steady.ceilingMultiplier);
+    expect(boom?.varianceMultiplier ?? 0).toBeGreaterThan(steady.varianceMultiplier);
+    expect(bust?.varianceMultiplier ?? 0).toBeGreaterThan(steady.varianceMultiplier);
+
+    const prodigyArc = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 32, trajectory: 'Prodigy' }),
+    });
+    const steadyArc = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 32, trajectory: 'Steady' }),
+    });
+    expect(prodigyArc.potentialOverall).toBeGreaterThan(steadyArc.potentialOverall);
+    expect(prodigyArc.rows[5]?.overall).toBeGreaterThan(steadyArc.rows[5]?.overall ?? 0);
+  });
+});
+
+describe('minutes, mentorship, and role factors', () => {
+  it('stalls buried prospects and accelerates heavily used ones', () => {
+    const buried = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 6, trajectory: 'Steady' }),
+    });
+    const heavy = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 36, trajectory: 'Steady' }),
+    });
+    expect(heavy.rows[5]?.overall).toBeGreaterThan(buried.rows[5]?.overall ?? 0);
+    expect(heavy.rows[5]?.familyScores.athleticism).toBeGreaterThan(
+      buried.rows[5]?.familyScores.athleticism ?? 0,
+    );
+  });
+
+  it('applies veteran mentorship boosts only to young players', () => {
+    const none = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({ age: 19, minutesPerGame: 28, trajectory: 'Steady', mentorship: 'none' }),
+    });
+    const elite = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({
+        age: 19,
+        minutesPerGame: 28,
+        trajectory: 'Steady',
+        mentorship: 'elite',
+      }),
+    });
+    expect(elite.rows[5]?.overall).toBeGreaterThan(none.rows[5]?.overall ?? 0);
+    expect(elite.rows[5]?.familyScores.iq).toBeGreaterThan(none.rows[5]?.familyScores.iq ?? 0);
+
+    const veteranNone = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 3,
+      player: prospect({
+        age: 33,
+        minutesPerGame: 26,
+        trajectory: 'Steady',
+        mentorship: 'none',
+        baselineSummary: { overallRating: 80, offenseRating: 80, defenseRating: 80 },
+      }),
+    });
+    const veteranElite = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 3,
+      player: prospect({
+        age: 33,
+        minutesPerGame: 26,
+        trajectory: 'Steady',
+        mentorship: 'elite',
+        baselineSummary: { overallRating: 80, offenseRating: 80, defenseRating: 80 },
+      }),
+    });
+    expect(veteranElite.rows[3]?.overall).toBe(veteranNone.rows[3]?.overall ?? -1);
+  });
+
+  it('derives roles from minutes and overall', () => {
+    expect(progressionRoleOf(90, 34)).toBe('star');
+    expect(progressionRoleOf(78, 30)).toBe('starter');
+    expect(progressionRoleOf(72, 22)).toBe('rotation');
+    expect(progressionRoleOf(68, 10)).toBe('bench');
+  });
+});
+
+describe('organic playstyle reinvention', () => {
+  it('shifts a rim-pressure slasher toward perimeter skill past age 30', () => {
+    const reinvention = applyPlaystyleReinvention({
+      tendencies: SLASHER_TENDENCIES,
+      ratings: SLASHER_RATINGS,
+      positions: ['SG', 'SF'],
+      age: 34,
+      athleticDelta: -3.5,
+      reinventionMultiplier: 1,
+    });
+    expect(reinvention.style).toBe('slasher');
+    expect(reinvention.tendencies.driveRate).toBeLessThan(SLASHER_TENDENCIES.driveRate);
+    expect(reinvention.tendencies.rimFrequency).toBeLessThan(SLASHER_TENDENCIES.rimFrequency);
+    expect(reinvention.tendencies.spotUpRate).toBeGreaterThan(SLASHER_TENDENCIES.spotUpRate);
+    expect(
+      reinvention.tendencies.longMidFrequency > SLASHER_TENDENCIES.longMidFrequency ||
+        reinvention.tendencies.threePointRate > SLASHER_TENDENCIES.threePointRate,
+    ).toBe(true);
+    expect(reinvention.topShift).not.toBeNull();
+  });
+
+  it('shifts a passing slasher toward playmaking and leaves younger players untouched', () => {
+    const playmaker = applyPlaystyleReinvention({
+      tendencies: SLASHER_TENDENCIES,
+      ratings: {
+        ...SLASHER_RATINGS,
+        passing: 74,
+        offensiveIq: 70,
+        ballHandling: 72,
+      },
+      positions: ['PG', 'SG'],
+      age: 35,
+      athleticDelta: -4,
+      reinventionMultiplier: 1,
+    });
+    expect(playmaker.tendencies.driveRate).toBeLessThan(SLASHER_TENDENCIES.driveRate);
+    expect(playmaker.tendencies.passRate).toBeGreaterThan(SLASHER_TENDENCIES.passRate);
+    expect(playmaker.tendencies.pickAndRollBallHandlerRate).toBeGreaterThan(
+      SLASHER_TENDENCIES.pickAndRollBallHandlerRate,
+    );
+
+    const young = applyPlaystyleReinvention({
+      tendencies: SLASHER_TENDENCIES,
+      ratings: SLASHER_RATINGS,
+      positions: ['SG', 'SF'],
+      age: 29,
+      athleticDelta: -2,
+      reinventionMultiplier: 1,
+    });
+    expect(young.tendencies).toEqual(SLASHER_TENDENCIES);
+    expect(young.topShift).toBeNull();
+  });
+
+  it('records a top tendency shift in simulated veteran seasons', () => {
+    const result = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 5,
+      player: prospect({
+        age: 31,
+        minutesPerGame: 28,
+        trajectory: 'Steady',
+        tendencies: { ...SLASHER_TENDENCIES },
+        ratings: { ...SLASHER_RATINGS },
+        baselineSummary: { overallRating: 78, offenseRating: 76, defenseRating: 80 },
+      }),
+    });
+    const agedRows = result.rows.filter((row) => row.year >= 1);
+    expect(agedRows.some((row) => row.topTendencyShift !== null)).toBe(true);
+    expect(agedRows[agedRows.length - 1]?.tendencies.driveRate).toBeLessThan(
+      SLASHER_TENDENCIES.driveRate,
+    );
+  });
+});
+
+describe('offseason retirement and determinism', () => {
+  it('is deterministic for the same seed across a 10-year arc', () => {
+    const first = simulatePlayerProgression({ seed: SEED_A, years: 10, player: prospect() });
+    const second = simulatePlayerProgression({ seed: SEED_A, years: 10, player: prospect() });
+    expect(first).toEqual(second);
+    expect(first.rows).toHaveLength(11);
+    expect(first.retirementYear).toBe(first.retirement?.year ?? null);
+
+    const other = simulatePlayerProgression({ seed: SEED_B, years: 10, player: prospect() });
+    expect(other).not.toEqual(first);
+  });
+
+  it('raises retirement probability with age, drop-off, and a reduced role', () => {
+    const base = {
+      age: 34,
+      overall: 78,
+      previousOverall: 78,
+      peakOverall: 78,
+      role: 'starter' as const,
+    };
+    expect(retirementProbability({ ...base, age: 29 })).toBe(0);
+    expect(retirementProbability({ ...base, age: 31 })).toBeLessThan(
+      retirementProbability({ ...base, age: 38 }),
+    );
+    expect(retirementProbability({ ...base, role: 'bench' })).toBeGreaterThan(
+      retirementProbability({ ...base, role: 'star' }),
+    );
+    expect(
+      retirementProbability({ ...base, previousOverall: 83, overall: 74, peakOverall: 86 }),
+    ).toBeGreaterThan(retirementProbability(base));
+    expect(
+      retirementProbability({
+        age: 45,
+        overall: 70,
+        previousOverall: 72,
+        peakOverall: 80,
+        role: 'bench',
+      }),
+    ).toBe(1);
+  });
+
+  it('retires an aging bench veteran and ends the arc on the retirement offseason', () => {
+    const result = simulatePlayerProgression({
+      seed: SEED_A,
+      years: 10,
+      player: prospect({
+        age: 38,
+        minutesPerGame: 14,
+        trajectory: 'Steady',
+        baselineSummary: { overallRating: 68, offenseRating: 66, defenseRating: 70 },
+      }),
+    });
+    expect(result.retirement).not.toBeNull();
+    expect(result.retirementYear).toBe(result.retirement?.year ?? null);
+    expect(result.rows[result.rows.length - 1]?.retired).toBe(true);
+    expect(result.rows).toHaveLength((result.retirementYear ?? 0) + 1);
+    const summary = progressionSummaryOf(
+      result.rows[0]?.ratings ?? SIMULATION_RATINGS,
+      result.rows[0]?.tendencies ?? SIMULATION_TENDENCIES,
+      result.positions,
+    );
+    expect(summary.overall).toBeGreaterThan(0);
+  });
+});

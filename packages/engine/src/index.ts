@@ -123,6 +123,7 @@ export {
 } from './modes/fixed-five/log.ts';
 export { ENGINE_VERSION } from './sim/constants.ts';
 export { simulateRecordedGame } from './sim/tape.ts';
+export * from './progression/index.ts';
 export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
 export * from './modes/rewrite/index.ts';
@@ -266,6 +267,8 @@ export {
   type FullCourtPlayoffSeries,
 } from './modes/full-court/playoffs.ts';
 export * from './profile.ts';
+export * from './draft-lab/index.ts';
+export * from './trade/index.ts';
 export { evaluateRunAchievements } from './achievements/classic.ts';
 export {
   capRushAchievementFactsFromReport,

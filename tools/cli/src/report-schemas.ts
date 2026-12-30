@@ -1,4 +1,21 @@
 ﻿import { z } from 'zod';
+import { storySparkReportSchema, wireEraSchema, wireFeedSchema } from '@hoop-rush/data-contracts';
+export const labWireReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('lab wire'),
+  scenarioId: z.string().min(1).max(64),
+  seasonKey: z.string().min(1).max(16),
+  eraId: z.string().min(1).max(64),
+  mediaEra: wireEraSchema,
+  seed: z.string().min(1).max(64),
+  count: z.number().int().min(1).max(5),
+  slotsSimulated: z.number().int().nonnegative().max(82),
+  gamesScanned: z.number().int().nonnegative(),
+  sparksReport: storySparkReportSchema,
+  feed: wireFeedSchema,
+  feeds: z.array(wireFeedSchema).min(1).max(5),
+  timingMs: z.number().nonnegative(),
+});
 export const simGameReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('sim game'),

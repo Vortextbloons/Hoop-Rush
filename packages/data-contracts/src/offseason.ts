@@ -1,0 +1,310 @@
+import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
+import { franchiseIdSchema, playerIdSchema } from './ids.ts';
+import { positionSchema } from './positions.ts';
+import {
+  CAP_RUSH_CAP_LINE_DOLLARS,
+  CAP_RUSH_FIRST_APRON_DOLLARS,
+  CAP_RUSH_HARD_LIMIT_DOLLARS,
+} from './cap-rush-versions.ts';
+
+export const OFFSEASON_SCHEMA_VERSION = 1;
+
+/** Offseason cap ladder reuses Cap Rush's cap line, first apron, and hard limit. */
+export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
+export const OFFSEASON_FIRST_APRON_DOLLARS = CAP_RUSH_FIRST_APRON_DOLLARS;
+export const OFFSEASON_SECOND_APRON_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLARS;
+
+export const OFFSEASON_FULL_MLE_DOLLARS = 14_000_000;
+export const OFFSEASON_FULL_MLE_MAX_YEARS = 4;
+export const OFFSEASON_TAXPAYER_MLE_DOLLARS = 6_000_000;
+export const OFFSEASON_TAXPAYER_MLE_MAX_YEARS = 2;
+export const OFFSEASON_ROOM_EXCEPTION_DOLLARS = 8_000_000;
+export const OFFSEASON_ROOM_EXCEPTION_MAX_YEARS = 2;
+export const OFFSEASON_VETERAN_MINIMUM_DOLLARS = 2_500_000;
+export const OFFSEASON_VETERAN_MINIMUM_MAX_YEARS = 2;
+export const OFFSEASON_MAX_CONTRACT_YEARS = 4;
+export const OFFSEASON_MAX_SALARY_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * 0.35);
+export const OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS = 15_000_000;
+export const OFFSEASON_ROOKIE_SCALE_MAX_AGE = 23;
+export const OFFSEASON_ROOKIE_SCALE_MAX_YEARS = 4;
+export const OFFSEASON_DEFAULT_ROSTER_MAX_SIZE = 10;
+
+export const OFFSEASON_MOTIVATION_TAGS = [
+  'ring-chaser',
+  'bag-chaser',
+  'spotlight-seeker',
+  'loyalist',
+] as const;
+export const offseasonMotivationSchema = z.enum(OFFSEASON_MOTIVATION_TAGS);
+export type OffseasonMotivation = z.infer<typeof offseasonMotivationSchema>;
+
+export const offseasonPayrollTierSchema = z.enum([
+  'under-cap',
+  'over-cap-below-first-apron',
+  'between-aprons',
+  'above-second-apron',
+]);
+export type OffseasonPayrollTier = z.infer<typeof offseasonPayrollTierSchema>;
+
+export const offseasonHardCapSchema = z.enum(['none', 'first-apron', 'second-apron']);
+export type OffseasonHardCap = z.infer<typeof offseasonHardCapSchema>;
+
+export const OFFSEASON_CONTRACT_TYPES = [
+  'cap-space',
+  'bird-rights',
+  'room-exception',
+  'full-mle',
+  'taxpayer-mle',
+  'veteran-minimum',
+  'rookie-scale',
+] as const;
+export const offseasonContractTypeSchema = z.enum(OFFSEASON_CONTRACT_TYPES);
+export type OffseasonContractType = z.infer<typeof offseasonContractTypeSchema>;
+
+export const offseasonContractOptionSchema = z.enum(['none', 'team', 'player']);
+export type OffseasonContractOption = z.infer<typeof offseasonContractOptionSchema>;
+
+export const offseasonWaveSchema = z.enum([
+  'wave-1-star',
+  'wave-2-starter',
+  'wave-3-roster-fill',
+]);
+export type OffseasonWave = z.infer<typeof offseasonWaveSchema>;
+
+export const offseasonContractOfferSchema = z
+  .object({
+    offerId: z.string().min(1).max(160),
+    teamId: franchiseIdSchema,
+    playerId: playerIdSchema,
+    contractType: offseasonContractTypeSchema,
+    firstYearSalaryDollars: z.number().int().positive(),
+    years: z.number().int().min(1).max(OFFSEASON_MAX_CONTRACT_YEARS),
+    option: offseasonContractOptionSchema,
+    totalDollars: z.number().int().positive(),
+    guaranteedDollars: z.number().int().positive(),
+  })
+  .superRefine((offer, ctx) => {
+    if (offer.totalDollars !== offer.firstYearSalaryDollars * offer.years) {
+      addIssue(
+        ctx,
+        ['totalDollars'],
+        'totalDollars must equal firstYearSalaryDollars × years for a flat contract',
+      );
+    }
+    const guaranteedYears = offer.years - (offer.option === 'none' ? 0 : 1);
+    if (offer.guaranteedDollars !== offer.firstYearSalaryDollars * guaranteedYears) {
+      addIssue(
+        ctx,
+        ['guaranteedDollars'],
+        'guaranteedDollars must equal firstYearSalaryDollars × guaranteed years',
+      );
+    }
+    if (offer.option !== 'none' && offer.years < 2) {
+      addIssue(ctx, ['option'], 'an option year requires a multi-year contract');
+    }
+  });
+export type OffseasonContractOffer = z.infer<typeof offseasonContractOfferSchema>;
+
+export const offseasonSigningToolSchema = z.object({
+  tool: offseasonContractTypeSchema,
+  available: z.boolean(),
+  maxSalaryDollars: z.number().int().nonnegative(),
+  maxYears: z.number().int().min(1).max(OFFSEASON_MAX_CONTRACT_YEARS),
+  reason: z.string().min(1).max(240),
+});
+export type OffseasonSigningTool = z.infer<typeof offseasonSigningToolSchema>;
+
+export const offseasonCapSheetSchema = z.object({
+  teamId: franchiseIdSchema,
+  payrollDollars: z.number().int().nonnegative(),
+  capSpaceDollars: z.number().int().nonnegative(),
+  tier: offseasonPayrollTierSchema,
+  hardCappedAt: offseasonHardCapSchema,
+  tools: z.array(offseasonSigningToolSchema).min(1),
+  birdRightsFreeAgentIds: z.array(playerIdSchema),
+});
+export type OffseasonCapSheet = z.infer<typeof offseasonCapSheetSchema>;
+
+export const offseasonOptionTypeSchema = z.enum(['team', 'player']);
+export type OffseasonOptionType = z.infer<typeof offseasonOptionTypeSchema>;
+
+export const offseasonOptionDecisionSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  optionType: offseasonOptionTypeSchema,
+  salaryDollars: z.number().int().nonnegative(),
+  exercised: z.boolean(),
+  reason: z.string().min(1).max(320),
+});
+export type OffseasonOptionDecision = z.infer<typeof offseasonOptionDecisionSchema>;
+
+export const offseasonExtensionSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  age: z.number().int().min(18).max(45),
+  overall: z.number().int().min(40).max(100),
+  previousSalaryDollars: z.number().int().nonnegative(),
+  newSalaryDollars: z.number().int().nonnegative(),
+  previousYearsRemaining: z.number().int().min(1).max(5),
+  newYearsRemaining: z.number().int().min(1).max(5),
+  accepted: z.boolean(),
+  patience: z.number().int().min(0).max(100),
+  reason: z.string().min(1).max(320),
+});
+export type OffseasonExtension = z.infer<typeof offseasonExtensionSchema>;
+
+export const offseasonSigningSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: z.string().min(1).max(96),
+  overall: z.number().int().min(40).max(100),
+  age: z.number().int().min(18).max(45),
+  positions: z.array(positionSchema).min(1).max(5),
+  motivation: offseasonMotivationSchema,
+  wave: offseasonWaveSchema,
+  incumbentTeamId: franchiseIdSchema.nullable(),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  contract: offseasonContractOfferSchema,
+  runnerUpTeamId: franchiseIdSchema.nullable(),
+  runnerUpTeamName: z.string().min(1).max(96).nullable(),
+  runnerUpContract: offseasonContractOfferSchema.nullable(),
+  playerScore: z.number(),
+  runnerUpScore: z.number().nullable(),
+  reason: z.string().min(1).max(320),
+  offersConsidered: z.number().int().positive(),
+});
+export type OffseasonSigning = z.infer<typeof offseasonSigningSchema>;
+
+export const offseasonWaveSummarySchema = z.object({
+  wave: offseasonWaveSchema,
+  freeAgentCount: z.number().int().nonnegative(),
+  offerCount: z.number().int().nonnegative(),
+  signingCount: z.number().int().nonnegative(),
+  totalGuaranteedDollars: z.number().int().nonnegative(),
+});
+export type OffseasonWaveSummary = z.infer<typeof offseasonWaveSummarySchema>;
+
+export const STAR_PATIENCE_BANDS = [
+  'content',
+  'restless',
+  'extension-refusal',
+  'trade-demand',
+] as const;
+export const starPatienceBandSchema = z.enum(STAR_PATIENCE_BANDS);
+export type StarPatienceBand = z.infer<typeof starPatienceBandSchema>;
+
+export const STAR_PATIENCE_CONTENT_MIN = 65;
+export const STAR_PATIENCE_RESTLESS_MIN = 45;
+export const STAR_PATIENCE_EXTENSION_REFUSAL_MIN = 25;
+export const STAR_PATIENCE_INITIAL = 70;
+
+export const STAR_PLAYOFF_RESULTS = [
+  'missed-playoffs',
+  'first-round',
+  'second-round',
+  'conference-finals',
+  'finals',
+  'champion',
+] as const;
+export const starPlayoffResultSchema = z.enum(STAR_PLAYOFF_RESULTS);
+export type StarPlayoffResult = z.infer<typeof starPlayoffResultSchema>;
+
+export const STAR_PATIENCE_EVENT_KINDS = ['leak-rumor', 'extension-refusal', 'trade-demand'] as const;
+export const starPatienceEventKindSchema = z.enum(STAR_PATIENCE_EVENT_KINDS);
+export type StarPatienceEventKind = z.infer<typeof starPatienceEventKindSchema>;
+
+export const starPatienceFactValueSchema = z.union([
+  z.number(),
+  z.string().min(1).max(256),
+  z.boolean(),
+]);
+export type StarPatienceFactValue = z.infer<typeof starPatienceFactValueSchema>;
+
+export const starPatienceEventSchema = z.object({
+  eventId: z.string().min(1).max(160),
+  kind: starPatienceEventKindSchema,
+  playerId: playerIdSchema,
+  playerName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  seasonYear: z.number().int().min(1900).max(2100),
+  patience: z.number().int().min(0).max(100),
+  previousPatience: z.number().int().min(0).max(100),
+  band: starPatienceBandSchema,
+  previousBand: starPatienceBandSchema,
+  summary: z.string().min(1).max(320),
+  facts: z.record(z.string().min(1).max(48), starPatienceFactValueSchema),
+});
+export type StarPatienceEvent = z.infer<typeof starPatienceEventSchema>;
+
+export const starPatienceExtensionOutcomeSchema = z.enum(['none', 'accepted', 'refused']);
+export type StarPatienceExtensionOutcome = z.infer<typeof starPatienceExtensionOutcomeSchema>;
+
+export const starPatienceTimelineRowSchema = z.object({
+  seasonYear: z.number().int().min(1900).max(2100),
+  teamWins: z.number().int().min(0).max(82),
+  teamLosses: z.number().int().min(0).max(82),
+  winPct: z.number().min(0).max(1),
+  playoffResult: starPlayoffResultSchema,
+  roleRank: z.number().int().min(1),
+  projectedMinutes: z.number().min(0).max(48),
+  usageRate: z.number().min(0).max(1),
+  contractYearsRemaining: z.number().int().min(0).max(5),
+  previousPatience: z.number().int().min(0).max(100),
+  patience: z.number().int().min(0).max(100),
+  previousBand: starPatienceBandSchema,
+  band: starPatienceBandSchema,
+  delta: z.number().int(),
+  winDelta: z.number(),
+  playoffDelta: z.number(),
+  roleDelta: z.number(),
+  contractDelta: z.number(),
+  extensionOffered: z.boolean(),
+  extensionOutcome: starPatienceExtensionOutcomeSchema,
+  extensionReason: z.string().min(1).max(320).nullable(),
+  eventKinds: z.array(starPatienceEventKindSchema),
+});
+export type StarPatienceTimelineRow = z.infer<typeof starPatienceTimelineRowSchema>;
+
+export const starPatienceTimelineSchema = z.object({
+  scenarioId: z.string().min(1).max(96),
+  scenarioLabel: z.string().min(1).max(160),
+  playerId: playerIdSchema,
+  playerName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  overall: z.number().int().min(40).max(100),
+  age: z.number().int().min(18).max(45),
+  initialPatience: z.number().int().min(0).max(100),
+  finalPatience: z.number().int().min(0).max(100),
+  finalBand: starPatienceBandSchema,
+  rows: z.array(starPatienceTimelineRowSchema).min(1),
+  events: z.array(starPatienceEventSchema),
+  extensionAccepted: z.boolean(),
+  extensionRefused: z.boolean(),
+  tradeDemanded: z.boolean(),
+});
+export type StarPatienceTimeline = z.infer<typeof starPatienceTimelineSchema>;
+
+export const starPatienceCheckSchema = z.object({
+  playerId: playerIdSchema,
+  playerName: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  overall: z.number().int().min(40).max(100),
+  age: z.number().int().min(18).max(45),
+  teamWins: z.number().int().min(0).max(82),
+  teamLosses: z.number().int().min(0).max(82),
+  playoffResult: starPlayoffResultSchema,
+  previousPatience: z.number().int().min(0).max(100),
+  patience: z.number().int().min(0).max(100),
+  band: starPatienceBandSchema,
+  delta: z.number().int(),
+  events: z.array(starPatienceEventSchema),
+});
+export type StarPatienceCheck = z.infer<typeof starPatienceCheckSchema>;

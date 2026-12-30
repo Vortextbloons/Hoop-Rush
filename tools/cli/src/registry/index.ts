@@ -2,6 +2,7 @@ import { calibrateCommands } from './calibrate.ts';
 import { capRushCommands } from './cap-rush.ts';
 import { dataCommands } from './data.ts';
 import { havocCommands } from './havoc.ts';
+import { labCommands } from './lab.ts';
 import { simCommands } from './sim.ts';
 import { projectionCommands } from './projection.ts';
 import { importCommands } from './import.ts';
@@ -16,6 +17,7 @@ for (const commands of [
   capRushCommands,
   dataCommands,
   havocCommands,
+  labCommands,
   simCommands,
   projectionCommands,
   importCommands,
@@ -35,12 +37,16 @@ data lineage-audit
 data derive
 havoc simulate
 havoc audit
+lab progression
 cap-rush benchmark
 sim game
 sim batch
 sim season
 sim challenge
+lab wire
 bracket audit
+lab draft
+lab trade
 benchmark
 replay
 calibrate run

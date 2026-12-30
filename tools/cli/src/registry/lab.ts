@@ -1,0 +1,127 @@
+import { hasOption } from '../args.ts';
+import { labDraft } from '../commands/lab-draft.ts';
+import { labProgression } from '../commands/lab-progression.ts';
+import { labTrade } from '../commands/lab-trade.ts';
+import { labWire } from '../commands/wire.ts';
+import { s } from './core.ts';
+
+import type { CommandSpec } from './core.ts';
+
+export const labCommands: CommandSpec[] = [
+  {
+    name: 'lab progression',
+    options: {
+      seed: 'string',
+      years: 'string',
+      mentorship: 'string',
+      manifest: 'string',
+    },
+    help: `  lab progression        Simulate a seeded offseason player progression cohort from
+                         real catalog players and print year-by-year aging tables plus
+                         a league-wide sanity summary.
+                          --seed <n>            Seed (integer/string, or 16-64 char hex; required)
+                          --years N             Offseasons to simulate (default 10, max 30)
+                          --mentorship <none|standard|elite>  Veteran mentorship boost (default standard)
+                          --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
+                          --verbose             Include hidden potential ceilings and source metadata`,
+    run: (args) =>
+      labProgression({
+        seed: s(args, 'seed') ?? null,
+        years: s(args, 'years') ?? null,
+        mentorship: s(args, 'mentorship') ?? null,
+        manifest: s(args, 'manifest') ?? null,
+        verbose: hasOption(args, 'verbose'),
+      }),
+  },
+  {
+    name: 'lab wire',
+    options: {
+      season: 'string',
+      scenario: 'string',
+      era: 'string',
+      seed: 'string',
+      slots: 'string',
+      input: 'string',
+      profile: 'string',
+      manifest: 'string',
+      model: 'string',
+      'base-url': 'string',
+      'api-key-env': 'string',
+      'max-sparks': 'string',
+      count: 'string',
+      offline: 'flag',
+      'no-chaos': 'flag',
+    },
+    help: `  lab wire               Simulate a short Rewrite block, extract Story Sparks,
+                         and print a Hoop Wire drama feed (AI or offline templates).
+                         --season <year|season-key>  e.g. 2015 or 2015-16
+                         --scenario <id>      Exact scenario id (wins over --season)
+                         --era <modern|classic>  Media skin (default modern)
+                         --seed <n|hex>       Run seed; integers derive a hex seed
+                         --slots <n>          Regular-season slots per block (default 10, max 82)
+                         --count <n>          Seeded blocks to sim and generate in parallel (default 1, max 5)
+                         --input <path>       Load a Rewrite run-state JSON instead of simming
+                         --offline            Deterministic template feed, no model call
+                         --no-chaos           Skip the seeded chaos-deck spark
+                         --model <id> --base-url <url> --api-key-env <VAR>
+                                              OpenAI Chat Completions v1 overrides.
+                                              Key env: HOOP_RUSH_WIRE_API_KEY, OPENAI_API_KEY,
+                                              NVIDIA_API_KEY, or OPENCODE_API_KEY;
+                                              base URL default https://api.openai.com/v1;
+                                              model default gpt-4o-mini`,
+    run: (args) =>
+      labWire({
+        season: s(args, 'season'),
+        scenario: s(args, 'scenario'),
+        era: s(args, 'era'),
+        seed: s(args, 'seed'),
+        slots: s(args, 'slots'),
+        input: s(args, 'input'),
+        profile: s(args, 'profile'),
+        manifest: s(args, 'manifest'),
+        model: s(args, 'model'),
+        baseUrl: s(args, 'base-url'),
+        apiKeyEnv: s(args, 'api-key-env'),
+        maxSparks: s(args, 'max-sparks'),
+        count: s(args, 'count'),
+        offline: hasOption(args, 'offline'),
+        chaos: !hasOption(args, 'no-chaos'),
+      }),
+  },
+  {
+    name: 'lab draft',
+    options: {
+      class: 'string',
+      seed: 'string',
+      'scouting-level': 'string',
+    },
+    help: `  lab draft              Simulate a seeded two-round draft night from the
+                         packaged draft catalog for a rookie class year.
+                         --class <year>       Rookie class year (default 2024)
+                         --seed <n|hex>       Draft seed (default derived from class year)
+                         --scouting-level <level>  basic|full-workout`,
+    run: (args) =>
+      labDraft({
+        class: s(args, 'class'),
+        seed: s(args, 'seed'),
+        'scouting-level': s(args, 'scouting-level'),
+      }),
+  },
+  {
+    name: 'lab trade',
+    options: {
+      season: 'string',
+      seed: 'string',
+    },
+    help: `  lab trade              Inspect the headless trade engine on a real 30-team
+                         league snapshot: GM personalities, Shop Player/Pick offers,
+                         and the automated cheese stress test.
+                         --season <year>      Starting season year, 2002-2026 (default 2026)
+                         --seed <n|hex>       Run seed; integers derive a hex seed`,
+    run: (args) =>
+      labTrade({
+        season: s(args, 'season'),
+        seed: s(args, 'seed'),
+      }),
+  },
+];

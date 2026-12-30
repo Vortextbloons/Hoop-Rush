@@ -1,0 +1,469 @@
+import type {
+  PickProtection,
+  Seed,
+  TradeDraftAsset,
+  TradeGmAssignment,
+  TradeGmPersonality,
+  TradeLeagueSnapshot,
+  TradePlayer,
+  TradeTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  CAP_RUSH_MAX_OVERALL,
+  CAP_RUSH_MIN_OVERALL,
+  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
+} from '@hoop-rush/data-contracts';
+import { createRng } from '../sim/rng.ts';
+import { playerSalaryDollars } from '../modes/shared/salary.ts';
+
+export const TRADE_GM_PERSONALITY_LABELS: Readonly<Record<TradeGmPersonality, string>> = {
+  'tank-commander': 'Tank Commander',
+  'win-now-desperate': 'Win-Now Desperate',
+  'analytics-lab': 'Analytics Lab',
+  'chaos-gm': 'Chaos GM',
+  balanced: 'Balanced',
+};
+
+export const TRADE_PICK_PROTECTION_LABELS: Readonly<Record<PickProtection, string>> = {
+  unprotected: 'Unprotected',
+  'top-3': 'Top-3',
+  lottery: 'Lottery',
+};
+
+export const TRADE_GM_PERSONALITIES: readonly TradeGmPersonality[] = [
+  'tank-commander',
+  'win-now-desperate',
+  'analytics-lab',
+  'chaos-gm',
+  'balanced',
+];
+
+export interface TradeLeagueIndex {
+  readonly snapshot: TradeLeagueSnapshot;
+  readonly seed: Seed;
+  readonly teams: readonly TradeTeam[];
+  readonly teamById: ReadonlyMap<string, TradeTeam>;
+  readonly playerById: ReadonlyMap<string, TradePlayer>;
+  readonly playerTeamById: ReadonlyMap<string, TradeTeam>;
+  readonly assetById: ReadonlyMap<string, TradeDraftAsset>;
+  readonly assetOwnerById: ReadonlyMap<string, TradeTeam>;
+  readonly playersByTeam: ReadonlyMap<string, readonly TradePlayer[]>;
+  readonly assetsByTeam: ReadonlyMap<string, readonly TradeDraftAsset[]>;
+  readonly payrollByTeam: ReadonlyMap<string, number>;
+  readonly gmByTeam: ReadonlyMap<string, TradeGmPersonality>;
+  readonly playerValueCache: Map<string, number>;
+  readonly assetValueCache: Map<string, number>;
+}
+
+export function createTradeLeagueIndex(
+  snapshot: TradeLeagueSnapshot,
+  gmAssignments: readonly TradeGmAssignment[],
+  seed: Seed,
+): TradeLeagueIndex {
+  const teamById = new Map<string, TradeTeam>();
+  const playerById = new Map<string, TradePlayer>();
+  const playerTeamById = new Map<string, TradeTeam>();
+  const assetById = new Map<string, TradeDraftAsset>();
+  const assetOwnerById = new Map<string, TradeTeam>();
+  const playersByTeam = new Map<string, TradePlayer[]>();
+  const assetsByTeam = new Map<string, TradeDraftAsset[]>();
+  const payrollByTeam = new Map<string, number>();
+  const gmByTeam = new Map<string, TradeGmPersonality>();
+
+  for (const team of snapshot.teams) {
+    teamById.set(team.teamId, team);
+    playersByTeam.set(team.teamId, []);
+    assetsByTeam.set(team.teamId, []);
+    payrollByTeam.set(team.teamId, 0);
+  }
+  for (const player of snapshot.players) {
+    playerById.set(player.playerId, player);
+    const team = teamById.get(player.teamId);
+    if (team !== undefined) {
+      playerTeamById.set(player.playerId, team);
+      playersByTeam.get(player.teamId)?.push(player);
+      payrollByTeam.set(
+        player.teamId,
+        (payrollByTeam.get(player.teamId) ?? 0) + player.contract.salaryDollars,
+      );
+    }
+  }
+  for (const team of snapshot.teams) {
+    for (const asset of team.draftAssets) {
+      assetById.set(asset.assetId, asset);
+      assetOwnerById.set(asset.assetId, team);
+      assetsByTeam.get(team.teamId)?.push(asset);
+    }
+  }
+  for (const assignment of gmAssignments) {
+    if (gmByTeam.has(assignment.teamId)) {
+      throw new Error(`duplicate GM assignment for team ${assignment.teamId}`);
+    }
+    gmByTeam.set(assignment.teamId, assignment.personality);
+  }
+  for (const team of snapshot.teams) {
+    if (!gmByTeam.has(team.teamId)) gmByTeam.set(team.teamId, 'balanced');
+  }
+
+  return {
+    snapshot,
+    seed,
+    teams: snapshot.teams,
+    teamById,
+    playerById,
+    playerTeamById,
+    assetById,
+    assetOwnerById,
+    playersByTeam,
+    assetsByTeam,
+    payrollByTeam,
+    gmByTeam,
+    playerValueCache: new Map(),
+    assetValueCache: new Map(),
+  };
+}
+
+export function tradeSeasonKey(seasonYear: number): string {
+  return `${String(seasonYear)}-${String((seasonYear + 1) % 100).padStart(2, '0')}`;
+}
+
+function roundTradeValue(value: number): number {
+  const rounded = Math.round(value * 100) / 100;
+  return rounded === 0 ? 0 : rounded;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function interpolate(
+  points: readonly { readonly x: number; readonly y: number }[],
+  x: number,
+): number {
+  const first = points[0];
+  const last = points[points.length - 1];
+  if (first === undefined || last === undefined) throw new Error('interpolation has no anchors');
+  if (x <= first.x) return first.y;
+  if (x >= last.x) return last.y;
+  for (let index = 1; index < points.length; index += 1) {
+    const high = points[index];
+    const low = points[index - 1];
+    if (high === undefined || low === undefined) break;
+    if (x > high.x) continue;
+    const span = high.x - low.x;
+    if (span <= 0) return high.y;
+    const progress = (x - low.x) / span;
+    return low.y + progress * (high.y - low.y);
+  }
+  return last.y;
+}
+
+const PLAYER_VALUE_ANCHORS = [
+  { x: 40, y: 1 },
+  { x: 50, y: 3 },
+  { x: 60, y: 9 },
+  { x: 65, y: 15 },
+  { x: 70, y: 26 },
+  { x: 75, y: 44 },
+  { x: 80, y: 78 },
+  { x: 85, y: 140 },
+  { x: 88, y: 200 },
+  { x: 90, y: 260 },
+  { x: 92, y: 340 },
+  { x: 94, y: 440 },
+  { x: 96, y: 560 },
+  { x: 98, y: 700 },
+  { x: 100, y: 820 },
+] as const;
+
+const AGE_MULTIPLIER_ANCHORS = [
+  { x: 18, y: 1.3 },
+  { x: 20, y: 1.27 },
+  { x: 22, y: 1.22 },
+  { x: 24, y: 1.12 },
+  { x: 26, y: 1.04 },
+  { x: 27, y: 1.0 },
+  { x: 29, y: 0.9 },
+  { x: 30, y: 0.84 },
+  { x: 32, y: 0.7 },
+  { x: 34, y: 0.56 },
+  { x: 36, y: 0.44 },
+  { x: 38, y: 0.34 },
+  { x: 40, y: 0.26 },
+  { x: 45, y: 0.18 },
+] as const;
+
+export function overallTradeValue(overall: number): number {
+  return interpolate(PLAYER_VALUE_ANCHORS, clamp(overall, 40, 100));
+}
+
+export function ageTradeValueMultiplier(age: number): number {
+  return interpolate(AGE_MULTIPLIER_ANCHORS, age);
+}
+
+export function fairSalaryDollarsFor(overall: number, seasonYear: number): number {
+  const clamped = clamp(Math.round(overall), CAP_RUSH_MIN_OVERALL, CAP_RUSH_MAX_OVERALL);
+  return playerSalaryDollars(clamped, tradeSeasonKey(seasonYear));
+}
+
+export function playerContractSurplusDollars(player: TradePlayer, seasonYear: number): number {
+  return fairSalaryDollarsFor(player.overall, seasonYear) - player.contract.salaryDollars;
+}
+
+interface ContractComponents {
+  readonly onCourtBase: number;
+  readonly contractValue: number;
+  readonly contractSurplusDollars: number;
+}
+
+function contractComponents(player: TradePlayer, seasonYear: number): ContractComponents {
+  const onCourtBase = overallTradeValue(player.overall) * ageTradeValueMultiplier(player.age);
+  const surplusDollars = playerContractSurplusDollars(player, seasonYear);
+  let contractValue = (surplusDollars / 1_000_000) * 1.8;
+  if (contractValue >= 0) {
+    if (player.age >= 32) contractValue *= 0.5;
+    else if (player.age <= 26) contractValue *= 1.1;
+  } else {
+    if (player.contract.yearsRemaining >= 3) contractValue *= 1.25;
+    if (player.age >= 31) contractValue *= 1.15;
+  }
+  return {
+    onCourtBase,
+    contractValue,
+    contractSurplusDollars: surplusDollars,
+  };
+}
+
+function contractFlexibilityMultiplier(player: TradePlayer): number {
+  let multiplier = 1;
+  if (player.contract.rookieScale) multiplier += 0.05;
+  if (player.contract.option) multiplier += 0.025;
+  if (player.contract.birdRights) multiplier += 0.025;
+  return multiplier;
+}
+
+interface TradeGmWeights {
+  readonly contractSensitivity: number;
+  readonly pickMultipliers: Readonly<Record<PickProtection, number>>;
+  readonly secondRoundPickMultiplier: number;
+  readonly acceptanceThreshold: number;
+  readonly starterAcceptanceThreshold: number | null;
+}
+
+const TRADE_GM_WEIGHTS: Readonly<Record<TradeGmPersonality, TradeGmWeights>> = {
+  'tank-commander': {
+    contractSensitivity: 1.05,
+    pickMultipliers: { unprotected: 1.45, 'top-3': 1.05, lottery: 1.0 },
+    secondRoundPickMultiplier: 0.9,
+    acceptanceThreshold: 1.0,
+    starterAcceptanceThreshold: null,
+  },
+  'win-now-desperate': {
+    contractSensitivity: 0.85,
+    pickMultipliers: { unprotected: 0.6, 'top-3': 0.65, lottery: 0.7 },
+    secondRoundPickMultiplier: 0.5,
+    acceptanceThreshold: 1.0,
+    starterAcceptanceThreshold: 0.84,
+  },
+  'analytics-lab': {
+    contractSensitivity: 1.45,
+    pickMultipliers: { unprotected: 1.2, 'top-3': 0.85, lottery: 0.6 },
+    secondRoundPickMultiplier: 0.85,
+    acceptanceThreshold: 1.04,
+    starterAcceptanceThreshold: null,
+  },
+  'chaos-gm': {
+    contractSensitivity: 1.0,
+    pickMultipliers: { unprotected: 1.0, 'top-3': 1.0, lottery: 1.0 },
+    secondRoundPickMultiplier: 1.0,
+    acceptanceThreshold: 1.0,
+    starterAcceptanceThreshold: null,
+  },
+  balanced: {
+    contractSensitivity: 1.0,
+    pickMultipliers: { unprotected: 1.0, 'top-3': 1.0, lottery: 1.0 },
+    secondRoundPickMultiplier: 1.0,
+    acceptanceThreshold: 1.0,
+    starterAcceptanceThreshold: null,
+  },
+};
+
+export function tradeGmWeightsFor(personality: TradeGmPersonality): TradeGmWeights {
+  return TRADE_GM_WEIGHTS[personality];
+}
+
+function personalityOnCourtMultiplier(
+  personality: TradeGmPersonality,
+  player: TradePlayer,
+): number {
+  let multiplier = 1;
+  if (personality === 'tank-commander') {
+    if (player.age <= 23) multiplier *= 1.35;
+    else if (player.age <= 26) multiplier *= 1.1;
+    if (player.age >= 30) multiplier *= 0.68;
+    if (player.age >= 33) multiplier *= 0.8;
+  } else if (personality === 'win-now-desperate') {
+    if (player.age >= 30) multiplier *= 0.94;
+    if (player.overall >= 78) multiplier *= 1.22;
+  } else if (personality === 'analytics-lab') {
+    if (player.age <= 24) multiplier *= 1.15;
+    if (player.age >= 31) multiplier *= 0.78;
+    if (player.overall >= 78) multiplier *= 1.04;
+  }
+  return multiplier;
+}
+
+export function chaosTradeMultiplier(seed: Seed, teamId: string, assetKey: string): number {
+  const rng = createRng(`${seed}:trade-chaos:${teamId}:${assetKey}`);
+  return 0.78 + rng.next() * 0.54;
+}
+
+export function playerBaseTradeValue(player: TradePlayer, seasonYear: number): number {
+  const components = contractComponents(player, seasonYear);
+  const value =
+    components.onCourtBase * contractFlexibilityMultiplier(player) + components.contractValue;
+  return roundTradeValue(value);
+}
+
+export function playerTradeValue(
+  index: TradeLeagueIndex,
+  playerId: string,
+  evaluatingTeamId: string,
+): number {
+  const cacheKey = `${evaluatingTeamId}:${playerId}`;
+  const cached = index.playerValueCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const player = index.playerById.get(playerId);
+  if (player === undefined) throw new Error(`unknown player ${playerId}`);
+  const personality = index.gmByTeam.get(evaluatingTeamId) ?? 'balanced';
+  const weights = TRADE_GM_WEIGHTS[personality];
+  const components = contractComponents(player, index.snapshot.seasonYear);
+  const onCourt =
+    components.onCourtBase *
+    contractFlexibilityMultiplier(player) *
+    personalityOnCourtMultiplier(personality, player);
+  let total = onCourt + components.contractValue * weights.contractSensitivity;
+  if (personality === 'chaos-gm') {
+    total *= chaosTradeMultiplier(index.seed, evaluatingTeamId, `player:${player.playerId}`);
+  }
+  const value = roundTradeValue(total);
+  index.playerValueCache.set(cacheKey, value);
+  return value;
+}
+
+export function draftAssetMarketValue(
+  index: TradeLeagueIndex,
+  asset: TradeDraftAsset,
+  assetOwnerTeamId: string,
+): number {
+  const snapshot = index.snapshot;
+  const firstRoundBase = 110;
+  const secondRoundBase = 16;
+  const base = asset.round === 1 ? firstRoundBase : secondRoundBase;
+  const protectionFactor =
+    asset.protection === 'unprotected' ? 1 : asset.protection === 'top-3' ? 0.52 : 0.3;
+  const yearsOut = Math.max(1, asset.year - snapshot.seasonYear);
+  const yearDecay = Math.pow(0.86, yearsOut - 1);
+  const pickValue = (teamId: string, protectionMultiplier: number): number => {
+    const team = index.teamById.get(teamId);
+    const wins = team?.wins ?? NBA_REGULAR_SEASON_GAMES_PER_TEAM / 2;
+    const winPct = wins / NBA_REGULAR_SEASON_GAMES_PER_TEAM;
+    const slotFactor = 1.34 - 0.9 * winPct;
+    return base * protectionMultiplier * slotFactor * yearDecay;
+  };
+
+  if (asset.kind === 'pick') {
+    return roundTradeValue(pickValue(asset.originalTeamId, protectionFactor));
+  }
+
+  const ownValue = pickValue(assetOwnerTeamId, 1);
+  const counterpartyValue = pickValue(asset.counterpartyTeamId, 1);
+  const difference = Math.max(0, counterpartyValue - ownValue);
+  const conveyance =
+    asset.protection === 'unprotected' ? 1 : asset.protection === 'top-3' ? 0.6 : 0.25;
+  const roundFactor = asset.round === 1 ? 1 : 0.75;
+  return roundTradeValue(difference * conveyance * roundFactor);
+}
+
+export function draftAssetTradeValue(
+  index: TradeLeagueIndex,
+  assetId: string,
+  evaluatingTeamId: string,
+): number {
+  const cacheKey = `${evaluatingTeamId}:${assetId}`;
+  const cached = index.assetValueCache.get(cacheKey);
+  if (cached !== undefined) return cached;
+  const asset = index.assetById.get(assetId);
+  if (asset === undefined) throw new Error(`unknown draft asset ${assetId}`);
+  const owner = index.assetOwnerById.get(assetId);
+  if (owner === undefined) throw new Error(`draft asset ${assetId} has no owner`);
+  const personality = index.gmByTeam.get(evaluatingTeamId) ?? 'balanced';
+  const weights = TRADE_GM_WEIGHTS[personality];
+  const marketValue = draftAssetMarketValue(index, asset, owner.teamId);
+  const personalityMultiplier =
+    asset.round === 1
+      ? weights.pickMultipliers[asset.protection]
+      : weights.secondRoundPickMultiplier;
+  let value = marketValue * personalityMultiplier;
+  if (personality === 'chaos-gm') {
+    value *= chaosTradeMultiplier(index.seed, evaluatingTeamId, `asset:${asset.assetId}`);
+  }
+  const rounded = roundTradeValue(value);
+  index.assetValueCache.set(cacheKey, rounded);
+  return rounded;
+}
+
+export const TRADE_PACKAGE_DIMINISHING_WEIGHTS: readonly number[] = [
+  1, 0.5, 0.28, 0.15, 0.08, 0.04,
+];
+
+/**
+ * Packages are not additive. Positive asset values are sorted descending and
+ * heavily discounted after the headliner (1, 0.5, 0.28, 0.15, ...), while
+ * negative contracts count in full. Four bench players can therefore never
+ * add up to a superstar even before the blue-chip headliner check.
+ */
+export function packageTradeValue(values: readonly number[]): number {
+  const positive = values.filter((value) => value > 0).sort((a, b) => b - a);
+  let total = 0;
+  for (const value of values) {
+    if (value < 0) total += value;
+  }
+  const lastWeight =
+    TRADE_PACKAGE_DIMINISHING_WEIGHTS[TRADE_PACKAGE_DIMINISHING_WEIGHTS.length - 1] ?? 0;
+  for (let position = 0; position < positive.length; position += 1) {
+    const value = positive[position];
+    if (value === undefined) continue;
+    const weight = TRADE_PACKAGE_DIMINISHING_WEIGHTS[position] ?? lastWeight;
+    total += value * weight;
+  }
+  return roundTradeValue(total);
+}
+
+export interface TradeAssetRefs {
+  readonly playerIds: readonly string[];
+  readonly assetIds: readonly string[];
+}
+
+export function packageTradeValueForTeam(
+  index: TradeLeagueIndex,
+  teamId: string,
+  refs: TradeAssetRefs,
+): number {
+  const values: number[] = [];
+  for (const playerId of refs.playerIds) {
+    values.push(playerTradeValue(index, playerId, teamId));
+  }
+  for (const assetId of refs.assetIds) {
+    values.push(draftAssetTradeValue(index, assetId, teamId));
+  }
+  return packageTradeValue(values);
+}
+
+export function isImmediateStarter(player: TradePlayer): boolean {
+  return player.overall >= 78;
+}
+
+export function isAgingStar(player: TradePlayer): boolean {
+  return player.age >= 30 && player.overall >= 80;
+}

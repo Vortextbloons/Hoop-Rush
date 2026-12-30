@@ -1,0 +1,269 @@
+import {
+  slotGroupOf,
+  type AutoDraftPick,
+  type DraftOrderSlot,
+  type DraftTeam,
+  type GmPersonality,
+  type Position,
+  type ScoutedProspect,
+} from '@hoop-rush/data-contracts';
+
+export interface AutoDraftInput {
+  order: readonly DraftOrderSlot[];
+  board: readonly ScoutedProspect[];
+  teams: readonly DraftTeam[];
+}
+
+interface TeamState {
+  team: DraftTeam;
+  draftedPrimaryPositions: Position[];
+  draftedCenters: number;
+}
+
+interface CandidateScore {
+  prospect: ScoutedProspect;
+  score: number;
+  bestPlayerAvailable: number;
+  positionalNeed: number;
+  personality: number;
+  centerAdjustment: number;
+  hardSkip: boolean;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+function rosterCounts(state: TeamState): {
+  byPosition: Map<Position, number>;
+  byGroup: Map<string, number>;
+} {
+  const byPosition = new Map<Position, number>();
+  const byGroup = new Map<string, number>();
+  const all = [...state.team.rosterPositions, ...state.draftedPrimaryPositions];
+  for (const position of all) {
+    byPosition.set(position, (byPosition.get(position) ?? 0) + 1);
+    const group = slotGroupOf(position);
+    byGroup.set(group, (byGroup.get(group) ?? 0) + 1);
+  }
+  return { byPosition, byGroup };
+}
+
+function positionalNeedBonus(state: TeamState, prospect: ScoutedProspect): number {
+  const { byPosition, byGroup } = rosterCounts(state);
+  const group = slotGroupOf(prospect.primaryPosition);
+  const groupCount = byGroup.get(group) ?? 0;
+  let bonus: number;
+  if (prospect.primaryPosition === 'C') {
+    bonus = groupCount === 0 ? 5 : groupCount === 1 ? 1 : -4;
+  } else if (groupCount === 0) {
+    bonus = 6;
+  } else if (groupCount === 1) {
+    bonus = 3;
+  } else if (groupCount === 2) {
+    bonus = 0;
+  } else {
+    bonus = -3;
+  }
+  if ((byPosition.get(prospect.primaryPosition) ?? 0) >= 2) bonus -= 2;
+  const versatileFit = prospect.playablePositions.some(
+    (position) =>
+      position !== prospect.primaryPosition && (byGroup.get(slotGroupOf(position)) ?? 0) === 0,
+  );
+  if (versatileFit) bonus += 1.5;
+  return bonus;
+}
+
+function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect): number {
+  const spread = prospect.ceilingOverall - prospect.floorOverall;
+  if (personality === 'win-now') {
+    return clamp(
+      (prospect.age - 21) * 1.2 + (prospect.floorOverall - 70) * 0.08 - spread * 0.06,
+      -6,
+      8,
+    );
+  }
+  if (personality === 'youth-movement') {
+    return clamp(
+      (21 - prospect.age) * 1.1 +
+        (prospect.ceilingOverall - prospect.scoutedOverall) * 0.18 +
+        Math.max(0, prospect.ceilingOverall - 85) * 0.08,
+      -4,
+      10,
+    );
+  }
+  return clamp(
+    (21 - prospect.age) * 0.3 + (prospect.ceilingOverall - prospect.floorOverall) * 0.05,
+    -3,
+    4,
+  );
+}
+
+function scoreCandidate(state: TeamState, prospect: ScoutedProspect): CandidateScore {
+  const positionalNeed = positionalNeedBonus(state, prospect);
+  const personality = personalityBonus(state.team.gmPersonality, prospect);
+  let centerAdjustment = 0;
+  let hardSkip = false;
+  if (prospect.primaryPosition === 'C') {
+    const rosterCenters = state.team.rosterPositions.filter((position) => position === 'C').length;
+    const centerLogjam = rosterCenters + state.draftedCenters;
+    if (state.team.hasFranchiseCenter) {
+      centerAdjustment -= 8;
+      // A third center behind a franchise anchor is never the pick while a
+      // non-center remains on the board.
+      if (centerLogjam >= 2) hardSkip = true;
+    }
+    const lastTwo = state.draftedPrimaryPositions.slice(-2);
+    if (lastTwo.length === 2 && lastTwo.every((position) => position === 'C')) {
+      hardSkip = true;
+    }
+  }
+  const score = prospect.scoutedOverall + positionalNeed + personality + centerAdjustment;
+  return {
+    prospect,
+    score,
+    bestPlayerAvailable: prospect.scoutedOverall,
+    positionalNeed,
+    personality,
+    centerAdjustment,
+    hardSkip,
+  };
+}
+
+function groupWord(position: Position): string {
+  if (position === 'C') return 'center';
+  const group = slotGroupOf(position);
+  if (group === 'G') return 'guard';
+  if (group === 'F') return 'forward';
+  return 'big';
+}
+
+function reasoningFor(
+  state: TeamState,
+  picked: CandidateScore,
+  bestOverallRemaining: number,
+): string {
+  const prospect = picked.prospect;
+  const { byPosition, byGroup } = rosterCounts(state);
+  const drivers: string[] = [];
+  const needDrivers: Array<{ text: string; weight: number }> = [];
+  if ((byPosition.get(prospect.primaryPosition) ?? 0) === 0) {
+    needDrivers.push({ text: `fills the ${prospect.primaryPosition} need`, weight: 3 });
+  } else if ((byGroup.get(slotGroupOf(prospect.primaryPosition)) ?? 0) <= 1) {
+    needDrivers.push({
+      text: `props up a thin ${groupWord(prospect.primaryPosition)} rotation`,
+      weight: 2,
+    });
+  }
+  if (state.team.gmPersonality === 'win-now' && prospect.age >= 22 && picked.personality > 1) {
+    needDrivers.push({
+      text: `win-now swing on a ready-made ${String(prospect.age)}-year-old (${String(prospect.floorOverall)} floor)`,
+      weight: 3,
+    });
+  }
+  if (
+    state.team.gmPersonality === 'youth-movement' &&
+    prospect.age <= 20 &&
+    prospect.ceilingOverall - prospect.scoutedOverall >= 6
+  ) {
+    needDrivers.push({
+      text: `youth-movement bet on a ${String(prospect.age)}-year-old with a ${String(prospect.ceilingOverall)} ceiling (${String(prospect.floorOverall)}-${String(prospect.ceilingOverall)} range)`,
+      weight: 3,
+    });
+  }
+  if (prospect.primaryPosition === 'C' && state.team.hasFranchiseCenter) {
+    needDrivers.push({
+      text: 'talent outweighed the center logjam behind a franchise center',
+      weight: 2,
+    });
+  }
+  needDrivers.sort((a, b) => b.weight - a.weight);
+  drivers.push(...needDrivers.slice(0, 2).map((driver) => driver.text));
+  if (drivers.length === 0 || prospect.scoutedOverall >= bestOverallRemaining) {
+    drivers.push(`best player available on our board (${String(prospect.scoutedOverall)})`);
+  }
+  if (drivers.length === 0) {
+    drivers.push(`best fit on our board at this slot (${String(prospect.scoutedOverall)} scouted)`);
+  }
+  const sentence = drivers.join('; ');
+  return `${sentence.charAt(0).toUpperCase()}${sentence.slice(1)}.`;
+}
+
+function compareCandidates(a: CandidateScore, b: CandidateScore): number {
+  if (b.score !== a.score) return b.score - a.score;
+  if (b.prospect.scoutedOverall !== a.prospect.scoutedOverall) {
+    return b.prospect.scoutedOverall - a.prospect.scoutedOverall;
+  }
+  if (b.prospect.ceilingOverall !== a.prospect.ceilingOverall) {
+    return b.prospect.ceilingOverall - a.prospect.ceilingOverall;
+  }
+  if (a.prospect.prospectId < b.prospect.prospectId) return -1;
+  if (a.prospect.prospectId > b.prospect.prospectId) return 1;
+  return 0;
+}
+
+/**
+ * Runs an AI draft over the scouted board only: teams see fuzzy forecasts,
+ * never the hidden true ratings, so a high-ceiling prospect can fall in a
+ * way no omniscient ranking would predict.
+ */
+export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
+  const states = new Map<string, TeamState>();
+  for (const team of input.teams) {
+    if (states.has(team.teamId)) throw new Error(`runAutoDraft: duplicate team ${team.teamId}`);
+    states.set(team.teamId, { team, draftedPrimaryPositions: [], draftedCenters: 0 });
+  }
+  const remaining = new Map(input.board.map((prospect) => [prospect.prospectId, prospect]));
+  if (remaining.size !== input.board.length) {
+    throw new Error('runAutoDraft: duplicate prospectId on the scouted board');
+  }
+
+  const picks: AutoDraftPick[] = [];
+  for (const slot of input.order) {
+    const state = states.get(slot.teamId);
+    if (state === undefined) throw new Error(`runAutoDraft: no team found for ${slot.teamId}`);
+    if (remaining.size === 0) {
+      throw new Error(`runAutoDraft: prospect pool exhausted at pick ${String(slot.pickNumber)}`);
+    }
+    const scored = [...remaining.values()].map((prospect) => scoreCandidate(state, prospect));
+    const eligible = scored.filter((candidate) => !candidate.hardSkip);
+    const pool = eligible.length > 0 ? eligible : scored;
+    pool.sort(compareCandidates);
+    const picked = pool[0];
+    if (picked === undefined) throw new Error('runAutoDraft: no candidate could be scored');
+    const bestOverallRemaining = Math.max(
+      ...scored.map((candidate) => candidate.prospect.scoutedOverall),
+    );
+    const prospect = picked.prospect;
+    picks.push({
+      pickNumber: slot.pickNumber,
+      round: slot.round,
+      teamId: state.team.teamId,
+      displayName: state.team.displayName,
+      gmPersonality: state.team.gmPersonality,
+      prospectId: prospect.prospectId,
+      prospectName: prospect.displayName,
+      primaryPosition: prospect.primaryPosition,
+      age: prospect.age,
+      scoutedOverall: prospect.scoutedOverall,
+      floorOverall: prospect.floorOverall,
+      ceilingOverall: prospect.ceilingOverall,
+      score: round2(picked.score),
+      scoreComponents: {
+        bestPlayerAvailable: round2(picked.bestPlayerAvailable),
+        positionalNeed: round2(picked.positionalNeed),
+        personality: round2(picked.personality),
+        centerAdjustment: round2(picked.centerAdjustment),
+      },
+      reasoning: reasoningFor(state, picked, bestOverallRemaining),
+    });
+    remaining.delete(prospect.prospectId);
+    state.draftedPrimaryPositions.push(prospect.primaryPosition);
+    if (prospect.primaryPosition === 'C') state.draftedCenters += 1;
+  }
+  return picks;
+}

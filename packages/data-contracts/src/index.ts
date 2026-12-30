@@ -47,6 +47,7 @@ export * from './fixed-five-versions.ts';
 export * from './fixed-five-multiplayer.ts';
 export * from './collection-versions.ts';
 export * from './collection.ts';
+export * from './player-progression.ts';
 export * from './loaders/collection-catalog.ts';
 
 export * from './overall-scale.ts';
@@ -109,6 +110,10 @@ export * from './cap-rush-multiplayer-worker.ts';
 export { ROOM_PROTOCOL_VERSION, describeLegacyRoomRejection } from './multiplayer-protocol.ts';
 
 export * from './command-commit.ts';
+export * from './draft-lab.ts';
+export * from './trade.ts';
+export * from './offseason.ts';
+export * from './story-sparks.ts';
 export * from './rewrite.ts';
 export * from './rewrite-achievements.ts';
 export * from './loaders/rewrite-catalog.ts';

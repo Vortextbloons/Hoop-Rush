@@ -48,6 +48,14 @@
     "format": "string",
     "verbose": "flag"
   },
+  "lab progression": {
+    "seed": "string",
+    "years": "string",
+    "mentorship": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "cap-rush benchmark": {
     "samples": "string",
     "policy": "string",
@@ -90,8 +98,40 @@
     "format": "string",
     "verbose": "flag"
   },
+  "lab wire": {
+    "season": "string",
+    "scenario": "string",
+    "era": "string",
+    "seed": "string",
+    "slots": "string",
+    "input": "string",
+    "profile": "string",
+    "manifest": "string",
+    "model": "string",
+    "base-url": "string",
+    "api-key-env": "string",
+    "max-sparks": "string",
+    "count": "string",
+    "offline": "flag",
+    "no-chaos": "flag",
+    "format": "string",
+    "verbose": "flag"
+  },
   "bracket audit": {
     "input": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab draft": {
+    "class": "string",
+    "seed": "string",
+    "scouting-level": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab trade": {
+    "season": "string",
+    "seed": "string",
     "format": "string",
     "verbose": "flag"
   },
@@ -213,6 +253,10 @@
   "import full-court-health": {
     "profiles": "string",
     "evidence": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "import rewrite-catalog": {
     "format": "string",
     "verbose": "flag"
   },
