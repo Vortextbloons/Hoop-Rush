@@ -47,7 +47,8 @@ export function buildFullCourtSeasonCalendar(input: {
         seasonKey: input.opponentSeasonOf?.(cell.opponentId) ?? null,
         isHome: cell.userHome,
         slotLabel: `G${String(cell.slot)}`,
-        scoreLabel: result === null ? null : result.forfeit ? result.compactLabel : result.scoreLabel,
+        scoreLabel:
+          result === null ? null : result.forfeit ? result.compactLabel : result.scoreLabel,
         result: result === null ? null : result.won ? 'win' : 'loss',
         selected: input.selectedSlot === cell.slot,
         justPlayed: input.justPlayedSlot === cell.slot,

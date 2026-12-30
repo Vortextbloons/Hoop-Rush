@@ -202,5 +202,5 @@ export const capRushCommandResultSchema = z
       })
       .nullable(),
   })
-  .superRefine((result, ctx) => refineCommandResultStatus(result, ctx));
+  .superRefine((result, ctx) => { refineCommandResultStatus(result, ctx); });
 export type CapRushCommandResult = z.infer<typeof capRushCommandResultSchema>;

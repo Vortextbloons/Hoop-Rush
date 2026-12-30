@@ -72,11 +72,7 @@ export function capRushSpinOutcomeRows(
   });
 }
 
-export {
-  capStatusClass,
-  capStatusLabel,
-  capStatusShortLabel,
-} from '#lib/players/player-apron.js';
+export { capStatusClass, capStatusLabel, capStatusShortLabel } from '#lib/players/player-apron.js';
 
 export function bucketLabel(bucket: CapRushBucket): string {
   switch (bucket) {

@@ -12,11 +12,7 @@ import {
   userPlayoffRecord,
   userRegularRecord,
 } from './internal.ts';
-import {
-  perGame,
-  rewritePlayerAggregates,
-  rewriteTeamStats,
-} from './stats-aggregates.ts';
+import { perGame, rewritePlayerAggregates, rewriteTeamStats } from './stats-aggregates.ts';
 
 export interface RewriteFidelityResult {
   grade: 'fell-short' | 'matched' | 'rewrote';

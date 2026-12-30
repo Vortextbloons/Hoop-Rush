@@ -150,11 +150,7 @@
   <section class="home-hero" data-tone={selectedTone} aria-label="Hoop Rush modes">
     <div class="home-hero-backdrop" aria-hidden="true"></div>
     <div class="home-hero-inner">
-      <div
-        class="home-tabs ui-chip-strip"
-        role="tablist"
-        aria-label="Game modes"
-      >
+      <div class="home-tabs ui-chip-strip" role="tablist" aria-label="Game modes">
         {#each tabModes as mode (mode.id)}
           {@const saved = savedEntries[mode.id]}
           <button
@@ -253,7 +249,8 @@
                   src={heroArtSrc}
                   alt=""
                   fetchpriority="high"
-                  onerror={(event) => failedHeroPaths.push(event.currentTarget.getAttribute('src') ?? '')}
+                  onerror={(event) =>
+                    failedHeroPaths.push(event.currentTarget.getAttribute('src') ?? '')}
                 />
               {/if}
             </div>

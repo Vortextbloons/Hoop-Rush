@@ -185,7 +185,7 @@ export function runFullCourtGame(
     )
       ? options.effects
       : tacticalEffects;
-  const ctx: TripContext = createTripContext(
+  const ctx = createTripContext(
     possessionRng,
     recorder,
     state,

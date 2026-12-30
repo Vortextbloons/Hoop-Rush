@@ -137,5 +137,5 @@ export const havocCommandResultSchema = z
     stateDigest: havocDigestSchema,
     rejection: havocCommandRejectionSchema.nullable(),
   })
-  .superRefine((result, ctx) => refineCommandResultStatus(result, ctx));
+  .superRefine((result, ctx) => { refineCommandResultStatus(result, ctx); });
 export type HavocCommandResult = z.infer<typeof havocCommandResultSchema>;

@@ -1,17 +1,7 @@
-export {
-  adaptCapRushCatalog,
-  buildCapRushCatalogIndex,
-  capRushCatalogIndexOf,
-} from './catalog.ts';
+export { adaptCapRushCatalog, buildCapRushCatalogIndex, capRushCatalogIndexOf } from './catalog.ts';
 export type { CapRushCatalogIndex } from './catalog.ts';
-export {
-  applyCapRushCommand,
-  createCapRushDraftState,
-} from './draft-commands.ts';
-export {
-  capRushAssessSigning,
-  capRushOfferLegalCardIds,
-} from './feasibility.ts';
+export { applyCapRushCommand, createCapRushDraftState } from './draft-commands.ts';
+export { capRushAssessSigning, capRushOfferLegalCardIds } from './feasibility.ts';
 export type { CapRushSigningAssessment } from './feasibility.ts';
 export {
   buildCapRushLeagueSchedule,
@@ -27,10 +17,7 @@ export {
   capRushUserLeagueGameOf,
   simulateCapRushLeagueSlot,
 } from './league-simulation.ts';
-export {
-  capRushEmptyLeagueAggregate,
-  capRushFoldLeagueAggregate,
-} from './league-aggregate.ts';
+export { capRushEmptyLeagueAggregate, capRushFoldLeagueAggregate } from './league-aggregate.ts';
 export { buildCapRushConferenceStandings } from './conference-standings.ts';
 export type { CapRushStandingsGame } from './conference-standings.ts';
 export {
@@ -55,11 +42,7 @@ export {
   capRushStoredGameOf,
   simulateCapRushGame,
 } from './season.ts';
-export {
-  capRushApronProgress,
-  capRushApronReductions,
-  capRushPayrollStatus,
-} from './salary.ts';
+export { capRushApronProgress, capRushApronReductions, capRushPayrollStatus } from './salary.ts';
 export type { CapRushApronReduction } from './salary.ts';
 export { capRushSpinEligibility } from './spin.ts';
 export { capRushStateDigest } from './state-digest.ts';

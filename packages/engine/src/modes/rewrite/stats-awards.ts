@@ -1,8 +1,4 @@
-import type {
-  RewritePlayer,
-  RewriteRunState,
-  RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import type { RewritePlayer, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
 import {
   computeRewriteStandings,
   overallOf,

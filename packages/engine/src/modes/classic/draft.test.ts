@@ -91,7 +91,7 @@ function draftNextLegal(state: ClassicDraftState): ClassicDraftState {
         return draftClassicPlayer(
           state,
           CATALOG,
-          { playerId: player.playerId, slotIndex: slot as SlotIndex },
+          { playerId: player.playerId, slotIndex: slot },
           context,
         );
       }
@@ -192,7 +192,7 @@ describe('classic draft picks', () => {
       draftClassicPlayer(
         state,
         CATALOG,
-        { playerId: guard.playerId, slotIndex: wrongSlot as SlotIndex },
+        { playerId: guard.playerId, slotIndex: wrongSlot },
         context,
       ),
     ).toThrow(/cannot play slot/);

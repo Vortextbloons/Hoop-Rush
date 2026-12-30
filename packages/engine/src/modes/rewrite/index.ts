@@ -6,10 +6,7 @@ export {
   rewriteGameplanPreview,
   rewritePlayerIdentityFit,
 } from './coaching.ts';
-export {
-  buildRewriteSchedule,
-  rewritePlayoffDayOffset,
-} from './schedule.ts';
+export { buildRewriteSchedule, rewritePlayoffDayOffset } from './schedule.ts';
 export {
   advanceRewritePlayoffs,
   advanceRewriteRegular,

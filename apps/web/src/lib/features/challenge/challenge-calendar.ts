@@ -5,10 +5,7 @@ import {
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
-import {
-  seasonCalendarDate,
-  seasonGameDayOffsetForSlot,
-} from '#lib/season-calendar-dates.js';
+import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
 /** Synthetic season anchor for Challenge calendar display (2024-25). */
 export const CHALLENGE_CALENDAR_SEASON_YEAR = 2024;
@@ -48,10 +45,7 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
     const opponent = entry === undefined ? undefined : opponents.get(entry.opponentId);
     const result = byGameNumber.get(slot) ?? null;
     entries.push({
-      date: seasonCalendarDate(
-        CHALLENGE_CALENDAR_SEASON_YEAR,
-        seasonGameDayOffsetForSlot(slot),
-      ),
+      date: seasonCalendarDate(CHALLENGE_CALENDAR_SEASON_YEAR, seasonGameDayOffsetForSlot(slot)),
       key: `challenge-${String(slot)}`,
       gameNumber: slot,
       opponentDisplayName: opponent?.displayName ?? 'Opponent',

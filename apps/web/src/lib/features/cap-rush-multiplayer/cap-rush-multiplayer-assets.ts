@@ -3,10 +3,7 @@ import {
   ENGINE_VERSION,
   type CapRushMultiplayerEnvironment,
 } from '@hoop-rush/engine';
-import type {
-  CapRushMultiplayerVersionLocks,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerVersionLocks, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 import {
   CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
   CAP_RUSH_MULTIPLAYER_PRICING_VERSION,

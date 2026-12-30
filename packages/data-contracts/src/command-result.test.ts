@@ -51,9 +51,9 @@ describe('command result status/rejection invariant', () => {
     describe(name, () => {
       test('accepts accepted with null rejection and rejected with a rejection', () => {
         expect(schema.safeParse(commandResult(schemaVersion, 'accepted', null)).success).toBe(true);
-        expect(
-          schema.safeParse(commandResult(schemaVersion, 'rejected', rejection)).success,
-        ).toBe(true);
+        expect(schema.safeParse(commandResult(schemaVersion, 'rejected', rejection)).success).toBe(
+          true,
+        );
       });
 
       test('rejects accepted with a rejection', () => {

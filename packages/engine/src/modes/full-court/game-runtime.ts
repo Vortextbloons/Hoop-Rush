@@ -42,10 +42,7 @@ import {
   type FullCourtRotationUnit,
   type FullCourtStaggeringInput,
 } from './rotation.ts';
-import {
-  applyFullCourtTacticsToPrep,
-  fullCourtPressureEnergyScale,
-} from './tactics.ts';
+import { applyFullCourtTacticsToPrep, fullCourtPressureEnergyScale } from './tactics.ts';
 
 export const FULL_COURT_SEED_VERSION = 'full-court-v1';
 
@@ -168,7 +165,6 @@ export interface FullCourtGameLineupFacts {
   readonly away: readonly FullCourtLineupFactRow[];
   readonly pairs: readonly FullCourtLineupPairFactRow[];
 }
-
 
 interface LineupState {
   readonly players: readonly SimulationPlayer[];
@@ -445,7 +441,9 @@ export class RotationRuntime {
  * The staggering preference reuses the saved offensive hierarchy, so it never
  * introduces another roster assignment. Only the two scoring roles count.
  */
-export function fullCourtStaggering(team: FullCourtTeamGameInput): FullCourtStaggeringInput | undefined {
+export function fullCourtStaggering(
+  team: FullCourtTeamGameInput,
+): FullCourtStaggeringInput | undefined {
   if (team.rotation?.staggerStars !== true) return undefined;
   const scorerPlayerIds = [
     team.hierarchy?.primaryPlayerId,
@@ -561,10 +559,7 @@ export interface FoulCharge {
   readonly count: number;
 }
 
-export function refreshFouls(
-  runtimes: readonly RotationRuntime[],
-  ctx: TripContext,
-): FoulCharge[] {
+export function refreshFouls(runtimes: readonly RotationRuntime[], ctx: TripContext): FoulCharge[] {
   const charges: FoulCharge[] = [];
   for (const runtime of runtimes) {
     const map = ctx.personalFouls[runtime.side];
@@ -719,9 +714,7 @@ function applySwap(
   runtime.beginStint(globalSeconds, recorder);
 }
 
-export function refreshLineups(
-  runtimes: readonly [RotationRuntime, RotationRuntime],
-): boolean {
+export function refreshLineups(runtimes: readonly [RotationRuntime, RotationRuntime]): boolean {
   const [home, away] = runtimes;
   const homeChanged = home.refreshLineup();
   const awayChanged = away.refreshLineup();
@@ -743,10 +736,7 @@ export function syncKernel(
   effects?.setActiveUnits(home.lineup.units, away.lineup.units);
 }
 
-export function teamResult(
-  runtime: RotationRuntime,
-  recorder: GameRecorder,
-): FullCourtTeamResult {
+export function teamResult(runtime: RotationRuntime, recorder: GameRecorder): FullCourtTeamResult {
   const box = recorder.seasonTeamBox(runtime.side, runtime.teamId);
   const started = new Set(runtime.plan.startingSlots);
   const liveSeconds = Math.round(runtime.teamSecondsPlayed);

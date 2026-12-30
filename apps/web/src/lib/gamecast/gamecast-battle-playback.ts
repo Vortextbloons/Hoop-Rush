@@ -53,7 +53,10 @@ export interface GamecastBattleEventNameContext {
   humanSide: HavocHomeAway;
 }
 
-function sideTeamNameOf(context: GamecastBattleEventNameContext, side: HavocSide | HavocHomeAway): string {
+function sideTeamNameOf(
+  context: GamecastBattleEventNameContext,
+  side: HavocSide | HavocHomeAway,
+): string {
   if (side === 'home') return context.homeName;
   if (side === 'away') return context.awayName;
   if (side === 'human') {

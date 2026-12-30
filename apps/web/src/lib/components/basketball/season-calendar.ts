@@ -246,9 +246,8 @@ export function buildSeasonCalendarModel<TEntry extends SeasonCalendarEntryDraft
   const resolvedLatest = input.latestGameOf?.(games);
   const latestGame =
     resolvedLatest === undefined
-      ? ([...games]
-          .reverse()
-          .find((game) => game.result !== null && game.result !== undefined) ?? null)
+      ? ([...games].reverse().find((game) => game.result !== null && game.result !== undefined) ??
+        null)
       : resolvedLatest;
   return { months, games, nextGame, latestGame };
 }

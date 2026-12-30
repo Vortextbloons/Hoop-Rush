@@ -5,10 +5,7 @@ import {
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
-import {
-  seasonCalendarDate,
-  seasonGameDayOffsetForSlot,
-} from '#lib/season-calendar-dates.js';
+import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
 /** Synthetic season anchor for Cap Rush calendar display (2024-25). */
 export const CAP_RUSH_CALENDAR_SEASON_YEAR = 2024;
