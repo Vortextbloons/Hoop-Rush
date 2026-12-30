@@ -78,7 +78,11 @@
     padding: 0 !important;
     overflow-x: hidden;
     overflow-y: auto;
-    border-color: color-mix(in oklab, var(--hs-rim, #007ac1) 34%, rgb(243 241 235 / 0.22)) !important;
+    border-color: color-mix(
+      in oklab,
+      var(--hs-rim, #007ac1) 34%,
+      rgb(243 241 235 / 0.22)
+    ) !important;
     border-radius: 0.5rem;
     background: #090c11 !important;
     box-shadow:

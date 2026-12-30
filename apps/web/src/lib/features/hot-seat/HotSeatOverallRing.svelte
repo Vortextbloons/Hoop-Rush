@@ -49,6 +49,11 @@
     box-shadow:
       0 6px 16px -10px rgb(0 0 0 / 0.85),
       inset 0 0 0 1px rgb(255 255 255 / 0.08);
+    /* Sweep + recolor smoothly when the rating changes (--hs-ovr-pct and
+       --hs-ovr-color are registered properties, see hot-seat.css). */
+    transition:
+      --hs-ovr-pct 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      --hs-ovr-color 320ms ease;
   }
 
   .hs-ovr-ring[data-size='xs'] {

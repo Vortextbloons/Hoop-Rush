@@ -153,36 +153,40 @@
       class="mt-5 grid gap-5 min-[860px]:grid-cols-[minmax(0,1fr)_auto] min-[860px]:items-center"
     >
       <div class="grid gap-3">
-        <div class="flex flex-wrap items-center gap-3.5">
-          <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="lg" eager />
-          <div class="min-w-0">
-            <p class="hs-kicker text-[#cfc9ba]">
-              {isFired
-                ? 'Ownership decision · Relieved of duties'
-                : `${team.displayName} · Window closed`}
+        {#key report?.headline ?? 'pending'}
+          <div class="hs-enter-fast grid gap-3">
+            <div class="flex flex-wrap items-center gap-3.5">
+              <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="lg" eager />
+              <div class="min-w-0">
+                <p class="hs-kicker text-[#cfc9ba]">
+                  {isFired
+                    ? 'Ownership decision · Relieved of duties'
+                    : `${team.displayName} · Window closed`}
+                </p>
+                <h1
+                  class="m-0 font-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.92] font-extrabold text-[#f5f2ea] uppercase"
+                >
+                  {report?.headline ?? (isFired ? `Fired by ${meta.shortName}` : 'Final Edition')}
+                </h1>
+              </div>
+            </div>
+            <p class="m-0 max-w-168 text-sm leading-relaxed text-[#d6d1c6]">
+              {report?.summary ?? 'Review your four-year window below.'}
             </p>
-            <h1
-              class="m-0 font-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.92] font-extrabold text-[#f5f2ea] uppercase"
-            >
-              {report?.headline ?? (isFired ? `Fired by ${meta.shortName}` : 'Final Edition')}
-            </h1>
+            {#if report?.mandateEvidence}
+              <p class="m-0 font-mono text-xs text-[#cfc9ba]">{report.mandateEvidence}</p>
+            {/if}
+            {#if report?.gradeNote}
+              <p class="m-0 text-xs text-[var(--hs-muted)]">{report.gradeNote}</p>
+            {/if}
           </div>
-        </div>
-        <p class="m-0 max-w-168 text-sm leading-relaxed text-[#d6d1c6]">
-          {report?.summary ?? 'Review your four-year window below.'}
-        </p>
-        {#if report?.mandateEvidence}
-          <p class="m-0 font-mono text-xs text-[#cfc9ba]">{report.mandateEvidence}</p>
-        {/if}
-        {#if report?.gradeNote}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">{report.gradeNote}</p>
-        {/if}
+        {/key}
       </div>
 
       {#if grade !== null}
         <div
           class={[
-            'grid min-w-36 justify-items-center gap-0.5 -rotate-[1.5deg] rounded-[0.3rem] border-2 px-5 py-3.5 text-center',
+            'hs-fade-enter grid min-w-36 justify-items-center gap-0.5 -rotate-[1.5deg] rounded-[0.3rem] border-2 px-5 py-3.5 text-center',
             isFired
               ? 'border-[var(--hs-bad)] bg-[rgb(239_68_68/0.12)] text-[#fca5a5]'
               : goldStamp

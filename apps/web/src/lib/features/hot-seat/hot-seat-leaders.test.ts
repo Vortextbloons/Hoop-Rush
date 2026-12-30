@@ -33,7 +33,12 @@ const TEAMS = [
 ] as unknown as readonly HotSeatTeam[];
 
 function player(playerId: string, teamId: string, displayName = playerId): HotSeatPlayer {
-  return { playerId, teamId, displayName } as unknown as HotSeatPlayer;
+  return {
+    playerId,
+    teamId,
+    displayName,
+    positions: { primary: 'SF', secondary: [], playable: ['SF'] },
+  } as unknown as HotSeatPlayer;
 }
 
 function statLine(
@@ -121,6 +126,24 @@ function gameSummary(
     overtimePeriods: 0,
     ...overrides,
   } as unknown as HotSeatGameSummary;
+}
+
+function emptyOmittedPairs() {
+  return {
+    pairs: 0,
+    homePossessions: 0,
+    awayPossessions: 0,
+    homePoints: 0,
+    awayPoints: 0,
+    homeFga: 0,
+    awayFga: 0,
+    homeFta: 0,
+    awayFta: 0,
+    homeTurnovers: 0,
+    awayTurnovers: 0,
+    homeAssists: 0,
+    awayAssists: 0,
+  };
 }
 
 describe('buildLeaderBoard player leaders', () => {
@@ -319,7 +342,95 @@ describe('buildLeaderBoard game highs', () => {
     });
     const empty = buildLeaderBoard(noBoxes, 'games', 'points', 'per-game');
     expect(empty.entries).toEqual([]);
-    expect(empty.emptyMessage).toContain('Single game');
+    expect(empty.emptyMessage).toContain('single game');
+  });
+});
+
+describe('buildLeaderBoard player impact', () => {
+  test('ranks players by shared impact index and reports lineup coverage', () => {
+    const players = [
+      ...Array.from({ length: 5 }, (_, index) => player(`t${String(index + 1)}`, 'thunder')),
+      ...Array.from({ length: 5 }, (_, index) => player(`l${String(index + 1)}`, 'lakers')),
+    ];
+    const stats = players.map((entry) =>
+      statLine({
+        playerId: entry.playerId,
+        teamId: entry.teamId,
+        points: 150,
+        rebounds: 50,
+        offRebounds: 10,
+        assists: 40,
+        steals: 12,
+        blocks: 6,
+        turnovers: 15,
+        fgm: 55,
+        fga: 120,
+        tpm: 15,
+        tpa: 40,
+        ftm: 25,
+        fta: 32,
+      }),
+    );
+    const state = makeState({
+      players,
+      stats,
+      games: [
+        {
+          gameId: 'impact-1',
+          phase: 'regular',
+          slot: 1,
+          round: null,
+          seriesId: null,
+          gameOrdinal: null,
+          dayOffset: 1,
+          homeTeamId: 'thunder',
+          awayTeamId: 'lakers',
+          homePoints: 110,
+          awayPoints: 100,
+          overtimePeriods: 0,
+          lineups: {
+            side: 'home',
+            omittedPairs: emptyOmittedPairs(),
+            pairs: [
+              {
+                homePlayerIds: ['t1', 't2', 't3', 't4', 't5'],
+                awayPlayerIds: ['l1', 'l2', 'l3', 'l4', 'l5'],
+                homePossessions: 100,
+                awayPossessions: 100,
+                homePoints: 110,
+                awayPoints: 100,
+                homeFga: 88,
+                awayFga: 86,
+                homeFta: 22,
+                awayFta: 18,
+                homeTurnovers: 12,
+                awayTurnovers: 14,
+                homeAssists: 25,
+                awayAssists: 20,
+              },
+            ],
+          },
+        },
+      ],
+    });
+
+    const board = buildLeaderBoard(state, 'players', 'impact', 'totals');
+    expect(board.mode).toBe('per-game');
+    expect(board.totalCount).toBe(10);
+    expect(board.entries).toHaveLength(10);
+    expect(board.entries[0]?.displayValue).toMatch(/^[+−]\d+\.\d$/);
+    expect(board.entries[0]?.detail).toContain('provisional');
+    expect(board.note).toBe('1 of 1 games with lineup facts · provisional sample');
+    expect(board.userBest).not.toBeNull();
+
+    const empty = buildLeaderBoard(
+      makeState({ players, stats: [] }),
+      'players',
+      'impact',
+      'per-game',
+    );
+    expect(empty.entries).toEqual([]);
+    expect(empty.emptyMessage).toContain('lineup facts');
   });
 });
 
@@ -333,6 +444,7 @@ describe('leader helpers', () => {
       'blocks',
       'threes',
     ]);
+    expect(categoriesForScope('players')).toContain('impact');
     expect(resolveLeaderCategory('players', 'oppPoints')).toBe('points');
     expect(resolveLeaderCategory('games', 'fgPct')).toBe('points');
     expect(resolveLeaderCategory('teams', 'oppPoints')).toBe('oppPoints');

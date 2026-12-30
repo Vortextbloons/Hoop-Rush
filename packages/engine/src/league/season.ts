@@ -16,6 +16,7 @@ import {
   checkFullCourtGameResult,
   runFullCourtGame,
   type FullCourtGameInput,
+  type FullCourtGameLineupFacts,
   type FullCourtGameResult,
   type FullCourtTapeEvent,
   type FullCourtTeamGameInput,
@@ -131,6 +132,9 @@ export interface SimulateLeagueGameInput {
   // Record the possession tape alongside the result for read-only replay.
   // Recording never changes the result (seeded determinism is preserved).
   readonly record?: boolean;
+  // Record compact lineup-pair observations for player impact analysis.
+  // Tracking never changes the result (seeded determinism is preserved).
+  readonly lineupFacts?: boolean;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -165,6 +169,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
   result: LeagueGameResult;
   raw: FullCourtGameResult;
   tape: readonly FullCourtTapeEvent[] | null;
+  lineupFacts: FullCourtGameLineupFacts | null;
 } {
   const { descriptor, profile } = input;
   const gameInput: FullCourtGameInput = {
@@ -178,6 +183,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
   };
   const run = runFullCourtGame(gameInput, input.context, {
     ...(input.record === true ? { record: true } : {}),
+    ...(input.lineupFacts === true ? { lineupFacts: true } : {}),
     ...(input.effects === undefined ? {} : { effects: input.effects }),
   });
   const failures = checkFullCourtGameResult(run.result);
@@ -207,7 +213,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     home: homeBox,
     away: awayBox,
   };
-  return { result, raw: run.result, tape: run.tape };
+  return { result, raw: run.result, tape: run.tape, lineupFacts: run.lineupFacts ?? null };
 }
 
 export interface LeagueStandingTeam {

@@ -8,10 +8,7 @@
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
   import type { PlayerPerGame } from './hot-seat-league.ts';
-  import {
-    playerProfileProductionOf,
-    playerProfileTagsOf,
-  } from './hot-seat-player-profile.ts';
+  import { playerProfileProductionOf, playerProfileTagsOf } from './hot-seat-player-profile.ts';
   import { playerNameParts } from './hot-seat-roster-presenter.js';
 
   let {
@@ -135,7 +132,7 @@
   </div>
 
   {#key player.playerId}
-    <div class="hs-spotlight-main">
+    <div class="hs-spotlight-main hs-enter-fast">
       <div class="hs-spotlight-portrait" data-starter={starter ? 'true' : undefined}>
         <span class="hs-spotlight-watermark" aria-hidden="true">{teamAbbreviation}</span>
         <span class="hs-spotlight-grid" aria-hidden="true"></span>
@@ -239,66 +236,68 @@
     </div>
   {/key}
 
-  <div class="hs-spotlight-production" aria-label="Season production">
-    <div class="hs-production-head">
-      <div class="grid min-w-0 gap-0.5">
-        <p class="hs-kicker">Season production</p>
-        <h4 class="m-0 font-display text-[1.2rem] leading-none font-extrabold uppercase">
-          Per-game output
-        </h4>
-      </div>
-      <span class="hs-production-meta">
-        {#if production !== null}
-          {production.gamesPlayed} GP · {production.starts} GS
-        {:else}
-          No games played
-        {/if}
-      </span>
-    </div>
-
-    {#if production !== null}
-      <div class="hs-prod-headline">
-        {#each production.headline as stat (stat.key)}
-          <div class="hs-prod-feature" title={stat.name}>
-            <strong>{stat.value}</strong>
-            <span>{stat.label}</span>
-          </div>
-        {/each}
-      </div>
-
-      <div class="hs-prod-secondary">
-        {#each production.secondary as stat (stat.key)}
-          <div title={stat.name}>
-            <span>{stat.label}</span>
-            <strong>{stat.value}</strong>
-          </div>
-        {/each}
-      </div>
-
-      <div class="hs-prod-shooting" aria-label="Shooting splits">
-        {#each production.shooting as split (split.key)}
-          <div class="hs-prod-split">
-            <span class="hs-prod-split-label">{split.label}</span>
-            <span
-              class="hs-prod-split-track"
-              role="img"
-              aria-label={`${split.name} ${split.value}`}
-            >
-              <i style:width={`${split.barWidth}%`}></i>
-            </span>
-            <strong>{split.value}</strong>
-          </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="hs-prod-empty">
-        <strong>No games played yet</strong>
-        <span>
-          Season averages appear after tip-off. Projected for {projectedMinutes} minutes per game.
+  {#key player.playerId}
+    <div class="hs-spotlight-production hs-enter-fast" aria-label="Season production">
+      <div class="hs-production-head">
+        <div class="grid min-w-0 gap-0.5">
+          <p class="hs-kicker">Season production</p>
+          <h4 class="m-0 font-display text-[1.2rem] leading-none font-extrabold uppercase">
+            Per-game output
+          </h4>
+        </div>
+        <span class="hs-production-meta">
+          {#if production !== null}
+            {production.gamesPlayed} GP · {production.starts} GS
+          {:else}
+            No games played
+          {/if}
         </span>
       </div>
-    {/if}
-  </div>
+
+      {#if production !== null}
+        <div class="hs-prod-headline">
+          {#each production.headline as stat (stat.key)}
+            <div class="hs-prod-feature" title={stat.name}>
+              <strong>{stat.value}</strong>
+              <span>{stat.label}</span>
+            </div>
+          {/each}
+        </div>
+
+        <div class="hs-prod-secondary">
+          {#each production.secondary as stat (stat.key)}
+            <div title={stat.name}>
+              <span>{stat.label}</span>
+              <strong>{stat.value}</strong>
+            </div>
+          {/each}
+        </div>
+
+        <div class="hs-prod-shooting" aria-label="Shooting splits">
+          {#each production.shooting as split (split.key)}
+            <div class="hs-prod-split">
+              <span class="hs-prod-split-label">{split.label}</span>
+              <span
+                class="hs-prod-split-track"
+                role="img"
+                aria-label={`${split.name} ${split.value}`}
+              >
+                <i style:width={`${split.barWidth}%`}></i>
+              </span>
+              <strong>{split.value}</strong>
+            </div>
+          {/each}
+        </div>
+      {:else}
+        <div class="hs-prod-empty">
+          <strong>No games played yet</strong>
+          <span>
+            Season averages appear after tip-off. Projected for {projectedMinutes} minutes per game.
+          </span>
+        </div>
+      {/if}
+    </div>
+  {/key}
 </section>
 
 <style>
@@ -726,6 +725,7 @@
     display: block;
     height: 100%;
     border-radius: inherit;
+    transition: width 300ms cubic-bezier(0.22, 1, 0.36, 1);
     background: linear-gradient(
       90deg,
       color-mix(in oklab, var(--hs-rim) 62%, #ffffff) 0%,

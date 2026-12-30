@@ -69,96 +69,92 @@
   >
     <HotSeatArenaBackdrop mode={backdropMode} />
 
-    {#key startupError !== null
-      ? 'startup-error'
-      : controller === null || !controller.loaded
-        ? 'loading'
-        : controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'
-          ? 'load-error'
-          : `${controller.viewMode}:${activeRun?.runId ?? 'none'}`}
+    {#key startupError !== null ? 'startup-error' : controller === null || !controller.loaded ? 'loading' : controller.error !== null && activeRun === null && controller.viewMode !== 'shelf' ? 'load-error' : `${controller.viewMode}:${activeRun?.runId ?? 'none'}`}
       <div class="hs-enter">
         {#if startupError !== null}
-      <Alert tone="danger" title="Hot Seat could not start">
-        {startupError}
-      </Alert>
-    {:else if controller === null || !controller.loaded}
-      <div class="py-12">
-        <LoadingState
-          variant="skeleton"
-          lines={5}
-          title="Opening Hot Seat"
-          message="Loading saved franchise state and records."
-        />
-      </div>
-    {:else if controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'}
-      <Alert tone="danger" title="Hot Seat failed to load">
-        {controller.error}
-        {#snippet actions()}
-          <Button size="sm" tone="secondary" onclick={() => void controller?.load()}>Retry</Button>
-        {/snippet}
-      </Alert>
-    {:else if controller.viewMode === 'report' && activeRun !== null}
-      <HotSeatReport
-        {controller}
-        run={activeRun}
-        onBackToShelf={() => controller?.backToShelf()}
-        onReplay={() =>
-          void controller?.startScenario(
-            (activeRun.header.scenarioId ?? 'okc-2012') as
-              'okc-2012' | 'phi-2013' | 'bkn-2013' | 'sas-2023',
-            true,
-          )}
-        onReturnToHub={() => controller?.openActiveRun()}
-      />
-    {:else if controller.viewMode === 'hub' && activeRun !== null}
-      <HotSeatHub {controller} run={activeRun} />
-      <HotSeatAwardsNight run={activeRun} />
-      {#if playback !== null}
-        <DialogShell
-          open={true}
-          onOpenChange={(open) => {
-            if (!open) controller?.closePlayback();
-          }}
-          layout="center"
-          size="xl"
-          contentClass="hs-dialog hs-theme hs-gamecast-dialog"
-          overlayClass="hs-dialog-overlay"
-          closeLabel="Close gamecast"
-        >
-          {#snippet header()}
-            <div class="min-w-0">
-              <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">
-                Gamecast · read-only replay
-              </p>
-              <h3
-                class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl"
+          <Alert tone="danger" title="Hot Seat could not start">
+            {startupError}
+          </Alert>
+        {:else if controller === null || !controller.loaded}
+          <div class="py-12">
+            <LoadingState
+              variant="skeleton"
+              lines={5}
+              title="Opening Hot Seat"
+              message="Loading saved franchise state and records."
+            />
+          </div>
+        {:else if controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'}
+          <Alert tone="danger" title="Hot Seat failed to load">
+            {controller.error}
+            {#snippet actions()}
+              <Button size="sm" tone="secondary" onclick={() => void controller?.load()}
+                >Retry</Button
               >
-                {playback.label}
-              </h3>
-            </div>
-          {/snippet}
-          <HotSeatGamecast
-            game={playback.game}
-            userTeamId={activeRun.userTeamId}
-            label={playback.label}
-            seasonKey={activeRun.seasonKey}
-            homeTeam={playbackHomeTeam}
-            awayTeam={playbackAwayTeam}
-            onclose={() => controller?.closePlayback()}
+            {/snippet}
+          </Alert>
+        {:else if controller.viewMode === 'report' && activeRun !== null}
+          <HotSeatReport
+            {controller}
+            run={activeRun}
+            onBackToShelf={() => controller?.backToShelf()}
+            onReplay={() =>
+              void controller?.startScenario(
+                (activeRun.header.scenarioId ?? 'okc-2012') as
+                  'okc-2012' | 'phi-2013' | 'bkn-2013' | 'sas-2023',
+                true,
+              )}
+            onReturnToHub={() => controller?.openActiveRun()}
           />
-        </DialogShell>
-      {/if}
-    {:else}
-      <HotSeatEntry
-        {activeRun}
-        selectedId={controller.selectedScenarioId}
-        records={controller.records}
-        busy={controller.busy}
-        onSelect={(id) => controller?.selectScenario(id)}
-        onStart={(id, replace) => void controller?.startScenario(id, replace)}
-        onResume={() => controller?.openActiveRun()}
-        onOpenFrozenReport={() => controller?.openFrozenReport()}
-      />
+        {:else if controller.viewMode === 'hub' && activeRun !== null}
+          <HotSeatHub {controller} run={activeRun} />
+          <HotSeatAwardsNight run={activeRun} />
+          {#if playback !== null}
+            <DialogShell
+              open={true}
+              onOpenChange={(open) => {
+                if (!open) controller?.closePlayback();
+              }}
+              layout="center"
+              size="xl"
+              contentClass="hs-dialog hs-theme hs-gamecast-dialog"
+              overlayClass="hs-dialog-overlay"
+              closeLabel="Close gamecast"
+            >
+              {#snippet header()}
+                <div class="min-w-0">
+                  <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">
+                    Gamecast · read-only replay
+                  </p>
+                  <h3
+                    class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl"
+                  >
+                    {playback.label}
+                  </h3>
+                </div>
+              {/snippet}
+              <HotSeatGamecast
+                game={playback.game}
+                userTeamId={activeRun.userTeamId}
+                label={playback.label}
+                seasonKey={activeRun.seasonKey}
+                homeTeam={playbackHomeTeam}
+                awayTeam={playbackAwayTeam}
+                onclose={() => controller?.closePlayback()}
+              />
+            </DialogShell>
+          {/if}
+        {:else}
+          <HotSeatEntry
+            {activeRun}
+            selectedId={controller.selectedScenarioId}
+            records={controller.records}
+            busy={controller.busy}
+            onSelect={(id) => controller?.selectScenario(id)}
+            onStart={(id, replace) => void controller?.startScenario(id, replace)}
+            onResume={() => controller?.openActiveRun()}
+            onOpenFrozenReport={() => controller?.openFrozenReport()}
+          />
         {/if}
       </div>
     {/key}

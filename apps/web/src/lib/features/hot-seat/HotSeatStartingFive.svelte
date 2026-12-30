@@ -106,20 +106,20 @@
         {#if player !== null}
           {#key player.playerId}
             <span class="hs-slot-body hs-enter-fast">
-            <span class="hs-slot-portrait">
-              <HotSeatPortrait
-                playerId={player.playerId}
-                displayName={player.displayName}
-                variant="circle"
-              />
-            </span>
-            <span class="hs-slot-id">
-              <strong class="hs-slot-name">{player.displayName}</strong>
-              <span class="hs-slot-meta">
-                {formatPositions(player.positions.playable)}
-                <HotSeatOverallRing overall={player.summaryRatings.overallRating} size="xs" />
+              <span class="hs-slot-portrait">
+                <HotSeatPortrait
+                  playerId={player.playerId}
+                  displayName={player.displayName}
+                  variant="circle"
+                />
               </span>
-            </span>
+              <span class="hs-slot-id">
+                <strong class="hs-slot-name">{player.displayName}</strong>
+                <span class="hs-slot-meta">
+                  {formatPositions(player.positions.playable)}
+                  <HotSeatOverallRing overall={player.summaryRatings.overallRating} size="xs" />
+                </span>
+              </span>
             </span>
           {/key}
           {#if injured}

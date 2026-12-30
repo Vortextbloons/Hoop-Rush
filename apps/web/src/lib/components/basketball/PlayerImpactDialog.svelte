@@ -1,23 +1,28 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import { Dialog } from 'bits-ui';
-  import { FULL_COURT_IMPACT_MIN_POSSESSIONS, type FullCourtImpactRow } from '@hoop-rush/engine';
+  import { PLAYER_IMPACT_MIN_POSSESSIONS, type PlayerImpactRow } from '@hoop-rush/engine';
   import Badge from '#lib/components/ui/Badge.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import FullCourtPortrait from './FullCourtPortrait.svelte';
-  import FullCourtImpactCharts from './FullCourtImpactCharts.svelte';
-  import type { FullCourtArt } from './full-court-art.ts';
-  import { formatImpact } from './full-court-impact-view.ts';
+  import { formatImpact } from '#lib/player-impact.js';
+  import PlayerImpactCharts from './PlayerImpactCharts.svelte';
 
   let {
     open,
     onOpenChange,
     view,
-    art = null,
+    portrait = null,
+    contentClass = '',
+    headerClass = '',
+    closeLabel = 'Close impact report',
   }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
-    view: FullCourtImpactRow;
-    art?: FullCourtArt | null;
+    view: PlayerImpactRow;
+    portrait?: Snippet | null;
+    contentClass?: string;
+    headerClass?: string;
+    closeLabel?: string;
   } = $props();
 </script>
 
@@ -27,13 +32,13 @@
   layout="sheet"
   size="xl"
   grabHandle
-  closeLabel="Close impact report"
-  headerClass="mb-4"
-  contentClass="overflow-y-auto"
+  {closeLabel}
+  {headerClass}
+  {contentClass}
 >
   {#snippet header()}
     <div class="flex flex-wrap items-center gap-3">
-      <FullCourtPortrait player={view.player} {art} size="md" />
+      {@render portrait?.()}
       <div class="min-w-0">
         <Dialog.Title class="text-xl font-semibold">{view.player.displayName}</Dialog.Title>
         <Dialog.Description class="text-sm text-muted-foreground">
@@ -53,7 +58,7 @@
   {/snippet}
 
   <div class="grid gap-4">
-    <FullCourtImpactCharts
+    <PlayerImpactCharts
       index={view.index}
       offense={view.offense}
       defense={view.defense}
@@ -88,7 +93,7 @@
       possession, so values are not additive and are not reconciled to the team's net scoring
       margin; opponent and lineup context remain outside player values. Raw on/off compares team net
       rating with the player on and off the floor in games they played. Fewer than
-      {FULL_COURT_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate provisional.
+      {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions leaves the estimate provisional.
     </p>
   </div>
 </DialogShell>

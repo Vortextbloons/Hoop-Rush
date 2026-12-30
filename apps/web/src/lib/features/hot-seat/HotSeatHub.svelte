@@ -52,11 +52,7 @@
       case 'playoffs':
         return {
           label: 'Finish playoffs',
-          run: () =>
-            void controller.dispatch(
-              { type: 'advance-hot-seat-playoffs', finish: true },
-              { busyLabel: 'Finishing playoffs…' },
-            ),
+          run: () => void controller.finishPlayoffs(),
         };
       case 'lottery-and-draft':
         if (run.draft?.completed === true) {

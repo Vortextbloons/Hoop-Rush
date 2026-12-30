@@ -233,140 +233,140 @@
         <div
           class="hs-enter relative z-[1] grid gap-7 p-[clamp(1.25rem,3.4vw,2.75rem)] min-[900px]:min-h-[28.5rem] min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.92fr)] min-[900px]:items-center"
         >
-        <div class="grid min-w-0 content-center gap-5">
-          <div class="flex flex-wrap items-center gap-2.5">
-            <Badge tone={difficultyTone(item.difficulty)}>{item.difficulty} pressure</Badge>
-            {#if selectedBest !== null}
-              <Badge
-                class={isGoldGrade(selectedBest.grade) ? 'hs-gold-seal' : undefined}
-                tone="neutral"
-              >
-                Best {selectedBest.grade}
-              </Badge>
-            {/if}
-            <span class="text-[0.8125rem] font-medium text-[var(--hs-ink)]/78">
-              {item.conference === 'west' ? 'Western Conference' : 'Eastern Conference'} ·
-              {item.seasonKey}
-            </span>
-          </div>
-
-          <div class="grid gap-1.5">
-            <div class="flex flex-wrap items-baseline gap-x-3.5 gap-y-0.5">
-              <span class="hs-display-year text-white/95">{item.startYear}</span>
-              <span
-                class="font-display text-[clamp(1.1rem,1.9vw,1.45rem)] leading-none font-bold tracking-[0.02em] text-white/78 uppercase"
-              >
-                {item.subtitle}
-              </span>
-            </div>
-            <h2 class="hs-display-hero text-white">{item.teamName}</h2>
-            <p
-              class="m-0 font-display text-[clamp(1.15rem,2.1vw,1.5rem)] leading-tight font-bold"
-              style:color="var(--hs-rim-text)"
-            >
-              {item.title} · {item.stakes}
-            </p>
-          </div>
-
-          <p class="m-0 max-w-[56ch] text-[0.9375rem] leading-relaxed text-[var(--hs-ink)]/84">
-            {item.premise}
-          </p>
-
-          <dl class="hs-hero-facts">
-            <div class="hs-hero-fact">
-              <dt>Clock</dt>
-              <dd>4 seasons</dd>
-            </div>
-            <div class="hs-hero-fact">
-              <dt>{item.keyPressureLabel}</dt>
-              <dd>{item.keyPressureValue}</dd>
-            </div>
-            <div class="hs-hero-fact">
-              <dt>Rule</dt>
-              <dd>{item.ruleTag}</dd>
-            </div>
-          </dl>
-
-          <div class="flex flex-wrap items-center gap-3 pt-1">
-            {#if activeIsSelected}
-              <Button tone="primary" loading={busy} onclick={onResume}>
-                {activeIsFinished ? 'Open saved report' : `Resume ${item.shortName}`}
-                <ArrowRight size={17} aria-hidden="true" />
-              </Button>
-              <Button tone="secondary" disabled={busy} onclick={() => requestStart(item)}>
-                <RotateCcw size={15} aria-hidden="true" /> New run
-              </Button>
-            {:else}
-              <Button tone="primary" loading={busy} onclick={() => requestStart(item)}>
-                Take the seat
-                <ArrowRight size={17} aria-hidden="true" />
-              </Button>
-            {/if}
-            {#if selectedFinal !== null && !activeIsSelected}
-              <span class="text-[0.8125rem] text-white/75">
-                Last grade:
-                <strong class="font-bold text-white">
-                  {selectedFinal.frozenOutcome.reportCard.grade}
-                </strong>
-              </span>
-            {/if}
-          </div>
-        </div>
-
-        <div
-          class="relative flex flex-col items-center justify-end gap-3.5 min-[900px]:min-h-[23rem]"
-        >
-          {#key item.id}
-            <div
-              class={[
-                'absolute top-1 right-2 z-[4]',
-                isDarkLogoTeam(item.teamId) && 'hs-logo-plate-hero',
-              ]}
-              aria-hidden="true"
-            >
-              <TeamLogo team={itemIdentity} seasonKey={item.seasonKey} size="lg" eager />
-            </div>
-
-            <div
-              class="relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
-              aria-hidden="true"
-            >
-              <HotSeatPortrait
-                displayName={item.heroStarName}
-                variant="cutout"
-                frame="hero"
-                eager
-              />
-            </div>
-          {/key}
-
-          <div
-            class="hs-glass relative z-[3] flex w-full max-w-[23.5rem] items-center justify-between gap-3 px-3.5 py-2.5"
-          >
-            <div class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
-              {#each item.featuredPlayerNames.slice(0, 4) as starName (starName)}
-                <span
-                  class="h-10 w-10 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)] shadow-md"
+          <div class="grid min-w-0 content-center gap-5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <Badge tone={difficultyTone(item.difficulty)}>{item.difficulty} pressure</Badge>
+              {#if selectedBest !== null}
+                <Badge
+                  class={isGoldGrade(selectedBest.grade) ? 'hs-gold-seal' : undefined}
+                  tone="neutral"
                 >
-                  <HotSeatPortrait displayName={starName} variant="circle" eager />
-                </span>
-              {/each}
+                  Best {selectedBest.grade}
+                </Badge>
+              {/if}
+              <span class="text-[0.8125rem] font-medium text-[var(--hs-ink)]/78">
+                {item.conference === 'west' ? 'Western Conference' : 'Eastern Conference'} ·
+                {item.seasonKey}
+              </span>
             </div>
-            <div class="min-w-0 flex-1 text-right">
-              <strong
-                class="block truncate font-display text-[1.12rem] leading-none font-extrabold text-[var(--hs-ink)] uppercase"
-              >
-                {item.heroStarName}
-              </strong>
-              <span
-                class="mt-0.5 block truncate text-[0.75rem] font-medium"
+
+            <div class="grid gap-1.5">
+              <div class="flex flex-wrap items-baseline gap-x-3.5 gap-y-0.5">
+                <span class="hs-display-year text-white/95">{item.startYear}</span>
+                <span
+                  class="font-display text-[clamp(1.1rem,1.9vw,1.45rem)] leading-none font-bold tracking-[0.02em] text-white/78 uppercase"
+                >
+                  {item.subtitle}
+                </span>
+              </div>
+              <h2 class="hs-display-hero text-white">{item.teamName}</h2>
+              <p
+                class="m-0 font-display text-[clamp(1.15rem,2.1vw,1.5rem)] leading-tight font-bold"
                 style:color="var(--hs-rim-text)"
               >
-                {item.mandateShort}
-              </span>
+                {item.title} · {item.stakes}
+              </p>
+            </div>
+
+            <p class="m-0 max-w-[56ch] text-[0.9375rem] leading-relaxed text-[var(--hs-ink)]/84">
+              {item.premise}
+            </p>
+
+            <dl class="hs-hero-facts">
+              <div class="hs-hero-fact">
+                <dt>Clock</dt>
+                <dd>4 seasons</dd>
+              </div>
+              <div class="hs-hero-fact">
+                <dt>{item.keyPressureLabel}</dt>
+                <dd>{item.keyPressureValue}</dd>
+              </div>
+              <div class="hs-hero-fact">
+                <dt>Rule</dt>
+                <dd>{item.ruleTag}</dd>
+              </div>
+            </dl>
+
+            <div class="flex flex-wrap items-center gap-3 pt-1">
+              {#if activeIsSelected}
+                <Button tone="primary" loading={busy} onclick={onResume}>
+                  {activeIsFinished ? 'Open saved report' : `Resume ${item.shortName}`}
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Button>
+                <Button tone="secondary" disabled={busy} onclick={() => requestStart(item)}>
+                  <RotateCcw size={15} aria-hidden="true" /> New run
+                </Button>
+              {:else}
+                <Button tone="primary" loading={busy} onclick={() => requestStart(item)}>
+                  Take the seat
+                  <ArrowRight size={17} aria-hidden="true" />
+                </Button>
+              {/if}
+              {#if selectedFinal !== null && !activeIsSelected}
+                <span class="text-[0.8125rem] text-white/75">
+                  Last grade:
+                  <strong class="font-bold text-white">
+                    {selectedFinal.frozenOutcome.reportCard.grade}
+                  </strong>
+                </span>
+              {/if}
             </div>
           </div>
-        </div>
+
+          <div
+            class="relative flex flex-col items-center justify-end gap-3.5 min-[900px]:min-h-[23rem]"
+          >
+            {#key item.id}
+              <div
+                class={[
+                  'absolute top-1 right-2 z-[4]',
+                  isDarkLogoTeam(item.teamId) && 'hs-logo-plate-hero',
+                ]}
+                aria-hidden="true"
+              >
+                <TeamLogo team={itemIdentity} seasonKey={item.seasonKey} size="lg" eager />
+              </div>
+
+              <div
+                class="relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
+                aria-hidden="true"
+              >
+                <HotSeatPortrait
+                  displayName={item.heroStarName}
+                  variant="cutout"
+                  frame="hero"
+                  eager
+                />
+              </div>
+            {/key}
+
+            <div
+              class="hs-glass relative z-[3] flex w-full max-w-[23.5rem] items-center justify-between gap-3 px-3.5 py-2.5"
+            >
+              <div class="flex shrink-0 items-center -space-x-2" aria-hidden="true">
+                {#each item.featuredPlayerNames.slice(0, 4) as starName (starName)}
+                  <span
+                    class="h-10 w-10 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)] shadow-md"
+                  >
+                    <HotSeatPortrait displayName={starName} variant="circle" eager />
+                  </span>
+                {/each}
+              </div>
+              <div class="min-w-0 flex-1 text-right">
+                <strong
+                  class="block truncate font-display text-[1.12rem] leading-none font-extrabold text-[var(--hs-ink)] uppercase"
+                >
+                  {item.heroStarName}
+                </strong>
+                <span
+                  class="mt-0.5 block truncate text-[0.75rem] font-medium"
+                  style:color="var(--hs-rim-text)"
+                >
+                  {item.mandateShort}
+                </span>
+              </div>
+            </div>
+          </div>
         </div>
       {/key}
     {/snippet}

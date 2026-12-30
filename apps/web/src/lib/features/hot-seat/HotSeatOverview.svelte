@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import { flip } from 'svelte/animate';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -17,6 +18,9 @@
     seatStatusLabel,
     seatStatusTone,
   } from './hot-seat-presentation.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     controller,
@@ -39,16 +43,20 @@
 <div class="hs-overview" data-phase={run.phase}>
   <div class="hs-overview-grid">
     <div class="hs-overview-main">
-      {#if run.phase === 'regular-season'}
-        <HotSeatOverviewMarquee {controller} {run} />
-        <HotSeatOverviewSchedule {controller} {run} />
-      {:else if run.phase === 'playoffs'}
-        <div class="hs-overview-playoffs">
-          <HotSeatGameDay {controller} {run} />
+      {#key run.phase}
+        <div class="hs-enter grid min-w-0 gap-[0.9rem]">
+          {#if run.phase === 'regular-season'}
+            <HotSeatOverviewMarquee {controller} {run} />
+            <HotSeatOverviewSchedule {controller} {run} />
+          {:else if run.phase === 'playoffs'}
+            <div class="hs-overview-playoffs">
+              <HotSeatGameDay {controller} {run} />
+            </div>
+          {:else}
+            <HotSeatPhaseDesk {controller} {run} />
+          {/if}
         </div>
-      {:else}
-        <HotSeatPhaseDesk {controller} {run} />
-      {/if}
+      {/key}
     </div>
 
     <HotSeatOverviewStakes {controller} {run} />
@@ -90,6 +98,7 @@
       <div class="hs-seat-log-grid">
         {#each run.seatAssessments as assessment (assessment.assessmentId)}
           <article
+            animate:flip={{ duration: flipDuration }}
             class={['hs-seat-log-card', isGoldGrade(assessment.grade) ? 'hs-gold-seal' : undefined]}
           >
             <div class="flex items-center justify-between gap-2">

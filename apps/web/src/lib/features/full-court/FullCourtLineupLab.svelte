@@ -1,6 +1,7 @@
 <script lang="ts">
   import { type buildFullCourtImpact, type buildFullCourtSeasonStats } from '@hoop-rush/engine';
   import { ArrowUpRight } from '@lucide/svelte';
+  import PlayerImpactDialog from '#lib/components/basketball/PlayerImpactDialog.svelte';
   import PlayerStatsTable from '#lib/components/PlayerStatsTable.svelte';
   import type { PlayerStatColumn } from '#lib/components/player-stats-table.js';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -8,9 +9,8 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import { formatImpact } from '#lib/player-impact.js';
   import type { FullCourtArt } from './full-court-art.ts';
-  import FullCourtImpactDialog from './FullCourtImpactDialog.svelte';
-  import { formatImpact } from './full-court-impact-view.ts';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
 
   let {
@@ -158,14 +158,17 @@
         </PlayerStatsTable>
       </div>
       {#if selectedImpact !== undefined}
-        <FullCourtImpactDialog
+        <PlayerImpactDialog
           open={true}
           onOpenChange={(open) => {
             if (!open) impactPlayerId = null;
           }}
           view={selectedImpact}
-          {art}
-        />
+        >
+          {#snippet portrait()}
+            <FullCourtPortrait player={selectedImpact.player} {art} size="md" />
+          {/snippet}
+        </PlayerImpactDialog>
       {/if}
     {:else}
       <p class="mt-3 text-sm text-muted-foreground">

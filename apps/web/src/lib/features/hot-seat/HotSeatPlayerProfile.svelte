@@ -15,11 +15,7 @@
     playerProfileTagsOf,
     playerProfileVitalsOf,
   } from './hot-seat-player-profile.ts';
-  import {
-    moodDotColor,
-    teamColorsOf,
-    teamIdentityOf,
-  } from './hot-seat-presentation.js';
+  import { moodDotColor, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
   import { playerNameParts } from './hot-seat-roster-presenter.js';
 
   let {
@@ -85,8 +81,7 @@
   const contract = $derived(playerProfileContractOf(player, scenarioId));
   const outlook = $derived(playerProfileOutlookOf(player));
   const resolvedTierLabel = $derived(
-    tierLabel ??
-      (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'),
+    tierLabel ?? (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'),
   );
   const resolvedTierHighlight = $derived(tierHighlight || resolvedStarter === true);
   const patienceTone = $derived(
@@ -184,9 +179,7 @@
             <strong>{offenseRating}</strong>
           </div>
           <span class="hs-profile-split-track">
-            <i
-              style:width={`${offenseRating}%`}
-              style:background={ratingBarColor(offenseRating)}
+            <i style:width={`${offenseRating}%`} style:background={ratingBarColor(offenseRating)}
             ></i>
           </span>
         </div>
@@ -196,9 +189,7 @@
             <strong>{defenseRating}</strong>
           </div>
           <span class="hs-profile-split-track">
-            <i
-              style:width={`${defenseRating}%`}
-              style:background={ratingBarColor(defenseRating)}
+            <i style:width={`${defenseRating}%`} style:background={ratingBarColor(defenseRating)}
             ></i>
           </span>
         </div>

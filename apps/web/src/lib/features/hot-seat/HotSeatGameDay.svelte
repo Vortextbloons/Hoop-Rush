@@ -7,6 +7,7 @@
     RewritePlayoffSeries,
   } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
+  import { flip } from 'svelte/animate';
   import {
     AlertTriangle,
     ArrowRight,
@@ -40,6 +41,9 @@
     userRecordOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     controller,
@@ -682,6 +686,7 @@
               <div class="flex items-center gap-1" aria-label="Last five results">
                 {#each recentForm as entry (entry.gameId)}
                   <span
+                    animate:flip={{ duration: flipDuration }}
                     class="hs-gd-form-pill"
                     data-won={entry.won ? 'true' : 'false'}
                     title={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
@@ -747,197 +752,199 @@
       {/snippet}
 
       {#if selectedEntry !== null && selectedOpponent !== null}
-        <section class="hs-gd-inspector" aria-label="Selected game">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="flex min-w-0 items-center gap-3">
-              <span class={['shrink-0', isDarkLogoTeam(userTeam.teamId) && 'hs-logo-plate']}>
-                <TeamLogo team={teamIdentityOf(userTeam)} seasonKey={run.seasonKey} size="md" />
-              </span>
-              <div class="grid min-w-0 gap-0.5">
-                <span class="text-xs font-semibold text-[var(--hs-muted)]">
-                  {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome
-                    ? 'Home'
-                    : 'Away'}
+        {#key `${selectedEntry.key}:${selectedEntry.playedGame?.gameId ?? 'upcoming'}`}
+          <section class="hs-gd-inspector hs-enter-fast" aria-label="Selected game">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="flex min-w-0 items-center gap-3">
+                <span class={['shrink-0', isDarkLogoTeam(userTeam.teamId) && 'hs-logo-plate']}>
+                  <TeamLogo team={teamIdentityOf(userTeam)} seasonKey={run.seasonKey} size="md" />
                 </span>
-                <h3
-                  class="m-0 truncate font-display text-2xl leading-none font-extrabold uppercase"
+                <div class="grid min-w-0 gap-0.5">
+                  <span class="text-xs font-semibold text-[var(--hs-muted)]">
+                    {selectedEntry.dateLabel} · Game {selectedEntry.slot} of {pacing.totalGames} · {selectedEntry.isHome
+                      ? 'Home'
+                      : 'Away'}
+                  </span>
+                  <h3
+                    class="m-0 truncate font-display text-2xl leading-none font-extrabold uppercase"
+                  >
+                    {selectedEntry.isHome ? 'vs' : '@'}
+                    {selectedOpponent.displayName}
+                  </h3>
+                  {#if selectedUserResult !== null}
+                    <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
+                      <span
+                        class="hs-gd-last-wl"
+                        data-won={selectedUserResult.won ? 'true' : 'false'}
+                      >
+                        {selectedUserResult.won ? 'WIN' : 'LOSS'}
+                      </span>
+                      <strong class="hs-num text-2xl leading-none font-extrabold">
+                        {selectedUserResult.userPts}–{selectedUserResult.oppPts}
+                      </strong>
+                      {#if selectedUserResult.ot !== null}
+                        <Badge tone="accent">{selectedUserResult.ot}</Badge>
+                      {/if}
+                    </div>
+                  {:else}
+                    <p class="m-0 text-xs text-[var(--hs-muted)]">
+                      {selectedOpponent.displayName}:
+                      <strong class="text-[var(--hs-ink)]"
+                        >{recordText(selectedOpponent.teamId)}</strong
+                      >
+                      {#if seedByTeamId.get(selectedOpponent.teamId) !== undefined}
+                        (#{seedByTeamId.get(selectedOpponent.teamId)})
+                      {/if}
+                    </p>
+                  {/if}
+                </div>
+                <span
+                  class={['shrink-0', isDarkLogoTeam(selectedOpponent.teamId) && 'hs-logo-plate']}
                 >
-                  {selectedEntry.isHome ? 'vs' : '@'}
-                  {selectedOpponent.displayName}
-                </h3>
-                {#if selectedUserResult !== null}
-                  <div class="mt-0.5 flex flex-wrap items-baseline gap-2">
-                    <span
-                      class="hs-gd-last-wl"
-                      data-won={selectedUserResult.won ? 'true' : 'false'}
-                    >
-                      {selectedUserResult.won ? 'WIN' : 'LOSS'}
-                    </span>
-                    <strong class="hs-num text-2xl leading-none font-extrabold">
-                      {selectedUserResult.userPts}–{selectedUserResult.oppPts}
-                    </strong>
-                    {#if selectedUserResult.ot !== null}
-                      <Badge tone="accent">{selectedUserResult.ot}</Badge>
-                    {/if}
-                  </div>
-                {:else}
-                  <p class="m-0 text-xs text-[var(--hs-muted)]">
-                    {selectedOpponent.displayName}:
-                    <strong class="text-[var(--hs-ink)]"
-                      >{recordText(selectedOpponent.teamId)}</strong
-                    >
-                    {#if seedByTeamId.get(selectedOpponent.teamId) !== undefined}
-                      (#{seedByTeamId.get(selectedOpponent.teamId)})
-                    {/if}
-                  </p>
-                {/if}
+                  <TeamLogo
+                    team={teamIdentityOf(selectedOpponent)}
+                    seasonKey={run.seasonKey}
+                    size="md"
+                  />
+                </span>
               </div>
-              <span
-                class={['shrink-0', isDarkLogoTeam(selectedOpponent.teamId) && 'hs-logo-plate']}
-              >
-                <TeamLogo
-                  team={teamIdentityOf(selectedOpponent)}
-                  seasonKey={run.seasonKey}
-                  size="md"
-                />
-              </span>
-            </div>
 
-            <div class="flex flex-wrap items-center gap-1.5">
-              {#if selectedSummary !== null}
-                <Button
-                  tone="primary"
-                  size="sm"
-                  onclick={() =>
-                    openSummaryBoxScore(
-                      selectedSummary,
-                      `G${String(selectedEntry.slot)} · ${selectedEntry.dateLabel}`,
-                    )}
-                >
-                  <BarChart3 size={14} aria-hidden="true" /> Box score
-                </Button>
-              {:else if selectedEntry.isNextGame}
-                {#if pacing.atLastChance}
+              <div class="flex flex-wrap items-center gap-1.5">
+                {#if selectedSummary !== null}
                   <Button
                     tone="primary"
                     size="sm"
-                    onclick={() => controller.openFrontOffice('trade')}
+                    onclick={() =>
+                      openSummaryBoxScore(
+                        selectedSummary,
+                        `G${String(selectedEntry.slot)} · ${selectedEntry.dateLabel}`,
+                      )}
                   >
-                    Open Trade Room <ArrowRight size={13} aria-hidden="true" />
+                    <BarChart3 size={14} aria-hidden="true" /> Box score
                   </Button>
-                {:else}
-                  <Button
-                    tone="primary"
-                    size="sm"
-                    disabled={controller.busy || controller.batchSimulating}
-                    onclick={() => void controller.advanceRegularGames(1)}
-                  >
-                    <Play size={14} aria-hidden="true" /> Sim next game
-                  </Button>
-                {/if}
-              {:else if selectedEntry.playedGame === null && selectedEntry.slot > pacing.gamesPlayed}
-                {#if pacing.atLastChance}
-                  <Button
-                    tone="primary"
-                    size="sm"
-                    onclick={() => controller.openFrontOffice('trade')}
-                  >
-                    Open Trade Room <ArrowRight size={13} aria-hidden="true" />
-                  </Button>
-                {:else if selectedCrossesDeadline}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    disabled={controller.busy || controller.batchSimulating}
-                    onclick={() => void controller.simToDeadline()}
-                  >
-                    <FastForward size={14} aria-hidden="true" /> Sim to deadline (G{pacing.lastOpenTradeGame})
-                  </Button>
-                {:else}
-                  {#if selectedEntry.slot - 1 > pacing.gamesPlayed}
+                {:else if selectedEntry.isNextGame}
+                  {#if pacing.atLastChance}
+                    <Button
+                      tone="primary"
+                      size="sm"
+                      onclick={() => controller.openFrontOffice('trade')}
+                    >
+                      Open Trade Room <ArrowRight size={13} aria-hidden="true" />
+                    </Button>
+                  {:else}
                     <Button
                       tone="primary"
                       size="sm"
                       disabled={controller.busy || controller.batchSimulating}
-                      onclick={() => void controller.simRegularToSlot(selectedEntry.slot - 1)}
+                      onclick={() => void controller.advanceRegularGames(1)}
                     >
-                      <FastForward size={14} aria-hidden="true" /> Sim to {selectedEntry.dateLabel}
+                      <Play size={14} aria-hidden="true" /> Sim next game
                     </Button>
                   {/if}
-                  <Button
-                    tone="secondary"
-                    size="sm"
-                    disabled={controller.busy || controller.batchSimulating}
-                    onclick={() => void controller.simRegularToSlot(selectedEntry.slot)}
-                  >
-                    Sim through G{selectedEntry.slot}
-                  </Button>
+                {:else if selectedEntry.playedGame === null && selectedEntry.slot > pacing.gamesPlayed}
+                  {#if pacing.atLastChance}
+                    <Button
+                      tone="primary"
+                      size="sm"
+                      onclick={() => controller.openFrontOffice('trade')}
+                    >
+                      Open Trade Room <ArrowRight size={13} aria-hidden="true" />
+                    </Button>
+                  {:else if selectedCrossesDeadline}
+                    <Button
+                      tone="secondary"
+                      size="sm"
+                      disabled={controller.busy || controller.batchSimulating}
+                      onclick={() => void controller.simToDeadline()}
+                    >
+                      <FastForward size={14} aria-hidden="true" /> Sim to deadline (G{pacing.lastOpenTradeGame})
+                    </Button>
+                  {:else}
+                    {#if selectedEntry.slot - 1 > pacing.gamesPlayed}
+                      <Button
+                        tone="primary"
+                        size="sm"
+                        disabled={controller.busy || controller.batchSimulating}
+                        onclick={() => void controller.simRegularToSlot(selectedEntry.slot - 1)}
+                      >
+                        <FastForward size={14} aria-hidden="true" /> Sim to {selectedEntry.dateLabel}
+                      </Button>
+                    {/if}
+                    <Button
+                      tone="secondary"
+                      size="sm"
+                      disabled={controller.busy || controller.batchSimulating}
+                      onclick={() => void controller.simRegularToSlot(selectedEntry.slot)}
+                    >
+                      Sim through G{selectedEntry.slot}
+                    </Button>
+                  {/if}
                 {/if}
-              {/if}
-              <button
-                type="button"
-                class="hs-gd-close-btn"
-                aria-label="Hide selected game"
-                onclick={() => (inspectorDismissed = true)}
+                <button
+                  type="button"
+                  class="hs-gd-close-btn"
+                  aria-label="Hide selected game"
+                  onclick={() => (inspectorDismissed = true)}
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            {#if selectedCrossesDeadline}
+              <p
+                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
               >
-                <X size={15} aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+                <AlertTriangle size={14} aria-hidden="true" />
+                Simulating stops at game {pacing.lastOpenTradeGame} so you can use the Trade Room before
+                the deadline locks.
+              </p>
+            {:else if selectedEntry.playedGame === null && pacing.atLastChance}
+              <p
+                class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
+              >
+                <AlertTriangle size={14} aria-hidden="true" />
+                Trade deadline is open now. Close the deadline at G{pacing.lastOpenTradeGame} before simulating
+                ahead.
+              </p>
+            {/if}
 
-          {#if selectedCrossesDeadline}
-            <p
-              class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
-            >
-              <AlertTriangle size={14} aria-hidden="true" />
-              Simulating stops at game {pacing.lastOpenTradeGame} so you can use the Trade Room before
-              the deadline locks.
-            </p>
-          {:else if selectedEntry.playedGame === null && pacing.atLastChance}
-            <p
-              class="m-0 flex items-center gap-1.5 border-t border-[var(--hs-line-soft)] pt-2 text-xs font-medium text-[#fcd34d]"
-            >
-              <AlertTriangle size={14} aria-hidden="true" />
-              Trade deadline is open now. Close the deadline at G{pacing.lastOpenTradeGame} before simulating
-              ahead.
-            </p>
-          {/if}
-
-          {#if selectedUserResult !== null}
-            <div
-              class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hs-line-soft)] pt-2 text-xs"
-            >
-              {#if selectedUserResult.userStandout !== null || selectedUserResult.oppStandout !== null}
-                <div class="flex flex-wrap gap-x-5 gap-y-1.5">
-                  {#if selectedUserResult.userStandout !== null}
-                    <span>
-                      <strong class="text-[var(--hs-ink)]"
-                        >{selectedUserResult.userStandout.displayName}</strong
-                      >
-                      <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
-                        {formatStandout(selectedUserResult.userStandout)}
+            {#if selectedUserResult !== null}
+              <div
+                class="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--hs-line-soft)] pt-2 text-xs"
+              >
+                {#if selectedUserResult.userStandout !== null || selectedUserResult.oppStandout !== null}
+                  <div class="flex flex-wrap gap-x-5 gap-y-1.5">
+                    {#if selectedUserResult.userStandout !== null}
+                      <span>
+                        <strong class="text-[var(--hs-ink)]"
+                          >{selectedUserResult.userStandout.displayName}</strong
+                        >
+                        <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
+                          {formatStandout(selectedUserResult.userStandout)}
+                        </span>
                       </span>
-                    </span>
-                  {/if}
-                  {#if selectedUserResult.oppStandout !== null}
-                    <span>
-                      <strong class="text-[var(--hs-ink)]"
-                        >{selectedUserResult.oppStandout.displayName}</strong
-                      >
-                      <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
-                        {formatStandout(selectedUserResult.oppStandout)}
+                    {/if}
+                    {#if selectedUserResult.oppStandout !== null}
+                      <span>
+                        <strong class="text-[var(--hs-ink)]"
+                          >{selectedUserResult.oppStandout.displayName}</strong
+                        >
+                        <span class="ml-1 font-mono text-[0.7rem] text-[var(--hs-muted)]">
+                          {formatStandout(selectedUserResult.oppStandout)}
+                        </span>
                       </span>
-                    </span>
-                  {/if}
-                </div>
-              {:else}
-                <span class="text-[var(--hs-muted)]">
-                  Score only — no player box score recorded for this saved game.
-                </span>
-              {/if}
-            </div>
-          {/if}
-        </section>
+                    {/if}
+                  </div>
+                {:else}
+                  <span class="text-[var(--hs-muted)]">
+                    Score only — no player box score recorded for this saved game.
+                  </span>
+                {/if}
+              </div>
+            {/if}
+          </section>
+        {/key}
       {/if}
 
       {#snippet footer()}
@@ -1171,6 +1178,7 @@
   layout="center"
   size="xl"
   contentClass="hs-dialog hs-theme"
+  overlayClass="hs-dialog-overlay"
   closeLabel="Close box score"
 >
   {#snippet header()}
@@ -1343,6 +1351,21 @@
     background: color-mix(in oklab, var(--hs-bad) 20%, transparent);
     color: #f87171;
     border: 1px solid color-mix(in oklab, var(--hs-bad) 46%, transparent);
+  }
+
+  .hs-gd-form-pill {
+    animation: hs-gd-pill-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes hs-gd-pill-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   .hs-gd-stat-pair {

@@ -10,10 +10,12 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import HotSeatRosterList from './HotSeatRosterList.svelte';
   import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
+  import HotSeatTeamStats from './HotSeatTeamStats.svelte';
   import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
   import { formatMillions } from '#lib/format.js';
@@ -74,6 +76,7 @@
     ),
   );
 
+  let rosterView = $state<'roster' | 'team-stats'>('roster');
   let selectedPlayerId = $state<string | null>(null);
   let inspectedPlayerId = $state<string | null>(null);
   const selectedIndex = $derived.by(() => {
@@ -205,6 +208,28 @@
     </Alert>
   {/if}
 
+  <div class="hs-roster-view-tabs">
+    <Tabs
+      label="Roster view"
+      value={rosterView}
+      onchange={(next) => (rosterView = next)}
+      variant="underline"
+      fullWidth
+      idPrefix="hs-roster-view"
+      options={[
+        { value: 'roster', label: 'Roster' },
+        { value: 'team-stats', label: 'Team stats' },
+      ]}
+    />
+  </div>
+
+  {#if rosterView === 'roster'}
+  <div
+    role="tabpanel"
+    id="hs-roster-view-panel-roster"
+    aria-labelledby="hs-roster-view-tab-roster"
+    class="min-w-0"
+  >
   <Panel as="section" padding="sm" class="hs-glass grid gap-3">
     <div class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1">
       <div>
@@ -278,6 +303,17 @@
       </div>
     {/if}
   </Panel>
+  </div>
+  {:else}
+    <div
+      role="tabpanel"
+      id="hs-roster-view-panel-team-stats"
+      aria-labelledby="hs-roster-view-tab-team-stats"
+      class="min-w-0"
+    >
+      <HotSeatTeamStats {run} onOpenProfile={openProfile} />
+    </div>
+  {/if}
 </div>
 
 <HotSeatPlayerProfileDialog
@@ -291,6 +327,12 @@
 />
 
 <style>
+  .hs-roster-view-tabs {
+    min-width: 0;
+    max-width: 100%;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
   .hs-roster-workspace {
     display: grid;
     min-width: 0;
@@ -301,7 +343,7 @@
 
   @media (min-width: 1120px) {
     .hs-roster-workspace {
-      grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
+      grid-template-columns: minmax(20rem, 25rem) minmax(0, 1fr);
       gap: 0.9rem;
     }
   }

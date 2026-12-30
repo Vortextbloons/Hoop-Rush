@@ -22,8 +22,10 @@
   import HotSeatAwards from './HotSeatAwards.svelte';
   import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
+  import HotSeatLeaders from './HotSeatLeaders.svelte';
   import HotSeatStandings from './HotSeatStandings.svelte';
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
+  import { archiveLeaderGroups } from './hot-seat-leaders.ts';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
     moodDotColor,
@@ -42,7 +44,7 @@
     run: HotSeatState;
   } = $props();
 
-  type LeagueSection = 'standings' | 'awards' | 'playoffs' | 'patience' | 'history';
+  type LeagueSection = 'leaders' | 'standings' | 'awards' | 'playoffs' | 'patience' | 'history';
   let section = $state<LeagueSection>('standings');
 
   const standings = $derived(controller.standings);
@@ -187,9 +189,10 @@
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
   <header class="min-w-0">
     <p class="hs-kicker">League pulse · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">Standings &amp; archive</h2>
+    <h2 class="hs-title m-0 mt-0.5">League center</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Tap any team to see its roster, ratings, and season stats.
+      {seasonProgressLabel} · Track leaders, standings, awards, and the archive. Tap any team for
+      its roster, ratings, and season stats.
     </p>
   </header>
 
@@ -203,6 +206,7 @@
       idPrefix="hs-league"
       options={[
         { value: 'standings', label: 'Standings' },
+        { value: 'leaders', label: 'Leaders' },
         { value: 'awards', label: 'Awards' },
         { value: 'playoffs', label: 'Playoffs' },
         { value: 'patience', label: 'Patience' },
@@ -219,211 +223,238 @@
   >
     {#key section}
       <div class="hs-enter min-w-0">
-        {#if section === 'standings'}
-      {#if standingsLoading && standings === null}
-        <LoadingState variant="skeleton" lines={6} title="Loading standings" />
-      {:else if standingsError !== null}
-        <Alert tone="danger" title="Standings unavailable">
-          {standingsError}
-          {#snippet actions()}
-            <Button
-              size="sm"
-              tone="secondary"
-              onclick={() => void controller.ensureStandings(true)}
-            >
-              Retry
-            </Button>
-          {/snippet}
-        </Alert>
-      {:else if standings !== null}
-        <HotSeatStandings
-          {run}
-          east={standings.east}
-          west={standings.west}
-          {selectedTeamId}
-          onTeamSelect={openTeam}
-        />
-      {/if}
-    {:else if section === 'awards'}
-      <HotSeatAwards {run} />
-    {:else if section === 'playoffs'}
-      <div class="grid gap-4">
-        <Panel as="section" padding="md" class="hs-glass">
-          {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
-            <HotSeatBracket
-              teams={run.teams}
-              seasonKey={viewingCurrentPlayoffs
-                ? run.seasonKey
-                : (run.history.at(-1)?.seasonKey ?? run.seasonKey)}
-              userTeamId={run.userTeamId}
-              playoffs={latestPlayoffs}
-              selectedSeriesId={selectedSeries?.seriesId ?? null}
-              onSeriesSelect={handleSeriesSelect}
+        {#if section === 'leaders'}
+          <HotSeatLeaders {run} onTeamSelect={openTeam} />
+        {:else if section === 'standings'}
+          {#if standingsLoading && standings === null}
+            <LoadingState variant="skeleton" lines={6} title="Loading standings" />
+          {:else if standingsError !== null}
+            <Alert tone="danger" title="Standings unavailable">
+              {standingsError}
+              {#snippet actions()}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  onclick={() => void controller.ensureStandings(true)}
+                >
+                  Retry
+                </Button>
+              {/snippet}
+            </Alert>
+          {:else if standings !== null}
+            <HotSeatStandings
+              {run}
+              east={standings.east}
+              west={standings.west}
+              {selectedTeamId}
+              onTeamSelect={openTeam}
             />
-          {:else}
-            <p class="m-0 text-sm text-[var(--hs-muted)]">
-              Finish the 82-game regular season to seed the playoff bracket.
-            </p>
           {/if}
-        </Panel>
-
-        {#if selectedSeries !== null && selectedSeriesRecap.length > 0}
-          {#key selectedSeries.seriesId}
-            <Panel as="section" padding="md" class="hs-glass hs-enter-fast grid gap-3">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <h3 class="m-0 font-display text-xl font-extrabold uppercase">
-                {teamOf(selectedSeries.highTeamId).abbreviation} vs {teamOf(
-                  selectedSeries.lowTeamId,
-                ).abbreviation} · Round {selectedSeries.round}
-              </h3>
-              <span class="text-xs text-[var(--hs-muted)]">Select a game for details</span>
-            </div>
-            <SeriesRecap
-              games={selectedSeriesRecap}
-              label="Series games"
-              onselect={(gameNumber) => openPlayoffGame(selectedSeries, gameNumber)}
-            />
-            </Panel>
-          {/key}
-        {/if}
-      </div>
-    {:else if section === 'patience'}
-      <Panel as="section" padding="md" class="hs-glass grid gap-3">
-        <div class="flex items-start justify-between gap-2">
-          <div>
-            <p class="hs-kicker">Star patience board</p>
-            <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-              How close your stars are to losing patience — winning and playing them buys time.
-            </p>
-          </div>
-          {#if patienceLoading}
-            <span class="shrink-0 text-xs text-[var(--hs-muted)]">Refreshing…</span>
-          {/if}
-        </div>
-        {#if patienceError !== null}
-          <Alert tone="danger" title="Patience query failed">
-            {patienceError}
-            {#snippet actions()}
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => void controller.ensurePatience(true)}
-              >
-                Retry
-              </Button>
-            {/snippet}
-          </Alert>
-        {:else if userPatience.length === 0}
-          <p class="m-0 text-xs text-[var(--hs-muted)]">
-            No tracked patience entries for {userTeam.abbreviation} yet.
-          </p>
-        {:else}
-          <div class="grid gap-2 sm:grid-cols-2">
-            {#each userPatience as player (player.playerId)}
-              <article
-                class="rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.5)] p-3"
-              >
-                <div class="flex items-center justify-between gap-2">
-                  <strong class="font-display text-lg font-extrabold uppercase">
-                    {player.displayName}
-                  </strong>
-                  <Badge tone={patienceBandTone(player.band)}>
-                    <span
-                      class="hs-mood-dot mr-1"
-                      style:background={moodDotColor(player.patience)}
-                      aria-hidden="true"
-                    ></span>
-                    {patienceBandLabel(player.band)} · {player.patience}
-                  </Badge>
-                </div>
-                <p class="m-0 mt-1 text-xs text-[var(--hs-muted)]">{player.summary}</p>
-              </article>
-            {/each}
-          </div>
-        {/if}
-      </Panel>
-    {:else}
-      <div class="grid gap-3">
-        {#if run.history.length === 0}
-          <Panel as="section" padding="md" class="hs-glass">
-            <p class="m-0 text-sm text-[var(--hs-muted)]">
-              No completed seasons archived yet. Finish Year 1 to record awards, standings, and
-              retirements.
-            </p>
-          </Panel>
-        {:else}
-          {#each [...run.history].reverse() as archive (archive.seasonKey)}
-            <Panel
-              as="article"
-              padding="md"
-              class={[
-                'hs-glass grid gap-3',
-                archive.championTeamId === run.userTeamId
-                  ? 'border-l-[3px] border-l-[var(--hs-gold)]'
-                  : '',
-              ]}
-            >
-              <div class="flex flex-wrap items-center justify-between gap-2">
-                <div class="flex flex-wrap items-baseline gap-3">
-                  <strong class="hs-num text-2xl font-extrabold">{archive.seasonKey}</strong>
-                  <span class="hs-mono-num text-sm font-bold">
-                    {archive.userRegularWins}–{archive.userRegularLosses}
-                  </span>
-                  <Badge
-                    class={archive.championTeamId === run.userTeamId ? 'hs-gold-seal' : undefined}
-                    tone="neutral"
-                  >
-                    {playoffFinishLabel(archive.userPlayoffFinish)}
-                  </Badge>
-                </div>
-                <span class="font-mono text-xs text-[var(--hs-muted)]">
-                  Champion: {archive.championTeamName ?? '—'}
-                </span>
-              </div>
-              <Disclosure summary="Awards & retirements" meta={`${archive.awards.length} awards`}>
-                <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                  {#each archive.awards as award, idx (award.awardId)}
-                    <AwardCard
-                      title={award.title}
-                      subtitle={award.teamName}
-                      sealLabel={archive.seasonKey}
-                      decided={true}
-                      userHighlight={award.teamId === run.userTeamId}
-                      animated={false}
-                      index={idx}
-                    >
-                      <p class="mt-2 mb-0 font-display text-base font-extrabold uppercase">
-                        {award.displayName ?? '—'}
-                      </p>
-                      <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-                        {award.statLine}
-                      </p>
-                    </AwardCard>
-                  {/each}
-                </div>
-                {#if archive.retirements.length > 0}
-                  <p class="mt-2 mb-0 text-xs text-[var(--hs-muted)]">
-                    Retired: {archive.retirements
-                      .map((r) => `${r.displayName} (${r.age})`)
-                      .join(', ')}
-                  </p>
-                {/if}
-              </Disclosure>
-              {#if archive.playoffs !== null && archive.playoffs.series.length > 0}
-                <Disclosure summary="Playoff bracket" meta={`${archive.seasonKey} postseason`}>
-                  <HotSeatBracket
-                    teams={run.teams}
-                    seasonKey={archive.seasonKey}
-                    userTeamId={run.userTeamId}
-                    playoffs={archive.playoffs}
-                    ariaLabel={`${archive.seasonKey} playoff bracket`}
-                  />
-                </Disclosure>
+        {:else if section === 'awards'}
+          <HotSeatAwards {run} />
+        {:else if section === 'playoffs'}
+          <div class="grid gap-4">
+            <Panel as="section" padding="md" class="hs-glass">
+              {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
+                <HotSeatBracket
+                  teams={run.teams}
+                  seasonKey={viewingCurrentPlayoffs
+                    ? run.seasonKey
+                    : (run.history.at(-1)?.seasonKey ?? run.seasonKey)}
+                  userTeamId={run.userTeamId}
+                  playoffs={latestPlayoffs}
+                  selectedSeriesId={selectedSeries?.seriesId ?? null}
+                  onSeriesSelect={handleSeriesSelect}
+                />
+              {:else}
+                <p class="m-0 text-sm text-[var(--hs-muted)]">
+                  Finish the 82-game regular season to seed the playoff bracket.
+                </p>
               {/if}
             </Panel>
-          {/each}
-        {/if}
-      </div>
+
+            {#if selectedSeries !== null && selectedSeriesRecap.length > 0}
+              {#key selectedSeries.seriesId}
+                <Panel as="section" padding="md" class="hs-glass hs-enter-fast grid gap-3">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="m-0 font-display text-xl font-extrabold uppercase">
+                      {teamOf(selectedSeries.highTeamId).abbreviation} vs {teamOf(
+                        selectedSeries.lowTeamId,
+                      ).abbreviation} · Round {selectedSeries.round}
+                    </h3>
+                    <span class="text-xs text-[var(--hs-muted)]">Select a game for details</span>
+                  </div>
+                  <SeriesRecap
+                    games={selectedSeriesRecap}
+                    label="Series games"
+                    onselect={(gameNumber) => openPlayoffGame(selectedSeries, gameNumber)}
+                  />
+                </Panel>
+              {/key}
+            {/if}
+          </div>
+        {:else if section === 'patience'}
+          <Panel as="section" padding="md" class="hs-glass grid gap-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="hs-kicker">Star patience board</p>
+                <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
+                  How close your stars are to losing patience — winning and playing them buys time.
+                </p>
+              </div>
+              {#if patienceLoading}
+                <span class="shrink-0 text-xs text-[var(--hs-muted)]">Refreshing…</span>
+              {/if}
+            </div>
+            {#if patienceError !== null}
+              <Alert tone="danger" title="Patience query failed">
+                {patienceError}
+                {#snippet actions()}
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    onclick={() => void controller.ensurePatience(true)}
+                  >
+                    Retry
+                  </Button>
+                {/snippet}
+              </Alert>
+            {:else if userPatience.length === 0}
+              <p class="m-0 text-xs text-[var(--hs-muted)]">
+                No tracked patience entries for {userTeam.abbreviation} yet.
+              </p>
+            {:else}
+              <div class="grid gap-2 sm:grid-cols-2">
+                {#each userPatience as player (player.playerId)}
+                  <article
+                    class="rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.5)] p-3"
+                  >
+                    <div class="flex items-center justify-between gap-2">
+                      <strong class="font-display text-lg font-extrabold uppercase">
+                        {player.displayName}
+                      </strong>
+                      <Badge tone={patienceBandTone(player.band)}>
+                        <span
+                          class="hs-mood-dot mr-1"
+                          style:background={moodDotColor(player.patience)}
+                          aria-hidden="true"
+                        ></span>
+                        {patienceBandLabel(player.band)} · {player.patience}
+                      </Badge>
+                    </div>
+                    <p class="m-0 mt-1 text-xs text-[var(--hs-muted)]">{player.summary}</p>
+                  </article>
+                {/each}
+              </div>
+            {/if}
+          </Panel>
+        {:else}
+          <div class="grid gap-3">
+            {#if run.history.length === 0}
+              <Panel as="section" padding="md" class="hs-glass">
+                <p class="m-0 text-sm text-[var(--hs-muted)]">
+                  No completed seasons archived yet. Finish Year 1 to record awards, standings, and
+                  retirements.
+                </p>
+              </Panel>
+            {:else}
+              {#each [...run.history].reverse() as archive (archive.seasonKey)}
+                {@const leaderGroups = archiveLeaderGroups(archive.leaders)}
+                <Panel
+                  as="article"
+                  padding="md"
+                  class={[
+                    'hs-glass grid gap-3',
+                    archive.championTeamId === run.userTeamId
+                      ? 'border-l-[3px] border-l-[var(--hs-gold)]'
+                      : '',
+                  ]}
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex flex-wrap items-baseline gap-3">
+                      <strong class="hs-num text-2xl font-extrabold">{archive.seasonKey}</strong>
+                      <span class="hs-mono-num text-sm font-bold">
+                        {archive.userRegularWins}–{archive.userRegularLosses}
+                      </span>
+                      <Badge
+                        class={archive.championTeamId === run.userTeamId
+                          ? 'hs-gold-seal'
+                          : undefined}
+                        tone="neutral"
+                      >
+                        {playoffFinishLabel(archive.userPlayoffFinish)}
+                      </Badge>
+                    </div>
+                    <span class="font-mono text-xs text-[var(--hs-muted)]">
+                      Champion: {archive.championTeamName ?? '—'}
+                    </span>
+                  </div>
+                  {#if leaderGroups.length > 0}
+                    <div
+                      class="hs-archive-leaders"
+                      aria-label={`${archive.seasonKey} season leaders`}
+                    >
+                      {#each leaderGroups as group (group.category)}
+                        {@const top = group.leaders[0]}
+                        {#if top !== undefined}
+                          <span class="hs-archive-leader">
+                            <span class="hs-archive-leader-label">{group.label}</span>
+                            <strong>{top.displayName}</strong>
+                            <span class="hs-archive-leader-value">
+                              {top.displayValue} {group.unit}
+                            </span>
+                          </span>
+                        {/if}
+                      {/each}
+                    </div>
+                  {/if}
+                  <Disclosure
+                    summary="Awards & retirements"
+                    meta={`${archive.awards.length} awards`}
+                  >
+                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      {#each archive.awards as award, idx (award.awardId)}
+                        <AwardCard
+                          title={award.title}
+                          subtitle={award.teamName}
+                          sealLabel={archive.seasonKey}
+                          decided={true}
+                          userHighlight={award.teamId === run.userTeamId}
+                          animated={false}
+                          index={idx}
+                        >
+                          <p class="mt-2 mb-0 font-display text-base font-extrabold uppercase">
+                            {award.displayName ?? '—'}
+                          </p>
+                          <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                            {award.statLine}
+                          </p>
+                        </AwardCard>
+                      {/each}
+                    </div>
+                    {#if archive.retirements.length > 0}
+                      <p class="mt-2 mb-0 text-xs text-[var(--hs-muted)]">
+                        Retired: {archive.retirements
+                          .map((r) => `${r.displayName} (${r.age})`)
+                          .join(', ')}
+                      </p>
+                    {/if}
+                  </Disclosure>
+                  {#if archive.playoffs !== null && archive.playoffs.series.length > 0}
+                    <Disclosure summary="Playoff bracket" meta={`${archive.seasonKey} postseason`}>
+                      <HotSeatBracket
+                        teams={run.teams}
+                        seasonKey={archive.seasonKey}
+                        userTeamId={run.userTeamId}
+                        playoffs={archive.playoffs}
+                        ariaLabel={`${archive.seasonKey} playoff bracket`}
+                      />
+                    </Disclosure>
+                  {/if}
+                </Panel>
+              {/each}
+            {/if}
+          </div>
         {/if}
       </div>
     {/key}
@@ -492,14 +523,14 @@
       <div class="hs-enter-fast min-w-0">
         <HotSeatBoxScore
           awayTeam={boxModal.awayTeam}
-      homeTeam={boxModal.homeTeam}
-      awayPoints={boxModal.awayPoints}
-      homePoints={boxModal.homePoints}
-      overtimePeriods={boxModal.overtimePeriods}
-      userTeamId={run.userTeamId}
-      seasonKey={run.seasonKey}
-      gameLabel={boxModal.gameLabel}
-      boxScore={boxModal.boxScore}
+          homeTeam={boxModal.homeTeam}
+          awayPoints={boxModal.awayPoints}
+          homePoints={boxModal.homePoints}
+          overtimePeriods={boxModal.overtimePeriods}
+          userTeamId={run.userTeamId}
+          seasonKey={run.seasonKey}
+          gameLabel={boxModal.gameLabel}
+          boxScore={boxModal.boxScore}
         />
       </div>
     {/key}
@@ -511,6 +542,55 @@
     min-width: 0;
     max-width: 100%;
     border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-archive-leaders {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+
+  .hs-archive-leader {
+    display: grid;
+    gap: 0.05rem;
+    min-width: 0;
+  }
+
+  .hs-archive-leader-label {
+    color: var(--hs-dim);
+    font-size: 0.65rem;
+    font-weight: 600;
+  }
+
+  .hs-archive-leader strong {
+    overflow: hidden;
+    font-size: 0.8rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-archive-leader-value {
+    color: var(--hs-rim-text);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 520px) {
+    .hs-archive-leaders {
+      grid-template-columns: 1fr;
+    }
+
+    .hs-archive-leader {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: 0.35rem;
+    }
   }
 
   @media (max-width: 480px) {

@@ -4,7 +4,7 @@ import { createEngineContext } from '../../sim/kernel.ts';
 import type { FullCourtPlayerSeasonRow } from './awards.ts';
 import { runFullCourtGame } from './game.ts';
 import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
-import { fitRidge } from './impact-regression.ts';
+import { fitRidge } from '../../impact/regression.ts';
 import { buildFullCourtImpact } from './impact.ts';
 import { buildFullCourtGameLineupsFromFacts } from './report.ts';
 

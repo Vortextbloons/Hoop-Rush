@@ -39,96 +39,100 @@
     </p>
     <h2 class="hs-phase-title">{phaseLabel(run.phase)}</h2>
 
-    {#if draftCompletePending}
-      <p class="hs-phase-body">
-        Every draft pick is complete. Advance directly into the offseason desk to decide team
-        options, pitch extensions, and bid in free agency.
-      </p>
-      <div class="hs-phase-actions">
-        <Button
-          tone="primary"
-          class="hs-phase-cta"
-          disabled={controller.busy}
-          loading={controller.busy}
-          onclick={() =>
-            void controller.dispatch(
-              { type: 'run-hot-seat-draft' },
-              { busyLabel: 'Opening offseason…' },
-            )}
-        >
-          Start offseason <ArrowRight size={16} aria-hidden="true" />
-        </Button>
+    {#key `${run.phase}:${draftCompletePending ? 'draft-done' : 'phase'}`}
+      <div class="hs-enter-fast grid content-start gap-[0.72rem]">
+        {#if draftCompletePending}
+          <p class="hs-phase-body">
+            Every draft pick is complete. Advance directly into the offseason desk to decide team
+            options, pitch extensions, and bid in free agency.
+          </p>
+          <div class="hs-phase-actions">
+            <Button
+              tone="primary"
+              class="hs-phase-cta"
+              disabled={controller.busy}
+              loading={controller.busy}
+              onclick={() =>
+                void controller.dispatch(
+                  { type: 'run-hot-seat-draft' },
+                  { busyLabel: 'Opening offseason…' },
+                )}
+            >
+              Start offseason <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        {:else if run.phase === 'lottery-and-draft'}
+          <p class="hs-phase-body">
+            Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the
+            next cornerstone piece for {team.displayName}.
+          </p>
+          <div class="hs-phase-actions">
+            <Button
+              tone="primary"
+              class="hs-phase-cta"
+              onclick={() => controller.openFrontOffice('draft')}
+            >
+              Open Lottery &amp; Draft <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        {:else if run.phase === 'options-extensions-fa'}
+          <p class="hs-phase-body">
+            Decide team options, pitch early extensions, work trades, and compete across three free
+            agency waves.
+          </p>
+          <div class="hs-phase-actions">
+            <Button
+              tone="primary"
+              class="hs-phase-cta"
+              onclick={() => controller.openFrontOffice('offseason')}
+            >
+              Open Offseason <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+            <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>
+              Trade desk
+            </Button>
+          </div>
+        {:else if run.phase === 'progression-and-retirements'}
+          <p class="hs-phase-body">
+            Process player growth, aging curves, and league retirements before rolling the calendar
+            into the next season.
+          </p>
+          <div class="hs-phase-actions">
+            <Button
+              tone="primary"
+              class="hs-phase-cta"
+              disabled={controller.busy}
+              onclick={() =>
+                void controller.dispatch(
+                  { type: 'advance-hot-seat-progression' },
+                  { busyLabel: 'Running progression…' },
+                )}
+            >
+              Run progression <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        {:else}
+          <p class="hs-phase-body">
+            Roll the calendar forward to lock this season into the franchise archive and trigger the
+            annual ownership review.
+          </p>
+          <div class="hs-phase-actions">
+            <Button
+              tone="primary"
+              class="hs-phase-cta"
+              disabled={controller.busy}
+              onclick={() =>
+                void controller.dispatch(
+                  { type: 'advance-hot-seat-next-season' },
+                  { busyLabel: 'Rolling to next season…' },
+                )}
+            >
+              Start next season <ArrowRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        {/if}
       </div>
-    {:else if run.phase === 'lottery-and-draft'}
-      <p class="hs-phase-body">
-        Reveal the draft lottery, spend up to 3 private workouts on prospects, and draft the next
-        cornerstone piece for {team.displayName}.
-      </p>
-      <div class="hs-phase-actions">
-        <Button
-          tone="primary"
-          class="hs-phase-cta"
-          onclick={() => controller.openFrontOffice('draft')}
-        >
-          Open Lottery &amp; Draft <ArrowRight size={16} aria-hidden="true" />
-        </Button>
-      </div>
-    {:else if run.phase === 'options-extensions-fa'}
-      <p class="hs-phase-body">
-        Decide team options, pitch early extensions, work trades, and compete across three free
-        agency waves.
-      </p>
-      <div class="hs-phase-actions">
-        <Button
-          tone="primary"
-          class="hs-phase-cta"
-          onclick={() => controller.openFrontOffice('offseason')}
-        >
-          Open Offseason <ArrowRight size={16} aria-hidden="true" />
-        </Button>
-        <Button tone="secondary" onclick={() => controller.openFrontOffice('trade')}>
-          Trade desk
-        </Button>
-      </div>
-    {:else if run.phase === 'progression-and-retirements'}
-      <p class="hs-phase-body">
-        Process player growth, aging curves, and league retirements before rolling the calendar into
-        the next season.
-      </p>
-      <div class="hs-phase-actions">
-        <Button
-          tone="primary"
-          class="hs-phase-cta"
-          disabled={controller.busy}
-          onclick={() =>
-            void controller.dispatch(
-              { type: 'advance-hot-seat-progression' },
-              { busyLabel: 'Running progression…' },
-            )}
-        >
-          Run progression <ArrowRight size={16} aria-hidden="true" />
-        </Button>
-      </div>
-    {:else}
-      <p class="hs-phase-body">
-        Roll the calendar forward to lock this season into the franchise archive and trigger the
-        annual ownership review.
-      </p>
-      <div class="hs-phase-actions">
-        <Button
-          tone="primary"
-          class="hs-phase-cta"
-          disabled={controller.busy}
-          onclick={() =>
-            void controller.dispatch(
-              { type: 'advance-hot-seat-next-season' },
-              { busyLabel: 'Rolling to next season…' },
-            )}
-        >
-          Start next season <ArrowRight size={16} aria-hidden="true" />
-        </Button>
-      </div>
-    {/if}
+    {/key}
   </div>
 
   <div class="hs-phase-side">

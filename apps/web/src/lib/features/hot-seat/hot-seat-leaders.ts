@@ -7,7 +7,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { buildHotSeatImpact, hotSeatRegularStatsRows } from '@hoop-rush/engine';
 
 export type LeaderScope = 'players' | 'teams' | 'games';
 
@@ -22,6 +22,7 @@ export type LeaderCategory =
   | 'tpPct'
   | 'ftPct'
   | 'efficiency'
+  | 'impact'
   | 'oppPoints'
   | 'turnovers';
 
@@ -140,6 +141,17 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     blurb:
       'Points + rebounds + assists + steals + blocks, minus missed shots and turnovers.',
   },
+  impact: {
+    key: 'impact',
+    label: 'Impact',
+    chipLabel: 'Impact',
+    perGameUnit: 'IMPACT',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb:
+      'Points added or lost per 100 possessions versus an average rotation player (EPM · LEBRON · DARKO).',
+  },
   oppPoints: {
     key: 'oppPoints',
     label: 'Points Allowed',
@@ -174,6 +186,7 @@ export const LEADER_CATEGORIES_BY_SCOPE: Readonly<Record<LeaderScope, readonly L
     'tpPct',
     'ftPct',
     'efficiency',
+    'impact',
   ],
   teams: [
     'points',
@@ -256,7 +269,7 @@ export function buildLeaderBoard(
   const category = resolveLeaderCategory(scope, requestedCategory);
   const meta = LEADER_CATEGORY_META[category];
   const mode: LeaderValueMode =
-    scope === 'games' || meta.percentage ? 'per-game' : requestedMode;
+    scope === 'games' || meta.percentage || meta.totalsUnit === null ? 'per-game' : requestedMode;
   if (scope === 'players') return buildPlayerLeaderBoard(state, category, meta, mode);
   if (scope === 'teams') return buildTeamLeaderBoard(state, category, meta, mode);
   return buildGameHighLeaderBoard(state, category, meta);
@@ -377,6 +390,9 @@ function formatLeaderValue(
   scope: LeaderScope,
 ): string {
   if (scope === 'games') return String(Math.max(0, Math.round(value)));
+  if (meta.key === 'impact') {
+    return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
+  }
   if (meta.percentage) return `${(value * 100).toFixed(1)}%`;
   if (mode === 'totals') return String(Math.round(value));
   return value.toFixed(1);
@@ -417,12 +433,74 @@ function finalizeEntries(
   }));
 }
 
+function buildPlayerImpactLeaderBoard(
+  state: HotSeatState,
+  meta: LeaderCategoryMeta,
+): LeaderBoardView {
+  const impact = buildHotSeatImpact(state);
+  const note = `${String(impact.gamesRecorded)} of ${String(impact.regularGames)} games with lineup facts`;
+  if (impact.rows.length === 0) {
+    return {
+      scope: 'players',
+      category: 'impact',
+      mode: 'per-game',
+      entries: [],
+      userBest: null,
+      note,
+      emptyMessage:
+        'Impact needs lineup facts from simulated games. Sim a regular-season game to start collecting them.',
+      totalCount: 0,
+    };
+  }
+
+  const { playerById, teamById } = teamMaps(state);
+  const sampled = impact.rows.filter((row) => row.sampleMet);
+  const pool = sampled.length > 0 ? sampled : impact.rows;
+  const drafts: LeaderDraft[] = [];
+  for (const row of pool) {
+    const player = playerById.get(row.player.playerId);
+    if (player === undefined) continue;
+    const team = teamById.get(player.teamId);
+    const teamAbbreviation = team?.abbreviation ?? fallbackAbbreviation(player.teamId);
+    drafts.push({
+      key: row.player.playerId,
+      primaryId: row.player.playerId,
+      displayName: player.displayName,
+      teamId: player.teamId,
+      teamAbbreviation,
+      teamName: team?.displayName ?? player.teamId,
+      gamesPlayed: row.games,
+      detail: `${teamAbbreviation} · ${String(row.games)} GP${row.sampleMet ? '' : ' · provisional'}`,
+      value: row.index,
+      isUserTeam: player.teamId === state.userTeamId,
+      player,
+    });
+  }
+  sortLeaderDrafts(drafts, meta);
+  const entries = finalizeEntries(drafts, meta, 'per-game', 'players');
+  const qualifierNote =
+    entries.length === 0
+      ? note
+      : `${note} · ${sampled.length > 0 ? 'qualified sample' : 'provisional sample'}`;
+  return {
+    scope: 'players',
+    category: 'impact',
+    mode: 'per-game',
+    entries: entries.slice(0, LEADER_BOARD_LIMIT),
+    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
+    note: qualifierNote,
+    emptyMessage: entries.length === 0 ? 'No player impact rows available yet.' : null,
+    totalCount: entries.length,
+  };
+}
+
 function buildPlayerLeaderBoard(
   state: HotSeatState,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
   mode: LeaderValueMode,
 ): LeaderBoardView {
+  if (category === 'impact') return buildPlayerImpactLeaderBoard(state, meta);
   const statsRows = hotSeatRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
   if (statsRows.length === 0) {
     return {

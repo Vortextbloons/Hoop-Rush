@@ -202,7 +202,11 @@ describe('playerProfileContractOf', () => {
     );
     expect(contract.yearsLabel).toBe('3 yrs remaining');
     expect(contract.salaryLabel.length).toBeGreaterThan(0);
-    expect(contract.rows).toContainEqual({ key: 'option', label: 'Option', value: 'Player option' });
+    expect(contract.rows).toContainEqual({
+      key: 'option',
+      label: 'Option',
+      value: 'Player option',
+    });
     expect(contract.rows).toContainEqual({ key: 'bird', label: 'Bird rights', value: 'Yes' });
     expect(contract.rows).toContainEqual({
       key: 'type',

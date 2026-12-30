@@ -6,6 +6,7 @@
   } from '@hoop-rush/data-contracts';
   import { CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
   import { ChevronRight } from '@lucide/svelte';
+  import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
@@ -18,7 +19,10 @@
     streakToneOf,
     type CutoffContext,
   } from './hot-seat-league.ts';
+  import { flipDurationMs } from './hot-seat-motion.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     run,
@@ -94,13 +98,6 @@
 
     <div class="grid">
       {#each rows as row (row.teamId)}
-        {#if row.seed === CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS + 1}
-          <div class="hs-cutoff" role="presentation">
-            <span class="hs-cutoff-line"></span>
-            <span class="hs-cutoff-label">Playoff cutoff</span>
-            <span class="hs-cutoff-line"></span>
-          </div>
-        {/if}
         {@const team = teamForRow(row)}
         {@const colors = teamColorsOf(row.teamId)}
         {@const leader = rows[0]}
@@ -108,57 +105,66 @@
           leader !== undefined && row.seed !== 1
             ? ((leader.wins - row.wins + (row.losses - leader.losses)) / 2).toFixed(1)
             : null}
-        <button
-          type="button"
-          class="hs-standing-row"
-          data-user={row.teamId === run.userTeamId ? 'true' : undefined}
-          data-qualified={row.qualified ? 'true' : undefined}
-          data-selected={selectedTeamId === row.teamId ? 'true' : undefined}
-          style={`--team-primary:${colors.primary}`}
-          aria-label={`View ${row.displayName} roster and stats`}
-          aria-haspopup="dialog"
-          onclick={() => onTeamSelect(row.teamId)}
-        >
-          <span class="hs-seed-medallion" data-qualified={row.qualified ? 'true' : undefined}>
-            {row.seed}
-          </span>
-          <span class="hs-logo-plate shrink-0 p-1">
-            <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="xs" />
-          </span>
-          <span class="min-w-0 text-left">
-            <span class="flex min-w-0 items-center gap-1.5">
-              <strong class="hs-standing-name">{row.displayName}</strong>
-              {#if row.teamId === run.userTeamId}
-                <Badge tone="primary" class="shrink-0">You</Badge>
-              {/if}
-            </span>
-            <span class="hs-standing-meta">
-              {formatWinPct(row.winPct)}{#if gb !== null}
-                · {gb} GB{/if}{#if row.streak !== 0}
-                · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}
-                  >{formatStreak(row.streak)}</span
-                >{/if}
-            </span>
-          </span>
-          <span class="hs-standing-record">
-            <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span
-              class="text-[var(--hs-muted)]">{row.losses}</span
-            >
-          </span>
-          <span
-            class="hs-standing-diff"
-            data-tone={row.pointDifferential > 0
-              ? 'positive'
-              : row.pointDifferential < 0
-                ? 'negative'
-                : 'muted'}
+        <div animate:flip={{ duration: flipDuration }} class="min-w-0">
+          {#if row.seed === CAP_RUSH_CONFERENCE_PLAYOFF_TEAMS + 1}
+            <div class="hs-cutoff" role="presentation">
+              <span class="hs-cutoff-line"></span>
+              <span class="hs-cutoff-label">Playoff cutoff</span>
+              <span class="hs-cutoff-line"></span>
+            </div>
+          {/if}
+          <button
+            type="button"
+            class="hs-standing-row"
+            data-user={row.teamId === run.userTeamId ? 'true' : undefined}
+            data-qualified={row.qualified ? 'true' : undefined}
+            data-selected={selectedTeamId === row.teamId ? 'true' : undefined}
+            style={`--team-primary:${colors.primary}`}
+            aria-label={`View ${row.displayName} roster and stats`}
+            aria-haspopup="dialog"
+            onclick={() => onTeamSelect(row.teamId)}
           >
-            {row.pointDifferential > 0 ? '+' : row.pointDifferential < 0 ? '−' : ''}{Math.abs(
-              row.pointDifferential,
-            )}
-          </span>
-          <ChevronRight size={16} class="hs-row-chevron" aria-hidden="true" />
-        </button>
+            <span class="hs-seed-medallion" data-qualified={row.qualified ? 'true' : undefined}>
+              {row.seed}
+            </span>
+            <span class="hs-logo-plate shrink-0 p-1">
+              <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="xs" />
+            </span>
+            <span class="min-w-0 text-left">
+              <span class="flex min-w-0 items-center gap-1.5">
+                <strong class="hs-standing-name">{row.displayName}</strong>
+                {#if row.teamId === run.userTeamId}
+                  <Badge tone="primary" class="shrink-0">You</Badge>
+                {/if}
+              </span>
+              <span class="hs-standing-meta">
+                {formatWinPct(row.winPct)}{#if gb !== null}
+                  · {gb} GB{/if}{#if row.streak !== 0}
+                  · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}
+                    >{formatStreak(row.streak)}</span
+                  >{/if}
+              </span>
+            </span>
+            <span class="hs-standing-record">
+              <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span
+                class="text-[var(--hs-muted)]">{row.losses}</span
+              >
+            </span>
+            <span
+              class="hs-standing-diff"
+              data-tone={row.pointDifferential > 0
+                ? 'positive'
+                : row.pointDifferential < 0
+                  ? 'negative'
+                  : 'muted'}
+            >
+              {row.pointDifferential > 0 ? '+' : row.pointDifferential < 0 ? '−' : ''}{Math.abs(
+                row.pointDifferential,
+              )}
+            </span>
+            <ChevronRight size={16} class="hs-row-chevron" aria-hidden="true" />
+          </button>
+        </div>
       {/each}
       {#if rows.length === 0}
         <p class="m-0 py-3 text-sm text-[var(--hs-muted)]">No standings yet this season.</p>
@@ -171,7 +177,7 @@
   </Panel>
 {/snippet}
 
-<div class="grid gap-4">
+<div class="hs-enter-fast grid gap-4">
   {#if userContext !== null}
     {@const context = userContext}
     {@const team = teamForRow(context.row)}
@@ -196,7 +202,9 @@
       </span>
       <span class="text-right">
         <span class="hs-num block text-2xl font-extrabold">
-          {context.row.wins}–{context.row.losses}
+          {#key `${context.row.wins}-${context.row.losses}`}
+            <span class="hs-value-pop">{context.row.wins}–{context.row.losses}</span>
+          {/key}
         </span>
         <span class="flex items-center justify-end gap-1.5">
           <Badge tone={streakToneOf(context.row.streak)}>{formatStreak(context.row.streak)}</Badge>
@@ -222,18 +230,20 @@
     />
   </div>
 
-  <div class="grid items-start gap-4 lg:grid-cols-2">
-    {@render conferencePanel(
-      'Western Conference',
-      west,
-      mobileConference === 'west' ? '' : 'hidden lg:block',
-    )}
-    {@render conferencePanel(
-      'Eastern Conference',
-      east,
-      mobileConference === 'east' ? '' : 'hidden lg:block',
-    )}
-  </div>
+  {#key mobileConference}
+    <div class="hs-enter-fast grid items-start gap-4 lg:grid-cols-2">
+      {@render conferencePanel(
+        'Western Conference',
+        west,
+        mobileConference === 'west' ? '' : 'hidden lg:block',
+      )}
+      {@render conferencePanel(
+        'Eastern Conference',
+        east,
+        mobileConference === 'east' ? '' : 'hidden lg:block',
+      )}
+    </div>
+  {/key}
 
   <p class="m-0 text-center text-xs text-[var(--hs-muted)] sm:text-left">
     Tap any team to see its roster, player ratings, contracts, and season stats.
@@ -316,7 +326,9 @@
     color: var(--hs-ink);
     cursor: pointer;
     touch-action: manipulation;
-    transition: background-color 120ms ease;
+    transition:
+      background-color 160ms ease,
+      border-color 160ms ease;
   }
 
   .hs-standing-row:last-child {
@@ -354,6 +366,10 @@
     font-weight: 800;
     font-variant-numeric: tabular-nums;
     background: var(--hs-surface-well);
+    transition:
+      background-color 200ms ease,
+      border-color 200ms ease,
+      color 200ms ease;
   }
 
   .hs-seed-medallion[data-qualified='true'] {

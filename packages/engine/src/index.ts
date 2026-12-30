@@ -221,6 +221,7 @@ export {
 } from './modes/full-court/opponent-film.ts';
 export {
   buildFullCourtGameLineups,
+  buildFullCourtGameLineupsFromFacts,
   buildFullCourtGameReport,
   fullCourtUserGameView,
 } from './modes/full-court/report.ts';
@@ -247,7 +248,9 @@ export {
   type FullCourtImpactComponent,
   type FullCourtImpactModelKey,
   type FullCourtImpactRow,
+  type FullCourtImpactSummary,
 } from './modes/full-court/impact.ts';
+export * from './impact/index.ts';
 export {
   fullCourtPlayoffSeeds,
   fullCourtStandings,

@@ -2,6 +2,7 @@ import type {
   EraSimulationProfile,
   FranchiseId,
   HotSeatGameBoxScoreLine,
+  HotSeatGameLineups,
   HotSeatGameSummary,
   HotSeatPlayer,
   HotSeatPlayerHealth,
@@ -29,7 +30,12 @@ import {
   type LeagueGameDescriptor,
   type LeagueGameResult,
 } from '../../../league/season.ts';
-import type { FullCourtTeamGameInput } from '../../full-court/game.ts';
+import type {
+  FullCourtGameLineupFacts,
+  FullCourtGameResult,
+  FullCourtTeamGameInput,
+} from '../../full-court/game.ts';
+import { buildFullCourtGameLineupsFromFacts } from '../../full-court/report.ts';
 import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../seeds.ts';
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { resolveHotSeatRotation } from '../rotation.ts';
@@ -489,6 +495,26 @@ function compactBoxScoreForUserGame(
   return lines;
 }
 
+function compactUserGameLineups(
+  result: FullCourtGameResult,
+  facts: FullCourtGameLineupFacts,
+  gameId: string,
+  userSide: 'home' | 'away',
+): HotSeatGameLineups {
+  const summary = buildFullCourtGameLineupsFromFacts({
+    kind: 'played',
+    gameId,
+    userSide,
+    result,
+    facts,
+  });
+  return {
+    side: summary.side,
+    pairs: summary.pairs,
+    omittedPairs: summary.omittedPairs,
+  };
+}
+
 export interface HotSeatGameSimulation {
   readonly summary: HotSeatGameSummary;
   readonly result: LeagueGameResult;
@@ -524,10 +550,15 @@ export function simulateHotSeatGame(
     descriptor.phase === 'regular'
       ? descriptor.slot
       : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
-  const isUserGame =
-    descriptor.homeTeamId === state.userTeamId || descriptor.awayTeamId === state.userTeamId;
+  const userSide =
+    descriptor.homeTeamId === state.userTeamId
+      ? 'home'
+      : descriptor.awayTeamId === state.userTeamId
+        ? 'away'
+        : null;
+  const isUserGame = userSide !== null;
   const record = options?.record === true && isUserGame;
-  const { result, raw, tape } = simulateLeagueGame({
+  const { result, raw, tape, lineupFacts } = simulateLeagueGame({
     descriptor,
     seed,
     gameNumber,
@@ -537,6 +568,7 @@ export function simulateHotSeatGame(
     context,
     label: 'hot seat',
     ...(record ? { record: true } : {}),
+    ...(userSide === null ? {} : { lineupFacts: true }),
   });
   applyPostGameHealth(state, descriptor, result, [
     { side: homeSide, gapDays: homeGap },
@@ -552,6 +584,10 @@ export function simulateHotSeatGame(
   applyBoxStats(state, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
+  const lineups =
+    userSide !== null && lineupFacts !== null
+      ? compactUserGameLineups(raw, lineupFacts, descriptor.gameId, userSide)
+      : undefined;
   const summary: HotSeatGameSummary = {
     gameId: result.gameId,
     phase: result.phase,
@@ -566,6 +602,7 @@ export function simulateHotSeatGame(
     awayPoints: result.awayPoints,
     overtimePeriods: result.overtimePeriods,
     ...(boxScore === undefined ? {} : { boxScore }),
+    ...(lineups === undefined ? {} : { lineups }),
   };
   state.season.games.push(summary);
   const playback =

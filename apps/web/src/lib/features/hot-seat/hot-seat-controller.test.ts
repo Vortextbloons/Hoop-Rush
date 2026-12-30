@@ -145,17 +145,20 @@ function makeFakeSession(
 }
 
 describe('HotSeatController game-day pacing and guards', () => {
-  test('simRegularToSlot never bypasses the G51 trade deadline stop', async () => {
+  test('simRegularToSlot steps game by game and never bypasses the G51 trade deadline stop', async () => {
     const { controller, dispatched, getState } = makeFakeSession(
       makeRun({ completedRegularSlots: 38, tradeDeadlineSlot: 52 }),
     );
     const advanced = await controller.simRegularToSlot(82);
     expect(advanced).toBe(true);
     expect(getState().season.completedRegularSlots).toBe(51);
-    expect(dispatched).toEqual([
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 3 },
-    ]);
+    expect(dispatched).toHaveLength(13);
+    expect(
+      dispatched.every(
+        (draft) =>
+          draft.type === 'advance-hot-seat-regular' && draft.slots === 1 && draft.record !== true,
+      ),
+    ).toBe(true);
   });
 
   test('simRegularToSlot refuses to advance when already at G51 last chance', async () => {
@@ -167,7 +170,7 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(dispatched).toHaveLength(0);
   });
 
-  test('requestStopSimulation cancels multi-batch simulation between batches', async () => {
+  test('requestStopSimulation cancels a stepped simulation after the current game', async () => {
     const { controller, dispatched, getState } = makeFakeSession(
       makeRun({ completedRegularSlots: 0, tradeDeadlineSlot: 52 }),
       {
@@ -189,8 +192,8 @@ describe('HotSeatController game-day pacing and guards', () => {
     );
     const advanced = await controller.simToDeadline();
     expect(advanced).toBe(true);
-    expect(dispatched).toHaveLength(1);
-    expect(getState().season.completedRegularSlots).toBe(10);
+    expect(dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 1 }]);
+    expect(getState().season.completedRegularSlots).toBe(1);
     expect(controller.batchSimulating).toBe(false);
     expect(controller.simStopRequested).toBe(false);
   });
@@ -234,32 +237,92 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(secondCall).toBe(false);
     releaseFirst();
     expect(await firstCall).toBe(true);
-    expect(dispatched).toHaveLength(1);
+    // Stepped one game at a time from G45 to the G51 deadline stop.
+    expect(dispatched).toHaveLength(6);
+    expect(
+      dispatched.every(
+        (draft) =>
+          draft.type === 'advance-hot-seat-regular' && draft.slots === 1 && draft.record !== true,
+      ),
+    ).toBe(true);
   });
 
-  test('simPlayoffGame dispatches single step and finishPlayoffs dispatches finish flag', async () => {
+  test('simPlayoffGame dispatches a single recorded step', async () => {
     const { controller, dispatched } = makeFakeSession(
       makeRun({ phase: 'playoffs', completedRegularSlots: 82 }),
     );
     expect(await controller.simPlayoffGame()).toBe(true);
-    expect(await controller.finishPlayoffs()).toBe(true);
-    expect(dispatched).toEqual([
-      { type: 'advance-hot-seat-playoffs', record: true },
-      { type: 'advance-hot-seat-playoffs', finish: true },
-    ]);
+    expect(dispatched).toEqual([{ type: 'advance-hot-seat-playoffs', record: true }]);
   });
 
-  test('single-game regular advances record automatically; multi-game advances do not', async () => {
+  test('finishPlayoffs steps one slate at a time until the phase ends, then stops', async () => {
+    let playoffSteps = 0;
+    const { controller, dispatched } = makeFakeSession(
+      makeRun({ phase: 'playoffs', completedRegularSlots: 82 }),
+      {
+        onDispatch: (draft, current) => {
+          if (draft.type !== 'advance-hot-seat-playoffs') return current;
+          playoffSteps += 1;
+          return {
+            ...current,
+            revision: current.revision + 1,
+            phase: playoffSteps >= 2 ? 'lottery-and-draft' : current.phase,
+          };
+        },
+      },
+    );
+    expect(await controller.finishPlayoffs()).toBe(true);
+    expect(dispatched).toEqual([
+      { type: 'advance-hot-seat-playoffs' },
+      { type: 'advance-hot-seat-playoffs' },
+    ]);
+    expect(controller.batchSimulating).toBe(false);
+  });
+
+  test('single-game regular advances record automatically; multi-game advances step game by game', async () => {
     const run = { completedRegularSlots: 45, tradeDeadlineSlot: 52 } as const;
 
     const one = makeFakeSession(makeRun(run));
     expect(await one.controller.advanceRegularGames(1)).toBe(true);
-    expect(one.dispatched).toEqual([
-      { type: 'advance-hot-seat-regular', slots: 1, record: true },
-    ]);
+    expect(one.dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 1, record: true }]);
 
     const two = makeFakeSession(makeRun(run));
     expect(await two.controller.advanceRegularGames(2)).toBe(true);
-    expect(two.dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 2 }]);
+    expect(two.dispatched).toEqual([
+      { type: 'advance-hot-seat-regular', slots: 1 },
+      { type: 'advance-hot-seat-regular', slots: 1 },
+    ]);
+    expect(two.getState().season.completedRegularSlots).toBe(47);
+  });
+
+  test('stepped sim pauses between games when stop is requested mid-run', async () => {
+    let steps = 0;
+    const { controller, dispatched, getState } = makeFakeSession(
+      makeRun({ completedRegularSlots: 45, tradeDeadlineSlot: 52 }),
+      {
+        onDispatch: (draft, current, ref) => {
+          if (draft.type !== 'advance-hot-seat-regular') return current;
+          steps += 1;
+          if (steps === 2) ref.current?.requestStopSimulation();
+          return {
+            ...current,
+            revision: current.revision + 1,
+            season: {
+              ...current.season,
+              completedRegularSlots: current.season.completedRegularSlots + draft.slots,
+            },
+          };
+        },
+      },
+    );
+
+    expect(await controller.simRegularToSlot(51)).toBe(true);
+    expect(dispatched).toEqual([
+      { type: 'advance-hot-seat-regular', slots: 1 },
+      { type: 'advance-hot-seat-regular', slots: 1 },
+    ]);
+    expect(getState().season.completedRegularSlots).toBe(47);
+    expect(controller.batchSimulating).toBe(false);
+    expect(controller.playback).toBeNull();
   });
 });

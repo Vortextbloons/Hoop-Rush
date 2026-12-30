@@ -1143,7 +1143,9 @@
   animation: hs-dialog-rise-out 180ms ease-in both;
 }
 
-.ui-dialog-overlay.hs-dialog-overlay[data-state='closed'] {
+.ui-dialog-overlay.hs-dialog-overlay[data-state='closed'],
+.ui-dialog-overlay.hs-awards-night-overlay[data-state='closed'],
+.ui-dialog-overlay.hs-draft-theater-overlay[data-state='closed'] {
   animation: hs-fade-in 180ms ease-in reverse both;
 }
 
@@ -1157,7 +1159,9 @@
   .ui-dialog-center.hs-dialog,
   .ui-dialog-sheet.hs-dialog,
   .ui-dialog-sheet.hs-wire-drawer,
-  .ui-dialog-overlay.hs-dialog-overlay {
+  .ui-dialog-overlay.hs-dialog-overlay,
+  .ui-dialog-overlay.hs-awards-night-overlay,
+  .ui-dialog-overlay.hs-draft-theater-overlay {
     animation: none !important;
   }
 

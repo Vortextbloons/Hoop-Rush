@@ -14,11 +14,13 @@ import {
   seasonKeyForYear,
 } from '@hoop-rush/engine';
 import { render } from 'svelte/server';
+import HotSeatCoaching from './HotSeatCoaching.svelte';
 import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
 import HotSeatPlayerProfile from './HotSeatPlayerProfile.svelte';
 import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
 import HotSeatStartingFive from './HotSeatStartingFive.svelte';
 import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
+import type { HotSeatController } from './hot-seat-controller.svelte.js';
 import { createHotSeatRotationDraft } from './hot-seat-rotation-draft.js';
 import { userRosterOf } from './hot-seat-presentation.js';
 
@@ -186,5 +188,23 @@ describe('hot seat roster and rotation components', () => {
     expect(body).toContain('APG');
     expect(body).toContain('Payroll');
     expect(body).toContain('Jalen Johnson');
+  });
+
+  test('coaching view separates rotation and methodology into tabs', () => {
+    const state = buildState();
+    const controller = {
+      busy: false,
+      error: null,
+      notice: null,
+      dispatch: async () => true,
+    } as unknown as HotSeatController;
+    const { body } = render(HotSeatCoaching, {
+      props: { controller, run: state },
+    });
+    expect(body).toContain('role="tablist"');
+    expect(body).toContain('Rotation &amp; minutes');
+    expect(body).toContain('Coaching methodology');
+    expect(body).toContain('Who starts tonight?');
+    expect(body).toContain('hs-coaching-panel-rotation');
   });
 });

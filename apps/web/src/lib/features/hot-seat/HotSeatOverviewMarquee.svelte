@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { AlertTriangle, ArrowRight, FastForward, Play, Square } from '@lucide/svelte';
+  import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { buildHotSeatCalendar } from './hot-seat-calendar.js';
@@ -13,6 +14,9 @@
     teamIdentityOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     controller,
@@ -221,15 +225,17 @@
       </span>
     </div>
 
-    <div class="hs-marquee-teams">
-      {@render teamSpotlight(awayTeam, 'away')}
-      <div class="hs-marquee-center" aria-hidden="true">
-        <span class="hs-marquee-at">@</span>
-        <span class="hs-marquee-date">{nextGame.dateLabel}</span>
-        <span class="hs-marquee-slot">G{nextGame.slot} / {pacing.totalGames}</span>
+    {#key `${awayTeam.teamId}@${homeTeam.teamId}:${String(nextGame.slot)}`}
+      <div class="hs-marquee-teams hs-enter-fast">
+        {@render teamSpotlight(awayTeam, 'away')}
+        <div class="hs-marquee-center" aria-hidden="true">
+          <span class="hs-marquee-at">@</span>
+          <span class="hs-marquee-date">{nextGame.dateLabel}</span>
+          <span class="hs-marquee-slot">G{nextGame.slot} / {pacing.totalGames}</span>
+        </div>
+        {@render teamSpotlight(homeTeam, 'home')}
       </div>
-      {@render teamSpotlight(homeTeam, 'home')}
-    </div>
+    {/key}
 
     <div class="hs-marquee-footer">
       <div class="hs-marquee-context">
@@ -241,6 +247,7 @@
             <div class="hs-marquee-form-pills" aria-label="Last five results">
               {#each recentForm as entry (entry.gameId)}
                 <span
+                  animate:flip={{ duration: flipDuration }}
                   class="hs-form-pill"
                   data-won={entry.won ? 'true' : 'false'}
                   title={`Game ${String(entry.slot)}: ${entry.won ? 'Win' : 'Loss'}`}
@@ -275,17 +282,19 @@
         </div>
 
         {#if latestGame !== null && latestGame.result !== null}
-          <div class="hs-marquee-last">
-            <span class="hs-marquee-context-label">Last</span>
-            <span class="hs-last-badge" data-won={latestGame.result === 'win' ? 'true' : 'false'}>
-              {latestGame.result === 'win' ? 'W' : 'L'}
-            </span>
-            <strong class="hs-last-score">{latestGame.scoreLabel ?? '—'}</strong>
-            <span class="hs-last-opponent">
-              {latestGame.isHome ? 'vs' : '@'}
-              {latestGame.opponentTeam?.abbreviation ?? latestGame.opponentTeamId}
-            </span>
-          </div>
+          {#key latestGame.key}
+            <div class="hs-marquee-last hs-enter-fast">
+              <span class="hs-marquee-context-label">Last</span>
+              <span class="hs-last-badge" data-won={latestGame.result === 'win' ? 'true' : 'false'}>
+                {latestGame.result === 'win' ? 'W' : 'L'}
+              </span>
+              <strong class="hs-last-score">{latestGame.scoreLabel ?? '—'}</strong>
+              <span class="hs-last-opponent">
+                {latestGame.isHome ? 'vs' : '@'}
+                {latestGame.opponentTeam?.abbreviation ?? latestGame.opponentTeamId}
+              </span>
+            </div>
+          {/key}
         {/if}
       </div>
 
@@ -425,6 +434,12 @@
     box-shadow:
       inset 0 1px 0 rgb(243 241 235 / 0.08),
       var(--hs-shadow-panel);
+    /* Opponent wash crossfades when the next matchup changes. */
+    transition:
+      --hs-away 400ms ease,
+      --hs-away-2 400ms ease,
+      --hs-home 400ms ease,
+      --hs-home-2 400ms ease;
   }
 
   :global([data-lite]) .hs-marquee.hs-glass {
@@ -776,6 +791,18 @@
     font-size: 0.64rem;
     font-weight: 800;
     line-height: 1;
+    animation: hs-pill-in 220ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes hs-pill-in {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
   }
 
   .hs-form-pill[data-won='true'] {

@@ -197,4 +197,5 @@ export {
   projectHotSeatStorySparks,
   type HotSeatWireOptions,
 } from './wire.ts';
+export { buildHotSeatImpact, type HotSeatImpactSummary } from './impact.ts';
 export * from './scenarios/index.ts';

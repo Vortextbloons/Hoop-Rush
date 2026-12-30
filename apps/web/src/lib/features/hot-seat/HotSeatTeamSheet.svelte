@@ -207,7 +207,9 @@
       </div>
       <div class="hs-team-pulse-cell">
         <span>Point diff</span>
-        <strong data-negative={standing !== null && standing.pointDifferential < 0 ? 'true' : undefined}>
+        <strong
+          data-negative={standing !== null && standing.pointDifferential < 0 ? 'true' : undefined}
+        >
           {pointDiffValue}
         </strong>
         {#if pointDiffNote !== null}
@@ -232,7 +234,7 @@
   </header>
 
   <div class="hs-team-context">
-    <p class="hs-team-splits-line" aria-label="Home and away splits">
+    <div class="hs-team-splits-line" aria-label="Home and away splits">
       {#if splits.played > 0}
         <span><b>Home</b> {splits.homeWins}–{splits.homeLosses}</span>
         <span class="hs-team-context-sep" aria-hidden="true">·</span>
@@ -244,7 +246,7 @@
       {:else}
         <span>No games played yet — season stats appear after tip-off.</span>
       {/if}
-    </p>
+    </div>
 
     {#if leaders.scorer !== null}
       <div class="hs-team-leaders" aria-label={`${team.abbreviation} team leaders`}>

@@ -290,19 +290,17 @@ export class HotSeatController {
         : 0;
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
-    // Single-game sims always record so the GameCast opens automatically;
-    // multi-game advances stay quick and never interrupt with a replay.
-    return this.dispatch(
-      {
-        type: 'advance-hot-seat-regular',
-        slots: step,
-        ...(step === 1 ? { record: true } : {}),
-      },
-      {
-        busyLabel:
-          step === 1 ? 'Simming game…' : `Simulating ${String(step)} game${step === 1 ? '' : 's'}…`,
-      },
-    );
+    // Single-game sims record so the GameCast opens automatically.
+    // Multi-game advances sim one slot at a time without recording, so the
+    // calendar, form, and latest result tick through game by game (the
+    // Full Court pacing) instead of landing as one chunk.
+    if (step === 1) {
+      return this.dispatch(
+        { type: 'advance-hot-seat-regular', slots: 1, record: true },
+        { busyLabel: 'Simming game…' },
+      );
+    }
+    return this.runRegularStepped(pacing.gamesPlayed + step);
   }
 
   closePlayback(): void {
@@ -320,17 +318,25 @@ export class HotSeatController {
     return state !== null && state.phase === 'regular-season' ? state : null;
   }
 
+  private playoffsRun(): HotSeatState | null {
+    const state = this.run;
+    return state !== null && state.phase === 'playoffs' ? state : null;
+  }
+
   private shouldContinueBatch(): boolean {
     return !this.disposed && !this.simStopRequested;
   }
 
-  private async runRegularBatches(
-    requestedTargetSlot: number,
-    labelFor: (remaining: number, effectiveTarget: number) => string,
-  ): Promise<boolean> {
+  /**
+   * Game-by-game advance: sim one slot per dispatch (unrecorded, so no
+   * GameCast interrupts), publishing each result to the run state as it
+   * lands — the calendar, form pills, and latest result tick through one
+   * game at a time, and Pause stops cleanly between games. Stops at the
+   * target slot or the trade-deadline last-chance game, whichever is first.
+   */
+  private async runRegularStepped(requestedTargetSlot: number): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
-    const initial = this.currentRegularState();
-    if (initial === null) return false;
+    if (this.currentRegularState() === null) return false;
     const normalizedTarget = Math.floor(requestedTargetSlot);
     if (!Number.isFinite(normalizedTarget)) return false;
 
@@ -346,12 +352,10 @@ export class HotSeatController {
         if (pacing.atLastChance) break;
         const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
-        const remaining = effectiveTarget - pacing.gamesPlayed;
-        if (remaining <= 0) break;
-        const step = Math.min(10, remaining);
+        if (effectiveTarget - pacing.gamesPlayed <= 0) break;
         const ok = await this.dispatch(
-          { type: 'advance-hot-seat-regular', slots: step },
-          { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
+          { type: 'advance-hot-seat-regular', slots: 1 },
+          { busyLabel: `Simming G${String(pacing.gamesPlayed + 1)}…`, fromBatch: true },
         );
         if (!ok) return advancedAny;
         advancedAny = true;
@@ -365,11 +369,7 @@ export class HotSeatController {
   }
 
   async simRegularToSlot(targetSlot: number): Promise<boolean> {
-    return this.runRegularBatches(
-      targetSlot,
-      (remaining, effectiveTarget) =>
-        `Simulating to G${String(effectiveTarget)} (${String(remaining)} left)…`,
-    );
+    return this.runRegularStepped(targetSlot);
   }
 
   async simToDeadline(): Promise<boolean> {
@@ -377,10 +377,7 @@ export class HotSeatController {
     if (state === null) return false;
     const pacing = regularSeasonPacingOf(state);
     if (pacing.gamesLeftToLastChance <= 0) return false;
-    return this.runRegularBatches(
-      pacing.lastOpenTradeGame,
-      (remaining) => `Simulating to deadline (${String(remaining)} left)…`,
-    );
+    return this.runRegularStepped(pacing.lastOpenTradeGame);
   }
 
   async closeDeadlineAndSim(): Promise<boolean> {
@@ -396,30 +393,56 @@ export class HotSeatController {
   }
 
   async finishRegularSeason(): Promise<void> {
-    await this.runRegularBatches(
-      82,
-      (remaining) => `Finishing season (${String(remaining)} left)…`,
-    );
+    await this.runRegularStepped(82);
   }
 
   async simPlayoffGame(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
     // Single-step playoff sims record the user's series game (when alive)
-    // so its GameCast opens automatically; batch finishes never record.
+    // so its GameCast opens automatically; stepped finishes never record.
     return this.dispatch(
       { type: 'advance-hot-seat-playoffs', record: true },
       { busyLabel: 'Simming playoff game…' },
     );
   }
 
+  /**
+   * Step through the postseason one slate at a time without recording, so
+   * the bracket ticks forward game by game (like the regular season)
+   * instead of finishing in one chunk. Runs until the champion is decided
+   * (phase change), a step makes no progress, or Pause is pressed.
+   */
   async finishPlayoffs(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
-    return this.dispatch(
-      { type: 'advance-hot-seat-playoffs', finish: true },
-      { busyLabel: 'Finishing playoffs…' },
-    );
+
+    this.batchActive = true;
+    this.batchSimulating = true;
+    this.simStopRequested = false;
+    let advancedAny = false;
+    try {
+      for (let guard = 0; guard < 512; guard += 1) {
+        if (!this.shouldContinueBatch()) break;
+        const current = this.playoffsRun();
+        if (current === null) break;
+        const revisionBefore = current.revision;
+        const ok = await this.dispatch(
+          { type: 'advance-hot-seat-playoffs' },
+          { busyLabel: 'Simming playoff game…', fromBatch: true },
+        );
+        if (!ok) break;
+        advancedAny = true;
+        const after = this.playoffsRun();
+        if (after === null) break;
+        if (after.revision === revisionBefore) break;
+      }
+      return advancedAny;
+    } finally {
+      this.batchActive = false;
+      this.batchSimulating = false;
+      this.simStopRequested = false;
+    }
   }
 
   setFrontOfficeSection(section: HotSeatFrontOfficeSection): void {

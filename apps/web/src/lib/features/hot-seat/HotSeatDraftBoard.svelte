@@ -322,100 +322,102 @@
           {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
           {#key s.prospectId}
             <article class="hs-prospect-card hs-enter-fast">
-            <div class="hs-prospect-card-bg" aria-hidden="true">
-              <span>{s.primaryPosition}</span>
-            </div>
-
-            <div class="hs-prospect-card-head">
-              <div class="min-w-0">
-                <p class="hs-prospect-kicker">{s.primaryPosition} · Age {s.age} · {scouting}</p>
-                <h3 class="hs-prospect-name">{s.displayName}</h3>
-                <p class="hs-prospect-archetype">{s.compArchetype}</p>
+              <div class="hs-prospect-card-bg" aria-hidden="true">
+                <span>{s.primaryPosition}</span>
               </div>
-              <div class="hs-prospect-ovr">
-                <span>Scout OVR</span>
-                <strong>{s.scoutedOverall}</strong>
-              </div>
-            </div>
 
-            <div class="hs-prospect-card-body">
-              <div class="hs-prospect-card-portrait">
-                <div class="hs-prospect-card-portrait-inner">
-                  <HotSeatPortrait
-                    playerId={portraitIdForEntry(selectedProspect)}
-                    displayName={s.displayName}
-                    variant="cutout"
-                    frame="card"
-                    eager
-                  />
+              <div class="hs-prospect-card-head">
+                <div class="min-w-0">
+                  <p class="hs-prospect-kicker">{s.primaryPosition} · Age {s.age} · {scouting}</p>
+                  <h3 class="hs-prospect-name">{s.displayName}</h3>
+                  <p class="hs-prospect-archetype">{s.compArchetype}</p>
                 </div>
-                {#if workedOut}
-                  <span class="hs-prospect-card-stamp">
-                    <Check size={12} strokeWidth={3} aria-hidden="true" /> Workout complete
+                <div class="hs-prospect-ovr">
+                  <span>Scout OVR</span>
+                  <strong>{s.scoutedOverall}</strong>
+                </div>
+              </div>
+
+              <div class="hs-prospect-card-body">
+                <div class="hs-prospect-card-portrait">
+                  <div class="hs-prospect-card-portrait-inner">
+                    <HotSeatPortrait
+                      playerId={portraitIdForEntry(selectedProspect)}
+                      displayName={s.displayName}
+                      variant="cutout"
+                      frame="card"
+                      eager
+                    />
+                  </div>
+                  {#if workedOut}
+                    <span class="hs-prospect-card-stamp">
+                      <Check size={12} strokeWidth={3} aria-hidden="true" /> Workout complete
+                    </span>
+                  {/if}
+                </div>
+
+                <div class="hs-prospect-card-detail">
+                  <div class="hs-prospect-range">
+                    <div class="hs-prospect-range-head">
+                      <span>Scouting range</span>
+                      <strong>{s.floorOverall}–{s.ceilingOverall}</strong>
+                    </div>
+                    <div class="hs-prospect-range-labels">
+                      <span>Floor {s.floorOverall}</span>
+                      <span>Mid {s.scoutedOverall}</span>
+                      <span>Ceil {s.ceilingOverall}</span>
+                    </div>
+                    <div class="hs-range-track" aria-hidden="true">
+                      <span
+                        class="hs-range-band"
+                        style:left={`${ovrPct(s.floorOverall)}%`}
+                        style:width={`${Math.max(4, ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall))}%`}
+                      ></span>
+                      <span class="hs-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
+                    </div>
+                  </div>
+
+                  <div class="hs-prospect-skills" aria-label="Skill grades">
+                    {#each [['SHO', s.skillTiers.shooting], ['CRE', s.skillTiers.creation], ['DEF', s.skillTiers.defense], ['REB', s.skillTiers.rebounding], ['ATH', s.skillTiers.athleticism]] as const as [label, grade] (label)}
+                      <div class="hs-prospect-skill">
+                        <span>{label}</span>
+                        <strong>{grade}</strong>
+                      </div>
+                    {/each}
+                  </div>
+                </div>
+              </div>
+
+              <p class="hs-prospect-blurb">{s.blurb}</p>
+
+              <div class="hs-prospect-actions">
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  disabled={controller.busy || workedOut || draftBoard.workoutsRemaining === 0}
+                  onclick={() => dispatchScout(s.prospectId, s.displayName)}
+                >
+                  <Eye size={14} aria-hidden="true" />
+                  {workedOut
+                    ? 'Workout complete'
+                    : `Workout (${draftBoard.workoutsRemaining} left)`}
+                </Button>
+                {#if draftBoard.onClock}
+                  <Button
+                    size="sm"
+                    tone="primary"
+                    disabled={controller.busy}
+                    onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}
+                  >
+                    <Sparkles size={14} aria-hidden="true" />
+                    Draft #{draftBoard.currentPickNumber}
+                  </Button>
+                {:else if nextUserSlot !== null}
+                  <span class="hs-prospect-actions-note">
+                    Your next pick: <strong>#{nextUserSlot.pickNumber}</strong>
                   </span>
                 {/if}
               </div>
-
-              <div class="hs-prospect-card-detail">
-                <div class="hs-prospect-range">
-                  <div class="hs-prospect-range-head">
-                    <span>Scouting range</span>
-                    <strong>{s.floorOverall}–{s.ceilingOverall}</strong>
-                  </div>
-                  <div class="hs-prospect-range-labels">
-                    <span>Floor {s.floorOverall}</span>
-                    <span>Mid {s.scoutedOverall}</span>
-                    <span>Ceil {s.ceilingOverall}</span>
-                  </div>
-                  <div class="hs-range-track" aria-hidden="true">
-                    <span
-                      class="hs-range-band"
-                      style:left={`${ovrPct(s.floorOverall)}%`}
-                      style:width={`${Math.max(4, ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall))}%`}
-                    ></span>
-                    <span class="hs-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
-                  </div>
-                </div>
-
-                <div class="hs-prospect-skills" aria-label="Skill grades">
-                  {#each [['SHO', s.skillTiers.shooting], ['CRE', s.skillTiers.creation], ['DEF', s.skillTiers.defense], ['REB', s.skillTiers.rebounding], ['ATH', s.skillTiers.athleticism]] as const as [label, grade] (label)}
-                    <div class="hs-prospect-skill">
-                      <span>{label}</span>
-                      <strong>{grade}</strong>
-                    </div>
-                  {/each}
-                </div>
-              </div>
-            </div>
-
-            <p class="hs-prospect-blurb">{s.blurb}</p>
-
-            <div class="hs-prospect-actions">
-              <Button
-                size="sm"
-                tone="secondary"
-                disabled={controller.busy || workedOut || draftBoard.workoutsRemaining === 0}
-                onclick={() => dispatchScout(s.prospectId, s.displayName)}
-              >
-                <Eye size={14} aria-hidden="true" />
-                {workedOut ? 'Workout complete' : `Workout (${draftBoard.workoutsRemaining} left)`}
-              </Button>
-              {#if draftBoard.onClock}
-                <Button
-                  size="sm"
-                  tone="primary"
-                  disabled={controller.busy}
-                  onclick={() => dispatchDraftPick(s.prospectId, s.displayName)}
-                >
-                  <Sparkles size={14} aria-hidden="true" />
-                  Draft #{draftBoard.currentPickNumber}
-                </Button>
-              {:else if nextUserSlot !== null}
-                <span class="hs-prospect-actions-note">
-                  Your next pick: <strong>#{nextUserSlot.pickNumber}</strong>
-                </span>
-              {/if}
-            </div>
             </article>
           {/key}
         {:else}

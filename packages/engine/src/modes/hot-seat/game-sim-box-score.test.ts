@@ -17,6 +17,7 @@ import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { simulateHotSeatGame } from './phases/game-sim.ts';
 import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
+import { buildHotSeatImpact } from './impact.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('hot-seat-box-score'));
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -199,6 +200,23 @@ describe('hot seat user-game box score', () => {
     const reloaded = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(state)) as unknown);
     expect(reloaded.season.games[reloaded.season.games.length - 1]?.boxScore).toEqual(boxScore);
 
+    expect(summary.lineups?.side).toBe('home');
+    expect(summary.lineups?.pairs.length).toBeGreaterThan(0);
+    expect(reloaded.season.games[reloaded.season.games.length - 1]?.lineups).toEqual(summary.lineups);
+    const lineups = summary.lineups;
+    if (lineups === undefined) throw new Error('user game must carry lineup pairs');
+    expect(lineups.pairs.reduce((sum, pair) => sum + pair.homePoints, 0) + lineups.omittedPairs.homePoints).toBe(
+      summary.homePoints,
+    );
+    expect(lineups.pairs.reduce((sum, pair) => sum + pair.awayPoints, 0) + lineups.omittedPairs.awayPoints).toBe(
+      summary.awayPoints,
+    );
+    const tamperedLineups = structuredClone(summary);
+    const firstPair = tamperedLineups.lineups?.pairs[0];
+    if (firstPair === undefined) throw new Error('missing lineup pair');
+    firstPair.homePoints += 1;
+    expect(() => hotSeatGameSummarySchema.parse(tamperedLineups)).toThrow();
+
     // Later rename/trade of a participant does not rewrite the finished line.
     const firstLine = boxScore[0];
     if (firstLine === undefined) throw new Error('missing box score line');
@@ -239,11 +257,69 @@ describe('hot seat user-game box score', () => {
     expect(result.home.players.some((line) => line.seconds > 0)).toBe(true);
     expect(summary.boxScore).toBeUndefined();
     expect('boxScore' in summary).toBe(false);
+    expect(summary.lineups).toBeUndefined();
+    expect('lineups' in summary).toBe(false);
     expect(JSON.parse(JSON.stringify(summary)) as Record<string, unknown>).not.toHaveProperty(
       'boxScore',
     );
     const reloaded = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(state)) as unknown);
     expect(reloaded.season.games[reloaded.season.games.length - 1]?.boxScore).toBeUndefined();
+    expect(reloaded.season.games[reloaded.season.games.length - 1]?.lineups).toBeUndefined();
+  });
+
+  test('builds impact rows from recorded user-game lineup pairs', () => {
+    const state = buildState();
+    simulateHotSeatGame(
+      state,
+      {
+        gameId: 'box-user-impact-1',
+        phase: 'regular',
+        slot: 1,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 1,
+        homeTeamId: OPP_TEAM,
+        awayTeamId: USER_TEAM,
+      },
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+    );
+    simulateHotSeatGame(
+      state,
+      {
+        gameId: 'box-ai-impact-1',
+        phase: 'regular',
+        slot: 1,
+        round: null,
+        seriesId: null,
+        gameOrdinal: null,
+        dayOffset: 1,
+        homeTeamId: OPP_TEAM,
+        awayTeamId: OTHER_TEAM,
+      },
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+    );
+
+    expect(state.season.games[0]?.lineups?.side).toBe('away');
+    expect(state.season.games[1]?.lineups).toBeUndefined();
+    const impact = buildHotSeatImpact(state);
+    expect(impact.regularGames).toBe(1);
+    expect(impact.gamesRecorded).toBe(1);
+    expect(impact.pairsRecorded).toBeGreaterThan(0);
+    expect(impact.rows.length).toBeGreaterThan(0);
+    expect(
+      impact.rows.some((row) => state.players.some((player) => player.playerId === row.player.playerId)),
+    ).toBe(true);
+    expect(Number.isFinite(impact.rows[0]?.index ?? Number.NaN)).toBe(true);
+
+    const legacyImpact = structuredClone(state);
+    for (const game of legacyImpact.season.games) delete game.lineups;
+    const emptyImpact = buildHotSeatImpact(legacyImpact);
+    expect(emptyImpact.regularGames).toBe(1);
+    expect(emptyImpact.gamesRecorded).toBe(0);
+    expect(emptyImpact.rows).toEqual([]);
   });
 
   test('playoff user game (user away) also carries a box score', () => {
@@ -266,6 +342,7 @@ describe('hot seat user-game box score', () => {
     );
 
     expect(summary.phase).toBe('playoff');
+    expect(summary.lineups?.side).toBe('away');
     const boxScore = summary.boxScore;
     if (boxScore === undefined) throw new Error('playoff user game must carry a box score');
     expect(sumByTeam(boxScore, OPP_TEAM)).toBe(summary.homePoints);
@@ -299,13 +376,19 @@ describe('hot seat user-game box score', () => {
     const legacyState = JSON.parse(JSON.stringify(state)) as {
       season: { games: Array<Record<string, unknown>> };
     };
-    for (const game of legacyState.season.games) delete game['boxScore'];
+    for (const game of legacyState.season.games) {
+      delete game['boxScore'];
+      delete game['lineups'];
+    }
     const parsedLegacy = hotSeatStateSchema.parse(legacyState);
     expect(parsedLegacy.season.games.length).toBeGreaterThan(0);
     expect(parsedLegacy.season.games.every((game) => game.boxScore === undefined)).toBe(true);
+    expect(parsedLegacy.season.games.every((game) => game.lineups === undefined)).toBe(true);
 
     const legacySummary: HotSeatGameSummary = { ...summary };
     delete legacySummary.boxScore;
+    delete legacySummary.lineups;
     expect(hotSeatGameSummarySchema.parse(legacySummary).boxScore).toBeUndefined();
+    expect(hotSeatGameSummarySchema.parse(legacySummary).lineups).toBeUndefined();
   });
 });

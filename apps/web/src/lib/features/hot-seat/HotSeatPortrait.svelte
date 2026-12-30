@@ -394,9 +394,19 @@
     color: var(--hs-muted, #a8b0be);
   }
 
+  .hs-portrait-fallback,
+  .hs-portrait-crest {
+    animation: hs-fade-in 180ms ease backwards;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     .hs-portrait-img {
       transition: none;
+    }
+
+    .hs-portrait-fallback,
+    .hs-portrait-crest {
+      animation: none;
     }
   }
 </style>

@@ -170,13 +170,9 @@
           loading={controller.busy}
           onclick={() => primaryAction?.run()}
         >
-          {#key controller.busy && controller.busyLabel
-            ? controller.busyLabel
-            : primaryAction.label}
+          {#key controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
             <span class="hs-enter-fast">
-              {controller.busy && controller.busyLabel
-                ? controller.busyLabel
-                : primaryAction.label}
+              {controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
             </span>
           {/key}
         </Button>

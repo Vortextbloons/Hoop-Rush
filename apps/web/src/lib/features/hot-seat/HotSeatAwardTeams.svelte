@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HotSeatHonorTeam, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { Shield, Sparkles, Star } from '@lucide/svelte';
+  import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
@@ -9,7 +10,10 @@
     slotLabelForHonorTeam,
     type HotSeatAllStarConferenceGroup,
   } from './hot-seat-awards.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     allStars = [],
@@ -101,6 +105,7 @@
                   {@const meta = teamMeta(player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
                   <li
+                    animate:flip={{ duration: flipDuration }}
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};`}
                   >
@@ -147,6 +152,7 @@
                   {@const meta = teamMeta(player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
                   <li
+                    animate:flip={{ duration: flipDuration }}
                     data-user={isUser ? 'true' : undefined}
                     style={`--row-accent:${meta.colors.primary};`}
                   >
@@ -239,6 +245,7 @@
                 {@const meta = teamMeta(player.teamId, player.teamName)}
                 {@const isUser = player.teamId === userTeamId}
                 <li
+                  animate:flip={{ duration: flipDuration }}
                   data-user={isUser ? 'true' : undefined}
                   style={`--row-accent:${meta.colors.primary};`}
                 >

@@ -1,7 +1,11 @@
 import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
 import type { PlayerHeroTag, PlayerHeroVital } from '#lib/components/basketball/player-hero.ts';
 import { clampRating, formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
-import { formatMoneyForScenario, optionTypeLabel, contractTypeLabel } from './hot-seat-presentation.js';
+import {
+  formatMoneyForScenario,
+  optionTypeLabel,
+  contractTypeLabel,
+} from './hot-seat-presentation.js';
 import type { PlayerPerGame } from './hot-seat-league.ts';
 
 /**
@@ -143,7 +147,9 @@ function shootingSplit(
   };
 }
 
-export function playerProfileProductionOf(perGame: PlayerPerGame | null): PlayerProfileProduction | null {
+export function playerProfileProductionOf(
+  perGame: PlayerPerGame | null,
+): PlayerProfileProduction | null {
   if (perGame === null) return null;
   return {
     gamesPlayed: perGame.gamesPlayed,

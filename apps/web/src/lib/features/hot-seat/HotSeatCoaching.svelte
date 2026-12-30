@@ -290,7 +290,13 @@
               <RotateCcw size={14} aria-hidden="true" /> Reset to auto
             </Button>
             {#if rotationDirty}
-              <Button size="sm" tone="ghost" disabled={controller.busy} onclick={discardDraft}>
+              <Button
+                size="sm"
+                tone="ghost"
+                class="hs-fade-enter"
+                disabled={controller.busy}
+                onclick={discardDraft}
+              >
                 <Undo2 size={14} aria-hidden="true" /> Discard
               </Button>
             {/if}
@@ -308,7 +314,7 @@
         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
           <span
             class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase',
+              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
               rotationDirty
                 ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
                 : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
@@ -401,7 +407,7 @@
         <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
           <span
             class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase',
+              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
               coachingDirty
                 ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
                 : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
@@ -840,6 +846,10 @@
       padding-inline: 0.4rem;
       font-size: 0.8rem;
       letter-spacing: 0.01em;
+    }
+
+    .hs-intensity-card {
+      min-height: 0;
     }
   }
 

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import type { FullCourtImpactRow } from '@hoop-rush/engine';
-  import { formatImpact } from './full-court-impact-view.ts';
+  import type { PlayerImpactRow } from '@hoop-rush/engine';
+  import { formatImpact } from '#lib/player-impact.js';
 
   let {
     index,
@@ -9,7 +9,7 @@
     components,
     factors,
     form,
-  }: Pick<FullCourtImpactRow, 'index' | 'offense' | 'defense' | 'components' | 'factors' | 'form'> =
+  }: Pick<PlayerImpactRow, 'index' | 'offense' | 'defense' | 'components' | 'factors' | 'form'> =
     $props();
 
   const bands = $derived([
