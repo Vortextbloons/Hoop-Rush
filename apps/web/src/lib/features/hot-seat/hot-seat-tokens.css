@@ -1,0 +1,221 @@
+.hs-root,
+.hs-theme {
+  color: var(--hs-ink);
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-body);
+  line-height: 1.5;
+
+  /* Layered arena charcoal surfaces & warm off-white editorial ink */
+  --hs-bg: #090b0f;
+  --hs-bg-elev: #0d1016;
+  --hs-glass: rgb(17 20 26 / 0.86);
+  --hs-glass-strong: rgb(12 15 20 / 0.96);
+  --hs-surface-1: #11141a;
+  --hs-surface-2: #171b23;
+  --hs-surface-3: #202530;
+  --hs-surface-well: rgb(8 10 14 / 0.62);
+  --hs-line: rgb(243 241 235 / 0.11);
+  --hs-line-soft: rgb(243 241 235 / 0.065);
+  --hs-line-strong: rgb(243 241 235 / 0.22);
+  --hs-ink: #f3f1eb;
+  --hs-muted: #a8b0be;
+  --hs-dim: #818a9a;
+
+  /* Team-color identity (overridden inline from the run's user team;
+     scripted scenarios keep their era rim via data-scenario below) */
+  --hs-rim: #4c7ea8;
+  --hs-rim-2: #737b8a;
+  --hs-rim-ink: #f7f9fc;
+  --hs-rim-text: color-mix(in oklab, var(--hs-rim) 58%, #f3f1eb);
+  --hs-rim-soft: color-mix(in oklab, var(--hs-rim) 16%, transparent);
+  --hs-rim-border: color-mix(in oklab, var(--hs-rim) 52%, transparent);
+
+  /* Championship gold stays reserved for honors; bright selection gold is interactive only. */
+  --hs-gold: #e6b34b;
+  --hs-gold-bright: #f7d989;
+  --hs-select: #ffda46;
+  --hs-select-ink: #090b0f;
+  --hs-signal: var(--hs-rim);
+  --hs-signal-ink: var(--hs-rim-ink);
+  --hs-good: #2ec971;
+  --hs-warn: #f0a83a;
+  --hs-bad: #ef4d4d;
+  --hs-cool: #60a5fa;
+
+  /* Named semantic fluid typography scale (local fonts only) */
+  --hs-font-display: var(--font-display, 'Barlow Condensed', system-ui, sans-serif);
+  --hs-font-body: var(--font-sans, 'Inter', system-ui, sans-serif);
+  --hs-font-mono: var(--font-mono, 'Roboto Mono', ui-monospace, monospace);
+
+  --hs-text-hero: clamp(2.45rem, 5.4vw, 4.35rem);
+  --hs-text-year: clamp(3.1rem, 7.2vw, 5.4rem);
+  --hs-text-stat-xl: clamp(1.9rem, 3.2vw, 2.55rem);
+  --hs-text-stat-lg: clamp(1.35rem, 2.1vw, 1.8rem);
+  --hs-text-title: clamp(1.45rem, 2.5vw, 2.05rem);
+  --hs-text-heading: clamp(1.18rem, 1.8vw, 1.45rem);
+  --hs-text-subhead: clamp(0.95rem, 1.15vw, 1.0625rem);
+  --hs-text-body: clamp(0.875rem, 0.92vw, 0.9375rem);
+  --hs-text-ui: 0.8125rem;
+  --hs-text-label: 0.75rem;
+  --hs-text-micro: 0.6875rem;
+
+  /* Compatible geometry & elevation tokens */
+  --hs-radius: 0.375rem;
+  --hs-radius-sm: 0.25rem;
+  --hs-radius-lg: 0.5rem;
+  --hs-shadow-panel: 0 20px 48px -30px rgb(0 0 0 / 0.92);
+  --hs-shadow-stage: 0 32px 72px -30px rgb(0 0 0 / 0.96);
+
+  /* Motion tokens: one house ease/duration set for every Hot Seat swap */
+  --hs-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hs-dur-fast: 150ms;
+  --hs-dur-base: 220ms;
+  --hs-dur-panel: 280ms;
+
+  /* Shared Tailwind / primitive token bridge */
+  --color-background: var(--hs-bg);
+  --color-foreground: var(--hs-ink);
+  --color-card: var(--hs-surface-1);
+  --color-card-foreground: var(--hs-ink);
+  --color-popover: #101319;
+  --color-popover-foreground: var(--hs-ink);
+  --color-primary: var(--hs-rim);
+  --color-primary-foreground: var(--hs-rim-ink);
+  --color-secondary: var(--hs-surface-2);
+  --color-secondary-foreground: var(--hs-ink);
+  --color-muted: var(--hs-surface-2);
+  --color-muted-foreground: var(--hs-muted);
+  --color-accent: var(--hs-gold);
+  --color-accent-foreground: #090b0f;
+  --color-destructive: var(--hs-bad);
+  --color-destructive-foreground: #f8f7f4;
+  --color-border: var(--hs-line);
+  --color-line-soft: var(--hs-line-soft);
+  --color-line-strong: var(--hs-line-strong);
+  --color-border-strong: var(--hs-line-strong);
+  --color-ring: var(--hs-select);
+  --color-positive: var(--hs-good);
+  --color-negative: var(--hs-bad);
+  --color-surface-1: var(--hs-surface-1);
+  --color-surface-2: var(--hs-surface-2);
+  --color-surface-3: var(--hs-surface-3);
+
+  --ui-primary-bg: var(--hs-rim);
+  --ui-primary-fg: var(--hs-rim-ink);
+  --ui-primary-border: color-mix(in oklab, var(--hs-rim) 85%, #f3f1eb);
+  --ui-secondary-bg: rgb(243 241 235 / 0.065);
+  --ui-secondary-fg: var(--hs-ink);
+  --ui-secondary-border: var(--hs-line-strong);
+  --ui-ghost-bg: transparent;
+  --ui-ghost-fg: var(--hs-muted);
+  --ui-ghost-border: rgb(243 241 235 / 0.14);
+  --ui-focus: var(--hs-select);
+  --ui-active-bg: var(--hs-select);
+  --ui-active-fg: var(--hs-select-ink);
+  --ui-active-border: var(--hs-select);
+  --ui-control-font: var(--hs-font-body);
+  --ui-control-weight: 700;
+  --ui-control-tracking: 0.005em;
+  --ui-control-transform: none;
+  --ui-control-size: 0.9rem;
+  --ui-control-size-sm: 0.8125rem;
+  --ui-control-height: 2.75rem;
+  --ui-control-height-sm: 2.35rem;
+  --ui-control-radius: 0.3rem;
+  --ui-control-radius-sm: 0.25rem;
+  --ui-panel-bg: var(--hs-surface-1);
+  --ui-panel-line: var(--hs-line);
+  --ui-panel-radius: var(--hs-radius);
+  --ui-badge-radius: 0.25rem;
+  --ui-chip-radius: 0.28rem;
+  --ui-tab-radius: 0.2rem;
+  --ui-panel-padding-sm: 0.9rem 1rem;
+  --ui-panel-padding-md: 1.15rem 1.25rem;
+
+  /* Shared arena semantic layer bridge: shared compositions consume these. */
+  --ui-accent: var(--hs-rim);
+  --ui-accent-2: var(--hs-rim-2);
+  --ui-accent-ink: var(--hs-rim-ink);
+  --ui-accent-text: var(--hs-rim-text);
+  --ui-accent-soft: var(--hs-rim-soft);
+  --ui-accent-border: var(--hs-rim-border);
+  --ui-select-bg: var(--hs-select);
+  --ui-select-fg: var(--hs-select-ink);
+  --ui-surface-1: var(--hs-surface-1);
+  --ui-surface-2: var(--hs-surface-2);
+  --ui-surface-3: var(--hs-surface-3);
+  --ui-surface-well: var(--hs-surface-well);
+  --ui-glass: var(--hs-glass);
+  --ui-ink: var(--hs-ink);
+  --ui-muted: var(--hs-muted);
+  --ui-dim: var(--hs-dim);
+  --ui-line: var(--hs-line);
+  --ui-line-soft: var(--hs-line-soft);
+  --ui-line-strong: var(--hs-line-strong);
+  --ui-good: var(--hs-good);
+  --ui-warn: var(--hs-warn);
+  --ui-bad: var(--hs-bad);
+  --ui-radius: var(--hs-radius);
+  --ui-radius-sm: var(--hs-radius-sm);
+  --ui-radius-lg: var(--hs-radius-lg);
+  --ui-shadow-panel: var(--hs-shadow-panel);
+  --ui-shadow-stage: var(--hs-shadow-stage);
+  --ui-font-display: var(--hs-font-display);
+  --ui-font-body: var(--hs-font-body);
+  --ui-font-mono: var(--hs-font-mono);
+  --ui-text-hero: var(--hs-text-hero);
+  --ui-text-year: var(--hs-text-year);
+  --ui-text-stat-xl: var(--hs-text-stat-xl);
+  --ui-text-stat-lg: var(--hs-text-stat-lg);
+  --ui-text-title: var(--hs-text-title);
+  --ui-text-heading: var(--hs-text-heading);
+  --ui-text-subhead: var(--hs-text-subhead);
+  --ui-text-body: var(--hs-text-body);
+  --ui-text-ui: var(--hs-text-ui);
+  --ui-text-label: var(--hs-text-label);
+  --ui-text-micro: var(--hs-text-micro);
+  --ui-dur-fast: var(--hs-dur-fast);
+  --ui-dur-base: var(--hs-dur-base);
+  --ui-dur-panel: var(--hs-dur-panel);
+  --ui-ease-out: var(--hs-ease-out);
+
+  /* Compatibility aliases for shared Rewrite/broadcast widgets */
+  --rw-accent: var(--hs-rim);
+  --rw-accent-2: var(--hs-rim-2);
+  --rw-ink: var(--hs-ink);
+  --rw-muted: var(--hs-muted);
+  --rw-dim: var(--hs-dim);
+  --rw-line: var(--hs-line);
+  --rw-line-soft: var(--hs-line-soft);
+  --rw-line-strong: var(--hs-line-strong);
+  --rw-lime: var(--hs-rim);
+  --rw-real: var(--hs-gold);
+  --rw-good: var(--hs-good);
+  --rw-warn: var(--hs-warn);
+  --rw-bad: var(--hs-bad);
+}
+
+/* Accessible contrast ink & editorial tuning per Hot Seat franchise */
+.hs-root[data-scenario='okc-2012'],
+[data-scenario='okc-2012'] {
+  --hs-rim-ink: #f7f9fc;
+  --hs-rim-text: #65c0ff;
+}
+
+.hs-root[data-scenario='phi-2013'],
+[data-scenario='phi-2013'] {
+  --hs-rim-ink: #f7f9fc;
+  --hs-rim-text: #6ab5ff;
+}
+
+.hs-root[data-scenario='bkn-2013'],
+[data-scenario='bkn-2013'] {
+  --hs-rim-ink: #090b0f;
+  --hs-rim-text: #eceef2;
+}
+
+.hs-root[data-scenario='sas-2023'],
+[data-scenario='sas-2023'] {
+  --hs-rim-ink: #090b0f;
+  --hs-rim-text: #d6dfe5;
+}

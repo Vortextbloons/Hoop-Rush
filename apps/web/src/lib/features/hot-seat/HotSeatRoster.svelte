@@ -19,6 +19,7 @@
   import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
   import HotSeatTeamStats from './HotSeatTeamStats.svelte';
   import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
+  import { flavorMapOf } from './hot-seat-flavor.js';
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
   import { formatMillions } from '#lib/format.js';
@@ -74,6 +75,7 @@
   );
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
+  const flavorByPlayerId = $derived(flavorMapOf(run, projectionByPlayerId));
 
   let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
   let lastRosterView = rosterView;
@@ -281,6 +283,7 @@
                   </div>
                   <HotSeatRosterList
                     players={roster}
+                    {flavorByPlayerId}
                     {projectionByPlayerId}
                     {healthPlayers}
                     completedRegularSlots={run.season.completedRegularSlots}
@@ -295,6 +298,7 @@
 
                 <HotSeatRosterSpotlight
                   player={selectedPlayer}
+                  flavor={flavorByPlayerId.get(selectedPlayer.playerId) ?? null}
                   teamAbbreviation={team.abbreviation}
                   starter={projectionByPlayerId.get(selectedPlayer.playerId)?.starter ?? false}
                   projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)
@@ -310,6 +314,7 @@
                     selectedPlayer.contract.salaryDollars,
                     scenarioId,
                   )}
+                  formatDollars={(sim) => formatMoneyForScenario(sim, scenarioId)}
                   perGame={selectedPerGame}
                   positionLabel={formatPositions(selectedPlayer.positions.playable)}
                   cycleLabel={`${selectedIndex + 1} / ${roster.length}`}

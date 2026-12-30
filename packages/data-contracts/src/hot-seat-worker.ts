@@ -376,6 +376,8 @@ export const hotSeatDraftPlayerViewSchema = z.object({
   position: positionSchema,
   playable: z.array(positionSchema).min(1).max(5),
   overall: z.number().int().min(0).max(100),
+  /** Simulation-dollar salary the run builder will assign (fantasy preview). */
+  salaryDollars: z.number().int().nonnegative().optional(),
 });
 export type HotSeatDraftPlayerView = z.infer<typeof hotSeatDraftPlayerViewSchema>;
 

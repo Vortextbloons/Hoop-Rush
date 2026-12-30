@@ -8,7 +8,7 @@
     type HistoricalChallengeDefinition,
     type HistoricalFidelityGrade,
   } from '@hoop-rush/engine';
-  import { ArrowLeft, CheckCircle2, RotateCcw, Trophy, XCircle } from '@lucide/svelte';
+  import { ArrowLeft, ArrowRight, CheckCircle2, RotateCcw, Trophy, XCircle } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -24,11 +24,16 @@
     challenge = undefined,
     onBack = undefined,
     onReplayScenario = undefined,
+    onContinue = undefined,
+    continueBusy = false,
   }: {
     state: HotSeatState;
     challenge?: HistoricalChallengeDefinition | null;
     onBack?: () => void;
     onReplayScenario?: (scenarioId: string) => void;
+    /** Continue the same franchise ungraded into the next season (grade stays frozen). */
+    onContinue?: () => void;
+    continueBusy?: boolean;
   } = $props();
 
   let resolved = $state<HistoricalChallengeDefinition | null>(challenge ?? null);
@@ -174,8 +179,21 @@
               <ArrowLeft size={15} aria-hidden="true" /> Back
             </Button>
           {/if}
+          {#if onContinue}
+            <Button
+              tone="primary"
+              loading={continueBusy}
+              disabled={continueBusy}
+              onclick={onContinue}
+            >
+              Continue ungraded <ArrowRight size={15} aria-hidden="true" />
+            </Button>
+          {/if}
           {#if onReplayScenario}
-            <Button tone="primary" onclick={() => onReplayScenario(resolved!.scenarioId)}>
+            <Button
+              tone={onContinue ? 'secondary' : 'primary'}
+              onclick={() => onReplayScenario(resolved!.scenarioId)}
+            >
               <RotateCcw size={15} aria-hidden="true" /> Replay scenario
             </Button>
           {/if}
@@ -305,8 +323,16 @@
           <ArrowLeft size={15} aria-hidden="true" /> Back
         </Button>
       {/if}
+      {#if onContinue}
+        <Button tone="primary" loading={continueBusy} disabled={continueBusy} onclick={onContinue}>
+          Continue ungraded — next season <ArrowRight size={15} aria-hidden="true" />
+        </Button>
+      {/if}
       {#if onReplayScenario}
-        <Button tone="primary" onclick={() => onReplayScenario(resolved!.scenarioId)}>
+        <Button
+          tone={onContinue ? 'secondary' : 'primary'}
+          onclick={() => onReplayScenario(resolved!.scenarioId)}
+        >
           <RotateCcw size={15} aria-hidden="true" /> Replay {resolved!.seasonKey}
         </Button>
       {/if}

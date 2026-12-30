@@ -1,8 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
   creatorDeckManifest,
+  deckPhotoSourceFor,
+  deckPortraitUrls,
   filterDeckSlots,
   findDeckSlot,
+  hasDeckPhoto,
   parseStoredCreatorLook,
   randomCreatorLook,
   serializeCreatorLook,
@@ -109,6 +112,65 @@ describe('randomCreatorLook', () => {
     expect(findDeckSlot(manifest, first.descriptor.portraitId)?.portraitId).toBe(
       first.slot.portraitId,
     );
+  });
+});
+
+describe('deck photo sources', () => {
+  test('every slot has one distinct real-player headshot source', () => {
+    const sourceIds = new Set<string>();
+    for (const slot of manifest.slots) {
+      expect(hasDeckPhoto(slot.portraitId)).toBe(true);
+      const source = deckPhotoSourceFor(slot.portraitId);
+      if (source === null) throw new Error(`missing source for ${slot.portraitId}`);
+      expect(source.displayName.length).toBeGreaterThan(0);
+      const identity = source.playerExternalId ?? source.bbref ?? source.displayName;
+      expect(sourceIds.has(identity)).toBe(false);
+      sourceIds.add(identity);
+    }
+    expect(sourceIds.size).toBe(manifest.slots.length);
+  });
+
+  test('plentiful-region sources match their slot region bucket', () => {
+    const plentiful = new Set(['north-american', 'european', 'mediterranean', 'latino']);
+    for (const slot of manifest.slots) {
+      if (!plentiful.has(slot.regionBucket)) continue;
+      const source = deckPhotoSourceFor(slot.portraitId);
+      expect(source?.regionBucket).toBe(slot.regionBucket);
+    }
+    // Scarce-region pools (african / east-asian / pacific-islander birthplaces
+    // in the catalog) are smaller than the deck, so a bounded number of
+    // slots legitimately fall back to other regions — never the plentiful ones.
+    let regionMismatches = 0;
+    for (const slot of manifest.slots) {
+      if (deckPhotoSourceFor(slot.portraitId)?.regionBucket !== slot.regionBucket) {
+        regionMismatches += 1;
+      }
+    }
+    expect(regionMismatches).toBeLessThanOrEqual(30);
+  });
+
+  test('deckPortraitUrls chains NBA CDN, Basketball-Reference, then local pack', () => {
+    const nbaSlot = manifest.slots.find((slot) => {
+      const source = deckPhotoSourceFor(slot.portraitId);
+      return source?.nbaHeadshotAvailable === true && source.playerExternalId !== null;
+    });
+    if (nbaSlot === undefined) throw new Error('expected an NBA-headshot slot');
+    const nbaUrls = deckPortraitUrls(nbaSlot.portraitId);
+    expect(nbaUrls[0]).toContain('cdn.nba.com/headshots/nba/latest/260x190/');
+    expect(nbaUrls[1]).toContain('cdn.nba.com/headshots/nba/latest/1040x760/');
+    expect(nbaUrls[nbaUrls.length - 1]).toContain(`portraits/${nbaSlot.portraitId}.webp`);
+
+    const bbrefSlot = manifest.slots.find((slot) => {
+      const source = deckPhotoSourceFor(slot.portraitId);
+      return source !== null && !source.nbaHeadshotAvailable && source.bbref !== null;
+    });
+    // Basketball-Reference-only sources skip the NBA CDN (which would serve
+    // a silhouette placeholder) and go straight to the portrait JPG.
+    if (bbrefSlot !== undefined) {
+      const bbrefUrls = deckPortraitUrls(bbrefSlot.portraitId);
+      expect(bbrefUrls[0]).toContain('basketball-reference.com/req/20200617/images/headshots/');
+      expect(bbrefUrls.some((url) => url.includes('cdn.nba.com'))).toBe(false);
+    }
   });
 });
 

@@ -2,18 +2,19 @@
   import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
   import { initialsOf } from '#lib/branding.js';
   import {
+    deckPortraitUrls,
     gearOverlaySrc,
-    portraitImageSrc,
     prettyPortraitTag,
   } from '#lib/features/portrait-creator/portrait-creator.js';
+  import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
 
   /**
-   * Renders one portrait-deck descriptor: the deck photo at
-   * `/portraits/{portraitId}.webp` with the recipe applied (mirror, crop,
-   * lighting, era, collar, face-gear overlay), falling back to a monogram
-   * well when the photo pack has not been imported yet. Set
-   * `attemptPhoto={false}` in dense grids before the pack exists so the
-   * browser does not fire hundreds of doomed image requests.
+   * Renders one portrait-deck descriptor: the slot's real headshot (NBA
+   * CDN, then Basketball-Reference, then a locally imported pack — see
+   * `deckPortraitUrls`) with the recipe's crop, mirror, and face-gear
+   * overlay applied. Photos render naturally — no era/lighting/collar
+   * styling — over a monogram well that shows until the photo loads or
+   * when the slot has no source.
    */
   let {
     descriptor,
@@ -31,34 +32,41 @@
     class?: string;
   } = $props();
 
-  const src = $derived(attemptPhoto ? portraitImageSrc(descriptor.portraitId) : '');
+  const urls = $derived(attemptPhoto ? deckPortraitUrls(descriptor.portraitId) : []);
+  const fallback = useImageFallback({
+    urls: () => urls,
+    key: () => `${descriptor.portraitId}\0${urls.join('\0')}`,
+  });
+  const src = $derived(fallback.src);
   const recipe = $derived(descriptor.recipe);
   const initials = $derived(initialsOf(displayName.trim() === '' ? 'Prospect' : displayName));
   const gearSrc = $derived(recipe.faceGear === 'none' ? '' : gearOverlaySrc(recipe.faceGear));
 
-  let photoLoaded = $state(false);
-  let photoFailed = $state(false);
+  let imgEl = $state<HTMLImageElement | null>(null);
+  let loadedSrc = $state('');
   let gearLoaded = $state(false);
 
+  const isLoaded = $derived(src !== '' && loadedSrc === src);
+
   $effect(() => {
-    // Reset per-photo state whenever the resolved photo changes.
     void src;
     void gearSrc;
-    photoLoaded = false;
-    photoFailed = false;
     gearLoaded = false;
+    if (imgEl !== null && src !== '' && imgEl.complete && imgEl.naturalWidth > 0) {
+      loadedSrc = src;
+    }
   });
 
-  const showPhoto = $derived(src !== '' && !photoFailed);
+  function onError(): void {
+    loadedSrc = '';
+    fallback.onError();
+  }
 </script>
 
 <div
   class={['deck-portrait', className]}
   data-region={descriptor.regionBucket}
   data-crop={recipe.cropVariant}
-  data-lighting={recipe.lightingMood}
-  data-era={recipe.eraFilter}
-  data-collar={recipe.collarVibe}
   data-mirror={recipe.mirror ? 'true' : undefined}
   data-tier={descriptor.tier}
   role="img"
@@ -68,23 +76,22 @@
     <span class="deck-monogram">{initials}</span>
   </div>
 
-  {#if showPhoto}
+  {#if src !== ''}
     {#key src}
       <img
+        bind:this={imgEl}
         {src}
         alt=""
         class="deck-photo"
-        data-loaded={photoLoaded ? 'true' : undefined}
+        data-loaded={isLoaded ? 'true' : undefined}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
-        onload={() => (photoLoaded = true)}
-        onerror={() => (photoFailed = true)}
+        referrerpolicy="no-referrer"
+        onload={() => (loadedSrc = src)}
+        onerror={onError}
       />
     {/key}
   {/if}
-
-  <div class="deck-lighting" aria-hidden="true"></div>
-  <div class="deck-collar" aria-hidden="true"></div>
 
   {#if recipe.faceGear !== 'none' && gearSrc !== ''}
     <img
@@ -100,7 +107,7 @@
     {/if}
   {/if}
 
-  {#if showPlaceholderMeta && !photoLoaded}
+  {#if showPlaceholderMeta && !isLoaded}
     <span class="deck-meta">
       {descriptor.portraitId} · {prettyPortraitTag(descriptor.regionBucket)} ·
       {descriptor.styleTag === null ? 'natural hair' : prettyPortraitTag(descriptor.styleTag)}
@@ -162,87 +169,6 @@
   /* Mirror is only set on symmetrical slots (enforced by the descriptor schema). */
   .deck-portrait[data-mirror='true'] {
     --deck-mirror: -1;
-  }
-
-  .deck-portrait[data-era] .deck-photo {
-    filter: none;
-  }
-
-  .deck-portrait[data-era='1990s'] .deck-photo {
-    filter: sepia(0.35) contrast(1.06) brightness(0.94);
-  }
-
-  .deck-portrait[data-era='2000s'] .deck-photo {
-    filter: contrast(1.1) saturate(1.15);
-  }
-
-  .deck-portrait[data-era='2030s'] .deck-photo {
-    filter: saturate(0.92) contrast(1.04) hue-rotate(-6deg);
-  }
-
-  .deck-portrait[data-era='2040s'] .deck-photo {
-    filter: saturate(0.88) contrast(1.02) hue-rotate(8deg) brightness(1.03);
-  }
-
-  .deck-lighting {
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-  }
-
-  .deck-portrait[data-lighting='team-glow'] .deck-lighting {
-    background: radial-gradient(80% 60% at 50% 30%, rgb(255 176 84 / 0.16), transparent 70%);
-  }
-
-  .deck-portrait[data-lighting='90s-flash'] .deck-lighting {
-    background: radial-gradient(90% 70% at 50% 40%, rgb(255 255 255 / 0.14), transparent 75%);
-  }
-
-  .deck-portrait[data-lighting='cold-villain-red'] .deck-lighting {
-    background:
-      radial-gradient(70% 55% at 78% 22%, rgb(255 64 64 / 0.22), transparent 70%),
-      linear-gradient(180deg, transparent 55%, rgb(60 0 0 / 0.25));
-  }
-
-  .deck-portrait[data-lighting='midnight-ice'] .deck-lighting {
-    background:
-      radial-gradient(70% 55% at 78% 22%, rgb(120 190 255 / 0.2), transparent 70%),
-      linear-gradient(180deg, rgb(10 20 50 / 0.18), transparent 45%);
-  }
-
-  /* Jersey/collar suggestion along the bottom edge, like a cutout crop. */
-  .deck-collar {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 17%;
-    pointer-events: none;
-    background: linear-gradient(180deg, transparent, rgb(16 18 24 / 0.92) 45%);
-    clip-path: polygon(38% 28%, 62% 28%, 78% 100%, 22% 100%);
-  }
-
-  .deck-portrait[data-collar='compression-tee'] .deck-collar {
-    height: 22%;
-    clip-path: polygon(34% 18%, 66% 18%, 80% 100%, 20% 100%);
-    background: linear-gradient(180deg, transparent, rgb(8 9 13 / 0.95) 45%);
-  }
-
-  .deck-portrait[data-collar='hoodie'] .deck-collar {
-    height: 20%;
-    clip-path: polygon(32% 22%, 68% 22%, 84% 100%, 16% 100%);
-    background:
-      radial-gradient(circle at 46% 62%, rgb(243 241 235 / 0.85) 0 2px, transparent 3px),
-      radial-gradient(circle at 54% 62%, rgb(243 241 235 / 0.85) 0 2px, transparent 3px),
-      linear-gradient(180deg, transparent, rgb(52 56 66 / 0.95) 45%);
-  }
-
-  .deck-portrait[data-collar='draft-suit-cap'] .deck-collar {
-    height: 21%;
-    clip-path: polygon(30% 16%, 70% 16%, 86% 100%, 14% 100%);
-    background:
-      linear-gradient(105deg, transparent 42%, rgb(243 241 235 / 0.92) 50%, transparent 58%),
-      linear-gradient(180deg, transparent, rgb(10 11 16 / 0.97) 45%);
   }
 
   .deck-gear {

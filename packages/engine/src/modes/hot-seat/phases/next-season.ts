@@ -48,9 +48,23 @@ function ageContract(
   };
 }
 
-function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['seasonKey']): void {
+/** What the season roll moved under the hood, surfaced in the command receipt. */
+export interface HotSeatRollSummary {
+  readonly expiredContractCount: number;
+  readonly expiredContractNames: readonly string[];
+  readonly unsignedFreeAgentCount: number;
+  readonly cutCount: number;
+  readonly cutNames: readonly string[];
+  readonly replacementCount: number;
+}
+
+function enforceRosterBounds(
+  state: HotSeatState,
+  nextSeasonKey: HotSeatState['seasonKey'],
+): { readonly cutPlayers: HotSeatPlayer[]; readonly replacementCount: number } {
   const nextPlayers: HotSeatPlayer[] = [];
   const cutPlayers: HotSeatPlayer[] = [];
+  let replacementCount = 0;
   // Reserve every name already in the league (rosters + unsigned pool) so
   // refill players get plausible names unique across the league.
   const takenNames = new Set<string>([
@@ -87,6 +101,7 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
       takenNames.add(replacement.displayName);
       roster.push(replacement);
       standard.push(replacement);
+      replacementCount += 1;
     }
     while (standard.length > HOT_SEAT_MAX_ROSTER_SIZE) {
       const sorted = [...standard].sort(
@@ -123,9 +138,10 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
       tenDayTeamId: null,
     });
   }
+  return { cutPlayers, replacementCount };
 }
 
-function rollHotSeatToNextSeason(state: HotSeatState): void {
+function rollHotSeatToNextSeason(state: HotSeatState): HotSeatRollSummary {
   // The old season's inbox dies with the old season: expire while the
   // season key still names the offers, before the slot counter resets.
   expireHotSeatIncomingOffers(state);
@@ -152,11 +168,13 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
       tenDayTeamId: null,
     });
   }
+  let unsignedFreeAgentCount = 0;
   if (state.offseason !== null) {
     const signedIds = new Set(state.offseason.signings.map((signing) => signing.playerId));
     const unsigned = state.offseason.freeAgents
       .filter((fa) => !signedIds.has(fa.player.playerId))
       .sort((a, b) => compareIds(a.player.playerId, b.player.playerId));
+    unsignedFreeAgentCount = unsigned.length;
     for (const fa of unsigned) {
       addPlayerToFreeAgentPool(state, {
         ...fa.player,
@@ -173,7 +191,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
     nextSeasonYear,
     state.runSeed,
   );
-  enforceRosterBounds(state, nextSeasonKey);
+  const bounds = enforceRosterBounds(state, nextSeasonKey);
   // Carry assessed freezes into the new season (last draft's freeze is
   // now in the past and drops) and assess the new season's payroll
   // picture against the regenerated pick horizon.
@@ -199,11 +217,21 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
   state.progression = null;
   state.phase = 'regular-season';
   syncHotSeatCoaching(state);
+  return {
+    expiredContractCount: expiredPlayers.length,
+    expiredContractNames: expiredPlayers.map((player) => player.displayName),
+    unsignedFreeAgentCount,
+    cutCount: bounds.cutPlayers.length,
+    cutNames: bounds.cutPlayers.map((player) => player.displayName),
+    replacementCount: bounds.replacementCount,
+  };
 }
 
 export function advanceHotSeatNextSeason(state: HotSeatState): {
   completed: boolean;
   archive: HotSeatSeasonArchive;
+  /** Present when the calendar actually rolled (absent on the freeze/completion path). */
+  roll?: HotSeatRollSummary;
 } {
   const existingArchive = state.history.find((entry) => entry.seasonKey === state.seasonKey);
   const archive = existingArchive ?? archiveHotSeatSeason(state);
@@ -250,9 +278,9 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
     state.progression = null;
     return { completed: true, archive };
   }
-  rollHotSeatToNextSeason(state);
+  const roll = rollHotSeatToNextSeason(state);
   if (state.frozenOutcome !== null) state.status = 'continued';
-  return { completed: false, archive };
+  return { completed: false, archive, roll };
 }
 
 export function continueHotSeatRunState(state: HotSeatState): {

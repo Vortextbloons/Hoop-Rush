@@ -559,6 +559,11 @@ test('creates independent named slots, switches active pointer, and reloads ever
       scenarioId: 'okc-2012',
       kind: 'hot-seat',
       isActive: false,
+      phase: 'regular-season',
+      status: 'active',
+      wins: 0,
+      losses: 0,
+      seasonIndex: 1,
     });
     expect(initialById.get('run-b')).toEqual({
       runId: 'run-b',
@@ -569,6 +574,11 @@ test('creates independent named slots, switches active pointer, and reloads ever
       scenarioId: 'phi-2013',
       kind: 'hot-seat',
       isActive: true,
+      phase: 'regular-season',
+      status: 'active',
+      wins: 0,
+      losses: 0,
+      seasonIndex: 1,
     });
 
     const b1 = advanced(runB, 1, LATER);
@@ -623,6 +633,47 @@ test('creates independent named slots, switches active pointer, and reloads ever
     ]);
   } finally {
     reopenedDb.close();
+  }
+});
+
+test('branchSlot copies state under a new run id without activating it', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-branch'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const runA = buildState({ runId: 'run-a', scenarioId: 'okc-2012', seasonYear: 2012 });
+    await repository.createSlot(runA, 'Slot A');
+    const a1 = advanced(runA, 1, LATER);
+    await repository.saveRun(a1, 0);
+
+    await repository.branchSlot('run-a', 'run-a-branch', 'Slot A — branch', EVEN_LATER);
+    const branched = await repository.loadRun('run-a-branch');
+    expect(String(branched?.runId)).toBe('run-a-branch');
+    expect(branched?.revision).toBe(0);
+    expect(branched?.runSeed).toBe(a1.runSeed);
+    expect(branched?.updatedAtIso).toBe(EVEN_LATER);
+    // Source and active pointer untouched.
+    expect(await repository.loadRun('run-a')).toEqual(a1);
+    expect(String((await repository.loadActiveRun())?.runId)).toBe('run-a');
+    const slots = await repository.listSlots();
+    expect(slots.find((slot) => slot.runId === 'run-a-branch')).toMatchObject({
+      name: 'Slot A — branch',
+      isActive: false,
+      phase: 'regular-season',
+      status: 'active',
+      wins: 0,
+      losses: 0,
+    });
+
+    await expect(repository.branchSlot('run-a', 'run-a-branch', 'Again', EVEN_LATER)).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
+    await expect(repository.branchSlot('missing', 'run-x', 'Nope', EVEN_LATER)).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
+    expect(await repository.listSlots()).toHaveLength(2);
+  } finally {
+    db.close();
   }
 });
 
@@ -1046,6 +1097,53 @@ test('listSlots derives kind from state.variant and omits scenarioId when absent
     expect(slots.get('run-hot-seat')?.kind).toBe('hot-seat');
     expect(slots.get('run-hot-seat')?.isActive).toBe(true);
     expect(slots.get('run-fantasy')?.isActive).toBe(false);
+  } finally {
+    db.close();
+  }
+});
+
+test('listSlots derives current-season seed and season index at save time', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-seed'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const played = stateWith(
+      buildState({ runId: 'run-seed', scenarioId: 'okc-2012', seasonYear: 2012 }),
+      (state) => {
+        state.seasonYear = 2013;
+        state.seasonKey = seasonKeySchema.parse('2013-14');
+        state.season.games = [
+          {
+            gameId: 'g1',
+            phase: 'regular',
+            slot: 0,
+            round: null,
+            seriesId: null,
+            gameOrdinal: null,
+            dayOffset: 0,
+            homeTeamId: TEAM_A,
+            awayTeamId: TEAM_B,
+            homePoints: 110,
+            awayPoints: 100,
+            overtimePeriods: 0,
+          },
+        ];
+      },
+    );
+    await repository.createSlot(played, 'Seeded');
+    const slot = (await repository.listSlots()).find((entry) => entry.runId === 'run-seed');
+    expect(slot?.seasonIndex).toBe(2);
+    expect(slot?.seed).toBe(1);
+    expect(slot?.wins).toBe(1);
+    expect(slot?.losses).toBe(0);
+
+    const unplayed = buildState({ runId: 'run-unplayed', scenarioId: 'phi-2013', seasonYear: 2013 });
+    await repository.createSlot(unplayed, 'Unplayed');
+    const unplayedSlot = (await repository.listSlots()).find(
+      (entry) => entry.runId === 'run-unplayed',
+    );
+    expect(unplayedSlot?.seasonIndex).toBe(1);
+    expect(unplayedSlot?.seed).toBeUndefined();
   } finally {
     db.close();
   }

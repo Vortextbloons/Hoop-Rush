@@ -1,0 +1,262 @@
+ * Desktop scale-up (>=1024px): full-bleed room, bigger type everywhere.
+ * Mobile keeps the compact base sizes above; per-component blocks (marked
+ * hs-desktop-scale) handle component-scoped styles the same way.
+ * ------------------------------------------------------------------------ */
+
+@media (min-width: 1024px) {
+  .hs-root,
+  .hs-theme {
+    --hs-text-hero: clamp(2.9rem, 5.8vw, 5.2rem);
+    --hs-text-year: clamp(3.6rem, 7.4vw, 6.4rem);
+    --hs-text-stat-xl: clamp(2.3rem, 3.3vw, 3.15rem);
+    --hs-text-stat-lg: clamp(1.6rem, 2.2vw, 2.2rem);
+    --hs-text-title: clamp(1.72rem, 2.6vw, 2.5rem);
+    --hs-text-heading: clamp(1.42rem, 1.9vw, 1.74rem);
+    --hs-text-subhead: clamp(1.1rem, 1.2vw, 1.22rem);
+    --hs-text-body: clamp(1.02rem, 1vw, 1.08rem);
+    --hs-text-ui: 0.9375rem;
+    --hs-text-label: 0.8125rem;
+    --hs-text-micro: 0.75rem;
+    --ui-control-size: 1rem;
+    --ui-control-size-sm: 0.9rem;
+    --ui-control-height: 3.1rem;
+    --ui-control-height-sm: 2.65rem;
+    --ui-panel-padding-sm: 1.1rem 1.2rem;
+    --ui-panel-padding-md: 1.4rem 1.5rem;
+  }
+
+  .hs-root .ui-segmented button,
+  .hs-theme .ui-segmented button {
+    min-height: 2.9rem;
+    font-size: 0.95rem;
+  }
+
+  .hs-root .ui-badge,
+  .hs-theme .ui-badge {
+    padding: 0.3rem 0.75rem;
+  }
+
+  .hs-root .ui-tabs[data-variant='underline'] .ui-tab {
+    min-height: 3.85rem;
+    padding: 0.75rem 1.3rem;
+    font-size: clamp(1.2rem, 1.55vw, 1.45rem);
+  }
+
+  .hs-root .hs-mood-dot {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  .hs-root .hs-logo-plate {
+    padding: 0.4rem;
+  }
+
+  /* Arbitrary Tailwind text sizes used across Hot Seat markup, scaled up */
+  .hs-root .text-\[0\.5625rem\],
+  .hs-theme .text-\[0\.5625rem\] {
+    font-size: 0.74rem;
+  }
+  .hs-root .text-\[0\.625rem\],
+  .hs-theme .text-\[0\.625rem\] {
+    font-size: 0.79rem;
+  }
+  .hs-root .text-\[0\.65rem\],
+  .hs-theme .text-\[0\.65rem\] {
+    font-size: 0.83rem;
+  }
+  .hs-root .text-\[0\.68rem\],
+  .hs-theme .text-\[0\.68rem\] {
+    font-size: 0.86rem;
+  }
+  .hs-root .text-\[0\.6875rem\],
+  .hs-theme .text-\[0\.6875rem\] {
+    font-size: 0.87rem;
+  }
+  .hs-root .text-\[0\.7rem\],
+  .hs-theme .text-\[0\.7rem\] {
+    font-size: 0.89rem;
+  }
+  .hs-root .text-\[0\.72rem\],
+  .hs-theme .text-\[0\.72rem\] {
+    font-size: 0.91rem;
+  }
+  .hs-root .text-\[0\.75rem\],
+  .hs-theme .text-\[0\.75rem\] {
+    font-size: 0.92rem;
+  }
+  .hs-root .text-\[0\.78rem\],
+  .hs-theme .text-\[0\.78rem\] {
+    font-size: 0.95rem;
+  }
+  .hs-root .text-\[0\.81rem\],
+  .hs-theme .text-\[0\.81rem\] {
+    font-size: 0.99rem;
+  }
+  .hs-root .text-\[0\.8125rem\],
+  .hs-theme .text-\[0\.8125rem\] {
+    font-size: 0.99rem;
+  }
+  .hs-root .text-\[0\.82rem\],
+  .hs-theme .text-\[0\.82rem\] {
+    font-size: 1rem;
+  }
+  .hs-root .text-\[0\.84rem\],
+  .hs-theme .text-\[0\.84rem\] {
+    font-size: 1.02rem;
+  }
+  .hs-root .text-\[0\.9375rem\],
+  .hs-theme .text-\[0\.9375rem\] {
+    font-size: 1.11rem;
+  }
+  .hs-root .text-\[1\.05rem\],
+  .hs-theme .text-\[1\.05rem\] {
+    font-size: 1.24rem;
+  }
+  .hs-root .text-\[1\.12rem\],
+  .hs-theme .text-\[1\.12rem\] {
+    font-size: 1.25rem;
+  }
+  .hs-root .text-\[1\.2rem\],
+  .hs-theme .text-\[1\.2rem\] {
+    font-size: 1.34rem;
+  }
+  .hs-root .text-\[1\.22rem\],
+  .hs-theme .text-\[1\.22rem\] {
+    font-size: 1.37rem;
+  }
+  .hs-root .text-\[1\.35rem\],
+  .hs-theme .text-\[1\.35rem\] {
+    font-size: 1.51rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Gold honor seals, logo pedestals, mood dots, range bars
+ * ------------------------------------------------------------------------ */
+
+.hs-gold-text {
+  color: var(--hs-gold-bright);
+}
+
+.hs-gold-seal {
+  border: 1px solid color-mix(in oklab, var(--hs-gold) 72%, transparent);
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklab, var(--hs-gold) 22%, transparent) 0%,
+    color-mix(in oklab, var(--hs-gold) 10%, transparent) 100%
+  );
+  color: var(--hs-gold-bright);
+}
+
+.hs-mood-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  flex: none;
+  border-radius: 999px;
+}
+
+.hs-logo-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid rgb(243 241 235 / 0.14);
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 38% 32%,
+    rgb(243 241 235 / 0.24) 0%,
+    rgb(186 196 208 / 0.09) 62%,
+    rgb(14 17 24 / 0.55) 100%
+  );
+  padding: 0.28rem;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14);
+}
+
+.hs-logo-plate-hero {
+  border: 1px solid rgb(243 241 235 / 0.18);
+  border-radius: 999px;
+  background: radial-gradient(
+    circle at 35% 30%,
+    rgb(243 241 235 / 0.22) 0%,
+    rgb(180 192 206 / 0.08) 58%,
+    rgb(9 11 15 / 0.6) 100%
+  );
+  padding: 0.6rem;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
+    0 18px 38px -18px rgb(0 0 0 / 0.85);
+}
+
+.hs-range-track {
+  position: relative;
+  height: 0.5rem;
+  width: 100%;
+  border-radius: 999px;
+  background: rgb(243 241 235 / 0.1);
+  overflow: hidden;
+}
+
+.hs-range-band {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--hs-rim) 50%, #475569) 0%,
+    var(--hs-rim) 60%,
+    color-mix(in oklab, var(--hs-ink) 88%, var(--hs-rim)) 100%
+  );
+  opacity: 0.9;
+}
+
+.hs-range-pin {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2.5px;
+  border-radius: 999px;
+  background: var(--hs-ink);
+  transform: translateX(-50%);
+}
+
+/* Compatibility classes kept for external Hot Seat callers */
+.hs-heat-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid;
+  border-radius: 0.25rem;
+  padding: 0.2rem 0.55rem;
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.hs-heat-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18rem;
+}
+
+.hs-heat-pip {
+  width: 0.34rem;
+  height: 0.58rem;
+  border-radius: 1.5px;
+}
+
+.hs-hub-chip {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  border: 1px solid var(--hs-line);
+  border-radius: 0.28rem;
+  background: rgb(243 241 235 / 0.045);
+  padding: 0.24rem 0.56rem;
+}
+
+.hs-hub-chip-urgent {
+  border-color: rgb(245 158 11 / 0.6);
+  background: rgb(245 158 11 / 0.14);
+}

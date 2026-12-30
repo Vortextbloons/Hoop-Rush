@@ -9,12 +9,20 @@
     SpotlightProduction,
     SpotlightStatusCell,
   } from '#lib/ui/player-view.js';
+  import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './hot-seat-league.ts';
-  import { playerProfileProductionOf, playerProfileTagsOf } from './hot-seat-player-profile.ts';
+  import {
+    playerProfileProductionOf,
+    playerProfileTagsOf,
+    playerSpotlightAttributesOf,
+  } from './hot-seat-player-profile.ts';
+  import { optionTypeLabel } from './hot-seat-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './hot-seat-roster-presenter.js';
+  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   let {
     player,
+    flavor = null,
     teamAbbreviation,
     starter,
     projectedMinutes,
@@ -24,6 +32,7 @@
     developmentFocus = false,
     patienceValue,
     salaryLabel,
+    formatDollars = undefined,
     perGame,
     positionLabel,
     cycleLabel,
@@ -34,6 +43,7 @@
     onShop,
   }: {
     player: HotSeatPlayer;
+    flavor?: HotSeatPlayerFlavor | null;
     teamAbbreviation: string;
     starter: boolean;
     projectedMinutes: number;
@@ -43,6 +53,8 @@
     developmentFocus?: boolean;
     patienceValue: number | null;
     salaryLabel: string;
+    /** Era-correct money formatter for the contract schedule (sim dollars in). */
+    formatDollars?: (simDollars: number) => string;
     perGame: PlayerPerGame | null;
     positionLabel: string;
     cycleLabel: string;
@@ -58,9 +70,52 @@
   );
   const name = $derived(playerNameParts(player.displayName));
   const tags = $derived(playerProfileTagsOf(player));
+  const attributes = $derived(playerSpotlightAttributesOf(player));
+  const peak = $derived(Math.round(player.peakOverall));
+  const moneyOf = $derived(formatDollars ?? ((sim: number) => formatMillions(sim)));
+  const contractFacts = $derived.by(() => {
+    const contract = player.contract;
+    return [
+      { label: 'Option', value: optionTypeLabel(contract.optionType) },
+      { label: 'Bird rights', value: contract.birdRights ? 'Yes' : 'No' },
+      { label: 'Rookie scale', value: contract.rookieScale ? 'Yes' : 'No' },
+      {
+        label: 'No-trade clause',
+        value: contract.noTradeClause === true ? 'Yes' : 'No',
+      },
+      {
+        label: 'Drafted',
+        value: player.draftYear !== null ? String(player.draftYear) : '—',
+      },
+      {
+        label: 'Signed',
+        value: contract.signedSeasonKey ?? '—',
+      },
+    ];
+  });
+  const salarySchedule = $derived.by(() => {
+    const schedule = player.contract.salaryScheduleDollars;
+    if (schedule === undefined || schedule.length === 0) return [];
+    const signed = player.contract.signedSeasonKey;
+    const startYear = signed !== undefined ? Number(signed.slice(0, 4)) : null;
+    return schedule.map((dollars, index) => ({
+      label:
+        startYear !== null && Number.isFinite(startYear)
+          ? String((startYear + index) % 100).padStart(2, '0')
+          : `Yr ${String(index + 1)}`,
+      value: moneyOf(dollars),
+      current: index === 0,
+    }));
+  });
 
   const badges = $derived.by((): SpotlightBadge[] => {
     const list: SpotlightBadge[] = [{ label: positionLabel, tone: 'neutral' }];
+    if (flavor !== null) {
+      list.push({ label: flavor.archetype, tone: 'primary' });
+      if (flavor.topTrait !== null) list.push({ label: flavor.topTrait, tone: 'positive' });
+      if (flavor.chips[2] !== undefined)
+        list.push({ label: flavor.chips[2].label, tone: 'negative' });
+    }
     if (injured) {
       list.push({
         label:
@@ -162,12 +217,27 @@
   {badges}
   {statusCells}
   {production}
+  {attributes}
   {cycleLabel}
   {onCycle}
 >
   {#snippet meta()}
     <span><b>{player.contract.yearsRemaining}</b> yr left</span>
     <span><b>{player.trajectory}</b> trajectory</span>
+    {#if peak !== overall}
+      <span><b>{peak}</b> peak</span>
+    {/if}
+    <span><b>{player.durability.rating}</b> durability</span>
+    <span><b>{player.stamina.rating}</b> stamina</span>
+    {#if flavor?.roleTell != null}
+      <span>{flavor.roleTell}</span>
+    {/if}
+    {#if flavor?.developmentTell != null}
+      <span>{flavor.developmentTell}</span>
+    {/if}
+    {#if flavor?.contractTell != null}
+      <span>{flavor.contractTell}</span>
+    {/if}
     <Badge tone={patienceTone}>
       {patienceValue === null ? 'No patience read' : `Patience ${patienceValue}`}
     </Badge>
@@ -190,4 +260,174 @@
       <ArrowLeftRight size={14} aria-hidden="true" /> Shop player
     </Button>
   {/snippet}
+
+  {#snippet footer()}
+    <div class="hs-spot-contract">
+      <div class="hs-spot-head">
+        <div class="min-w-0">
+          <p class="hs-spot-kicker">Contract</p>
+          <h4 class="hs-spot-title">Deal &amp; rights</h4>
+        </div>
+        <span class="hs-spot-meta">
+          {player.contract.yearsRemaining} yr left · {salaryLabel}
+        </span>
+      </div>
+      <dl class="hs-spot-facts">
+        {#each contractFacts as fact (fact.label)}
+          <div>
+            <dt>{fact.label}</dt>
+            <dd>{fact.value}</dd>
+          </div>
+        {/each}
+      </dl>
+      {#if salarySchedule.length > 0}
+        <div class="hs-spot-schedule">
+          <span class="hs-spot-schedule-label">Salary by year</span>
+          {#each salarySchedule as chip (chip.label)}
+            <span class="hs-spot-chip" data-current={chip.current ? 'true' : undefined}>
+              <span class="hs-spot-chip-year">{chip.label}</span>
+              {chip.value}
+            </span>
+          {/each}
+          {#if player.contract.annualRaisePercent !== undefined && player.contract.annualRaisePercent > 0}
+            <span class="hs-spot-chip" data-raise="true">
+              +{player.contract.annualRaisePercent}%/yr raises
+            </span>
+          {/if}
+        </div>
+      {/if}
+    </div>
+  {/snippet}
 </PlayerSpotlight>
+
+<style>
+  .hs-spot-contract {
+    display: grid;
+    align-content: start;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+  .hs-spot-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.4rem 0.85rem;
+  }
+  .hs-spot-kicker {
+    margin: 0;
+    color: var(--ui-accent-text, var(--ui-accent));
+    font-family: var(--ui-font-body, var(--font-sans));
+    font-size: var(--ui-text-label, 0.75rem);
+    font-weight: 600;
+    line-height: 1.3;
+  }
+  .hs-spot-title {
+    margin: 0;
+    color: var(--ui-ink, #f3f1eb);
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1.2rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+  .hs-spot-meta {
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+  .hs-spot-facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
+    gap: 0.4rem;
+    margin: 0;
+  }
+  .hs-spot-facts > div {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
+    padding: 0.42rem 0.58rem;
+    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
+    border-radius: 0.26rem;
+    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 50%, transparent);
+  }
+  .hs-spot-facts dt {
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .hs-spot-facts dd {
+    margin: 0;
+    overflow: hidden;
+    color: var(--ui-ink, #f3f1eb);
+    font-family: var(--ui-font-display, var(--font-display));
+    font-size: 1rem;
+    font-weight: 800;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hs-spot-schedule {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .hs-spot-schedule-label {
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .hs-spot-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 55%, transparent);
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.6875rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hs-spot-chip[data-current='true'] {
+    border-color: var(--ui-accent);
+    color: var(--ui-ink, #f3f1eb);
+  }
+  .hs-spot-chip[data-raise='true'] {
+    border-style: dashed;
+    color: var(--ui-accent-text, var(--ui-accent));
+  }
+  .hs-spot-chip-year {
+    color: var(--ui-dim, #818a9a);
+    font-size: 0.5625rem;
+    font-weight: 700;
+  }
+  @media (min-width: 1024px) {
+    .hs-spot-title {
+      font-size: 1.344rem;
+    }
+    .hs-spot-facts dd {
+      font-size: 1.12rem;
+    }
+    .hs-spot-meta {
+      font-size: 0.7rem;
+    }
+  }
+  @media (max-width: 440px) {
+    .hs-spot-facts {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>

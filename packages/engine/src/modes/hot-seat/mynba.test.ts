@@ -588,6 +588,45 @@ describe('MyNBA franchise lifecycle', () => {
     expect(parsed.careerTotals?.seasons).toBe(2);
   });
 
+  test('setup injury frequency seeds the run health settings', () => {
+    const hotSeat = createMyNbaState({
+      setup: setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 150 }),
+      catalog,
+      runId: 'run-injuries-max',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(hotSeat.healthSettings?.injuryFrequency).toBe(150);
+
+    const franchise = createMyNbaState({
+      setup: setupOf({
+        kind: 'franchise',
+        seasonKey: '2012-13',
+        userTeamId: 'thunder',
+        injuryFrequency: 100,
+      }),
+      catalog,
+      runId: 'run-injuries-standard',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(franchise.healthSettings?.injuryFrequency).toBe(100);
+    expect(franchise.healthSettings?.trainingStaffQuality).toBe('standard');
+
+    const defaulted = createMyNbaState({
+      setup: setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012' }),
+      catalog,
+      runId: 'run-injuries-default',
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(defaulted.healthSettings?.injuryFrequency).toBe(55);
+
+    expect(() =>
+      setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 }),
+    ).toThrow();
+  });
+
   test('legacy states without an explicit variant keep graded Hot Seat behavior', () => {
     const legacy = createHotSeatScenarioState({
       scenarioId: 'okc-2012',

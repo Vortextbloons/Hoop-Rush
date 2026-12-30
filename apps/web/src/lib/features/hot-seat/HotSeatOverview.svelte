@@ -11,6 +11,7 @@
   import HotSeatPhaseDesk from './HotSeatPhaseDesk.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
+    canOpenFrozenReport,
     isGoldGrade,
     moodDotColor,
     patienceBandLabel,
@@ -92,7 +93,7 @@
           <p class="hs-label text-[var(--hs-rim-text)]">Ownership reviews</p>
           <h2 class="hs-heading text-[var(--hs-ink)]">Annual seat log</h2>
         </div>
-        {#if run.frozenOutcome !== null}
+        {#if canOpenFrozenReport(run)}
           <Button tone="secondary" size="sm" onclick={() => controller.openFrozenReport()}>
             View challenge report
           </Button>

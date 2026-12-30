@@ -26,6 +26,7 @@
     actions = null,
     production = null,
     attributes = [],
+    footer = null,
     cycleLabel = null,
     onCycle = null,
     class: className = '',
@@ -41,6 +42,8 @@
     actions?: Snippet | null;
     production?: SpotlightProduction | null;
     attributes?: readonly SpotlightAttribute[];
+    /** Extra detail panel (e.g. contract) rendered after production/attributes. */
+    footer?: Snippet | null;
     cycleLabel?: string | null;
     onCycle?: ((delta: number) => void) | null;
     class?: string;
@@ -72,7 +75,12 @@
   });
 
   const hasProduction = $derived(production !== null && production.headline.length > 0);
-  const showDetail = $derived(production !== null || attributes.length > 0);
+  const showDetail = $derived(production !== null || attributes.length > 0 || footer !== null);
+  /** Two-column detail layout on wide screens once a second panel exists. */
+  const splitDetail = $derived(
+    (production !== null && attributes.length > 0) ||
+      (footer !== null && (production !== null || attributes.length > 0)),
+  );
 
   function handleKeydown(event: KeyboardEvent): void {
     if (onCycle === null) return;
@@ -209,7 +217,7 @@
   {/key}
 
   {#if showDetail}
-    <div class="spotlight-detail ui-enter-fast">
+    <div class={['spotlight-detail ui-enter-fast', splitDetail && 'spotlight-detail--split']}>
       {#if production !== null}
         <div class="spotlight-production">
           <div class="spotlight-detail-head">
@@ -291,6 +299,12 @@
               </div>
             {/each}
           </div>
+        </div>
+      {/if}
+
+      {#if footer !== null}
+        <div class="spotlight-production spotlight-detail-footer">
+          {@render footer()}
         </div>
       {/if}
     </div>
@@ -1008,6 +1022,46 @@
     }
     .spotlight-detail-empty span {
       font-size: 0.9144rem;
+    }
+
+    /* Wide-panel hero scale-up: the spotlight column can be 2-3x the
+       roster list width, so the portrait and name grow into it. */
+    .spotlight-main {
+      grid-template-columns: minmax(13rem, 16.5rem) minmax(0, 1fr);
+    }
+    .spotlight-cutout {
+      height: 18rem;
+    }
+    .spotlight-watermark {
+      font-size: clamp(4.6rem, 6.5vw, 7.2rem);
+    }
+    .spotlight-first {
+      font-size: clamp(1.15rem, 1.6vw, 1.45rem);
+    }
+    .spotlight-surname {
+      font-size: clamp(3.05rem, 4.4vw, 5.3rem);
+    }
+    .spotlight-feature strong {
+      font-size: clamp(1.8rem, 2.6vw, 2.4rem);
+    }
+
+    /* Detail panels side by side on wide screens; a third panel (footer)
+       spans the full width underneath. */
+    .spotlight-detail--split {
+      grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+      border-top: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
+    }
+    .spotlight-detail--split > * {
+      min-width: 0;
+      border-top: none;
+    }
+    .spotlight-detail--split > :nth-child(2) {
+      border-left: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
+    }
+    .spotlight-detail--split:has(> :nth-child(3)) > :nth-child(3) {
+      grid-column: 1 / -1;
+      border-top: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
+      border-left: none;
     }
   }
 </style>

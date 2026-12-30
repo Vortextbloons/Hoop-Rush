@@ -6,9 +6,10 @@
     HotSeatTeam,
   } from '@hoop-rush/data-contracts';
   import { NBA_CONFERENCE_PLAYOFF_TEAMS } from '@hoop-rush/data-contracts';
-  import { ChevronRight } from '@lucide/svelte';
+  import { ArrowLeftRight, ChevronRight } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
@@ -38,17 +39,21 @@
     teamColorsOf,
     teamIdentityOf,
   } from './hot-seat-presentation.js';
+  import { flavorMapOf, standingsTellOf, teamFlavorOf } from './hot-seat-flavor.js';
 
   let {
     run,
     team,
     standing = null,
     conferenceRows = [],
+    onTradeWithTeam = undefined,
   }: {
     run: HotSeatState;
     team: HotSeatTeam;
     standing?: HotSeatStandingRowView | null;
     conferenceRows?: readonly HotSeatStandingRowView[];
+    /** Opens the Trade Room with this team preselected as the partner (rival sheets only). */
+    onTradeWithTeam?: (teamId: string) => void;
   } = $props();
 
   type RosterSort = 'rating' | 'scoring' | 'salary';
@@ -72,6 +77,13 @@
     standing !== null
       ? cutoffContextOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS)
       : null,
+  );
+  const flavorByPlayerId = $derived(flavorMapOf(run));
+  const teamFlavor = $derived(teamFlavorOf(run, team.teamId));
+  const standingsTell = $derived(
+    standing === null
+      ? null
+      : standingsTellOf(conferenceRows, team.teamId, NBA_CONFERENCE_PLAYOFF_TEAMS),
   );
 
   const gamesBehindValue = $derived(
@@ -178,11 +190,29 @@
         <p class="hs-team-meta">
           {conferenceLabel} · {gmPersonalityLabel(team.gmPersonality)} front office
         </p>
+        {#if teamFlavor.identityLine !== null || teamFlavor.constructionLine !== null}
+          <p class="hs-team-flavor">
+            {#if teamFlavor.identityLine !== null}{teamFlavor.identityLine}{/if}
+            {#if teamFlavor.identityLine !== null && teamFlavor.constructionLine !== null}
+              <span class="hs-team-context-sep" aria-hidden="true">·</span>
+            {/if}
+            {#if teamFlavor.constructionLine !== null}{teamFlavor.constructionLine}{/if}
+          </p>
+        {/if}
+        {#if onTradeWithTeam !== undefined && isUserTeam === false}
+          <div class="mt-1.5">
+            <Button size="sm" tone="secondary" onclick={() => onTradeWithTeam(team.teamId)}>
+              <ArrowLeftRight size={14} aria-hidden="true" /> Trade with {team.abbreviation}
+            </Button>
+          </div>
+        {/if}
         {#if standing !== null}
           <p class="hs-team-record">
             <span class="hs-team-record-value">{standing.wins}–{standing.losses}</span>
             <span class="hs-team-record-note">
-              {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played
+              {formatWinPct(standing.winPct)} win pct · {standing.gamesPlayed} played{#if standingsTell !== null}
+                · {standingsTell}
+              {/if}
             </span>
           </p>
         {/if}
@@ -314,6 +344,7 @@
             {@const health = healthPlayers[player.playerId]}
             {@const injured = health !== undefined && health.injuryGamesRemaining > 0}
             {@const line = perGameById.get(player.playerId) ?? null}
+            {@const flavor = flavorByPlayerId.get(player.playerId) ?? null}
             <li class="hs-team-row-item">
               <button
                 type="button"
@@ -342,8 +373,13 @@
                       {/if}
                     </span>
                     <span class="hs-team-player-sub">
-                      {player.positions.primary} · Age {player.age}{#if line !== null}
-                        · {line.gamesPlayed} GP{/if}<span class="hs-team-player-salary">
+                      {player.positions.primary}{#if flavor !== null}
+                        · {flavor.archetype}
+                      {/if}
+                      · Age {player.age}{#if line !== null}
+                        · {line.gamesPlayed} GP{/if}{#if flavor?.developmentTell != null}
+                        · {flavor.developmentTell}
+                      {/if}<span class="hs-team-player-salary">
                         · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}</span
                       >
                     </span>
@@ -437,6 +473,14 @@
     margin: 0.3rem 0 0;
     color: var(--hs-muted);
     font-size: 0.8rem;
+  }
+  .hs-team-flavor {
+    margin: 0.2rem 0 0;
+    max-width: 42rem;
+    color: color-mix(in oklab, var(--team-primary) 35%, var(--hs-muted));
+    font-size: 0.78rem;
+    font-weight: 650;
+    line-height: 1.45;
   }
   /* Record reads inline with the meta line — left-aligned under the name,
      never floating to the right edge of the identity block. */

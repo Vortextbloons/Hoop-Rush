@@ -8,7 +8,11 @@ import { compareIds } from './util.ts';
 import { historicalSeasonKeys, historicalSeasonOf } from './scenarios/catalog.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from './scenarios/players.ts';
-import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
+import {
+  createHotSeatState,
+  hotSeatHealthSettingsForSetup,
+  type HotSeatInitialTeam,
+} from './state.ts';
 
 /**
  * The header clock is dormant for Franchise (the run is endless and ungraded);
@@ -69,6 +73,7 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatSta
     variant: 'franchise',
     teams,
     players,
+    healthSettings: hotSeatHealthSettingsForSetup(setup.injuryFrequency),
   });
 }
 

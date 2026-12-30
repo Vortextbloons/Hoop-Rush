@@ -4,8 +4,10 @@ import {
   franchiseIdSchema,
   hotSeatFrozenOutcomeSchema,
   hotSeatGradeSchema,
+  hotSeatPhaseSchema,
   hotSeatScenarioIdSchema,
   hotSeatStateSchema,
+  hotSeatStatusSchema,
   myNbaRunVariantSchema,
   seasonKeySchema,
 } from '@hoop-rush/data-contracts';
@@ -61,6 +63,14 @@ export const hotSeatSlotSummaryRecordSchema = z.object({
   userTeamId: franchiseIdSchema,
   scenarioId: z.string().min(1).max(64).optional(),
   kind: myNbaRunVariantSchema,
+  /** Phase/status/record at last save, for the save shelf. Absent on pre-field saves. */
+  phase: hotSeatPhaseSchema.optional(),
+  status: hotSeatStatusSchema.optional(),
+  wins: z.number().int().nonnegative().optional(),
+  losses: z.number().int().nonnegative().optional(),
+  /** Current-season conference seed and run year at last save, for the shelf. */
+  seed: z.number().int().min(1).max(30).optional(),
+  seasonIndex: z.number().int().min(1).max(60).optional(),
 });
 export type StoredHotSeatSlotSummary = z.infer<typeof hotSeatSlotSummaryRecordSchema>;
 

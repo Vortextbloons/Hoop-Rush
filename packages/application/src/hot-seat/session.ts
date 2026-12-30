@@ -2,7 +2,9 @@ import {
   franchiseIdSchema,
   hotSeatCommandResultSchema,
   hotSeatCommandSchema,
+  hotSeatPhaseSchema,
   hotSeatScenarioIdSchema,
+  hotSeatStatusSchema,
   hotSeatStateSchema,
   idSchema,
   myNbaRunVariantSchema,
@@ -293,6 +295,30 @@ export class HotSeatSession {
       if (!seasonKey.success || !userTeamId.success || !kind.success) {
         continue;
       }
+      const phase = hotSeatPhaseSchema.safeParse(record.phase);
+      const status = hotSeatStatusSchema.safeParse(record.status);
+      const wins =
+        typeof record.wins === 'number' && Number.isInteger(record.wins) && record.wins >= 0
+          ? record.wins
+          : undefined;
+      const losses =
+        typeof record.losses === 'number' && Number.isInteger(record.losses) && record.losses >= 0
+          ? record.losses
+          : undefined;
+      const seed =
+        typeof record.seed === 'number' &&
+        Number.isInteger(record.seed) &&
+        record.seed >= 1 &&
+        record.seed <= 30
+          ? record.seed
+          : undefined;
+      const seasonIndex =
+        typeof record.seasonIndex === 'number' &&
+        Number.isInteger(record.seasonIndex) &&
+        record.seasonIndex >= 1 &&
+        record.seasonIndex <= 60
+          ? record.seasonIndex
+          : undefined;
       summaries.push({
         runId: record.runId,
         name: record.name,
@@ -304,6 +330,12 @@ export class HotSeatSession {
           : {}),
         kind: kind.data,
         isActive: record.isActive,
+        ...(phase.success ? { phase: phase.data } : {}),
+        ...(status.success ? { status: status.data } : {}),
+        ...(wins === undefined ? {} : { wins }),
+        ...(losses === undefined ? {} : { losses }),
+        ...(seed === undefined ? {} : { seed }),
+        ...(seasonIndex === undefined ? {} : { seasonIndex }),
       });
     }
     summaries.sort((left, right) => right.updatedAtIso.localeCompare(left.updatedAtIso));
@@ -373,6 +405,45 @@ export class HotSeatSession {
       } catch (error) {
         throw slotStorageError(error, 'that save slot could not be renamed');
       }
+    });
+  }
+
+  async branchSlot(runId: string): Promise<MyNbaSaveSummary> {
+    return this.enqueue(async () => {
+      const requestedId = slotRunId(runId);
+      let source: HotSeatState | null;
+      try {
+        source = await this.repository.loadRun(requestedId);
+      } catch (error) {
+        throw slotStorageError(error, 'unknown hot seat storage failure');
+      }
+      if (source === null) {
+        throw new HotSeatServiceError('storage', 'that save slot could not be found');
+      }
+      try {
+        parseState(source);
+      } catch {
+        throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
+      }
+      const summaries = await this.listSlots();
+      const sourceSummary = summaries.find((slot) => slot.runId === requestedId);
+      const baseName = sourceSummary?.name ?? 'MyNBA Save';
+      const branchName = slotName(
+        baseName.length > 55
+          ? `${baseName.slice(0, 55).trimEnd()} — branch`
+          : `${baseName} — branch`,
+      );
+      const branchRunId = slotRunId(this.ids.newRunId());
+      try {
+        await this.repository.branchSlot(requestedId, branchRunId, branchName, this.clock.nowIso());
+      } catch (error) {
+        throw slotStorageError(error, 'that save slot could not be branched');
+      }
+      const branched = (await this.listSlots()).find((slot) => slot.runId === branchRunId);
+      if (branched === undefined) {
+        throw new HotSeatServiceError('storage', 'that save slot could not be branched');
+      }
+      return branched;
     });
   }
 

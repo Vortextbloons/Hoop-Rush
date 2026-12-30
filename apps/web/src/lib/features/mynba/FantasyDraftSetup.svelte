@@ -2,11 +2,13 @@
   import { onMount } from 'svelte';
   import { ArrowRight, Check, RotateCcw, X } from '@lucide/svelte';
   import {
+    OFFSEASON_CAP_LINE_DOLLARS,
     franchiseAbbreviation,
     franchiseIdSchema,
     playerIdSchema,
     seasonKeySchema,
   } from '@hoop-rush/data-contracts';
+  import { formatMillions } from '#lib/format.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -57,6 +59,15 @@
       : null;
   });
   const summary = $derived(summarizeFantasySelection(players, pickedIds));
+  /** Projected payroll of the drafted twelve vs the sim cap line (salaries come from the worker pool). */
+  const pickedPayroll = $derived(
+    summary.picked.reduce((sum, player) => sum + (player.salaryDollars ?? 0), 0),
+  );
+  const payrollKnown = $derived(
+    summary.picked.length > 0 &&
+      summary.picked.every((player) => player.salaryDollars !== undefined),
+  );
+  const overCapLine = $derived(payrollKnown && pickedPayroll > OFFSEASON_CAP_LINE_DOLLARS);
   const starterIds = $derived(new Set(summary.previewStarters.map((p) => p.playerId)));
   const poolCounts = $derived(fantasySlotPoolCounts(players));
   const visiblePlayers = $derived(
@@ -301,7 +312,10 @@
                   <span class="min-w-0 flex-1 text-left">
                     <strong class="block truncate">{player.displayName}</strong>
                     <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
-                      {slotLabel(player)} · {teamNameOf(player.teamId)}
+                      {slotLabel(player)} · {teamNameOf(player.teamId)}{player.salaryDollars !==
+                      undefined
+                        ? ` · ${formatMillions(player.salaryDollars)}`
+                        : ''}
                     </span>
                   </span>
                   <span class="hs-num text-lg font-extrabold">{player.overall}</span>
@@ -370,6 +384,22 @@
             </Button>
           {/if}
         </div>
+
+        {#if payrollKnown}
+          <div class="grid gap-1" aria-label="Projected payroll">
+            <p class="hs-mono-num m-0 text-[0.75rem] text-[var(--hs-muted)]">
+              Drafted payroll <strong class="text-[var(--hs-ink)]">
+                {formatMillions(pickedPayroll)}
+              </strong>
+              · Cap line {formatMillions(OFFSEASON_CAP_LINE_DOLLARS)}
+            </p>
+            {#if overCapLine}
+              <p class="m-0 text-[0.75rem] font-semibold text-[var(--hs-bad)]" role="note">
+                Over the cap line — apron trade limits and frozen-pick rules will apply all season.
+              </p>
+            {/if}
+          </div>
+        {/if}
 
         <div class="grid gap-1.5" aria-label="Position coverage">
           {#each FANTASY_DRAFT_SLOTS as slot (slot)}

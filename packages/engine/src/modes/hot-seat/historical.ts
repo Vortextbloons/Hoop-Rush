@@ -9,7 +9,11 @@ import {
   type RewriteScenario,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
+import {
+  createHotSeatState,
+  hotSeatHealthSettingsForSetup,
+  type HotSeatInitialTeam,
+} from './state.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { applyScenarioPickObligations, withHeaderScenarioId } from './scenarios/initialize.ts';
 import { buildScenarioPlayers } from './scenarios/players.ts';
@@ -282,6 +286,7 @@ export function buildHistoricalState(input: BuildHistoricalStateInput): HotSeatS
     teams,
     players,
     ownerMandate: historicalMandateFor(challenge),
+    healthSettings: hotSeatHealthSettingsForSetup(input.setup.injuryFrequency),
   });
   void input.catalog;
   const withPicks = applyScenarioPickObligations(base, definition);

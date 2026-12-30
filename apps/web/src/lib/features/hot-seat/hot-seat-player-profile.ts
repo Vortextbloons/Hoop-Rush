@@ -101,6 +101,27 @@ export function playerProfileRatingGroupsOf(
   });
 }
 
+export interface PlayerSpotlightAttribute {
+  readonly label: string;
+  readonly value: number;
+}
+
+/**
+ * The player's highest-rated attributes across all rating groups — the
+ * roster spotlight's "Key attributes" strip. Ties break alphabetically so
+ * the list is stable for a given player.
+ */
+export function playerSpotlightAttributesOf(
+  player: Pick<HotSeatPlayer, 'detailedRatings'>,
+  limit = 6,
+): PlayerSpotlightAttribute[] {
+  return playerProfileRatingGroupsOf(player)
+    .flatMap((group) => group.rows)
+    .sort((left, right) => right.value - left.value || left.label.localeCompare(right.label))
+    .slice(0, limit)
+    .map((row) => ({ label: row.label, value: row.value }));
+}
+
 export interface PlayerProfileStat {
   readonly key: string;
   readonly label: string;
@@ -302,6 +323,8 @@ export function playerProfileTagsOf(
       tone: options.starter ? 'lime' : 'neutral',
     });
   }
+  if (player.rosterSlot === 'two-way') tags.push({ label: 'Two-Way', tone: 'neutral' });
+  if (player.rosterSlot === 'ten-day') tags.push({ label: '10-Day', tone: 'neutral' });
   if (player.contract.rookieScale) tags.push({ label: 'Rookie scale', tone: 'neutral' });
   if (player.contract.birdRights) tags.push({ label: 'Bird rights', tone: 'neutral' });
   if (player.contract.optionType !== 'none') {

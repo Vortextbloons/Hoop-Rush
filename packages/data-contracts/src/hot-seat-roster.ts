@@ -1,0 +1,102 @@
+import { z } from 'zod';
+import { addIssue } from './validation-issue.ts';
+import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
+import { positionSchema } from './positions.ts';
+import { summaryRatingsSchema } from './player-season.ts';
+import { simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
+import { pickProtectionSchema, prospectSkillRatingsSchema } from './draft-lab.ts';
+import { tradeGmPersonalitySchema } from './trade.ts';
+import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import { _assetIdSchema, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
+import { hotSeatPlayerIdentitySchema } from './hot-seat-player.ts';
+
+
+/** Dead money left behind when a team waives or buys out a rostered player. */
+export const hotSeatBuyoutSchema = z.object({
+  buyoutId: z.string().min(1).max(96),
+  teamId: franchiseIdSchema,
+  playerId: playerIdSchema,
+  displayName: _shortName,
+  seasonKey: seasonKeySchema,
+  slot: z.number().int().min(0).max(200).nullable(),
+  negotiated: z.boolean(),
+  remainingGuaranteedDollars: _nonnegativeInt,
+  buyoutDollars: _nonnegativeInt,
+  dueThisSeasonDollars: _nonnegativeInt,
+});
+export type HotSeatBuyout = z.infer<typeof hotSeatBuyoutSchema>;
+
+export const hotSeatTeamSchema = z.object({
+  teamId: franchiseIdSchema,
+  displayName: _shortName,
+  abbreviation: z.string().min(1).max(8),
+  conference: z.enum(['east', 'west']),
+  gmPersonality: tradeGmPersonalitySchema,
+});
+export type HotSeatTeam = z.infer<typeof hotSeatTeamSchema>;
+
+const draftAssetBaseShape = {
+  pickId: _assetIdSchema,
+  round: z.union([z.literal(1), z.literal(2)]),
+  draftYear: z.number().int().min(1900).max(2100),
+  protection: pickProtectionSchema,
+  ownerTeamId: franchiseIdSchema,
+};
+
+export const hotSeatDraftPickAssetSchema = z.object({
+  ...draftAssetBaseShape,
+  kind: z.literal('pick'),
+  originalTeamId: franchiseIdSchema,
+});
+export type HotSeatDraftPickAsset = z.infer<typeof hotSeatDraftPickAssetSchema>;
+
+export const hotSeatDraftSwapAssetSchema = z.object({
+  ...draftAssetBaseShape,
+  kind: z.literal('swap'),
+  counterpartyTeamId: franchiseIdSchema,
+});
+export type HotSeatDraftSwapAsset = z.infer<typeof hotSeatDraftSwapAssetSchema>;
+
+export const hotSeatDraftAssetSchema = z.discriminatedUnion('kind', [
+  hotSeatDraftPickAssetSchema,
+  hotSeatDraftSwapAssetSchema,
+]);
+export type HotSeatDraftAsset = z.infer<typeof hotSeatDraftAssetSchema>;
+
+export const hotSeatProspectSchema = z
+  .object({
+    prospectId: _assetIdSchema,
+    displayName: _shortName,
+    primaryPosition: positionSchema,
+    playablePositions: z.array(positionSchema).min(1).max(5),
+    age: z.number().int().min(18).max(30),
+    trueOverall: z.number().int().min(40).max(99),
+    trueFloorOverall: z.number().int().min(40).max(99),
+    trueCeilingOverall: z.number().int().min(40).max(99),
+    skills: prospectSkillRatingsSchema,
+    compArchetype: z.string().min(1).max(48),
+    detailedRatings: simulationRatingsSchema,
+    tendencies: simulationTendenciesSchema,
+    summaryRatings: summaryRatingsSchema,
+    stamina: seasonDraftCandidateStaminaSchema,
+    durability: seasonDraftCandidateDurabilitySchema,
+    heightInches: z.number().int().min(60).max(96).nullable(),
+    weightLbs: z.number().int().min(120).max(400).nullable(),
+    historicalPlayerId: z.string().min(1).max(80).optional(),
+    identity: hotSeatPlayerIdentitySchema.optional(),
+    /** Dealt portrait for synthetic prospects; historical prospects use photos. */
+    portrait: prospectPortraitDescriptorSchema.optional(),
+  })
+  .superRefine((prospect, ctx) => {
+    if (prospect.trueFloorOverall > prospect.trueOverall) {
+      addIssue(ctx, ['trueFloorOverall'], 'trueFloorOverall must be <= trueOverall');
+    }
+    if (prospect.trueOverall > prospect.trueCeilingOverall) {
+      addIssue(ctx, ['trueCeilingOverall'], 'trueOverall must be <= trueCeilingOverall');
+    }
+    if (!prospect.playablePositions.includes(prospect.primaryPosition)) {
+      addIssue(ctx, ['playablePositions'], 'playable positions must include the primary position');
+    }
+  });
+export type HotSeatProspect = z.infer<typeof hotSeatProspectSchema>;

@@ -17,6 +17,7 @@
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { formatMoneyForScenario, teamPayrollDollarsOf } from './hot-seat-presentation.js';
+  import { flavorMapOf } from './hot-seat-flavor.js';
   import {
     availableTradeSelection,
     draftNightPiecesForTeam,
@@ -74,6 +75,7 @@
   let recvPlayerIds = $state<string[]>([]);
   let recvAssetIds = $state<string[]>([]);
 
+  const flavorByPlayerId = $derived(flavorMapOf(run));
   const piecesFor = (teamId: string): TradePieceOption[] =>
     draftNightPiecesForTeam({
       teamId,
@@ -83,6 +85,7 @@
       players: run.players,
       abbrOf,
       scenarioId,
+      flavorByPlayerId,
     });
 
   const allUserPieces = $derived(piecesFor(run.userTeamId));

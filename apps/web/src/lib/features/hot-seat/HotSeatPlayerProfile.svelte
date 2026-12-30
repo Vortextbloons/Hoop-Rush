@@ -29,6 +29,7 @@
     teamIdentityOf,
   } from './hot-seat-presentation.js';
   import { playerNameParts } from './hot-seat-roster-presenter.js';
+  import { playerFlavorForState } from './hot-seat-flavor.js';
 
   let {
     run,
@@ -104,6 +105,24 @@
     tierLabel ?? (resolvedStarter === null ? null : resolvedStarter ? 'Starter' : 'Reserve'),
   );
   const resolvedTierHighlight = $derived(tierHighlight || resolvedStarter === true);
+  const flavor = $derived.by(() =>
+    playerFlavorForState(
+      run,
+      player,
+      projectionEntry === null
+        ? new Map()
+        : new Map([
+            [
+              player.playerId,
+              {
+                starter: projectionEntry.starter,
+                projectedMinutes: projectionEntry.projectedMinutes,
+              },
+            ],
+          ]),
+    ),
+  );
+  const showSummary = $derived(!flavor.summary.startsWith('No standout'));
   const patienceTone = $derived(
     resolvedPatience === null
       ? 'default'
@@ -152,6 +171,13 @@
         <span>{formatPositions(player.positions.playable)}</span>
       </div>
 
+      <p class="hs-profile-archetype">
+        {flavor.archetype}{#if flavor.optionTell !== null}
+          <span class="hs-profile-archetype-sep" aria-hidden="true">·</span>
+          {flavor.optionTell}
+        {/if}
+      </p>
+
       <h2 class="hs-profile-name">
         {#if name.firstName !== ''}
           <span class="hs-profile-first">{name.firstName}</span>
@@ -159,12 +185,19 @@
         <span class="hs-profile-surname">{name.lastName}</span>
       </h2>
 
+      {#if showSummary}
+        <p class="hs-profile-summary">{flavor.summary}</p>
+      {/if}
+
       <div class="hs-profile-tags">
         {#if developmentFocus}
           <span class="hs-profile-tag" data-tone="gold">Development focus</span>
         {/if}
         {#each tags as tag (tag.label)}
           <span class="hs-profile-tag" data-tone={tag.tone ?? 'neutral'}>{tag.label}</span>
+        {/each}
+        {#each flavor.chips as chip (chip.label)}
+          <span class="hs-profile-tag" data-tone={chip.tone}>{chip.label}</span>
         {/each}
       </div>
 
@@ -384,6 +417,62 @@
             <dd>{outlook.draftYear}</dd>
           </div>
         {/if}
+        {#if flavor.physicalTell !== null}
+          <div>
+            <dt>Frame</dt>
+            <dd>{flavor.physicalTell}</dd>
+          </div>
+        {/if}
+        {#if flavor.historicalMpgTell !== null}
+          <div>
+            <dt>Source season</dt>
+            <dd>{flavor.historicalMpgTell}</dd>
+          </div>
+        {/if}
+        {#if isUserPlayer && flavor.identity !== null}
+          <div>
+            <dt>Origin</dt>
+            <dd>{flavor.identity.originLabel}</dd>
+          </div>
+          <div>
+            <dt>Build</dt>
+            <dd>{flavor.identity.bodyTypeLabel}</dd>
+          </div>
+          {#if flavor.identity.traits.length > 0}
+            <div>
+              <dt>Persona</dt>
+              <dd>{flavor.identity.traits.join(' · ')}</dd>
+            </div>
+          {/if}
+          <div>
+            <dt>Swing skill</dt>
+            <dd>{flavor.identity.swingSkill}</dd>
+          </div>
+          <div>
+            <dt>Work ethic</dt>
+            <dd>{flavor.identity.workEthicTier}</dd>
+          </div>
+          <div>
+            <dt>Character</dt>
+            <dd>{flavor.identity.characterTier}</dd>
+          </div>
+          <div>
+            <dt>Medicals</dt>
+            <dd>{flavor.identity.injuryHistoryNote}</dd>
+          </div>
+        {/if}
+        {#if flavor.motivationTell !== null}
+          <div>
+            <dt>Motivation</dt>
+            <dd>{flavor.motivationTell}</dd>
+          </div>
+        {/if}
+        {#if flavor.latestInjuryTell !== null}
+          <div>
+            <dt>Last injury</dt>
+            <dd>{flavor.latestInjuryTell}</dd>
+          </div>
+        {/if}
       </dl>
 
       {#if resolvedPatience !== null}
@@ -550,6 +639,14 @@
           <strong class="hs-profile-contract-years">{contract.yearsLabel}</strong>
         </div>
       </div>
+
+      {#if flavor.contractTells.length > 0}
+        <div class="hs-profile-contract-tells" aria-label="Contract notes">
+          {#each flavor.contractTells as tell (tell)}
+            <span class="hs-profile-tag">{tell}</span>
+          {/each}
+        </div>
+      {/if}
 
       <dl class="hs-profile-facts hs-profile-facts-compact">
         {#each contract.rows as row (row.key)}
@@ -775,6 +872,41 @@
     border-color: color-mix(in oklab, var(--hs-gold) 60%, transparent);
     background: color-mix(in oklab, var(--hs-gold) 18%, transparent);
     color: var(--hs-gold-bright);
+  }
+  .hs-profile-tag[data-tone='good'] {
+    border-color: rgb(46 201 113 / 0.4);
+    background: rgb(46 201 113 / 0.1);
+    color: #7ee2a8;
+  }
+  .hs-profile-tag[data-tone='bad'] {
+    border-color: rgb(239 77 77 / 0.4);
+    background: rgb(239 77 77 / 0.1);
+    color: #fca5a5;
+  }
+  .hs-profile-archetype {
+    margin: 0;
+    color: color-mix(in oklab, var(--team-primary) 45%, #f3f1eb);
+    font-family: var(--hs-font-mono);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .hs-profile-archetype-sep {
+    margin: 0 0.45rem;
+    color: var(--hs-dim);
+  }
+  .hs-profile-summary {
+    margin: 0;
+    max-width: 34rem;
+    color: var(--hs-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+  .hs-profile-contract-tells {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
   }
   .hs-profile-vitals {
     display: flex;

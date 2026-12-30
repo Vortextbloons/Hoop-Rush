@@ -22,7 +22,11 @@ import type {
   HotSeatHistoricalSeason,
   HotSeatHistoricalTeam,
 } from './scenarios/types.ts';
-import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
+import {
+  createHotSeatState,
+  hotSeatHealthSettingsForSetup,
+  type HotSeatInitialTeam,
+} from './state.ts';
 import { compareIds } from './util.ts';
 
 /**
@@ -312,6 +316,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     userTeamId,
     teams: initialTeams,
     players,
+    healthSettings: hotSeatHealthSettingsForSetup(setup.injuryFrequency),
   });
   const withFreeAgents: HotSeatState = { ...base, freeAgentPlayers };
   // The variant field is owned by the MyNBA setup contract; attach it

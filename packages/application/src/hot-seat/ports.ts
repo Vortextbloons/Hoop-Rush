@@ -13,20 +13,14 @@ import type {
   MyNbaSaveSummary,
   MyNbaStartingSeason,
 } from './contract.ts';
+import type { ModeClockPort, ModeIdPort, ModeRngPort } from '../runtime/index.ts';
 
-export interface HotSeatClockPort {
-  nowIso(): string;
-}
+export type HotSeatClockPort = ModeClockPort;
 
-export interface HotSeatIdPort {
-  newRunId(): string;
-  newCommandId(): string;
-}
+export type HotSeatIdPort = ModeIdPort;
 
 /** Injected entropy source for run seeds. `next()` returns a float in [0, 1). */
-export interface HotSeatRngPort {
-  next(): number;
-}
+export type HotSeatRngPort = ModeRngPort;
 
 export interface HotSeatDispatchRequest {
   readonly state: HotSeatState;
@@ -87,4 +81,11 @@ export interface HotSeatRepositoryPort {
   loadRun(runId: string): Promise<HotSeatState | null>;
   deleteSlot(runId: string): Promise<void>;
   renameSlot(runId: string, name: string): Promise<void>;
+  /** Copies a slot under a new run id without moving the active pointer. */
+  branchSlot(
+    sourceRunId: string,
+    branchRunId: string,
+    name: string,
+    nowIso: string,
+  ): Promise<void>;
 }

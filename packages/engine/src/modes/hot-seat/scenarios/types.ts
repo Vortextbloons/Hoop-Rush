@@ -102,4 +102,5 @@ export interface CreateHotSeatScenarioStateInput {
   readonly catalog: HotSeatHistoricalCatalog;
   readonly runSeed: import('@hoop-rush/data-contracts').Seed;
   readonly nowIso: string;
+  readonly injuryFrequency?: number;
 }

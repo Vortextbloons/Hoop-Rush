@@ -22,6 +22,7 @@
   } from './hot-seat-league.ts';
   import { flipDurationMs } from './hot-seat-motion.js';
   import { teamColorsOf, teamIdentityOf, userTeamOf } from './hot-seat-presentation.js';
+  import { standingsTellOf } from './hot-seat-flavor.js';
 
   const flipDuration = flipDurationMs();
 
@@ -44,6 +45,14 @@
   const userContext = $derived.by((): CutoffContext | null => {
     const rows = userTeam.conference === 'east' ? east : west;
     return cutoffContextOf(rows, run.userTeamId, NBA_CONFERENCE_PLAYOFF_TEAMS);
+  });
+  const userTell = $derived.by((): string | null => {
+    const rows = userTeam.conference === 'east' ? east : west;
+    const tell = standingsTellOf(rows, run.userTeamId, NBA_CONFERENCE_PLAYOFF_TEAMS);
+    // The chase line duplicates the GB-of-the-cutoff copy below; only the
+    // clinch/elimination/pace tells add new information to the strip.
+    if (tell === null || tell.includes(' GB of the')) return null;
+    return tell;
   });
 
   let mobileConference = $state<'west' | 'east'>(userTeamOf(run).conference);
@@ -204,7 +213,11 @@
           #{context.row.seed}
           {team.displayName}
         </strong>
-        <span class="block text-xs text-[var(--hs-muted)]">{pictureLine(context)}</span>
+        <span class="block text-xs text-[var(--hs-muted)]">
+          {pictureLine(context)}{#if userTell !== null}
+            · {userTell}
+          {/if}
+        </span>
       </span>
       <span class="text-right">
         <span class="hs-num block text-2xl font-extrabold">

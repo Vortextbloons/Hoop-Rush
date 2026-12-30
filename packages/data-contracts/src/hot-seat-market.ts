@@ -1,0 +1,148 @@
+import { z } from 'zod';
+import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
+import { tradeProposalSchema } from './trade.ts';
+import { _assetIdSchema, _shortName } from './hot-seat-core.ts';
+import { _ledgerEntryBase } from './hot-seat-coaching.ts';
+
+
+export const hotSeatTradeLedgerEntrySchema = z.object({
+  ..._ledgerEntryBase,
+  kind: z.literal('trade'),
+  partnerTeamId: franchiseIdSchema,
+  partnerTeamName: _shortName,
+  outgoingPlayerNames: z.array(_shortName).max(15),
+  incomingPlayerNames: z.array(_shortName).max(15),
+  outgoingAssetLabels: z.array(z.string().min(1).max(120)).max(15),
+  incomingAssetLabels: z.array(z.string().min(1).max(120)).max(15),
+  netValueGain: z.number(),
+  note: z.string().min(1).max(320),
+});
+export type HotSeatTradeLedgerEntry = z.infer<typeof hotSeatTradeLedgerEntrySchema>;
+
+export const hotSeatDraftLedgerEntrySchema = z.object({
+  ..._ledgerEntryBase,
+  kind: z.literal('draft-pick'),
+  pickId: _assetIdSchema,
+  pickNumber: z.number().int().min(1).max(60),
+  round: z.union([z.literal(1), z.literal(2)]),
+  prospectId: _assetIdSchema,
+  prospectName: _shortName,
+  teamId: franchiseIdSchema,
+  teamName: _shortName,
+  trueOverall: z.number().int().min(40).max(99),
+  scoutedOverall: z.number().int().min(40).max(99),
+  historicalPlayerId: z.string().min(1).max(80).optional(),
+  note: z.string().min(1).max(320),
+});
+export type HotSeatDraftLedgerEntry = z.infer<typeof hotSeatDraftLedgerEntrySchema>;
+
+export const hotSeatGmLedgerEntrySchema = z.discriminatedUnion('kind', [
+  hotSeatTradeLedgerEntrySchema,
+  hotSeatDraftLedgerEntrySchema,
+]);
+export type HotSeatGmLedgerEntry = z.infer<typeof hotSeatGmLedgerEntrySchema>;
+
+export const hotSeatLeagueTransactionSchema = z.object({
+  transactionId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  slot: z.number().int().min(0).max(82).nullable(),
+  kind: z.literal('ai-trade'),
+  teamAId: franchiseIdSchema,
+  teamAName: _shortName,
+  teamBId: franchiseIdSchema,
+  teamBName: _shortName,
+  teamAOutgoingPlayerNames: z.array(_shortName).max(10),
+  teamAOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
+  teamBOutgoingPlayerNames: z.array(_shortName).max(10),
+  teamBOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10),
+  teamANetGain: z.number(),
+  teamBNetGain: z.number(),
+  teamCId: franchiseIdSchema.nullable().default(null),
+  teamCName: _shortName.nullable().default(null),
+  teamCOutgoingPlayerNames: z.array(_shortName).max(10).default([]),
+  teamCOutgoingAssetLabels: z.array(z.string().min(1).max(120)).max(10).default([]),
+  teamCNetGain: z.number().nullable().default(null),
+  summary: z.string().min(1).max(320),
+});
+export type HotSeatLeagueTransaction = z.infer<typeof hotSeatLeagueTransactionSchema>;
+
+export const HOT_SEAT_TRADE_MARKET_WINDOWS = [
+  'quiet-early',
+  'ramp-up',
+  'deadline-week',
+  'offseason',
+] as const;
+export const hotSeatTradeMarketWindowSchema = z.enum(HOT_SEAT_TRADE_MARKET_WINDOWS);
+export type HotSeatTradeMarketWindow = z.infer<typeof hotSeatTradeMarketWindowSchema>;
+
+export const HOT_SEAT_TRADE_RUMOR_KINDS = [
+  'quiet-feeler',
+  'buyer-window',
+  'seller-window',
+  'star-demand',
+  'pick-shopping',
+  'salary-dump',
+  'three-team',
+] as const;
+export const hotSeatTradeRumorKindSchema = z.enum(HOT_SEAT_TRADE_RUMOR_KINDS);
+export type HotSeatTradeRumorKind = z.infer<typeof hotSeatTradeRumorKindSchema>;
+
+/**
+ * A seeded market rumor tied to a real package the AI will try to close at
+ * `resolveSlot` (null in the offseason). Open rumors are the pre-deal buzz;
+ * `executed`/`fizzled` outcomes keep the wire honest after the fact.
+ */
+export const hotSeatTradeRumorSchema = z.object({
+  rumorId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  marketWindow: hotSeatTradeMarketWindowSchema,
+  kind: hotSeatTradeRumorKindSchema,
+  status: z.enum(['open', 'executed', 'fizzled']),
+  slot: z.number().int().min(0).max(82).nullable(),
+  resolveSlot: z.number().int().min(0).max(82).nullable(),
+  playerId: playerIdSchema.nullable(),
+  playerName: _shortName.nullable(),
+  teamId: franchiseIdSchema,
+  teamName: _shortName,
+  partnerTeamId: franchiseIdSchema.nullable(),
+  partnerTeamName: _shortName.nullable(),
+  thirdTeamId: franchiseIdSchema.nullable().default(null),
+  thirdTeamName: _shortName.nullable().default(null),
+  headline: z.string().min(1).max(160),
+  detail: z.string().min(1).max(320),
+  confidence: z.number().int().min(0).max(100),
+  proposal: tradeProposalSchema.nullable(),
+});
+export type HotSeatTradeRumor = z.infer<typeof hotSeatTradeRumorSchema>;
+
+export const HOT_SEAT_INCOMING_OFFER_STATUSES = [
+  'pending',
+  'accepted',
+  'declined',
+  'expired',
+] as const;
+export const hotSeatIncomingOfferStatusSchema = z.enum(HOT_SEAT_INCOMING_OFFER_STATUSES);
+export type HotSeatIncomingOfferStatus = z.infer<typeof hotSeatIncomingOfferStatusSchema>;
+
+/**
+ * A rival offer sitting in the user's inbox until it is answered or its
+ * clock runs out. `expiresSlot` is a regular-season slot in-season and
+ * null for offseason offers (they lapse when the offseason phase ends).
+ */
+export const hotSeatIncomingTradeOfferSchema = z.object({
+  offerId: z.string().min(1).max(96),
+  seasonKey: seasonKeySchema,
+  partnerTeamId: franchiseIdSchema,
+  partnerTeamName: _shortName,
+  proposal: tradeProposalSchema,
+  reason: z.string().min(1).max(320),
+  status: hotSeatIncomingOfferStatusSchema,
+  marketWindow: hotSeatTradeMarketWindowSchema,
+  createdSlot: z.number().int().min(0).max(82).nullable(),
+  expiresSlot: z.number().int().min(0).max(82).nullable(),
+  resolvedSlot: z.number().int().min(0).max(82).nullable().default(null),
+  edited: z.boolean().default(false),
+  userNetGain: z.number(),
+  partnerNetGain: z.number(),
+});
+export type HotSeatIncomingTradeOffer = z.infer<typeof hotSeatIncomingTradeOfferSchema>;

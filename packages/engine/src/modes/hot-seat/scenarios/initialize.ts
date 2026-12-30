@@ -3,7 +3,11 @@ import {
   type HotSeatDraftAsset,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
-import { createHotSeatState, type HotSeatInitialTeam } from '../state.ts';
+import {
+  createHotSeatState,
+  hotSeatHealthSettingsForSetup,
+  type HotSeatInitialTeam,
+} from '../state.ts';
 import { compareIds } from '../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
@@ -163,6 +167,7 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     teams,
     players,
     ownerMandate: definition.mandate,
+    healthSettings: hotSeatHealthSettingsForSetup(input.injuryFrequency),
   });
   const withPicks = applyScenarioPickObligations(base, definition);
   return withHeaderScenarioId(withPicks, definition.id);

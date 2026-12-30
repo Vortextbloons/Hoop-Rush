@@ -1,0 +1,247 @@
+import type { FranchiseId, HotSeatOffseasonFreeAgent, HotSeatNegotiation, HotSeatOffseasonState, HotSeatPlayer, HotSeatRoleExpectation, HotSeatRolePromise, HotSeatState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonWave, TradePlayer } from '@hoop-rush/data-contracts';
+import { fnv1a32, hex32 } from '../../sim/rng.ts';
+import { ROLE_PROMISE_TEMPLATES, buildOffseasonCapSheet, expectedMarketSalaryDollars, isOneTimeOffseasonTool, motivationForPlayer } from '../../offseason/index.ts';
+import type { RoleRosterPlayer } from '../../offseason/index.ts';
+import { birdRightsCapHoldDollarsFor, waveForOverall } from '../../offseason/market.ts';
+import { computeHotSeatStandings } from './projections.ts';
+import { hotSeatOffseasonSeed } from './seeds.ts';
+import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
+import { activeHardCapLockForTeam, applyActiveFrozenPickToCapSheet, applyHardCapLockToCapSheet } from './hard-cap.ts';
+import { clamp, compareIds } from './util.ts';
+
+export function _standardSlotCountFor(state: HotSeatState, teamId: string): number {
+  return state.players.filter(
+    (player) => player.teamId === teamId && rosterSlotOf(player) !== 'two-way',
+  ).length;
+}
+
+export const _RFA_MIN_MATCH_PATIENCE = 35;
+/** Free agents processed per market day inside a wave (day-by-day FA). */
+export const HOT_SEAT_FREE_AGENCY_DAY_LIMIT = 4;
+
+export interface HotSeatFreeAgentOfferInput {
+  readonly contractType: OffseasonContractType;
+  readonly firstYearSalaryDollars: number;
+  readonly years: number;
+  readonly option: OffseasonContractOption;
+  readonly role?: HotSeatRoleExpectation;
+  readonly minutes?: number;
+  readonly raisePercent?: number;
+  readonly noTradeClause?: boolean;
+}
+
+export function _promiseFromInput(
+  teamId: string,
+  input: { readonly role?: HotSeatRoleExpectation; readonly minutes?: number },
+): HotSeatRolePromise | undefined {
+  if (input.role === undefined) return undefined;
+  const minutes =
+    input.minutes === undefined ? undefined : Math.max(0, Math.min(48, Math.round(input.minutes)));
+  return {
+    teamId: teamId as HotSeatRolePromise['teamId'],
+    role: input.role,
+    ...(minutes === undefined ? {} : { minutes }),
+  };
+}
+
+export function _freeAgencyDayOf(session: HotSeatOffseasonState): number {
+  return session.freeAgencyDay ?? 0;
+}
+
+export function _negotiationOf(
+  session: HotSeatOffseasonState,
+  playerId: string,
+): HotSeatNegotiation | null {
+  return session.negotiations?.find((entry) => entry.playerId === playerId) ?? null;
+}
+
+export function _upsertNegotiation(
+  session: HotSeatOffseasonState,
+  next: HotSeatNegotiation,
+): HotSeatNegotiation {
+  const list = [...(session.negotiations ?? [])];
+  const index = list.findIndex((entry) => entry.playerId === next.playerId);
+  if (index >= 0) list[index] = next;
+  else list.push(next);
+  list.sort((left, right) => compareIds(left.playerId, right.playerId));
+  session.negotiations = list;
+  return next;
+}
+
+export function _persistRolePromise(
+  state: HotSeatState,
+  playerId: string,
+  promise: HotSeatRolePromise,
+): void {
+  state.rolePromises = { ...(state.rolePromises ?? {}), [playerId]: promise };
+  if (promise.teamId === state.userTeamId) {
+    const minutes = promise.minutes ?? ROLE_PROMISE_TEMPLATES[promise.role].projectedMinutes;
+    state.coaching = {
+      ...state.coaching,
+      minuteTargets: { ...(state.coaching.minuteTargets ?? {}), [playerId]: minutes },
+    };
+  }
+}
+
+export function _toTradePlayer(player: HotSeatPlayer): TradePlayer {
+  const age = clamp(Math.round(player.age), 18, 45);
+  return {
+    playerId: player.playerId,
+    displayName: player.displayName,
+    teamId: player.teamId,
+    age,
+    overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
+    positions: [...player.positions.playable],
+    yearsOfService: Math.max(0, Math.min(30, age - 19)),
+    contract: {
+      salaryDollars: player.contract.salaryDollars,
+      yearsRemaining: player.contract.yearsRemaining,
+      rookieScale: player.contract.rookieScale,
+      option: player.contract.optionType !== 'none',
+      optionType: player.contract.optionType,
+      birdRights: player.contract.birdRights,
+      ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
+    },
+  };
+}
+
+export function _teamNameOf(state: HotSeatState, teamId: string): string {
+  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+}
+
+export function _teamOf(state: HotSeatState, teamId: string) {
+  const team = state.teams.find((entry) => entry.teamId === teamId);
+  if (team === undefined) throw new Error(`hot seat offseason: unknown team ${teamId}`);
+  return team;
+}
+
+export function _playerOf(state: HotSeatState, playerId: string): HotSeatPlayer {
+  const player = state.players.find((entry) => entry.playerId === playerId);
+  if (player === undefined) throw new Error(`hot seat offseason: unknown player ${playerId}`);
+  return player;
+}
+
+export function _freeAgentPlayerOf(entry: HotSeatOffseasonFreeAgent): HotSeatPlayer {
+  return { ...entry.player, teamId: entry.incumbentTeamId };
+}
+
+export function _createFreeAgentEntry(
+  state: HotSeatState,
+  player: HotSeatPlayer,
+  incumbentTeamId: FranchiseId,
+  incumbentTeamName: string,
+): HotSeatOffseasonFreeAgent {
+  const tradePlayer = _toTradePlayer(player);
+  const seed = hotSeatOffseasonSeed(state.runSeed, state.seasonYear);
+  return {
+    player: structuredClone(player),
+    incumbentTeamId,
+    incumbentTeamName,
+    birdRights: player.contract.birdRights,
+    motivation: motivationForPlayer(
+      {
+        playerId: player.playerId,
+        age: tradePlayer.age,
+        overall: tradePlayer.overall,
+        birdRights: player.contract.birdRights,
+      },
+      seed,
+      state.seasonYear,
+    ),
+    wave: waveForOverall(tradePlayer.overall),
+    expectedSalaryDollars: expectedMarketSalaryDollars(
+      tradePlayer,
+      state.seasonYear,
+      state.header.startedSeasonYear,
+    ),
+    franchisePatience: player.starPatience,
+  };
+}
+
+export function _usedToolsForTeam(session: HotSeatOffseasonState, teamId: string): OffseasonContractType[] {
+  const tools = new Set<OffseasonContractType>();
+  for (const signing of session.signings) {
+    if (signing.teamId !== teamId) continue;
+    if (isOneTimeOffseasonTool(signing.contract.contractType)) {
+      tools.add(signing.contract.contractType);
+    }
+  }
+  return [...tools].sort(compareIds);
+}
+
+export function _payscaleForTeam(state: HotSeatState, session: HotSeatOffseasonState, teamId: string) {
+  const roster = state.players.filter((player) => player.teamId === teamId);
+  const payrollDollars =
+    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
+    deadMoneyDueThisSeason(state, teamId);
+  const unsignedBirdFas = session.freeAgents.filter(
+    (fa) =>
+      fa.incumbentTeamId === teamId &&
+      fa.birdRights &&
+      !session.signings.some((signing) => signing.playerId === fa.player.playerId),
+  );
+  const birdRightsFreeAgentIds = unsignedBirdFas.map((fa) => fa.player.playerId);
+  let capHoldDollars = 0;
+  for (const fa of unsignedBirdFas) {
+    capHoldDollars += birdRightsCapHoldDollarsFor(
+      _toTradePlayer(fa.player),
+      state.seasonYear,
+      state.header.startedSeasonYear,
+    );
+  }
+  const usedTools = _usedToolsForTeam(session, teamId);
+  const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
+  const baseCapSheet = buildOffseasonCapSheet({
+    teamId,
+    payrollDollars,
+    capHoldDollars,
+    birdRightsFreeAgentIds,
+    usedTools,
+    seasonYear: state.seasonYear,
+    baseSeasonYear: state.header.startedSeasonYear,
+    deadMoneyDollars,
+  });
+  const capSheet = applyActiveFrozenPickToCapSheet(
+    applyHardCapLockToCapSheet(baseCapSheet, activeHardCapLockForTeam(state, teamId)),
+    state,
+    teamId,
+  );
+  return { roster, payrollDollars, capSheet, usedTools };
+}
+
+export function _standingsRecord(state: HotSeatState, teamId: string): { wins: number; losses: number } {
+  const standings = computeHotSeatStandings(state);
+  const row = [...standings.east, ...standings.west].find((entry) => entry.teamId === teamId);
+  if (row !== undefined && row.gamesPlayed > 0) {
+    return { wins: row.wins, losses: row.losses };
+  }
+  const archived = state.history[state.history.length - 1]?.standings.find(
+    (entry) => entry.teamId === teamId,
+  );
+  if (archived !== undefined) return { wins: archived.wins, losses: archived.losses };
+  return { wins: 41, losses: 41 };
+}
+
+export function _rosterRolePlayers(roster: readonly HotSeatPlayer[]): RoleRosterPlayer[] {
+  return roster.map((player) => ({
+    overall: Math.round(player.summaryRatings.overallRating),
+    positions: [...player.positions.playable],
+  }));
+}
+
+export function _betterOffer(left: OffseasonContractOffer, right: OffseasonContractOffer): boolean {
+  if (left.firstYearSalaryDollars !== right.firstYearSalaryDollars) {
+    return left.firstYearSalaryDollars > right.firstYearSalaryDollars;
+  }
+  if (left.years !== right.years) return left.years > right.years;
+  return left.guaranteedDollars > right.guaranteedDollars;
+}
+
+export function _offerIdFor(
+  wave: OffseasonWave,
+  teamId: string,
+  playerId: string,
+  tool: OffseasonContractType,
+): string {
+  return `off-${tool}-${hex32(fnv1a32(`${wave}:${teamId}:${playerId}:${tool}`))}`;
+}

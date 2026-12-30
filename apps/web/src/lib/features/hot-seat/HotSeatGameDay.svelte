@@ -42,6 +42,7 @@
     userTeamOf,
   } from './hot-seat-presentation.js';
   import { flipDurationMs } from './hot-seat-motion.js';
+  import { recordBookLinesOf } from './hot-seat-flavor.js';
 
   const flipDuration = flipDurationMs();
 
@@ -402,6 +403,13 @@
     return matches.at(-1) ?? null;
   });
 
+  /** True while your own series is still undecided — the only state where "Sim series" applies. */
+  const userSeriesLive = $derived(
+    userLatestSeries !== null &&
+      playoffs?.userFinish === null &&
+      seriesWinnerOf(userLatestSeries, 4) === null,
+  );
+
   const userEliminatedRound = $derived.by((): string | null => {
     if (playoffs === null || userIsChampion) return null;
     if (playoffs.userFinish === null || playoffs.userFinish === 'missed') return null;
@@ -519,9 +527,20 @@
   const showLocalFinish = $derived(
     pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 0 && pacing.gamesLeftToSeasonEnd <= 10,
   );
+  const recordLines = $derived(recordBookLinesOf(run));
 </script>
 
 <div class="hs-gd grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3">
+  {#if recordLines.length > 0}
+    <p class="m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[var(--hs-muted)]" aria-label="Season record-book lines">
+      {#each recordLines as line (line.label)}
+        <span>
+          <strong class="text-[var(--hs-ink)]">{line.label}:</strong>
+          {line.text}
+        </span>
+      {/each}
+    </p>
+  {/if}
   {#if run.phase === 'regular-season'}
     <SeasonSimSurface
       eyebrow={simEyebrow}
@@ -963,6 +982,17 @@
             >
               <Play size={14} aria-hidden="true" /> Sim next game
             </Button>
+            {#if userSeriesLive}
+              <Button
+                tone="ghost"
+                size="sm"
+                loading={controller.busy}
+                disabled={controller.busy || controller.batchSimulating}
+                onclick={() => void controller.simPlayoffSeries()}
+              >
+                <FastForward size={14} aria-hidden="true" /> Sim series
+              </Button>
+            {/if}
           {/if}
           <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
             Open League <ArrowRight size={13} aria-hidden="true" />

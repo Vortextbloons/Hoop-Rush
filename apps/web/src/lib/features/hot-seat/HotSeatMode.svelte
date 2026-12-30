@@ -96,6 +96,15 @@
     await controller.startMyNba(validated.setup, name);
   }
 
+  async function continueHistorical(): Promise<void> {
+    if (controller === null) return;
+    const ok = await controller.dispatch(
+      { type: 'continue-hot-seat-run' },
+      { busyLabel: 'Continuing ungraded…' },
+    );
+    if (ok) controller.openActiveRun();
+  }
+
   const activeRun = $derived(controller?.run ?? null);
   const activeScenarioId = $derived(activeRun?.header.scenarioId ?? controller?.selectedScenarioId);
   const backdropMode = $derived<'entry' | 'hub'>(
@@ -173,6 +182,8 @@
           {#if isHistoricalMyNbaRun(activeRun)}
             <HistoricalResult
               state={activeRun}
+              continueBusy={controller.busy}
+              onContinue={() => void continueHistorical()}
               onBack={() => controller?.backToShelf()}
               onReplayScenario={(scenarioId) => void replayHistorical(scenarioId)}
             />

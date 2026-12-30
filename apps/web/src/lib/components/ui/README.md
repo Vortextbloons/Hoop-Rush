@@ -190,7 +190,7 @@ the components never import engine or data-contract domain types.
 | Component | Use / notes |
 | --- | --- |
 | `PlayerPortrait.svelte` | Circle/cutout/hero/thumb portraits with shared-art resolution and monogram fallback. Replaces the old Hot Seat-only portrait. |
-| `DeckPortrait.svelte` | Portrait-deck descriptor renderer: `/portraits/{portraitId}.webp` with recipe (mirror/crop/lighting/era/collar/face gear) and monogram-well fallback. `PlayerPortrait` renders it when a `descriptor` prop is passed (generated Hot Seat rookies, Photo Creator). |
+| `DeckPortrait.svelte` | Portrait-deck descriptor renderer: the slot's real catalog headshot (NBA CDN → Basketball-Reference → local `/portraits/` pack, per `deck-photo-sources.ts`) rendered naturally with recipe crop/mirror/face gear and monogram-well fallback. `PlayerPortrait` renders it when a `descriptor` prop is passed (generated Hot Seat rookies, Photo Creator). |
 | `RatingRing.svelte` | Animated OVR ring (`xs`–`lg`), extracted from Hot Seat. Registered `--ui-ring-*` transitions live in `foundations-motion.css`. |
 | `RosterList.svelte` | Selectable roster rows: portrait, badges, meta, OVR ring, minutes, optional row-action snippet; selected state uses `--ui-select-bg/fg`. Hot Seat's `HotSeatRosterList` and Rewrite's roster tab are thin adapters. |
 | `PlayerSpotlight.svelte` | Master-detail selected player panel: portrait frame, name lockup, badges, status cells, optional meta/actions snippets, per-game production block and key-attribute bars, ← → cycling. |

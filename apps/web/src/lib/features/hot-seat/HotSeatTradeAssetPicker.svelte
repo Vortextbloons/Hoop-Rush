@@ -15,6 +15,7 @@
   import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
   import { assetShortLabel, formatMoneyForScenario } from './hot-seat-presentation.js';
   import { draftAssetTradePieceOf, playerTradePieceOf } from './hot-seat-trade.js';
+  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   type PositionFilter = 'ALL' | Position;
 
@@ -29,6 +30,7 @@
 
   let {
     kind,
+    flavorByPlayerId = undefined,
     players,
     assets,
     selectedPlayerId,
@@ -46,6 +48,7 @@
     onShop,
   }: {
     kind: 'player' | 'draft-asset';
+    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
     players: readonly HotSeatPlayer[];
     assets: readonly HotSeatDraftAsset[];
     selectedPlayerId: string;
@@ -124,9 +127,15 @@
   }
 
   function shopPlayerPiece(player: HotSeatPlayer) {
+    const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
     return {
-      ...playerTradePieceOf(player, scenarioId),
-      meta: `${player.positions.primary} \u00B7 Age ${String(player.age)} \u00B7 ${String(player.contract.yearsRemaining)}y left`,
+      ...playerTradePieceOf(
+        player,
+        scenarioId,
+        flavor?.topTrait != null ? [flavor.topTrait] : [],
+        flavor?.archetype ?? null,
+      ),
+      meta: `${player.positions.primary}${flavor !== null ? ` \u00B7 ${flavor.archetype}` : ''} \u00B7 Age ${String(player.age)} \u00B7 ${String(player.contract.yearsRemaining)}y left`,
     };
   }
 

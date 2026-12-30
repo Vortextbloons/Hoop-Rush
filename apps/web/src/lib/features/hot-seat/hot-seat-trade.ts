@@ -14,6 +14,7 @@ import {
   formatMoneyForScenario,
   formatSignedMoneyForScenario,
 } from './hot-seat-presentation.js';
+import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
 export const TRADE_GOLD = '#ffda46';
 
@@ -232,13 +233,14 @@ export function playerTradePieceOf(
   player: HotSeatPlayer,
   scenarioId: string | undefined,
   tags: readonly string[] = [],
+  archetype: string | null = null,
 ): TradePieceOption {
   return {
     id: player.playerId,
     kind: 'player',
     group: 'player',
     label: player.displayName,
-    meta: `${player.positions.primary} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}`,
+    meta: `${player.positions.primary}${archetype !== null ? ` · ${archetype}` : ''} · ${String(player.contract.yearsRemaining)}y · ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}`,
     overall: Math.round(player.summaryRatings.overallRating),
     playerId: player.playerId,
     locked: false,
@@ -300,6 +302,7 @@ export function draftNightPiecesForTeam(input: {
   readonly players: readonly HotSeatPlayer[];
   readonly abbrOf: (id: string) => string;
   readonly scenarioId: string | undefined;
+  readonly flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
 }): TradePieceOption[] {
   const live: TradePieceOption[] = input.remainingSlots
     .filter((slot) => slot.teamId === input.teamId)
@@ -351,11 +354,13 @@ export function draftNightPiecesForTeam(input: {
     .filter((player) => player.teamId === input.teamId)
     .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)
     .map((player) => {
+      const flavor = input.flavorByPlayerId?.get(player.playerId) ?? null;
       const piece = playerTradePieceOf(player, input.scenarioId);
       const locked = player.contract.noTradeClause === true;
       return {
         ...piece,
-        meta: `${player.positions.primary} · ${String(Math.round(player.summaryRatings.overallRating))} OVR · ${formatMoneyForScenario(player.contract.salaryDollars, input.scenarioId)}`,
+        meta: `${player.positions.primary}${flavor !== null ? ` · ${flavor.archetype}` : ''} · ${String(Math.round(player.summaryRatings.overallRating))} OVR · ${formatMoneyForScenario(player.contract.salaryDollars, input.scenarioId)}`,
+        tags: flavor?.topTrait != null ? [flavor.topTrait] : piece.tags,
         locked,
         lockLabel: locked ? 'No-trade' : null,
       };

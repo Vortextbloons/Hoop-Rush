@@ -22,6 +22,7 @@
   import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
   import {
     brandOfRun,
+    canOpenFrozenReport,
     clockLabelForRun,
     controllerTabForShellTab,
     deadlineStatusOf,
@@ -58,7 +59,7 @@
   const darkLogo = $derived(isDarkLogoTeam(team.teamId));
   const titles = $derived(titlesWonByUser(run));
   const steps = $derived(seasonLoopSteps(run.phase));
-  const wireBadgeCount = $derived(run.gmLedger.length + run.patienceEvents.length);
+  const wireBadgeCount = $derived(controller.wireUnreadCount);
   const injuredCount = $derived(
     Object.values(run.season.health[run.userTeamId]?.players ?? {}).filter(
       (player) => player.injuryGamesRemaining > 0,
@@ -194,7 +195,7 @@
         <span class="hidden sm:inline">{ownerPressure ? 'Wall' : 'Saves'}</span>
       </Button>
 
-      {#if run.frozenOutcome !== null}
+      {#if canOpenFrozenReport(run)}
         <Button size="sm" tone="ghost" onclick={() => controller.openFrozenReport()}>
           {showsChallengeReport(variant) ? 'Challenge report' : 'Report'}
         </Button>

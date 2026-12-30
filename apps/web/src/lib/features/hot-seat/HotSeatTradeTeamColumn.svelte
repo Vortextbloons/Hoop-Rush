@@ -24,6 +24,7 @@
     salaryDeltaToneOf,
     tradeBlockTagLabel,
   } from './hot-seat-trade.js';
+  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   let {
     side,
@@ -39,6 +40,7 @@
     payrollDeltaSim,
     abbrOf,
     playerTagsById = undefined,
+    flavorByPlayerId = undefined,
     assetTagsById = undefined,
     frozenAssetIds = undefined,
     onTogglePlayer,
@@ -57,6 +59,7 @@
     payrollDeltaSim: number;
     abbrOf: (id: string) => string;
     playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
     assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (playerId: string) => void;
@@ -78,6 +81,11 @@
     headlinePlayer === null
       ? ''
       : formatMoneyForScenario(headlinePlayer.contract.salaryDollars, scenarioId),
+  );
+  const headlineArchetype = $derived(
+    headlinePlayer === null
+      ? null
+      : (flavorByPlayerId?.get(headlinePlayer.playerId)?.archetype ?? null),
   );
   const pickLabel = $derived(headlineAsset === null ? '' : assetShortLabel(headlineAsset, abbrOf));
   const packageLabel = $derived(
@@ -154,8 +162,10 @@
         </span>
         <strong class="trade-hero-name">{headlinePlayer.displayName}</strong>
         <span class="trade-hero-meta">
-          {headlinePlayer.positions.primary} · {headlineSalary} · {headlinePlayer.contract
-            .yearsRemaining}y
+          {headlinePlayer.positions.primary}{#if headlineArchetype !== null}
+            · {headlineArchetype}
+          {/if}
+          · {headlineSalary} · {headlinePlayer.contract.yearsRemaining}y
         </span>
       </div>
     {:else if headlineAsset !== null}
@@ -192,11 +202,16 @@
       <div class="trade-slot-list">
         {#each roster as player (player.playerId)}
           {@const selected = selectedPlayerIds.includes(player.playerId)}
+          {@const flavor = flavorByPlayerId?.get(player.playerId) ?? null}
           <TradePieceOptionRow
             piece={playerTradePieceOf(
               player,
               scenarioId,
-              playerTagsById?.get(player.playerId) ?? [],
+              [
+                ...(playerTagsById?.get(player.playerId) ?? []),
+                ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
+              ],
+              flavor?.archetype ?? null,
             )}
             {selected}
             ariaLabel={`${selected ? 'Remove' : 'Add'} ${player.displayName}, ${player.positions.primary}, ${String(Math.round(player.summaryRatings.overallRating))} overall, ${formatMoneyForScenario(player.contract.salaryDollars, scenarioId)} salary`}

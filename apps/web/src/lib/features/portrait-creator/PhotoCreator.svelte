@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import {
     PORTRAIT_BUILD_VIBES,
     PORTRAIT_COLLAR_VIBES,
@@ -14,7 +13,6 @@
     type PortraitRecipe,
   } from '@hoop-rush/data-contracts';
   import { Copy, Dices, RotateCcw, Save } from '@lucide/svelte';
-  import { staticAsset } from '#lib/asset-url.js';
   import DeckPortrait from '#lib/components/basketball/DeckPortrait.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -32,6 +30,7 @@
     creatorDeckManifest,
     filterDeckSlots,
     findDeckSlot,
+    hasDeckPhoto,
     parseStoredCreatorLook,
     prettyPortraitTag,
     randomCreatorLook,
@@ -65,21 +64,12 @@
   let message = $state<string | null>(null);
   let messageTone = $state<'success' | 'danger'>('success');
   let copied = $state(false);
-  let photoPackAvailable = $state(false);
 
   const currentSlot = $derived(findDeckSlot(manifest, descriptor.portraitId) ?? initialSlot);
   const filteredSlots = $derived(filterDeckSlots(manifest, filters));
   const recipe = $derived(descriptor.recipe);
-
-  onMount(() => {
-    const firstId = manifest.slots[0]?.portraitId;
-    if (firstId === undefined) return;
-    void fetch(staticAsset(`/portraits/${firstId}.webp`), { method: 'HEAD' })
-      .then((response) => {
-        photoPackAvailable = response.ok;
-      })
-      .catch(() => undefined);
-  });
+  const hasPhotoSource = $derived(hasDeckPhoto(descriptor.portraitId));
+  const deckHasPhotos = manifest.slots.some((slot) => hasDeckPhoto(slot.portraitId));
 
   function showMessage(text: string, tone: 'success' | 'danger' = 'success'): void {
     message = text;
@@ -188,7 +178,7 @@
           {descriptor}
           {displayName}
           eager={true}
-          showPlaceholderMeta={!photoPackAvailable}
+          showPlaceholderMeta={!hasPhotoSource}
         />
         <div class="creator-badges">
           <Badge tone={descriptor.tier === 'hero' ? 'accent' : 'neutral'}>
@@ -208,13 +198,13 @@
           bind:value={displayName}
           maxlength={96}
           class="mt-4"
-          hint="Shown on the monogram well until the photo pack is imported."
+          hint="Shown on the well until the face photo loads."
         />
         {#if message !== null}
           <Alert tone={messageTone} class="mt-4">{message}</Alert>
-        {:else if !photoPackAvailable}
+        {:else if !hasPhotoSource}
           <Alert tone="info" class="mt-4">
-            Photo pack not imported yet — faces render as deck placeholders. Drop licensed portraits
+            No headshot source for this face yet — it renders as a deck placeholder. Drop portraits
             at <code>/portraits/&#123;portraitId&#125;.webp</code> and they appear here with no code change.
           </Alert>
         {/if}
@@ -298,7 +288,7 @@
               >
                 <DeckPortrait
                   descriptor={slotPreviewDescriptor(slot)}
-                  attemptPhoto={photoPackAvailable}
+                  attemptPhoto={deckHasPhotos}
                 />
                 <span class="creator-tile-id">{slot.portraitId}</span>
                 <span class="creator-tile-meta">

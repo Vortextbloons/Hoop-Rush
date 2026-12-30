@@ -4,36 +4,37 @@
  *
  * The prospect portrait deck (createMockPortraitDeckManifest) ships 328
  * metadata slots (pp-std-001..300, pp-hero-001..028) whose photos were
- * never imported, so generated rookies rendered as monogram wells. This
- * script fills every slot with a real NBA player's headshot, matched to
- * the slot by:
+ * never imported, so generated rookies rendered as monogram wells in the
+ * draft auto-generator and in Photo Creator. This script fills every slot
+ * with ONE real NBA player's existing catalog headshot (no age variants),
+ * matched to the slot by:
  *
- *   - region bucket, from the source player's Basketball-Reference
- *     birthplace country (mapped below to the game's heritage buckets,
- *     following the name-pool semantics in
- *     packages/engine/src/prospect-gen/name-pools.ts), and
+ *   - region bucket, from the source player's birthplace country
+ *     (Wikipedia infobox `birth_place`, fetched in batches of 50 titles),
+ *     mapped to the game's heritage buckets following the name-pool
+ *     semantics in packages/engine/src/prospect-gen/name-pools.ts, and
  *   - build vibe, from the player's catalog height (guard <= 77in,
  *     wing 78-81in, big >= 82in).
  *
- * Source photos are consumed the same way real-player headshots already
- * are in this app: hotlinked NBA CDN headshots
+ * Photos are consumed the same way real-player headshots already are in
+ * this app: hotlinked NBA CDN headshots
  * (cdn.nba.com/headshots/.../{playerExternalId}.png) with
  * Basketball-Reference portraits as fallback. No image files are
  * committed; only the portraitId -> source-player mapping is generated
  * at apps/web/src/lib/features/portrait-creator/deck-photo-sources.ts.
  *
- * Candidate players are real catalog players (players-index.json),
- * ranked least-recognizable first within quality tiers (NBA CDN
- * headshot available, then modern peak, then lower peak overall) so
- * fictional rookies rarely wear a superstar's face. Every assigned
- * image URL is fetched and checked (status, magic bytes, minimum size
- * — the NBA CDN serves a ~5KB silhouette placeholder for player ids
- * with no headshot) before a slot keeps it.
+ * Candidates are real catalog players (players-index.json), ranked
+ * least-recognizable first within quality tiers (NBA CDN headshot
+ * available, then most-recent peak, then lowest peak overall) so
+ * fictional rookies rarely wear a superstar's face. Every assigned image
+ * URL is fetched and checked (status, magic bytes, minimum size — the
+ * NBA CDN serves a ~5KB silhouette placeholder for ids with no headshot)
+ * before a slot keeps it.
  *
- * Birthplaces are scraped from each candidate's Basketball-Reference
- * player page and cached as JSON (default %TEMP%/hoop-rush-deck-birthplaces.json,
- * override with --cache=<path>) so reruns only fetch new candidates.
- * Scraping stops adaptively once every slot can be filled.
+ * Birthplaces are cached as JSON (default
+ * %TEMP%/hoop-rush-deck-birthplaces.json, override with --cache=<path>)
+ * so reruns only fetch new candidates. Scraping stops adaptively once
+ * every slot can be filled.
  *
  * Usage:
  *   bun scripts/import-deck-photos.mjs [--cache=<path>] [--concurrency=6]
@@ -47,186 +48,303 @@ import { fileURLToPath } from 'node:url';
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const probe = args.includes('--probe');
-const concurrency = Math.max(
-  1,
-  Number(args.find((arg) => arg.startsWith('--concurrency='))?.slice('--concurrency='.length) ?? 6),
-);
 const cacheArg = args.find((arg) => arg.startsWith('--cache='));
 const cachePath = cacheArg
   ? resolve(cacheArg.slice('--cache='.length))
-  : join(tmpdir(), 'hoop-rush-deck-birthplaces.json');
+  : join(tmpdir(), 'hoop-rush-deck-birthplaces-wiki.json');
 const USER_AGENT = 'HoopRushDeckPhotoImport/1.0 (local-dev asset script; bun)';
 
 // ---------------------------------------------------------------------------
-// Region classification: Basketball-Reference birthplace country code ->
-// portrait region bucket, mirroring name-pool heritage semantics:
+// Region classification: birthplace country name -> portrait region bucket,
+// mirroring name-pool heritage semantics:
 //   us-*/canada -> north-american, balkans+greece -> mediterranean,
 //   france/baltic-nordic/uk-europe (+ australia default) -> european,
 //   west/central-africa -> african, spain-latam -> latino,
-//   east-asia -> east-asian, australia-nz pacific surnames -> pacific-islander
+//   east-asia -> east-asian, australia-nz pacific -> pacific-islander
 //     (here: New Zealand and Pacific Island birthplaces).
 // ---------------------------------------------------------------------------
-const REGION_BY_CODE = {
-  // north-american
-  US: 'north-american',
-  CA: 'north-american',
-  // latino (Spain + Latin America / Caribbean, per the spain-latam pool)
-  ES: 'latino',
-  MX: 'latino',
-  AR: 'latino',
-  BR: 'latino',
-  DO: 'latino',
-  PR: 'latino',
-  VE: 'latino',
-  CO: 'latino',
-  PA: 'latino',
-  UY: 'latino',
-  CL: 'latino',
-  PE: 'latino',
-  CU: 'latino',
-  EC: 'latino',
-  BO: 'latino',
-  PY: 'latino',
-  GT: 'latino',
-  HN: 'latino',
-  SV: 'latino',
-  NI: 'latino',
-  CR: 'latino',
-  JM: 'latino',
-  HT: 'latino',
-  // african
-  NG: 'african',
-  CM: 'african',
-  SN: 'african',
-  ML: 'african',
-  GH: 'african',
-  CI: 'african',
-  GN: 'african',
-  SL: 'african',
-  LR: 'african',
-  TG: 'african',
-  BJ: 'african',
-  BF: 'african',
-  GM: 'african',
-  CD: 'african',
-  CG: 'african',
-  AO: 'african',
-  GA: 'african',
-  CF: 'african',
-  TD: 'african',
-  RW: 'african',
-  BI: 'african',
-  SS: 'african',
-  SD: 'african',
-  KE: 'african',
-  UG: 'african',
-  TZ: 'african',
-  ET: 'african',
-  ER: 'african',
-  SO: 'african',
-  MZ: 'african',
-  ZW: 'african',
-  ZM: 'african',
-  MW: 'african',
-  MG: 'african',
-  NA: 'african',
-  BW: 'african',
-  LS: 'african',
-  SZ: 'african',
-  GQ: 'african',
-  GW: 'african',
-  NE: 'african',
-  MR: 'african',
-  CV: 'african',
-  ST: 'african',
-  EG: 'african',
-  MA: 'african',
-  TN: 'african',
-  DZ: 'african',
-  LY: 'african',
-  ZA: 'african',
-  // mediterranean (balkans + greece pools)
-  GR: 'mediterranean',
-  CY: 'mediterranean',
-  RS: 'mediterranean',
-  HR: 'mediterranean',
-  SI: 'mediterranean',
-  BA: 'mediterranean',
-  ME: 'mediterranean',
-  MK: 'mediterranean',
-  XK: 'mediterranean',
-  AL: 'mediterranean',
-  MT: 'mediterranean',
-  // european (france, baltic-nordic, uk-europe pools; australia default)
-  FR: 'european',
-  LT: 'european',
-  LV: 'european',
-  EE: 'european',
-  SE: 'european',
-  FI: 'european',
-  NO: 'european',
-  DK: 'european',
-  IS: 'european',
-  GB: 'european',
-  UK: 'european',
-  IE: 'european',
-  DE: 'european',
-  IT: 'european',
-  NL: 'european',
-  BE: 'european',
-  CH: 'european',
-  AT: 'european',
-  PL: 'european',
-  CZ: 'european',
-  SK: 'european',
-  HU: 'european',
-  RO: 'european',
-  BG: 'european',
-  UA: 'european',
-  GE: 'european',
-  IL: 'european',
-  TR: 'european',
-  RU: 'european',
-  BY: 'european',
-  MD: 'european',
-  PT: 'european',
-  LU: 'european',
-  AU: 'european',
-  // east-asian (east-asia pool incl. Philippines)
-  JP: 'east-asian',
-  CN: 'east-asian',
-  TW: 'east-asian',
-  KR: 'east-asian',
-  KP: 'east-asian',
-  PH: 'east-asian',
-  HK: 'east-asian',
-  MN: 'east-asian',
-  MO: 'east-asian',
-  // pacific-islander (New Zealand + Pacific Island birthplaces)
-  NZ: 'pacific-islander',
-  PG: 'pacific-islander',
-  FJ: 'pacific-islander',
-  WS: 'pacific-islander',
-  TO: 'pacific-islander',
-  GU: 'pacific-islander',
-  AS: 'pacific-islander',
-  CK: 'pacific-islander',
-  VU: 'pacific-islander',
-  SB: 'pacific-islander',
-  NC: 'pacific-islander',
-  PF: 'pacific-islander',
-  PW: 'pacific-islander',
-  MH: 'pacific-islander',
-  FM: 'pacific-islander',
-  KI: 'pacific-islander',
-};
+const REGION_BY_COUNTRY = {};
+for (const [region, countries] of Object.entries({
+  'north-american': ['United States', 'Canada'],
+  latino: [
+    'Spain',
+    'Mexico',
+    'Argentina',
+    'Brazil',
+    'Dominican Republic',
+    'Puerto Rico',
+    'Venezuela',
+    'Colombia',
+    'Panama',
+    'Uruguay',
+    'Chile',
+    'Peru',
+    'Cuba',
+    'Ecuador',
+    'Bolivia',
+    'Paraguay',
+    'Guatemala',
+    'Honduras',
+    'El Salvador',
+    'Nicaragua',
+    'Costa Rica',
+    'Jamaica',
+    'Haiti',
+    'Bahamas',
+    'Trinidad and Tobago',
+    'Belize',
+  ],
+  african: [
+    'Nigeria',
+    'Cameroon',
+    'Senegal',
+    'Mali',
+    'Ghana',
+    'Ivory Coast',
+    "Côte d'Ivoire",
+    "Cote d'Ivoire",
+    'Guinea',
+    'Sierra Leone',
+    'Liberia',
+    'Togo',
+    'Benin',
+    'Burkina Faso',
+    'Gambia',
+    'DR Congo',
+    'Democratic Republic of the Congo',
+    'Congo',
+    'Angola',
+    'Gabon',
+    'Central African Republic',
+    'Chad',
+    'Rwanda',
+    'Burundi',
+    'South Sudan',
+    'Sudan',
+    'Kenya',
+    'Uganda',
+    'Tanzania',
+    'Ethiopia',
+    'Eritrea',
+    'Somalia',
+    'Mozambique',
+    'Zimbabwe',
+    'Zambia',
+    'Malawi',
+    'Madagascar',
+    'Namibia',
+    'Botswana',
+    'Lesotho',
+    'Eswatini',
+    'Equatorial Guinea',
+    'Guinea-Bissau',
+    'Niger',
+    'Mauritania',
+    'Cape Verde',
+    'Cabo Verde',
+    'South Africa',
+    'Mauritius',
+    'Egypt',
+    'Morocco',
+    'Tunisia',
+    'Algeria',
+    'Libya',
+  ],
+  mediterranean: [
+    'Greece',
+    'Cyprus',
+    'Serbia',
+    'Croatia',
+    'Slovenia',
+    'Bosnia and Herzegovina',
+    'Bosnia',
+    'Montenegro',
+    'North Macedonia',
+    'Macedonia',
+    'Kosovo',
+    'Albania',
+    'Malta',
+    'Yugoslavia',
+  ],
+  european: [
+    'France',
+    'Lithuania',
+    'Latvia',
+    'Estonia',
+    'Sweden',
+    'Finland',
+    'Norway',
+    'Denmark',
+    'Iceland',
+    'England',
+    'Scotland',
+    'Wales',
+    'Northern Ireland',
+    'Ireland',
+    'Germany',
+    'Italy',
+    'Netherlands',
+    'Belgium',
+    'Switzerland',
+    'Austria',
+    'Poland',
+    'Czechia',
+    'Czech Republic',
+    'Czechoslovakia',
+    'Hungary',
+    'Romania',
+    'Bulgaria',
+    'Ukraine',
+    'Georgia',
+    'Israel',
+    'Turkey',
+    'Türkiye',
+    'Russia',
+    'Soviet Union',
+    'Belarus',
+    'Moldova',
+    'Slovakia',
+    'Portugal',
+    'Luxembourg',
+    'Australia',
+  ],
+  'east-asian': [
+    'Japan',
+    'China',
+    'Taiwan',
+    'South Korea',
+    'North Korea',
+    'Korea',
+    'Philippines',
+    'Hong Kong',
+    'Mongolia',
+    'Macau',
+  ],
+  'pacific-islander': [
+    'New Zealand',
+    'Papua New Guinea',
+    'Fiji',
+    'Samoa',
+    'Tonga',
+    'Guam',
+    'American Samoa',
+    'Cook Islands',
+    'Vanuatu',
+    'Solomon Islands',
+    'New Caledonia',
+    'French Polynesia',
+    'Palau',
+    'Marshall Islands',
+    'Micronesia',
+    'Kiribati',
+  ],
+})) {
+  for (const country of countries) REGION_BY_COUNTRY[country] = region;
+}
+// Longest names first so e.g. "Nigeria" wins over "Niger", "South Korea" over "Korea".
+const COUNTRY_NAMES_SORTED = Object.keys(REGION_BY_COUNTRY).sort((a, b) => b.length - a.length);
 
-function regionBucketForBirthplace(birthplace) {
-  if (birthplace === null) return null;
-  if (birthplace.countryCode !== null) {
-    const region = REGION_BY_CODE[birthplace.countryCode.toUpperCase()];
-    if (region !== undefined) return region;
+const US_STATES = [
+  'Alabama',
+  'Alaska',
+  'Arizona',
+  'Arkansas',
+  'California',
+  'Colorado',
+  'Connecticut',
+  'Delaware',
+  'District of Columbia',
+  'Florida',
+  'Hawaii',
+  'Idaho',
+  'Illinois',
+  'Indiana',
+  'Iowa',
+  'Kansas',
+  'Kentucky',
+  'Louisiana',
+  'Maine',
+  'Maryland',
+  'Massachusetts',
+  'Michigan',
+  'Minnesota',
+  'Mississippi',
+  'Missouri',
+  'Montana',
+  'Nebraska',
+  'Nevada',
+  'New Hampshire',
+  'New Jersey',
+  'New Mexico',
+  'New York',
+  'North Carolina',
+  'North Dakota',
+  'Ohio',
+  'Oklahoma',
+  'Oregon',
+  'Pennsylvania',
+  'Rhode Island',
+  'South Carolina',
+  'South Dakota',
+  'Tennessee',
+  'Texas',
+  'Utah',
+  'Vermont',
+  'Virginia',
+  'Washington',
+  'West Virginia',
+  'Wisconsin',
+  'Wyoming',
+  // Canadian provinces/territories (north-american, but not countries above)
+  'Ontario',
+  'Quebec',
+  'British Columbia',
+  'Alberta',
+  'Manitoba',
+  'Saskatchewan',
+  'Nova Scotia',
+  'New Brunswick',
+  'Newfoundland',
+  'Prince Edward Island',
+  'Yukon',
+];
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * Classify a raw wikitext birth_place value. Returns
+ * { country: string, regionBucket } or null when no known country, US
+ * marker, or US/Canadian state/province is found.
+ */
+function classifyBirthplace(rawText) {
+  if (rawText === null || rawText === undefined) return null;
+  // [[Link|Display]] -> Display; drop templates {{...}}; keep plain text.
+  const text = rawText
+    .replace(/\{\{[^{}]*\}\}/g, ' ')
+    .replace(/\[\[[^\]|]+\|([^\]]+)\]\]/g, '$1')
+    .replace(/\[\[/g, '')
+    .replace(/\]\]/g, '');
+  const hasUsMarker = /\b(U\.S\.A\.|U\.S\.|USA|United States)(?![A-Za-z])/.test(text);
+  if (hasUsMarker) return { country: 'United States', regionBucket: 'north-american' };
+  for (const country of COUNTRY_NAMES_SORTED) {
+    if (country === 'Georgia') continue; // ambiguous with the US state; handled below
+    if (new RegExp(`\\b${escapeRegExp(country)}\\b`).test(text)) {
+      return { country, regionBucket: REGION_BY_COUNTRY[country] };
+    }
   }
+  // "Georgia" as a country (Tbilisi etc.) vs the US state: state wins only
+  // with a US marker (handled above) or a known US-state companion.
+  if (/\bTbilisi\b|\bKutaisi\b|\bBatumi\b/.test(text)) {
+    return { country: 'Georgia', regionBucket: 'european' };
+  }
+  for (const state of US_STATES) {
+    if (new RegExp(`\\b${escapeRegExp(state)}\\b`).test(text)) {
+      return { country: 'United States', regionBucket: 'north-american' };
+    }
+  }
+  if (/\bGeorgia\b/.test(text)) return { country: 'Georgia', regionBucket: 'european' };
   return null;
 }
 
@@ -262,7 +380,7 @@ function loadCatalogPlayers() {
   for (const entry of index.players) {
     const current = byId.get(entry.playerId);
     if (current === undefined) {
-      byId.set(entry.playerId, { ...entry });
+      byId.set(entry.playerId, { ...entry, altIds: { ...entry.altIds } });
       continue;
     }
     current.altIds = {
@@ -298,19 +416,16 @@ function loadCatalogPlayers() {
     if (a.overall !== b.overall) return a.overall - b.overall;
     return a.displayName.localeCompare(b.displayName);
   });
-  return players.filter(
-    (player) => (player.nbaAvailable || player.bbref !== null) && player.bbref !== null,
-  );
+  return players.filter((player) => player.nbaAvailable || player.bbref !== null);
 }
 
 // ---------------------------------------------------------------------------
-// Basketball-Reference birthplace scraping (cached)
+// Wikipedia birthplace fetching (cached, batched 50 titles per request)
 // ---------------------------------------------------------------------------
 function loadBirthplaceCache() {
   if (!existsSync(cachePath)) return new Map();
   try {
-    const parsed = JSON.parse(readFileSync(cachePath, 'utf8'));
-    return new Map(Object.entries(parsed));
+    return new Map(Object.entries(JSON.parse(readFileSync(cachePath, 'utf8'))));
   } catch {
     return new Map();
   }
@@ -321,44 +436,107 @@ function saveBirthplaceCache(cache) {
   writeFileSync(cachePath, JSON.stringify(Object.fromEntries(cache), null, 2));
 }
 
-const BIRTHPLACE_RE = /birthplaces\.fcgi\?country=([A-Z]{2})[^>]*>([^<]+)<\/a>/;
+function asciiFold(name) {
+  return name.normalize('NFD').replace(/[̀-ͯ]/g, '');
+}
 
-async function fetchBirthplace(bbref) {
-  const url = `https://www.basketball-reference.com/players/${bbref[0]}/${bbref}.html`;
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    try {
-      const response = await fetch(url, { headers: { 'user-agent': USER_AGENT } });
-      if (response.status === 429 || response.status >= 500) {
-        await new Promise((resolveSleep) => setTimeout(resolveSleep, 1000 * (attempt + 1) * 2));
-        continue;
+function birthPlaceFromWikitext(text) {
+  const match = text.match(/birth_place\s*=\s*([^\n]+)/);
+  return match === null ? null : match[1].trim();
+}
+
+async function fetchWikipediaBatch(players) {
+  // Returns { results, settled }: results maps playerId -> classified|null;
+  // settled holds playerIds whose chunk request succeeded (safe to cache,
+  // including null for missing pages). Failed chunks stay unsettled so a
+  // rerun retries them instead of caching a poisoned null.
+  const titles = [];
+  const titleOwner = new Map(); // requested title -> playerId
+  for (const player of players) {
+    for (const variant of new Set([player.displayName, asciiFold(player.displayName)])) {
+      if (!titleOwner.has(variant)) {
+        titleOwner.set(variant, player.playerId);
+        titles.push(variant);
       }
-      if (response.status !== 200) return { result: null, cacheable: true };
-      const html = await response.text();
-      const match = html.match(BIRTHPLACE_RE);
-      if (match === null) return { result: null, cacheable: true };
-      return {
-        result: { countryCode: match[1], countryName: match[2].trim() },
-        cacheable: true,
-      };
-    } catch {
-      await new Promise((resolveSleep) => setTimeout(resolveSleep, 500 * (attempt + 1)));
     }
   }
-  return { result: null, cacheable: false };
+  const results = new Map(players.map((player) => [player.playerId, null]));
+  const settled = new Set();
+  for (let i = 0; i < titles.length; i += 50) {
+    const chunk = titles.slice(i, i + 50);
+    const url =
+      'https://en.wikipedia.org/w/api.php?action=query&prop=revisions&rvprop=content&rvslots=main' +
+      `&format=json&formatversion=2&redirects=1&titles=${encodeURIComponent(chunk.join('|'))}`;
+    let json = null;
+    for (let attempt = 0; attempt < 4 && json === null; attempt += 1) {
+      try {
+        const response = await fetch(url, { headers: { 'user-agent': USER_AGENT } });
+        if (response.status === 200) {
+          json = await response.json();
+        } else if (attempt < 3) {
+          await new Promise((resolveSleep) => setTimeout(resolveSleep, 1000 * 2 ** attempt));
+        }
+      } catch {
+        if (attempt < 3) {
+          await new Promise((resolveSleep) => setTimeout(resolveSleep, 1000 * 2 ** attempt));
+        }
+      }
+    }
+    if (json === null) continue;
+    for (const variant of chunk) {
+      const playerId = titleOwner.get(variant);
+      if (playerId !== undefined) settled.add(playerId);
+    }
+    await new Promise((resolveSleep) => setTimeout(resolveSleep, 150));
+    // Map each final page title back to the requested variant that led there.
+    const canonicalToVariant = new Map();
+    for (const page of json.query?.pages ?? []) {
+      canonicalToVariant.set(page.title, page.title);
+    }
+    for (const redirect of json.query?.redirects ?? []) {
+      canonicalToVariant.set(redirect.from, redirect.to);
+    }
+    for (const normalized of json.query?.normalized ?? []) {
+      canonicalToVariant.set(normalized.from, normalized.to);
+    }
+    const resolveVariant = (variant) => {
+      let current = variant;
+      for (let depth = 0; depth < 8; depth += 1) {
+        const next = canonicalToVariant.get(current);
+        if (next === undefined || next === current) return current;
+        current = next;
+      }
+      return current;
+    };
+    for (const page of json.query?.pages ?? []) {
+      if ('missing' in page) continue;
+      const text = page.revisions?.[0]?.slots?.main?.content ?? '';
+      const birthPlace = birthPlaceFromWikitext(text);
+      if (birthPlace === null) continue;
+      const classified = classifyBirthplace(birthPlace);
+      if (classified === null) continue;
+      for (const variant of chunk) {
+        const playerId = titleOwner.get(variant);
+        if (playerId === undefined) continue;
+        if (resolveVariant(variant) !== page.title) continue;
+        if (results.get(playerId) === null) {
+          results.set(playerId, { ...classified, birthPlace });
+        }
+      }
+    }
+  }
+  return { results, settled };
 }
 
 async function scrapeBatch(players, cache) {
-  const missing = players.filter((player) => !cache.has(player.bbref));
-  let cursor = 0;
-  const workers = Array.from({ length: Math.min(concurrency, missing.length) }, async () => {
-    while (cursor < missing.length) {
-      const player = missing[cursor];
-      cursor += 1;
-      const { result, cacheable } = await fetchBirthplace(player.bbref);
-      if (cacheable) cache.set(player.bbref, result);
+  const missing = players.filter((player) => !cache.has(player.playerId));
+  if (missing.length === 0) return;
+  const { results, settled } = await fetchWikipediaBatch(missing);
+  for (const player of missing) {
+    if (settled.has(player.playerId)) {
+      cache.set(player.playerId, results.get(player.playerId) ?? null);
     }
-  });
-  await Promise.all(workers);
+  }
   saveBirthplaceCache(cache);
 }
 
@@ -380,7 +558,10 @@ function assertImageBytes(buffer, kind) {
 
 async function fetchImageOk(url, kind) {
   try {
-    const response = await fetch(url, { headers: { 'user-agent': USER_AGENT } });
+    const response = await fetch(url, {
+      headers: { 'user-agent': USER_AGENT },
+      signal: AbortSignal.timeout(15000),
+    });
     if (response.status !== 200) return false;
     return assertImageBytes(new Uint8Array(await response.arrayBuffer()), kind);
   } catch {
@@ -393,8 +574,8 @@ const nbaHeadshotUrl = (player, size) =>
 const bbrefHeadshotUrl = (player) =>
   `https://www.basketball-reference.com/req/20200617/images/headshots/${player.bbref}.jpg`;
 
-async function playerImageUsable(player, verifiedBad) {
-  if (verifiedBad.has(player.playerId)) return false;
+async function playerImageUsable(player, verdicts) {
+  if (verdicts.has(player.playerId)) return verdicts.get(player.playerId);
   let usable = false;
   if (player.nbaAvailable) {
     usable = await fetchImageOk(nbaHeadshotUrl(player, '260x190'), 'png');
@@ -402,27 +583,29 @@ async function playerImageUsable(player, verifiedBad) {
   if (!usable && player.bbref !== null) {
     usable = await fetchImageOk(bbrefHeadshotUrl(player), 'jpg');
   }
-  if (!usable) verifiedBad.add(player.playerId);
+  verdicts.set(player.playerId, usable);
   return usable;
 }
 
 // ---------------------------------------------------------------------------
 // Slot assignment
 // ---------------------------------------------------------------------------
-function assignmentPlan(slots, classified) {
-  // Returns Map<portraitId, classifiedPlayer> using exact + relaxed rules
-  // (no image verification; used for the adaptive scrape stop check and by
-  // the real assignment after verification filtering).
+function assignmentPlan(slots, classified, unclassified, { includeFinalResort = true } = {}) {
   const plan = new Map();
   const byRegionBuild = new Map();
   const byRegion = new Map();
-  for (const candidate of classified) {
-    const key = `${candidate.regionBucket}|${candidate.buildVibe}`;
+  const addToPools = (candidate, regionBucket) => {
+    const key = `${regionBucket}|${candidate.buildVibe}`;
     if (!byRegionBuild.has(key)) byRegionBuild.set(key, []);
     byRegionBuild.get(key).push(candidate);
-    if (!byRegion.has(candidate.regionBucket)) byRegion.set(candidate.regionBucket, []);
-    byRegion.get(candidate.regionBucket).push(candidate);
-  }
+    if (!byRegion.has(regionBucket)) byRegion.set(regionBucket, []);
+    byRegion.get(regionBucket).push(candidate);
+  };
+  for (const candidate of classified) addToPools(candidate, candidate.regionBucket);
+  // Unclassified players (no Wikipedia birthplace found) only ever fill
+  // north-american slots, after classified north-american players.
+  for (const candidate of unclassified) addToPools(candidate, 'north-american');
+
   const taken = new Set();
   const takeFirst = (pool) => {
     for (const candidate of pool) {
@@ -435,13 +618,12 @@ function assignmentPlan(slots, classified) {
   const heroSlots = slots.filter((slot) => slot.tier === 'hero');
   const standardSlots = slots.filter((slot) => slot.tier !== 'hero');
   const passes = [
-    // [slots, bucket lookup]
     [heroSlots, (slot) => byRegionBuild.get(`${slot.regionBucket}|${slot.buildVibe}`) ?? []],
     [standardSlots, (slot) => byRegionBuild.get(`${slot.regionBucket}|${slot.buildVibe}`) ?? []],
     [heroSlots, (slot) => byRegion.get(slot.regionBucket) ?? []],
     [standardSlots, (slot) => byRegion.get(slot.regionBucket) ?? []],
     // pacific-islander slots may fall back to Australian-born players
-    // (classified european), already the last resort in the pool order.
+    // (classified european), as a last resort.
     [
       heroSlots,
       (slot) => (slot.regionBucket === 'pacific-islander' ? (byRegion.get('european') ?? []) : []),
@@ -450,6 +632,15 @@ function assignmentPlan(slots, classified) {
       standardSlots,
       (slot) => (slot.regionBucket === 'pacific-islander' ? (byRegion.get('european') ?? []) : []),
     ],
+    // Final resort for any still-unfilled slot (scarce-region pools can run
+    // dry): any remaining north-american player. A face beats a monogram.
+    // Excluded from the adaptive scrape stop check (includeFinalResort).
+    ...(includeFinalResort
+      ? [
+          [heroSlots, () => byRegion.get('north-american') ?? []],
+          [standardSlots, () => byRegion.get('north-american') ?? []],
+        ]
+      : []),
   ];
   for (const [passSlots, lookup] of passes) {
     for (const slot of passSlots) {
@@ -463,43 +654,39 @@ function assignmentPlan(slots, classified) {
 
 function classifyPlayers(players, cache) {
   const classified = [];
-  const unmappedCountries = new Map();
+  const unclassified = [];
   for (const player of players) {
-    const birthplace = cache.get(player.bbref) ?? null;
-    const regionBucket = regionBucketForBirthplace(birthplace);
-    if (regionBucket === null) {
-      if (birthplace !== null) {
-        const key = `${birthplace.countryCode ?? '?'} ${birthplace.countryName}`;
-        unmappedCountries.set(key, (unmappedCountries.get(key) ?? 0) + 1);
-      }
-      continue;
-    }
-    classified.push({
+    const birthplace = cache.get(player.playerId) ?? null;
+    const candidate = {
       player,
-      regionBucket,
       buildVibe: buildVibeForPlayer(player),
+      regionBucket: birthplace?.regionBucket ?? null,
       birthplace,
-    });
+    };
+    if (birthplace === null) unclassified.push(candidate);
+    else classified.push(candidate);
   }
-  return { classified, unmappedCountries };
+  return { classified, unclassified };
 }
 
-async function assignVerified(slots, classified) {
-  const verifiedBad = new Set();
-  let plan = assignmentPlan(slots, classified);
-  // Drop assignments whose image does not load, then refill from the
-  // remaining pool; repeat until stable (each round is bounded by the
-  // number of bad images found).
+async function assignVerified(slots, classified, unclassified) {
+  const verdicts = new Map();
+  let plan = assignmentPlan(slots, classified, unclassified);
   for (let round = 0; round < 64; round += 1) {
-    const badPortraitIds = [];
-    for (const [portraitId, candidate] of plan) {
-      if (!(await playerImageUsable(candidate.player, verifiedBad))) {
-        badPortraitIds.push(portraitId);
+    let foundBad = false;
+    for (const candidate of plan.values()) {
+      if (!(await playerImageUsable(candidate.player, verdicts))) {
+        foundBad = true;
+        break;
       }
     }
-    if (badPortraitIds.length === 0) break;
-    const remaining = classified.filter((candidate) => !verifiedBad.has(candidate.player.playerId));
-    plan = assignmentPlan(slots, remaining);
+    if (!foundBad) return plan;
+    // Replan without any player whose image failed verification.
+    const usableClassified = classified.filter((c) => verdicts.get(c.player.playerId) !== false);
+    const usableUnclassified = unclassified.filter(
+      (c) => verdicts.get(c.player.playerId) !== false,
+    );
+    plan = assignmentPlan(slots, usableClassified, usableUnclassified);
   }
   return plan;
 }
@@ -515,66 +702,54 @@ async function main() {
   const candidates = loadCatalogPlayers();
   const cache = loadBirthplaceCache();
   console.log(
-    `deck slots: ${slots.length}; candidates: ${candidates.length}; cache hits: ${candidates.filter((p) => cache.has(p.bbref)).length}`,
+    `deck slots: ${slots.length}; candidates: ${candidates.length}; cached birthplaces: ${candidates.filter((p) => cache.has(p.playerId)).length}`,
   );
 
-  let cursor = 0;
+  const planSize = () => {
+    const { classified, unclassified } = classifyPlayers(
+      candidates.filter((player) => cache.has(player.playerId)),
+      cache,
+    );
+    return assignmentPlan(slots, classified, unclassified, { includeFinalResort: false }).size;
+  };
 
   if (probe) {
-    // Scrape every NBA-available candidate battalion-style, then report.
-    const queue = candidates.filter((player) => player.nbaAvailable && !cache.has(player.bbref));
-    console.log(`probe: scraping ${queue.length} NBA-available candidates...`);
-    for (let i = 0; i < queue.length; i += 96) {
-      await scrapeBatch(queue.slice(i, i + 96), cache);
-      console.log(`  scraped ${Math.min(i + 96, queue.length)}/${queue.length}`);
+    const queue = candidates.filter((player) => !cache.has(player.playerId));
+    console.log(`probe: fetching Wikipedia birthplaces for ${queue.length} candidates...`);
+    for (let i = 0; i < queue.length; i += 200) {
+      await scrapeBatch(queue.slice(i, i + 200), cache);
+      console.log(`  fetched ${Math.min(i + 200, queue.length)}/${queue.length}`);
     }
   } else {
+    let cursor = 0;
     while (cursor < candidates.length) {
-      const { classified } = classifyPlayers(
-        candidates.filter((player) => cache.has(player.bbref)),
-        cache,
-      );
-      const plan = assignmentPlan(slots, classified);
-      if (plan.size === slots.length) break;
-      const batch = candidates
-        .slice(cursor, cursor + 48)
-        .filter((player) => !cache.has(player.bbref));
-      if (batch.length > 0) await scrapeBatch(batch, cache);
-      cursor += 48;
-      if (cursor % 240 === 0 || cursor >= candidates.length) {
-        console.log(`  scraped ~${cursor} candidates; plan fills ${plan.size}/${slots.length}`);
-      }
+      if (planSize() === slots.length) break;
+      await scrapeBatch(candidates.slice(cursor, cursor + 200), cache);
+      cursor += 200;
+      console.log(`  scraped ~${cursor} candidates; plan fills ${planSize()}/${slots.length}`);
     }
   }
 
-  const scrapedPlayers = candidates.filter((player) => cache.has(player.bbref));
-  classifiedResult = classifyPlayers(scrapedPlayers, cache);
-  const { classified, unmappedCountries } = classifiedResult;
+  const scrapedPlayers = candidates.filter((player) => cache.has(player.playerId));
+  const { classified, unclassified } = classifyPlayers(scrapedPlayers, cache);
 
   const histogram = new Map();
   for (const candidate of classified) {
     const key = `${candidate.regionBucket}|${candidate.buildVibe}`;
     histogram.set(key, (histogram.get(key) ?? 0) + 1);
   }
+  console.log(`classified: ${classified.length}; unclassified: ${unclassified.length}`);
   console.log('classified pool (region|build -> count):');
   for (const key of [...histogram.keys()].sort()) {
     console.log(`  ${key}: ${histogram.get(key)}`);
   }
-  if (unmappedCountries.size > 0) {
-    console.log('unmapped birthplace countries:');
-    for (const [key, count] of [...unmappedCountries.entries()].sort((a, b) => b[1] - a[1])) {
-      console.log(`  ${key}: ${count}`);
-    }
-  }
 
   if (probe) {
-    console.log(
-      `probe complete: ${classified.length} classified from ${scrapedPlayers.length} scraped`,
-    );
+    console.log('probe complete');
     return;
   }
 
-  const plan = await assignVerified(slots, classified);
+  const plan = await assignVerified(slots, classified, unclassified);
   const missing = slots.filter((slot) => !plan.has(slot.portraitId));
   if (missing.length > 0) {
     console.log(`unfilled slots (${missing.length}):`);
@@ -588,9 +763,9 @@ async function main() {
   lines.push('// Regenerate: bun scripts/import-deck-photos.mjs');
   lines.push('//');
   lines.push('// Real-player headshot source for every mock portrait-deck slot. Sources are');
-  lines.push('// catalog players matched to the slot by Basketball-Reference birthplace');
-  lines.push('// region bucket and height build vibe, least-recognizable players first.');
-  lines.push('// Photos are hotlinked (NBA CDN first, Basketball-Reference fallback) via');
+  lines.push('// catalog players matched to the slot by Wikipedia birthplace region bucket');
+  lines.push('// and height build vibe, least-recognizable players first. Photos are');
+  lines.push('// hotlinked (NBA CDN first, Basketball-Reference fallback) via');
   lines.push('// deckPortraitUrls in portrait-creator.ts; no image files are committed.');
   lines.push(
     "import type { PortraitBuildVibe, PortraitRegionBucket } from '@hoop-rush/data-contracts';",
@@ -599,6 +774,7 @@ async function main() {
   lines.push('export interface DeckPhotoSource {');
   lines.push('  readonly displayName: string;');
   lines.push('  readonly playerExternalId: string | null;');
+  lines.push('  readonly nbaHeadshotAvailable: boolean;');
   lines.push('  readonly bbref: string | null;');
   lines.push('  readonly birthplaceCountry: string;');
   lines.push('  readonly regionBucket: PortraitRegionBucket;');
@@ -611,13 +787,14 @@ async function main() {
     const candidate = plan.get(slot.portraitId);
     if (candidate === undefined) continue;
     const { player } = candidate;
+    const sourceRegion = candidate.regionBucket ?? 'north-american (unclassified)';
     if (candidate.regionBucket !== slot.regionBucket || candidate.buildVibe !== slot.buildVibe) {
       relaxed.push(
-        `${slot.portraitId} slot=${slot.regionBucket}/${slot.buildVibe} source=${candidate.regionBucket}/${candidate.buildVibe} (${player.displayName})`,
+        `${slot.portraitId} slot=${slot.regionBucket}/${slot.buildVibe} source=${sourceRegion}/${candidate.buildVibe} (${player.displayName})`,
       );
     }
     lines.push(
-      `  ${JSON.stringify(slot.portraitId)}: { displayName: ${JSON.stringify(player.displayName)}, playerExternalId: ${JSON.stringify(player.playerExternalId)}, bbref: ${JSON.stringify(player.bbref)}, birthplaceCountry: ${JSON.stringify(candidate.birthplace.countryName)}, regionBucket: ${JSON.stringify(candidate.regionBucket)}, buildVibe: ${JSON.stringify(candidate.buildVibe)} },`,
+      `  ${JSON.stringify(slot.portraitId)}: { displayName: ${JSON.stringify(player.displayName)}, playerExternalId: ${JSON.stringify(player.playerExternalId)}, nbaHeadshotAvailable: ${player.nbaAvailable}, bbref: ${JSON.stringify(player.bbref)}, birthplaceCountry: ${JSON.stringify(candidate.birthplace?.country ?? 'Unknown')}, regionBucket: ${JSON.stringify(candidate.regionBucket ?? 'north-american')}, buildVibe: ${JSON.stringify(candidate.buildVibe)} },`,
     );
   }
   lines.push('};');

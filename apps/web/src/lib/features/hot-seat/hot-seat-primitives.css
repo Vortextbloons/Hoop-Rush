@@ -1,0 +1,280 @@
+ * Global Hot Seat overrides for shared UI primitives (applies to ALL screens)
+ * ------------------------------------------------------------------------ */
+
+.hs-root .ui-btn {
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-ui);
+  font-weight: 700;
+  letter-spacing: 0.005em;
+  text-transform: none;
+  border-radius: var(--ui-control-radius);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+}
+
+.hs-root .ui-btn[data-tone='primary'] {
+  background: var(--hs-rim);
+  border-color: color-mix(in oklab, var(--hs-rim) 78%, #f3f1eb);
+  color: var(--hs-rim-ink);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.24),
+    0 8px 20px -10px color-mix(in oklab, var(--hs-rim) 70%, transparent);
+}
+
+.hs-root .ui-btn[data-tone='primary']:hover:not(:disabled):not([aria-disabled='true']) {
+  filter: brightness(1.08);
+}
+
+.hs-root .ui-btn[data-tone='secondary']:hover:not(:disabled):not([aria-disabled='true']) {
+  background: rgb(243 241 235 / 0.11);
+  border-color: rgb(243 241 235 / 0.3);
+}
+
+.hs-root .ui-btn[data-tone='ghost']:hover:not(:disabled):not([aria-disabled='true']) {
+  color: var(--hs-ink);
+  background: rgb(243 241 235 / 0.07);
+}
+
+.hs-root .ui-btn:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+}
+
+/* Chunky, readable badges across ALL Hot Seat screens — no tiny mono uppercase */
+.hs-root .ui-badge,
+.hs-theme .ui-badge {
+  padding: 0.22rem 0.62rem;
+  border-radius: 0.25rem;
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 600;
+  letter-spacing: 0.005em;
+  line-height: 1.25;
+  text-transform: none;
+}
+
+.hs-root .ui-segmented,
+.hs-theme .ui-segmented {
+  border-radius: 0.3rem;
+  border-color: var(--hs-line);
+  background: var(--hs-surface-well);
+  padding: 0.18rem;
+}
+
+.hs-root .ui-segmented button,
+.hs-theme .ui-segmented button {
+  min-height: 2.65rem;
+  padding: 0.45rem 1rem;
+  border-radius: 0.22rem;
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-ui);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--hs-muted);
+}
+
+.hs-root .ui-segmented button[aria-pressed='true'],
+.hs-theme .ui-segmented button[aria-pressed='true'] {
+  background: var(--hs-select);
+  color: var(--hs-select-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32);
+}
+
+.hs-root .ui-segmented button[aria-pressed='false']:hover {
+  color: var(--hs-ink);
+}
+
+.hs-root .ui-segmented button:focus-visible,
+.hs-theme .ui-segmented button:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+}
+
+.hs-root .ui-chip,
+.hs-theme .ui-chip {
+  min-height: 2.65rem;
+  padding-inline: 0.95rem;
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.hs-root .ui-panel {
+  background: var(--hs-surface-1);
+  border-color: var(--hs-line);
+}
+
+/* Harmonize table & stat labels across secondary Hot Seat tabs */
+.hs-root .ui-micro,
+.hs-theme .ui-micro {
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--hs-muted);
+}
+
+.hs-root .ui-label,
+.hs-theme .ui-label {
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  color: var(--hs-muted);
+}
+
+.hs-root .ui-disclosure summary {
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-ui);
+  font-weight: 600;
+}
+
+.hs-root .ui-stat[data-surface='tile'] {
+  background: var(--hs-surface-well);
+  border-color: var(--hs-line);
+  border-radius: var(--hs-radius-sm);
+}
+
+.hs-root .ui-stat-value[data-size='lg'] {
+  font-family: var(--hs-font-display);
+  font-size: var(--hs-text-stat-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep cap bar semantically green / amber / red regardless of team color */
+.hs-cap-bar .ui-meter-segment[data-tone='positive'] {
+  background: #22b86a;
+}
+
+.hs-cap-bar .ui-meter-segment[data-tone='accent'] {
+  background: #eab308;
+}
+
+.hs-cap-bar .ui-meter-segment[data-tone='primary'] {
+  background: #e24747;
+}
+
+.hs-cap-bar .ui-meter-marker {
+  width: 0.3rem;
+  height: 1.15rem;
+  background: var(--hs-ink);
+  border-color: var(--hs-bg);
+}
+
+/* --------------------------------------------------------------------------
+ * Hub navigation tabs (bold condensed broadcast strip)
+ * ------------------------------------------------------------------------ */
+
+.hs-hub-tabs-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.hs-root .ui-tabs[data-variant='underline'] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  gap: 0.25rem;
+  border-bottom: 0;
+}
+
+.hs-root .ui-tabs[data-variant='underline'] .ui-tab {
+  min-height: 3.3rem;
+  padding: 0.65rem 1.05rem;
+  border-radius: 0.2rem 0.2rem 0 0;
+  color: var(--hs-muted);
+  background: rgb(243 241 235 / 0.025);
+  font-family: var(--hs-font-display);
+  font-size: clamp(1.04rem, 1.45vw, 1.26rem);
+  font-weight: 800;
+  letter-spacing: 0.035em;
+  text-transform: uppercase;
+}
+
+.hs-root .ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled) {
+  color: var(--hs-ink);
+  background: rgb(243 241 235 / 0.05);
+}
+
+.hs-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true'] {
+  color: var(--hs-ink);
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    color-mix(in oklab, var(--hs-rim) 14%, transparent) 100%
+  );
+}
+
+.hs-root .ui-tabs[data-variant='underline'] .ui-tab::after {
+  inset-inline: 0.35rem;
+  height: 3px;
+  border-radius: 2px 2px 0 0;
+  background: var(--hs-rim);
+}
+
+@media (max-width: 639px) {
+  .hs-root .ui-tabs[data-variant='underline'] {
+    gap: 0.15rem;
+    justify-content: space-between;
+  }
+
+  .hs-root .ui-tabs[data-variant='underline'] .ui-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 3.1rem;
+    padding: 0.5rem 0.25rem;
+    font-size: 0.94rem;
+    letter-spacing: 0.01em;
+  }
+
+  .hs-root .ui-tabs[data-variant='underline'] .ui-tab::after {
+    inset-inline: 0.2rem;
+  }
+}
+
+/* Season loop chip trail inside Hub */
+.hs-phase-rail .ui-steps {
+  display: flex;
+  width: 100%;
+}
+
+.hs-phase-rail .ui-step {
+  flex: 1 1 0;
+  justify-content: center;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.7rem;
+  font-family: var(--hs-font-body);
+  font-size: var(--hs-text-label);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+  border-radius: 0.25rem;
+  background: transparent;
+  border-color: var(--hs-line-soft);
+  white-space: nowrap;
+}
+
+.hs-phase-rail .ui-step[data-state='current'] {
+  border-color: var(--hs-rim-border);
+  background: var(--hs-rim-soft);
+  color: var(--hs-ink);
+}
+
+.hs-phase-rail .ui-step[data-state='current'] .ui-step-dot {
+  border-color: var(--hs-rim);
+  background: var(--hs-rim);
+  color: var(--hs-rim-ink);
+}
+
+.hs-phase-rail .ui-step-dot {
+  width: 1.45rem;
+  height: 1.45rem;
+  font-family: var(--hs-font-display);
+  font-size: 0.88rem;
+}

@@ -4,6 +4,7 @@
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
+  import HotSeatProgressionPanel from './HotSeatProgressionPanel.svelte';
   import {
     clockLabelForRun,
     phaseLabel,
@@ -101,6 +102,7 @@
             Process player growth, aging curves, and league retirements before rolling the calendar
             into the next season.
           </p>
+          <HotSeatProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
               tone="primary"
@@ -128,6 +130,7 @@
               next year.
             {/if}
           </p>
+          <HotSeatProgressionPanel {run} />
           <div class="hs-phase-actions">
             <Button
               tone="primary"

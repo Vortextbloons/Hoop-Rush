@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Archive, ArrowRight, Check, Pencil, Trash2 } from '@lucide/svelte';
+  import { Archive, ArrowRight, Check, Copy, Pencil, Trash2 } from '@lucide/svelte';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -9,10 +9,10 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
-  import { isDarkLogoTeam } from '../hot-seat/hot-seat-presentation.js';
+  import { isDarkLogoTeam, phaseLabel } from '../hot-seat/hot-seat-presentation.js';
   import { franchiseTeamIdentity, franchiseTeamVars } from './franchise-team-style.js';
-  import { MYNBA_KIND_LABELS } from './my-nba-setup.js';
-  import type { MyNbaSaveSummary, MyNbaSlotController } from './my-nba-types.js';
+  import { MYNBA_KIND_LABELS, MYNBA_KINDS } from './my-nba-setup.js';
+  import type { MyNbaKind, MyNbaSaveSummary, MyNbaSlotController } from './my-nba-types.js';
 
   let { controller }: { controller: MyNbaSlotController } = $props();
 
@@ -23,6 +23,35 @@
 
   const slots = $derived(controller.slots);
   const sorted = $derived([...slots].sort((a, b) => b.updatedAtIso.localeCompare(a.updatedAtIso)));
+
+  let kindFilter = $state<'all' | MyNbaKind>('all');
+  const kindCounts = $derived.by(() => {
+    const counts = new Map<MyNbaKind, number>();
+    for (const slot of slots) counts.set(slot.kind, (counts.get(slot.kind) ?? 0) + 1);
+    return counts;
+  });
+  const filtered = $derived(
+    kindFilter === 'all' ? sorted : sorted.filter((slot) => slot.kind === kindFilter),
+  );
+
+  function statusLabel(status: MyNbaSaveSummary['status']): string | null {
+    switch (status) {
+      case 'completed':
+        return 'Completed';
+      case 'fired':
+        return 'Fired';
+      case 'continued':
+        return 'Continued · ungraded';
+      default:
+        return null;
+    }
+  }
+
+  async function branchSlot(slot: MyNbaSaveSummary): Promise<void> {
+    actionError = null;
+    const ok = await controller.branchSlot(slot.runId);
+    if (!ok) actionError = controller.error ?? 'That save could not be branched.';
+  }
 
   function updatedLabel(iso: string): string {
     const date = new Date(iso);
@@ -87,6 +116,33 @@
     </span>
   </div>
 
+  {#if sorted.length > 0}
+    <div class="fu-save-filters" role="group" aria-label="Filter saves by game style">
+      <button
+        type="button"
+        class="fu-save-filter"
+        data-selected={kindFilter === 'all' ? 'true' : undefined}
+        aria-pressed={kindFilter === 'all'}
+        onclick={() => (kindFilter = 'all')}
+      >
+        All · {sorted.length}
+      </button>
+      {#each MYNBA_KINDS as kind (kind)}
+        {@const count = kindCounts.get(kind) ?? 0}
+        <button
+          type="button"
+          class="fu-save-filter"
+          data-selected={kindFilter === kind ? 'true' : undefined}
+          aria-pressed={kindFilter === kind}
+          disabled={count === 0}
+          onclick={() => (kindFilter = kind)}
+        >
+          {MYNBA_KIND_LABELS[kind]} · {count}
+        </button>
+      {/each}
+    </div>
+  {/if}
+
   {#if actionError !== null}
     <p role="alert" class="hs-body m-0 text-[var(--hs-bad)]">{actionError}</p>
   {/if}
@@ -101,9 +157,21 @@
       message="Pick a season and a team above. Every run opens its own slot, so you can chase a dozen timelines without overwriting a single one."
       class="fu-saves-empty"
     />
+  {:else if filtered.length === 0}
+    <EmptyState
+      title={`No ${kindFilter === 'all' ? '' : `${MYNBA_KIND_LABELS[kindFilter]} `}saves`}
+      message="No saved runs match this filter yet. Your other saves are untouched."
+      class="fu-saves-empty"
+    >
+      {#snippet actions()}
+        <Button size="sm" tone="secondary" onclick={() => (kindFilter = 'all')}>
+          Show all saves
+        </Button>
+      {/snippet}
+    </EmptyState>
   {:else}
     <ul class="fu-save-list" aria-label={`${FRANCHISE_UNIVERSE_NAME} saves`}>
-      {#each sorted as slot (slot.runId)}
+      {#each filtered as slot (slot.runId)}
         {@const abbreviation = franchiseAbbreviation(slot.userTeamId)}
         <li
           class="fu-save-card"
@@ -154,6 +222,27 @@
                 {abbreviation} · {slot.seasonKey} · Updated {updatedLabel(slot.updatedAtIso)}
               </span>
             </div>
+            {#if slot.phase !== undefined || slot.wins !== undefined || slot.seed !== undefined || slot.seasonIndex !== undefined || statusLabel(slot.status) !== null}
+              <div class="fu-save-meta">
+                <span class="fu-save-meta-text">
+                  {#if slot.seasonIndex !== undefined}Year {slot.seasonIndex}{/if}
+                  {#if slot.phase !== undefined}
+                    {#if slot.seasonIndex !== undefined}
+                      ·
+                    {/if}{phaseLabel(slot.phase)}
+                  {/if}
+                  {#if slot.wins !== undefined}
+                    · {slot.wins}–{slot.losses ?? 0} career
+                  {/if}
+                  {#if slot.seed !== undefined}
+                    · #{slot.seed} seed
+                  {/if}
+                  {#if statusLabel(slot.status) !== null}
+                    · {statusLabel(slot.status)}
+                  {/if}
+                </span>
+              </div>
+            {/if}
           </div>
 
           <div class="fu-save-actions">
@@ -179,6 +268,17 @@
               >
                 {slot.isActive ? 'Continue' : 'Play'}
                 <ArrowRight size={15} aria-hidden="true" />
+              </Button>
+              <Button
+                tone="secondary"
+                size="sm"
+                disabled={controller.busy}
+                aria-label={`Branch ${slot.name} into a copy`}
+                title="Copy this timeline into a new slot"
+                onclick={() => void branchSlot(slot)}
+              >
+                <Copy size={14} aria-hidden="true" />
+                Branch
               </Button>
               <Button
                 tone="secondary"
@@ -256,6 +356,45 @@
 
   .fu-save-count :global(svg) {
     color: var(--hs-gold-bright);
+  }
+
+  .fu-save-filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+
+  .fu-save-filter {
+    padding: 0.32rem 0.68rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.75rem;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .fu-save-filter:hover:not(:disabled) {
+    border-color: var(--hs-line-strong);
+    color: var(--hs-ink);
+  }
+
+  .fu-save-filter:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
+  .fu-save-filter:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .fu-save-filter[data-selected='true'] {
+    border-color: var(--hs-select);
+    background: color-mix(in oklab, var(--hs-select) 16%, transparent);
+    color: var(--hs-ink);
   }
 
   .fu-saves-state {

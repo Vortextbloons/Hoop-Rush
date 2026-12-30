@@ -7,6 +7,7 @@ import type {
   PromoteActiveToCompletedExpectation,
   StoredRunRecord,
 } from '@hoop-rush/data-contracts';
+import type { ModeClockPort } from '../runtime/index.ts';
 
 export interface ChallengeRunRepositoryPort {
   loadActiveRun(): Promise<StoredRunRecord | null>;
@@ -39,8 +40,7 @@ export interface ChallengeAssetPort {
   loadEraSimulationProfile(eraId: string): Promise<EraSimulationProfile>;
 }
 
-export interface ChallengeClockPort {
+export interface ChallengeClockPort extends ModeClockPort {
   now(): number;
-  nowIso(): string;
   sleep(ms: number): Promise<void>;
 }

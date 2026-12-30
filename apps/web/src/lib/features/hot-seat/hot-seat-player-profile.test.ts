@@ -8,6 +8,7 @@ import {
   playerProfileProductionOf,
   playerProfileRatingGroupsOf,
   playerProfileTagsOf,
+  playerSpotlightAttributesOf,
   playerProfileVitalsOf,
 } from './hot-seat-player-profile.ts';
 import type { PlayerPerGame } from './hot-seat-league.ts';
@@ -120,6 +121,26 @@ describe('playerProfileVitalsOf', () => {
     expect(playerProfileVitalsOf(player({ heightInches: null, weightLbs: null }))).toEqual([
       { label: 'AGE', value: '24' },
     ]);
+  });
+});
+
+describe('playerSpotlightAttributesOf', () => {
+  test('returns the highest-rated attributes first, capped at the limit', () => {
+    const attrs = playerSpotlightAttributesOf(
+      player({
+        detailedRatings: ratings({ interiorDefense: 98, block: 95, steal: 72, threePoint: 41 }),
+      }),
+    );
+    expect(attrs).toHaveLength(6);
+    expect(attrs[0]?.value).toBe(98);
+    expect(attrs[1]?.value).toBe(95);
+    const values = attrs.map((attr) => attr.value);
+    expect(values).toEqual([...values].sort((a, b) => b - a));
+    expect(attrs.every((attr) => attr.label.length > 0)).toBe(true);
+  });
+
+  test('respects a custom limit', () => {
+    expect(playerSpotlightAttributesOf(player(), 3)).toHaveLength(3);
   });
 });
 

@@ -40,10 +40,13 @@
   const brand = $derived(brandOfRun(run));
   const shellTab = $derived(shellTabForControllerTab(controller.activeTab));
   // Historical grade is final only once the one-season challenge completes;
-  // mid-season the History tab stays with the archive/record book.
+  // the outcome freezes at the Finals, but the grade sheet waits until the
+  // season is rolled at next-season-setup (continued play never shows it).
   const historicalComplete = $derived(
     variant === 'historical' &&
-      (run.status === 'completed' || run.status === 'fired' || run.frozenOutcome !== null),
+      run.status !== 'continued' &&
+      run.phase === 'next-season-setup' &&
+      run.frozenOutcome !== null,
   );
   const userTeam = $derived(userTeamOf(run));
   const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
@@ -159,6 +162,12 @@
           <div class="grid min-w-0 gap-4">
             <HistoricalResult
               state={run}
+              continueBusy={controller.busy}
+              onContinue={() =>
+                void controller.dispatch(
+                  { type: 'continue-hot-seat-run' },
+                  { busyLabel: 'Continuing ungraded…' },
+                )}
               onBack={() => controller.backToShelf()}
               onReplayScenario={(scenarioId) =>
                 void controller.startMyNba(

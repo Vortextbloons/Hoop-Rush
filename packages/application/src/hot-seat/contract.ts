@@ -4,7 +4,9 @@ import type {
   HotSeatCommandResult,
   HotSeatFrozenOutcome,
   HotSeatGrade,
+  HotSeatPhase,
   HotSeatScenarioId,
+  HotSeatStatus,
   HotSeatState,
   MyNbaSetup,
   MyNbaSetupKind,
@@ -12,6 +14,13 @@ import type {
   Position,
   SeasonKey,
 } from '@hoop-rush/data-contracts';
+import {
+  ModeServiceError,
+  type CommandDraft,
+  type ModeDispatchOutcome,
+  type ModeDispatchService,
+  type ModeSnapshot,
+} from '../runtime/index.ts';
 
 export type HotSeatServiceErrorCode =
   | 'no-active-run'
@@ -23,12 +32,9 @@ export type HotSeatServiceErrorCode =
   | 'corrupt-save'
   | 'configuration';
 
-export class HotSeatServiceError extends Error {
-  readonly code: HotSeatServiceErrorCode;
+export class HotSeatServiceError extends ModeServiceError<HotSeatServiceErrorCode> {
   constructor(code: HotSeatServiceErrorCode, message: string) {
-    super(message);
-    this.name = 'HotSeatServiceError';
-    this.code = code;
+    super(code, message, 'HotSeatServiceError');
   }
 }
 
@@ -37,20 +43,14 @@ export class HotSeatServiceError extends Error {
  * `hotSeatCommandSchema` without the identity fields the session stamps
  * (`commandId`, `runId`, `expectedRevision`).
  */
-export type HotSeatCommandDraft = HotSeatCommand extends infer Command
-  ? Command extends unknown
-    ? Omit<Command, 'commandId' | 'runId' | 'expectedRevision'>
-    : never
-  : never;
+export type HotSeatCommandDraft = CommandDraft<
+  HotSeatCommand,
+  'commandId' | 'runId' | 'expectedRevision'
+>;
 
-export interface HotSeatSnapshot {
-  readonly state: HotSeatState | null;
-}
+export type HotSeatSnapshot = ModeSnapshot<HotSeatState>;
 
-export interface HotSeatDispatchOutcome {
-  readonly state: HotSeatState;
-  readonly result: HotSeatCommandResult;
-}
+export type HotSeatDispatchOutcome = ModeDispatchOutcome<HotSeatState, HotSeatCommandResult>;
 
 export interface HotSeatBestGradeRecord {
   readonly grade: HotSeatGrade;
@@ -92,6 +92,14 @@ export interface MyNbaSaveSummary {
   readonly scenarioId?: string;
   readonly kind: MyNbaSetupKind;
   readonly isActive: boolean;
+  /** Phase/status/career record at last save; absent on saves predating these fields. */
+  readonly phase?: HotSeatPhase;
+  readonly status?: HotSeatStatus;
+  readonly wins?: number;
+  readonly losses?: number;
+  /** Current-season conference seed at last save; absent before any game is played. */
+  readonly seed?: number;
+  readonly seasonIndex?: number;
 }
 
 /** One season choice (with its teams) in the MyNBA franchise/fantasy picker. */
@@ -109,6 +117,8 @@ export interface MyNbaDraftPlayer {
   readonly position: Position;
   readonly playable: readonly Position[];
   readonly overall: number;
+  /** Simulation-dollar salary the builder will assign this player (fantasy payroll preview). */
+  readonly salaryDollars?: number;
 }
 
 /** One historical (Rewrite) season choice for the MyNBA setup shelf. */
@@ -121,9 +131,11 @@ export interface MyNbaHistoricalScenario {
   readonly premise: string;
 }
 
-export interface HotSeatSessionService {
-  getSnapshot(): HotSeatSnapshot;
-  loadActive(): Promise<HotSeatSnapshot>;
+export interface HotSeatSessionService extends ModeDispatchService<
+  HotSeatSnapshot,
+  HotSeatCommandDraft,
+  HotSeatDispatchOutcome
+> {
   /**
    * Starts a new independent MyNBA save slot from `setup` under `name` and
    * makes it the active run. Existing slots are never overwritten.
@@ -136,10 +148,11 @@ export interface HotSeatSessionService {
   /** Deletes a slot; deleting the active slot leaves no active run. */
   deleteSlot(runId: string): Promise<void>;
   renameSlot(runId: string, name: string): Promise<void>;
+  /** Copies a slot into an independent branch (new run id, same seed/state); never activates it. */
+  branchSlot(runId: string): Promise<MyNbaSaveSummary>;
   listStartingSeasons(): Promise<MyNbaStartingSeason[]>;
   listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
   listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]>;
-  dispatch(draft: HotSeatCommandDraft): Promise<HotSeatDispatchOutcome>;
   loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
 }

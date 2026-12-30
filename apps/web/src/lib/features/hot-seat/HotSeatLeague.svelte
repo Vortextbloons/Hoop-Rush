@@ -352,6 +352,10 @@
           team={selectedTeam}
           standing={selectedStanding}
           conferenceRows={selectedConferenceRows}
+          onTradeWithTeam={(teamId) => {
+            selectedTeamId = null;
+            controller.openTradeWithTeam(teamId);
+          }}
         />
       </div>
     {/key}

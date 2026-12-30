@@ -3,6 +3,7 @@ export {
   createDefaultCoaching,
   createHotSeatState,
   ensureFutureDraftAssets,
+  hotSeatHealthSettingsForSetup,
   buildInitialDraftAssets,
   emptySeasonState,
   initialRosterBounds,
@@ -86,7 +87,11 @@ export {
 } from './prospect-identity.ts';
 export { advanceHotSeatOffseason } from './phases/offseason.ts';
 export { advanceHotSeatProgression } from './phases/progression.ts';
-export { advanceHotSeatNextSeason, continueHotSeatRunState } from './phases/next-season.ts';
+export {
+  advanceHotSeatNextSeason,
+  continueHotSeatRunState,
+  type HotSeatRollSummary,
+} from './phases/next-season.ts';
 export {
   applyHotSeatCommand,
   executeHotSeatTrade,

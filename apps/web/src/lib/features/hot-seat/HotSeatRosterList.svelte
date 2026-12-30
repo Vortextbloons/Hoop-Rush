@@ -6,6 +6,7 @@
   import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
   import { formatPositions } from '#lib/player-positions.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
+  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   interface RosterProjectionInfo {
     readonly starter: boolean;
@@ -14,6 +15,7 @@
 
   let {
     players,
+    flavorByPlayerId = undefined,
     projectionByPlayerId,
     healthPlayers = {},
     completedRegularSlots = 0,
@@ -25,6 +27,7 @@
     onShop,
   }: {
     players: readonly HotSeatPlayer[];
+    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
     projectionByPlayerId: ReadonlyMap<string, RosterProjectionInfo>;
     healthPlayers?: Readonly<Record<string, HotSeatPlayerHealth>>;
     completedRegularSlots?: number;
@@ -65,12 +68,21 @@
           kind: 'slot',
         });
       }
+      const flavor = flavorByPlayerId?.get(player.playerId) ?? null;
+      if (flavor?.moodTell !== null && flavor?.moodTell !== undefined) {
+        badges.push({ label: flavor.moodTell, kind: 'warn' });
+      }
       const metaParts = [
         `${formatPositions(player.positions.playable)} · Age ${player.age}`,
+        ...(flavor !== null ? [flavor.archetype] : []),
+        ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
         ...(player.contract.optionType !== 'none'
           ? [player.contract.optionType === 'team' ? 'TO' : 'PO']
           : []),
         ...(player.contract.birdRights ? ['Bird'] : []),
+        ...(flavor?.developmentTell != null && flavor.topTrait === null
+          ? [flavor.developmentTell]
+          : []),
       ];
       return {
         id: player.playerId,

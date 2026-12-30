@@ -147,14 +147,45 @@ export function handleAdvanceNextSeason(
   if (blocked !== null) return blocked;
   const { next } = ctx;
   const result = advanceHotSeatNextSeason(next);
+  const roll = result.roll;
+  const nameList = (names: readonly string[]): string =>
+    names.length <= 5
+      ? `: ${names.join(', ')}`
+      : `: ${names.slice(0, 5).join(', ')}, and ${String(names.length - 5)} more`;
+  const rollNotes =
+    roll === undefined
+      ? []
+      : [
+          ...(roll.expiredContractCount > 0
+            ? [
+                `${String(roll.expiredContractCount)} expired contract(s) moved to the free-agent pool${nameList(roll.expiredContractNames)}.`,
+              ]
+            : []),
+          ...(roll.unsignedFreeAgentCount > 0
+            ? [
+                `${String(roll.unsignedFreeAgentCount)} unsigned free agent(s) carried into the pool for ${next.seasonKey}.`,
+              ]
+            : []),
+          ...(roll.cutCount > 0
+            ? [
+                `${String(roll.cutCount)} player(s) cut to meet roster bounds${nameList(roll.cutNames)} — now free agents.`,
+              ]
+            : []),
+          ...(roll.replacementCount > 0
+            ? [
+                `${String(roll.replacementCount)} replacement player(s) signed to fill league rosters.`,
+              ]
+            : []),
+        ];
   return ok(
     result.completed
       ? `Clock expired after ${result.archive.seasonKey}; scored outcome frozen.`
-      : `Rolled into ${next.seasonKey}.`,
+      : `Rolled into ${next.seasonKey}.${rollNotes.length > 0 ? ` ${rollNotes.join(' ')}` : ''}`,
     [
       result.archive.championTeamId === null
         ? `${result.archive.seasonKey}: champion none`
         : `${result.archive.seasonKey}: champion ${result.archive.championTeamName ?? result.archive.championTeamId}`,
+      ...rollNotes,
       ...(result.completed ? ['Continue ungraded with continue-hot-seat-run if desired.'] : []),
     ],
   );

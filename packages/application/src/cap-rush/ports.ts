@@ -12,10 +12,11 @@ import type {
   HoopRushManifest,
   OpponentBracket,
   SeasonDraftCatalog,
-  Seed,
   SeasonPlayoffProfiles,
 } from '@hoop-rush/data-contracts';
 import type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
+
+import type { ModeIdPort, ModeSeedPort } from '../runtime/index.ts';
 
 export type { CapRushApplyOutcomeInput } from '@hoop-rush/data-contracts';
 
@@ -54,8 +55,4 @@ export interface CapRushAssetPort {
   }>;
 }
 
-export interface CapRushIdPort {
-  newRunId(): string;
-  newCommandId(): string;
-  rootSeed(): Seed;
-}
+export interface CapRushIdPort extends ModeIdPort, ModeSeedPort {}

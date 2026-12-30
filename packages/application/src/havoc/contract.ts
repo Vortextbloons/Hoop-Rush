@@ -11,6 +11,7 @@ import type {
   HavocVariant,
   Position,
 } from '@hoop-rush/data-contracts';
+import { ModeServiceError } from '../runtime/index.ts';
 
 export interface HavocHistoryView {
   runId: string;
@@ -114,13 +115,9 @@ export type HavocServiceErrorCode =
   | 'unsupported-version'
   | 'internal';
 
-export class HavocServiceError extends Error {
-  readonly code: HavocServiceErrorCode;
-
+export class HavocServiceError extends ModeServiceError<HavocServiceErrorCode> {
   constructor(code: HavocServiceErrorCode, message: string) {
-    super(message);
-    this.name = 'HavocServiceError';
-    this.code = code;
+    super(code, message, 'HavocServiceError');
   }
 }
 

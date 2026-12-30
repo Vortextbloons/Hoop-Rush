@@ -33,6 +33,7 @@ import {
 } from '@hoop-rush/engine';
 import { createBrowserHotSeatSession, type BrowserHotSeatSession } from './hot-seat-session.js';
 import {
+  canOpenFrozenReport,
   friendlyErrorMessage,
   scenarioMetaOf,
   type HotSeatFrontOfficeSection,
@@ -69,6 +70,40 @@ function saveSimPreference(value: 'stepped' | 'quick'): void {
   } catch {
     // Preference persistence is best-effort.
   }
+}
+
+const WIRE_SEEN_KEY_PREFIX = 'hoop-rush.hot-seat.wire-seen:';
+
+/** Ledger+patience total the player has already seen in the Wire drawer, per run. */
+function loadWireSeenCount(runId: string): number {
+  try {
+    if (typeof localStorage === 'undefined') return 0;
+    const raw = localStorage.getItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`);
+    const parsed = raw === null ? 0 : Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveWireSeenCount(runId: string, count: number): void {
+  try {
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`, String(count));
+    }
+  } catch {
+    // Seen-tracking is best-effort; the in-memory count still applies.
+  }
+}
+
+/**
+ * Landing view for a freshly loaded/selected/started run: the frozen report
+ * only once it is actually openable (next-season-setup); continued runs and
+ * mid-offseason frozen outcomes land in the hub so the remaining phases
+ * still read as playable.
+ */
+function initialViewModeFor(state: HotSeatState): 'report' | 'hub' {
+  return canOpenFrozenReport(state) && state.status !== 'continued' ? 'report' : 'hub';
 }
 
 function pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
@@ -113,6 +148,8 @@ export class HotSeatController {
   private batchActive = false;
   private pendingShopTarget: HotSeatTradeShopTarget | null = null;
   private consumedTradeViewRequest = 0;
+  private pendingTradePartnerId: string | null = null;
+  private consumedTradePartnerRequest = 0;
 
   private isDisposed(): boolean {
     return this.disposed;
@@ -133,8 +170,12 @@ export class HotSeatController {
   simPreference = $state<'stepped' | 'quick'>(loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
+  /** Wire ledger/patience total already seen for the active run (see setWireOpen). */
+  wireSeenCount = $state(0);
   /** Monotonic request for the Trade Room to show its live Offers view. */
   tradeViewRequest = $state(0);
+  /** Monotonic request for the Trade Room to preselect a partner team (team-sheet deep link). */
+  tradePartnerRequest = $state(0);
   playback = $state.raw<HotSeatPlaybackRequest | null>(null);
 
   run = $state.raw<HotSeatState | null>(null);
@@ -167,6 +208,19 @@ export class HotSeatController {
    * legacy saves reads as hot-seat) plus schema validation, so historical
    * scenario ids (e.g. Rewrite ids) never contaminate the shelf selection.
    */
+  /** Adopts the persisted Wire seen-count for a newly active run (0 for none/new runs). */
+  private syncWireSeenForRun(runId: string | null): void {
+    this.wireSeenCount = runId === null ? 0 : loadWireSeenCount(runId);
+  }
+
+  private markWireSeen(): void {
+    const state = this.run;
+    if (state === null) return;
+    const total = state.gmLedger.length + state.patienceEvents.length;
+    this.wireSeenCount = total;
+    saveWireSeenCount(state.runId, total);
+  }
+
   private adoptScenarioSelection(state: HotSeatState): void {
     const variant = state.variant ?? 'hot-seat';
     if (variant !== 'hot-seat') return;
@@ -192,6 +246,12 @@ export class HotSeatController {
   readonly offseasonBoard = $derived(this.currentQuery('offseasonBoard'));
   readonly tradeBlock = $derived(this.currentQuery('tradeBlock'));
   readonly wireFeed = $derived(this.currentQuery('wireFeed'));
+  /** Unread Wire items: lifetime ledger/patience total minus what the drawer has shown. */
+  readonly wireUnreadCount = $derived.by(() => {
+    const state = this.run;
+    if (state === null) return 0;
+    return Math.max(0, state.gmLedger.length + state.patienceEvents.length - this.wireSeenCount);
+  });
 
   private prewarmWorker(seasonYear: number, loadCatalog = false): void {
     const transport = this.browserSession.transport as {
@@ -217,11 +277,12 @@ export class HotSeatController {
       this.records = records;
       void this.refreshSlots();
       this.run = snapshot.state;
+      this.syncWireSeenForRun(snapshot.state?.runId ?? null);
       this.loaded = true;
       if (snapshot.state !== null) {
         this.adoptScenarioSelection(snapshot.state);
         this.frontOfficeSection = defaultFrontOfficeSectionFor(snapshot.state);
-        if (snapshot.state.status === 'completed' || snapshot.state.status === 'fired') {
+        if (initialViewModeFor(snapshot.state) === 'report') {
           this.viewMode = 'report';
           void this.ensureOutcome();
           this.prewarmWorker(snapshot.state.seasonYear);
@@ -332,8 +393,9 @@ export class HotSeatController {
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
+      this.syncWireSeenForRun(state.runId);
       if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
-      this.viewMode = state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.viewMode = initialViewModeFor(state);
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
@@ -376,8 +438,9 @@ export class HotSeatController {
       if (this.isDisposed()) return false;
       this.clearCaches();
       this.run = state;
+      this.syncWireSeenForRun(state.runId);
       this.adoptScenarioSelection(state);
-      this.viewMode = state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.viewMode = initialViewModeFor(state);
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
@@ -389,6 +452,30 @@ export class HotSeatController {
       void this.refreshSlots();
       if (this.viewMode === 'report') void this.ensureOutcome();
       else void this.loadVisibleQueries();
+      return true;
+    } catch (cause) {
+      if (this.isDisposed()) return false;
+      this.error = friendlyErrorMessage(cause);
+      return false;
+    } finally {
+      if (!this.isDisposed()) {
+        this.busy = false;
+        this.busyLabel = null;
+      }
+    }
+  }
+
+  /** Branches a slot into an independent copy (same seed/state); the branch is not activated. */
+  async branchSlot(runId: string): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    this.busy = true;
+    this.busyLabel = 'Branching save…';
+    this.error = null;
+    try {
+      await this.browserSession.session.branchSlot(runId);
+      if (this.isDisposed()) return false;
+      this.notice = { tone: 'positive', text: 'Save branched — timeline copied.' };
+      void this.refreshSlots();
       return true;
     } catch (cause) {
       if (this.isDisposed()) return false;
@@ -471,7 +558,7 @@ export class HotSeatController {
   }
 
   openFrozenReport(): void {
-    if (this.run === null) return;
+    if (this.run === null || !canOpenFrozenReport(this.run)) return;
     this.viewMode = 'report';
     void this.ensureOutcome();
   }
@@ -549,6 +636,27 @@ export class HotSeatController {
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
+  }
+
+  /** Opens the Trade Room builder with `teamId` preselected as the partner. */
+  openTradeWithTeam(teamId: string): void {
+    this.pendingTradePartnerId = teamId;
+    this.tradePartnerRequest += 1;
+    this.activeTab = 'office';
+    this.frontOfficeSection = 'trade';
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  /** True exactly once per `openTradeWithTeam()` request; returns the partner team id. */
+  consumeTradePartnerRequest(): string | null {
+    if (this.tradePartnerRequest > this.consumedTradePartnerRequest) {
+      this.consumedTradePartnerRequest = this.tradePartnerRequest;
+      const teamId = this.pendingTradePartnerId;
+      this.pendingTradePartnerId = null;
+      return teamId;
+    }
+    return null;
   }
 
   consumePendingShopTarget(): HotSeatTradeShopTarget | null {
@@ -899,6 +1007,7 @@ export class HotSeatController {
   setWireOpen(open: boolean): void {
     this.wireOpen = open;
     if (open) {
+      this.markWireSeen();
       void this.ensureWire();
     }
   }

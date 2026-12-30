@@ -157,6 +157,10 @@ class MemoryRepository implements HotSeatRepositoryPort {
       ...(state.header.scenarioId === undefined ? {} : { scenarioId: state.header.scenarioId }),
       kind: state.variant ?? 'hot-seat',
       isActive: this.active?.runId === runId,
+      phase: state.phase,
+      status: state.status,
+      wins: state.history.reduce((sum, archive) => sum + archive.userRegularWins, 0),
+      losses: state.history.reduce((sum, archive) => sum + archive.userRegularLosses, 0),
     };
   }
 
@@ -240,6 +244,22 @@ class MemoryRepository implements HotSeatRepositoryPort {
     const slot = this.slots.get(runId);
     if (slot === undefined) throw new Error('slot missing');
     slot.name = name;
+  }
+
+  async branchSlot(
+    sourceRunId: string,
+    branchRunId: string,
+    name: string,
+    nowIso: string,
+  ): Promise<void> {
+    const slot = this.slots.get(sourceRunId);
+    if (slot === undefined) throw new Error('slot missing');
+    if (this.slots.has(branchRunId)) throw new Error('slot exists');
+    const branched = structuredClone(slot.state);
+    branched.runId = branchRunId as HotSeatState['runId'];
+    branched.revision = 0;
+    branched.updatedAtIso = nowIso;
+    this.slots.set(branchRunId, { state: branched, name });
   }
 
   async loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null> {
@@ -875,6 +895,32 @@ describe('HotSeatSession', () => {
 
     const noRun = await session.dispatch(ADVANCE).catch((error: unknown) => error);
     expect((noRun as HotSeatServiceError).code).toBe('no-active-run');
+  });
+
+  test('branchSlot copies a slot without activating it or touching the source', async () => {
+    const { session, repository } = makeSession();
+    const source = await session.startMyNba(
+      { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A },
+      'Timeline A',
+    );
+
+    const branched = await session.branchSlot(source.runId);
+    expect(branched.runId).not.toBe(source.runId);
+    expect(branched.name).toBe('Timeline A — branch');
+    expect(branched.isActive).toBe(false);
+    expect(branched.phase).toBe(source.phase);
+    expect(branched.status).toBe(source.status);
+
+    const branchedState = repository.slots.get(branched.runId)?.state;
+    expect(branchedState?.runSeed).toBe(source.runSeed);
+    expect(branchedState?.revision).toBe(0);
+    // Source slot and active snapshot are untouched.
+    expect(repository.slots.get(source.runId)?.state.revision).toBe(source.revision);
+    expect(session.getSnapshot().state?.runId).toBe(source.runId);
+
+    const missing = await session.branchSlot('run-missing').catch((error: unknown) => error);
+    expect(missing).toBeInstanceOf(HotSeatServiceError);
+    expect((missing as HotSeatServiceError).code).toBe('storage');
   });
 
   test('listSlots filters summaries with corrupted seasonKey, userTeamId, or kind', async () => {

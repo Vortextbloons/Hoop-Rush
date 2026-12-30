@@ -10,6 +10,7 @@ import {
   type HotSeatContract,
   type HotSeatDraftAsset,
   type HotSeatHeader,
+  type HotSeatHealthSettings,
   type HotSeatMandate,
   type HotSeatPlayer,
   type HotSeatPlayerHealth,
@@ -55,6 +56,20 @@ export interface CreateHotSeatStateInput {
   readonly teams: readonly HotSeatInitialTeam[];
   readonly players: readonly HotSeatPlayer[];
   readonly ownerMandate?: HotSeatMandate;
+  readonly healthSettings?: HotSeatHealthSettings;
+}
+
+/**
+ * Health settings seeded from a setup's optional injury-frequency preset;
+ * league defaults when the player did not choose one.
+ */
+export function hotSeatHealthSettingsForSetup(
+  injuryFrequency?: number,
+): HotSeatHealthSettings {
+  return {
+    ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
+    ...(injuryFrequency === undefined ? {} : { injuryFrequency }),
+  };
 }
 
 function protectionForRoll(roll: number, round: 1 | 2): PickProtection {
@@ -476,7 +491,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     incomingTradeOffers: [],
     leagueTransactions: [],
     injuryEvents: [],
-    healthSettings: { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
+    healthSettings: input.healthSettings ?? { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
     buyouts: [],
     freeAgentPlayers: [],
     hardCapLocks: [],

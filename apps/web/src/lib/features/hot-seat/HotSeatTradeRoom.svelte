@@ -39,6 +39,7 @@
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { flavorMapOf } from './hot-seat-flavor.js';
   import {
     formatSignedValue,
     incomingOfferExpiryLabel,
@@ -86,7 +87,19 @@
     if (takeTradeViewRequest()) view = 'incoming';
   });
 
+  // Team-sheet deep link: preselect the partner and land on the builder.
+  $effect(() => {
+    void controller.tradePartnerRequest;
+    if (typeof controller.consumeTradePartnerRequest !== 'function') return;
+    const teamId = controller.consumeTradePartnerRequest();
+    if (teamId !== null && teamId !== run.userTeamId) {
+      partnerId = teamId;
+      view = 'builder';
+    }
+  });
+
   const scenarioId = $derived(run.header.scenarioId);
+  const flavorByPlayerId = $derived(flavorMapOf(run));
   const deadline = $derived(deadlineStatusOf(run));
   const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
   const frozenAssetIds = $derived(frozenAssetIdsOf(run));
@@ -919,6 +932,7 @@
 
             <HotSeatTradeAssetPicker
               kind={shopKind}
+              {flavorByPlayerId}
               players={userRoster}
               assets={userAssets}
               selectedPlayerId={shopKind === 'player' ? effectiveShopTargetId : ''}
@@ -1138,6 +1152,7 @@
             thirdProjectedPayrollSim={thirdSalaryImpact.projectedSim}
             thirdDeltaSim={thirdSalaryImpact.deltaSim}
             {userPlayerTagsById}
+            {flavorByPlayerId}
             {userAssetTagsById}
             {frozenAssetIds}
             onTogglePlayer={toggleBuilderPlayer}

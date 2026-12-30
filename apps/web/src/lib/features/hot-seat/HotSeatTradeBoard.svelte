@@ -2,6 +2,7 @@
   import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
+  import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   let {
     userTeam,
@@ -32,6 +33,7 @@
     thirdProjectedPayrollSim = 0,
     thirdDeltaSim = 0,
     userPlayerTagsById = undefined,
+    flavorByPlayerId = undefined,
     userAssetTagsById = undefined,
     frozenAssetIds = undefined,
     onTogglePlayer,
@@ -65,6 +67,7 @@
     thirdProjectedPayrollSim?: number;
     thirdDeltaSim?: number;
     userPlayerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    flavorByPlayerId?: ReadonlyMap<string, HotSeatPlayerFlavor>;
     userAssetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
@@ -92,6 +95,7 @@
     payrollDeltaSim={userDeltaSim}
     {abbrOf}
     playerTagsById={userPlayerTagsById}
+    {flavorByPlayerId}
     assetTagsById={userAssetTagsById}
     {frozenAssetIds}
     onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
@@ -118,6 +122,7 @@
       projectedPayrollSim={partnerProjectedPayrollSim}
       payrollDeltaSim={partnerDeltaSim}
       {abbrOf}
+      {flavorByPlayerId}
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
@@ -148,6 +153,7 @@
       projectedPayrollSim={thirdProjectedPayrollSim}
       payrollDeltaSim={thirdDeltaSim}
       {abbrOf}
+      {flavorByPlayerId}
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('third', assetId)}

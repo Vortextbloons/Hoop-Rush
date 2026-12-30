@@ -5,8 +5,10 @@ import {
   hotSeatStateSchema,
   myNbaRunVariantSchema,
   type FranchiseId,
+  type HotSeatPhase,
   type HotSeatScenarioId,
   type HotSeatState,
+  type HotSeatStatus,
   type MyNbaRunVariant,
   type SeasonKey,
 } from '@hoop-rush/data-contracts';
@@ -58,6 +60,14 @@ export interface HotSeatSaveSummary {
   readonly scenarioId?: string;
   readonly kind: HotSeatRunKind;
   readonly isActive: boolean;
+  /** Phase/status/record at last save; absent on saves written before these fields. */
+  readonly phase?: HotSeatPhase;
+  readonly status?: HotSeatStatus;
+  readonly wins?: number;
+  readonly losses?: number;
+  /** Current-season conference seed at last save; absent before any game is played. */
+  readonly seed?: number;
+  readonly seasonIndex?: number;
 }
 
 function corruptSave(message: string): SaveLoadError {
@@ -71,6 +81,82 @@ function unsupportedSave(message: string): SaveLoadError {
 function scenarioIdOf(state: HotSeatState): HotSeatScenarioId | null {
   const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
   return parsed.success ? parsed.data : null;
+}
+
+/** Career regular-season record for the shelf: archived seasons plus the live one (once). */
+function slotRecordOf(state: HotSeatState): { readonly wins: number; readonly losses: number } {
+  let wins = 0;
+  let losses = 0;
+  for (const archive of state.history) {
+    wins += archive.userRegularWins;
+    losses += archive.userRegularLosses;
+  }
+  if (!state.history.some((archive) => archive.seasonKey === state.seasonKey)) {
+    for (const game of state.season.games) {
+      if (game.phase !== 'regular') continue;
+      const userWon =
+        game.homeTeamId === state.userTeamId
+          ? game.homePoints > game.awayPoints
+          : game.awayPoints > game.homePoints;
+      if (userWon) wins += 1;
+      else losses += 1;
+    }
+  }
+  return { wins, losses };
+}
+
+/**
+ * Current-season conference seed, mirroring the engine standings sort
+ * (rounded win pct, point differential, points for, team id). Undefined
+ * until the user team has played a regular-season game this season.
+ */
+function slotSeedOf(state: HotSeatState): number | undefined {
+  const userTeam = state.teams.find((team) => team.teamId === state.userTeamId);
+  if (userTeam === undefined) return undefined;
+  const lines = new Map<
+    string,
+    { wins: number; played: number; diff: number; pointsFor: number }
+  >();
+  for (const team of state.teams) {
+    if (team.conference === userTeam.conference) {
+      lines.set(team.teamId, { wins: 0, played: 0, diff: 0, pointsFor: 0 });
+    }
+  }
+  for (const game of state.season.games) {
+    if (game.phase !== 'regular') continue;
+    for (const [teamId, scored, allowed] of [
+      [game.homeTeamId, game.homePoints, game.awayPoints],
+      [game.awayTeamId, game.awayPoints, game.homePoints],
+    ] as const) {
+      const line = lines.get(teamId);
+      if (line === undefined) continue;
+      line.played += 1;
+      line.diff += scored - allowed;
+      line.pointsFor += scored;
+      if (scored > allowed) line.wins += 1;
+    }
+  }
+  const mine = lines.get(state.userTeamId);
+  if (mine === undefined || mine.played === 0) return undefined;
+  const winPct = (line: { wins: number; played: number }): number =>
+    line.played === 0 ? 0 : Math.round((line.wins / line.played) * 1000) / 1000;
+  const sorted = [...lines.entries()].sort((left, right) => {
+    const a = left[1];
+    const b = right[1];
+    return (
+      winPct(b) - winPct(a) ||
+      b.diff - a.diff ||
+      b.pointsFor - a.pointsFor ||
+      (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0)
+    );
+  });
+  const index = sorted.findIndex(([teamId]) => teamId === state.userTeamId);
+  return index < 0 ? undefined : index + 1;
+}
+
+function seasonIndexOf(state: HotSeatState): number | undefined {
+  const index = state.seasonYear - state.header.startedSeasonYear + 1;
+  return index >= 1 && index <= 60 ? index : undefined;
 }
 
 function runKindOf(state: HotSeatState): HotSeatRunKind {
@@ -154,6 +240,9 @@ export class DexieHotSeatRepository {
       state: validatedState,
     });
     const scenarioId = validatedState.header.scenarioId;
+    const record = slotRecordOf(validatedState);
+    const seed = slotSeedOf(validatedState);
+    const seasonIndex = seasonIndexOf(validatedState);
     const summary = hotSeatSlotSummaryRecordSchema.parse({
       saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
       runId: validatedState.runId,
@@ -163,6 +252,12 @@ export class DexieHotSeatRepository {
       userTeamId: validatedState.userTeamId,
       ...(scenarioId === undefined ? {} : { scenarioId }),
       kind: runKindOf(validatedState),
+      phase: validatedState.phase,
+      status: validatedState.status,
+      wins: record.wins,
+      losses: record.losses,
+      ...(seed === undefined ? {} : { seed }),
+      ...(seasonIndex === undefined ? {} : { seasonIndex }),
     });
     return { run, summary };
   }
@@ -188,6 +283,12 @@ export class DexieHotSeatRepository {
       ...(record.scenarioId === undefined ? {} : { scenarioId: record.scenarioId }),
       kind: record.kind,
       isActive: record.runId === activeRunId,
+      ...(record.phase === undefined ? {} : { phase: record.phase }),
+      ...(record.status === undefined ? {} : { status: record.status }),
+      ...(record.wins === undefined ? {} : { wins: record.wins }),
+      ...(record.losses === undefined ? {} : { losses: record.losses }),
+      ...(record.seed === undefined ? {} : { seed: record.seed }),
+      ...(record.seasonIndex === undefined ? {} : { seasonIndex: record.seasonIndex }),
     };
   }
 
@@ -411,6 +512,50 @@ export class DexieHotSeatRepository {
       const summary = this.parseSummaryRecord(summaryRow, runId);
       await this.db.hotSeatSlotSummaries.put({ ...summary, name: validatedName });
     });
+  }
+
+  /**
+   * Branches a slot into an independent copy under a new run id (same seed
+   * and state, revision reset to 0) without touching the active pointer or
+   * scenario records, so the source timeline can diverge from the branch.
+   */
+  async branchSlot(
+    sourceRunId: string,
+    branchRunId: string,
+    name: string,
+    nowIso: string,
+  ): Promise<void> {
+    const validatedName = hotSeatSlotNameSchema.parse(name);
+    await this.db.transaction(
+      'rw',
+      [this.db.hotSeatRuns, this.db.hotSeatSlotSummaries],
+      async () => {
+        const sourceRow = await this.db.hotSeatRuns.get(sourceRunId);
+        if (sourceRow === undefined) {
+          throw new SaveConflictError(`hot seat save ${sourceRunId} does not exist`);
+        }
+        const source = this.parseRunRecord(sourceRow, sourceRunId);
+        const existingRun = await this.db.hotSeatRuns.get(branchRunId);
+        if (existingRun !== undefined) {
+          this.parseRunRecord(existingRun, branchRunId);
+          throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
+        }
+        const existingSummary = await this.db.hotSeatSlotSummaries.get(branchRunId);
+        if (existingSummary !== undefined) {
+          this.parseSummaryRecord(existingSummary, branchRunId);
+          throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
+        }
+        const branched: HotSeatState = {
+          ...structuredClone(source.state),
+          runId: branchRunId as HotSeatState['runId'],
+          revision: 0,
+          updatedAtIso: nowIso,
+        };
+        const { run, summary } = this.recordsForState(branched, validatedName);
+        await this.db.hotSeatRuns.put(run);
+        await this.db.hotSeatSlotSummaries.put(summary);
+      },
+    );
   }
 
   /**

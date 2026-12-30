@@ -1,0 +1,262 @@
+import type { FranchiseId, HotSeatDraftAsset, HotSeatState, HotSeatTradeMarketWindow, TradeProposal } from '@hoop-rush/data-contracts';
+import { evaluateTeamTradeSide } from '../../trade/gm.ts';
+import type { TeamTradeEvaluation } from '../../trade/gm.ts';
+import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
+import { hotSeatPatienceAfterTeamMove } from './patience.ts';
+import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
+import { hotSeatTeamTradeAcceptance, hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
+import { toTradeLeagueIndex } from './projections.ts';
+import { hotSeatLedgerEntryId } from './seeds.ts';
+import { round1 } from './util.ts';
+
+export type HotSeatTradeWindow = HotSeatTradeMarketWindow;
+
+/** Market temperature for a regular-season slot relative to the deadline. */
+export function hotSeatTradeWindowForSlot(state: HotSeatState, slot: number): HotSeatTradeWindow {
+  const deadline = state.header.tradeDeadlineSlot;
+  if (slot >= deadline - 6) return 'deadline-week';
+  if (slot >= deadline - 13) return 'ramp-up';
+  return 'quiet-early';
+}
+
+function assetLabel(asset: HotSeatDraftAsset): string {
+  const round = asset.round === 1 ? '1st' : '2nd';
+  if (asset.kind === 'swap') {
+    return `${String(asset.draftYear)} ${round}-round swap (${asset.protection})`;
+  }
+  return `${String(asset.draftYear)} ${round}-round pick (${asset.protection})`;
+}
+
+function namesFor(
+  state: HotSeatState,
+  playerIds: readonly string[],
+  assetIds: readonly string[],
+): { playerNames: string[]; assetLabels: string[] } {
+  const playerNames = playerIds.map(
+    (playerId) =>
+      state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId,
+  );
+  const assetLabels = assetIds.map((assetId) => {
+    const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
+    return asset === undefined ? assetId : assetLabel(asset);
+  });
+  return { playerNames, assetLabels };
+}
+
+function moveHealth(
+  state: HotSeatState,
+  playerId: string,
+  fromTeamId: string,
+  toTeamId: string,
+): void {
+  const fromHealth = state.season.health[fromTeamId];
+  const entry = fromHealth?.players[playerId];
+  if (fromHealth !== undefined) {
+    fromHealth.players = Object.fromEntries(
+      Object.entries(fromHealth.players).filter(([id]) => id !== playerId),
+    );
+  }
+  let toHealth = state.season.health[toTeamId];
+  if (toHealth === undefined) {
+    toHealth = { teamId: toTeamId as FranchiseId, players: {}, trainingLoad: 20 };
+    state.season.health[toTeamId] = toHealth;
+  }
+  if (entry !== undefined && toHealth.players[playerId] === undefined) {
+    toHealth.players[playerId] = entry;
+  }
+}
+
+function applyAiTradeMutation(state: HotSeatState, proposal: TradeProposal): void {
+  proposal.sides.forEach((side, sideIndex) => {
+    const destination = proposal.sides[tradeDestinationIndex(proposal.sides.length, sideIndex)];
+    if (destination === undefined) return;
+    for (const playerId of side.playerIds) {
+      const player = state.players.find((entry) => entry.playerId === playerId);
+      if (player === undefined) continue;
+      moveHealth(state, playerId, side.teamId, destination.teamId);
+      player.teamId = destination.teamId;
+      player.starPatience = hotSeatPatienceAfterTeamMove(player.starPatience);
+    }
+    for (const assetId of side.assetIds) {
+      const asset = state.draftAssets.find((entry) => entry.pickId === assetId);
+      if (asset === undefined) continue;
+      asset.ownerTeamId = destination.teamId;
+    }
+  });
+}
+
+export function _rosterCountsAfter(state: HotSeatState, proposal: TradeProposal): Map<string, number> {
+  const slotByPlayer = new Map(
+    state.players.map((player) => [player.playerId as string, player.rosterSlot ?? 'standard']),
+  );
+  const standardDelta = (playerIds: readonly string[]): number =>
+    playerIds.filter((playerId) => slotByPlayer.get(playerId) !== 'two-way').length;
+  const counts = new Map<string, number>();
+  for (const team of state.teams) {
+    counts.set(
+      team.teamId,
+      state.players.filter(
+        (player) =>
+          player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way',
+      ).length,
+    );
+  }
+  proposal.sides.forEach((side, sideIndex) => {
+    const incoming = tradeIncomingRefs(proposal, sideIndex);
+    counts.set(
+      side.teamId,
+      (counts.get(side.teamId) ?? 0) -
+        standardDelta(side.playerIds) +
+        standardDelta(incoming.playerIds),
+    );
+  });
+  return counts;
+}
+
+export function _baselineStandardCounts(state: HotSeatState): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const team of state.teams) {
+    counts.set(
+      team.teamId,
+      state.players.filter(
+        (player) =>
+          player.teamId === team.teamId && (player.rosterSlot ?? 'standard') !== 'two-way',
+      ).length,
+    );
+  }
+  return counts;
+}
+
+export function _proposalKey(proposal: TradeProposal): string {
+  return JSON.stringify(
+    proposal.sides.map((side) => ({
+      teamId: side.teamId,
+      players: [...side.playerIds].sort(),
+      assets: [...side.assetIds].sort(),
+    })),
+  );
+}
+
+export function _teamNameOf(state: HotSeatState, teamId: string): string {
+  return state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+}
+
+/**
+ * Executes an AI-versus-AI deal (two or three teams) only when generic
+ * legality, Hot Seat roster bounds, every side's GM acceptance, and the
+ * anti-fleecing/young-core safeguards all pass on the live state.
+ */
+export function _proposalTotalPlayers(proposal: TradeProposal): number {
+  return proposal.sides.reduce((sum, side) => sum + side.playerIds.length, 0);
+}
+
+export function _proposalHardCapLegal(state: HotSeatState, proposal: TradeProposal): boolean {
+  const salaryOf = (playerId: string): number =>
+    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined) return false;
+    const incoming = tradeIncomingRefs(proposal, sideIndex);
+    const outSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const inSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const projected = hotSeatTeamPayrollDollars(state, side.teamId) - outSalary + inSalary;
+    if (hotSeatHardCapViolationMessage(state, side.teamId, projected) !== null) return false;
+  }
+  return true;
+}
+
+/**
+ * Check whether an AI trade moves at least one player and passes every
+ * legality/roster/hard-cap gate. When `demandDriven` is true (a star has
+ * formally requested a trade), the seller accepts a realistic multi-pick
+ * + player haul without the strict diminishing-returns deadlock.
+ */
+export function _executeAiTrade(
+  state: HotSeatState,
+  proposal: TradeProposal,
+  slot: number | null,
+  summary: string,
+  options: { readonly demandDriven?: boolean } = {},
+): boolean {
+  if (_proposalTotalPlayers(proposal) === 0) return false;
+  const index = toTradeLeagueIndex(state);
+  const legality = validateTrade(index.snapshot, proposal);
+  if (!legality.legal) return false;
+  if (!_proposalHardCapLegal(state, proposal)) return false;
+  const rosterBounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const baseline = _baselineStandardCounts(state);
+  for (const [teamId, count] of _rosterCountsAfter(state, proposal)) {
+    const effectiveMin = Math.min(rosterBounds.min, baseline.get(teamId) ?? rosterBounds.min);
+    if (count < effectiveMin || count > rosterBounds.max) return false;
+  }
+  const evaluations: TeamTradeEvaluation[] = [];
+  const demandDriven = options.demandDriven === true;
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined) return false;
+    const acceptance = hotSeatTeamTradeAcceptance(state, proposal, side.teamId);
+    if (acceptance === null) return false;
+    if (demandDriven) {
+      // For a formal trade demand, the seller (side 0) accepts a realistic
+      // haul (raw return >= 0.58x of outgoing) and buyers must still pass
+      // normal acceptance (never fleeced).
+      const isSeller = sideIndex === 0;
+      if (isSeller) {
+        if (acceptance.gainRatio !== null && acceptance.gainRatio < 0.58) return false;
+      } else if (!acceptance.accepted || acceptance.fleeced || acceptance.youngCoreBlocked) {
+        return false;
+      }
+    } else if (
+      !acceptance.accepted ||
+      acceptance.fleecing ||
+      acceptance.fleeced ||
+      acceptance.youngCoreBlocked
+    ) {
+      return false;
+    }
+    evaluations.push(
+      evaluateTeamTradeSide(index, side.teamId, tradeIncomingRefs(proposal, sideIndex), {
+        playerIds: side.playerIds,
+        assetIds: side.assetIds,
+      }),
+    );
+  }
+  const outgoing = proposal.sides.map((side) => namesFor(state, side.playerIds, side.assetIds));
+  applyAiTradeMutation(state, proposal);
+  const transactionId = hotSeatLedgerEntryId(
+    state.runSeed,
+    'ai-trade',
+    state.seasonYear,
+    `${slot === null ? 'offseason' : String(slot)}:${_proposalKey(proposal)}`,
+  );
+  const [first, second, third] = proposal.sides;
+  if (first === undefined || second === undefined) return false;
+  const transaction = {
+    transactionId,
+    seasonKey: state.seasonKey,
+    slot,
+    kind: 'ai-trade' as const,
+    teamAId: first.teamId,
+    teamAName: _teamNameOf(state, first.teamId),
+    teamBId: second.teamId,
+    teamBName: _teamNameOf(state, second.teamId),
+    teamAOutgoingPlayerNames: outgoing[0]?.playerNames.slice(0, 10) ?? [],
+    teamAOutgoingAssetLabels: outgoing[0]?.assetLabels.slice(0, 10) ?? [],
+    teamBOutgoingPlayerNames: outgoing[1]?.playerNames.slice(0, 10) ?? [],
+    teamBOutgoingAssetLabels: outgoing[1]?.assetLabels.slice(0, 10) ?? [],
+    teamANetGain: round1(evaluations[0]?.netGain ?? 0),
+    teamBNetGain: round1(evaluations[1]?.netGain ?? 0),
+    teamCId: third?.teamId ?? null,
+    teamCName: third === undefined ? null : _teamNameOf(state, third.teamId),
+    teamCOutgoingPlayerNames: outgoing[2]?.playerNames.slice(0, 10) ?? [],
+    teamCOutgoingAssetLabels: outgoing[2]?.assetLabels.slice(0, 10) ?? [],
+    teamCNetGain: third === undefined ? null : round1(evaluations[2]?.netGain ?? 0),
+    summary: summary.slice(0, 320),
+  };
+  if (
+    !state.leagueTransactions.some((entry) => entry.transactionId === transaction.transactionId)
+  ) {
+    state.leagueTransactions = [...state.leagueTransactions, transaction].slice(-200);
+  }
+  return true;
+}

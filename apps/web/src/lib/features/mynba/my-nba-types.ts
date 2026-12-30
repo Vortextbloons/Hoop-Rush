@@ -55,6 +55,7 @@ export type MyNbaSlotController = Pick<
   | 'selectSlot'
   | 'deleteSlot'
   | 'renameSlot'
+  | 'branchSlot'
 >;
 
 /** Everything a variant setup component may ask the controller for. */

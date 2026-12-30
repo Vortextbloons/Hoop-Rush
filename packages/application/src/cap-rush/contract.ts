@@ -22,18 +22,16 @@ import type {
   Position,
 } from '@hoop-rush/data-contracts';
 import type { CapRushConferencePostseasonStep, CapRushSigningAssessment } from '@hoop-rush/engine';
+import { ModeServiceError } from '../runtime/index.ts';
 
 export type CapRushAnyPostseasonStep = CapRushConferencePostseasonStep;
 
 export type CapRushServiceErrorCode =
   'invalid-phase' | 'unsupported-version' | 'storage' | 'catalog' | 'command' | 'audit-failure';
 
-export class CapRushServiceError extends Error {
-  readonly code: CapRushServiceErrorCode;
+export class CapRushServiceError extends ModeServiceError<CapRushServiceErrorCode> {
   constructor(code: CapRushServiceErrorCode, message: string) {
-    super(message);
-    this.name = 'CapRushServiceError';
-    this.code = code;
+    super(code, message, 'CapRushServiceError');
   }
 }
 

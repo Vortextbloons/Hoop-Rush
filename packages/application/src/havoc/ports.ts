@@ -19,9 +19,9 @@ import type {
   HoopRushManifest,
   OpponentBracket,
   SeasonDraftCatalog,
-  Seed,
 } from '@hoop-rush/data-contracts';
 import type { HavocApplyOutcomeInput, HavocApplyGameBatchInput } from '@hoop-rush/data-contracts';
+import type { ModeIdPort, ModeSeedPort } from '../runtime/index.ts';
 
 export type {
   HavocApplyGameBatchInput,
@@ -76,11 +76,8 @@ export interface HavocAssetPort {
   loadManifest(): Promise<HoopRushManifest>;
 }
 
-export interface HavocIdPort {
-  newRunId(): string;
-  newCommandId(): string;
+export interface HavocIdPort extends ModeIdPort, ModeSeedPort {
   newRequestId(prefix: string): string;
-  rootSeed(): Seed;
 }
 
 export interface HavocRunnerPort {

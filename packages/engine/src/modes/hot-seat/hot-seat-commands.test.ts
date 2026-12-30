@@ -305,4 +305,25 @@ describe('hot seat playoff finish in one dispatch', () => {
     );
     expect(totalGames).toBe(2);
   });
+
+  test('rolling to next season surfaces expiries in the receipt summary', () => {
+    const start = buildLeague();
+    // One user player is on a final-year deal and must hit the pool at the roll.
+    start.players = start.players.map((player, index) =>
+      index === 0
+        ? {
+            ...player,
+            contract: { ...player.contract, yearsRemaining: 1, signedSeasonKey: undefined },
+          }
+        : player,
+    );
+    start.phase = 'next-season-setup';
+    const outcome = apply(start, { type: 'advance-hot-seat-next-season' });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.seasonYear).toBe(2027);
+    expect(outcome.result.summary).toContain('Rolled into 2027-28');
+    expect(outcome.result.summary).toContain('expired contract');
+    expect(outcome.result.summary).toContain('free-agent pool');
+    expect(outcome.result.notes.join(' ')).toContain('free-agent pool');
+  });
 });

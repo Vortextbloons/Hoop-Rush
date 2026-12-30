@@ -2,6 +2,8 @@ import {
   HOT_SEAT_DRAFT_WORKOUT_LIMIT,
   HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
   eraSimulationProfileSchema,
+  seedFromString,
+  seedSchema,
   hoopRushManifestSchema,
   hotSeatStateSchema,
   hotSeatWorkerMessageSchema,
@@ -40,6 +42,7 @@ import {
   hotSeatRotationProjection,
   hotSeatShopTradeTarget,
   hotSeatTradeBlock,
+  historicalContractFor,
   hotSeatTradeVerdict,
   parseHotSeatHistoricalCatalog,
   toTradeLeagueIndex,
@@ -700,6 +703,9 @@ export class HotSeatWorkerCore {
     this.throwIfCancelled(request.requestId);
     const season = catalog.seasons.find((entry) => entry.seasonKey === request.seasonKey);
     if (season === undefined) return [];
+    // Salary preview uses the same contract builder as the fantasy run
+    // (empty scenario specs); the dollar figure is seed-independent.
+    const previewSeed = seedSchema.parse(seedFromString('fantasy-draft-salary-preview'));
     const players = season.teams.flatMap((team) =>
       team.roster.map((player) => ({
         playerId: player.playerId,
@@ -709,6 +715,11 @@ export class HotSeatWorkerCore {
         position: player.positions.primary,
         playable: [...player.positions.playable],
         overall: Math.round(player.summaryRatings.overallRating),
+        salaryDollars: historicalContractFor(player, {
+          seasonYear: season.seasonYear,
+          runSeed: previewSeed,
+          specs: [],
+        }).salaryDollars,
       })),
     );
     players.sort(

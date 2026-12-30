@@ -17,6 +17,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { staticAsset } from '#lib/asset-url.js';
+import { deckPhotoSourceFor } from './deck-photo-sources.js';
 
 /**
  * Photo Creator v1: pick a base face from the portrait deck and tune the
@@ -25,10 +26,12 @@ import { staticAsset } from '#lib/asset-url.js';
  * stamps onto generated rookies — so a creator look can later be attached
  * to a user-created player with no format change.
  *
- * Images are served from `/portraits/{portraitId}.webp` (and gear overlays
- * from `/portraits/gear/{tag}.png`) once a licensed pack is imported. Until
- * then the deck is the metadata-only mock deck and portraits render as a
- * monogram well; the creator flow is identical either way.
+ * Every deck slot resolves to a real headshot via `deckPortraitUrls`:
+ * the slot's catalog source player (see `deck-photo-sources.ts`, one
+ * player per slot, matched by birthplace region and height build vibe)
+ * on the NBA CDN, falling back to their Basketball-Reference portrait,
+ * then to a locally imported pack at `/portraits/{portraitId}.webp`.
+ * Slots without a source render as a monogram well.
  */
 
 export const CREATOR_STORAGE_KEY = 'hoop-rush:photo-creator:v1' as const;
@@ -196,6 +199,36 @@ export function randomCreatorLook(
 
 export function portraitImageSrc(portraitId: string): string {
   return staticAsset(`/portraits/${portraitId}.webp`);
+}
+
+export { deckPhotoSourceFor };
+
+/** True when a deck slot has a real-player headshot source. */
+export function hasDeckPhoto(portraitId: string): boolean {
+  return deckPhotoSourceFor(portraitId) !== null;
+}
+
+/**
+ * Headshot fallback chain for one deck slot: the source player's NBA CDN
+ * headshot (small, then large), their Basketball-Reference portrait,
+ * and finally a locally imported pack image. Players without an NBA
+ * CDN headshot (the CDN serves a silhouette placeholder for them) go
+ * straight to Basketball-Reference.
+ */
+export function deckPortraitUrls(portraitId: string): string[] {
+  const source = deckPhotoSourceFor(portraitId);
+  const urls: string[] = [];
+  if (source !== null && source.nbaHeadshotAvailable && source.playerExternalId !== null) {
+    urls.push(`https://cdn.nba.com/headshots/nba/latest/260x190/${source.playerExternalId}.png`);
+    urls.push(`https://cdn.nba.com/headshots/nba/latest/1040x760/${source.playerExternalId}.png`);
+  }
+  if (source !== null && source.bbref !== null) {
+    urls.push(
+      `https://www.basketball-reference.com/req/20200617/images/headshots/${source.bbref}.jpg`,
+    );
+  }
+  urls.push(portraitImageSrc(portraitId));
+  return urls;
 }
 
 export function gearOverlaySrc(faceGear: Exclude<PortraitFaceGear, 'none'>): string {
