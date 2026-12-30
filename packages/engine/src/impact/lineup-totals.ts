@@ -31,7 +31,10 @@ export function lineupPossessions(
 }
 
 export function rawLineupNetRatingPer100(
-  totals: Pick<LineupTotals, 'offensivePossessions' | 'defensivePossessions' | 'pointsFor' | 'pointsAgainst'>,
+  totals: Pick<
+    LineupTotals,
+    'offensivePossessions' | 'defensivePossessions' | 'pointsFor' | 'pointsAgainst'
+  >,
 ): number | null {
   if (totals.offensivePossessions === 0 || totals.defensivePossessions === 0) return null;
   return (

@@ -7,7 +7,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatImpact, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { buildHotSeatLeagueImpact, hotSeatRegularStatsRows } from '@hoop-rush/engine';
 
 export type LeaderScope = 'players' | 'teams' | 'games';
 
@@ -138,8 +138,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'EFF',
     percentage: false,
     lowerIsBetter: false,
-    blurb:
-      'Points + rebounds + assists + steals + blocks, minus missed shots and turnovers.',
+    blurb: 'Points + rebounds + assists + steals + blocks, minus missed shots and turnovers.',
   },
   impact: {
     key: 'impact',
@@ -174,36 +173,37 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
   },
 };
 
-export const LEADER_CATEGORIES_BY_SCOPE: Readonly<Record<LeaderScope, readonly LeaderCategory[]>> = {
-  players: [
-    'points',
-    'rebounds',
-    'assists',
-    'steals',
-    'blocks',
-    'threes',
-    'fgPct',
-    'tpPct',
-    'ftPct',
-    'efficiency',
-    'impact',
-  ],
-  teams: [
-    'points',
-    'oppPoints',
-    'rebounds',
-    'assists',
-    'steals',
-    'blocks',
-    'threes',
-    'fgPct',
-    'tpPct',
-    'ftPct',
-    'turnovers',
-    'efficiency',
-  ],
-  games: ['points', 'rebounds', 'assists', 'steals', 'blocks', 'threes'],
-};
+export const LEADER_CATEGORIES_BY_SCOPE: Readonly<Record<LeaderScope, readonly LeaderCategory[]>> =
+  {
+    players: [
+      'points',
+      'rebounds',
+      'assists',
+      'steals',
+      'blocks',
+      'threes',
+      'fgPct',
+      'tpPct',
+      'ftPct',
+      'efficiency',
+      'impact',
+    ],
+    teams: [
+      'points',
+      'oppPoints',
+      'rebounds',
+      'assists',
+      'steals',
+      'blocks',
+      'threes',
+      'fgPct',
+      'tpPct',
+      'ftPct',
+      'turnovers',
+      'efficiency',
+    ],
+    games: ['points', 'rebounds', 'assists', 'steals', 'blocks', 'threes'],
+  };
 
 export interface LeaderBoardEntry {
   readonly key: string;
@@ -255,7 +255,10 @@ export function categoriesForScope(scope: LeaderScope): readonly LeaderCategory[
   return LEADER_CATEGORIES_BY_SCOPE[scope];
 }
 
-export function resolveLeaderCategory(scope: LeaderScope, category: LeaderCategory): LeaderCategory {
+export function resolveLeaderCategory(
+  scope: LeaderScope,
+  category: LeaderCategory,
+): LeaderCategory {
   const options = LEADER_CATEGORIES_BY_SCOPE[scope];
   return options.includes(category) ? category : (options[0] ?? 'points');
 }
@@ -328,10 +331,7 @@ function efficiencyOf(row: HotSeatPlayerSeasonStats): number {
   );
 }
 
-function playerMetricTotal(
-  row: HotSeatPlayerSeasonStats,
-  category: LeaderCategory,
-): number | null {
+function playerMetricTotal(row: HotSeatPlayerSeasonStats, category: LeaderCategory): number | null {
   switch (category) {
     case 'points':
       return row.points;
@@ -403,11 +403,7 @@ function clampPercent(value: number): number {
   return Math.max(0, Math.min(100, value));
 }
 
-function barPercentFor(
-  value: number,
-  leaderValue: number,
-  meta: LeaderCategoryMeta,
-): number {
+function barPercentFor(value: number, leaderValue: number, meta: LeaderCategoryMeta): number {
   if (!Number.isFinite(value)) return 0;
   if (meta.percentage) return clampPercent(value * 100);
   if (meta.lowerIsBetter) {
@@ -437,7 +433,7 @@ function buildPlayerImpactLeaderBoard(
   state: HotSeatState,
   meta: LeaderCategoryMeta,
 ): LeaderBoardView {
-  const impact = buildHotSeatImpact(state);
+  const impact = buildHotSeatLeagueImpact(state);
   const note = `${String(impact.gamesRecorded)} of ${String(impact.regularGames)} games with lineup facts`;
   if (impact.rows.length === 0) {
     return {
@@ -455,7 +451,7 @@ function buildPlayerImpactLeaderBoard(
 
   const { playerById, teamById } = teamMaps(state);
   const sampled = impact.rows.filter((row) => row.sampleMet);
-  const pool = sampled.length > 0 ? sampled : impact.rows;
+  const pool = impact.rows;
   const drafts: LeaderDraft[] = [];
   for (const row of pool) {
     const player = playerById.get(row.player.playerId);
@@ -478,10 +474,13 @@ function buildPlayerImpactLeaderBoard(
   }
   sortLeaderDrafts(drafts, meta);
   const entries = finalizeEntries(drafts, meta, 'per-game', 'players');
-  const qualifierNote =
-    entries.length === 0
-      ? note
-      : `${note} · ${sampled.length > 0 ? 'qualified sample' : 'provisional sample'}`;
+  const sampleLabel =
+    sampled.length === 0
+      ? 'provisional sample'
+      : sampled.length === pool.length
+        ? 'qualified sample'
+        : 'mixed sample';
+  const qualifierNote = entries.length === 0 ? note : `${note} · ${sampleLabel}`;
   return {
     scope: 'players',
     category: 'impact',
@@ -554,8 +553,7 @@ function buildPlayerLeaderBoard(
   for (const row of qualified) {
     const total = playerMetricTotal(row, category);
     if (total === null) continue;
-    const value =
-      meta.percentage || mode === 'totals' ? total : total / row.gamesPlayed;
+    const value = meta.percentage || mode === 'totals' ? total : total / row.gamesPlayed;
     const player = playerById.get(row.playerId) ?? null;
     const team = teamById.get(row.teamId);
     const teamAbbreviation = team?.abbreviation ?? fallbackAbbreviation(row.teamId);
@@ -583,8 +581,7 @@ function buildPlayerLeaderBoard(
     entries: entries.slice(0, LEADER_BOARD_LIMIT),
     userBest: entries.find((entry) => entry.isUserTeam) ?? null,
     note,
-    emptyMessage:
-      entries.length === 0 ? `No qualified ${meta.label} leaders yet.` : null,
+    emptyMessage: entries.length === 0 ? `No qualified ${meta.label} leaders yet.` : null,
     totalCount: entries.length,
   };
 }
@@ -625,10 +622,7 @@ function emptyTeamAggregate(): TeamAggregate {
   };
 }
 
-function teamMetricTotal(
-  aggregate: TeamAggregate,
-  category: LeaderCategory,
-): number | null {
+function teamMetricTotal(aggregate: TeamAggregate, category: LeaderCategory): number | null {
   switch (category) {
     case 'points':
       return aggregate.pointsFor;
@@ -718,16 +712,16 @@ function buildTeamLeaderBoard(
     aggregate.fta += row.fta;
   }
 
-  const teamById = new Map(state.teams.map((team) => [team.teamId, team]));
+  const teamById = new Map<string, HotSeatTeam>(state.teams.map((team) => [team.teamId, team]));
   const drafts: LeaderDraft[] = [];
   for (const [teamId, aggregate] of aggregates) {
     const total = teamMetricTotal(aggregate, category);
     if (total === null || aggregate.gamesPlayed <= 0) continue;
-    const value =
-      meta.percentage || mode === 'totals' ? total : total / aggregate.gamesPlayed;
+    const value = meta.percentage || mode === 'totals' ? total : total / aggregate.gamesPlayed;
     const team = teamById.get(teamId);
     const teamAbbreviation = team?.abbreviation ?? fallbackAbbreviation(teamId);
-    const conference = team?.conference === 'east' ? 'East' : team?.conference === 'west' ? 'West' : '';
+    const conference =
+      team?.conference === 'east' ? 'East' : team?.conference === 'west' ? 'West' : '';
     drafts.push({
       key: teamId,
       primaryId: teamId,
@@ -760,10 +754,7 @@ function buildTeamLeaderBoard(
   };
 }
 
-function gameHighValue(
-  line: HotSeatGameBoxScoreLine,
-  category: LeaderCategory,
-): number | null {
+function gameHighValue(line: HotSeatGameBoxScoreLine, category: LeaderCategory): number | null {
   switch (category) {
     case 'points':
       return line.points;
@@ -788,7 +779,9 @@ function buildGameHighLeaderBoard(
   meta: LeaderCategoryMeta,
 ): LeaderBoardView {
   const gamesWithBox = state.season.games.filter(
-    (game): game is HotSeatGameSummary & { readonly boxScore: readonly HotSeatGameBoxScoreLine[] } =>
+    (
+      game,
+    ): game is HotSeatGameSummary & { readonly boxScore: readonly HotSeatGameBoxScoreLine[] } =>
       game.boxScore !== undefined && game.boxScore.length > 0,
   );
   if (gamesWithBox.length === 0) {
@@ -878,7 +871,9 @@ export function archiveLeaderGroups(
   for (const spec of ARCHIVE_LEADER_ORDER) {
     const rows = leaders
       .filter((leader) => leader.category === spec.category)
-      .sort((left, right) => right.value - left.value || left.playerId.localeCompare(right.playerId))
+      .sort(
+        (left, right) => right.value - left.value || left.playerId.localeCompare(right.playerId),
+      )
       .map((leader) => ({
         playerId: leader.playerId,
         displayName: leader.displayName,

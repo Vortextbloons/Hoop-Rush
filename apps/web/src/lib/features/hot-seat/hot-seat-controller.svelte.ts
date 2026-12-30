@@ -29,6 +29,7 @@ import {
   scenarioMetaOf,
   type HotSeatFrontOfficeSection,
   type HotSeatHubTab,
+  type HotSeatTeamSection,
 } from './hot-seat-presentation.js';
 import type { HotSeatGamePlayback } from '@hoop-rush/data-contracts';
 
@@ -43,6 +44,25 @@ export interface HotSeatNotice {
 }
 
 export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
+
+const SIM_PREFERENCE_KEY = 'hoop-rush.hot-seat.sim-preference';
+
+function loadSimPreference(): 'stepped' | 'quick' {
+  try {
+    if (typeof localStorage === 'undefined') return 'stepped';
+    return localStorage.getItem(SIM_PREFERENCE_KEY) === 'quick' ? 'quick' : 'stepped';
+  } catch {
+    return 'stepped';
+  }
+}
+
+function saveSimPreference(value: 'stepped' | 'quick'): void {
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(SIM_PREFERENCE_KEY, value);
+  } catch {
+    // Preference persistence is best-effort.
+  }
+}
 
 /** A just-simmed user game recorded for read-only GameCast replay. */
 export interface HotSeatPlaybackRequest {
@@ -70,8 +90,10 @@ export class HotSeatController {
   error = $state<string | null>(null);
   notice = $state<HotSeatNotice | null>(null);
   viewMode = $state<'shelf' | 'hub' | 'report'>('shelf');
-  activeTab = $state<HotSeatHubTab>('overview');
+  activeTab = $state<HotSeatHubTab>('home');
+  teamSection = $state<HotSeatTeamSection>('roster');
   frontOfficeSection = $state<HotSeatFrontOfficeSection>('trade');
+  simPreference = $state<'stepped' | 'quick'>(loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
   playback = $state.raw<HotSeatPlaybackRequest | null>(null);
@@ -124,15 +146,21 @@ export class HotSeatController {
   readonly wireFeed = $derived(this.currentIfRev(this.wireCache));
 
   private defaultFrontOfficeSectionFor(state: HotSeatState): HotSeatFrontOfficeSection {
-    if (state.phase === 'lottery-and-draft') return 'draft';
-    if (state.phase === 'options-extensions-fa') return 'offseason';
+    if (
+      state.phase === 'lottery-and-draft' ||
+      state.phase === 'options-extensions-fa' ||
+      state.phase === 'progression-and-retirements' ||
+      state.phase === 'next-season-setup'
+    ) {
+      return 'transition';
+    }
     if (
       state.phase === 'regular-season' &&
       state.season.completedRegularSlots < state.header.tradeDeadlineSlot
     ) {
       return 'trade';
     }
-    return 'picks';
+    return 'assets';
   }
 
   async load(): Promise<void> {
@@ -199,7 +227,8 @@ export class HotSeatController {
       this.run = state;
       this.selectedScenarioId = scenarioId;
       this.viewMode = 'hub';
-      this.activeTab = 'overview';
+      this.activeTab = 'home';
+      this.teamSection = 'roster';
       this.frontOfficeSection = this.defaultFrontOfficeSectionFor(state);
       this.saveStatus = 'saved';
       this.notice = {
@@ -254,8 +283,28 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
+  openTeam(section?: HotSeatTeamSection): void {
+    this.activeTab = 'team';
+    if (section !== undefined) {
+      this.teamSection = section;
+    }
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  setTeamSection(section: HotSeatTeamSection): void {
+    this.teamSection = section;
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
+  setSimPreference(next: 'stepped' | 'quick'): void {
+    this.simPreference = next;
+    saveSimPreference(next);
+  }
+
   openFrontOffice(section?: HotSeatFrontOfficeSection): void {
-    this.activeTab = 'front-office';
+    this.activeTab = 'office';
     if (section !== undefined) {
       this.frontOfficeSection = section;
     } else if (this.run !== null) {
@@ -267,7 +316,7 @@ export class HotSeatController {
 
   openShopTarget(target: HotSeatTradeShopTarget): void {
     this.pendingShopTarget = target;
-    this.activeTab = 'front-office';
+    this.activeTab = 'office';
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
@@ -290,10 +339,11 @@ export class HotSeatController {
         : 0;
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
-    // Single-game sims record so the GameCast opens automatically.
-    // Multi-game advances sim one slot at a time without recording, so the
-    // calendar, form, and latest result tick through game by game (the
-    // Full Court pacing) instead of landing as one chunk.
+    if (this.simPreference === 'quick') {
+      return this.runRegularQuick(pacing.gamesPlayed + step, (remaining) =>
+        remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`,
+      );
+    }
     if (step === 1) {
       return this.dispatch(
         { type: 'advance-hot-seat-regular', slots: 1, record: true },
@@ -368,7 +418,52 @@ export class HotSeatController {
     }
   }
 
+  private async runRegularQuick(
+    requestedTargetSlot: number,
+    labelFor: (remaining: number, effectiveTarget: number) => string,
+  ): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    if (this.currentRegularState() === null) return false;
+    const normalizedTarget = Math.floor(requestedTargetSlot);
+    if (!Number.isFinite(normalizedTarget)) return false;
+    this.batchActive = true;
+    this.batchSimulating = true;
+    this.simStopRequested = false;
+    let advancedAny = false;
+    try {
+      while (this.shouldContinueBatch()) {
+        const current = this.currentRegularState();
+        if (current === null) break;
+        const pacing = regularSeasonPacingOf(current);
+        if (pacing.atLastChance) break;
+        const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
+        const effectiveTarget = Math.min(normalizedTarget, ceiling);
+        const remaining = effectiveTarget - pacing.gamesPlayed;
+        if (remaining <= 0) break;
+        const step = Math.min(10, remaining);
+        const ok = await this.dispatch(
+          { type: 'advance-hot-seat-regular', slots: step },
+          { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
+        );
+        if (!ok) return advancedAny;
+        advancedAny = true;
+      }
+      return advancedAny;
+    } finally {
+      this.batchActive = false;
+      this.batchSimulating = false;
+      this.simStopRequested = false;
+    }
+  }
+
   async simRegularToSlot(targetSlot: number): Promise<boolean> {
+    if (this.simPreference === 'quick') {
+      return this.runRegularQuick(
+        targetSlot,
+        (remaining, effectiveTarget) =>
+          `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
+      );
+    }
     return this.runRegularStepped(targetSlot);
   }
 
@@ -377,6 +472,12 @@ export class HotSeatController {
     if (state === null) return false;
     const pacing = regularSeasonPacingOf(state);
     if (pacing.gamesLeftToLastChance <= 0) return false;
+    if (this.simPreference === 'quick') {
+      return this.runRegularQuick(
+        pacing.lastOpenTradeGame,
+        (remaining) => `Quick simming to deadline (${String(remaining)} left)…`,
+      );
+    }
     return this.runRegularStepped(pacing.lastOpenTradeGame);
   }
 
@@ -386,23 +487,34 @@ export class HotSeatController {
     const pacing = regularSeasonPacingOf(this.run);
     if (pacing.afterDeadline) return false;
     const step = Math.max(1, Math.min(10, pacing.deadlineGame - pacing.gamesPlayed));
+    // A one-game close records like any single-game sim; longer closes stay
+    // unrecorded so the GameCast only ever interrupts for a single game.
     return this.dispatch(
-      { type: 'advance-hot-seat-regular', slots: step },
+      {
+        type: 'advance-hot-seat-regular',
+        slots: step,
+        ...(step === 1 ? { record: true } : {}),
+      },
       { busyLabel: 'Closing deadline & simming game…' },
     );
   }
 
   async finishRegularSeason(): Promise<void> {
+    if (this.simPreference === 'quick') {
+      await this.runRegularQuick(
+        82,
+        (remaining) => `Quick finishing season (${String(remaining)} left)…`,
+      );
+      return;
+    }
     await this.runRegularStepped(82);
   }
 
   async simPlayoffGame(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
-    // Single-step playoff sims record the user's series game (when alive)
-    // so its GameCast opens automatically; stepped finishes never record.
     return this.dispatch(
-      { type: 'advance-hot-seat-playoffs', record: true },
+      { type: 'advance-hot-seat-playoffs', record: this.simPreference === 'stepped' },
       { busyLabel: 'Simming playoff game…' },
     );
   }
@@ -416,6 +528,12 @@ export class HotSeatController {
   async finishPlayoffs(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
+    if (this.simPreference === 'quick') {
+      return this.dispatch(
+        { type: 'advance-hot-seat-playoffs', finish: true },
+        { busyLabel: 'Finishing playoffs…' },
+      );
+    }
 
     this.batchActive = true;
     this.batchSimulating = true;
@@ -511,7 +629,7 @@ export class HotSeatController {
           label: `${playback.result.away.displayName} @ ${playback.result.home.displayName}`,
         };
       }
-      if (outcome.state.phase !== prevPhase && this.activeTab === 'front-office') {
+      if (outcome.state.phase !== prevPhase && this.activeTab === 'office') {
         this.frontOfficeSection = this.defaultFrontOfficeSectionFor(outcome.state);
       }
       if (
@@ -633,29 +751,29 @@ export class HotSeatController {
     if (this.viewMode !== 'hub') return;
 
     const tasks: Promise<void>[] = [this.ensureOutlook(force), this.ensureCap(force)];
-    if (this.activeTab === 'overview') {
+    if (this.activeTab === 'home') {
       tasks.push(this.ensurePatience(force));
       tasks.push(this.ensureStandings(force));
-    } else if (this.activeTab === 'roster') {
+      tasks.push(this.ensureWire(force));
+    } else if (this.activeTab === 'team') {
       tasks.push(this.ensurePatience(force));
-    } else if (this.activeTab === 'coaching') {
-      tasks.push(this.ensureRotation(force));
-    } else if (this.activeTab === 'front-office') {
-      tasks.push(this.ensurePatience(force));
+      if (this.teamSection === 'rotation') {
+        tasks.push(this.ensureRotation(force));
+      }
+    } else if (this.activeTab === 'office') {
       if (this.frontOfficeSection === 'trade') {
         tasks.push(this.ensureTradeBlock(force));
-      } else if (this.frontOfficeSection === 'draft' && state.phase === 'lottery-and-draft') {
+      } else if (this.frontOfficeSection === 'transition' && state.phase === 'lottery-and-draft') {
         tasks.push(this.ensureLottery(force));
         tasks.push(this.ensureDraftBoard(force));
       } else if (
-        this.frontOfficeSection === 'offseason' &&
+        this.frontOfficeSection === 'transition' &&
         state.phase === 'options-extensions-fa'
       ) {
         tasks.push(this.ensureOffseasonBoard(force));
       }
-    } else {
+    } else if (this.activeTab === 'league') {
       tasks.push(this.ensureStandings(force));
-      tasks.push(this.ensurePatience(force));
     }
     await Promise.allSettled(tasks);
   }

@@ -325,4 +325,18 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(controller.batchSimulating).toBe(false);
     expect(controller.playback).toBeNull();
   });
+
+  test('closeDeadlineAndSim records only when it sims a single game', async () => {
+    const lastChance = makeFakeSession(
+      makeRun({ completedRegularSlots: 51, tradeDeadlineSlot: 52 }),
+    );
+    expect(await lastChance.controller.closeDeadlineAndSim()).toBe(true);
+    expect(lastChance.dispatched).toEqual([
+      { type: 'advance-hot-seat-regular', slots: 1, record: true },
+    ]);
+
+    const earlier = makeFakeSession(makeRun({ completedRegularSlots: 45, tradeDeadlineSlot: 52 }));
+    expect(await earlier.controller.closeDeadlineAndSim()).toBe(true);
+    expect(earlier.dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 7 }]);
+  });
 });

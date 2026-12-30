@@ -3,11 +3,7 @@ import { addIssue } from './validation-issue.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { idSchema, seedSchema } from './ids.ts';
-import {
-  LINEUP_PAIR_MAX,
-  lineupPairFactSchema,
-  lineupPairOmittedSchema,
-} from './lineup-facts.ts';
+import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
 import { nonnegativeIntegerSchema, playerCountingTotalsShape } from './schema-primitives.ts';
 
 export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 2;

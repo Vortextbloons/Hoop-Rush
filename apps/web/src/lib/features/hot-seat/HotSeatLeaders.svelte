@@ -374,11 +374,7 @@
   {/if}
 </div>
 
-<HotSeatPlayerProfileDialog
-  {run}
-  player={profilePlayer}
-  onClose={() => (profilePlayerId = null)}
-/>
+<HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
   .hs-leaders {

@@ -12,7 +12,7 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatImpact } from '#lib/player-impact.js';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
-  import { buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
+  import { buildHotSeatPlayerProduction, buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
   import {
     teamColorsOf,
     teamIdentityOf,
@@ -28,6 +28,7 @@
     onOpenProfile?: (playerId: string) => void;
   } = $props();
 
+  let playerView = $state<'perGame' | 'impact'>('perGame');
   let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let selectedPlayerId = $state<string | null>(null);
 
@@ -36,7 +37,9 @@
   const summary = $derived(buildHotSeatTeamStats(run));
   const impact = $derived(buildHotSeatImpact(run));
   const roster = $derived(userRosterOf(run));
-  const rosterById = $derived(new Map<string, HotSeatPlayer>(roster.map((player) => [player.playerId, player])));
+  const rosterById = $derived(
+    new Map<string, HotSeatPlayer>(roster.map((player) => [player.playerId, player])),
+  );
   const impactRows = $derived.by(() => {
     const rows = impact.rows.filter((row) => rosterById.has(row.player.playerId));
     return [...rows].sort((left, right) =>
@@ -57,23 +60,32 @@
   const selectedPlayer = $derived(
     selectedPlayerId === null ? null : (rosterById.get(selectedPlayerId) ?? null),
   );
+  const productionRows = $derived(buildHotSeatPlayerProduction(roster, run.season.playerStats));
+  const healthPlayers = $derived(run.season.health[team.teamId]?.players ?? {});
 
-  const headlineKeys = new Set([
-    'offensive-rating',
-    'defensive-rating',
-    'net-rating',
-    'pace',
-  ]);
+  const headlineKeys = new Set(['offensive-rating', 'defensive-rating', 'net-rating', 'pace']);
   const headlineStats = $derived(summary.advanced.filter((stat) => headlineKeys.has(stat.key)));
   const detailStats = $derived(summary.advanced.filter((stat) => !headlineKeys.has(stat.key)));
   const recordTone = $derived(
-    summary.wins > summary.losses ? 'positive' : summary.wins < summary.losses ? 'negative' : 'neutral',
+    summary.wins > summary.losses
+      ? 'positive'
+      : summary.wins < summary.losses
+        ? 'negative'
+        : 'neutral',
   );
 
   function statTone(value: string): 'default' | 'primary' | 'negative' {
     if (value.startsWith('+')) return 'primary';
     if (value.startsWith('−')) return 'negative';
     return 'default';
+  }
+
+  function oneDecimal(value: number): string {
+    return value.toFixed(1);
+  }
+
+  function pctText(value: number | null): string {
+    return value === null ? '—' : `${(value * 100).toFixed(1)}%`;
   }
 </script>
 
@@ -97,22 +109,31 @@
       <Badge tone={recordTone}>{summary.wins}–{summary.losses}</Badge>
     </div>
 
-    <StatGrid columns={4} mobile={2} class="mt-3">
-      {#each headlineStats as stat (stat.key)}
-        <StatTile
-          label={stat.label}
-          value={stat.value}
-          note={stat.note}
-          surface="tile"
-          size="lg"
-          tone={statTone(stat.value)}
-        />
-      {/each}
-    </StatGrid>
-    <p class="hs-team-stats-footnote">
-      Ratings and pace use estimated possessions (FGA + 0.44 FTA + TOV) from your team’s regular-season
-      games.
-    </p>
+    {#if summary.gamesPlayed > 0}
+      <div class="hs-headline-strip" aria-label="Team ratings">
+        {#each headlineStats as stat (stat.key)}
+          <div class="hs-headline-cell">
+            <span>{stat.label}</span>
+            <strong
+              class={statTone(stat.value) === 'primary'
+                ? 'is-positive'
+                : statTone(stat.value) === 'negative'
+                  ? 'is-negative'
+                  : ''}
+            >
+              {stat.value}
+            </strong>
+            {#if stat.note !== null}
+              <em>{stat.note}</em>
+            {/if}
+          </div>
+        {/each}
+      </div>
+      <p class="hs-team-stats-footnote">
+        Ratings and pace use estimated possessions (FGA + 0.44 FTA + TOV) from your team’s
+        regular-season games.
+      </p>
+    {/if}
   </Panel>
 
   {#if summary.gamesPlayed === 0}
@@ -120,158 +141,257 @@
       <EmptyState
         surface="none"
         title="No regular-season games yet"
-        message="Sim a game to populate team stats, advanced efficiency, and player impact."
+        message="Sim a game to populate team stats, player production, and impact."
       />
     </Panel>
   {:else}
-    <div class="hs-team-stats-columns">
-      <Panel as="section" padding="md" class="hs-glass hs-team-stats-panel" aria-label="Team box-score stats">
+    <div class="hs-team-stats-main">
+      <Panel as="section" padding="md" class="hs-glass hs-team-stats-panel" aria-label="Team stats">
         <header class="hs-team-stats-panel-head">
           <div>
-            <p class="hs-kicker">Box-score output</p>
+            <p class="hs-kicker">Team totals</p>
             <h3 class="hs-heading m-0">Team stats</h3>
           </div>
           <span class="text-xs text-[var(--hs-muted)]">Per game · regular season</span>
         </header>
-        <StatGrid columns={3} mobile={2} gap="sm" class="mt-3">
+
+        <p class="hs-team-stats-subhead">Per game</p>
+        <StatGrid columns={3} mobile={2} gap="sm">
           {#each summary.traditional as stat (stat.key)}
             <StatTile
               label={stat.label}
               value={stat.value}
               note={stat.note}
               surface="tile"
-              size="md"
+              size="sm"
               tone={stat.key === 'point-differential' ? statTone(stat.value) : 'default'}
             />
           {/each}
         </StatGrid>
-      </Panel>
 
-      <Panel as="section" padding="md" class="hs-glass hs-team-stats-panel" aria-label="Advanced team stats">
-        <header class="hs-team-stats-panel-head">
-          <div>
-            <p class="hs-kicker">Efficiency &amp; pace</p>
-            <h3 class="hs-heading m-0">Advanced stats</h3>
-          </div>
-          <span class="text-xs text-[var(--hs-muted)]">Regular season</span>
-        </header>
-        <StatGrid columns={2} mobile={2} gap="sm" class="mt-3">
+        <p class="hs-team-stats-subhead">Efficiency</p>
+        <StatGrid columns={2} mobile={2} gap="sm">
           {#each detailStats as stat (stat.key)}
             <StatTile
               label={stat.label}
               value={stat.value}
               note={stat.note}
               surface="tile"
-              size="md"
+              size="sm"
             />
           {/each}
         </StatGrid>
       </Panel>
-    </div>
-  {/if}
 
-  <Panel as="section" padding="md" class="hs-glass hs-team-impact" aria-label="Player impact">
-    <header class="hs-team-stats-panel-head">
-      <div class="min-w-0">
-        <p class="hs-kicker">EPM · LEBRON · DARKO</p>
-        <h3 class="hs-heading m-0">Player impact</h3>
-        <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-          Points added or lost per 100 possessions versus an average rotation player, built from
-          recorded lineup pairs.
-        </p>
-      </div>
-      <div class="flex flex-wrap items-center justify-end gap-2">
-        <Badge tone="neutral">
-          {impact.gamesRecorded} of {impact.regularGames} games with lineup facts
-        </Badge>
-        {#if impactRows.length > 0}
+      <Panel
+        as="section"
+        padding="md"
+        class="hs-glass hs-team-stats-panel"
+        aria-label="Player stats"
+      >
+        <header class="hs-team-stats-panel-head">
+          <div class="min-w-0">
+            <p class="hs-kicker">
+              {playerView === 'impact' ? 'EPM · LEBRON · DARKO' : 'Season production'}
+            </p>
+            <h3 class="hs-heading m-0">Player stats</h3>
+            <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
+              {playerView === 'impact'
+                ? 'Points added or lost per 100 possessions versus an average rotation player, built from recorded lineup pairs.'
+                : 'Per-game regular-season averages, sorted by points. Tap a player for their full profile.'}
+            </p>
+          </div>
           <SegmentedControl
-            label="Rank players by"
-            value={impactOrder}
-            onchange={(next) => (impactOrder = next)}
+            label="Player stat view"
+            value={playerView}
+            onchange={(next) => (playerView = next)}
             options={[
-              { value: 'rate', label: 'Impact rate' },
-              { value: 'seasonValue', label: 'Season value' },
+              { value: 'perGame', label: 'Per game' },
+              { value: 'impact', label: 'Impact' },
             ]}
           />
-        {/if}
-      </div>
-    </header>
+        </header>
 
-    {#if impactRows.length === 0}
-      <EmptyState
-        surface="none"
-        title="Impact needs lineup facts"
-        message="Sim regular-season games to record lineups. Player impact appears here as games are played."
-      />
-    {:else}
-      <ul class="hs-impact-list">
-        {#each impactRows as row (row.player.playerId)}
-          {@const player = rosterById.get(row.player.playerId)}
-          {#if player !== undefined}
-            <li class="hs-impact-row">
-              <button
-                type="button"
-                class="hs-impact-main"
-                aria-haspopup="dialog"
-                aria-label={`Open impact report for ${player.displayName}`}
-                onclick={() => (selectedPlayerId = player.playerId)}
-              >
-                <span class="hs-impact-face">
-                  <HotSeatPortrait
-                    playerId={player.playerId}
-                    displayName={player.displayName}
-                    variant="circle"
-                  />
-                </span>
-                <span class="hs-impact-id">
-                  <strong>{player.displayName}</strong>
-                  <span>
-                    {player.positions.primary} · {row.games} GP{row.sampleMet ? '' : ' · provisional'}
-                  </span>
-                </span>
-                <span class="hs-impact-stat hs-impact-stat--primary">
-                  <span>IMPACT</span>
-                  <strong
-                    class={row.index > 0 ? 'is-positive' : row.index < 0 ? 'is-negative' : ''}
-                  >
-                    {formatImpact(row.index)}
-                  </strong>
-                </span>
-                <span class="hs-impact-stat hs-impact-stat--optional">
-                  <span>OFF</span>
-                  <strong>{formatImpact(row.offense)}</strong>
-                </span>
-                <span class="hs-impact-stat hs-impact-stat--optional">
-                  <span>DEF</span>
-                  <strong>{formatImpact(row.defense)}</strong>
-                </span>
-                <span class="hs-impact-stat hs-impact-stat--optional">
-                  <span>VALUE</span>
-                  <strong>{formatImpact(row.seasonValue, 0)}</strong>
-                </span>
-                <ChevronRight size={16} class="hs-impact-chevron" aria-hidden="true" />
-              </button>
-              {#if onOpenProfile !== undefined}
-                <button
-                  type="button"
-                  class="hs-impact-profile"
-                  aria-label={`Open roster profile for ${player.displayName}`}
-                  onclick={() => onOpenProfile?.(player.playerId)}
-                >
-                  Profile
-                </button>
-              {/if}
-            </li>
+        {#if playerView === 'impact'}
+          <div class="hs-player-impact-tools">
+            <Badge tone="neutral">
+              {impact.gamesRecorded} of {impact.regularGames} games with lineup facts
+            </Badge>
+            {#if impactRows.length > 0}
+              <SegmentedControl
+                label="Rank players by"
+                value={impactOrder}
+                onchange={(next) => (impactOrder = next)}
+                options={[
+                  { value: 'rate', label: 'Impact rate' },
+                  { value: 'seasonValue', label: 'Season value' },
+                ]}
+              />
+            {/if}
+          </div>
+        {/if}
+
+        {#if playerView === 'perGame'}
+          {#if roster.length === 0}
+            <EmptyState
+              surface="none"
+              title="No players on this roster"
+              message="This team has no rostered players in the current save."
+            />
+          {:else}
+            <div class="hs-player-table">
+              <div class="hs-player-table-head" aria-hidden="true">
+                <span>Player</span>
+                <span class="num">GP</span>
+                <span class="hs-cell-min num">MIN</span>
+                <span class="num">PPG</span>
+                <span class="num">RPG</span>
+                <span class="num">APG</span>
+                <span class="hs-cell-fg num">FG%</span>
+                <span></span>
+              </div>
+              <ul class="hs-player-list">
+                {#each productionRows as row (row.player.playerId)}
+                  {@const player = row.player}
+                  {@const line = row.line}
+                  {@const health = healthPlayers[player.playerId]}
+                  {@const injured = health !== undefined && health.injuryGamesRemaining > 0}
+                  <li class="hs-player-row-item">
+                    <button
+                      type="button"
+                      class="hs-player-row"
+                      disabled={onOpenProfile === undefined}
+                      aria-label={`Open profile for ${player.displayName}, ${player.positions.primary}`}
+                      onclick={() => onOpenProfile?.(player.playerId)}
+                    >
+                      <span class="hs-player-cell-name">
+                        <span class="hs-player-face">
+                          <HotSeatPortrait
+                            playerId={player.playerId}
+                            displayName={player.displayName}
+                            variant="circle"
+                          />
+                        </span>
+                        <span class="hs-player-copy">
+                          <span class="hs-player-name-line">
+                            <strong class="hs-player-name">{player.displayName}</strong>
+                            {#if injured}
+                              <span class="hs-injury-badge">OUT {health.injuryGamesRemaining}G</span
+                              >
+                            {/if}
+                          </span>
+                          <span class="hs-player-sub">
+                            {player.positions.primary} · Age {player.age}
+                          </span>
+                        </span>
+                      </span>
+                      <span class="hs-player-cell num">{line?.gamesPlayed ?? 0}</span>
+                      <span class="hs-player-cell hs-cell-min num">
+                        {line === null ? '—' : oneDecimal(line.minutesPerGame)}
+                      </span>
+                      <span class="hs-player-cell num hs-player-stat">
+                        {line === null ? '—' : oneDecimal(line.pointsPerGame)}
+                      </span>
+                      <span class="hs-player-cell num hs-player-stat">
+                        {line === null ? '—' : oneDecimal(line.reboundsPerGame)}
+                      </span>
+                      <span class="hs-player-cell num hs-player-stat">
+                        {line === null ? '—' : oneDecimal(line.assistsPerGame)}
+                      </span>
+                      <span class="hs-player-cell hs-cell-fg num">
+                        {line === null ? '—' : pctText(line.fgPct)}
+                      </span>
+                      <span class="hs-player-chevron" aria-hidden="true">
+                        <ChevronRight size={16} />
+                      </span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </div>
+            <p class="hs-team-stats-footnote">
+              Tap a player for season production, ratings, and contract. Switch to Impact for
+              lineup-based value.
+            </p>
           {/if}
-        {/each}
-      </ul>
-      <p class="hs-team-stats-footnote">
-        Provisional rows are below {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions. Tap a
-        player for the model breakdown, box-score percentiles, and game-by-game net rating.
-      </p>
-    {/if}
-  </Panel>
+        {:else if impactRows.length === 0}
+          <EmptyState
+            surface="none"
+            title="Impact needs lineup facts"
+            message="Sim regular-season games to record lineups. Player impact appears here as games are played."
+          />
+        {:else}
+          <ul class="hs-impact-list">
+            {#each impactRows as row (row.player.playerId)}
+              {@const player = rosterById.get(row.player.playerId)}
+              {#if player !== undefined}
+                <li class="hs-impact-row">
+                  <button
+                    type="button"
+                    class="hs-impact-main"
+                    aria-haspopup="dialog"
+                    aria-label={`Open impact report for ${player.displayName}`}
+                    onclick={() => (selectedPlayerId = player.playerId)}
+                  >
+                    <span class="hs-impact-face">
+                      <HotSeatPortrait
+                        playerId={player.playerId}
+                        displayName={player.displayName}
+                        variant="circle"
+                      />
+                    </span>
+                    <span class="hs-impact-id">
+                      <strong>{player.displayName}</strong>
+                      <span>
+                        {player.positions.primary} · {row.games} GP{row.sampleMet
+                          ? ''
+                          : ' · provisional'}
+                      </span>
+                    </span>
+                    <span class="hs-impact-stat hs-impact-stat--primary">
+                      <span>IMPACT</span>
+                      <strong
+                        class={row.index > 0 ? 'is-positive' : row.index < 0 ? 'is-negative' : ''}
+                      >
+                        {formatImpact(row.index)}
+                      </strong>
+                    </span>
+                    <span class="hs-impact-stat hs-impact-stat--optional">
+                      <span>OFF</span>
+                      <strong>{formatImpact(row.offense)}</strong>
+                    </span>
+                    <span class="hs-impact-stat hs-impact-stat--optional">
+                      <span>DEF</span>
+                      <strong>{formatImpact(row.defense)}</strong>
+                    </span>
+                    <span class="hs-impact-stat hs-impact-stat--optional">
+                      <span>VALUE</span>
+                      <strong>{formatImpact(row.seasonValue, 0)}</strong>
+                    </span>
+                    <ChevronRight size={16} class="hs-impact-chevron" aria-hidden="true" />
+                  </button>
+                  {#if onOpenProfile !== undefined}
+                    <button
+                      type="button"
+                      class="hs-impact-profile"
+                      aria-label={`Open roster profile for ${player.displayName}`}
+                      onclick={() => onOpenProfile?.(player.playerId)}
+                    >
+                      Profile
+                    </button>
+                  {/if}
+                </li>
+              {/if}
+            {/each}
+          </ul>
+          <p class="hs-team-stats-footnote">
+            Provisional rows are below {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions. Tap a
+            player for the model breakdown, box-score percentiles, and game-by-game net rating.
+          </p>
+        {/if}
+      </Panel>
+    </div>
+  {/if}
 </div>
 
 {#if selectedImpact !== null && selectedPlayer !== null}
@@ -328,17 +448,92 @@
     line-height: 1.4;
   }
 
-  .hs-team-stats-columns {
+  .hs-team-stats-main {
     display: grid;
     min-width: 0;
     align-items: start;
     gap: 1rem;
   }
 
-  @media (min-width: 1000px) {
-    .hs-team-stats-columns {
-      grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  @media (min-width: 1100px) {
+    .hs-team-stats-main {
+      grid-template-columns: minmax(19rem, 0.85fr) minmax(0, 1.35fr);
     }
+  }
+
+  .hs-headline-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.35rem;
+    margin-top: 0.85rem;
+  }
+
+  .hs-headline-cell {
+    display: grid;
+    gap: 0.08rem;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+
+  .hs-headline-cell span {
+    overflow: hidden;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hs-headline-cell strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.35rem;
+    font-weight: 800;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-headline-cell strong.is-positive {
+    color: var(--hs-good);
+  }
+
+  .hs-headline-cell strong.is-negative {
+    color: var(--hs-bad);
+  }
+
+  .hs-headline-cell em {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.625rem;
+    font-style: normal;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-team-stats-subhead {
+    margin: 0.95rem 0 0.5rem;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+
+  .hs-player-impact-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.8rem;
   }
 
   .hs-team-stats-panel {
@@ -351,6 +546,173 @@
     align-items: flex-end;
     justify-content: space-between;
     gap: 0.5rem 0.9rem;
+  }
+
+  .hs-player-table {
+    margin-top: 0.8rem;
+    overflow: hidden;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.35rem;
+    background: rgb(8 10 14 / 0.55);
+    /* Player, GP, MIN, PPG, RPG, APG, FG%, chevron — one track per cell. */
+    --hs-player-cols: minmax(0, 1fr) 2.4rem 2.9rem 3rem 3rem 3rem 3.6rem 1.25rem;
+  }
+
+  .hs-player-table-head,
+  .hs-player-row {
+    display: grid;
+    grid-template-columns: var(--hs-player-cols);
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .hs-player-table-head {
+    padding: 0.38rem 0.55rem;
+    border-bottom: 1px solid var(--hs-line);
+    background: rgb(10 12 17 / 0.92);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .hs-player-table-head .num,
+  .hs-player-row .num {
+    text-align: right;
+  }
+
+  .hs-player-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-player-row-item {
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-player-row-item:last-child {
+    border-bottom: 0;
+  }
+
+  .hs-player-row {
+    width: 100%;
+    min-height: 2.65rem;
+    padding: 0.3rem 0.55rem;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    touch-action: manipulation;
+    transition: background-color 120ms ease;
+  }
+
+  .hs-player-row:not(:disabled):hover {
+    background: color-mix(in oklab, var(--team-primary) 9%, transparent);
+  }
+
+  .hs-player-row:focus-visible {
+    outline: 2px solid var(--hs-rim);
+    outline-offset: -2px;
+  }
+
+  .hs-player-row:disabled {
+    cursor: default;
+  }
+
+  .hs-player-cell-name {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+
+  .hs-player-face {
+    display: block;
+    width: 2.05rem;
+    height: 2.05rem;
+    flex: none;
+    overflow: hidden;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: var(--hs-surface-2);
+  }
+
+  .hs-player-copy {
+    display: grid;
+    min-width: 0;
+    gap: 0.06rem;
+  }
+
+  .hs-player-name-line {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.35rem;
+  }
+
+  .hs-player-name {
+    overflow: hidden;
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.15;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-injury-badge {
+    flex: none;
+    border-radius: 0.16rem;
+    background: rgb(239 77 77 / 0.18);
+    padding: 0.06rem 0.28rem;
+    color: #fca5a5;
+    font-size: 0.5625rem;
+    font-weight: 800;
+    letter-spacing: 0.03em;
+    white-space: nowrap;
+  }
+
+  .hs-player-sub {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.65rem;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-player-cell {
+    min-width: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-player-stat {
+    font-weight: 700;
+  }
+
+  .hs-player-chevron {
+    display: grid;
+    place-items: center;
+    color: var(--hs-dim);
+    transition:
+      color 120ms ease,
+      transform 120ms ease;
+  }
+
+  .hs-player-row:hover .hs-player-chevron {
+    color: var(--hs-ink);
+    transform: translateX(2px);
   }
 
   .hs-impact-list {
@@ -507,6 +869,56 @@
     .hs-impact-stat--optional {
       display: none;
     }
+
+    /* MIN and FG% hidden: Player, GP, PPG, RPG, APG, chevron. */
+    .hs-player-table {
+      --hs-player-cols: minmax(0, 1fr) 2.6rem 2.8rem 2.8rem 2.8rem 1.25rem;
+    }
+
+    .hs-cell-min,
+    .hs-cell-fg {
+      display: none;
+    }
+  }
+
+  @media (max-width: 560px) {
+    .hs-headline-strip {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 480px) {
+    .hs-player-table {
+      --hs-player-cols: minmax(0, 1fr) 2.3rem 2.3rem 2.3rem 2.3rem 1rem;
+    }
+
+    .hs-player-table-head,
+    .hs-player-row {
+      gap: 0.3rem;
+      padding-inline: 0.42rem;
+    }
+
+    .hs-player-cell {
+      font-size: 0.62rem;
+    }
+
+    .hs-player-table-head {
+      font-size: 0.5rem;
+      letter-spacing: 0.04em;
+    }
+
+    .hs-player-face {
+      width: 1.8rem;
+      height: 1.8rem;
+    }
+
+    .hs-player-name {
+      font-size: 0.76rem;
+    }
+
+    .hs-player-sub {
+      font-size: 0.6rem;
+    }
   }
 
   @media (max-width: 440px) {
@@ -516,7 +928,9 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hs-impact-main {
+    .hs-impact-main,
+    .hs-player-row,
+    .hs-player-chevron {
       transition: none;
     }
   }

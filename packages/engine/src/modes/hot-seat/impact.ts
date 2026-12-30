@@ -1,13 +1,22 @@
-import type { HotSeatPlayerSeasonStats, HotSeatState } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatGameSummary,
+  HotSeatPlayerSeasonStats,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
 import {
   buildPlayerImpact,
   type PlayerImpactBoxRow,
   type PlayerImpactGameObservation,
   type PlayerImpactSummary,
+  type PlayerImpactRow,
 } from '../../impact/index.ts';
 import { hotSeatRegularStatsRows } from './awards.ts';
 
 export interface HotSeatImpactSummary extends PlayerImpactSummary {
+  readonly regularGames: number;
+}
+
+export interface HotSeatLeagueImpactSummary extends PlayerImpactSummary {
   readonly regularGames: number;
 }
 
@@ -59,29 +68,23 @@ function playerRowsOf(state: HotSeatState): PlayerImpactBoxRow[] {
   });
 }
 
-export function buildHotSeatImpact(state: HotSeatState): HotSeatImpactSummary {
-  const regularUserGames = state.season.games.filter(
-    (game) =>
-      game.phase === 'regular' &&
-      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
-  );
-  const games: PlayerImpactGameObservation[] = [];
-  for (const game of regularUserGames) {
+function impactGamesForTeam(
+  games: readonly HotSeatGameSummary[],
+  teamId: string,
+): PlayerImpactGameObservation[] {
+  const observations: PlayerImpactGameObservation[] = [];
+  for (const game of games) {
     const lineups = game.lineups;
     if (lineups === undefined || lineups.pairs.length === 0) continue;
-    const userSide =
-      game.homeTeamId === state.userTeamId
-        ? 'home'
-        : game.awayTeamId === state.userTeamId
-          ? 'away'
-          : null;
-    if (userSide === null || lineups.side !== userSide) continue;
-    const opponent = userSide === 'home' ? game.awayTeamId : game.homeTeamId;
-    games.push({
+    const teamSide =
+      game.homeTeamId === teamId ? 'home' : game.awayTeamId === teamId ? 'away' : null;
+    if (teamSide === null) continue;
+    const opponent = teamSide === 'home' ? game.awayTeamId : game.homeTeamId;
+    observations.push({
       slot: game.slot,
       opponent,
       pairs: lineups.pairs.map((pair) =>
-        userSide === 'home'
+        teamSide === 'home'
           ? {
               seconds: 0,
               players: pair.homePlayerIds,
@@ -111,10 +114,63 @@ export function buildHotSeatImpact(state: HotSeatState): HotSeatImpactSummary {
       ),
     });
   }
+  return observations;
+}
 
+function regularUserGamesOf(state: HotSeatState): HotSeatGameSummary[] {
+  return state.season.games.filter(
+    (game) =>
+      game.phase === 'regular' &&
+      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
+  );
+}
+
+function recordedLineupGamesOf(state: HotSeatState): HotSeatGameSummary[] {
+  return regularUserGamesOf(state).filter(
+    (game) => game.lineups !== undefined && game.lineups.pairs.length > 0,
+  );
+}
+
+export function buildHotSeatImpact(state: HotSeatState): HotSeatImpactSummary {
+  const regularUserGames = regularUserGamesOf(state);
+  const games = impactGamesForTeam(recordedLineupGamesOf(state), state.userTeamId);
   const summary = buildPlayerImpact({
     games,
     playerRows: playerRowsOf(state),
   });
   return { ...summary, regularGames: regularUserGames.length };
+}
+
+export function buildHotSeatLeagueImpact(state: HotSeatState): HotSeatLeagueImpactSummary {
+  const regularUserGames = regularUserGamesOf(state);
+  const recordedGames = recordedLineupGamesOf(state);
+  const playerRows = playerRowsOf(state);
+  const bestByPlayer = new Map<string, PlayerImpactRow>();
+  for (const team of state.teams) {
+    const games = impactGamesForTeam(recordedGames, team.teamId);
+    if (games.length === 0) continue;
+    const summary = buildPlayerImpact({ games, playerRows });
+    for (const row of summary.rows) {
+      const existing = bestByPlayer.get(row.player.playerId);
+      if (
+        existing === undefined ||
+        row.possessions > existing.possessions ||
+        (row.possessions === existing.possessions && row.games > existing.games)
+      ) {
+        bestByPlayer.set(row.player.playerId, row);
+      }
+    }
+  }
+  const rows = [...bestByPlayer.values()].sort(
+    (left, right) =>
+      right.index - left.index ||
+      right.seasonValue - left.seasonValue ||
+      left.player.playerId.localeCompare(right.player.playerId),
+  );
+  return {
+    gamesRecorded: recordedGames.length,
+    pairsRecorded: recordedGames.reduce((sum, game) => sum + (game.lineups?.pairs.length ?? 0), 0),
+    rows,
+    regularGames: regularUserGames.length,
+  };
 }

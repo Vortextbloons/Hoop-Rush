@@ -391,8 +391,11 @@
 <style>
   .hs-team-sheet {
     display: grid;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    flex: 1 1 auto;
     gap: 0.7rem;
     min-width: 0;
+    min-height: 0;
     max-width: 100%;
   }
 
@@ -616,8 +619,10 @@
 
   .hs-team-roster {
     display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
     gap: 0.55rem;
     min-width: 0;
+    min-height: 0;
   }
 
   .hs-team-roster-head {
@@ -645,11 +650,20 @@
   }
 
   .hs-team-table {
-    overflow: hidden;
+    align-self: start;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    scrollbar-width: thin;
     border: 1px solid var(--hs-line);
     border-radius: 0.35rem;
     background: rgb(8 10 14 / 0.55);
-    --hs-team-cols: minmax(0, 1fr) 2.6rem 2.9rem 3rem 3rem 4.4rem 3.1rem 1.25rem;
+    /* Player, GP, MIN, PPG, RPG, APG, Salary, OVR, chevron — one track per cell. */
+    --hs-team-cols: minmax(13rem, 2fr) repeat(5, minmax(3rem, 0.65fr)) minmax(4.5rem, 0.9fr) 3.4rem
+      1.6rem;
   }
 
   .hs-team-table-head,
@@ -662,6 +676,9 @@
   }
 
   .hs-team-table-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
     padding: 0.38rem 0.55rem;
     border-bottom: 1px solid var(--hs-line);
     background: rgb(10 12 17 / 0.92);
@@ -833,7 +850,8 @@
 
   @media (max-width: 980px) {
     .hs-team-table {
-      --hs-team-cols: minmax(0, 1fr) 2.5rem 2.8rem 2.9rem 2.9rem 3.1rem 1.25rem;
+      /* Salary hidden: Player, GP, MIN, PPG, RPG, APG, OVR, chevron. */
+      --hs-team-cols: minmax(11rem, 2fr) repeat(5, minmax(2.6rem, 0.65fr)) 3.2rem 1.4rem;
     }
 
     .hs-cell-salary {
@@ -843,7 +861,8 @@
 
   @media (max-width: 820px) {
     .hs-team-table {
-      --hs-team-cols: minmax(0, 1fr) 2.8rem 2.8rem 2.8rem 3.1rem 1.25rem;
+      /* GP, MIN, and Salary hidden: Player, PPG, RPG, APG, OVR, chevron. */
+      --hs-team-cols: minmax(0, 2fr) repeat(3, minmax(2.6rem, 0.65fr)) 3.1rem 1.25rem;
     }
 
     .hs-cell-gp,
@@ -859,7 +878,8 @@
 
   @media (max-width: 600px) {
     .hs-team-table {
-      --hs-team-cols: minmax(0, 1fr) 2.25rem 2.25rem 2.25rem 2.5rem 1rem;
+      /* GP, MIN, and Salary hidden: Player, PPG, RPG, APG, OVR, chevron. */
+      --hs-team-cols: minmax(0, 2fr) repeat(3, minmax(2rem, 0.6fr)) 2.6rem 1rem;
     }
 
     .hs-team-table-head,
@@ -901,12 +921,28 @@
     }
   }
 
+  /* The sheet fills the dialog; only the roster list scrolls, so the hero,
+     context line, and column headers stay put and no row is clipped. */
+  :global(.ui-dialog-sheet.hs-team-sheet-dialog) {
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100dvh - 1rem);
+    overflow: hidden;
+  }
+
+  :global(.ui-dialog-sheet.hs-team-sheet-dialog .hs-team-sheet-wrap) {
+    display: flex;
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+  }
+
   @media (min-width: 640px) {
     :global(.ui-dialog-sheet.hs-team-sheet-dialog) {
-      width: min(74rem, calc(100vw - 2rem)) !important;
-      max-width: min(74rem, calc(100vw - 2rem)) !important;
-      max-height: 90dvh;
-      padding: 0.85rem 1rem 1rem;
+      width: min(84rem, calc(100vw - 2rem)) !important;
+      max-width: min(84rem, calc(100vw - 2rem)) !important;
+      max-height: calc(100dvh - 2rem);
+      padding: 0.9rem 1.1rem 1.1rem;
     }
   }
 

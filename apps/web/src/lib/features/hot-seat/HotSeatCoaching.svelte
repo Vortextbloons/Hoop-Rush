@@ -8,7 +8,6 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Select from '#lib/components/ui/Select.svelte';
-  import Tabs from '#lib/components/ui/Tabs.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
@@ -41,9 +40,6 @@
     controller: HotSeatController;
     run: HotSeatState;
   } = $props();
-
-  type CoachingSection = 'rotation' | 'methodology';
-  let section = $state<CoachingSection>('rotation');
 
   const roster = $derived(userRosterOf(run));
   const health = $derived(run.season.health[run.userTeamId]);
@@ -92,11 +88,6 @@
   const devPlayer = $derived(
     devPlayerId === '' ? null : (roster.find((player) => player.playerId === devPlayerId) ?? null),
   );
-  const sectionTabs = $derived([
-    { value: 'rotation' as const, label: 'Rotation & minutes' },
-    { value: 'methodology' as const, label: 'Coaching methodology' },
-  ]);
-
   function clearRotationFeedback(): void {
     rotationError = null;
     rotationNotice = null;
@@ -244,317 +235,283 @@
   <p class="sr-only" role="status" aria-live="polite">{announcement}</p>
 
   <header class="min-w-0">
-    <p class="hs-kicker">Staff &amp; game plan</p>
-    <h2 class="hs-title m-0 mt-0.5">Coaching</h2>
+    <p class="hs-kicker">Team &amp; game plan</p>
+    <h2 class="hs-title m-0 mt-0.5">Rotation &amp; development</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
       Set the rotation the sim runs, then shape practice load and player development.
     </p>
   </header>
 
-  <div class="hs-coaching-tabs">
-    <Tabs
-      label="Coaching sections"
-      value={section}
-      onchange={(next) => (section = next)}
-      variant="underline"
-      fullWidth
-      idPrefix="hs-coaching"
-      options={sectionTabs}
-    />
-  </div>
-
-  {#if section === 'rotation'}
-    <div
-      role="tabpanel"
-      id="hs-coaching-panel-rotation"
-      aria-labelledby="hs-coaching-tab-rotation"
-      class="min-w-0"
-    >
-      <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="hs-kicker">Game plan</p>
-            <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-              Rotation &amp; minutes
-            </h3>
-            <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
-              Choose your starting five first, then spread the 240-minute budget across starters and
-              reserves. A reserve can play more minutes than a starter.
-            </p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button size="sm" tone="secondary" disabled={controller.busy} onclick={autoBalance}>
-              <RefreshCw size={14} aria-hidden="true" /> Auto-balance
-            </Button>
-            <Button size="sm" tone="ghost" disabled={controller.busy} onclick={resetAuto}>
-              <RotateCcw size={14} aria-hidden="true" /> Reset to auto
-            </Button>
-            {#if rotationDirty}
-              <Button
-                size="sm"
-                tone="ghost"
-                class="hs-fade-enter"
-                disabled={controller.busy}
-                onclick={discardDraft}
-              >
-                <Undo2 size={14} aria-hidden="true" /> Discard
-              </Button>
-            {/if}
-            <Button
-              size="sm"
-              tone={rotationDirty ? 'primary' : 'secondary'}
-              disabled={controller.busy || !rotationDirty || !validation.valid}
-              onclick={() => void saveRotation()}
-            >
-              <Save size={14} aria-hidden="true" /> Save rotation
-            </Button>
-          </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
-          <span
-            class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
-              rotationDirty
-                ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
-                : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
-            ]}
-            role="status"
-          >
-            {rotationDirty ? 'Unsaved changes' : 'Saved rotation'}
-          </span>
-          {#if rotationNotice !== null}
-            <span class="text-[var(--hs-good)]">{rotationNotice}</span>
-          {:else if !rotationDirty}
-            <span>Changes apply from your next game.</span>
-          {:else}
-            <span>Auto-balance respects locked players and keeps the 240-minute total.</span>
-          {/if}
-        </div>
-
-        {#if rotationError !== null}
-          <Alert tone="danger" title="Rotation not saved">{rotationError}</Alert>
-        {/if}
-
-        {#if validation.errors.length > 0}
-          <Alert tone="warning" title="Fix rotation before saving">
-            <ul class="m-0 list-disc space-y-1 pl-4 text-xs">
-              {#each validation.errors as error (error)}
-                <li>{error}</li>
-              {/each}
-            </ul>
-          </Alert>
-        {/if}
-
-        <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_20.5rem] xl:items-start">
-          <div class="grid min-w-0 content-start gap-4">
-            <HotSeatStartingFive
-              {roster}
-              startingFive={draft.startingFive}
-              minutes={draft.minuteTargets}
-              {injuredIds}
-              disabled={controller.busy}
-              onSwapSlot={editSlot}
-            />
-            <div class="border-t border-[var(--hs-line-soft)] pt-4">
-              <HotSeatMinutesBoard
-                {roster}
-                startingFive={draft.startingFive}
-                minuteTargets={draft.minuteTargets}
-                lockedIds={draft.lockedIds}
-                {injuredIds}
-                disabled={controller.busy}
-                onMinutes={editMinutes}
-                onToggleLock={toggleLock}
-              />
-            </div>
-          </div>
-          <div class="min-w-0 xl:sticky xl:top-4">
-            <HotSeatRotationPreview projection={preview} />
-          </div>
-        </div>
-      </Panel>
-    </div>
-  {:else}
-    <div
-      role="tabpanel"
-      id="hs-coaching-panel-methodology"
-      aria-labelledby="hs-coaching-tab-methodology"
-      class="min-w-0"
-    >
-      <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
-        <div class="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="hs-kicker">Practice &amp; development</p>
-            <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-              Coaching methodology
-            </h3>
-            <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
-              Set the team's weekly practice load and the player who receives extra development
-              reps. Save the plan to apply it from your next game.
-            </p>
-          </div>
+  <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="hs-kicker">Game plan</p>
+        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
+          Rotation &amp; minutes
+        </h3>
+        <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
+          Choose your starting five first, then spread the 240-minute budget across starters and
+          reserves. A reserve can play more minutes than a starter.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button size="sm" tone="secondary" disabled={controller.busy} onclick={autoBalance}>
+          <RefreshCw size={14} aria-hidden="true" /> Auto-balance
+        </Button>
+        <Button size="sm" tone="ghost" disabled={controller.busy} onclick={resetAuto}>
+          <RotateCcw size={14} aria-hidden="true" /> Reset to auto
+        </Button>
+        {#if rotationDirty}
           <Button
             size="sm"
-            tone={coachingDirty ? 'primary' : 'secondary'}
-            disabled={controller.busy || !coachingDirty}
-            onclick={() => void saveCoachingPlan()}
+            tone="ghost"
+            class="hs-fade-enter"
+            disabled={controller.busy}
+            onclick={discardDraft}
           >
-            <Save size={14} aria-hidden="true" /> Save plan
+            <Undo2 size={14} aria-hidden="true" /> Discard
           </Button>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
-          <span
-            class={[
-              'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
-              coachingDirty
-                ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
-                : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
-            ]}
-            role="status"
-          >
-            {coachingDirty ? 'Unsaved changes' : 'Saved plan'}
-          </span>
-          {#if coachingNotice !== null}
-            <span class="text-[var(--hs-good)]">{coachingNotice}</span>
-          {:else if !coachingDirty}
-            <span>Changes apply from your next game.</span>
-          {:else}
-            <span>Save to apply training intensity and development focus.</span>
-          {/if}
-        </div>
-
-        {#if coachingError !== null}
-          <Alert tone="danger" title="Coaching plan not saved">{coachingError}</Alert>
         {/if}
+        <Button
+          size="sm"
+          tone={rotationDirty ? 'primary' : 'secondary'}
+          disabled={controller.busy || !rotationDirty || !validation.valid}
+          onclick={() => void saveRotation()}
+        >
+          <Save size={14} aria-hidden="true" /> Save rotation
+        </Button>
+      </div>
+    </div>
 
-        <div class="hs-coaching-blocks">
-          <section class="hs-coaching-block" aria-label="Training intensity">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Weekly load</p>
-                <h4 class="hs-coaching-block-title">Training intensity</h4>
-              </div>
-              <span class="text-[0.7rem] text-[var(--hs-muted)]">Applies team-wide</span>
-            </div>
+    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
+      <span
+        class={[
+          'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
+          rotationDirty
+            ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
+            : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
+        ]}
+        role="status"
+      >
+        {rotationDirty ? 'Unsaved changes' : 'Saved rotation'}
+      </span>
+      {#if rotationNotice !== null}
+        <span class="text-[var(--hs-good)]">{rotationNotice}</span>
+      {:else if !rotationDirty}
+        <span>Changes apply from your next game.</span>
+      {:else}
+        <span>Auto-balance respects locked players and keeps the 240-minute total.</span>
+      {/if}
+    </div>
 
-            <div class="grid gap-2 sm:grid-cols-3">
-              {#each ['light', 'standard', 'heavy'] as const as option, index (option)}
-                {@const selected = intensity === option}
-                {@const level = index + 1}
-                <button
-                  type="button"
-                  aria-pressed={selected}
-                  disabled={controller.busy}
-                  onclick={() => editIntensity(option)}
-                  class="hs-intensity-card"
-                  data-selected={selected ? 'true' : undefined}
-                >
-                  <span class="hs-intensity-top">
-                    <strong>{trainingIntensityLabel(option)}</strong>
-                    <span class="hs-intensity-pips" aria-hidden="true">
-                      {#each [1, 2, 3] as const as pip (pip)}
-                        <i data-on={pip <= level ? 'true' : undefined}></i>
-                      {/each}
-                    </span>
-                  </span>
-                  <span class="hs-intensity-hint">{trainingIntensityHint(option)}</span>
-                  <span class="hs-intensity-state">{selected ? 'Selected' : 'Tap to select'}</span>
-                </button>
-              {/each}
-            </div>
+    {#if rotationError !== null}
+      <Alert tone="danger" title="Rotation not saved">{rotationError}</Alert>
+    {/if}
 
-            <p class="hs-coaching-note">
-              Intensity shapes fatigue, recovery, and progression for the whole roster. Your
-              development focus gets extra reps on top of the team load.
-            </p>
-          </section>
+    {#if validation.errors.length > 0}
+      <Alert tone="warning" title="Fix rotation before saving">
+        <ul class="m-0 list-disc space-y-1 pl-4 text-xs">
+          {#each validation.errors as error (error)}
+            <li>{error}</li>
+          {/each}
+        </ul>
+      </Alert>
+    {/if}
 
-          <section class="hs-coaching-block" aria-label="Development focus">
-            <div class="flex flex-wrap items-end justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Extra reps</p>
-                <h4 class="hs-coaching-block-title">Development focus</h4>
-              </div>
-            </div>
+    <div class="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_20.5rem] xl:items-start">
+      <div class="grid min-w-0 content-start gap-4">
+        <HotSeatStartingFive
+          {roster}
+          startingFive={draft.startingFive}
+          minutes={draft.minuteTargets}
+          {injuredIds}
+          disabled={controller.busy}
+          onSwapSlot={editSlot}
+        />
+        <div class="border-t border-[var(--hs-line-soft)] pt-4">
+          <HotSeatMinutesBoard
+            {roster}
+            startingFive={draft.startingFive}
+            minuteTargets={draft.minuteTargets}
+            lockedIds={draft.lockedIds}
+            {injuredIds}
+            disabled={controller.busy}
+            onMinutes={editMinutes}
+            onToggleLock={toggleLock}
+          />
+        </div>
+      </div>
+      <div class="min-w-0 xl:sticky xl:top-4">
+        <HotSeatRotationPreview projection={preview} />
+      </div>
+    </div>
+  </Panel>
 
-            <Select
-              label="Development focus player"
-              value={devPlayerId}
+  <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid content-start gap-4">
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div>
+        <p class="hs-kicker">Practice &amp; development</p>
+        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
+          Practice &amp; development
+        </h3>
+        <p class="mt-1 mb-0 max-w-[58ch] text-xs leading-snug text-[var(--hs-muted)]">
+          Set the team's weekly practice load and the player who receives extra development reps.
+          Save the plan to apply it from your next game.
+        </p>
+      </div>
+      <Button
+        size="sm"
+        tone={coachingDirty ? 'primary' : 'secondary'}
+        disabled={controller.busy || !coachingDirty}
+        onclick={() => void saveCoachingPlan()}
+      >
+        <Save size={14} aria-hidden="true" /> Save plan
+      </Button>
+    </div>
+
+    <div class="flex flex-wrap items-center gap-2 text-xs text-[var(--hs-muted)]">
+      <span
+        class={[
+          'inline-flex items-center gap-1.5 rounded-[0.2rem] border px-2 py-1 font-mono text-[0.625rem] font-bold tracking-[0.04em] uppercase transition-colors duration-200',
+          coachingDirty
+            ? 'border-[rgb(255_218_70/0.45)] bg-[rgb(255_218_70/0.1)] text-[#ffda46]'
+            : 'border-[var(--hs-line)] bg-[rgb(18_22_29/0.7)] text-[var(--hs-muted)]',
+        ]}
+        role="status"
+      >
+        {coachingDirty ? 'Unsaved changes' : 'Saved plan'}
+      </span>
+      {#if coachingNotice !== null}
+        <span class="text-[var(--hs-good)]">{coachingNotice}</span>
+      {:else if !coachingDirty}
+        <span>Changes apply from your next game.</span>
+      {:else}
+        <span>Save to apply training intensity and development focus.</span>
+      {/if}
+    </div>
+
+    {#if coachingError !== null}
+      <Alert tone="danger" title="Coaching plan not saved">{coachingError}</Alert>
+    {/if}
+
+    <div class="hs-coaching-blocks">
+      <section class="hs-coaching-block" aria-label="Training intensity">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p class="hs-kicker">Weekly load</p>
+            <h4 class="hs-coaching-block-title">Training intensity</h4>
+          </div>
+          <span class="text-[0.7rem] text-[var(--hs-muted)]">Applies team-wide</span>
+        </div>
+
+        <div class="grid gap-2 sm:grid-cols-3">
+          {#each ['light', 'standard', 'heavy'] as const as option, index (option)}
+            {@const selected = intensity === option}
+            {@const level = index + 1}
+            <button
+              type="button"
+              aria-pressed={selected}
               disabled={controller.busy}
-              hint="Receives extra reps and progression priority during the season."
-              onchange={(event) => editDevPlayer((event.currentTarget as HTMLSelectElement).value)}
+              onclick={() => editIntensity(option)}
+              class="hs-intensity-card"
+              data-selected={selected ? 'true' : undefined}
             >
-              <option value="">Balanced (no single focus)</option>
-              {#each roster as player (player.playerId)}
-                <option value={player.playerId}>
-                  {player.displayName} (Age {player.age} · {Math.round(
-                    player.summaryRatings.overallRating,
-                  )} OVR · Pot {Math.round(player.potentialOverall)})
-                </option>
-              {/each}
-            </Select>
+              <span class="hs-intensity-top">
+                <strong>{trainingIntensityLabel(option)}</strong>
+                <span class="hs-intensity-pips" aria-hidden="true">
+                  {#each [1, 2, 3] as const as pip (pip)}
+                    <i data-on={pip <= level ? 'true' : undefined}></i>
+                  {/each}
+                </span>
+              </span>
+              <span class="hs-intensity-hint">{trainingIntensityHint(option)}</span>
+              <span class="hs-intensity-state">{selected ? 'Selected' : 'Tap to select'}</span>
+            </button>
+          {/each}
+        </div>
 
-            {#if devPlayer !== null}
-              {@const overall = Math.round(devPlayer.summaryRatings.overallRating)}
-              {@const potential = Math.round(devPlayer.potentialOverall)}
-              <div class="hs-dev-card" data-active="true">
-                <div class="hs-dev-card-head">
-                  <span class="hs-dev-portrait">
-                    <HotSeatPortrait
-                      playerId={devPlayer.playerId}
-                      displayName={devPlayer.displayName}
-                      variant="circle"
-                    />
-                  </span>
-                  <div class="min-w-0 flex-1">
-                    <strong class="hs-dev-name">{devPlayer.displayName}</strong>
-                    <span class="hs-dev-meta">
-                      {formatPositions(devPlayer.positions.playable)} · Age {devPlayer.age}
-                    </span>
-                  </div>
-                  <HotSeatOverallRing {overall} size="md" />
-                </div>
-                <dl class="hs-dev-metrics">
-                  <div>
-                    <dt>Potential</dt>
-                    <dd>{potential}</dd>
-                  </div>
-                  <div>
-                    <dt>Growth room</dt>
-                    <dd data-tone={potential - overall > 0 ? 'positive' : undefined}>
-                      +{Math.max(0, potential - overall)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Trajectory</dt>
-                    <dd>{devPlayer.trajectory}</dd>
-                  </div>
-                </dl>
-              </div>
-            {:else}
-              <div class="hs-dev-card" data-empty="true">
-                <strong>Balanced development</strong>
-                <span>
-                  No single focus selected. Extra reps are spread across the roster's young players.
+        <p class="hs-coaching-note">
+          Intensity shapes fatigue, recovery, and progression for the whole roster. Your development
+          focus gets extra reps on top of the team load.
+        </p>
+      </section>
+
+      <section class="hs-coaching-block" aria-label="Development focus">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p class="hs-kicker">Extra reps</p>
+            <h4 class="hs-coaching-block-title">Development focus</h4>
+          </div>
+        </div>
+
+        <Select
+          label="Development focus player"
+          value={devPlayerId}
+          disabled={controller.busy}
+          hint="Receives extra reps and progression priority during the season."
+          onchange={(event) => editDevPlayer((event.currentTarget as HTMLSelectElement).value)}
+        >
+          <option value="">Balanced (no single focus)</option>
+          {#each roster as player (player.playerId)}
+            <option value={player.playerId}>
+              {player.displayName} (Age {player.age} · {Math.round(
+                player.summaryRatings.overallRating,
+              )} OVR · Pot {Math.round(player.potentialOverall)})
+            </option>
+          {/each}
+        </Select>
+
+        {#if devPlayer !== null}
+          {@const overall = Math.round(devPlayer.summaryRatings.overallRating)}
+          {@const potential = Math.round(devPlayer.potentialOverall)}
+          <div class="hs-dev-card" data-active="true">
+            <div class="hs-dev-card-head">
+              <span class="hs-dev-portrait">
+                <HotSeatPortrait
+                  playerId={devPlayer.playerId}
+                  displayName={devPlayer.displayName}
+                  variant="circle"
+                />
+              </span>
+              <div class="min-w-0 flex-1">
+                <strong class="hs-dev-name">{devPlayer.displayName}</strong>
+                <span class="hs-dev-meta">
+                  {formatPositions(devPlayer.positions.playable)} · Age {devPlayer.age}
                 </span>
               </div>
-            {/if}
-          </section>
-        </div>
-      </Panel>
+              <HotSeatOverallRing {overall} size="md" />
+            </div>
+            <dl class="hs-dev-metrics">
+              <div>
+                <dt>Potential</dt>
+                <dd>{potential}</dd>
+              </div>
+              <div>
+                <dt>Growth room</dt>
+                <dd data-tone={potential - overall > 0 ? 'positive' : undefined}>
+                  +{Math.max(0, potential - overall)}
+                </dd>
+              </div>
+              <div>
+                <dt>Trajectory</dt>
+                <dd>{devPlayer.trajectory}</dd>
+              </div>
+            </dl>
+          </div>
+        {:else}
+          <div class="hs-dev-card" data-empty="true">
+            <strong>Balanced development</strong>
+            <span>
+              No single focus selected. Extra reps are spread across the roster's young players.
+            </span>
+          </div>
+        {/if}
+      </section>
     </div>
-  {/if}
+  </Panel>
 </div>
 
 <style>
-  .hs-coaching-tabs {
-    min-width: 0;
-    max-width: 100%;
-    border-bottom: 1px solid var(--hs-line-soft);
-  }
-
   .hs-coaching-blocks {
     display: grid;
     gap: 1rem;
@@ -842,12 +799,6 @@
   }
 
   @media (max-width: 639px) {
-    .hs-coaching-tabs :global(.ui-tab) {
-      padding-inline: 0.4rem;
-      font-size: 0.8rem;
-      letter-spacing: 0.01em;
-    }
-
     .hs-intensity-card {
       min-height: 0;
     }

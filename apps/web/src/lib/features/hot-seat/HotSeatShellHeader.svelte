@@ -3,10 +3,12 @@
   import {
     ArrowLeft,
     CheckCircle2,
+    Film,
     LoaderCircle,
     Newspaper,
     TriangleAlert,
     Trophy,
+    Zap,
   } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -25,7 +27,6 @@
     titlesWonByUser,
     userRecordOf,
     userTeamOf,
-    type HotSeatHubTab,
   } from './hot-seat-presentation.js';
 
   let {
@@ -47,14 +48,33 @@
   const titles = $derived(titlesWonByUser(run));
   const steps = $derived(seasonLoopSteps(run.phase));
   const wireBadgeCount = $derived(run.gmLedger.length + run.patienceEvents.length);
-
-  const tabOptions: readonly { readonly value: HotSeatHubTab; readonly label: string }[] = [
-    { value: 'overview', label: 'Overview' },
-    { value: 'roster', label: 'Roster' },
-    { value: 'coaching', label: 'Coaching' },
-    { value: 'front-office', label: 'Front Office' },
-    { value: 'league', label: 'League' },
-  ];
+  const injuredCount = $derived(
+    Object.values(run.season.health[run.userTeamId]?.players ?? {}).filter(
+      (player) => player.injuryGamesRemaining > 0,
+    ).length,
+  );
+  const officeNeedsAction = $derived(
+    (run.phase === 'lottery-and-draft' && run.draft?.completed !== true) ||
+      (run.phase === 'options-extensions-fa' && run.offseason?.completed !== true) ||
+      run.phase === 'progression-and-retirements' ||
+      run.phase === 'next-season-setup' ||
+      (run.phase === 'regular-season' && deadline.lastChance),
+  );
+  const tabOptions = $derived([
+    { value: 'home' as const, label: 'Home', badge: null },
+    {
+      value: 'team' as const,
+      label: 'Team',
+      badge: injuredCount > 0 ? String(injuredCount) : null,
+    },
+    {
+      value: 'office' as const,
+      label: 'Office',
+      badge: officeNeedsAction ? '!' : null,
+    },
+    { value: 'league' as const, label: 'League', badge: null },
+    { value: 'legacy' as const, label: 'Legacy', badge: null },
+  ]);
 </script>
 
 <header class="hs-shell-header hs-glass" aria-label="Franchise scorebar">
@@ -159,6 +179,28 @@
           {#key wireBadgeCount}
             <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
           {/key}
+        {/if}
+      </Button>
+
+      <Button
+        size="sm"
+        tone="ghost"
+        aria-pressed={controller.simPreference === 'quick'}
+        aria-label={controller.simPreference === 'quick'
+          ? 'Quick sim mode. Switch to stepped sim mode.'
+          : 'Stepped sim mode with GameCast replays. Switch to quick sim mode.'}
+        title={controller.simPreference === 'quick'
+          ? 'Quick sim: advances in chunks without GameCast'
+          : 'Stepped: game-by-game tick and GameCast on single games'}
+        onclick={() =>
+          controller.setSimPreference(controller.simPreference === 'quick' ? 'stepped' : 'quick')}
+      >
+        {#if controller.simPreference === 'quick'}
+          <Zap size={14} aria-hidden="true" />
+          <span class="hidden lg:inline">Quick sim</span>
+        {:else}
+          <Film size={14} aria-hidden="true" />
+          <span class="hidden lg:inline">Replay on</span>
         {/if}
       </Button>
 
@@ -438,7 +480,7 @@
   }
 
   .hs-shell-save {
-    display: none;
+    display: inline-flex;
     align-items: center;
     gap: 0.3rem;
     color: var(--hs-muted);
@@ -548,10 +590,6 @@
 
     .hs-shell-record {
       justify-items: end;
-    }
-
-    .hs-shell-save {
-      display: inline-flex;
     }
 
     .hs-shell-nav {

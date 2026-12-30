@@ -2,11 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import type {
   HotSeatGameBoxScoreLine,
   HotSeatGameSummary,
+  HotSeatPlayer,
   HotSeatPlayerSeasonStats,
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
+import { buildHotSeatPlayerProduction, buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
 
 const TEAMS = [
   {
@@ -23,9 +24,12 @@ const TEAMS = [
   },
 ] as unknown as readonly HotSeatTeam[];
 
-function statLine(
-  overrides: Partial<HotSeatPlayerSeasonStats> & { readonly playerId: string },
-): HotSeatPlayerSeasonStats {
+type StatLineInput = Omit<Partial<HotSeatPlayerSeasonStats>, 'playerId' | 'teamId'> & {
+  readonly playerId: string;
+  readonly teamId?: string;
+};
+
+function statLine(overrides: StatLineInput): HotSeatPlayerSeasonStats {
   return {
     teamId: 'thunder',
     gamesPlayed: 2,
@@ -49,9 +53,16 @@ function statLine(
   } as unknown as HotSeatPlayerSeasonStats;
 }
 
-function boxLine(
-  overrides: Partial<HotSeatGameBoxScoreLine> & { readonly playerId: string },
-): HotSeatGameBoxScoreLine {
+type BoxLineInput = Omit<
+  Partial<HotSeatGameBoxScoreLine>,
+  'playerId' | 'teamId' | 'displayName'
+> & {
+  readonly playerId: string;
+  readonly teamId?: string;
+  readonly displayName?: string;
+};
+
+function boxLine(overrides: BoxLineInput): HotSeatGameBoxScoreLine {
   return {
     teamId: 'thunder',
     displayName: overrides.playerId,
@@ -72,9 +83,17 @@ function boxLine(
   } as unknown as HotSeatGameBoxScoreLine;
 }
 
-function game(
-  overrides: Partial<HotSeatGameSummary> & { readonly gameId: string },
-): HotSeatGameSummary {
+type GameInput = Omit<
+  Partial<HotSeatGameSummary>,
+  'gameId' | 'homeTeamId' | 'awayTeamId' | 'seriesId'
+> & {
+  readonly gameId: string;
+  readonly homeTeamId?: string;
+  readonly awayTeamId?: string;
+  readonly seriesId?: string | null;
+};
+
+function game(overrides: GameInput): HotSeatGameSummary {
   return {
     phase: 'regular',
     slot: 1,
@@ -147,7 +166,14 @@ describe('buildHotSeatTeamStats', () => {
       awayPoints: 100,
       boxScore: [
         boxLine({ playerId: 'p1', teamId: 'thunder' }),
-        boxLine({ playerId: 'p2', teamId: 'lakers', fga: 80, fta: 22, turnovers: 10, rebounds: 40 }),
+        boxLine({
+          playerId: 'p2',
+          teamId: 'lakers',
+          fga: 80,
+          fta: 22,
+          turnovers: 10,
+          rebounds: 40,
+        }),
       ],
     }),
     game({
@@ -159,7 +185,14 @@ describe('buildHotSeatTeamStats', () => {
       awayPoints: 105,
       boxScore: [
         boxLine({ playerId: 'p1', teamId: 'thunder' }),
-        boxLine({ playerId: 'p2', teamId: 'lakers', fga: 80, fta: 23, turnovers: 10, rebounds: 40 }),
+        boxLine({
+          playerId: 'p2',
+          teamId: 'lakers',
+          fga: 80,
+          fta: 23,
+          turnovers: 10,
+          rebounds: 40,
+        }),
       ],
     }),
   ];
@@ -204,5 +237,50 @@ describe('buildHotSeatTeamStats', () => {
     expect(summary.gamesPlayed).toBe(0);
     expect(summary.traditional.every((line) => line.value === '—')).toBe(true);
     expect(summary.advanced.every((line) => line.value === '—')).toBe(true);
+  });
+});
+
+describe('buildHotSeatPlayerProduction', () => {
+  function productionPlayer(playerId: string, overallRating: number): HotSeatPlayer {
+    return {
+      playerId,
+      displayName: playerId,
+      summaryRatings: { overallRating },
+    } as unknown as HotSeatPlayer;
+  }
+
+  test('orders by points per game, then minutes, with unused players last', () => {
+    const players = [
+      productionPlayer('bench-star', 92),
+      productionPlayer('scorer-b', 80),
+      productionPlayer('scorer-a', 85),
+      productionPlayer('scorer-c', 88),
+    ];
+    const lines = [
+      statLine({ playerId: 'scorer-a', gamesPlayed: 2, seconds: 60 * 30 * 2, points: 44 }),
+      statLine({ playerId: 'scorer-b', gamesPlayed: 2, seconds: 60 * 36 * 2, points: 24 }),
+      statLine({ playerId: 'scorer-c', gamesPlayed: 2, seconds: 60 * 20 * 2, points: 24 }),
+    ];
+
+    const rows = buildHotSeatPlayerProduction(players, lines);
+
+    expect(rows.map((row) => row.player.playerId)).toEqual([
+      'scorer-a',
+      'scorer-b',
+      'scorer-c',
+      'bench-star',
+    ]);
+    expect(rows[0]?.line?.pointsPerGame).toBe(22);
+    expect(rows[0]?.line?.minutesPerGame).toBe(30);
+    expect(rows.at(-1)?.line).toBeNull();
+  });
+
+  test('falls back to overall rating when nobody has played', () => {
+    const players = [productionPlayer('p-low', 70), productionPlayer('p-high', 90)];
+
+    const rows = buildHotSeatPlayerProduction(players, []);
+
+    expect(rows.map((row) => row.player.playerId)).toEqual(['p-high', 'p-low']);
+    expect(rows.every((row) => row.line === null)).toBe(true);
   });
 });

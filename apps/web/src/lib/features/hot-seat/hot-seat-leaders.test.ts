@@ -41,9 +41,12 @@ function player(playerId: string, teamId: string, displayName = playerId): HotSe
   } as unknown as HotSeatPlayer;
 }
 
-function statLine(
-  overrides: Partial<HotSeatPlayerSeasonStats> & { readonly playerId: string },
-): HotSeatPlayerSeasonStats {
+type StatLineInput = Omit<Partial<HotSeatPlayerSeasonStats>, 'playerId' | 'teamId'> & {
+  readonly playerId: string;
+  readonly teamId?: string;
+};
+
+function statLine(overrides: StatLineInput): HotSeatPlayerSeasonStats {
   return {
     teamId: 'thunder',
     gamesPlayed: 82,
@@ -86,9 +89,16 @@ function makeState(input: {
   } as unknown as HotSeatState;
 }
 
-function boxLine(
-  overrides: Partial<HotSeatGameBoxScoreLine> & { readonly playerId: string },
-): HotSeatGameBoxScoreLine {
+type BoxLineInput = Omit<
+  Partial<HotSeatGameBoxScoreLine>,
+  'playerId' | 'teamId' | 'displayName'
+> & {
+  readonly playerId: string;
+  readonly teamId?: string;
+  readonly displayName?: string;
+};
+
+function boxLine(overrides: BoxLineInput): HotSeatGameBoxScoreLine {
   return {
     teamId: 'thunder',
     displayName: overrides.playerId,
@@ -109,9 +119,17 @@ function boxLine(
   } as unknown as HotSeatGameBoxScoreLine;
 }
 
-function gameSummary(
-  overrides: Partial<HotSeatGameSummary> & { readonly gameId: string },
-): HotSeatGameSummary {
+type GameSummaryInput = Omit<
+  Partial<HotSeatGameSummary>,
+  'gameId' | 'homeTeamId' | 'awayTeamId' | 'seriesId'
+> & {
+  readonly gameId: string;
+  readonly homeTeamId?: string;
+  readonly awayTeamId?: string;
+  readonly seriesId?: string | null;
+};
+
+function gameSummary(overrides: GameSummaryInput): HotSeatGameSummary {
   return {
     phase: 'regular',
     slot: 1,
@@ -267,7 +285,12 @@ describe('buildLeaderBoard team rankings', () => {
   });
 
   test('returns an empty state before any games are played', () => {
-    const board = buildLeaderBoard(makeState({ players, stats: [] }), 'teams', 'points', 'per-game');
+    const board = buildLeaderBoard(
+      makeState({ players, stats: [] }),
+      'teams',
+      'points',
+      'per-game',
+    );
     expect(board.entries).toEqual([]);
     expect(board.emptyMessage).toBe('Sim regular-season games to populate team rankings.');
   });
@@ -410,7 +433,7 @@ describe('buildLeaderBoard player impact', () => {
               },
             ],
           },
-        },
+        } as unknown as HotSeatGameSummary,
       ],
     });
 
@@ -418,7 +441,7 @@ describe('buildLeaderBoard player impact', () => {
     expect(board.mode).toBe('per-game');
     expect(board.totalCount).toBe(10);
     expect(board.entries).toHaveLength(10);
-    expect(board.entries[0]?.displayValue).toMatch(/^[+−]\d+\.\d$/);
+    expect(board.entries[0]?.displayValue).toMatch(/^[+−]?\d+\.\d$/);
     expect(board.entries[0]?.detail).toContain('provisional');
     expect(board.note).toBe('1 of 1 games with lineup facts · provisional sample');
     expect(board.userBest).not.toBeNull();
@@ -451,7 +474,7 @@ describe('leader helpers', () => {
   });
 
   test('groups archived season leaders in points/rebounds/assists order', () => {
-    const leaders: HotSeatPlayerLeader[] = [
+    const leaders = [
       {
         category: 'assists',
         playerId: 'a1',
@@ -479,7 +502,7 @@ describe('leader helpers', () => {
         value: 31.2,
         displayValue: '31.2',
       },
-    ];
+    ] as unknown as HotSeatPlayerLeader[];
     const groups = archiveLeaderGroups(leaders);
     expect(groups.map((group) => group.category)).toEqual(['points', 'assists']);
     expect(groups[0]?.unit).toBe('PPG');

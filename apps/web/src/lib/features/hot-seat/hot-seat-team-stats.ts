@@ -1,5 +1,10 @@
-import type { HotSeatState } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatPlayer,
+  HotSeatPlayerSeasonStats,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
 import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { perGameOf, seasonLineOf, type PlayerPerGame } from './hot-seat-league.ts';
 
 export interface TeamStatLine {
   readonly key: string;
@@ -14,6 +19,42 @@ export interface HotSeatTeamStatsSummary {
   readonly losses: number;
   readonly traditional: readonly TeamStatLine[];
   readonly advanced: readonly TeamStatLine[];
+}
+
+export interface HotSeatPlayerProductionRow {
+  readonly player: HotSeatPlayer;
+  readonly line: PlayerPerGame | null;
+}
+
+/**
+ * Roster ordered for the player production board: scoring leaders first
+ * (points per game, then minutes as the tiebreak), players who have not
+ * appeared yet last in overall-rating order.
+ */
+export function buildHotSeatPlayerProduction(
+  players: readonly HotSeatPlayer[],
+  lines: readonly HotSeatPlayerSeasonStats[],
+): readonly HotSeatPlayerProductionRow[] {
+  const rows = players.map((player) => ({
+    player,
+    line: perGameOf(seasonLineOf(lines, player.playerId)),
+  }));
+  return rows.sort((left, right) => {
+    if (left.line !== null && right.line !== null) {
+      return (
+        right.line.pointsPerGame - left.line.pointsPerGame ||
+        right.line.minutesPerGame - left.line.minutesPerGame ||
+        right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
+        left.player.playerId.localeCompare(right.player.playerId)
+      );
+    }
+    if (left.line !== null) return -1;
+    if (right.line !== null) return 1;
+    return (
+      right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
+      left.player.playerId.localeCompare(right.player.playerId)
+    );
+  });
 }
 
 interface TeamTotals {
@@ -128,14 +169,11 @@ export function buildHotSeatTeamStats(state: HotSeatState): HotSeatTeamStatsSumm
   const teamPossessions = totals.fga + 0.44 * totals.fta + totals.turnovers;
   const oppPossessions = oppFga + 0.44 * oppFta + oppTurnovers;
   const teamGameMinutes = totals.seconds > 0 ? totals.seconds / 60 / 5 : gamesPlayed * 48;
-  const offensiveRating =
-    teamPossessions > 0 ? (100 * pointsFor) / teamPossessions : null;
+  const offensiveRating = teamPossessions > 0 ? (100 * pointsFor) / teamPossessions : null;
   const defensiveRating =
     opponentBoxGames > 0 && oppPossessions > 0 ? (100 * pointsAgainst) / oppPossessions : null;
   const netRating =
-    offensiveRating !== null && defensiveRating !== null
-      ? offensiveRating - defensiveRating
-      : null;
+    offensiveRating !== null && defensiveRating !== null ? offensiveRating - defensiveRating : null;
   const pace =
     teamPossessions > 0 && oppPossessions > 0 && teamGameMinutes > 0
       ? (48 * (teamPossessions + oppPossessions)) / (2 * teamGameMinutes)
@@ -144,10 +182,8 @@ export function buildHotSeatTeamStats(state: HotSeatState): HotSeatTeamStatsSumm
     totals.fga + 0.44 * totals.fta > 0
       ? totals.points / (2 * (totals.fga + 0.44 * totals.fta))
       : null;
-  const effectiveFieldGoal =
-    totals.fga > 0 ? (totals.fgm + 0.5 * totals.tpm) / totals.fga : null;
-  const assistToTurnover =
-    totals.turnovers > 0 ? totals.assists / totals.turnovers : null;
+  const effectiveFieldGoal = totals.fga > 0 ? (totals.fgm + 0.5 * totals.tpm) / totals.fga : null;
+  const assistToTurnover = totals.turnovers > 0 ? totals.assists / totals.turnovers : null;
   const turnoverRate = teamPossessions > 0 ? totals.turnovers / teamPossessions : null;
   const reboundShare =
     opponentBoxGames > 0 && totals.rebounds + oppRebounds > 0
@@ -215,19 +251,19 @@ export function buildHotSeatTeamStats(state: HotSeatState): HotSeatTeamStatsSumm
       key: 'field-goal-pct',
       label: 'Field goal %',
       value: formatPct(totals.fga > 0 ? totals.fgm / totals.fga : null),
-      note: totals.fga > 0 ? `${totals.fgm}–${totals.fga}` : null,
+      note: totals.fga > 0 ? `${String(totals.fgm)}–${String(totals.fga)}` : null,
     },
     {
       key: 'three-point-pct',
       label: '3-Point %',
       value: formatPct(totals.tpa > 0 ? totals.tpm / totals.tpa : null),
-      note: totals.tpa > 0 ? `${totals.tpm}–${totals.tpa}` : null,
+      note: totals.tpa > 0 ? `${String(totals.tpm)}–${String(totals.tpa)}` : null,
     },
     {
       key: 'free-throw-pct',
       label: 'Free throw %',
       value: formatPct(totals.fta > 0 ? totals.ftm / totals.fta : null),
-      note: totals.fta > 0 ? `${totals.ftm}–${totals.fta}` : null,
+      note: totals.fta > 0 ? `${String(totals.ftm)}–${String(totals.fta)}` : null,
     },
   ];
 

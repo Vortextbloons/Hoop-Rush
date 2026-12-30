@@ -3,13 +3,13 @@
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatCoaching from './HotSeatCoaching.svelte';
   import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
   import HotSeatLeague from './HotSeatLeague.svelte';
+  import HotSeatLegacy from './HotSeatLegacy.svelte';
   import HotSeatOverview from './HotSeatOverview.svelte';
-  import HotSeatRoster from './HotSeatRoster.svelte';
   import HotSeatShellHeader from './HotSeatShellHeader.svelte';
+  import HotSeatTeam from './HotSeatTeam.svelte';
   import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import { regularSeasonPacingOf, themeVarsForScenario } from './hot-seat-presentation.js';
@@ -24,9 +24,7 @@
 
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const pacing = $derived(regularSeasonPacingOf(run));
-  const showHeaderPrimary = $derived(
-    controller.activeTab !== 'overview' || run.phase === 'playoffs',
-  );
+  const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
 
   const primaryAction = $derived.by(() => {
     switch (run.phase) {
@@ -44,8 +42,18 @@
           };
         }
         const step = Math.max(1, pacing.simTenStep);
+        const quick = controller.simPreference === 'quick';
         return {
-          label: pacing.gamesLeftToSeasonEnd <= 1 ? 'Sim finale' : `Sim ${String(step)}`,
+          label:
+            pacing.gamesLeftToSeasonEnd <= 1
+              ? quick
+                ? 'Quick finale'
+                : 'Sim finale'
+              : quick
+                ? `Quick sim ${String(step)}`
+                : step === 1
+                  ? 'Play next game'
+                  : `Sim ${String(step)}`,
           run: () => void controller.advanceRegularGames(step),
         };
       }
@@ -65,10 +73,10 @@
               ),
           };
         }
-        if (controller.activeTab !== 'front-office' || controller.frontOfficeSection !== 'draft') {
+        if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
           return {
             label: 'Open Draft',
-            run: () => controller.openFrontOffice('draft'),
+            run: () => controller.openFrontOffice('transition'),
           };
         }
         if (run.draft === null || run.draft.lotteryRevealCount < run.draft.lottery.reveal.length) {
@@ -90,13 +98,10 @@
             ),
         };
       case 'options-extensions-fa':
-        if (
-          controller.activeTab !== 'front-office' ||
-          controller.frontOfficeSection !== 'offseason'
-        ) {
+        if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
           return {
             label: 'Open Offseason',
-            run: () => controller.openFrontOffice('offseason'),
+            run: () => controller.openFrontOffice('transition'),
           };
         }
         if (run.offseason === null) {
@@ -187,16 +192,16 @@
   >
     {#key controller.activeTab}
       <div class="hs-enter min-w-0">
-        {#if controller.activeTab === 'overview'}
+        {#if controller.activeTab === 'home'}
           <HotSeatOverview {controller} {run} />
-        {:else if controller.activeTab === 'roster'}
-          <HotSeatRoster {controller} {run} />
-        {:else if controller.activeTab === 'coaching'}
-          <HotSeatCoaching {controller} {run} />
-        {:else if controller.activeTab === 'front-office'}
+        {:else if controller.activeTab === 'team'}
+          <HotSeatTeam {controller} {run} />
+        {:else if controller.activeTab === 'office'}
           <HotSeatFrontOffice {controller} {run} />
-        {:else}
+        {:else if controller.activeTab === 'league'}
           <HotSeatLeague {controller} {run} />
+        {:else}
+          <HotSeatLegacy {controller} {run} />
         {/if}
       </div>
     {/key}

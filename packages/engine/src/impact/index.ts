@@ -15,11 +15,7 @@ export {
   type PlayerImpactRow,
   type PlayerImpactSummary,
 } from './impact.ts';
-export {
-  fitRidge,
-  type RidgeFit,
-  type RidgeRow,
-} from './regression.ts';
+export { fitRidge, type RidgeFit, type RidgeRow } from './regression.ts';
 export {
   addLineupTotals,
   emptyLineupTotals,

@@ -281,7 +281,7 @@ describe('hot seat awards engine', () => {
       for (const player of team.players) {
         expect(teamsById.get(player.teamId)?.conference).toBe(conference);
         expect(player.displayName).toBe(
-          player.playerId === null ? undefined : playersById.get(player.playerId)?.displayName,
+          player.playerId === null ? null : (playersById.get(player.playerId)?.displayName ?? null),
         );
       }
     }

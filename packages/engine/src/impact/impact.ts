@@ -654,10 +654,7 @@ function fitImpactPillar(input: {
     return (
       config.defensePenaltyScale *
       penalty *
-      Math.max(
-        1,
-        config.playerPenalty / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support),
-      )
+      Math.max(1, config.playerPenalty / Math.max(PLAYER_IMPACT_MIN_POSSESSIONS, support))
     );
   });
 
@@ -672,8 +669,7 @@ function fitImpactPillar(input: {
         id,
         {
           offense: IMPACT_CALIBRATION_SCALE * ((profile?.offense ?? 0) + (offenseFit[column] ?? 0)),
-          defense:
-            IMPACT_CALIBRATION_SCALE * ((profile?.defense ?? 0) + (defenseFit[column] ?? 0)),
+          defense: IMPACT_CALIBRATION_SCALE * ((profile?.defense ?? 0) + (defenseFit[column] ?? 0)),
         },
       ];
     }),
@@ -707,9 +703,9 @@ export function buildPlayerImpact(input: PlayerImpactInput): PlayerImpactSummary
         }
       : league;
   const pointsPerPossession =
-    (baseline.pointsFor + baseline.pointsAgainst) /
-    Math.max(1, 2 * lineupPossessions(baseline));
-  const pointsPerTsa = totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
+    (baseline.pointsFor + baseline.pointsAgainst) / Math.max(1, 2 * lineupPossessions(baseline));
+  const pointsPerTsa =
+    totalShotVolume > 0 ? totalShotPoints / totalShotVolume : pointsPerPossession;
 
   const percentiles = buildBoxPercentiles(input.playerRows, pointsPerPossession);
   const expectedByPlayer = new Map(

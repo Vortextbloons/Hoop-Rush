@@ -33,8 +33,9 @@ import {
 import type { StepItem } from '#lib/components/ui/StepIndicator.svelte';
 import { formatMillions } from '#lib/format.js';
 
-export type HotSeatHubTab = 'overview' | 'roster' | 'coaching' | 'front-office' | 'league';
-export type HotSeatFrontOfficeSection = 'trade' | 'draft' | 'offseason' | 'picks';
+export type HotSeatHubTab = 'home' | 'team' | 'office' | 'league' | 'legacy';
+export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room';
+export type HotSeatFrontOfficeSection = 'trade' | 'transition' | 'assets';
 
 export interface HotSeatScenarioUiMeta {
   readonly id: HotSeatScenarioId;
@@ -331,6 +332,32 @@ export function seasonLoopSteps(phase: HotSeatPhase): readonly StepItem[] {
     id: entry.id,
     label: entry.label,
     state: idx < currentIdx ? 'complete' : idx === currentIdx ? 'current' : 'upcoming',
+  }));
+}
+
+export function seasonTransitionSteps(phase: HotSeatPhase): readonly {
+  readonly id: string;
+  readonly label: string;
+  readonly state: 'complete' | 'current' | 'upcoming';
+}[] {
+  const order: readonly { readonly id: HotSeatPhase; readonly label: string }[] = [
+    { id: 'lottery-and-draft', label: 'Lottery & Draft' },
+    { id: 'options-extensions-fa', label: 'Offseason' },
+    { id: 'progression-and-retirements', label: 'Progression' },
+    { id: 'next-season-setup', label: 'Rollover' },
+  ];
+  const currentIndex = order.findIndex((entry) => entry.id === phase);
+  return order.map((entry, index) => ({
+    id: entry.id,
+    label: entry.label,
+    state:
+      currentIndex < 0
+        ? 'upcoming'
+        : index < currentIndex
+          ? 'complete'
+          : index === currentIndex
+            ? 'current'
+            : 'upcoming',
   }));
 }
 

@@ -118,7 +118,7 @@
               layout="center"
               size="xl"
               contentClass="hs-dialog hs-theme hs-gamecast-dialog"
-              overlayClass="hs-dialog-overlay"
+              overlayClass="hs-dialog-overlay hs-gamecast-overlay"
               closeLabel="Close gamecast"
             >
               {#snippet header()}
@@ -162,11 +162,63 @@
 </PageShell>
 
 <style>
-  /* GameCast needs room for two box-score panels; widen past the xl dialog
-     cap while keeping the usual viewport gutters and scroll behavior. */
+  /* The replay docks to the right edge (hub stays visible on the left)
+     instead of centering. It still needs room for two box-score panels,
+     so it runs wider than the xl dialog cap while keeping gutters. */
   :global(.ui-dialog-center.hs-gamecast-dialog) {
-    width: min(68rem, calc(100vw - 2rem)) !important;
-    max-width: min(68rem, calc(100vw - 2rem)) !important;
+    left: auto;
+    right: 1rem;
+    transform: translateY(-50%);
+    width: min(60rem, calc(100vw - 2rem)) !important;
+    max-width: min(60rem, calc(100vw - 2rem)) !important;
     max-height: 92dvh;
+  }
+
+  :global(.ui-dialog-center.hs-gamecast-dialog[data-state='open']) {
+    animation: hs-gamecast-in 240ms var(--hs-ease-out, ease-out) both;
+  }
+
+  :global(.ui-dialog-center.hs-dialog.hs-gamecast-dialog[data-state='closed']) {
+    animation: hs-gamecast-out 180ms ease-in both;
+  }
+
+  @keyframes hs-gamecast-in {
+    from {
+      opacity: 0;
+      transform: translateY(-50%) translateX(28px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+  }
+
+  @keyframes hs-gamecast-out {
+    from {
+      opacity: 1;
+      transform: translateY(-50%) translateX(0);
+    }
+    to {
+      opacity: 0;
+      transform: translateY(-50%) translateX(28px);
+    }
+  }
+
+  /* On wider screens the docked replay leaves the hub visible on the left,
+     so keep the scrim light instead of the usual blur-dim modal overlay. */
+  @media (min-width: 768px) {
+    :global(.ui-dialog-overlay.hs-gamecast-overlay) {
+      background: rgb(0 0 0 / 0.28);
+      backdrop-filter: none;
+      -webkit-backdrop-filter: none;
+    }
+  }
+
+  @media (max-width: 639px) {
+    :global(.ui-dialog-center.hs-gamecast-dialog) {
+      right: 0.5rem;
+      width: calc(100vw - 1rem) !important;
+      max-width: calc(100vw - 1rem) !important;
+    }
   }
 </style>

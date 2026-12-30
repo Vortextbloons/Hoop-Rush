@@ -202,15 +202,19 @@ describe('hot seat user-game box score', () => {
 
     expect(summary.lineups?.side).toBe('home');
     expect(summary.lineups?.pairs.length).toBeGreaterThan(0);
-    expect(reloaded.season.games[reloaded.season.games.length - 1]?.lineups).toEqual(summary.lineups);
+    expect(reloaded.season.games[reloaded.season.games.length - 1]?.lineups).toEqual(
+      summary.lineups,
+    );
     const lineups = summary.lineups;
     if (lineups === undefined) throw new Error('user game must carry lineup pairs');
-    expect(lineups.pairs.reduce((sum, pair) => sum + pair.homePoints, 0) + lineups.omittedPairs.homePoints).toBe(
-      summary.homePoints,
-    );
-    expect(lineups.pairs.reduce((sum, pair) => sum + pair.awayPoints, 0) + lineups.omittedPairs.awayPoints).toBe(
-      summary.awayPoints,
-    );
+    expect(
+      lineups.pairs.reduce((sum, pair) => sum + pair.homePoints, 0) +
+        lineups.omittedPairs.homePoints,
+    ).toBe(summary.homePoints);
+    expect(
+      lineups.pairs.reduce((sum, pair) => sum + pair.awayPoints, 0) +
+        lineups.omittedPairs.awayPoints,
+    ).toBe(summary.awayPoints);
     const tamperedLineups = structuredClone(summary);
     const firstPair = tamperedLineups.lineups?.pairs[0];
     if (firstPair === undefined) throw new Error('missing lineup pair');
@@ -310,7 +314,9 @@ describe('hot seat user-game box score', () => {
     expect(impact.pairsRecorded).toBeGreaterThan(0);
     expect(impact.rows.length).toBeGreaterThan(0);
     expect(
-      impact.rows.some((row) => state.players.some((player) => player.playerId === row.player.playerId)),
+      impact.rows.some((row) =>
+        state.players.some((player) => player.playerId === row.player.playerId),
+      ),
     ).toBe(true);
     expect(Number.isFinite(impact.rows[0]?.index ?? Number.NaN)).toBe(true);
 

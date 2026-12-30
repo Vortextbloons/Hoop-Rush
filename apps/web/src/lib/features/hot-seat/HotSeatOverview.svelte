@@ -5,6 +5,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatGameDay from './HotSeatGameDay.svelte';
+  import HotSeatOverviewLeague from './HotSeatOverviewLeague.svelte';
   import HotSeatOverviewMarquee from './HotSeatOverviewMarquee.svelte';
   import HotSeatOverviewSchedule from './HotSeatOverviewSchedule.svelte';
   import HotSeatOverviewStakes from './HotSeatOverviewStakes.svelte';
@@ -125,6 +126,8 @@
       </div>
     </section>
   {/if}
+
+  <HotSeatOverviewLeague {controller} {run} />
 </div>
 
 <style>

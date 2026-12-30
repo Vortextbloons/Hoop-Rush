@@ -70,7 +70,7 @@
             <Button
               tone="primary"
               class="hs-phase-cta"
-              onclick={() => controller.openFrontOffice('draft')}
+              onclick={() => controller.openFrontOffice('transition')}
             >
               Open Lottery &amp; Draft <ArrowRight size={16} aria-hidden="true" />
             </Button>
@@ -84,7 +84,7 @@
             <Button
               tone="primary"
               class="hs-phase-cta"
-              onclick={() => controller.openFrontOffice('offseason')}
+              onclick={() => controller.openFrontOffice('transition')}
             >
               Open Offseason <ArrowRight size={16} aria-hidden="true" />
             </Button>

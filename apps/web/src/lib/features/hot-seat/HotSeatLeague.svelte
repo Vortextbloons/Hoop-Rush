@@ -7,14 +7,11 @@
     HotSeatTeam,
     RewritePlayoffSeries,
   } from '@hoop-rush/data-contracts';
-  import AwardCard from '#lib/components/screens/AwardCard.svelte';
   import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
@@ -25,16 +22,8 @@
   import HotSeatLeaders from './HotSeatLeaders.svelte';
   import HotSeatStandings from './HotSeatStandings.svelte';
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
-  import { archiveLeaderGroups } from './hot-seat-leaders.ts';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
-  import {
-    moodDotColor,
-    patienceBandLabel,
-    patienceBandTone,
-    playoffFinishLabel,
-    regularSeasonPacingOf,
-    userTeamOf,
-  } from './hot-seat-presentation.js';
+  import { regularSeasonPacingOf } from './hot-seat-presentation.js';
 
   let {
     controller,
@@ -44,24 +33,17 @@
     run: HotSeatState;
   } = $props();
 
-  type LeagueSection = 'leaders' | 'standings' | 'awards' | 'playoffs' | 'patience' | 'history';
+  type LeagueSection = 'standings' | 'leaders' | 'playoffs' | 'awards';
   let section = $state<LeagueSection>('standings');
 
   const standings = $derived(controller.standings);
   const standingsLoading = $derived(controller.queryLoading['standings'] === true);
   const standingsError = $derived(controller.queryErrors['standings'] ?? null);
-  const patience = $derived(controller.patienceBoard);
-  const patienceLoading = $derived(controller.queryLoading['patience'] === true);
-  const patienceError = $derived(controller.queryErrors['patience'] ?? null);
-  const userTeam = $derived(userTeamOf(run));
   const teamById = $derived(
     new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
   );
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
-  const userPatience = $derived(
-    patience?.players.filter((player) => player.teamId === run.userTeamId) ?? [],
-  );
 
   const seasonProgressLabel = $derived.by(() => {
     const leaderRow = standings?.west[0] ?? standings?.east[0];
@@ -191,8 +173,8 @@
     <p class="hs-kicker">League pulse · {run.seasonKey}</p>
     <h2 class="hs-title m-0 mt-0.5">League center</h2>
     <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Track leaders, standings, awards, and the archive. Tap any team for its
-      roster, ratings, and season stats.
+      {seasonProgressLabel} · Track league leaders, standings, the playoff chase, and awards. Tap any
+      team for its roster, ratings, and season stats.
     </p>
   </header>
 
@@ -207,10 +189,8 @@
       options={[
         { value: 'standings', label: 'Standings' },
         { value: 'leaders', label: 'Leaders' },
-        { value: 'awards', label: 'Awards' },
         { value: 'playoffs', label: 'Playoffs' },
-        { value: 'patience', label: 'Patience' },
-        { value: 'history', label: 'History' },
+        { value: 'awards', label: 'Awards' },
       ]}
     />
   </div>
@@ -293,169 +273,6 @@
               {/key}
             {/if}
           </div>
-        {:else if section === 'patience'}
-          <Panel as="section" padding="md" class="hs-glass grid gap-3">
-            <div class="flex items-start justify-between gap-2">
-              <div>
-                <p class="hs-kicker">Star patience board</p>
-                <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-                  How close your stars are to losing patience — winning and playing them buys time.
-                </p>
-              </div>
-              {#if patienceLoading}
-                <span class="shrink-0 text-xs text-[var(--hs-muted)]">Refreshing…</span>
-              {/if}
-            </div>
-            {#if patienceError !== null}
-              <Alert tone="danger" title="Patience query failed">
-                {patienceError}
-                {#snippet actions()}
-                  <Button
-                    size="sm"
-                    tone="secondary"
-                    onclick={() => void controller.ensurePatience(true)}
-                  >
-                    Retry
-                  </Button>
-                {/snippet}
-              </Alert>
-            {:else if userPatience.length === 0}
-              <p class="m-0 text-xs text-[var(--hs-muted)]">
-                No tracked patience entries for {userTeam.abbreviation} yet.
-              </p>
-            {:else}
-              <div class="grid gap-2 sm:grid-cols-2">
-                {#each userPatience as player (player.playerId)}
-                  <article
-                    class="rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.5)] p-3"
-                  >
-                    <div class="flex items-center justify-between gap-2">
-                      <strong class="font-display text-lg font-extrabold uppercase">
-                        {player.displayName}
-                      </strong>
-                      <Badge tone={patienceBandTone(player.band)}>
-                        <span
-                          class="hs-mood-dot mr-1"
-                          style:background={moodDotColor(player.patience)}
-                          aria-hidden="true"
-                        ></span>
-                        {patienceBandLabel(player.band)} · {player.patience}
-                      </Badge>
-                    </div>
-                    <p class="m-0 mt-1 text-xs text-[var(--hs-muted)]">{player.summary}</p>
-                  </article>
-                {/each}
-              </div>
-            {/if}
-          </Panel>
-        {:else}
-          <div class="grid gap-3">
-            {#if run.history.length === 0}
-              <Panel as="section" padding="md" class="hs-glass">
-                <p class="m-0 text-sm text-[var(--hs-muted)]">
-                  No completed seasons archived yet. Finish Year 1 to record awards, standings, and
-                  retirements.
-                </p>
-              </Panel>
-            {:else}
-              {#each [...run.history].reverse() as archive (archive.seasonKey)}
-                {@const leaderGroups = archiveLeaderGroups(archive.leaders)}
-                <Panel
-                  as="article"
-                  padding="md"
-                  class={[
-                    'hs-glass grid gap-3',
-                    archive.championTeamId === run.userTeamId
-                      ? 'border-l-[3px] border-l-[var(--hs-gold)]'
-                      : '',
-                  ]}
-                >
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-baseline gap-3">
-                      <strong class="hs-num text-2xl font-extrabold">{archive.seasonKey}</strong>
-                      <span class="hs-mono-num text-sm font-bold">
-                        {archive.userRegularWins}–{archive.userRegularLosses}
-                      </span>
-                      <Badge
-                        class={archive.championTeamId === run.userTeamId
-                          ? 'hs-gold-seal'
-                          : undefined}
-                        tone="neutral"
-                      >
-                        {playoffFinishLabel(archive.userPlayoffFinish)}
-                      </Badge>
-                    </div>
-                    <span class="font-mono text-xs text-[var(--hs-muted)]">
-                      Champion: {archive.championTeamName ?? '—'}
-                    </span>
-                  </div>
-                  {#if leaderGroups.length > 0}
-                    <div
-                      class="hs-archive-leaders"
-                      aria-label={`${archive.seasonKey} season leaders`}
-                    >
-                      {#each leaderGroups as group (group.category)}
-                        {@const top = group.leaders[0]}
-                        {#if top !== undefined}
-                          <span class="hs-archive-leader">
-                            <span class="hs-archive-leader-label">{group.label}</span>
-                            <strong>{top.displayName}</strong>
-                            <span class="hs-archive-leader-value">
-                              {top.displayValue}
-                              {group.unit}
-                            </span>
-                          </span>
-                        {/if}
-                      {/each}
-                    </div>
-                  {/if}
-                  <Disclosure
-                    summary="Awards & retirements"
-                    meta={`${archive.awards.length} awards`}
-                  >
-                    <div class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                      {#each archive.awards as award, idx (award.awardId)}
-                        <AwardCard
-                          title={award.title}
-                          subtitle={award.teamName}
-                          sealLabel={archive.seasonKey}
-                          decided={true}
-                          userHighlight={award.teamId === run.userTeamId}
-                          animated={false}
-                          index={idx}
-                        >
-                          <p class="mt-2 mb-0 font-display text-base font-extrabold uppercase">
-                            {award.displayName ?? '—'}
-                          </p>
-                          <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-                            {award.statLine}
-                          </p>
-                        </AwardCard>
-                      {/each}
-                    </div>
-                    {#if archive.retirements.length > 0}
-                      <p class="mt-2 mb-0 text-xs text-[var(--hs-muted)]">
-                        Retired: {archive.retirements
-                          .map((r) => `${r.displayName} (${r.age})`)
-                          .join(', ')}
-                      </p>
-                    {/if}
-                  </Disclosure>
-                  {#if archive.playoffs !== null && archive.playoffs.series.length > 0}
-                    <Disclosure summary="Playoff bracket" meta={`${archive.seasonKey} postseason`}>
-                      <HotSeatBracket
-                        teams={run.teams}
-                        seasonKey={archive.seasonKey}
-                        userTeamId={run.userTeamId}
-                        playoffs={archive.playoffs}
-                        ariaLabel={`${archive.seasonKey} playoff bracket`}
-                      />
-                    </Disclosure>
-                  {/if}
-                </Panel>
-              {/each}
-            {/if}
-          </div>
         {/if}
       </div>
     {/key}
@@ -486,7 +303,7 @@
   {/snippet}
   {#if selectedTeam !== null}
     {#key selectedTeam.teamId}
-      <div class="hs-enter-fast min-w-0">
+      <div class="hs-enter-fast hs-team-sheet-wrap min-w-0">
         <HotSeatTeamSheet
           {run}
           team={selectedTeam}
@@ -543,55 +360,6 @@
     min-width: 0;
     max-width: 100%;
     border-bottom: 1px solid var(--hs-line-soft);
-  }
-
-  .hs-archive-leaders {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.5rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
-  }
-
-  .hs-archive-leader {
-    display: grid;
-    gap: 0.05rem;
-    min-width: 0;
-  }
-
-  .hs-archive-leader-label {
-    color: var(--hs-dim);
-    font-size: 0.65rem;
-    font-weight: 600;
-  }
-
-  .hs-archive-leader strong {
-    overflow: hidden;
-    font-size: 0.8rem;
-    font-weight: 700;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .hs-archive-leader-value {
-    color: var(--hs-rim-text);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-  }
-
-  @media (max-width: 520px) {
-    .hs-archive-leaders {
-      grid-template-columns: 1fr;
-    }
-
-    .hs-archive-leader {
-      grid-template-columns: auto minmax(0, 1fr) auto;
-      align-items: baseline;
-      gap: 0.35rem;
-    }
   }
 
   @media (max-width: 480px) {

@@ -20,6 +20,7 @@ import HotSeatPlayerProfile from './HotSeatPlayerProfile.svelte';
 import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
 import HotSeatStartingFive from './HotSeatStartingFive.svelte';
 import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
+import HotSeatTeamStats from './HotSeatTeamStats.svelte';
 import type { HotSeatController } from './hot-seat-controller.svelte.js';
 import { createHotSeatRotationDraft } from './hot-seat-rotation-draft.js';
 import { userRosterOf } from './hot-seat-presentation.js';
@@ -188,6 +189,56 @@ describe('hot seat roster and rotation components', () => {
     expect(body).toContain('APG');
     expect(body).toContain('Payroll');
     expect(body).toContain('Jalen Johnson');
+  });
+
+  test('team stats shows per-game player production beside team totals', () => {
+    const state = buildState();
+    const run = {
+      ...state,
+      season: {
+        ...state.season,
+        games: [
+          {
+            phase: 'regular',
+            homeTeamId: USER_TEAM,
+            awayTeamId: OPP_TEAM,
+            homePoints: 110,
+            awayPoints: 100,
+            boxScore: [],
+          },
+        ],
+        playerStats: [
+          {
+            playerId: 'player-team-user-0',
+            teamId: USER_TEAM,
+            gamesPlayed: 1,
+            starts: 1,
+            seconds: 1800,
+            points: 25,
+            rebounds: 8,
+            offRebounds: 0,
+            assists: 5,
+            steals: 1,
+            blocks: 0,
+            turnovers: 2,
+            fouls: 1,
+            fgm: 10,
+            fga: 20,
+            tpm: 2,
+            tpa: 6,
+            ftm: 3,
+            fta: 4,
+          },
+        ],
+      },
+    } as unknown as HotSeatState;
+    const { body } = render(HotSeatTeamStats, { props: { run } });
+    expect(body).toContain('Team stats');
+    expect(body).toContain('Player stats');
+    expect(body).toContain('Season production');
+    expect(body).toContain('Jalen Johnson');
+    expect(body).toContain('25.0');
+    expect(body).toContain('PPG');
   });
 
   test('coaching view separates rotation and methodology into tabs', () => {

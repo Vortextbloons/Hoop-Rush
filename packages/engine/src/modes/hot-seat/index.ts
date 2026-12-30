@@ -197,5 +197,10 @@ export {
   projectHotSeatStorySparks,
   type HotSeatWireOptions,
 } from './wire.ts';
-export { buildHotSeatImpact, type HotSeatImpactSummary } from './impact.ts';
+export {
+  buildHotSeatImpact,
+  buildHotSeatLeagueImpact,
+  type HotSeatImpactSummary,
+  type HotSeatLeagueImpactSummary,
+} from './impact.ts';
 export * from './scenarios/index.ts';
