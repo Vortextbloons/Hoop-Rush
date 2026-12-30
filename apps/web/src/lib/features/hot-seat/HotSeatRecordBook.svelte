@@ -145,9 +145,9 @@
           </span>
           <span class="hs-kicker">Biggest comeback</span>
         </div>
-        <strong class="hs-record-value"
-          >{comeback !== null ? `+${String(comeback.value)}` : '—'}</strong
-        >
+        <strong class="hs-record-value">
+          {comeback !== null ? `+${String(comeback.value)}` : '—'}
+        </strong>
         <span class="hs-record-unit">deficit overcome</span>
         <p class="hs-record-detail">
           {#if comeback !== null}
@@ -165,9 +165,9 @@
           </span>
           <span class="hs-kicker">Largest blowout</span>
         </div>
-        <strong class="hs-record-value"
-          >{blowout !== null ? `+${String(blowout.value)}` : '—'}</strong
-        >
+        <strong class="hs-record-value">
+          {blowout !== null ? `+${String(blowout.value)}` : '—'}
+        </strong>
         <span class="hs-record-unit">point margin</span>
         <p class="hs-record-detail">
           {#if blowout !== null}
@@ -396,6 +396,16 @@
                   <span class="hs-record-player-name">{entry.record.displayName}</span>
                 {/if}
                 <span class="hs-record-player-meta">
+                  <span class="hs-record-player-logo">
+                    <TeamLogo
+                      team={teamIdentity(
+                        entry.record.teamId,
+                        entry.record.teamId.slice(0, 3).toUpperCase(),
+                      )}
+                      seasonKey={run.seasonKey}
+                      size="xs"
+                    />
+                  </span>
                   {teamIdentity(entry.record.teamId, entry.record.teamId.slice(0, 3).toUpperCase())
                     .abbreviation}
                   · {playerGameContext(entry)}
@@ -417,3 +427,435 @@
 </div>
 
 <HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
+
+<style>
+  .hs-record-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem 1rem;
+  }
+
+  .hs-record-wall {
+    border-top: 2px solid color-mix(in oklab, var(--hs-rim) 74%, var(--hs-gold));
+    background:
+      radial-gradient(
+        50% 120% at 8% 0%,
+        color-mix(in oklab, var(--hs-rim) 16%, transparent) 0%,
+        transparent 62%
+      ),
+      radial-gradient(
+        46% 110% at 94% 4%,
+        color-mix(in oklab, var(--hs-gold) 12%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(180deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 100%);
+  }
+
+  .hs-record-wall-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
+    gap: 0.7rem;
+    margin-top: 0.85rem;
+  }
+
+  .hs-record-card {
+    display: grid;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius);
+    background: linear-gradient(160deg, rgb(22 26 34 / 0.9) 0%, rgb(9 12 17 / 0.85) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  .hs-record-card[data-empty='true'] {
+    border-style: dashed;
+    background: var(--hs-surface-well);
+  }
+
+  .hs-record-card-top {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    min-width: 0;
+  }
+
+  .hs-record-icon {
+    display: grid;
+    place-items: center;
+    width: 1.85rem;
+    height: 1.85rem;
+    flex: none;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.32rem;
+    background: var(--hs-surface-well);
+    color: var(--hs-gold-bright);
+  }
+
+  .hs-record-icon[data-tone='comeback'] {
+    color: var(--hs-good);
+  }
+
+  .hs-record-icon[data-tone='skid'] {
+    color: var(--hs-bad);
+  }
+
+  .hs-record-value {
+    margin-top: 0.35rem;
+    color: var(--hs-gold-bright);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+    font-weight: 800;
+    line-height: 0.86;
+    letter-spacing: -0.02em;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-record-card[data-empty='true'] .hs-record-value {
+    color: var(--hs-dim);
+  }
+
+  .hs-record-unit {
+    color: var(--hs-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .hs-record-detail {
+    margin: 0.2rem 0 0;
+    color: var(--hs-muted);
+    font-size: 0.7rem;
+    line-height: 1.4;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-record-columns {
+    display: grid;
+    min-width: 0;
+    align-items: start;
+    gap: 1rem;
+  }
+
+  @media (min-width: 1000px) {
+    .hs-record-columns {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr);
+    }
+  }
+
+  .hs-record-line {
+    padding: 0.6rem 0.7rem;
+    border: 1px solid var(--hs-line-soft);
+    border-left: 3px solid color-mix(in oklab, var(--hs-rim) 62%, var(--hs-line));
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+
+  .hs-record-line[data-empty='true'] {
+    border-left-color: var(--hs-line);
+    opacity: 0.75;
+  }
+
+  .hs-record-line-main {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .hs-record-line-main strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-record-season-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.7rem;
+  }
+
+  .hs-record-season-col {
+    min-width: 0;
+    padding: 0.55rem 0.55rem 0.35rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+
+  .hs-record-season-col-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding-bottom: 0.35rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-record-season-col-head span:last-child {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+
+  .hs-record-season-list {
+    display: grid;
+    margin: 0.25rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-record-season-list li {
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-record-season-list li:last-child {
+    border-bottom: 0;
+  }
+
+  .hs-record-season-row {
+    display: grid;
+    grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.4rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.42rem 0.15rem;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink);
+    font: inherit;
+    text-align: left;
+    touch-action: manipulation;
+  }
+
+  button.hs-record-season-row {
+    cursor: pointer;
+    border-radius: var(--hs-radius-sm);
+  }
+
+  button.hs-record-season-row:hover {
+    background: color-mix(in oklab, var(--hs-rim) 10%, transparent);
+  }
+
+  button.hs-record-season-row:focus-visible,
+  .hs-record-player:focus-visible,
+  .hs-record-link:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
+  .hs-record-season-row[data-user='true'] {
+    box-shadow: inset 2px 0 0 var(--hs-rim);
+    background: color-mix(in oklab, var(--hs-rim) 10%, transparent);
+  }
+
+  .hs-record-season-rank {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .hs-record-season-id {
+    display: grid;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .hs-record-season-id strong {
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-record-season-id span {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.65rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-record-season-value {
+    color: var(--hs-rim-text);
+    font-family: var(--hs-font-display);
+    font-size: 1.1rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-record-player-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
+    gap: 0.7rem;
+  }
+
+  .hs-record-player-card {
+    display: grid;
+    gap: 0.4rem;
+    min-width: 0;
+    padding: 0.75rem 0.8rem;
+    border: 1px solid var(--hs-line-soft);
+    border-top: 2px solid color-mix(in oklab, var(--hs-rim) 58%, var(--hs-line));
+    border-radius: var(--hs-radius);
+    background: linear-gradient(170deg, rgb(21 25 33 / 0.82) 0%, rgb(10 13 18 / 0.86) 100%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  .hs-record-player-card[data-empty='true'] {
+    border-top-color: var(--hs-line);
+    border-style: dashed;
+    background: var(--hs-surface-well);
+  }
+
+  .hs-record-player-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .hs-record-player-unit {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+  }
+
+  .hs-record-player-main {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    min-width: 0;
+  }
+
+  .hs-record-player {
+    display: grid;
+    place-items: center;
+    width: 2.7rem;
+    height: 2.7rem;
+    flex: none;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: radial-gradient(circle at 50% 25%, #2a3040 0%, #12151d 85%);
+    color: var(--hs-ink);
+  }
+
+  button.hs-record-player {
+    cursor: pointer;
+  }
+
+  .hs-record-player-value {
+    display: flex;
+    align-items: baseline;
+    gap: 0.25rem;
+    margin: 0;
+    color: var(--hs-gold-bright);
+    font-family: var(--hs-font-display);
+    font-size: 1.85rem;
+    font-weight: 800;
+    line-height: 0.95;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-record-player-value small {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+
+  .hs-record-player-card[data-empty='true'] .hs-record-player-value {
+    color: var(--hs-dim);
+  }
+
+  .hs-record-player-name {
+    display: block;
+    overflow: hidden;
+    max-width: 100%;
+    margin: 0.1rem 0 0;
+    color: var(--hs-ink);
+    font-size: 0.82rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-record-link {
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .hs-record-link:hover {
+    color: var(--hs-rim-text);
+    text-decoration: underline;
+  }
+
+  .hs-record-player-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.18rem;
+    color: var(--hs-muted);
+    font-size: 0.66rem;
+    line-height: 1.35;
+  }
+
+  .hs-record-player-logo {
+    display: inline-grid;
+    place-items: center;
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+  }
+
+  .hs-record-empty {
+    margin: 0;
+    color: var(--hs-dim);
+    font-size: 0.72rem;
+    line-height: 1.4;
+  }
+
+  @media (max-width: 680px) {
+    .hs-record-season-grid {
+      grid-template-columns: 1fr;
+    }
+
+    .hs-record-wall-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 400px) {
+    .hs-record-wall-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-record-season-row {
+      transition: none;
+    }
+  }
+</style>

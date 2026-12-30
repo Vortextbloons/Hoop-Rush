@@ -141,15 +141,17 @@
               <span class="hs-standing-meta">
                 {formatWinPct(row.winPct)}{#if gb !== null}
                   · {gb} GB{/if}{#if row.streak !== 0}
-                  · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}
-                    >{formatStreak(row.streak)}</span
-                  >{/if}
+                  · <span class={row.streak > 0 ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}>
+                    {formatStreak(row.streak)}
+                  </span>{/if}
               </span>
             </span>
             <span class="hs-standing-record">
               <strong>{row.wins}</strong><span class="text-[var(--hs-dim)]">–</span><span
-                class="text-[var(--hs-muted)]">{row.losses}</span
+                class="text-[var(--hs-muted)]"
               >
+                {row.losses}
+              </span>
             </span>
             <span
               class="hs-standing-diff"

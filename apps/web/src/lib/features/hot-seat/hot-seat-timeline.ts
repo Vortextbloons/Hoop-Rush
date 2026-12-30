@@ -150,7 +150,7 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
         seasonKey: state.seasonKey,
         seasonYear,
         title: `${extension.teamName} extend ${extension.displayName}`,
-        detail: `${extension.previousYearsRemaining} → ${extension.newYearsRemaining} years remaining · ${String(extension.overall)} OVR`,
+        detail: `${String(extension.previousYearsRemaining)} → ${String(extension.newYearsRemaining)} years remaining · ${String(extension.overall)} OVR`,
         badgeLabel: 'Extension',
         tone: extension.teamId === state.userTeamId ? 'positive' : 'neutral',
         context: `${state.seasonKey} · Extension`,

@@ -334,13 +334,6 @@ export function buildHotSeatRecordBookView(state: HotSeatState): HotSeatRecordBo
 
   for (const archive of state.history) {
     for (const leader of archive.leaders) {
-      if (
-        leader.category !== 'points' &&
-        leader.category !== 'rebounds' &&
-        leader.category !== 'assists'
-      ) {
-        continue;
-      }
       seasonLeaders[leader.category].push({
         category: leader.category,
         seasonKey: archive.seasonKey,

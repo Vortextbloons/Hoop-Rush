@@ -322,7 +322,7 @@ export function buildHotSeatPowerBoard(state: HotSeatState): HotSeatPowerBoard {
       streak: row?.streak ?? 0,
       talent: round1(talent),
       powerScore,
-      tier: 'lottery' as HotSeatPowerTier,
+      tier: 'lottery' as const,
       tierLabel: TIER_LABELS.lottery,
       currentSeed: row?.seed ?? 0,
       currentQualified: row?.qualified ?? false,
