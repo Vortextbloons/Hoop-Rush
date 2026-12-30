@@ -1,0 +1,807 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  franchiseIdSchema,
+  hotSeatStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seasonKeySchema,
+  seedFromString,
+  seedSchema,
+  type HotSeatPlayer,
+  type HotSeatState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
+import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { createHotSeatProspect } from './player-factory.ts';
+import {
+  advanceHotSeatProgression,
+  createSyntheticHotSeatPlayer,
+  evaluateHotSeatDraftTrade,
+  executeHotSeatDraftTrade,
+  generateHotSeatProspects,
+  generateHotSeatUdfaProspects,
+  historicalDraftYears,
+  hotSeatDraftBoard,
+  hotSeatUdfaMinimumDollars,
+  inviteHotSeatSummerLeague,
+  revealHotSeatLottery,
+  runHotSeatDraft,
+  scoutReportFor,
+  signHotSeatUdfa,
+  startHotSeatDraft,
+  type HotSeatInitialTeam,
+} from './index.ts';
+import { HOT_SEAT_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.ts';
+import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
+import { createHotSeatState } from './state.ts';
+import { seasonKeyForYear } from './util.ts';
+import { injuryRiskMultiplier, workEthicGrowthMultiplier } from './prospect-identity.ts';
+
+const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
+
+function testSeed(label: string): Seed {
+  return seedSchema.parse(seedFromString(`prospect-identity-test:${label}`));
+}
+
+function buildLeague(seasonYear = 2026): HotSeatState {
+  const seasonKey = seasonKeyForYear(seasonYear);
+  const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, i) => ({
+    teamId: franchiseIdSchema.parse(`team-0${String(i)}`),
+    displayName: `Team ${String(i)}`,
+    abbreviation: `T${String(i)}`,
+    conference: i < 3 ? 'east' : 'west',
+  }));
+  const players: HotSeatPlayer[] = [];
+  for (const team of teams) {
+    for (let p = 0; p < 8; p += 1) {
+      const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(p)}`);
+      const primary = (['PG', 'SG', 'SF', 'PF', 'C'] as const)[p % 5] ?? 'SF';
+      players.push(
+        createSyntheticHotSeatPlayer({
+          playerId,
+          playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
+          displayName: `Team ${team.teamId.slice(-1)} Player ${String(p)}`,
+          teamId: team.teamId,
+          age: 24,
+          primaryPosition: primary,
+          playablePositions: [primary],
+          overall: 70,
+          seed: testSeed(`profile:${playerId}`),
+          trajectorySeed: testSeed(`career:${playerId}`),
+          contract: {
+            salaryDollars: 3_000_000,
+            yearsRemaining: 2,
+            optionType: 'none',
+            rookieScale: false,
+            birdRights: false,
+            signedSeasonKey: seasonKey,
+          },
+          isRookie: false,
+          draftYear: null,
+        }),
+      );
+    }
+  }
+  return createHotSeatState({
+    runId: 'run-identity-test',
+    runSeed: RUN_SEED,
+    seasonYear,
+    userTeamId: teams[0]!.teamId,
+    teams,
+    players,
+    nowIso: '2026-01-01T00:00:00.000Z',
+  });
+}
+
+describe('prospect identity generation', () => {
+  test('synthetic class carries full identity with varied bodies and unique names', () => {
+    const state = buildLeague();
+    const prospects = generateHotSeatProspects(state, 2027);
+    expect(prospects).toHaveLength(60);
+    expect(new Set(prospects.map((p) => p.displayName)).size).toBe(60);
+    for (const prospect of prospects) {
+      expect(prospect.identity).toBeDefined();
+      expect(prospect.identity?.strengths.length).toBeGreaterThanOrEqual(1);
+      expect(prospect.identity?.weaknesses.length).toBeGreaterThanOrEqual(1);
+      expect(prospect.identity?.swingSkill.length).toBeGreaterThan(0);
+      expect(prospect.identity?.originLabel.length).toBeGreaterThan(0);
+      expect(prospect.identity?.archetypeDetail.length).toBeGreaterThan(0);
+      expect(prospect.identity?.injuryHistoryNote.length).toBeGreaterThan(0);
+      expect(hotSeatStateSchema.safeParse(state).success).toBe(true);
+    }
+    const heights = new Set(prospects.map((p) => p.heightInches));
+    expect(heights.size).toBeGreaterThan(8);
+    const bodyTypes = new Set(prospects.map((p) => p.identity?.bodyType));
+    expect(bodyTypes.size).toBeGreaterThanOrEqual(3);
+    // Deterministic: regenerating yields identical identities.
+    const again = generateHotSeatProspects(state, 2027);
+    expect(again.map((p) => p.identity)).toEqual(prospects.map((p) => p.identity));
+  });
+
+  test('origins respect era boundaries', () => {
+    const modern = createHotSeatProspect({
+      draftYear: 2024,
+      index: 3,
+      classSeed: RUN_SEED,
+      profileSeed: testSeed('era-modern'),
+    });
+    expect(modern.identity).toBeDefined();
+    const oldClass = Array.from({ length: 20 }, (_, i) =>
+      createHotSeatProspect({
+        draftYear: 1988,
+        index: i,
+        classSeed: RUN_SEED,
+        profileSeed: testSeed(`era-old-${String(i)}`),
+      }),
+    );
+    for (const prospect of oldClass) {
+      expect(prospect.identity?.originLabel).not.toContain('Ignite');
+      expect(prospect.identity?.originLabel).not.toContain('Prep-to-pro');
+      expect(prospect.identity?.originLabel).not.toContain('Overtime');
+    }
+  });
+});
+
+describe('scout report fog', () => {
+  test('basic hides character and combine; workout verifies them', () => {
+    const prospect = createHotSeatProspect({
+      draftYear: 2027,
+      index: 2,
+      classSeed: RUN_SEED,
+      profileSeed: testSeed('fog'),
+    });
+    const identity = prospect.identity!;
+    const basic = scoutReportFor(prospect.prospectId, identity, 'basic', RUN_SEED);
+    expect(basic.characterTier).toBe('unknown');
+    expect(basic.characterScore).toBeNull();
+    expect(basic.workEthicTier).not.toBe('unknown');
+    expect(basic.strengths.length).toBeGreaterThan(0);
+
+    const full = scoutReportFor(prospect.prospectId, identity, 'full-workout', RUN_SEED);
+    expect(full.characterTier).toBe(identity.characterTier);
+    expect(full.characterScore).not.toBeNull();
+    expect(full.combineConfidence).toBe('verified');
+    expect(full.traits).toEqual(identity.traits);
+    // Fogged scores are never a perfect copy of the truth at basic level.
+    expect(basic.workEthicScore).not.toBeNull();
+  });
+
+  test('unscouted report knows almost nothing', () => {
+    const prospect = createHotSeatProspect({
+      draftYear: 2027,
+      index: 1,
+      classSeed: RUN_SEED,
+      profileSeed: testSeed('fog-unscouted'),
+    });
+    const report = scoutReportFor(prospect.prospectId, prospect.identity!, 'unscouted', RUN_SEED);
+    expect(report.workEthicTier).toBe('unknown');
+    expect(report.combine.verticalInches).toBeNull();
+    expect(report.traits).toEqual([]);
+    expect(report.confidenceNote).toContain('Unscouted');
+  });
+
+  test('draft board reports align with prospects', () => {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    const board = hotSeatDraftBoard(state);
+    expect(board).not.toBeNull();
+    expect(board!.reports).toHaveLength(board!.prospects.length);
+    expect(new Set(board!.reports.map((r) => r.prospectId))).toEqual(
+      new Set(board!.prospects.map((p) => p.prospectId)),
+    );
+  });
+});
+
+describe('UDFA pool and summer league', () => {
+  test('UDFA pool extends past the draft board without name collisions', () => {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    const pool = generateHotSeatUdfaProspects(state);
+    expect(pool).toHaveLength(15);
+    expect(pool.every((p) => p.identity !== undefined)).toBe(true);
+    const classNames = new Set(generateHotSeatProspects(state, 2027).map((p) => p.displayName));
+    for (const prospect of pool) {
+      expect(classNames.has(prospect.displayName)).toBe(false);
+      expect(Number(prospect.prospectId.split('-p').at(-1))).toBeGreaterThan(60);
+    }
+  });
+
+  test('summer-league invite is deterministic, capped, and duplicate-safe', () => {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    const invite = inviteHotSeatSummerLeague(state, 'hs-2027-p002');
+    expect(invite.line.prospectId).toBe('hs-2027-p002');
+    expect(invite.line.note.length).toBeGreaterThan(0);
+    expect(() => inviteHotSeatSummerLeague(state, 'hs-2027-p002')).toThrow(/already invited/);
+    expect(() => inviteHotSeatSummerLeague(state, 'no-such-prospect')).toThrow(/unknown/);
+    const again = buildLeague();
+    startHotSeatDraft(again);
+    const repeat = inviteHotSeatSummerLeague(again, 'hs-2027-p002');
+    expect(repeat.line).toEqual(invite.line);
+  });
+
+  test('UDFA can be invited and signed after the draft with identity intact', () => {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    const pool = generateHotSeatUdfaProspects(state);
+    const target = pool[0]!;
+    inviteHotSeatSummerLeague(state, target.prospectId);
+    expect(() => signHotSeatUdfa(state, target.prospectId)).toThrow(/after the draft/);
+    revealHotSeatLottery(state, 99);
+    runHotSeatDraft(state);
+    const signed = signHotSeatUdfa(state, target.prospectId);
+    expect(signed.player.teamId).toBe(state.userTeamId);
+    expect(signed.player.identity).toEqual(target.identity);
+    expect(signed.player.contract.contractType).toBe('veteran-minimum');
+    expect(signed.player.isRookie).toBe(true);
+    expect(() => signHotSeatUdfa(state, target.prospectId)).toThrow(/already signed/);
+    // A drafted prospect is not a UDFA.
+    const draftedId = state.draft!.picks[0]!.prospectId;
+    expect(() => signHotSeatUdfa(state, draftedId)).toThrow(/drafted/);
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+});
+
+describe('live draft-night trades', () => {
+  test('pick swap rewrites the live order through the trade engine', () => {
+    const base = buildLeague();
+    base.phase = 'lottery-and-draft';
+    startHotSeatDraft(base);
+    revealHotSeatLottery(base, 99);
+    const draft = base.draft!;
+    const userSlots = draft.order.filter((slot) => slot.teamId === base.userTeamId);
+    const partnerSlots = draft.order.filter((slot) => slot.teamId !== base.userTeamId);
+    // Pick values follow the original team's projection, so not every swap
+    // clears the partner GM's threshold; find the deterministic acceptable
+    // pair (offering a better-projected pick for a worse one) and trade it.
+    let traded: {
+      state: HotSeatState;
+      partnerTeamId: HotSeatState['userTeamId'];
+      userPickId: string;
+      partnerPickId: string;
+    } | null = null;
+    for (const userSlot of userSlots) {
+      for (const partnerSlot of partnerSlots) {
+        const attempt = structuredClone(base);
+        try {
+          const result = executeHotSeatDraftTrade(attempt, {
+            sides: [
+              { teamId: attempt.userTeamId, playerIds: [], assetIds: [userSlot.pickId] },
+              { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+            ],
+          });
+          traded = {
+            state: attempt,
+            partnerTeamId: result.partnerTeamId,
+            userPickId: userSlot.pickId,
+            partnerPickId: partnerSlot.pickId,
+          };
+          break;
+        } catch {
+          continue;
+        }
+      }
+      if (traded !== null) break;
+    }
+    expect(traded).not.toBeNull();
+    const order = traded!.state.draft!.order;
+    expect(order.find((s) => s.pickId === traded!.userPickId)?.teamId).toBe(traded!.partnerTeamId);
+    expect(order.find((s) => s.pickId === traded!.partnerPickId)?.teamId).toBe(
+      traded!.state.userTeamId,
+    );
+    expect(hotSeatStateSchema.parse(traded!.state)).toEqual(traded!.state);
+  });
+
+  test('draft-night trade rejects picks the sender does not own', () => {
+    const state = buildLeague();
+    state.phase = 'lottery-and-draft';
+    startHotSeatDraft(state);
+    revealHotSeatLottery(state, 99);
+    const draft = state.draft!;
+    const otherSlot = draft.order.find((slot) => slot.teamId !== state.userTeamId)!;
+    expect(() =>
+      executeHotSeatDraftTrade(state, {
+        sides: [
+          { teamId: state.userTeamId, playerIds: [], assetIds: [otherSlot.pickId] },
+          { teamId: otherSlot.teamId, playerIds: [], assetIds: [] },
+        ],
+      }),
+    ).toThrow(/not owned/);
+  });
+});
+
+describe('UDFA pool stability and signing terms', () => {
+  function completedDraft(): HotSeatState {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    revealHotSeatLottery(state, 99);
+    runHotSeatDraft(state);
+    expect(state.draft?.completed).toBe(true);
+    return state;
+  }
+
+  test('pool never rerolls a signed prospect across signings and reload', () => {
+    const state = completedDraft();
+    const before = generateHotSeatUdfaProspects(state);
+    const [first, second] = [before[0]!, before[1]!];
+
+    signHotSeatUdfa(state, first.prospectId);
+    expect(generateHotSeatUdfaProspects(state)).toEqual(before);
+
+    const reloaded = hotSeatStateSchema.parse(structuredClone(state));
+    expect(generateHotSeatUdfaProspects(reloaded)).toEqual(before);
+    signHotSeatUdfa(reloaded, second.prospectId);
+    expect(generateHotSeatUdfaProspects(reloaded)).toEqual(before);
+    const signedSecond = reloaded.players.find((player) => player.playerId === second.prospectId);
+    expect(signedSecond?.displayName).toBe(second.displayName);
+    expect(signedSecond?.heightInches).toBe(second.heightInches);
+  });
+
+  test('legacy completed draft without a frozen pool keeps the same pool after signing', () => {
+    const state = completedDraft();
+    const before = generateHotSeatUdfaProspects(state);
+    state.draft!.udfaProspects = undefined;
+    signHotSeatUdfa(state, before[0]!.prospectId);
+    expect(generateHotSeatUdfaProspects(state)).toEqual(before);
+    expect(state.draft!.udfaProspects).toEqual(before);
+  });
+
+  test('standard UDFA pays the applicable veteran minimum for the draft season', () => {
+    const state = completedDraft();
+    const pool = generateHotSeatUdfaProspects(state);
+    const signed = signHotSeatUdfa(state, pool[0]!.prospectId);
+    const draftYear = state.draft!.draftYear;
+    expect(signed.contractKind).toBe('standard');
+    expect(signed.player.contract.salaryDollars).toBe(
+      offseasonCapRulesFor(draftYear).veteranMinimumDollars,
+    );
+    expect(signed.player.contract.salaryDollars).toBe(hotSeatUdfaMinimumDollars(draftYear));
+    expect(signed.player.contract.contractType).toBe('veteran-minimum');
+    expect(signed.player.contract.yearsRemaining).toBe(2);
+    expect(signed.player.rosterSlot).toBe('standard');
+  });
+
+  test('two-way UDFA signing uses roster slots and rejects a third two-way', () => {
+    const state = completedDraft();
+    const pool = generateHotSeatUdfaProspects(state);
+    const countsBefore = rosterCountsForTeam(state, state.userTeamId);
+
+    const first = signHotSeatUdfa(state, pool[0]!.prospectId, undefined, {
+      contractKind: 'two-way',
+    });
+    expect(first.contractKind).toBe('two-way');
+    expect(first.player.rosterSlot).toBe('two-way');
+    expect(first.player.contract.salaryDollars).toBe(HOT_SEAT_TWO_WAY_SALARY_DOLLARS);
+    expect(first.player.contract.yearsRemaining).toBe(1);
+    expect(first.player.contract.contractType).toBeUndefined();
+    let counts = rosterCountsForTeam(state, state.userTeamId);
+    expect(counts.twoWay).toBe(countsBefore.twoWay + 1);
+    expect(counts.standardSlotsUsed).toBe(countsBefore.standardSlotsUsed);
+
+    signHotSeatUdfa(state, pool[1]!.prospectId, undefined, { contractKind: 'two-way' });
+    expect(() =>
+      signHotSeatUdfa(state, pool[2]!.prospectId, undefined, { contractKind: 'two-way' }),
+    ).toThrow(/two-way slots are taken/);
+    // The remaining UDFA can still take a standard spot inside the sign limit.
+    const standard = signHotSeatUdfa(state, pool[2]!.prospectId);
+    expect(standard.contractKind).toBe('standard');
+    counts = rosterCountsForTeam(state, state.userTeamId);
+    expect(counts.standardSlotsUsed).toBe(countsBefore.standardSlotsUsed + 1);
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+});
+
+describe('draft-night packages', () => {
+  function startedDraft(): HotSeatState {
+    const state = buildLeague();
+    state.phase = 'lottery-and-draft';
+    startHotSeatDraft(state);
+    revealHotSeatLottery(state, 99);
+    return state;
+  }
+
+  function futurePickOf(
+    state: HotSeatState,
+    teamId: string,
+    round: 1 | 2,
+  ): { pickId: string } | undefined {
+    return state.draftAssets.find(
+      (asset) =>
+        asset.kind === 'pick' &&
+        asset.ownerTeamId === teamId &&
+        asset.draftYear > state.draft!.draftYear &&
+        asset.round === round,
+    );
+  }
+
+  test('preview prices a future-pick package without mutating, and execution moves every piece', () => {
+    const base = startedDraft();
+    const draft = base.draft!;
+    const userLive = draft.order
+      .slice(draft.picks.length)
+      .filter((slot) => slot.teamId === base.userTeamId);
+    const userFuture = futurePickOf(base, base.userTeamId as string, 1);
+    const userPlayer = [...base.players]
+      .filter((player) => player.teamId === base.userTeamId)
+      .sort(
+        (left, right) =>
+          left.summaryRatings.overallRating - right.summaryRatings.overallRating,
+      )[0];
+    expect(userLive.length).toBeGreaterThan(0);
+    expect(userFuture).toBeDefined();
+    expect(userPlayer).toBeDefined();
+
+    let found: TradeProposal | null = null;
+    for (const partnerSlot of draft.order.slice(draft.picks.length)) {
+      if (found !== null) break;
+      if (partnerSlot.teamId === base.userTeamId) continue;
+      const partnerTeamId = partnerSlot.teamId;
+      const partnerFuture = futurePickOf(base, partnerTeamId as string, 1);
+      const partnerPlayer = [...base.players]
+        .filter((player) => player.teamId === partnerTeamId)
+        .sort(
+          (left, right) =>
+            left.summaryRatings.overallRating - right.summaryRatings.overallRating,
+        )[0];
+      const candidates: TradeProposal[] = [
+        {
+          sides: [
+            { teamId: base.userTeamId, playerIds: [], assetIds: [userFuture!.pickId] },
+            { teamId: partnerTeamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+          ],
+        },
+        {
+          sides: [
+            {
+              teamId: base.userTeamId,
+              playerIds: [],
+              assetIds: [userLive[0]!.pickId, userFuture!.pickId],
+            },
+            { teamId: partnerTeamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+          ],
+        },
+        {
+          sides: [
+            { teamId: base.userTeamId, playerIds: [], assetIds: [userLive[0]!.pickId] },
+            {
+              teamId: partnerTeamId,
+              playerIds: [],
+              assetIds: [partnerSlot.pickId, partnerFuture?.pickId ?? ''].filter(Boolean),
+            },
+          ],
+        },
+        {
+          sides: [
+            {
+              teamId: base.userTeamId,
+              playerIds: [userPlayer!.playerId],
+              assetIds: [userFuture!.pickId],
+            },
+            {
+              teamId: partnerTeamId,
+              playerIds: partnerPlayer === undefined ? [] : [partnerPlayer.playerId],
+              assetIds: [partnerSlot.pickId],
+            },
+          ],
+        },
+      ];
+      for (const candidate of candidates) {
+        if (evaluateHotSeatDraftTrade(base, candidate).executable) {
+          found = candidate;
+          break;
+        }
+      }
+    }
+    expect(found).not.toBeNull();
+    const proposal = found!;
+
+    const snapshot = structuredClone(base);
+    const preview = evaluateHotSeatDraftTrade(base, proposal);
+    expect(base).toEqual(snapshot);
+    expect(preview.executable).toBe(true);
+    expect(preview.partnerAccepted).toBe(true);
+    expect(preview.rosterCountsAfter).toHaveLength(2);
+
+    const partnerTeamId = proposal.sides[1]!.teamId;
+    executeHotSeatDraftTrade(base, proposal);
+    for (const assetId of proposal.sides[0]!.assetIds) {
+      const slot = base.draft!.order.find((entry) => entry.pickId === assetId);
+      if (slot !== undefined && slot.pickNumber > base.draft!.picks.length) {
+        expect(slot.teamId).toBe(partnerTeamId);
+      }
+      const asset = base.draftAssets.find((entry) => entry.pickId === assetId);
+      if (asset !== undefined && asset.draftYear > base.draft!.draftYear) {
+        expect(asset.ownerTeamId).toBe(partnerTeamId);
+      }
+    }
+    for (const assetId of proposal.sides[1]!.assetIds) {
+      const slot = base.draft!.order.find((entry) => entry.pickId === assetId);
+      if (slot !== undefined && slot.pickNumber > base.draft!.picks.length) {
+        expect(slot.teamId).toBe(base.userTeamId);
+      }
+    }
+    for (const playerId of proposal.sides[0]!.playerIds) {
+      expect(base.players.find((player) => player.playerId === playerId)?.teamId).toBe(
+        partnerTeamId,
+      );
+    }
+    expect(hotSeatStateSchema.parse(base)).toEqual(base);
+  });
+
+  test('no-trade-clause players cannot be packaged from either side', () => {
+    const state = startedDraft();
+    const draft = state.draft!;
+    const partnerSlot = draft.order
+      .slice(draft.picks.length)
+      .find((slot) => slot.teamId !== state.userTeamId)!;
+    const userPlayer = state.players.find((player) => player.teamId === state.userTeamId)!;
+    userPlayer.contract.noTradeClause = true;
+    const userProposal: TradeProposal = {
+      sides: [
+        { teamId: state.userTeamId, playerIds: [userPlayer.playerId], assetIds: [] },
+        { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+      ],
+    };
+    const preview = evaluateHotSeatDraftTrade(state, userProposal);
+    expect(preview.executable).toBe(false);
+    expect(preview.reasons[0]).toContain('no-trade clause');
+    expect(() => executeHotSeatDraftTrade(state, userProposal)).toThrow(/no-trade clause/);
+
+    const partnerPlayer = state.players.find(
+      (player) => player.teamId === partnerSlot.teamId,
+    )!;
+    partnerPlayer.contract.noTradeClause = true;
+    const partnerProposal: TradeProposal = {
+      sides: [
+        { teamId: state.userTeamId, playerIds: [], assetIds: [draft.order[draft.picks.length]!.pickId] },
+        { teamId: partnerSlot.teamId, playerIds: [partnerPlayer.playerId], assetIds: [] },
+      ],
+    };
+    // User's first remaining slot may be the partner's own in edge orders; use an owned one.
+    partnerProposal.sides[0]!.assetIds = [
+      draft.order
+        .slice(draft.picks.length)
+        .find((slot) => slot.teamId === state.userTeamId)?.pickId ?? '',
+    ];
+    const partnerPreview = evaluateHotSeatDraftTrade(state, partnerProposal);
+    expect(partnerPreview.executable).toBe(false);
+    expect(partnerPreview.reasons[0]).toContain('no-trade clause');
+    expect(() => executeHotSeatDraftTrade(state, partnerProposal)).toThrow(/no-trade clause/);
+  });
+
+  test('ownership and swap bypasses are rejected in preview and execution', () => {
+    const state = startedDraft();
+    const draft = state.draft!;
+    const partnerSlot = draft.order
+      .slice(draft.picks.length)
+      .find((slot) => slot.teamId !== state.userTeamId)!;
+    const thirdTeamAsset = state.draftAssets.find(
+      (asset) =>
+        asset.kind === 'pick' &&
+        asset.ownerTeamId !== state.userTeamId &&
+        asset.ownerTeamId !== partnerSlot.teamId &&
+        asset.draftYear > draft.draftYear,
+    )!;
+    const notOwned: TradeProposal = {
+      sides: [
+        { teamId: state.userTeamId, playerIds: [], assetIds: [thirdTeamAsset.pickId] },
+        { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+      ],
+    };
+    expect(evaluateHotSeatDraftTrade(state, notOwned).executable).toBe(false);
+    expect(() => executeHotSeatDraftTrade(state, notOwned)).toThrow(/not owned/);
+
+    state.draftAssets.push({
+      kind: 'swap',
+      pickId: 'swap-user-2031-r1',
+      round: 1,
+      draftYear: draft.draftYear + 4,
+      protection: 'unprotected',
+      ownerTeamId: state.userTeamId,
+      counterpartyTeamId: partnerSlot.teamId,
+    });
+    const swapProposal: TradeProposal = {
+      sides: [
+        { teamId: state.userTeamId, playerIds: [], assetIds: ['swap-user-2031-r1'] },
+        { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+      ],
+    };
+    const swapPreview = evaluateHotSeatDraftTrade(state, swapProposal);
+    expect(swapPreview.executable).toBe(false);
+    expect(swapPreview.reasons[0]).toContain('swap rights');
+    expect(() => executeHotSeatDraftTrade(state, swapProposal)).toThrow(/swap rights/);
+
+    const unknownProposal: TradeProposal = {
+      sides: [
+        { teamId: state.userTeamId, playerIds: [], assetIds: ['pick-does-not-exist'] },
+        { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+      ],
+    };
+    expect(() => executeHotSeatDraftTrade(state, unknownProposal)).toThrow(/unknown pick/);
+  });
+});
+
+describe('historical eras outside the four scenarios', () => {
+  test('2019 class resolves real identities from a later snapshot season and graduates them', () => {
+    const seasonKey = seasonKeySchema.parse('2023-24');
+    const race = buildSeasonDraftCandidate({
+      franchiseId: 'team-01',
+      eraId: '2010s',
+      index: 3,
+    });
+    const realPlayerId = 'p-hist-2019';
+    const realPlayer = {
+      ...race,
+      playerId: playerIdSchema.parse(realPlayerId),
+      playerVersionId: playerVersionId(
+        playerIdSchema.parse(realPlayerId),
+        franchiseIdSchema.parse('team-01'),
+        '2010s',
+        seasonKey,
+      ),
+      franchiseId: franchiseIdSchema.parse('team-01'),
+      seasonKey,
+      displayName: 'Era Wing 2019',
+      age: 23,
+      isRookie: false,
+      draftYear: 2019,
+      draftPick: 1,
+      summaryRatings: { ...race.summaryRatings, overallRating: 90 },
+    };
+    const filler = buildSeasonDraftCandidate({
+      franchiseId: 'team-02',
+      eraId: '2010s',
+      index: 4,
+    });
+    const catalog: HotSeatHistoricalCatalog = {
+      schemaVersion: 1,
+      catalogVersion: 'test-era-catalog',
+      seasons: [
+        {
+          seasonKey,
+          seasonYear: 2023,
+          teams: [
+            {
+              teamId: franchiseIdSchema.parse('team-01'),
+              displayName: 'Team 1',
+              abbreviation: 'T1',
+              conference: 'east',
+              roster: [realPlayer],
+            },
+            {
+              teamId: franchiseIdSchema.parse('team-02'),
+              displayName: 'Team 2',
+              abbreviation: 'T2',
+              conference: 'west',
+              roster: [{ ...filler, draftYear: 2016, isRookie: false, age: 26 }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(historicalDraftYears(catalog)).toContain(2019);
+
+    const state = buildLeague(2018);
+    startHotSeatDraft(state);
+    expect(state.draft!.draftYear).toBe(2019);
+    const prospects = generateHotSeatProspects(
+      state,
+      2019,
+      state.draft!.classSeed,
+      catalog,
+    );
+    const historical = prospects.find((prospect) => prospect.displayName === 'Era Wing 2019');
+    expect(historical?.historicalPlayerId).toBe(realPlayerId);
+
+    revealHotSeatLottery(state, 99);
+    runHotSeatDraft(state, catalog);
+    expect(state.draft?.completed).toBe(true);
+    const graduated = state.players.find((player) => player.playerId === realPlayerId);
+    expect(graduated?.displayName).toBe('Era Wing 2019');
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('legacy-shaped v1 draft save loads, keeps the same board, and completes', () => {
+    const state = buildLeague();
+    state.phase = 'lottery-and-draft';
+    startHotSeatDraft(state);
+    revealHotSeatLottery(state, 99);
+    const draftYear = state.draft!.draftYear;
+    const classSeed = state.draft!.classSeed;
+    const before = generateHotSeatProspects(state, draftYear, classSeed).map((prospect) => ({
+      id: prospect.prospectId,
+      name: prospect.displayName,
+      overall: prospect.trueOverall,
+    }));
+
+    const legacy = structuredClone(state);
+    const legacyDraft = legacy.draft as unknown as Record<string, unknown>;
+    delete legacyDraft['udfaProspects'];
+    delete legacyDraft['lotteryRevealCount'];
+    delete legacyDraft['summerLeagueInviteIds'];
+    delete legacyDraft['summerLeagueLines'];
+    delete legacyDraft['workoutProspectIds'];
+    delete legacyDraft['udfaSignedProspectIds'];
+    const parsed = hotSeatStateSchema.parse(legacy);
+    expect(generateHotSeatProspects(parsed, draftYear, classSeed).map((prospect) => ({
+      id: prospect.prospectId,
+      name: prospect.displayName,
+      overall: prospect.trueOverall,
+    }))).toEqual(before);
+
+    runHotSeatDraft(parsed);
+    expect(parsed.draft?.completed).toBe(true);
+    for (const pick of parsed.draft!.picks) {
+      expect(
+        parsed.players.some(
+          (player) =>
+            player.playerId === pick.prospectId ||
+            player.playerId === (pick.historicalPlayerId as typeof pick.prospectId),
+        ),
+      ).toBe(true);
+    }
+  });
+});
+
+describe('identity sim effects', () => {
+  test('work-ethic and injury multipliers are monotonic', () => {
+    expect(workEthicGrowthMultiplier(undefined)).toBe(1);
+    expect(injuryRiskMultiplier(undefined)).toBe(1);
+    const base = createHotSeatProspect({
+      draftYear: 2027,
+      index: 0,
+      classSeed: RUN_SEED,
+      profileSeed: testSeed('mult'),
+    }).identity!;
+    const relentless = workEthicGrowthMultiplier({ ...base, workEthicScore: 95 });
+    const low = workEthicGrowthMultiplier({ ...base, workEthicScore: 15 });
+    expect(relentless).toBeGreaterThan(1);
+    expect(low).toBeLessThan(1);
+    expect(injuryRiskMultiplier({ ...base, injuryHistoryTier: 'clean' })).toBeLessThan(
+      injuryRiskMultiplier({ ...base, injuryHistoryTier: 'major-red-flag' }),
+    );
+  });
+
+  test('relentless prospects outgrow identical low-motor twins in progression', () => {
+    const makeState = (workEthicScore: number): HotSeatState => {
+      const state = buildLeague();
+      const prospect = createHotSeatProspect({
+        draftYear: 2027,
+        index: 4,
+        classSeed: RUN_SEED,
+        profileSeed: testSeed('twin'),
+      });
+      const userPlayers = state.players.filter((p) => p.teamId === state.userTeamId);
+      const hero = userPlayers[0]!;
+      const twin: HotSeatPlayer = {
+        ...hero,
+        age: 20,
+        summaryRatings: { overallRating: 70, offenseRating: 70, defenseRating: 70 },
+        detailedRatings: prospect.detailedRatings,
+        tendencies: prospect.tendencies,
+        stamina: prospect.stamina,
+        durability: prospect.durability,
+        potentialOverall: 85,
+        peakOverall: 70,
+        identity: { ...prospect.identity!, workEthicScore },
+      };
+      state.players = state.players.map((p) => (p.playerId === hero.playerId ? twin : p));
+      return state;
+    };
+    const relentlessState = makeState(96);
+    const lowState = makeState(12);
+    advanceHotSeatProgression(relentlessState);
+    advanceHotSeatProgression(lowState);
+    const heroId = relentlessState.players.find((p) => p.age === 21)?.playerId;
+    const relentlessHero = relentlessState.players.find((p) => p.playerId === heroId)!;
+    const lowHero = lowState.players.find((p) => p.playerId === heroId)!;
+    const ratingSum = (player: HotSeatPlayer): number =>
+      Object.values(player.detailedRatings).reduce((sum, v) => sum + v, 0);
+    expect(ratingSum(relentlessHero)).toBeGreaterThan(ratingSum(lowHero));
+    expect(relentlessHero.summaryRatings.overallRating).toBeGreaterThanOrEqual(
+      lowHero.summaryRatings.overallRating,
+    );
+  });
+});

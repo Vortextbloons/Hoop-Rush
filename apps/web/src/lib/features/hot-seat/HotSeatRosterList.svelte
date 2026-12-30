@@ -3,6 +3,7 @@
   import { ArrowLeftRight, IdCard } from '@lucide/svelte';
   import IconButton from '#lib/components/ui/IconButton.svelte';
   import { formatPositions } from '#lib/player-positions.js';
+  import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
 
@@ -15,6 +16,7 @@
     players,
     projectionByPlayerId,
     healthPlayers = {},
+    completedRegularSlots = 0,
     selectedPlayerId,
     shopEnabled,
     shopLockReason = null,
@@ -25,6 +27,7 @@
     players: readonly HotSeatPlayer[];
     projectionByPlayerId: ReadonlyMap<string, RosterProjectionInfo>;
     healthPlayers?: Readonly<Record<string, HotSeatPlayerHealth>>;
+    completedRegularSlots?: number;
     selectedPlayerId: string | null;
     shopEnabled: boolean;
     shopLockReason?: string | null;
@@ -80,9 +83,24 @@
                   <span class="hs-row-badge" data-kind="starter">Starter</span>
                 {/if}
                 {#if injured}
-                  <span class="hs-row-badge" data-kind="out"
-                    >Out {health?.injuryGamesRemaining}G</span
-                  >
+                  <span class="hs-row-badge" data-kind="out">
+                    {health?.injurySeverity === 'season-ending'
+                      ? 'Season-ending'
+                      : `Out ${health?.injuryGamesRemaining ?? 0}G`}
+                  </span>
+                {/if}
+                {#if (health?.returnGamesRemaining ?? 0) > 0}
+                  <span class="hs-row-badge" data-kind="return">
+                    Return {health?.minutesLimit ?? 0}m
+                  </span>
+                {/if}
+                {#if rosterSlotLabelOf(player) === 'Two-Way'}
+                  <span class="hs-row-badge" data-kind="slot">Two-Way</span>
+                {:else if rosterSlotLabelOf(player) === '10-Day'}
+                  {@const remaining = tenDayGamesRemainingOf(player, completedRegularSlots)}
+                  <span class="hs-row-badge" data-kind="slot">
+                    10-Day{remaining !== null ? ` · ${remaining}G left` : ''}
+                  </span>
                 {/if}
               </span>
               <span class="hs-roster-meta">
@@ -331,7 +349,17 @@
     color: #fca5a5;
   }
 
+  .hs-row-badge[data-kind='slot'] {
+    background: color-mix(in oklab, var(--hs-rim-2) 22%, transparent);
+    color: var(--hs-rim-text);
+  }
+
   .hs-roster-item[data-selected='true'] .hs-row-badge[data-kind='starter'] {
+    background: #13160b;
+    color: #ffda46;
+  }
+
+  .hs-roster-item[data-selected='true'] .hs-row-badge[data-kind='slot'] {
     background: #13160b;
     color: #ffda46;
   }
@@ -370,6 +398,42 @@
 
     .hs-roster-row-actions {
       padding-right: 0.25rem;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-roster-row {
+      gap: 0.61rem;
+      padding: 0.549rem 0.427rem 0.549rem 0.427rem;
+    }
+    .hs-roster-rank {
+      font-size: 0.7937rem;
+    }
+    .hs-roster-name {
+      font-size: 0.9912rem;
+    }
+    .hs-roster-meta {
+      font-size: 0.7937rem;
+    }
+    .hs-roster-min {
+      font-size: 1.239rem;
+    }
+    .hs-roster-min small {
+      font-size: 0.7937rem;
+    }
+    .hs-roster-row-actions {
+      gap: 0.183rem;
+      padding-right: 0.427rem;
+    }
+    .hs-roster-item :global(.hs-row-action) {
+      width: 2.604rem;
+      height: 2.604rem;
+    }
+    .hs-row-badge {
+      padding: 0.0976rem 0.3904rem;
+      font-size: 0.7425rem;
     }
   }
 </style>

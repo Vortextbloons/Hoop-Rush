@@ -232,6 +232,32 @@
             {/each}
           </article>
         {/if}
+
+        {#each evaluation.others ?? [] as otherEval (otherEval.teamId)}
+          <article class="trade-eval-card" data-accepted={otherEval.accepted ? 'true' : 'false'}>
+            <div class="trade-eval-head">
+              <span class="hs-kicker">
+                Third team · {gmPersonalityLabel(otherEval.personality)}
+              </span>
+              <Badge tone={otherEval.accepted ? 'positive' : 'negative'}>
+                {otherEval.accepted ? 'Accepts' : 'Rejects'}
+              </Badge>
+            </div>
+            <div class="trade-eval-net">
+              <span>Net gain</span>
+              <strong class={otherEval.netGain >= 0 ? 'trade-eval-good' : 'trade-eval-bad'}>
+                {otherEval.netGain >= 0 ? '+' : ''}{otherEval.netGain.toFixed(1)}
+              </strong>
+            </div>
+            <p class="trade-eval-note">
+              Needs {otherEval.requiredNetGain.toFixed(1)} · Threshold
+              {otherEval.threshold.toFixed(1)}
+            </p>
+            {#each otherEval.vetoes as veto (veto)}
+              <p class="trade-eval-veto">{veto}</p>
+            {/each}
+          </article>
+        {/each}
       </div>
     {/if}
   {:else if evalError === null}
@@ -682,6 +708,113 @@
   @keyframes trade-spin {
     to {
       transform: rotate(360deg);
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-review {
+      gap: 1.037rem;
+      padding: 1.22rem;
+    }
+    .trade-review-head {
+      gap: 0.61rem 0.915rem;
+    }
+    .trade-review-system {
+      gap: 0.427rem;
+      padding: 0.2928rem 0.671rem;
+      font-size: 0.8636rem;
+    }
+    .trade-ledger {
+      gap: 0.793rem;
+      padding: 0.9516rem 1.037rem;
+    }
+    .trade-ledger-figures {
+      gap: 0.488rem 0.793rem;
+    }
+    .trade-ledger-cell {
+      gap: 0.0732rem;
+    }
+    .trade-ledger-cell span {
+      font-size: 0.8184rem;
+    }
+    .trade-ledger-cell strong {
+      font-size: 1.5515rem;
+    }
+    .trade-ledger-delta {
+      font-size: 1.344rem;
+    }
+    .trade-ledger-bar {
+      gap: 0.427rem;
+    }
+    .trade-ledger-cap-labels {
+      gap: 0.61rem;
+      font-size: 0.8184rem;
+    }
+    .trade-action-row {
+      gap: 0.793rem;
+      padding: 0.9516rem 1.037rem;
+    }
+    .trade-verdict-icon {
+      width: 2.666rem;
+      height: 2.666rem;
+    }
+    .trade-verdict-copy {
+      gap: 0.1708rem;
+    }
+    .trade-verdict-copy strong {
+      font-size: 1.456rem;
+    }
+    .trade-verdict-copy p {
+      font-size: 0.9271rem;
+    }
+    :global(.trade-execute) {
+      font-size: 1.2544rem;
+    }
+    .trade-violations {
+      gap: 0.488rem;
+      padding: 0.8296rem 0.9516rem;
+      font-size: 0.9398rem;
+    }
+    .trade-violations-title {
+      gap: 0.488rem;
+    }
+    .trade-violations ul {
+      padding-left: 1.342rem;
+      gap: 0.2684rem;
+    }
+    .trade-violation-team {
+      font-size: 0.8184rem;
+    }
+    .trade-eval-grid {
+      gap: 0.732rem;
+    }
+    .trade-eval-card {
+      gap: 0.3904rem;
+      padding: 0.793rem 0.8784rem;
+    }
+    .trade-eval-head {
+      gap: 0.427rem;
+    }
+    .trade-eval-net {
+      gap: 0.61rem;
+    }
+    .trade-eval-net span {
+      font-size: 0.8636rem;
+    }
+    .trade-eval-net strong {
+      font-size: 1.6585rem;
+    }
+    .trade-eval-note {
+      font-size: 0.8636rem;
+    }
+    .trade-eval-veto {
+      font-size: 0.889rem;
+    }
+    .trade-review-placeholder {
+      padding: 0.732rem 0.854rem;
+      font-size: 0.9271rem;
     }
   }
 </style>

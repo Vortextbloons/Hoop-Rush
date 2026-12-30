@@ -23,6 +23,16 @@
     userDeltaSim,
     partnerDeltaSim,
     abbrOf,
+    thirdTeam = null,
+    thirdRoster = [],
+    thirdAssets = [],
+    thirdPlayerIds = [],
+    thirdAssetIds = [],
+    thirdPayrollSim = 0,
+    thirdProjectedPayrollSim = 0,
+    thirdDeltaSim = 0,
+    userPlayerTagsById = undefined,
+    userAssetTagsById = undefined,
     onTogglePlayer,
     onToggleAsset,
   }: {
@@ -45,12 +55,27 @@
     userDeltaSim: number;
     partnerDeltaSim: number;
     abbrOf: (id: string) => string;
-    onTogglePlayer: (side: 'user' | 'partner', playerId: string) => void;
-    onToggleAsset: (side: 'user' | 'partner', assetId: string) => void;
+    thirdTeam?: HotSeatTeam | null;
+    thirdRoster?: readonly HotSeatPlayer[];
+    thirdAssets?: readonly HotSeatDraftAsset[];
+    thirdPlayerIds?: readonly string[];
+    thirdAssetIds?: readonly string[];
+    thirdPayrollSim?: number;
+    thirdProjectedPayrollSim?: number;
+    thirdDeltaSim?: number;
+    userPlayerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    userAssetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
+    onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
   } = $props();
 </script>
 
-<div class="trade-board" role="group" aria-label="Two-sided trade builder">
+<div
+  class="trade-board"
+  class:trade-board-three={thirdTeam !== null}
+  role="group"
+  aria-label={thirdTeam === null ? 'Two-sided trade builder' : 'Three-team trade builder'}
+>
   <HotSeatTradeTeamColumn
     side="user"
     team={userTeam}
@@ -64,6 +89,8 @@
     projectedPayrollSim={userProjectedPayrollSim}
     payrollDeltaSim={userDeltaSim}
     {abbrOf}
+    playerTagsById={userPlayerTagsById}
+    assetTagsById={userAssetTagsById}
     onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
     onToggleAsset={(assetId) => onToggleAsset('user', assetId)}
   />
@@ -96,6 +123,30 @@
       <strong>No trade partner available</strong>
       <span>Open a franchise with at least one rival team to build a deal.</span>
     </div>
+  {/if}
+
+  {#if thirdTeam !== null}
+    <div class="trade-spine" aria-hidden="true">
+      <span class="trade-spine-line"></span>
+      <span class="trade-spine-mark"><ArrowLeftRight size={17} strokeWidth={2.4} /></span>
+      <span class="trade-spine-line"></span>
+    </div>
+    <HotSeatTradeTeamColumn
+      side="third"
+      team={thirdTeam}
+      {seasonKey}
+      {scenarioId}
+      roster={thirdRoster}
+      assets={thirdAssets}
+      selectedPlayerIds={thirdPlayerIds}
+      selectedAssetIds={thirdAssetIds}
+      currentPayrollSim={thirdPayrollSim}
+      projectedPayrollSim={thirdProjectedPayrollSim}
+      payrollDeltaSim={thirdDeltaSim}
+      {abbrOf}
+      onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
+      onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
+    />
   {/if}
 </div>
 
@@ -185,6 +236,35 @@
         color-mix(in oklab, var(--trade-gold, #ffda46) 42%, transparent),
         transparent
       );
+    }
+  }
+
+  @media (min-width: 1500px) {
+    .trade-board-three {
+      grid-template-columns: minmax(0, 1fr) 2.35rem minmax(0, 1fr) 2.35rem minmax(0, 1fr);
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-board {
+      gap: 0.915rem;
+    }
+    .trade-spine {
+      gap: 0.61rem;
+    }
+    .trade-spine-mark {
+      width: 2.852rem;
+      height: 2.852rem;
+    }
+    .trade-board-empty {
+      gap: 0.427rem;
+      padding: 1.22rem;
+      font-size: 0.976rem;
+    }
+    .trade-board-empty strong {
+      font-size: 1.498rem;
     }
   }
 </style>

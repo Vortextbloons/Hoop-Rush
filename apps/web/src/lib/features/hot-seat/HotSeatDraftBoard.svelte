@@ -7,8 +7,9 @@
     HotSeatState,
     Position,
   } from '@hoop-rush/data-contracts';
-  import { ArrowRight, BellRing, Check, Eye, Sparkles } from '@lucide/svelte';
+  import { ArrowRight, BellRing, Check, Eye, Sparkles, Sun } from '@lucide/svelte';
   import { flip } from 'svelte/animate';
+  import HotSeatDraftTradeBuilder from './HotSeatDraftTradeBuilder.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -126,6 +127,49 @@
       { busyLabel: `Drafting ${displayName}…` },
     );
   }
+
+  const summerInviteCount = $derived(draftBoard.summerLeagueInviteIds?.length ?? 0);
+  const summerInvitesRemaining = $derived(Math.max(0, 10 - summerInviteCount));
+  const udfaSignedCount = $derived(draftBoard.udfaSignedProspectIds?.length ?? 0);
+  const undraftedEntries = $derived(draftBoard.entries.filter((entry) => entry.undrafted));
+  const summerLineByProspectId = $derived(
+    new Map((draftBoard.summerLeagueLines ?? []).map((line) => [line.prospectId, line])),
+  );
+  const userTwoWayCount = $derived(
+    run.players.filter(
+      (player) => player.teamId === run.userTeamId && player.rosterSlot === 'two-way',
+    ).length,
+  );
+
+  function dispatchInvite(prospectId: string, displayName: string): void {
+    void controller.dispatch(
+      { type: 'invite-hot-seat-summer-league', prospectId },
+      { busyLabel: `Inviting ${displayName} to summer league…` },
+    );
+  }
+
+  function dispatchSignUdfa(
+    prospectId: string,
+    displayName: string,
+    contractKind: 'standard' | 'two-way',
+  ): void {
+    void controller.dispatch(
+      { type: 'sign-hot-seat-udfa', prospectId, contractKind },
+      {
+        busyLabel: `Signing UDFA ${displayName}${contractKind === 'two-way' ? ' to a two-way deal' : ''}…`,
+      },
+    );
+  }
+
+  function formatCombineValue(value: number | null | undefined, suffix = ''): string {
+    if (value === null || value === undefined) return '—';
+    return `${value}${suffix}`;
+  }
+
+  function scoreLabel(score: number | null | undefined): string {
+    if (score === null || score === undefined) return 'Needs workout';
+    return String(score);
+  }
 </script>
 
 <section class="hs-draft-board" aria-label="Draft board">
@@ -178,6 +222,92 @@
           </div>
         {/each}
       </div>
+
+      {#if undraftedEntries.length > 0}
+        <div class="hs-udfa-deck">
+          <div class="hs-udfa-head">
+            <div class="min-w-0">
+              <p class="hs-draft-panel-kicker">Vegas leftover &amp; free agency</p>
+              <h3 class="hs-udfa-title">Undrafted pool</h3>
+              <p class="hs-udfa-sub">
+                Invite prospects to summer league to see them against pros, then sign up to 3 UDFAs
+                — standard veteran-minimum deals or two-way slots ({udfaSignedCount}/3 signed ·{' '}
+                {userTwoWayCount}/2 two-way slots used · {summerInvitesRemaining} invites left).
+              </p>
+            </div>
+          </div>
+          <div class="hs-udfa-grid">
+            {#each undraftedEntries as entry (entry.scouted.prospectId)}
+              {@const s = entry.scouted}
+              {@const line = summerLineByProspectId.get(s.prospectId)}
+              <div class="hs-udfa-row" data-signed={entry.udfaSigned ? 'true' : undefined}>
+                <span class="hs-udfa-avatar">
+                  <HotSeatPortrait
+                    playerId={portraitIdForEntry(entry)}
+                    displayName={s.displayName}
+                    variant="circle"
+                  />
+                </span>
+                <span class="hs-udfa-copy">
+                  <strong>{s.displayName}</strong>
+                  <span>
+                    {s.primaryPosition} · {s.age} · {entry.report?.originLabel ?? s.compArchetype}
+                  </span>
+                  <span>
+                    Work ethic {scoreLabel(entry.report?.workEthicScore)} ·{' '}
+                    {entry.report?.injuryHistoryNote ?? 'Medicals pending'}
+                  </span>
+                  {#if line !== undefined}
+                    <span class="hs-udfa-line" data-standout={line.standout ? 'true' : undefined}>
+                      Vegas: {line.pointsPerGame} pts · {line.reboundsPerGame} reb · {line.assistsPerGame}
+                      ast
+                      {#if line.standout}
+                        · standout
+                      {/if}
+                    </span>
+                  {/if}
+                </span>
+                <span class="hs-udfa-actions">
+                  {#if !entry.summerLeagueInvited}
+                    <Button
+                      size="sm"
+                      tone="ghost"
+                      disabled={controller.busy || summerInvitesRemaining === 0}
+                      onclick={() => dispatchInvite(s.prospectId, s.displayName)}
+                    >
+                      <Sun size={13} aria-hidden="true" /> Invite
+                    </Button>
+                  {/if}
+                  {#if entry.udfaSigned}
+                    <span class="hs-prospect-worked">Signed</span>
+                  {:else}
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      disabled={controller.busy || udfaSignedCount >= 3}
+                      title="Standard veteran-minimum deal at this season's applicable minimum"
+                      onclick={() => dispatchSignUdfa(s.prospectId, s.displayName, 'standard')}
+                    >
+                      Sign UDFA
+                    </Button>
+                    <Button
+                      size="sm"
+                      tone="ghost"
+                      disabled={controller.busy || udfaSignedCount >= 3 || userTwoWayCount >= 2}
+                      title={userTwoWayCount >= 2
+                        ? 'Both two-way slots are taken'
+                        : 'Two-way deal — outside the 15-man standard roster, 50-game limit'}
+                      onclick={() => dispatchSignUdfa(s.prospectId, s.displayName, 'two-way')}
+                    >
+                      Two-way
+                    </Button>
+                  {/if}
+                </span>
+              </div>
+            {/each}
+          </div>
+        </div>
+      {/if}
     </div>
   {:else}
     <div class="hs-draft-status" data-clock={draftBoard.onClock ? 'user' : 'league'}>
@@ -241,6 +371,12 @@
           </div>
           <span class="hs-draft-pool-count">{filteredProspects.length} available</span>
         </div>
+        {#if (draftBoard.historicalProspectCount ?? 0) > 0}
+          <p class="hs-draft-era-badge">
+            {draftBoard.draftYear} real class · {draftBoard.historicalProspectCount} historical
+            prospects on the board
+          </p>
+        {/if}
 
         <FilterBar
           bind:search={draftSearch}
@@ -296,7 +432,12 @@
                     <span class="hs-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
                   </span>
                   <span class="hs-prospect-row-meta">
-                    Age {s.age} · {s.compArchetype} · {s.floorOverall}/{s.scoutedOverall}/{s.ceilingOverall}
+                    Age {s.age} · {entry.report?.archetypeDetail ?? s.compArchetype} · {s.floorOverall}/{s.scoutedOverall}/{s.ceilingOverall}
+                    {#if entry.report?.injuryHistoryTier === 'major-red-flag' || entry.report?.injuryHistoryTier === 'recurrent'}
+                      · <span class="hs-row-health-flag">
+                        {entry.report.injuryHistoryTier.replace('-', ' ')}
+                      </span>
+                    {/if}
                   </span>
                 </span>
                 <span class="hs-prospect-row-ovr">
@@ -390,7 +531,137 @@
 
               <p class="hs-prospect-blurb">{s.blurb}</p>
 
+              {#if selectedProspect.report !== undefined}
+                {@const r = selectedProspect.report}
+                <div class="hs-scout-report">
+                  <div class="hs-scout-report-head">
+                    <span>Scout report</span>
+                    <span data-confidence={r.combineConfidence}>
+                      {r.combineConfidence === 'verified'
+                        ? 'Combine verified'
+                        : r.combineConfidence === 'reported'
+                          ? 'Combine reported'
+                          : r.combineConfidence === 'partial'
+                            ? 'Combine partial'
+                            : 'No combine yet'}
+                    </span>
+                  </div>
+                  <p class="hs-scout-report-origin">
+                    {r.archetypeDetail} · {r.originLabel} ·{' '}
+                    {s.primaryPosition} · Age {s.age}
+                    {#if r.wingspanInches !== null}
+                      · Wingspan {r.wingspanInches}″
+                    {/if}
+                  </p>
+                  <div class="hs-scout-chips">
+                    {#each r.strengths as strength (strength)}
+                      <span class="hs-scout-chip" data-kind="strength">+ {strength}</span>
+                    {/each}
+                    {#each r.weaknesses as weakness (weakness)}
+                      <span class="hs-scout-chip" data-kind="weakness">− {weakness}</span>
+                    {/each}
+                  </div>
+                  <p class="hs-scout-swing">
+                    Swing skill: <strong>{r.swingSkill}</strong>
+                    {#if r.traits.length > 0}
+                      <span class="hs-scout-traits">
+                        {#each r.traits as trait (trait)}
+                          <span>{trait}</span>
+                        {/each}
+                      </span>
+                    {/if}
+                  </p>
+                  <div class="hs-scout-meters">
+                    <div class="hs-scout-meter">
+                      <span>Work ethic</span>
+                      <span class="hs-scout-meter-bar" aria-hidden="true">
+                        <i style:width={r.workEthicScore === null ? '0%' : `${r.workEthicScore}%`}
+                        ></i>
+                      </span>
+                      <strong>
+                        {r.workEthicTier === 'unknown'
+                          ? 'Unknown'
+                          : `${r.workEthicTier} · ${scoreLabel(r.workEthicScore)}`}
+                      </strong>
+                    </div>
+                    <div class="hs-scout-meter">
+                      <span>Character</span>
+                      <span class="hs-scout-meter-bar" aria-hidden="true">
+                        <i style:width={r.characterScore === null ? '0%' : `${r.characterScore}%`}
+                        ></i>
+                      </span>
+                      <strong>
+                        {r.characterTier === 'unknown'
+                          ? 'Needs workout'
+                          : `${r.characterTier} · ${scoreLabel(r.characterScore)}`}
+                      </strong>
+                    </div>
+                    <div class="hs-scout-meter">
+                      <span>Coachability</span>
+                      <span class="hs-scout-meter-bar" aria-hidden="true">
+                        <i
+                          style:width={r.coachabilityScore === null
+                            ? '0%'
+                            : `${r.coachabilityScore}%`}
+                        ></i>
+                      </span>
+                      <strong>{scoreLabel(r.coachabilityScore)}</strong>
+                    </div>
+                  </div>
+                  <p class="hs-scout-health">
+                    <span class="hs-scout-health-label" data-risk={r.injuryHistoryTier}>
+                      {r.injuryHistoryTier === 'unknown'
+                        ? 'Medicals unknown'
+                        : r.injuryHistoryTier.replace('-', ' ')}
+                    </span>
+                    {r.injuryHistoryNote}
+                    {#if r.injuryGamesMissed !== null}
+                      · {r.injuryGamesMissed} games missed
+                    {/if}
+                  </p>
+                  <div class="hs-combine-strip" aria-label="Combine measurables">
+                    <span>
+                      <em>Vert</em><strong>
+                        {formatCombineValue(r.combine.verticalInches, '″')}
+                      </strong>
+                    </span>
+                    <span>
+                      <em>Lane</em><strong>
+                        {formatCombineValue(r.combine.laneAgilitySeconds)}
+                      </strong>
+                    </span>
+                    <span>
+                      <em>Sprint</em><strong>
+                        {formatCombineValue(r.combine.threeQuarterSprintSeconds)}
+                      </strong>
+                    </span>
+                    <span>
+                      <em>Bench</em><strong>{formatCombineValue(r.combine.benchPressReps)}</strong>
+                    </span>
+                    <span>
+                      <em>Wing</em><strong>
+                        {formatCombineValue(r.wingspanInches ?? r.combine.wingspanInches, '″')}
+                      </strong>
+                    </span>
+                  </div>
+                  <p class="hs-scout-confidence">{r.confidenceNote}</p>
+                </div>
+              {/if}
+
               <div class="hs-prospect-actions">
+                {#if !selectedProspect.summerLeagueInvited}
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    disabled={controller.busy || summerInvitesRemaining === 0}
+                    onclick={() => dispatchInvite(s.prospectId, s.displayName)}
+                  >
+                    <Sun size={14} aria-hidden="true" />
+                    Summer league ({summerInvitesRemaining} left)
+                  </Button>
+                {:else}
+                  <span class="hs-prospect-worked">Vegas invite sent</span>
+                {/if}
                 <Button
                   size="sm"
                   tone="secondary"
@@ -428,6 +699,10 @@
               option.
             </p>
           </div>
+        {/if}
+
+        {#if !draftBoard.completed}
+          <HotSeatDraftTradeBuilder {controller} {run} {draftBoard} />
         {/if}
 
         {#if draftBoard.picks.length > 0}
@@ -691,6 +966,19 @@
     font-size: 0.7rem;
     font-weight: 600;
     white-space: nowrap;
+  }
+
+  .hs-draft-era-badge {
+    margin: 0;
+    padding: 0.3rem 0.5rem;
+    border: 1px dashed color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    border-radius: 999px;
+    background: rgb(255 218 70 / 0.06);
+    color: var(--hs-gold-bright, #ffec9e);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
 
   .hs-draft-prospect-list {
@@ -1458,6 +1746,599 @@
 
     .hs-prospect-row {
       transition: none;
+    }
+  }
+
+  /* Broadcast scout report: lower-third chips, meters, and combine strip,
+     tinted by the franchise rim color like the pick card above. */
+  .hs-scout-report {
+    display: grid;
+    gap: 0.55rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-scout-report-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem 0.6rem;
+    color: var(--hs-rim-text);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  .hs-scout-report-head span[data-confidence] {
+    padding: 0.12rem 0.45rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    color: var(--hs-muted);
+    letter-spacing: 0.02em;
+    text-transform: none;
+  }
+
+  .hs-scout-report-head span[data-confidence='verified'] {
+    border-color: color-mix(in oklab, var(--hs-good) 50%, transparent);
+    color: #8ee6b2;
+  }
+
+  .hs-scout-report-origin {
+    margin: 0;
+    color: #c2c9d5;
+    font-size: 0.76rem;
+    line-height: 1.45;
+  }
+
+  .hs-scout-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .hs-scout-chip {
+    padding: 0.16rem 0.5rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  .hs-scout-chip[data-kind='strength'] {
+    border: 1px solid color-mix(in oklab, var(--hs-rim) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-rim) 16%, transparent);
+    color: #dbeafe;
+  }
+
+  .hs-scout-chip[data-kind='weakness'] {
+    border: 1px solid rgb(239 77 77 / 0.35);
+    background: rgb(239 77 77 / 0.1);
+    color: #fca5a5;
+  }
+
+  .hs-scout-swing {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem 0.5rem;
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.74rem;
+  }
+
+  .hs-scout-swing strong {
+    color: var(--hs-ink);
+  }
+
+  .hs-scout-traits {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+
+  .hs-scout-traits span {
+    padding: 0.08rem 0.4rem;
+    border: 1px dashed color-mix(in oklab, var(--hs-gold) 55%, transparent);
+    border-radius: 999px;
+    color: var(--hs-gold-bright);
+    font-size: 0.64rem;
+    font-weight: 700;
+  }
+
+  .hs-scout-meters {
+    display: grid;
+    gap: 0.4rem;
+  }
+
+  .hs-scout-meter {
+    display: grid;
+    grid-template-columns: 5.6rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.55rem;
+    color: var(--hs-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+
+  .hs-scout-meter strong {
+    color: var(--hs-ink);
+    font-size: 0.7rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .hs-scout-meter-bar {
+    height: 0.42rem;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.1);
+    overflow: hidden;
+  }
+
+  .hs-scout-meter-bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--hs-rim-2), var(--hs-rim));
+    transition: width 300ms var(--hs-ease-out, ease);
+  }
+
+  .hs-scout-health {
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .hs-scout-health-label {
+    display: inline-block;
+    margin-right: 0.35rem;
+    padding: 0.1rem 0.45rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    color: var(--hs-ink);
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  .hs-scout-health-label[data-risk='major-red-flag'],
+  .hs-scout-health-label[data-risk='recurrent'] {
+    border-color: rgb(239 77 77 / 0.5);
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
+  }
+
+  .hs-scout-health-label[data-risk='clean'] {
+    border-color: color-mix(in oklab, var(--hs-good) 45%, transparent);
+    color: #8ee6b2;
+  }
+
+  .hs-combine-strip {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+
+  .hs-combine-strip > span {
+    display: grid;
+    place-items: center;
+    gap: 0.05rem;
+    padding: 0.32rem 0.15rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.32rem;
+    background: rgb(7 9 14 / 0.55);
+  }
+
+  .hs-combine-strip em {
+    color: var(--hs-muted);
+    font-size: 0.56rem;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .hs-combine-strip strong {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 0.95rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-scout-confidence {
+    margin: 0;
+    color: var(--hs-dim);
+    font-size: 0.68rem;
+    line-height: 1.45;
+  }
+
+  .hs-row-health-flag {
+    color: #fca5a5;
+    font-weight: 700;
+    text-transform: capitalize;
+  }
+
+  .hs-udfa-deck {
+    display: grid;
+    gap: 0.7rem;
+    padding: 0.9rem 0.95rem;
+    border: 1px solid color-mix(in oklab, var(--hs-rim) 34%, var(--hs-line));
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        80% 120% at 0% 0%,
+        color-mix(in oklab, var(--hs-rim) 16%, transparent),
+        transparent 65%
+      ),
+      linear-gradient(180deg, rgb(19 23 31 / 0.88), rgb(10 12 17 / 0.9));
+  }
+
+  .hs-udfa-head {
+    min-width: 0;
+  }
+
+  .hs-udfa-title {
+    margin: 0.16rem 0 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .hs-udfa-sub {
+    margin: 0.3rem 0 0;
+    max-width: 44rem;
+    color: var(--hs-muted);
+    font-size: 0.76rem;
+    line-height: 1.5;
+  }
+
+  .hs-udfa-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .hs-udfa-row {
+    display: grid;
+    grid-template-columns: 2.6rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.42rem;
+    background: rgb(8 10 15 / 0.55);
+  }
+
+  .hs-udfa-row[data-signed='true'] {
+    border-color: color-mix(in oklab, var(--hs-good) 45%, transparent);
+  }
+
+  .hs-udfa-avatar {
+    display: block;
+    width: 2.6rem;
+    height: 2.6rem;
+    padding: 0.1rem;
+    border: 1px solid rgb(243 241 235 / 0.16);
+    border-radius: 999px;
+    background: radial-gradient(circle at 38% 26%, #303a4c, #10141c 86%);
+    overflow: hidden;
+  }
+
+  .hs-udfa-copy {
+    display: grid;
+    gap: 0.08rem;
+    min-width: 0;
+    color: var(--hs-muted);
+    font-size: 0.7rem;
+    line-height: 1.35;
+  }
+
+  .hs-udfa-copy strong {
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-size: 0.84rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-udfa-line[data-standout='true'] {
+    color: var(--hs-gold-bright);
+    font-weight: 700;
+  }
+
+  .hs-udfa-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    justify-content: flex-end;
+  }
+
+  @media (max-width: 760px) {
+    .hs-udfa-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
+  @media (max-width: 480px) {
+    .hs-scout-meter {
+      grid-template-columns: 4.6rem minmax(0, 1fr) auto;
+    }
+
+    .hs-combine-strip {
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0.22rem;
+    }
+
+    .hs-udfa-row {
+      grid-template-columns: 2.3rem minmax(0, 1fr);
+    }
+
+    .hs-udfa-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-draft-board {
+      gap: 1.037rem;
+    }
+    .hs-draft-status {
+      gap: 0.854rem 1.22rem;
+      padding: 0.854rem 1.037rem;
+    }
+    .hs-draft-status-main {
+      gap: 0.793rem;
+    }
+    .hs-draft-status-icon {
+      width: 2.604rem;
+      height: 2.604rem;
+    }
+    .hs-draft-status-kicker {
+      font-size: 0.8636rem;
+    }
+    .hs-draft-status-side {
+      gap: 0.671rem 0.976rem;
+    }
+    .hs-draft-status-next {
+      gap: 0.366rem;
+      padding: 0.2928rem 0.671rem;
+      font-size: 0.8763rem;
+    }
+    .hs-draft-workouts {
+      gap: 0.488rem;
+      padding: 0.2928rem 0.671rem;
+      font-size: 0.8763rem;
+    }
+    .hs-draft-workout-pips {
+      gap: 0.2196rem;
+    }
+    .hs-draft-board-grid {
+      gap: 1.159rem;
+    }
+    .hs-draft-pool {
+      gap: 0.793rem;
+      padding: 0.976rem;
+    }
+    .hs-draft-pool-head {
+      gap: 0.854rem;
+      padding: 0 0.183rem;
+    }
+    .hs-draft-panel-kicker,
+    .hs-draft-complete-kicker {
+      font-size: 0.8636rem;
+    }
+    .hs-draft-panel-title {
+      font-size: 1.605rem;
+    }
+    .hs-draft-pool-count {
+      font-size: 0.889rem;
+    }
+    .hs-draft-prospect-list {
+      gap: 0.366rem;
+      padding-right: 0.2196rem;
+    }
+    .hs-prospect-row {
+      gap: 0.854rem;
+      padding: 0.61rem 0.732rem 0.61rem 0.61rem;
+    }
+    .hs-prospect-row-avatar {
+      width: 3.534rem;
+      height: 3.534rem;
+      padding: 0.1464rem;
+    }
+    .hs-prospect-row-body {
+      gap: 0.3416rem;
+    }
+    .hs-prospect-row-title {
+      gap: 0.366rem 0.488rem;
+    }
+    .hs-prospect-row-title strong {
+      font-size: 1.0492rem;
+    }
+    .hs-prospect-pos {
+      padding: 0.122rem 0.4148rem;
+      font-size: 0.8184rem;
+    }
+    .hs-prospect-worked {
+      padding: 0.122rem 0.4392rem;
+      font-size: 0.792rem;
+    }
+    .hs-prospect-row-meta {
+      font-size: 0.8509rem;
+    }
+    .hs-prospect-row-ovr {
+      gap: 0.0244rem;
+    }
+    .hs-prospect-row-ovr strong {
+      font-size: 1.819rem;
+    }
+    .hs-prospect-row-ovr em {
+      font-size: 0.726rem;
+    }
+    .hs-draft-list-note {
+      padding: 0 0.183rem;
+      font-size: 0.8509rem;
+    }
+    .hs-draft-empty {
+      gap: 0.366rem;
+      padding: 2.44rem 1.22rem;
+    }
+    .hs-draft-aside {
+      gap: 0.854rem;
+    }
+    .hs-prospect-card {
+      gap: 0.915rem;
+      padding: 1.098rem 1.159rem 1.159rem;
+    }
+    .hs-prospect-card-head {
+      gap: 0.854rem;
+    }
+    .hs-prospect-kicker {
+      font-size: 0.8636rem;
+    }
+    .hs-prospect-archetype {
+      font-size: 0.9398rem;
+    }
+    .hs-prospect-ovr {
+      gap: 0.0976rem;
+    }
+    .hs-prospect-ovr span {
+      font-size: 0.8184rem;
+    }
+    .hs-prospect-card-body {
+      gap: 0.976rem;
+    }
+    .hs-prospect-card-portrait {
+      padding: 0.366rem 0.305rem 0.549rem;
+    }
+    .hs-prospect-card-portrait::before {
+      width: 6.448rem;
+      height: 6.448rem;
+    }
+    .hs-prospect-card-portrait-inner {
+      width: 8.432rem;
+    }
+    .hs-prospect-card-stamp {
+      gap: 0.305rem;
+      padding: 0.2196rem 0.427rem;
+      font-size: 0.7656rem;
+    }
+    .hs-prospect-card-detail {
+      gap: 0.854rem;
+    }
+    .hs-prospect-range {
+      gap: 0.4148rem;
+    }
+    .hs-prospect-range-head {
+      gap: 0.61rem;
+      font-size: 0.8636rem;
+    }
+    .hs-prospect-range-head strong {
+      font-size: 0.9144rem;
+    }
+    .hs-prospect-range-labels {
+      gap: 0.488rem;
+      font-size: 0.8184rem;
+    }
+    .hs-prospect-skills {
+      gap: 0.3416rem;
+    }
+    .hs-prospect-skill {
+      gap: 0.0976rem;
+      padding: 0.366rem 0.1708rem 0.3416rem;
+    }
+    .hs-prospect-skill span {
+      font-size: 0.6864rem;
+    }
+    .hs-prospect-skill strong {
+      font-size: 1.2096rem;
+    }
+    .hs-prospect-blurb {
+      padding-top: 0.793rem;
+      font-size: 0.9272rem;
+    }
+    .hs-prospect-actions {
+      gap: 0.549rem;
+    }
+    .hs-prospect-actions-note {
+      font-size: 0.8763rem;
+    }
+    .hs-draft-aside-empty {
+      gap: 0.366rem;
+      padding: 1.22rem;
+    }
+    .hs-draft-ticker-list {
+      gap: 0.244rem;
+    }
+    .hs-draft-ticker-row {
+      gap: 0.549rem;
+      padding: 0.366rem 0.488rem;
+    }
+    .hs-draft-ticker-pick {
+      font-size: 1.121rem;
+    }
+    .hs-draft-ticker-avatar {
+      width: 2.294rem;
+      height: 2.294rem;
+      padding: 0.0976rem;
+    }
+    .hs-draft-ticker-copy {
+      gap: 0.0366rem;
+    }
+    .hs-draft-ticker-copy strong {
+      font-size: 0.9271rem;
+    }
+    .hs-draft-ticker-copy span {
+      font-size: 0.8184rem;
+    }
+    .hs-draft-ticker-team {
+      font-size: 1.062rem;
+    }
+    .hs-draft-complete {
+      gap: 1.037rem;
+    }
+    .hs-draft-complete-head {
+      gap: 0.976rem;
+      padding: 1.159rem 1.22rem;
+    }
+    .hs-draft-complete-copy {
+      font-size: 0.9516rem;
+    }
+    .hs-draft-recap-grid {
+      gap: 0.366rem;
+    }
+    .hs-draft-recap-row {
+      gap: 0.61rem;
+      padding: 0.5124rem 0.61rem;
+    }
+    .hs-draft-recap-pick {
+      font-size: 1.239rem;
+    }
+    .hs-draft-recap-avatar {
+      width: 2.914rem;
+      height: 2.914rem;
+      padding: 0.122rem;
+    }
+    .hs-draft-recap-copy {
+      gap: 0.0488rem;
+    }
+    .hs-draft-recap-copy strong {
+      font-size: 0.9394rem;
+    }
+    .hs-draft-recap-copy span {
+      font-size: 0.8128rem;
+    }
+    .hs-draft-recap-team {
+      gap: 0.366rem;
+      font-size: 1.062rem;
     }
   }
 </style>

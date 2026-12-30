@@ -2,7 +2,13 @@ import type { FullCourtTapeEvent, HotSeatGamePlayback } from '@hoop-rush/data-co
 import { formatClock } from '#lib/format.js';
 
 export type GamecastMomentSide = 'user' | 'opponent';
-export type GamecastMomentKind = 'lead-change' | 'tie' | 'quarter' | 'overtime' | 'buzzer-beater';
+export type GamecastMomentKind =
+  | 'lead-change'
+  | 'tie'
+  | 'quarter'
+  | 'overtime'
+  | 'buzzer-beater'
+  | 'injury';
 
 export interface GamecastMoment {
   readonly id: string;
@@ -141,6 +147,12 @@ export function buildHotSeatGamecastTimeline(
   const opponentPoints = game.result[opponentSide].box.points;
   const userTeamName = game.result[userSide].displayName;
   const opponentTeamName = game.result[opponentSide].displayName;
+  const playerNames = new Map<string, string>();
+  for (const team of [game.result.home, game.result.away]) {
+    const players = Array.isArray(team.players) ? team.players : [];
+    for (const player of players) playerNames.set(player.playerId, player.displayName);
+  }
+  const injuredPlayers: string[] = [];
 
   const sideFor = (side: 0 | 1): GamecastMomentSide =>
     side === userSideIndex ? 'user' : 'opponent';
@@ -215,6 +227,18 @@ export function buildHotSeatGamecastTimeline(
     const delta = scoreDeltaFor(event, previous);
     const frame = nextFrameFor(event, previous);
     frames.push(frame);
+
+    if (event.kind === 'substitution' && event.reason === 'injury') {
+      const playerName = playerNames.get(event.outPlayerId) ?? 'Player';
+      if (!injuredPlayers.includes(playerName)) injuredPlayers.push(playerName);
+      pushMilestone(cursor, 5, {
+        kind: 'injury',
+        kicker: 'Injury',
+        title: `${playerName} injured`,
+        detail: `${periodLabel(event.period)} ${clockLabel(event.clockSeconds)} · forced out`,
+        side: sideFor(event.side),
+      });
+    }
 
     if (delta !== null && delta.scoringSide !== null && delta.points > 0) {
       const scoringSide = delta.scoringSide;
@@ -293,6 +317,11 @@ export function buildHotSeatGamecastTimeline(
           ]
         : []),
       ...(finalBuzzerBeater ? ['Buzzer beater'] : []),
+      ...(injuredPlayers.length > 0
+        ? [
+            `Injury: ${injuredPlayers.slice(0, 2).join(', ')}${injuredPlayers.length > 2 ? ` +${String(injuredPlayers.length - 2)}` : ''}`,
+          ]
+        : []),
     ],
     score: `${String(userPoints)}–${String(opponentPoints)}`,
   };

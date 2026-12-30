@@ -20,12 +20,10 @@ import type {
   TradeTeam,
 } from '@hoop-rush/data-contracts';
 import {
+  OFFSEASON_CAP_BASE_SEASON_YEAR,
   OFFSEASON_CONTRACT_TYPES,
   OFFSEASON_DEFAULT_ROSTER_MAX_SIZE,
-  OFFSEASON_MAX_CONTRACT_YEARS,
-  OFFSEASON_MAX_SALARY_DOLLARS,
   OFFSEASON_ROOKIE_SCALE_MAX_AGE,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
   OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
   STAR_PATIENCE_INITIAL,
   offseasonSigningSchema,
@@ -36,7 +34,11 @@ import {
   buildOffseasonCapSheet,
   clampDollars,
   evaluateOfferLegality,
+  isNoTradeClauseEligible,
   isOneTimeOffseasonTool,
+  maxRaisePercentForContractType,
+  maxSalaryDollarsForPlayer,
+  offseasonCapRulesFor,
   rookieScaleDollarsFor,
   roundToHundredThousands,
   type OffseasonOfferPlayerInfo,
@@ -170,6 +172,7 @@ export const CONTENT_BIRD_INCUMBENT_POLICY: BirdIncumbentPolicy = {
 export interface OffseasonFreeAgencyOptions {
   readonly seed: Seed;
   readonly seasonYear?: number;
+  readonly baseSeasonYear?: number;
   readonly rosterMaxSize?: number;
   readonly expiryProbabilities?: Readonly<Record<number, number>>;
   readonly gmAssignments?: readonly TradeGmAssignment[];
@@ -242,6 +245,8 @@ interface TeamState {
   readonly losses: number;
   readonly personality: TradeGmPersonality;
   readonly roster: TradePlayer[];
+  readonly seasonYear: number;
+  readonly baseSeasonYear: number;
   payrollDollars: number;
   birdRightsCapHoldDollars: number;
   readonly birdRightsCapHoldByPlayer: Map<string, number>;
@@ -255,12 +260,17 @@ const BIRD_RIGHTS_CAP_HOLD_FACTOR = 1.25;
 const RFA_MAX_AGE = 23;
 const RFA_MIN_MATCH_PATIENCE = 35;
 
-export function birdRightsCapHoldDollarsFor(player: TradePlayer): number {
+export function birdRightsCapHoldDollarsFor(
+  player: TradePlayer,
+  seasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
+  baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
+): number {
+  const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   return roundToHundredThousands(
     clampDollars(
       player.contract.salaryDollars * BIRD_RIGHTS_CAP_HOLD_FACTOR,
-      OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-      OFFSEASON_MAX_SALARY_DOLLARS,
+      rules.veteranMinimumDollars,
+      rules.maxSalaryDollars,
     ),
   );
 }
@@ -289,6 +299,8 @@ function refreshTeamCapSheet(team: TeamState): void {
     birdRightsFreeAgentIds: [...team.birdRightsFreeAgentIds].sort(compareStrings),
     usedTools: [...team.usedTools].sort(compareStrings),
     tier: team.lockedTier,
+    seasonYear: team.seasonYear,
+    baseSeasonYear: team.baseSeasonYear,
   });
 }
 
@@ -333,11 +345,13 @@ function generateOfferFromTeam(input: {
   readonly team: TeamState;
   readonly wave: OffseasonWave;
   readonly seasonYear: number;
+  readonly baseSeasonYear: number;
   readonly rosterMaxSize: number;
   readonly seed: Seed;
   readonly birdIncumbentPolicy?: BirdIncumbentPolicy;
 }): OffseasonContractOffer | null {
   const { fa, team, wave } = input;
+  const rules = offseasonCapRulesFor(input.seasonYear, input.baseSeasonYear);
   if (team.roster.length >= input.rosterMaxSize) return null;
   const roleRoster: RoleRosterPlayer[] = team.roster.map((member) => ({
     overall: member.overall,
@@ -345,12 +359,14 @@ function generateOfferFromTeam(input: {
   }));
   const need = rosterNeedFor(fa.player, roleRoster);
   const personality = team.personality;
+  const serviceYears = fa.player.yearsOfService ?? Math.max(0, Math.round(fa.player.age) - 19);
   const playerInfo: OffseasonOfferPlayerInfo = {
     playerId: fa.player.playerId,
     age: fa.player.age,
     overall: fa.player.overall,
     incumbentTeamId: fa.incumbentTeamId,
     birdRights: fa.birdRights,
+    yearsOfService: serviceYears,
   };
   const capSheet = team.capSheet;
   const usedTools = [...team.usedTools].sort(compareStrings);
@@ -361,9 +377,20 @@ function generateOfferFromTeam(input: {
     years: number,
     option: OffseasonContractOffer['option'],
   ): OffseasonContractOffer | null => {
-    const safeYears = Math.max(1, Math.min(OFFSEASON_MAX_CONTRACT_YEARS, Math.round(years)));
+    const maxYears = contractType === 'bird-rights' ? rules.birdMaxYears : rules.nonBirdMaxYears;
+    const safeYears = Math.max(1, Math.min(maxYears, Math.round(years)));
     const safeOption =
       safeYears >= 2 && (option === 'team' || option === 'player') ? option : 'none';
+    const raisePercent = maxRaisePercentForContractType(contractType);
+    const noTradeClause =
+      contractType === 'bird-rights' &&
+      isNoTradeClauseEligible({
+        yearsOfService: serviceYears,
+        birdRights: fa.birdRights,
+        incumbentTeamId: fa.incumbentTeamId,
+        teamId: team.teamId,
+        contractType,
+      });
     const offer = buildContractOffer({
       offerId: offerIdFor(wave, team.teamId, fa.player.playerId, contractType),
       teamId: team.teamId,
@@ -372,12 +399,15 @@ function generateOfferFromTeam(input: {
       firstYearSalaryDollars,
       years: safeYears,
       option: safeOption,
+      raisePercent,
+      ...(noTradeClause ? { noTradeClause: true } : {}),
     });
     const legality = evaluateOfferLegality({
       capSheet,
       offer,
       player: playerInfo,
       seasonYear: input.seasonYear,
+      baseSeasonYear: input.baseSeasonYear,
       usedTools,
       rosterSize: team.roster.length,
       rosterMaxSize: input.rosterMaxSize,
@@ -390,12 +420,12 @@ function generateOfferFromTeam(input: {
       const birdOffer = makeOffer(
         'bird-rights',
         fa.expectedSalaryDollars,
-        fa.player.age <= 28 ? 4 : fa.player.age <= 31 ? 3 : 2,
+        fa.player.age <= 28 ? rules.birdMaxYears : fa.player.age <= 31 ? 4 : 2,
         'none',
       );
       if (birdOffer !== null) return birdOffer;
     }
-    const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear);
+    const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
     if (
       fa.player.age <= OFFSEASON_ROOKIE_SCALE_MAX_AGE &&
       capSheet.tier === 'under-cap' &&
@@ -405,7 +435,12 @@ function generateOfferFromTeam(input: {
       if (rookieOffer !== null) return rookieOffer;
     }
     const minYears = fa.player.age <= 25 ? 2 : 1;
-    return makeOffer('veteran-minimum', OFFSEASON_VETERAN_MINIMUM_DOLLARS, minYears, 'none');
+    return makeOffer(
+      'veteran-minimum',
+      rules.veteranMinimumDollars,
+      minYears,
+      'none',
+    );
   }
 
   const isIncumbentBirdRights = fa.incumbentTeamId === team.teamId && fa.birdRights;
@@ -478,8 +513,8 @@ function generateOfferFromTeam(input: {
   const targetSalary = roundToHundredThousands(
     clampDollars(
       fa.expectedSalaryDollars * salaryMultiplier,
-      OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-      OFFSEASON_MAX_SALARY_DOLLARS,
+      rules.veteranMinimumDollars,
+      Math.min(rules.maxSalaryDollars, maxSalaryDollarsForPlayer({ age: fa.player.age, yearsOfService: serviceYears }, input.seasonYear, input.baseSeasonYear)),
     ),
   );
 
@@ -500,12 +535,19 @@ function generateOfferFromTeam(input: {
     }
     if (tool.tool === 'bird-rights') {
       const salary = roundToHundredThousands(
-        clampDollars(targetSalary, OFFSEASON_VETERAN_MINIMUM_DOLLARS, OFFSEASON_MAX_SALARY_DOLLARS),
+        clampDollars(targetSalary, rules.veteranMinimumDollars, rules.maxSalaryDollars),
       );
+      const starBirdYears =
+        fa.incumbentTeamId === team.teamId &&
+        fa.player.overall >= 84 &&
+        fa.player.age <= 30 &&
+        targetYears >= 4
+          ? rules.birdMaxYears
+          : targetYears;
       const offer = makeOffer(
         'bird-rights',
         salary,
-        Math.min(targetYears, OFFSEASON_MAX_CONTRACT_YEARS),
+        Math.min(starBirdYears, rules.birdMaxYears),
         targetOption,
       );
       if (offer !== null) candidates.push(offer);
@@ -514,7 +556,7 @@ function generateOfferFromTeam(input: {
     if (tool.tool === 'veteran-minimum') {
       const offer = makeOffer(
         'veteran-minimum',
-        OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+        rules.veteranMinimumDollars,
         Math.min(targetYears, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS),
         'none',
       );
@@ -522,16 +564,24 @@ function generateOfferFromTeam(input: {
       continue;
     }
     if (tool.tool === 'rookie-scale') {
-      const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear);
+      const scale = rookieScaleDollarsFor(
+        fa.player.overall,
+        input.seasonYear,
+        null,
+        input.baseSeasonYear,
+      );
       const offer = makeOffer('rookie-scale', scale, 4, 'team');
       if (offer !== null) candidates.push(offer);
       continue;
     }
-    if (tool.maxSalaryDollars < OFFSEASON_VETERAN_MINIMUM_DOLLARS) continue;
+    if (tool.maxSalaryDollars < rules.veteranMinimumDollars) continue;
     const salary = roundToHundredThousands(
-      clampDollars(targetSalary, OFFSEASON_VETERAN_MINIMUM_DOLLARS, tool.maxSalaryDollars),
+      clampDollars(targetSalary, rules.veteranMinimumDollars, tool.maxSalaryDollars),
     );
-    const years = Math.max(1, Math.min(targetYears, tool.maxYears, OFFSEASON_MAX_CONTRACT_YEARS));
+    const years = Math.max(
+      1,
+      Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears),
+    );
     const offer = makeOffer(tool.tool, salary, years, targetOption);
     if (offer !== null) candidates.push(offer);
   }
@@ -552,6 +602,8 @@ export function runOffseasonFreeAgency(
   if (!Number.isInteger(seasonYear) || seasonYear < 1900 || seasonYear > 2100) {
     throw new Error(`offseason season year must be four-digit (got ${String(seasonYear)})`);
   }
+  const baseSeasonYear = options.baseSeasonYear ?? OFFSEASON_CAP_BASE_SEASON_YEAR;
+  const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   const rosterMaxSize = options.rosterMaxSize ?? OFFSEASON_DEFAULT_ROSTER_MAX_SIZE;
   if (!Number.isInteger(rosterMaxSize) || rosterMaxSize < 1) {
     throw new Error(`offseason rosterMaxSize must be positive (got ${String(rosterMaxSize)})`);
@@ -583,13 +635,20 @@ export function runOffseasonFreeAgency(
     losses: team.losses,
     personality: personalityByTeam.get(team.teamId) ?? 'balanced',
     roster: [],
+    seasonYear,
+    baseSeasonYear,
     payrollDollars: 0,
     birdRightsCapHoldDollars: 0,
     birdRightsCapHoldByPlayer: new Map<string, number>(),
     lockedTier: 'under-cap',
     usedTools: new Set<OffseasonContractType>(),
     birdRightsFreeAgentIds: [],
-    capSheet: buildOffseasonCapSheet({ teamId: team.teamId, payrollDollars: 0 }),
+    capSheet: buildOffseasonCapSheet({
+      teamId: team.teamId,
+      payrollDollars: 0,
+      seasonYear,
+      baseSeasonYear,
+    }),
   }));
   const teamById = new Map<string, TeamState>(teamStates.map((team) => [team.teamId, team]));
 
@@ -628,6 +687,7 @@ export function runOffseasonFreeAgency(
         team: { teamId: team.teamId, displayName: team.displayName },
         personality: team.personality,
         seasonYear,
+        baseSeasonYear,
         seed,
       });
       optionDecisions.push(decision);
@@ -638,6 +698,7 @@ export function runOffseasonFreeAgency(
             ...player.contract,
             yearsRemaining: 1,
             option: false,
+            optionType: 'none',
           },
         };
         team.roster.push(retainedPlayer);
@@ -699,7 +760,7 @@ export function runOffseasonFreeAgency(
         seasonYear,
       ),
       wave: waveForOverall(entry.player.overall),
-      expectedSalaryDollars: expectedMarketSalaryDollars(entry.player, seasonYear),
+      expectedSalaryDollars: expectedMarketSalaryDollars(entry.player, seasonYear, baseSeasonYear),
       franchisePatience:
         options.precomputedPatienceByPlayerId?.[entry.player.playerId] ??
         patienceEvaluation.patience,
@@ -768,6 +829,7 @@ export function runOffseasonFreeAgency(
         team: { teamId: team.teamId, displayName: team.displayName },
         personality: team.personality,
         seasonYear,
+        baseSeasonYear,
         patience,
         seed,
       });
@@ -802,7 +864,7 @@ export function runOffseasonFreeAgency(
     team.birdRightsCapHoldByPlayer.clear();
     let totalHolds = 0;
     for (const fa of birdRightsFas) {
-      const hold = birdRightsCapHoldDollarsFor(fa.player);
+      const hold = birdRightsCapHoldDollarsFor(fa.player, seasonYear, baseSeasonYear);
       team.birdRightsCapHoldByPlayer.set(fa.player.playerId, hold);
       totalHolds += hold;
     }
@@ -812,6 +874,8 @@ export function runOffseasonFreeAgency(
       teamId: team.teamId,
       payrollDollars: initialPayroll,
       capHoldDollars: totalHolds,
+      seasonYear,
+      baseSeasonYear,
     }).tier;
     team.capSheet = buildOffseasonCapSheet({
       teamId: team.teamId,
@@ -819,6 +883,8 @@ export function runOffseasonFreeAgency(
       capHoldDollars: totalHolds,
       birdRightsFreeAgentIds,
       tier: team.lockedTier,
+      seasonYear,
+      baseSeasonYear,
     });
     capSheets.push(team.capSheet);
   }
@@ -866,6 +932,7 @@ export function runOffseasonFreeAgency(
           team,
           wave,
           seasonYear,
+          baseSeasonYear,
           rosterMaxSize,
           seed,
           birdIncumbentPolicy: options.birdIncumbentPolicy,
@@ -921,7 +988,7 @@ export function runOffseasonFreeAgency(
       ) {
         const poisonPillLimit =
           fa.player.overall >= 82
-            ? OFFSEASON_MAX_SALARY_DOLLARS
+            ? rules.maxSalaryDollars
             : Math.round(fa.expectedSalaryDollars * 1.28);
         const canMatchTool =
           fa.player.contract.rookieScale ||
@@ -935,6 +1002,10 @@ export function runOffseasonFreeAgency(
             ? 'cap-space'
             : null;
         if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit) {
+          const matchRaise = Math.min(
+            winningOffer.raisePercent ?? 0,
+            maxRaisePercentForContractType(matchTool),
+          );
           const matchedOffer = buildContractOffer({
             offerId: offerIdFor(wave, incumbentTeam.teamId, fa.player.playerId, matchTool),
             teamId: incumbentTeam.teamId,
@@ -943,6 +1014,8 @@ export function runOffseasonFreeAgency(
             firstYearSalaryDollars: winningOffer.firstYearSalaryDollars,
             years: winningOffer.years,
             option: winningOffer.option,
+            ...(matchRaise > 0 ? { raisePercent: matchRaise } : {}),
+            ...(winningOffer.noTradeClause === true ? { noTradeClause: true } : {}),
           });
           runnerUpTeamId = winnerTeam.teamId;
           runnerUpTeamName = winnerTeam.displayName;
@@ -987,6 +1060,8 @@ export function runOffseasonFreeAgency(
           rookieScale: winningOffer.contractType === 'rookie-scale',
           option: winningOffer.option !== 'none',
           birdRights: winningOffer.contractType === 'bird-rights',
+          optionType: winningOffer.option,
+          ...(winningOffer.noTradeClause === true ? { noTradeClause: true } : {}),
         },
       };
       winnerTeam.roster.push(signedPlayer);

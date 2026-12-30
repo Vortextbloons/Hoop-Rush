@@ -292,6 +292,12 @@ export function playerProfileTagsOf(
   options: {
     readonly starter?: boolean | null;
     readonly injuryGamesRemaining?: number;
+    readonly injurySeverity?:
+      | 'day-to-day'
+      | 'short-term'
+      | 'long-term'
+      | 'season-ending'
+      | null;
   } = {},
 ): PlayerHeroTag[] {
   const tags: PlayerHeroTag[] = [];
@@ -310,8 +316,14 @@ export function playerProfileTagsOf(
     });
   }
   const injuredGames = options.injuryGamesRemaining ?? 0;
-  if (injuredGames > 0) {
-    tags.push({ label: `Out ${String(injuredGames)}G`, tone: 'red' });
+  if (injuredGames > 0 || options.injurySeverity === 'season-ending') {
+    tags.push({
+      label:
+        options.injurySeverity === 'season-ending'
+          ? 'Season-ending'
+          : `Out ${String(injuredGames)}G`,
+      tone: 'red',
+    });
   }
   return tags;
 }

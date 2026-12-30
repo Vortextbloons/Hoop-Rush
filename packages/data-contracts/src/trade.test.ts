@@ -159,4 +159,26 @@ describe('trade proposal schema', () => {
     });
     expect(parsed.sides).toHaveLength(2);
   });
+
+  it('accepts a three-team cycle', () => {
+    const parsed = tradeProposalSchema.parse({
+      sides: [
+        { teamId: 'alpha', playerIds: ['p-alpha'], assetIds: [] },
+        { teamId: 'beta', playerIds: ['p-beta'], assetIds: [] },
+        { teamId: 'gamma', playerIds: [], assetIds: ['pick-alpha-2028'] },
+      ],
+    });
+    expect(parsed.sides).toHaveLength(3);
+  });
+
+  it('rejects a proposal with the same team twice', () => {
+    expect(() =>
+      tradeProposalSchema.parse({
+        sides: [
+          { teamId: 'alpha', playerIds: ['p-alpha'], assetIds: [] },
+          { teamId: 'alpha', playerIds: ['p-beta'], assetIds: [] },
+        ],
+      }),
+    ).toThrow('duplicate trade team');
+  });
 });

@@ -2,10 +2,14 @@ import { z } from 'zod';
 import { franchiseIdSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './hot-seat-commands.ts';
 import {
+  HOT_SEAT_MAX_PLAYER_MINUTES,
   hotSeatDraftOrderSlotSchema,
   hotSeatDraftPickResultSchema,
+  hotSeatRoleExpectationSchema,
   hotSeatScenarioIdSchema,
+  hotSeatScoutReportSchema,
   hotSeatStateSchema,
+  hotSeatSummerLeagueLineSchema,
 } from './hot-seat.ts';
 import {
   hotSeatCapSummarySchema,
@@ -122,6 +126,16 @@ export const hotSeatTradeEvaluationQuerySchema = requireStateRef(
   }),
 );
 
+/** Draft-aware preview: prices live slots and future assets like execution would. */
+export const hotSeatDraftTradePreviewQuerySchema = requireStateRef(
+  queryBase.extend({
+    type: z.literal('hot-seat-draft-trade-preview-query'),
+    ...stateRefFields,
+    proposal: tradeProposalSchema,
+  }),
+);
+export type HotSeatDraftTradePreviewQuery = z.infer<typeof hotSeatDraftTradePreviewQuerySchema>;
+
 export const hotSeatTradeCountersQuerySchema = requireStateRef(
   queryBase.extend({
     type: z.literal('hot-seat-trade-counters-query'),
@@ -167,8 +181,12 @@ export const hotSeatOffseasonOfferPreviewQuerySchema = requireStateRef(
     offer: z.object({
       contractType: offseasonContractTypeSchema,
       firstYearSalaryDollars: z.number().int().positive(),
-      years: z.number().int().min(1).max(4),
+      years: z.number().int().min(1).max(5),
       option: offseasonContractOptionSchema,
+      role: hotSeatRoleExpectationSchema.optional(),
+      minutes: z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES).optional(),
+      raisePercent: z.number().min(0).max(8).optional(),
+      noTradeClause: z.boolean().optional(),
     }),
   }),
 );
@@ -214,6 +232,7 @@ export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
   hotSeatTradeBlockQuerySchema,
   hotSeatShopTradeQuerySchema,
   hotSeatTradeEvaluationQuerySchema,
+  hotSeatDraftTradePreviewQuerySchema,
   hotSeatTradeCountersQuerySchema,
   hotSeatRotationQuerySchema,
   hotSeatCapSummaryQuerySchema,
@@ -240,6 +259,14 @@ export const hotSeatDraftBoardEntrySchema = z.object({
   historicalPlayerId: z.string().min(1).max(80).optional(),
   drafted: z.boolean(),
   draftedPickNumber: z.number().int().min(1).max(60).nullable(),
+  /** Fogged identity report (strengths, character, health, combine). */
+  report: hotSeatScoutReportSchema.optional(),
+  /** True once this prospect is in the post-draft UDFA pool. */
+  undrafted: z.boolean().optional(),
+  /** True once the user invited this prospect to summer league. */
+  summerLeagueInvited: z.boolean().optional(),
+  /** True once the user signed this UDFA to a roster spot. */
+  udfaSigned: z.boolean().optional(),
 });
 export type HotSeatDraftBoardEntry = z.infer<typeof hotSeatDraftBoardEntrySchema>;
 
@@ -256,7 +283,14 @@ export const hotSeatDraftBoardViewSchema = z.object({
   workoutsRemaining: z.number().int().min(0).max(3),
   order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
   picks: z.array(hotSeatDraftPickResultSchema).max(60),
-  entries: z.array(hotSeatDraftBoardEntrySchema).min(1).max(200),
+  entries: z.array(hotSeatDraftBoardEntrySchema).min(1).max(220),
+  summerLeagueInviteIds: z.array(z.string().min(1).max(80)).max(10).optional(),
+  summerLeagueLines: z.array(hotSeatSummerLeagueLineSchema).max(10).optional(),
+  udfaSignedProspectIds: z.array(z.string().min(1).max(80)).max(3).optional(),
+  /** Picks the user owns in the live order (for draft-night trades). */
+  userPickIds: z.array(z.string().min(1).max(80)).max(60).optional(),
+  /** Real historical prospects in this class (0 for a fully synthetic class). */
+  historicalProspectCount: z.number().int().min(0).max(60).optional(),
 });
 export type HotSeatDraftBoardView = z.infer<typeof hotSeatDraftBoardViewSchema>;
 
@@ -294,10 +328,38 @@ export const hotSeatTradeEvaluationViewSchema = z.object({
     .max(32),
   user: hotSeatTeamTradeEvaluationViewSchema.nullable(),
   partner: hotSeatTeamTradeEvaluationViewSchema.nullable(),
+  others: z.array(hotSeatTeamTradeEvaluationViewSchema).max(2).default([]),
   partnerAccepted: z.boolean(),
   acceptedByAll: z.boolean(),
 });
 export type HotSeatTradeEvaluationView = z.infer<typeof hotSeatTradeEvaluationViewSchema>;
+
+/** Read-only draft-night package verdict (same gates as execution). */
+export const hotSeatDraftTradePreviewViewSchema = z.object({
+  legal: z.boolean(),
+  executable: z.boolean(),
+  partnerAccepted: z.boolean().nullable(),
+  partnerTeamId: franchiseIdSchema.nullable(),
+  reasons: z.array(z.string().min(1).max(320)).max(16),
+  violations: z
+    .array(
+      z.object({
+        code: z.string().min(1).max(64),
+        message: z.string().min(1).max(320),
+      }),
+    )
+    .max(16),
+  rosterCountsAfter: z
+    .array(
+      z.object({
+        teamId: franchiseIdSchema,
+        standard: z.number().int().min(0).max(30),
+        twoWay: z.number().int().min(0).max(10),
+      }),
+    )
+    .max(2),
+});
+export type HotSeatDraftTradePreviewView = z.infer<typeof hotSeatDraftTradePreviewViewSchema>;
 
 export const hotSeatStandingRowViewSchema = z.object({
   teamId: franchiseIdSchema,
@@ -356,6 +418,10 @@ export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
   responseBase.extend({
     type: z.literal('hot-seat-trade-evaluation'),
     evaluation: hotSeatTradeEvaluationViewSchema,
+  }),
+  responseBase.extend({
+    type: z.literal('hot-seat-draft-trade-preview'),
+    preview: hotSeatDraftTradePreviewViewSchema,
   }),
   responseBase.extend({
     type: z.literal('hot-seat-trade-counters'),

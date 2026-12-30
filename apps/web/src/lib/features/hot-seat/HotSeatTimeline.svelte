@@ -329,4 +329,46 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-timeline-head {
+      gap: 0.732rem 1.22rem;
+    }
+    .hs-timeline-list {
+      gap: 0.549rem;
+    }
+    .hs-timeline-row {
+      gap: 0.671rem;
+      padding: 0.183rem 0;
+    }
+    .hs-timeline-icon {
+      width: 2.48rem;
+      height: 2.48rem;
+    }
+    .hs-timeline-card {
+      gap: 0.305rem;
+      padding: 0.671rem 0.854rem;
+    }
+    .hs-timeline-card-top {
+      gap: 0.366rem 0.549rem;
+    }
+    .hs-timeline-team {
+      padding: 0.122rem 0.366rem;
+      font-size: 0.8184rem;
+    }
+    .hs-timeline-you {
+      font-size: 0.8255rem;
+    }
+    .hs-timeline-context {
+      font-size: 0.8255rem;
+    }
+    .hs-timeline-title {
+      font-size: 1.037rem;
+    }
+    .hs-timeline-detail {
+      font-size: 0.915rem;
+    }
+  }
 </style>

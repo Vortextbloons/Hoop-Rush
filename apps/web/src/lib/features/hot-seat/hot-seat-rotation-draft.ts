@@ -13,6 +13,7 @@ import {
   hotSeatRotationProjectionFor,
   rebalanceHotSeatMinuteTargets,
   resolveHotSeatRotation,
+  type HotSeatRotationOptions,
 } from '@hoop-rush/engine';
 import { userRosterOf } from './hot-seat-presentation.js';
 
@@ -49,8 +50,9 @@ function fullMinuteMap(
 export function createHotSeatRotationDraft(
   roster: readonly HotSeatPlayer[],
   coaching: HotSeatCoaching,
+  options?: HotSeatRotationOptions,
 ): HotSeatRotationDraft {
-  const resolution = resolveHotSeatRotation(roster, coaching, null);
+  const resolution = resolveHotSeatRotation(roster, coaching, null, options);
   return {
     startingFive: [...resolution.starters],
     minuteTargets: fullMinuteMap(roster, resolution.minuteTargets),
@@ -61,6 +63,7 @@ export function createHotSeatRotationDraft(
 export function createAutoRotationDraft(
   roster: readonly HotSeatPlayer[],
   coaching: { readonly developmentPlayerId?: string | null } = {},
+  options?: HotSeatRotationOptions,
 ): HotSeatRotationDraft {
   const resolution = resolveHotSeatRotation(
     roster,
@@ -70,6 +73,7 @@ export function createAutoRotationDraft(
         : { developmentPlayerId: coaching.developmentPlayerId }),
     },
     null,
+    options,
   );
   return {
     startingFive: [...resolution.starters],
@@ -258,9 +262,19 @@ export function draftProjection(
   health?: HotSeatTeamHealth | null,
 ): HotSeatRotationProjection {
   const roster = userRosterOf(state);
+  const teamHealth = health ?? state.season.health[state.userTeamId];
   return hotSeatRotationProjectionFor(
     roster,
     rotationDraftCoaching(state.coaching, draft),
-    health ?? state.season.health[state.userTeamId],
+    teamHealth,
+    {
+      phase: state.phase,
+      twoWayGamesPlayed: new Map(
+        Object.entries(teamHealth?.players ?? {}).map(([playerId, entry]) => [
+          playerId,
+          entry.gamesPlayed,
+        ]),
+      ),
+    },
   );
 }

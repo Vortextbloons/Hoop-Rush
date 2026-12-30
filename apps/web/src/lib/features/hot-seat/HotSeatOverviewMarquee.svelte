@@ -1068,4 +1068,120 @@
       }
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-marquee-top {
+      gap: 0.488rem 0.976rem;
+      padding: 1.098rem 1.403rem 0.122rem;
+    }
+    .hs-marquee-kicker {
+      gap: 0.305rem 0.5124rem;
+      font-size: 0.9516rem;
+    }
+    .hs-marquee-deadline {
+      gap: 0.3904rem;
+      padding: 0.2684rem 0.671rem;
+      font-size: 0.9144rem;
+    }
+    .hs-marquee-teams {
+      gap: 0.671rem 1.22rem;
+      padding: 0.549rem 1.403rem 1.037rem;
+    }
+    .hs-marquee-team {
+      gap: 1.098rem;
+    }
+    .hs-marquee-crest {
+      padding: 0.488rem;
+    }
+    .hs-marquee-team-copy {
+      gap: 0.1952rem;
+    }
+    .hs-marquee-team-top {
+      gap: 0.549rem;
+    }
+    .hs-marquee-you {
+      padding: 0.1952rem 0.488rem;
+      font-size: 0.8184rem;
+    }
+    .hs-marquee-team-meta {
+      gap: 0.244rem 0.61rem;
+      font-size: 0.915rem;
+    }
+    .hs-marquee-record {
+      font-size: 1.4336rem;
+    }
+    .hs-marquee-center {
+      gap: 0.1952rem;
+      padding-inline: 0.183rem;
+    }
+    .hs-marquee-at {
+      width: 3.534rem;
+      height: 3.534rem;
+      font-size: 1.6585rem;
+    }
+    .hs-marquee-date {
+      font-size: 1.0856rem;
+    }
+    .hs-marquee-slot {
+      font-size: 0.8382rem;
+    }
+    .hs-marquee-footer {
+      gap: 0.793rem 1.22rem;
+      padding: 0.8296rem 1.403rem 1.0004rem;
+    }
+    .hs-marquee-context {
+      gap: 0.427rem;
+    }
+    .hs-marquee-form-row,
+    .hs-marquee-last {
+      gap: 0.3904rem 0.671rem;
+    }
+    .hs-marquee-context-label {
+      font-size: 0.889rem;
+    }
+    .hs-marquee-opening {
+      font-size: 0.9144rem;
+    }
+    .hs-marquee-form-pills {
+      gap: 0.2196rem;
+    }
+    .hs-form-pill {
+      font-size: 0.8128rem;
+    }
+    .hs-marquee-stat {
+      font-size: 0.9144rem;
+    }
+    .hs-last-badge {
+      padding: 0.122rem 0.3904rem;
+      font-size: 0.8184rem;
+    }
+    .hs-last-score {
+      font-size: 1.2096rem;
+    }
+    .hs-last-opponent {
+      font-size: 0.9144rem;
+    }
+    .hs-marquee-actions {
+      gap: 0.5124rem;
+    }
+    .hs-marquee-actions :global(.ui-btn) {
+      padding-inline: 1.0004rem;
+      font-size: 0.9516rem;
+    }
+    .hs-marquee-actions :global(.ui-btn.hs-sim-cta[data-tone='primary']) {
+      padding-inline: 1.403rem;
+      font-size: 1.2992rem;
+    }
+    .hs-marquee-live {
+      gap: 0.549rem;
+      padding: 0.61rem 1.403rem 0.7076rem;
+      font-size: 0.9398rem;
+    }
+    .hs-marquee-empty {
+      gap: 0.793rem;
+      padding: 1.647rem 1.464rem 1.708rem;
+    }
+  }
 </style>

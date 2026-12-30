@@ -1,5 +1,8 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { resolve } from '$app/paths';
+  import { ArrowLeft } from '@lucide/svelte';
+  import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
@@ -60,7 +63,7 @@
   as="section"
   width="full"
   padding="none"
-  class="hs-mode-page px-2.5 pt-2.5 pb-[calc(var(--bottom-chrome-height,0px)+1.5rem)] sm:px-4 sm:pt-3 md:px-6 md:pb-12"
+  class="hs-mode-page px-2 pt-2 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-3 sm:pt-3 md:px-4 md:pt-3.5 md:pb-10"
 >
   <div
     class="hs-root hs-shell"
@@ -68,6 +71,16 @@
     style={themeVarsForScenario(activeScenarioId)}
   >
     <HotSeatArenaBackdrop mode={backdropMode} />
+
+    {#if controller?.viewMode !== 'hub'}
+      <div class="hs-mode-topbar">
+        <a class="hs-mode-back" href={resolve('/')} aria-label="Back to modes menu">
+          <ArrowLeft size={16} aria-hidden="true" />
+          <span>Modes</span>
+        </a>
+        <LiteModeToggle />
+      </div>
+    {/if}
 
     {#key startupError !== null ? 'startup-error' : controller === null || !controller.loaded ? 'loading' : controller.error !== null && activeRun === null && controller.viewMode !== 'shelf' ? 'load-error' : `${controller.viewMode}:${activeRun?.runId ?? 'none'}`}
       <div class="hs-enter">
@@ -163,6 +176,47 @@
 </PageShell>
 
 <style>
+  .hs-mode-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.65rem;
+  }
+
+  .hs-mode-back {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.4rem;
+    min-height: 2.75rem;
+    padding: 0.4rem 0.85rem;
+    border: 1px solid var(--hs-line-strong);
+    border-radius: 0.3rem;
+    background: var(--hs-surface-1);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: var(--hs-text-ui);
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    transition:
+      color 150ms ease,
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .hs-mode-back:hover {
+    color: var(--hs-ink);
+    border-color: var(--hs-line-strong);
+    background: var(--hs-surface-2);
+  }
+
+  .hs-mode-back:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
   /* The replay docks to the right edge (hub stays visible on the left)
      instead of centering. It still needs room for two box-score panels,
      so it runs wider than the xl dialog cap while keeping gutters. */
@@ -170,8 +224,8 @@
     left: auto;
     right: 1rem;
     transform: translateY(-50%);
-    width: min(60rem, calc(100vw - 2rem)) !important;
-    max-width: min(60rem, calc(100vw - 2rem)) !important;
+    width: min(68rem, calc(100vw - 2rem)) !important;
+    max-width: min(68rem, calc(100vw - 2rem)) !important;
     max-height: 92dvh;
   }
 

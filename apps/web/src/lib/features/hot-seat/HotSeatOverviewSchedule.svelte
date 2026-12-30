@@ -365,4 +365,109 @@
       font-size: 0.86rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-schedule-head {
+      gap: 0.549rem 1.22rem;
+      padding: 0.8784rem 1.098rem;
+    }
+    .hs-schedule-title {
+      gap: 0.1952rem;
+    }
+    .hs-schedule-meta {
+      gap: 0.427rem 0.671rem;
+      font-size: 0.9144rem;
+    }
+    .hs-schedule-meta-item {
+      gap: 0.244rem;
+      padding-right: 0.671rem;
+    }
+    .hs-schedule-meta-item strong {
+      font-size: 1.1092rem;
+    }
+    .hs-schedule-deadline {
+      padding: 0.244rem 0.5856rem;
+      font-size: 0.8636rem;
+    }
+    .hs-schedule-body {
+      padding: 0.8784rem 0.915rem 0.9516rem;
+    }
+    .hs-schedule-body :global(.hs-gd),
+    .hs-schedule-body :global(.season-sim-surface) {
+      gap: 0.5856rem;
+    }
+    .hs-schedule-body :global(.cal) {
+      gap: 0.488rem;
+    }
+    .hs-schedule-body :global(.cal-jump) {
+      gap: 0.2684rem;
+    }
+    .hs-schedule-body :global(.cal-jump-btn) {
+      padding: 0.2684rem 0.6344rem;
+    }
+    .hs-schedule-body :global(.cal-jump-name) {
+      font-size: 0.9272rem;
+    }
+    .hs-schedule-body :global(.cal-jump-meta) {
+      font-size: 0.8128rem;
+    }
+    .hs-schedule-body :global(.cal-viewport) {
+      gap: 0.549rem;
+      padding-right: 0.2288rem;
+    }
+    .hs-schedule-body :global(.cal-weekdays) {
+      padding: 0.244rem 0.305rem;
+    }
+    .hs-schedule-body :global(.cal-weekdays span) {
+      font-size: 0.792rem;
+    }
+    .hs-schedule-body :global(.cal-grid) {
+      gap: 0.0762rem;
+      padding: 0.0762rem;
+    }
+    .hs-schedule-body :global(.cal-grid .cell) {
+      padding: 0.3416rem 0.4148rem;
+    }
+    .hs-schedule-body :global(.cal-grid .cell-off .cell-date) {
+      font-size: 0.7788rem;
+    }
+    .hs-schedule-body :global(.cal-grid .game) {
+      padding: 0.3416rem 0.4148rem;
+    }
+    .hs-schedule-body :global(.cal-grid .g-logo),
+    .hs-schedule-body :global(.cal-grid .g-logo .team-logo[data-size='lg']) {
+      width: 2.914rem;
+      height: 2.914rem;
+    }
+    .hs-schedule-body :global(.cal-grid .cell-game:has(> .game:nth-child(2)) .g-logo),
+    .hs-schedule-body
+      :global(.cal-grid .cell-game:has(> .game:nth-child(2)) .g-logo .team-logo[data-size='lg']) {
+      width: 2.17rem;
+      height: 2.17rem;
+    }
+    .hs-schedule-body :global(.cal-grid .abbr) {
+      font-size: 1.239rem;
+    }
+    .hs-schedule-body :global(.cal-grid .g-date strong) {
+      font-size: 0.8052rem;
+    }
+    .hs-schedule-body :global(.cal-grid .vs) {
+      font-size: 0.792rem;
+    }
+    .hs-schedule-body :global(.cal-grid .next),
+    .hs-schedule-body :global(.cal-grid .wl) {
+      padding: 0.0488rem 0.2684rem;
+      font-size: 0.792rem;
+    }
+    .hs-schedule-body :global(.hs-gd-inspector) {
+      gap: 0.549rem;
+      padding: 0.7076rem 0.854rem;
+    }
+    .hs-schedule-body :global(.hs-gd-close-btn) {
+      width: 2.48rem;
+      height: 2.48rem;
+    }
+  }
 </style>

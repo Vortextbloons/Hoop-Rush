@@ -514,8 +514,8 @@ function considerVariant(
       });
       const offer: TradeOffer = {
         offerId: `offer-${hex32(fnv1a32(offerKey))}`,
-        shopTeamId: proposal.sides[0].teamId,
-        partnerTeamId: proposal.sides[1].teamId,
+        shopTeamId: proposal.sides[0]?.teamId ?? shopTeamId,
+        partnerTeamId: proposal.sides[1]?.teamId ?? partnerTeamId,
         partnerPersonality: partnerEvaluation.personality,
         proposal,
         returnValueToShopTeam: roundValue(combo.valueToShop),

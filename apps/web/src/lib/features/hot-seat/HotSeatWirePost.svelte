@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { HotSeatTeam, WireFeedPost } from '@hoop-rush/data-contracts';
+  import type { HotSeatTeam, WireFeedPost, WirePersona } from '@hoop-rush/data-contracts';
   import {
     BadgeCheck,
     Bookmark,
@@ -12,11 +12,13 @@
     Share2,
   } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import HotSeatWireAvatar from './HotSeatWireAvatar.svelte';
   import { cleanWireText, teamIdentityOf, wirePersonaMeta } from './hot-seat-presentation.js';
   import {
     formatSocialCount,
     wireEngagementForPost,
     wireHeatLabel,
+    wirePostAgeLabel,
     wireRepliesForPost,
   } from './hot-seat-wire-social.js';
 
@@ -27,6 +29,10 @@
     readonly color: string;
     readonly verified?: boolean;
     readonly label?: string;
+    /** Wire persona illustration; omitted for custom authors such as the player. */
+    readonly persona?: WirePersona | null;
+    /** Team crest avatar for front-office posts. */
+    readonly team?: HotSeatTeam | null;
   }
 
   let {
@@ -35,6 +41,7 @@
     seasonKey = undefined,
     author = undefined,
     threaded = false,
+    timestamp = undefined,
   }: {
     post: WireFeedPost;
     team?: HotSeatTeam | null;
@@ -43,6 +50,8 @@
     author?: WirePostAuthor;
     /** Draws the timeline connector under the avatar, social-thread style. */
     threaded?: boolean;
+    /** Overrides the deterministic timeline age (used for freshly composed posts). */
+    timestamp?: string;
   } = $props();
 
   const persona = $derived(wirePersonaMeta(post.persona));
@@ -54,6 +63,7 @@
       color: persona.color,
       verified: persona.verified,
       label: persona.label,
+      persona: post.persona,
     },
   );
   const engagement = $derived(wireEngagementForPost(post));
@@ -61,6 +71,7 @@
   const replies = $derived(wireRepliesForPost(post));
   const headline = $derived(cleanWireText(post.headline));
   const body = $derived(cleanWireText(post.body));
+  const ageLabel = $derived(timestamp ?? wirePostAgeLabel(post));
 
   let liked = $state(false);
   let reposted = $state(false);
@@ -81,9 +92,14 @@
 
 <article class="hs-wire-post" data-heat={heat}>
   <div class="hs-wire-post-avatarwrap">
-    <span class="hs-wire-post-avatar" style:--persona-color={account.color} aria-hidden="true">
-      {account.initials}
-    </span>
+    <HotSeatWireAvatar
+      persona={account.persona ?? null}
+      team={account.team ?? null}
+      {seasonKey}
+      initials={account.initials}
+      color={account.color}
+      size="lg"
+    />
     {#if threaded}
       <span class="hs-wire-post-thread" aria-hidden="true"></span>
     {/if}
@@ -96,6 +112,8 @@
         <BadgeCheck size={15} class="hs-wire-post-verified" aria-label="Verified account" />
       {/if}
       <span class="hs-wire-post-handle">{account.handle}</span>
+      <span class="hs-wire-post-sep" aria-hidden="true">·</span>
+      <span class="hs-wire-post-time">{ageLabel}</span>
       {#if account.label}
         <span class="hs-wire-post-persona">{account.label}</span>
       {/if}
@@ -201,9 +219,12 @@
       <div class="hs-wire-replies">
         {#each replies as reply (`${reply.handle}-${reply.text.slice(0, 12)}`)}
           <div class="hs-wire-reply">
-            <span class="hs-wire-reply-avatar" style:background={reply.color} aria-hidden="true">
-              {reply.initials}
-            </span>
+            <HotSeatWireAvatar
+              persona={reply.persona}
+              size="sm"
+              initials={reply.initials}
+              color={reply.color}
+            />
             <div class="min-w-0">
               <span class="hs-wire-reply-head">
                 <strong>{reply.authorName}</strong>
@@ -256,28 +277,6 @@
     align-items: center;
   }
 
-  .hs-wire-post-avatar {
-    display: grid;
-    width: 2.75rem;
-    height: 2.75rem;
-    place-items: center;
-    border-radius: 999px;
-    background: linear-gradient(
-      145deg,
-      color-mix(in oklab, var(--persona-color) 92%, #f3f1eb) 0%,
-      var(--persona-color) 58%,
-      color-mix(in oklab, var(--persona-color) 72%, #0b0c10) 100%
-    );
-    box-shadow:
-      0 0 0 2px color-mix(in oklab, var(--persona-color) 45%, transparent),
-      inset 0 1px 0 rgb(255 255 255 / 0.35);
-    color: #0b0c10;
-    font-family: var(--hs-font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: 0.02em;
-  }
-
   .hs-wire-post-thread {
     width: 2px;
     flex: 1;
@@ -307,6 +306,18 @@
     color: var(--hs-dim);
     font-size: 0.8rem;
     text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-wire-post-sep {
+    color: var(--hs-dim);
+    font-size: 0.78rem;
+  }
+
+  .hs-wire-post-time {
+    color: var(--hs-dim);
+    font-size: 0.74rem;
+    font-variant-numeric: tabular-nums;
     white-space: nowrap;
   }
 
@@ -456,19 +467,6 @@
     min-width: 0;
   }
 
-  .hs-wire-reply-avatar {
-    display: grid;
-    width: 1.9rem;
-    height: 1.9rem;
-    flex: none;
-    place-items: center;
-    border-radius: 999px;
-    color: #0b0c10;
-    font-family: var(--hs-font-display);
-    font-size: 0.66rem;
-    font-weight: 800;
-  }
-
   .hs-wire-reply-head {
     display: flex;
     flex-wrap: wrap;
@@ -507,14 +505,80 @@
       padding: 0.8rem 0.75rem;
     }
 
-    .hs-wire-post-avatar {
-      width: 2.5rem;
-      height: 2.5rem;
-      font-size: 0.85rem;
-    }
-
     .hs-wire-post-headline {
       font-size: 1.12rem;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-wire-post {
+      gap: 0.854rem;
+      padding: 1.098rem 1.159rem;
+    }
+    .hs-wire-post-avatar {
+      width: 3.41rem;
+      height: 3.41rem;
+      font-size: 1.121rem;
+    }
+    .hs-wire-post-name {
+      font-size: 1.062rem;
+    }
+    .hs-wire-post-handle {
+      font-size: 0.976rem;
+    }
+    .hs-wire-post-persona {
+      padding: 0.0976rem 0.61rem;
+      font-size: 0.8636rem;
+    }
+    .hs-wire-post-heat {
+      gap: 0.305rem;
+      padding: 0.0976rem 0.61rem;
+      font-size: 0.8636rem;
+    }
+    .hs-wire-post-team,
+    .hs-wire-post-player {
+      gap: 0.427rem;
+      padding: 0.1464rem 0.671rem;
+      font-size: 0.9144rem;
+    }
+    .hs-wire-post-headline {
+      font-size: 1.4336rem;
+    }
+    .hs-wire-post-body {
+      font-size: 1.0675rem;
+    }
+    .hs-wire-post-actions {
+      gap: 0.183rem 0.488rem;
+    }
+    .hs-wire-action {
+      gap: 0.427rem;
+      padding: 0.366rem 0.61rem;
+      font-size: 0.9516rem;
+    }
+    .hs-wire-replies {
+      gap: 0.732rem;
+      padding-top: 0.854rem;
+    }
+    .hs-wire-reply {
+      gap: 0.671rem;
+    }
+    .hs-wire-reply-avatar {
+      width: 2.356rem;
+      height: 2.356rem;
+      font-size: 0.8382rem;
+    }
+    .hs-wire-reply-head {
+      gap: 0.183rem 0.549rem;
+      font-size: 0.9516rem;
+    }
+    .hs-wire-reply p {
+      font-size: 0.976rem;
+    }
+    .hs-wire-reply-likes {
+      gap: 0.366rem;
+      font-size: 0.9144rem;
     }
   }
 </style>

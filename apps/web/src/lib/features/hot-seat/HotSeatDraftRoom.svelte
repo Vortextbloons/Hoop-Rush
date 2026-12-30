@@ -427,4 +427,40 @@
       animation: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-draft-room-head {
+      gap: 1.037rem 1.342rem;
+      padding: 1.342rem 1.525rem 1.22rem;
+    }
+    .hs-draft-room-eyebrow {
+      font-size: 0.889rem;
+    }
+    .hs-draft-room-sub {
+      font-size: 1.0004rem;
+    }
+    .hs-draft-room-actions {
+      gap: 0.549rem;
+    }
+    .hs-draft-room-chip {
+      gap: 0.427rem;
+      padding: 0.3172rem 0.7076rem;
+      font-size: 0.889rem;
+    }
+    .hs-draft-room-body {
+      gap: 1.22rem;
+    }
+    .hs-draft-room-alert {
+      padding: 1.037rem 1.525rem 0;
+    }
+    .hs-draft-room-state {
+      padding: 1.403rem 1.525rem 1.525rem;
+    }
+    .hs-draft-room-bridge {
+      gap: 0.793rem;
+      font-size: 0.8636rem;
+    }
+  }
 </style>

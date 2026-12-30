@@ -185,7 +185,7 @@ describe('HotSeatWorkerCore', () => {
       ...base('req-eval-fleece'),
       type: 'hot-seat-trade-evaluation-query',
       state,
-      proposal: proposal as never,
+      proposal: proposal,
     });
     expect(state).toEqual(before);
     if (evaluated?.type !== 'hot-seat-trade-evaluation') throw new Error('expected evaluation');
@@ -212,7 +212,7 @@ describe('HotSeatWorkerCore', () => {
       ...base('req-eval-deadline'),
       type: 'hot-seat-trade-evaluation-query',
       state: afterDeadline,
-      proposal: proposal as never,
+      proposal: proposal,
     });
     if (deadlineEvaluated?.type !== 'hot-seat-trade-evaluation') {
       throw new Error('expected evaluation');
@@ -233,6 +233,51 @@ describe('HotSeatWorkerCore', () => {
     if (deadlineExecuted.type !== 'hot-seat-dispatched') throw new Error('expected dispatched');
     expect(deadlineExecuted.result.status).toBe('rejected');
     expect(deadlineExecuted.result.rejection?.code).toBe('trade-deadline-passed');
+  });
+
+  test('draft-trade preview query prices a live pick swap without mutating state', async () => {
+    const core = new HotSeatWorkerCore({ fetchBytes: createFixtureFetch().fetchBytes });
+    const created = await createSasRun(core, 'req-create-preview');
+    const draftReady = structuredClone(created);
+    draftReady.phase = 'lottery-and-draft';
+    draftReady.season.completedRegularSlots = 82;
+    const revealedMessage = await dispatch(
+      core,
+      draftReady,
+      { type: 'reveal-hot-seat-lottery', entries: 14 },
+      'req-reveal-preview',
+    );
+    if (revealedMessage.type !== 'hot-seat-dispatched') throw new Error('expected dispatched');
+    const revealed = revealedMessage.state;
+    const draft = revealed.draft;
+    if (draft === null) throw new Error('expected draft');
+    const remaining = draft.order.slice(draft.picks.length);
+    const userSlot = remaining.find((slot) => slot.teamId === revealed.userTeamId);
+    const partnerSlot = remaining.find((slot) => slot.teamId !== revealed.userTeamId);
+    if (userSlot === undefined || partnerSlot === undefined) {
+      throw new Error('expected live slots for both teams');
+    }
+    const proposal = {
+      sides: [
+        { teamId: revealed.userTeamId, playerIds: [], assetIds: [userSlot.pickId] },
+        { teamId: partnerSlot.teamId, playerIds: [], assetIds: [partnerSlot.pickId] },
+      ],
+    };
+    const before = structuredClone(revealed);
+    const previewed = await core.handle({
+      ...base('req-draft-preview'),
+      type: 'hot-seat-draft-trade-preview-query',
+      state: revealed,
+      proposal,
+    });
+    expect(revealed).toEqual(before);
+    if (previewed?.type !== 'hot-seat-draft-trade-preview') {
+      throw new Error('expected draft trade preview');
+    }
+    expect(previewed.preview.partnerTeamId).toBe(partnerSlot.teamId);
+    expect(typeof previewed.preview.legal).toBe('boolean');
+    expect(typeof previewed.preview.executable).toBe('boolean');
+    expect(previewed.preview.rosterCountsAfter).toHaveLength(2);
   });
 
   test('remembered dispatches keep only the latest retries for the active run', async () => {

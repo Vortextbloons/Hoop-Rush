@@ -8,6 +8,8 @@ export {
 export {
   buildHistoricalDraftClass,
   historicalDraftClassProspects,
+  historicalDraftYearOf,
+  historicalDraftYears,
   type BuildHistoricalDraftClassInput,
   type HistoricalDraftClassResult,
 } from './draft-class.ts';

@@ -1756,4 +1756,79 @@
       display: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-gd :global(.season-sim-surface) {
+      gap: 0.549rem;
+    }
+    .hs-gd :global(.sim-strip) {
+      padding: 0.7076rem 0.9516rem;
+      gap: 0.61rem 0.915rem;
+    }
+    .hs-gd :global(.sim-eyebrow) {
+      font-size: 0.8731rem;
+    }
+    .hs-gd :global(.sim-actions) {
+      gap: 0.366rem;
+    }
+    .hs-gd :global(.sim-actions .ui-btn) {
+      padding-inline: 0.7076rem;
+      font-size: 0.9272rem;
+    }
+    .hs-gd-crests {
+      gap: 0.3416rem;
+    }
+    .hs-gd-crest-sep {
+      font-size: 1.037rem;
+    }
+    .hs-gd-deadline {
+      gap: 0.488rem;
+      padding: 0.7564rem 0.9516rem;
+    }
+    .hs-gd-bar {
+      gap: 0.488rem 1.037rem;
+      padding: 0.5124rem 0.8784rem;
+    }
+    .hs-gd-bar-group {
+      gap: 0.5124rem;
+    }
+    .hs-gd-bar-label {
+      font-size: 0.9144rem;
+    }
+    .hs-gd-box-btn {
+      gap: 0.3416rem;
+      padding: 0.183rem 0.5856rem;
+      font-size: 0.9144rem;
+    }
+    .hs-gd-form-pill {
+      font-size: 0.8382rem;
+    }
+    .hs-gd-stat-pair {
+      font-size: 0.9398rem;
+    }
+    .hs-gd-last-wl {
+      padding: 0.122rem 0.4148rem;
+      font-size: 0.8382rem;
+    }
+    .hs-gd-inspector {
+      gap: 0.671rem;
+      padding: 0.8784rem 1.037rem;
+    }
+    .hs-gd-close-btn {
+      width: 2.79rem;
+      height: 2.79rem;
+    }
+    .hs-gd-legend {
+      gap: 0.488rem 1.098rem;
+      padding: 0.549rem 0.854rem;
+    }
+    .hs-gd-key {
+      gap: 0.366rem;
+    }
+    .hs-gd-last-fresh {
+      padding: 0.122rem 0.366rem;
+    }
+  }
 </style>

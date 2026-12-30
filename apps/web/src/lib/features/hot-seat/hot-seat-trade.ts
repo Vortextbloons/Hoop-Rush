@@ -1,6 +1,8 @@
 import type {
   HotSeatDraftAsset,
+  HotSeatIncomingTradeOffer,
   HotSeatPlayer,
+  HotSeatState,
   HotSeatTradeEvaluationView,
   PlayerId,
   TradeProposal,
@@ -59,6 +61,123 @@ export type TradeAssetLine =
 export interface TradeProposalLines {
   readonly sent: readonly TradeAssetLine[];
   readonly received: readonly TradeAssetLine[];
+  /** Team whose package the user receives (predecessor in the deal cycle). */
+  readonly receivedFromTeamId: string | null;
+}
+
+export type TradeMarketWindowKey = 'quiet-early' | 'ramp-up' | 'deadline-week' | 'offseason';
+
+export function tradeMarketWindowOf(input: {
+  readonly phase: string;
+  readonly completedRegularSlots: number;
+  readonly tradeDeadlineSlot: number;
+}): { readonly key: TradeMarketWindowKey; readonly label: string; readonly detail: string } {
+  if (input.phase === 'options-extensions-fa') {
+    return {
+      key: 'offseason',
+      label: 'Offseason market',
+      detail: 'Post-free-agency deals are live on the wire.',
+    };
+  }
+  if (input.phase !== 'regular-season') {
+    return {
+      key: 'quiet-early',
+      label: 'Market quiet',
+      detail: 'The phone tree wakes up with the season.',
+    };
+  }
+  const slot = input.completedRegularSlots;
+  const deadline = input.tradeDeadlineSlot;
+  if (slot >= deadline) {
+    return {
+      key: 'deadline-week',
+      label: 'Deadline passed',
+      detail: 'The in-season window is shut.',
+    };
+  }
+  if (slot >= deadline - 6) {
+    return {
+      key: 'deadline-week',
+      label: 'Deadline week',
+      detail: 'Phones are hot — rivals close or fold by the slot.',
+    };
+  }
+  if (slot >= deadline - 13) {
+    return {
+      key: 'ramp-up',
+      label: 'Ramp-up',
+      detail: 'Buyers and sellers are starting to blink first.',
+    };
+  }
+  return {
+    key: 'quiet-early',
+    label: 'Quiet early market',
+    detail: 'Feelers and rumors — real frameworks take shape later.',
+  };
+}
+
+export function incomingOfferExpiryLabel(offer: {
+  readonly expiresSlot: number | null;
+  readonly marketWindow: string;
+}): string {
+  if (offer.marketWindow === 'offseason' || offer.expiresSlot === null) {
+    return 'Lapses when the offseason ends';
+  }
+  return `Expires after G${String(offer.expiresSlot)}`;
+}
+
+/**
+ * Inbox offers that are actually live right now, mirroring the engine
+ * expiry owner: same season, inside the window that created the offer,
+ * inside its slot clock (never past the deadline), and still owned by
+ * the teams that pitched them. Derived shop pitches are not included —
+ * those live on the trade block with no clock.
+ */
+export function liveHotSeatIncomingOffers(
+  run: HotSeatState,
+): readonly HotSeatIncomingTradeOffer[] {
+  const teamByPlayer = new Map(run.players.map((player) => [player.playerId as string, player.teamId]));
+  const ownerByAsset = new Map(run.draftAssets.map((asset) => [asset.pickId, asset.ownerTeamId]));
+  const ownershipStale = (offer: HotSeatIncomingTradeOffer): boolean =>
+    offer.proposal.sides.some(
+      (side) =>
+        side.playerIds.some((playerId) => teamByPlayer.get(playerId as string) !== side.teamId) ||
+        side.assetIds.some((assetId) => ownerByAsset.get(assetId) !== side.teamId),
+    );
+  return (run.incomingTradeOffers ?? [])
+    .filter((offer) => {
+      if (offer.status !== 'pending') return false;
+      if (offer.seasonKey !== run.seasonKey) return false;
+      if (ownershipStale(offer)) return false;
+      if (offer.marketWindow === 'offseason' || offer.expiresSlot === null) {
+        return run.phase === 'options-extensions-fa';
+      }
+      if (run.phase !== 'regular-season') return false;
+      if (run.season.completedRegularSlots >= run.header.tradeDeadlineSlot) return false;
+      return run.season.completedRegularSlots <= offer.expiresSlot;
+    })
+    .sort((left, right) => {
+      const leftSlot = left.expiresSlot ?? 99;
+      const rightSlot = right.expiresSlot ?? 99;
+      return leftSlot - rightSlot || left.offerId.localeCompare(right.offerId);
+    });
+}
+
+export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
+  untouchable: 'Untouchable',
+  'franchise-core': 'Franchise core',
+  available: 'Available',
+  expiring: 'Expiring',
+  'win-now-chip': 'Win-now chip',
+  'rebuild-chip': 'Rebuild chip',
+  sweetener: 'Sweetener',
+  'salary-match': 'Salary match',
+  'demand-watch': 'Demand watch',
+  'rival-interest': 'Rival interest',
+};
+
+export function tradeBlockTagLabel(tag: string): string {
+  return TRADE_BLOCK_TAG_LABELS[tag] ?? tag;
 }
 
 export type TradeHeadline =
@@ -157,14 +276,19 @@ export function tradeProposalLines(
   abbrOf: (id: string) => string,
   scenarioId: string | undefined,
 ): TradeProposalLines {
-  const userSide = proposal.sides.find((side) => side.teamId === userTeamId);
-  const otherSide = proposal.sides.find((side) => side.teamId !== userTeamId);
-  if (userSide === undefined || otherSide === undefined) {
-    return { sent: [], received: [] };
+  const userIndex = proposal.sides.findIndex((side) => side.teamId === userTeamId);
+  const userSide = userIndex >= 0 ? proposal.sides[userIndex] : undefined;
+  const predecessor =
+    userIndex >= 0
+      ? proposal.sides[(userIndex - 1 + proposal.sides.length) % proposal.sides.length]
+      : undefined;
+  if (userSide === undefined || predecessor === undefined) {
+    return { sent: [], received: [], receivedFromTeamId: null };
   }
   return {
     sent: buildTradeSideLines(userSide, playerById, assetById, abbrOf, scenarioId),
-    received: buildTradeSideLines(otherSide, playerById, assetById, abbrOf, scenarioId),
+    received: buildTradeSideLines(predecessor, playerById, assetById, abbrOf, scenarioId),
+    receivedFromTeamId: predecessor.teamId,
   };
 }
 

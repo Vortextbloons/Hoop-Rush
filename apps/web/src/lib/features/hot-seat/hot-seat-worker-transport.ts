@@ -4,6 +4,7 @@ import {
   hotSeatWorkerRequestSchema,
   type HotSeatCapSummary,
   type HotSeatDraftBoardView,
+  type HotSeatDraftTradePreviewView,
   type HotSeatLotteryRevealView,
   type HotSeatOffseasonBoard,
   type HotSeatOffseasonOfferResult,
@@ -271,6 +272,19 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       state,
     );
     return expectType(message, 'hot-seat-trade-evaluation').evaluation;
+  }
+
+  async draftTradePreview(
+    state: HotSeatState,
+    proposal: TradeProposal,
+    options: HotSeatQueryOptions = {},
+  ): Promise<HotSeatDraftTradePreviewView> {
+    const message = await this.call(
+      { type: 'hot-seat-draft-trade-preview-query', proposal },
+      options,
+      state,
+    );
+    return expectType(message, 'hot-seat-draft-trade-preview').preview;
   }
 
   async tradeCounters(

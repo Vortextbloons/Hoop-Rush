@@ -17,6 +17,7 @@ import {
 import { assignProgressionTrajectory, progressionSummaryOf } from '../../progression/index.ts';
 import { archetypeLabelFor } from '../../draft-lab/index.ts';
 import { createRng } from '../../sim/rng.ts';
+import { buildProspectIdentity } from './prospect-identity.ts';
 
 const POSITION_RATING_OFFSETS: Readonly<
   Record<Position, Partial<Record<ProgressionRatingKey, number>>>
@@ -86,6 +87,30 @@ const FIRST_NAMES = [
   'Finley',
   'Gavin',
   'Harper',
+  'Isaiah',
+  'Jalen',
+  'Kofi',
+  'Luka',
+  'Marcus',
+  'Noah',
+  'Oscar',
+  'Paolo',
+  'Quentin',
+  'Rjay',
+  'Stefan',
+  'Tobias',
+  'Usman',
+  'Viktor',
+  'Wendell',
+  'Xavier',
+  'Yannick',
+  'Zaccharie',
+  'Andre',
+  'Bogdan',
+  'Chet',
+  'Deni',
+  'Evan',
+  'Franz',
 ] as const;
 const LAST_NAMES = [
   'Adair',
@@ -96,11 +121,119 @@ const LAST_NAMES = [
   'Foster',
   'Grimes',
   'Hayes',
-  'Ives',
-  'Jasper',
+  'Iversen',
+  'Jokić',
   'Keller',
   'Lowe',
+  'Maldonado',
+  'Novak',
+  'Okonkwo',
+  'Petrov',
+  'Quintero',
+  'Ristic',
+  'Sarr',
+  'Thompson',
+  'Umarov',
+  'Vucevic',
+  'Williams',
+  'Xu',
+  'Yilmaz',
+  'Zubac',
+  'Adeyemi',
+  'Bamba',
+  'Cisse',
+  'Diallo',
+  'Eze',
+  'Fofana',
+  'Garba',
+  'Hachimura',
+  'Ivanov',
+  'Jaiteh',
+  'Kouyate',
+  'Larsson',
+  'Mensah',
+  'Ndiaye',
+  'Ozkan',
+  'Papa',
+  'Rancic',
+  'Sissoko',
+  'Traore',
+  'Vesely',
+  'Watanabe',
+  'Yao',
 ] as const;
+
+/**
+ * Deterministic varied name for a class slot. Strides are coprime to the
+ * pool lengths, so names stay unique across a full 75-man class+UDFA pool
+ * while the class seed shifts which combinations appear.
+ */
+function prospectNameFor(input: {
+  readonly index: number;
+  readonly classSeed: Seed;
+  readonly draftYear: number;
+}): string {
+  const saltRng = createRng(`${input.classSeed}:names:${String(input.draftYear)}`);
+  const firstSalt = saltRng.nextInt(0, 1000);
+  const lastSalt = saltRng.nextInt(0, 1000);
+  const first = FIRST_NAMES[(firstSalt + input.index * 13) % FIRST_NAMES.length] ?? 'Prospect';
+  const last = LAST_NAMES[(lastSalt + input.index * 29) % LAST_NAMES.length] ?? 'Prospect';
+  return `${first} ${last}`;
+}
+
+/**
+ * Deterministic varied name from the shared synthetic name pools, on its
+ * own seed stream. When takenNames is supplied the coprime strides probe
+ * forward until an unused combination is found, so callers can guarantee
+ * no duplicate display names across the league. The full combination
+ * space is FIRST_NAMES.length * LAST_NAMES.length, far larger than any
+ * league roster pool, so probing always terminates with a plausible name.
+ */
+export function syntheticNameForSeed(input: {
+  readonly seed: Seed;
+  readonly takenNames?: ReadonlySet<string>;
+}): string {
+  const saltRng = createRng(`${input.seed}:names`);
+  const firstSalt = saltRng.nextInt(0, 1000);
+  const lastSalt = saltRng.nextInt(0, 1000);
+  const attempts = FIRST_NAMES.length * LAST_NAMES.length;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    const first =
+      FIRST_NAMES[(firstSalt + attempt * 13) % FIRST_NAMES.length] ?? 'Prospect';
+    const last = LAST_NAMES[(lastSalt + attempt * 29) % LAST_NAMES.length] ?? 'Prospect';
+    const candidate = `${first} ${last}`;
+    if (input.takenNames?.has(candidate) !== true) return candidate;
+  }
+  // Unreachable while the league is far smaller than the combination pool;
+  // keep a deterministic fallback rather than ever duplicating a name.
+  const first = FIRST_NAMES[firstSalt % FIRST_NAMES.length] ?? 'Prospect';
+  const last = LAST_NAMES[lastSalt % LAST_NAMES.length] ?? 'Prospect';
+  return `${first} ${last}`;
+}
+
+const POSITION_BODY_RANGES: Readonly<
+  Record<
+    Position,
+    { readonly height: readonly [number, number]; readonly weight: readonly [number, number] }
+  >
+> = {
+  PG: { height: [71, 76], weight: [165, 205] },
+  SG: { height: [73, 79], weight: [175, 220] },
+  SF: { height: [76, 82], weight: [190, 235] },
+  PF: { height: [78, 84], weight: [205, 255] },
+  C: { height: [80, 88], weight: [220, 285] },
+};
+
+function bodyForPosition(
+  primary: Position,
+  rng: ReturnType<typeof createRng>,
+): { heightInches: number; weightLbs: number } {
+  const range = POSITION_BODY_RANGES[primary];
+  const heightInches = range.height[0] + rng.nextInt(0, range.height[1] - range.height[0]);
+  const weightSpread = range.weight[1] - range.weight[0];
+  const weightLbs = range.weight[0] + rng.nextInt(0, weightSpread);
+  return { heightInches, weightLbs };
+}
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -255,6 +388,23 @@ export function createSyntheticHotSeatPlayer(input: SyntheticPlayerInput): HotSe
   const headroom = input.age <= 21 ? 12 : input.age <= 24 ? 7 : input.age <= 27 ? 3 : 0;
   const potentialOverall = clamp(overall + headroom, overall, 99);
   const trajectory = assignProgressionTrajectory(input.trajectorySeed, input.playerId);
+  const bodyRng = createRng(`${input.seed}:body`);
+  const body = bodyForPosition(input.primaryPosition, bodyRng);
+  const identity =
+    input.draftYear === null
+      ? undefined
+      : buildProspectIdentity({
+          primaryPosition: input.primaryPosition,
+          skills: skillsOf(detailedRatings),
+          detailedRatings,
+          heightInches: body.heightInches,
+          weightLbs: body.weightLbs,
+          durabilityRating: durability.rating,
+          staminaRating: stamina.rating,
+          draftYear: input.draftYear,
+          age: input.age,
+          seed: input.seed,
+        });
   return {
     playerId: input.playerId,
     playerVersionId: input.playerVersionId,
@@ -266,15 +416,9 @@ export function createSyntheticHotSeatPlayer(input: SyntheticPlayerInput): HotSe
       secondary: playable.filter((position) => position !== input.primaryPosition).slice(0, 4),
       playable,
     },
-    heightInches:
-      input.primaryPosition === 'C'
-        ? 82
-        : input.primaryPosition === 'PF'
-          ? 80
-          : input.primaryPosition === 'SF'
-            ? 78
-            : 75,
-    weightLbs: input.primaryPosition === 'C' ? 245 : input.primaryPosition === 'PF' ? 230 : 205,
+    heightInches: body.heightInches,
+    weightLbs: body.weightLbs,
+    ...(identity === undefined ? {} : { identity }),
     summaryRatings: {
       overallRating: summary.overall,
       offenseRating: summary.offense,
@@ -317,7 +461,11 @@ export function createHotSeatProspect(input: {
   const playable = [...new Set([primaryPosition, ...secondaryPool])].sort();
   const age = 19 + rng.nextInt(0, 4);
   const prospectId = `hs-${String(input.draftYear)}-p${String(input.index + 1).padStart(3, '0')}`;
-  const displayName = `${FIRST_NAMES[Math.floor(input.index / LAST_NAMES.length) % FIRST_NAMES.length] ?? 'Prospect'} ${LAST_NAMES[input.index % LAST_NAMES.length] ?? String(input.index + 1)}`;
+  const displayName = prospectNameFor({
+    index: input.index,
+    classSeed: input.classSeed,
+    draftYear: input.draftYear,
+  });
   const targetOverall = Math.round(clamp(82 - input.index * 0.45 + (rng.next() * 4 - 2), 52, 88));
   const builtRatings = buildRatings({
     overall: targetOverall,
@@ -357,6 +505,20 @@ export function createHotSeatProspect(input: {
     primary: primaryPosition,
     seed: input.profileSeed,
   });
+  const bodyRng = createRng(`${input.profileSeed}:body`);
+  const { heightInches, weightLbs } = bodyForPosition(primaryPosition, bodyRng);
+  const identity = buildProspectIdentity({
+    primaryPosition,
+    skills,
+    detailedRatings,
+    heightInches,
+    weightLbs,
+    durabilityRating: durability.rating,
+    staminaRating: stamina.rating,
+    draftYear: input.draftYear,
+    age,
+    seed: input.profileSeed,
+  });
   return {
     prospectId,
     displayName,
@@ -377,20 +539,38 @@ export function createHotSeatProspect(input: {
     },
     stamina,
     durability,
-    heightInches:
-      primaryPosition === 'C'
-        ? 83
-        : primaryPosition === 'PF'
-          ? 80
-          : primaryPosition === 'SF'
-            ? 78
-            : 75,
-    weightLbs: primaryPosition === 'C' ? 248 : primaryPosition === 'PF' ? 232 : 206,
+    heightInches,
+    weightLbs,
+    identity,
   };
 }
 
 export function hotSeatProspectCount(): number {
   return 60;
+}
+
+/**
+ * Post-draft UDFA pool: synthetic prospects at indices just past the draft
+ * board, under the same class/profile seeds the draft phase uses. Names
+ * stay clear of the drafted class via the coprime name strides.
+ */
+export function createHotSeatUdfaProspects(input: {
+  readonly draftYear: number;
+  readonly classSeed: Seed;
+  readonly runSeed: Seed;
+  readonly count?: number;
+  readonly profileSeedFor: (index: number) => Seed;
+}): HotSeatProspect[] {
+  const count = input.count ?? 15;
+  return Array.from({ length: count }, (_, offset) => {
+    const index = hotSeatProspectCount() + offset;
+    return createHotSeatProspect({
+      draftYear: input.draftYear,
+      index,
+      classSeed: input.classSeed,
+      profileSeed: input.profileSeedFor(index),
+    });
+  });
 }
 
 export function sequencePlayablePositions(prospect: HotSeatProspect): Position[] {

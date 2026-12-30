@@ -57,6 +57,20 @@ export function hotSeatReplacementSeed(
   return hotSeatSeed(runSeed, 'replacement', seasonYear, teamId, index);
 }
 
+/**
+ * Separate stream for replacement-player names, so naming (including
+ * collision probing against names already in the league) can never shift
+ * the position/age/overall draws taken from hotSeatReplacementSeed.
+ */
+export function hotSeatReplacementNameSeed(
+  runSeed: Seed,
+  seasonYear: number,
+  teamId: string,
+  index: number,
+): Seed {
+  return hotSeatSeed(runSeed, 'replacement-name', seasonYear, teamId, index);
+}
+
 export function hotSeatProspectProfileSeed(
   runSeed: Seed,
   draftYear: number,
@@ -67,6 +81,16 @@ export function hotSeatProspectProfileSeed(
 
 export function hotSeatAiTradeSeed(runSeed: Seed, seasonYear: number, slot: number): Seed {
   return hotSeatSeed(runSeed, 'ai-trade', seasonYear, slot);
+}
+
+/** Daily trade-market stream (rumors, incoming offers, deal timing) for a slot. */
+export function hotSeatTradeMarketSeed(runSeed: Seed, seasonYear: number, slot: number): Seed {
+  return hotSeatSeed(runSeed, 'trade-market', seasonYear, slot);
+}
+
+/** Offseason trade-market stream, keyed by the resolved offseason cycle. */
+export function hotSeatOffseasonTradeSeed(runSeed: Seed, seasonYear: number): Seed {
+  return hotSeatSeed(runSeed, 'offseason-trade-market', seasonYear);
 }
 
 export function hotSeatOffseasonSessionSeed(runSeed: Seed, seasonYear: number, key: string): Seed {

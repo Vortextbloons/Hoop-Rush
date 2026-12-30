@@ -1074,4 +1074,82 @@
       margin-bottom: -0.8rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-awards-hero {
+      gap: 1.22rem;
+      padding: 1.403rem 1.525rem;
+    }
+    .hs-user-strip {
+      gap: 0.915rem;
+      padding-top: 1.037rem;
+    }
+    .hs-user-strip-list {
+      gap: 0.61rem;
+      padding-bottom: 0.122rem;
+    }
+    .hs-user-pill {
+      gap: 0.61rem;
+      padding: 0.3904rem 0.793rem 0.3904rem 0.4392rem;
+    }
+    .hs-user-pill-face {
+      width: 2.48rem;
+      height: 2.48rem;
+    }
+    .hs-finals-stage {
+      gap: 1.22rem;
+      padding: 1.525rem 1.647rem 1.281rem;
+    }
+    .hs-pending-banner {
+      gap: 0.915rem;
+      padding: 1.098rem 1.281rem;
+    }
+    .hs-races-grid {
+      gap: 1.098rem;
+    }
+    .hs-aw-stage {
+      gap: 0.61rem;
+      padding: 1.098rem 0.915rem 0.976rem 1.159rem;
+    }
+    .hs-aw-card[data-featured='true'] .hs-aw-stage {
+      padding: 1.281rem 1.281rem 1.098rem 1.403rem;
+    }
+    .hs-award-code {
+      padding: 0.122rem 0.4392rem;
+      font-size: 0.7937rem;
+    }
+    .hs-stat-chip {
+      gap: 0.366rem;
+      padding: 0.3416rem 0.5856rem;
+    }
+    .hs-stat-chip strong {
+      font-size: 1.2096rem;
+    }
+    .hs-stat-chip[data-gold='true'] strong {
+      font-size: 1.4rem;
+    }
+    .hs-aw-card[data-featured='true'] .hs-stat-chip strong {
+      font-size: 1.4336rem;
+    }
+    .hs-stat-chip em {
+      font-size: 0.8731rem;
+    }
+    .hs-runner-list li {
+      gap: 0.671rem;
+      padding: 0.61rem 0.9516rem;
+    }
+    .hs-runner-rank {
+      font-size: 0.915rem;
+    }
+    .hs-runner-face {
+      width: 2.914rem;
+      height: 2.914rem;
+    }
+    .hs-user-tag {
+      padding: 0.061rem 0.3904rem;
+      font-size: 0.7937rem;
+    }
+  }
 </style>

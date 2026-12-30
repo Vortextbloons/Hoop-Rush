@@ -14,6 +14,9 @@ export const tradeContractSchema = z.object({
   rookieScale: z.boolean(),
   option: z.boolean(),
   birdRights: z.boolean(),
+  /** Optional modern contract details; absent on legacy snapshots/saves. */
+  optionType: z.enum(['none', 'team', 'player', 'early-termination']).optional(),
+  noTradeClause: z.boolean().optional(),
 });
 export type TradeContract = z.infer<typeof tradeContractSchema>;
 
@@ -25,6 +28,7 @@ export const tradePlayerSchema = z.object({
   overall: z.number().int().min(40).max(100),
   positions: z.array(positionSchema).min(1).max(5),
   contract: tradeContractSchema,
+  yearsOfService: z.number().int().min(0).max(30).optional(),
 });
 export type TradePlayer = z.infer<typeof tradePlayerSchema>;
 
@@ -83,10 +87,18 @@ export const tradeTeamSchema = z
   });
 export type TradeTeam = z.infer<typeof tradeTeamSchema>;
 
+export const tradeApronThresholdsSchema = z.object({
+  salaryCapDollars: z.number().int().positive(),
+  firstApronDollars: z.number().int().positive(),
+  secondApronDollars: z.number().int().positive(),
+});
+export type TradeApronThresholdsSnapshot = z.infer<typeof tradeApronThresholdsSchema>;
+
 export const tradeLeagueSnapshotSchema = z
   .object({
     schemaVersion: z.literal(TRADE_SCHEMA_VERSION),
     seasonYear: z.number().int().min(1900).max(2100),
+    apronThresholds: tradeApronThresholdsSchema.optional(),
     teams: z.array(tradeTeamSchema).min(2).max(30),
     players: z.array(tradePlayerSchema).min(1),
   })
@@ -173,9 +185,26 @@ export const tradeSideSchema = z.object({
 });
 export type TradeSide = z.infer<typeof tradeSideSchema>;
 
-export const tradeProposalSchema = z.object({
-  sides: z.tuple([tradeSideSchema, tradeSideSchema]),
-});
+/**
+ * A trade offer across two or three teams. Sides form a cycle: the pieces
+ * on side `i` move to the team on side `i + 1` (wrapping around), so for
+ * two teams the cycle is the classic swap and for three teams each club
+ * receives the package sent by the side before it. Every side sends its
+ * listed players/picks and receives its predecessor's package.
+ */
+export const tradeProposalSchema = z
+  .object({
+    sides: z.array(tradeSideSchema).min(2).max(3),
+  })
+  .superRefine((proposal, ctx) => {
+    const seen = new Set<string>();
+    for (const side of proposal.sides) {
+      if (seen.has(side.teamId)) {
+        addIssue(ctx, ['sides'], `duplicate trade team ${side.teamId}`);
+      }
+      seen.add(side.teamId);
+    }
+  });
 export type TradeProposal = z.infer<typeof tradeProposalSchema>;
 
 export const tradeOfferSchema = z.object({

@@ -1,7 +1,9 @@
 import {
   HOT_SEAT_MAX_PLAYER_MINUTES,
   HOT_SEAT_MINUTE_TOTAL,
+  HOT_SEAT_MIN_ROSTER_SIZE,
   HOT_SEAT_STARTING_FIVE_SIZE,
+  HOT_SEAT_TWO_WAY_GAME_LIMIT,
   LINEUP_STRUCTURE,
   hotSeatRotationProjectionSchema,
   type HotSeatCoaching,
@@ -17,6 +19,7 @@ import {
   rotationForPlayers,
 } from '../../league/rotation.ts';
 import { canPlay } from '../../domain/positions.ts';
+import { hotSeatInjurySeverityOf, hotSeatRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
 
 export interface HotSeatRotationInput {
@@ -322,10 +325,86 @@ function ensureStartersHaveMinutes(
   }
 }
 
+export function applyHotSeatReturnMinuteLimits(
+  available: readonly HotSeatPlayer[],
+  minutes: Map<string, number>,
+  health: HotSeatTeamHealth | null | undefined,
+  starterIds: ReadonlySet<string>,
+): void {
+  const ordered = [...available].sort((left, right) => compareIds(left.playerId, right.playerId));
+  for (const player of ordered) {
+    const entry = health?.players[player.playerId];
+    if (entry === undefined || (entry.returnGamesRemaining ?? 0) <= 0) continue;
+    if (entry.minutesLimit === null || entry.minutesLimit === undefined) continue;
+    const cap = clampHotSeatPlayerMinutes(entry.minutesLimit);
+    const current = minutes.get(player.playerId) ?? 0;
+    if (current <= cap) continue;
+    const floor = starterIds.has(player.playerId) && cap >= 1 ? 1 : 0;
+    const target = Math.max(floor, cap);
+    let excess = current - target;
+    minutes.set(player.playerId, target);
+    const receivers = ordered
+      .filter(
+        (candidate) =>
+          candidate.playerId !== player.playerId &&
+          !(health?.players[candidate.playerId]?.returnGamesRemaining ?? 0) &&
+          (minutes.get(candidate.playerId) ?? 0) < HOT_SEAT_MAX_PLAYER_MINUTES,
+      )
+      .sort(
+        (left, right) =>
+          Number(starterIds.has(right.playerId)) - Number(starterIds.has(left.playerId)) ||
+          (minutes.get(left.playerId) ?? 0) - (minutes.get(right.playerId) ?? 0) ||
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      );
+    let guard = 0;
+    while (excess > 0 && receivers.length > 0 && guard < 2000) {
+      let changed = false;
+      for (const receiver of receivers) {
+        if (excess <= 0) break;
+        const currentReceiver = minutes.get(receiver.playerId) ?? 0;
+        if (currentReceiver >= HOT_SEAT_MAX_PLAYER_MINUTES) continue;
+        minutes.set(receiver.playerId, currentReceiver + 1);
+        excess -= 1;
+        changed = true;
+      }
+      if (!changed) break;
+      guard += 1;
+    }
+  }
+}
+
+export interface HotSeatRotationOptions {
+  /** Appearances per player id, used to lock two-way players at the game limit. */
+  readonly twoWayGamesPlayed?: ReadonlyMap<string, number> | undefined;
+  readonly phase?: string | undefined;
+  /** Fixture day for rest-day plans; omitted previews the next game. */
+  readonly dayOffset?: number | undefined;
+}
+
+/** Two-way players who have used every regular-season appearance. */
+export function hotSeatTwoWayLockedIds(
+  roster: readonly HotSeatPlayer[],
+  options?: HotSeatRotationOptions,
+): Set<string> {
+  const locked = new Set<string>();
+  if (options?.phase !== 'regular-season' || options.twoWayGamesPlayed === undefined) {
+    return locked;
+  }
+  for (const player of roster) {
+    if (player.rosterSlot !== 'two-way') continue;
+    if ((options.twoWayGamesPlayed.get(player.playerId) ?? 0) >= HOT_SEAT_TWO_WAY_GAME_LIMIT) {
+      locked.add(player.playerId);
+    }
+  }
+  return locked;
+}
+
 export function resolveHotSeatRotation(
   rosterInput: readonly HotSeatPlayer[],
   coaching: HotSeatRotationInput,
   health?: HotSeatTeamHealth | null,
+  options?: HotSeatRotationOptions,
 ): HotSeatRotationResolution {
   const roster = [...rosterInput];
   const rosterIds = new Set<string>(roster.map((player) => player.playerId));
@@ -334,12 +413,30 @@ export function resolveHotSeatRotation(
       .filter((player) => (health?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
       .map((player) => player.playerId),
   );
-  const healthy = roster.filter((player) => !injuredIds.has(player.playerId));
+  const restingIds = new Set(
+    roster
+      .filter((player) =>
+        hotSeatRestingForDay(health?.players[player.playerId], options?.dayOffset),
+      )
+      .map((player) => player.playerId),
+  );
+  const lockedIds = hotSeatTwoWayLockedIds(roster, options);
+  const healthy = roster.filter(
+    (player) =>
+      !injuredIds.has(player.playerId) &&
+      !restingIds.has(player.playerId) &&
+      !lockedIds.has(player.playerId),
+  );
   const forcedIds: string[] = [];
   const available: HotSeatPlayer[] = [...healthy];
   if (available.length < HOT_SEAT_STARTING_FIVE_SIZE) {
     const injured = roster
-      .filter((player) => injuredIds.has(player.playerId))
+      .filter(
+        (player) =>
+          injuredIds.has(player.playerId) ||
+          restingIds.has(player.playerId) ||
+          lockedIds.has(player.playerId),
+      )
       .sort(
         (left, right) =>
           right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
@@ -389,6 +486,12 @@ export function resolveHotSeatRotation(
     coaching.startingFive,
   );
   ensureStartersHaveMinutes(available, resolvedForAvailable, starterResult.starters);
+  applyHotSeatReturnMinuteLimits(
+    available,
+    resolvedForAvailable,
+    health,
+    new Set(starterResult.starters),
+  );
   const minuteTargets: Record<string, number> = {};
   for (const player of roster) {
     minuteTargets[player.playerId] = clampHotSeatPlayerMinutes(
@@ -417,17 +520,19 @@ export function hotSeatRotationProjectionFor(
   rosterInput: readonly HotSeatPlayer[],
   coaching: HotSeatCoaching,
   health?: HotSeatTeamHealth | null,
+  options?: HotSeatRotationOptions,
 ): HotSeatRotationProjection {
   const roster = [...rosterInput].sort(
     (left, right) =>
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
-  const resolution = resolveHotSeatRotation(roster, coaching, health);
+  const resolution = resolveHotSeatRotation(roster, coaching, health, options);
   const starterSet = new Set(resolution.starters);
   const savedStarterSet = new Set(coaching.startingFive ?? []);
   const players = roster.map((player) => {
     const entry = health?.players[player.playerId];
+    const injurySeverity = entry === undefined ? null : hotSeatInjurySeverityOf(entry);
     return {
       playerId: player.playerId,
       displayName: player.displayName,
@@ -443,12 +548,28 @@ export function hotSeatRotationProjectionFor(
       injured: (entry?.injuryGamesRemaining ?? 0) > 0,
       fatigue: Math.max(0, Math.min(100, entry?.fatigue ?? 0)),
       developmentFocus: coaching.developmentPlayerId === player.playerId,
+      resting: hotSeatRestingForDay(entry, options?.dayOffset),
+      injurySeverity,
+      returnGamesRemaining: entry?.returnGamesRemaining ?? 0,
+      returnRust: entry?.returnRust ?? 0,
+      minutesLimit: entry?.minutesLimit ?? null,
     };
   });
   const minuteTotal = players.reduce((sum, player) => sum + player.projectedMinutes, 0);
   const warnings: string[] = [];
-  if (roster.length < 8) {
-    warnings.push(`Roster has ${String(roster.length)} players; minimum is 8.`);
+  const standardSlotsUsed = roster.filter((player) => player.rosterSlot !== 'two-way').length;
+  if (standardSlotsUsed < HOT_SEAT_MIN_ROSTER_SIZE) {
+    warnings.push(
+      `Standard roster has ${String(standardSlotsUsed)} players; minimum is ${String(HOT_SEAT_MIN_ROSTER_SIZE)}. Sign a standard or 10-day deal to fill the slot.`,
+    );
+  }
+  const lockedTwoWay = roster.filter((player) =>
+    hotSeatTwoWayLockedIds(roster, options).has(player.playerId),
+  );
+  if (lockedTwoWay.length > 0) {
+    warnings.push(
+      `Two-way appearance limit reached: ${lockedTwoWay.map((player) => player.displayName).join(', ')} ${lockedTwoWay.length === 1 ? 'is' : 'are'} no longer rotation-eligible this regular season.`,
+    );
   }
   const activeCount = players.filter((player) => player.projectedMinutes > 0).length;
   if (activeCount < 5) {
@@ -460,6 +581,27 @@ export function hotSeatRotationProjectionFor(
   if (injuredStarters.length > 0) {
     warnings.push(
       `Injured projected starter(s): ${injuredStarters.map((player) => player.displayName).join(', ')}.`,
+    );
+  }
+  const restingStarters = players.filter(
+    (player) => savedStarterSet.has(player.playerId) && player.resting === true,
+  );
+  if (restingStarters.length > 0) {
+    warnings.push(
+      `Resting projected starter(s): ${restingStarters.map((player) => player.displayName).join(', ')}.`,
+    );
+  }
+  const returningRestricted = players.filter(
+    (player) => (player.returnGamesRemaining ?? 0) > 0 && player.minutesLimit !== null,
+  );
+  if (returningRestricted.length > 0) {
+    warnings.push(
+      `Returning from injury on minutes limits: ${returningRestricted
+        .map(
+          (player) =>
+            `${player.displayName} (${String(player.minutesLimit ?? 0)}m, ${String(player.returnGamesRemaining ?? 0)}G rust)`,
+        )
+        .join(', ')}.`,
     );
   }
   if (

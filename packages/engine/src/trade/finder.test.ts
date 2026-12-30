@@ -180,15 +180,15 @@ describe('Shop Player / Shop Pick trade finder', () => {
       partnerIds.add(offer.partnerTeamId);
       expect(offer.reason.length).toBeGreaterThan(0);
       expect(offer.reason).toContain(TRADE_GM_PERSONALITY_LABELS[offer.partnerPersonality]);
-      expect(String(offer.proposal.sides[0].teamId)).toBe('shop');
-      expect(offer.proposal.sides[0].playerIds.map(String)).toContain('star');
+      expect(String(offer.proposal.sides[0]?.teamId)).toBe('shop');
+      expect((offer.proposal.sides[0]?.playerIds ?? []).map(String)).toContain('star');
       const legality = validateTrade(snapshot, offer.proposal);
       expect(legality.legal).toBe(true);
       const partnerEvaluation = evaluateTeamTradeSide(
         index,
         offer.partnerTeamId,
-        offer.proposal.sides[0],
-        offer.proposal.sides[1],
+        offer.proposal.sides[0] ?? { playerIds: [], assetIds: [] },
+        offer.proposal.sides[1] ?? { playerIds: [], assetIds: [] },
       );
       expect(partnerEvaluation.accepted).toBe(true);
       expect(offer.returnValueToShopTeam).toBeGreaterThanOrEqual(0);
@@ -204,7 +204,7 @@ describe('Shop Player / Shop Pick trade finder', () => {
     expect(offers.length).toBeGreaterThanOrEqual(3);
     expect(offers.length).toBeLessThanOrEqual(5);
     for (const offer of offers) {
-      expect(offer.proposal.sides[0].assetIds.map(String)).toContain('pick-shop-2027');
+      expect((offer.proposal.sides[0]?.assetIds ?? []).map(String)).toContain('pick-shop-2027');
       expect(validateTrade(snapshot, offer.proposal).legal).toBe(true);
       expect(offer.reason.length).toBeGreaterThan(0);
     }

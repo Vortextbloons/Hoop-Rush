@@ -14,6 +14,14 @@ export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationP
     roster,
     state.coaching,
     state.season.health[state.userTeamId],
+    {
+      phase: state.phase,
+      twoWayGamesPlayed: new Map(
+        Object.entries(state.season.health[state.userTeamId]?.players ?? {}).map(
+          ([playerId, entry]) => [playerId, entry.gamesPlayed],
+        ),
+      ),
+    },
   );
 }
 

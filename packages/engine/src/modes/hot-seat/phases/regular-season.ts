@@ -8,7 +8,10 @@ import { runProactiveAiTrades } from '../ai-gm.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings } from '../projections.ts';
+import { maintainAiRosters, processRosterExpirations } from '../roster.ts';
+import { syncHotSeatCoaching } from '../state.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
+import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
 import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
 
 function userWinStreak(state: HotSeatState): number {
@@ -95,6 +98,7 @@ export function advanceHotSeatRegular(
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatAwardsLocks(state);
     ensureHotSeatPlayoffsSeeded(state);
+    expireHotSeatIncomingOffers(state);
     return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   }
   const requested = Number.isFinite(slots) ? Math.max(0, Math.min(10, Math.floor(slots))) : 0;
@@ -112,6 +116,9 @@ export function advanceHotSeatRegular(
   let userGamesSimulated = 0;
   let playback: HotSeatGamePlayback | null = null;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
+    const expirations = processRosterExpirations(state);
+    if (expirations.length > 0) syncHotSeatCoaching(state);
+    maintainAiRosters(state);
     const slot = state.season.completedRegularSlots + 1;
     const fixtures = bySlot.get(slot) ?? [];
     for (const fixture of fixtures) {
@@ -149,6 +156,7 @@ export function advanceHotSeatRegular(
     ensureHotSeatPlayoffsSeeded(state);
     updateEndOfSeasonBadge(state);
     state.phase = 'playoffs';
+    expireHotSeatIncomingOffers(state);
   }
   return { simulatedSlots, gamesSimulated, userGamesSimulated, playback };
 }

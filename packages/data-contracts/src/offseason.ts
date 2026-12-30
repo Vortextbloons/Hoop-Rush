@@ -10,7 +10,16 @@ import {
 
 export const OFFSEASON_SCHEMA_VERSION = 1;
 
+export const OFFSEASON_CAP_BASE_SEASON_YEAR = 2026;
+export const OFFSEASON_CAP_GROWTH_RATE = 0.04;
+export const OFFSEASON_TAX_LINE_RATIO = 1.12;
+export const OFFSEASON_FIRST_APRON_RATIO = 1.2;
+export const OFFSEASON_SECOND_APRON_RATIO = 1.4;
+
 export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
+export const OFFSEASON_TAX_LINE_DOLLARS = Math.round(
+  CAP_RUSH_CAP_LINE_DOLLARS * OFFSEASON_TAX_LINE_RATIO,
+);
 export const OFFSEASON_FIRST_APRON_DOLLARS = CAP_RUSH_FIRST_APRON_DOLLARS;
 export const OFFSEASON_SECOND_APRON_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLARS;
 
@@ -22,7 +31,14 @@ export const OFFSEASON_ROOM_EXCEPTION_DOLLARS = 8_000_000;
 export const OFFSEASON_ROOM_EXCEPTION_MAX_YEARS = 2;
 export const OFFSEASON_VETERAN_MINIMUM_DOLLARS = 2_500_000;
 export const OFFSEASON_VETERAN_MINIMUM_MAX_YEARS = 2;
+/** Non-Bird/exception contracts top out at four years. */
 export const OFFSEASON_MAX_CONTRACT_YEARS = 4;
+/** Bird Rights contracts can run a fifth year. */
+export const OFFSEASON_BIRD_MAX_CONTRACT_YEARS = 5;
+/** Hard schema ceiling for any offer; tool legality enforces the per-type limit. */
+export const OFFSEASON_MAX_OFFER_YEARS = 5;
+export const OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT = 5;
+export const OFFSEASON_BIRD_MAX_RAISE_PERCENT = 8;
 export const OFFSEASON_MAX_SALARY_DOLLARS = Math.round(CAP_RUSH_CAP_LINE_DOLLARS * 0.35);
 export const OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS = 15_000_000;
 export const OFFSEASON_ROOKIE_SCALE_MAX_AGE = 23;
@@ -61,8 +77,53 @@ export const OFFSEASON_CONTRACT_TYPES = [
 export const offseasonContractTypeSchema = z.enum(OFFSEASON_CONTRACT_TYPES);
 export type OffseasonContractType = z.infer<typeof offseasonContractTypeSchema>;
 
-export const offseasonContractOptionSchema = z.enum(['none', 'team', 'player']);
+export const offseasonContractOptionSchema = z.enum([
+  'none',
+  'team',
+  'player',
+  'early-termination',
+]);
 export type OffseasonContractOption = z.infer<typeof offseasonContractOptionSchema>;
+
+export function offseasonContractYearlySalariesFor(
+  firstYearSalaryDollars: number,
+  years: number,
+  raisePercent = 0,
+): number[] {
+  return Array.from({ length: Math.max(0, years) }, (_, index) =>
+    Math.round(firstYearSalaryDollars * (1 + (index * raisePercent) / 100)),
+  );
+}
+
+export function offseasonContractGuaranteedYears(
+  option: OffseasonContractOption,
+  years: number,
+): number {
+  return Math.max(1, years - (option === 'none' ? 0 : 1));
+}
+
+export function offseasonContractTotalDollarsFor(
+  firstYearSalaryDollars: number,
+  years: number,
+  raisePercent = 0,
+): number {
+  return offseasonContractYearlySalariesFor(firstYearSalaryDollars, years, raisePercent).reduce(
+    (sum, salary) => sum + salary,
+    0,
+  );
+}
+
+export function offseasonContractGuaranteedDollarsFor(
+  firstYearSalaryDollars: number,
+  years: number,
+  option: OffseasonContractOption,
+  raisePercent = 0,
+): number {
+  const guaranteedYears = offseasonContractGuaranteedYears(option, years);
+  return offseasonContractYearlySalariesFor(firstYearSalaryDollars, years, raisePercent)
+    .slice(0, guaranteedYears)
+    .reduce((sum, salary) => sum + salary, 0);
+}
 
 export const offseasonWaveSchema = z.enum(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']);
 export type OffseasonWave = z.infer<typeof offseasonWaveSchema>;
@@ -74,25 +135,36 @@ export const offseasonContractOfferSchema = z
     playerId: playerIdSchema,
     contractType: offseasonContractTypeSchema,
     firstYearSalaryDollars: z.number().int().positive(),
-    years: z.number().int().min(1).max(OFFSEASON_MAX_CONTRACT_YEARS),
+    years: z.number().int().min(1).max(OFFSEASON_MAX_OFFER_YEARS),
     option: offseasonContractOptionSchema,
+    raisePercent: z.number().min(0).max(OFFSEASON_BIRD_MAX_RAISE_PERCENT).optional(),
+    noTradeClause: z.boolean().optional(),
     totalDollars: z.number().int().positive(),
     guaranteedDollars: z.number().int().positive(),
   })
   .superRefine((offer, ctx) => {
-    if (offer.totalDollars !== offer.firstYearSalaryDollars * offer.years) {
+    const schedule = offseasonContractYearlySalariesFor(
+      offer.firstYearSalaryDollars,
+      offer.years,
+      offer.raisePercent ?? 0,
+    );
+    const expectedTotal = schedule.reduce((sum, salary) => sum + salary, 0);
+    if (offer.totalDollars !== expectedTotal) {
       addIssue(
         ctx,
         ['totalDollars'],
-        'totalDollars must equal firstYearSalaryDollars × years for a flat contract',
+        'totalDollars must equal the sum of the annual salary schedule',
       );
     }
-    const guaranteedYears = offer.years - (offer.option === 'none' ? 0 : 1);
-    if (offer.guaranteedDollars !== offer.firstYearSalaryDollars * guaranteedYears) {
+    const guaranteedYears = offseasonContractGuaranteedYears(offer.option, offer.years);
+    const expectedGuaranteed = schedule
+      .slice(0, guaranteedYears)
+      .reduce((sum, salary) => sum + salary, 0);
+    if (offer.guaranteedDollars !== expectedGuaranteed) {
       addIssue(
         ctx,
         ['guaranteedDollars'],
-        'guaranteedDollars must equal firstYearSalaryDollars × guaranteed years',
+        'guaranteedDollars must equal the guaranteed years of the annual salary schedule',
       );
     }
     if (offer.option !== 'none' && offer.years < 2) {
@@ -105,7 +177,8 @@ export const offseasonSigningToolSchema = z.object({
   tool: offseasonContractTypeSchema,
   available: z.boolean(),
   maxSalaryDollars: z.number().int().nonnegative(),
-  maxYears: z.number().int().min(1).max(OFFSEASON_MAX_CONTRACT_YEARS),
+  maxYears: z.number().int().min(1).max(OFFSEASON_MAX_OFFER_YEARS),
+  maxRaisePercent: z.number().min(0).max(OFFSEASON_BIRD_MAX_RAISE_PERCENT).optional(),
   reason: z.string().min(1).max(240),
 });
 export type OffseasonSigningTool = z.infer<typeof offseasonSigningToolSchema>;
@@ -118,10 +191,20 @@ export const offseasonCapSheetSchema = z.object({
   hardCappedAt: offseasonHardCapSchema,
   tools: z.array(offseasonSigningToolSchema).min(1),
   birdRightsFreeAgentIds: z.array(playerIdSchema),
+  seasonYear: z.number().int().min(1900).max(2100).optional(),
+  baseSeasonYear: z.number().int().min(1900).max(2100).optional(),
+  taxLineDollars: z.number().int().nonnegative().optional(),
+  firstApronDollars: z.number().int().nonnegative().optional(),
+  secondApronDollars: z.number().int().nonnegative().optional(),
+  maxSalaryDollars: z.number().int().nonnegative().optional(),
+  luxuryTaxDollars: z.number().int().nonnegative().optional(),
+  deadMoneyDollars: z.number().int().nonnegative().optional(),
+  apronPickPenaltyYear: z.number().int().min(1900).max(2100).nullable().optional(),
+  apronPenaltyNote: z.string().min(1).max(320).optional(),
 });
 export type OffseasonCapSheet = z.infer<typeof offseasonCapSheetSchema>;
 
-export const offseasonOptionTypeSchema = z.enum(['team', 'player']);
+export const offseasonOptionTypeSchema = z.enum(['team', 'player', 'early-termination']);
 export type OffseasonOptionType = z.infer<typeof offseasonOptionTypeSchema>;
 
 export const offseasonOptionDecisionSchema = z.object({

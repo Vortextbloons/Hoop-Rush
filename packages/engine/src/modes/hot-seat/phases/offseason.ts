@@ -8,7 +8,13 @@ import {
   type OffseasonSigning,
   type PlayerId,
 } from '@hoop-rush/data-contracts';
-import { CONTENT_BIRD_INCUMBENT_POLICY, runOffseasonFreeAgency } from '../../../offseason/index.ts';
+import {
+  CONTENT_BIRD_INCUMBENT_POLICY,
+  contractSalaryScheduleDollars,
+  contractYearlySalariesFor,
+  isNoTradeClauseEligible,
+  runOffseasonFreeAgency,
+} from '../../../offseason/index.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
@@ -17,6 +23,7 @@ import {
   hotSeatPatienceAfterTeamMove,
   hotSeatPlayoffResultsByTeam,
 } from '../patience.ts';
+import { runHotSeatOffseasonAiTrades } from '../ai-gm.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { hotSeatOffseasonSeed } from '../seeds.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
@@ -31,6 +38,7 @@ function contractForPlayer(input: {
   optionDecision?: OffseasonOptionDecision | undefined;
   rookieScale: boolean;
   birdRights: boolean;
+  noTradeClauseEligible?: boolean;
 }): HotSeatContract {
   const { existing, nextSeasonKey } = input;
   if (input.signing !== undefined) {
@@ -43,6 +51,13 @@ function contractForPlayer(input: {
       birdRights: offer.contractType === 'bird-rights',
       contractType: offer.contractType,
       signedSeasonKey: nextSeasonKey,
+      salaryScheduleDollars: contractYearlySalariesFor(
+        offer.firstYearSalaryDollars,
+        offer.years,
+        offer.raisePercent ?? 0,
+      ),
+      ...(offer.raisePercent === undefined ? {} : { annualRaisePercent: offer.raisePercent }),
+      ...(offer.noTradeClause === true ? { noTradeClause: true } : {}),
     };
   }
   if (input.extension !== undefined && input.extension.accepted) {
@@ -54,6 +69,9 @@ function contractForPlayer(input: {
       birdRights: true,
       contractType: 'bird-rights',
       signedSeasonKey: nextSeasonKey,
+      ...(existing.noTradeClause === true || input.noTradeClauseEligible === true
+        ? { noTradeClause: true }
+        : {}),
     };
   }
   if (input.optionDecision !== undefined && input.optionDecision.exercised) {
@@ -65,6 +83,9 @@ function contractForPlayer(input: {
       rookieScale: input.rookieScale,
       birdRights: input.birdRights,
       signedSeasonKey: nextSeasonKey,
+      ...(existing.salaryScheduleDollars === undefined
+        ? {}
+        : { salaryScheduleDollars: [input.finalSalaryDollars] }),
     };
   }
   return {
@@ -92,6 +113,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
   const result = runOffseasonFreeAgency(snapshot, {
     seed: hotSeatOffseasonSeed(state.runSeed, state.seasonYear),
     seasonYear: state.seasonYear,
+    baseSeasonYear: state.header.startedSeasonYear,
     rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
     expiryProbabilities: { 1: 1, 2: 0, 3: 0, 4: 0, 5: 0 },
     gmAssignments: toTradeGmAssignments(state),
@@ -123,6 +145,12 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       optionDecision: optionDecision?.exercised === true ? optionDecision : undefined,
       rookieScale: finalPlayer.contract.rookieScale,
       birdRights: finalPlayer.contract.birdRights,
+      noTradeClauseEligible: isNoTradeClauseEligible({
+        age: existing.age,
+        draftYear: existing.draftYear,
+        birdRights: true,
+        seasonYear: state.seasonYear,
+      }),
     });
     nextPlayers.push({
       ...existing,
@@ -159,6 +187,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
   };
   syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
+  runHotSeatOffseasonAiTrades(state);
   return {
     optionDecisionCount: result.optionDecisions.length,
     extensionCount: result.extensions.length,

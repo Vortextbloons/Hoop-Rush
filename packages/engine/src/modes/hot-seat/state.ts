@@ -1,4 +1,5 @@
 import {
+  HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
   HOT_SEAT_STATE_SCHEMA_VERSION,
@@ -27,6 +28,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../../trade/gm.ts';
 import { createRng } from '../../sim/rng.ts';
+import { emptyHotSeatPlayerHealth } from './health.ts';
 import { scenarioMandateFor } from './scenario-rules.ts';
 import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
@@ -170,12 +172,18 @@ function assignGmPersonalities(
     age: Math.max(18, Math.min(45, player.age)),
     overall: Math.max(40, Math.min(100, Math.round(player.summaryRatings.overallRating))),
     positions: [...player.positions.playable],
+    yearsOfService:
+      player.draftYear !== null
+        ? Math.max(0, Math.min(30, seasonYear - player.draftYear))
+        : Math.max(0, Math.min(30, player.age - 19)),
     contract: {
       salaryDollars: player.contract.salaryDollars,
       yearsRemaining: player.contract.yearsRemaining,
       rookieScale: player.contract.rookieScale,
       option: player.contract.optionType !== 'none',
+      optionType: player.contract.optionType,
       birdRights: player.contract.birdRights,
+      ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
     },
   }));
   const snapshot: TradeLeagueSnapshot = tradeLeagueSnapshotSchema.parse({
@@ -292,6 +300,14 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
         : { developmentPlayerId: coaching.developmentPlayerId }),
     },
     null,
+    {
+      phase: state.phase,
+      twoWayGamesPlayed: new Map(
+        Object.entries(state.season.health[state.userTeamId]?.players ?? {}).map(
+          ([playerId, entry]) => [playerId, entry.gamesPlayed],
+        ),
+      ),
+    },
   );
   const startingFive = coaching.startingFive === undefined ? undefined : [...resolution.starters];
   const minuteTargets = hasTargets ? { ...resolution.minuteTargets } : undefined;
@@ -308,7 +324,24 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
     ...(coaching.trainingIntensity === undefined
       ? {}
       : { trainingIntensity: coaching.trainingIntensity }),
+    ...(coaching.trainingFocus === undefined || coaching.trainingFocus === null
+      ? {}
+      : { trainingFocus: coaching.trainingFocus }),
+    ...(coaching.offseasonProgram === undefined || coaching.offseasonProgram === null
+      ? {}
+      : { offseasonProgram: coaching.offseasonProgram }),
   };
+  // Promises follow the player only while they remain on the promising team.
+  if (state.rolePromises !== undefined) {
+    const teamByPlayer = new Map(
+      state.players.map((player) => [player.playerId as string, player.teamId]),
+    );
+    state.rolePromises = Object.fromEntries(
+      Object.entries(state.rolePromises).filter(
+        ([playerId, promise]) => teamByPlayer.get(playerId) === promise.teamId,
+      ),
+    );
+  }
 }
 
 export function emptySeasonState(
@@ -321,15 +354,7 @@ export function emptySeasonState(
     for (const player of players) {
       if (player.teamId !== team.teamId) continue;
       const playerId = player.playerId as HotSeatPlayerHealth['playerId'];
-      teamPlayers[playerId] = {
-        playerId,
-        fatigue: 0,
-        injuryGamesRemaining: 0,
-        injuryLabel: null,
-        gamesMissed: 0,
-        totalMinutes: 0,
-        gamesPlayed: 0,
-      };
+      teamPlayers[playerId] = emptyHotSeatPlayerHealth(playerId);
     }
     health[team.teamId] = {
       teamId: team.teamId as HotSeatTeamHealth['teamId'],
@@ -438,8 +463,13 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     seatAssessments: [],
     frozenOutcome: null,
     patienceEvents: [],
+    tradeRumors: [],
+    incomingTradeOffers: [],
     leagueTransactions: [],
     injuryEvents: [],
+    healthSettings: { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
+    buyouts: [],
+    freeAgentPlayers: [],
   };
   return hotSeatStateSchema.parse(state);
 }
@@ -449,9 +479,20 @@ export function playerContractForSeason(
   nextSeasonKey: HotSeatState['seasonKey'],
 ): HotSeatContract {
   if (contract.signedSeasonKey === nextSeasonKey) return contract;
+  const yearsRemaining = Math.max(0, contract.yearsRemaining - 1);
+  if (contract.salaryScheduleDollars === undefined || yearsRemaining <= 0) {
+    return { ...contract, yearsRemaining };
+  }
+  const schedule = contract.salaryScheduleDollars;
+  const nextSchedule = schedule.slice(1, 1 + yearsRemaining);
+  while (nextSchedule.length < yearsRemaining) {
+    nextSchedule.push(nextSchedule[nextSchedule.length - 1] ?? contract.salaryDollars);
+  }
   return {
     ...contract,
-    yearsRemaining: Math.max(0, contract.yearsRemaining - 1),
+    salaryDollars: nextSchedule[0] ?? contract.salaryDollars,
+    salaryScheduleDollars: nextSchedule,
+    yearsRemaining,
   };
 }
 

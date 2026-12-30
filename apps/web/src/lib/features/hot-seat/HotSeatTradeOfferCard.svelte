@@ -23,8 +23,10 @@
     best = false,
     acceptDisabled,
     acceptTitle = null,
+    expiryLabel = null,
     onEdit,
     onAccept,
+    onDecline = undefined,
   }: {
     partner: HotSeatTeam | null;
     seasonKey: string;
@@ -37,8 +39,10 @@
     best?: boolean;
     acceptDisabled: boolean;
     acceptTitle?: string | null;
+    expiryLabel?: string | null;
     onEdit: () => void;
     onAccept: () => void;
+    onDecline?: (() => void) | undefined;
   } = $props();
 
   const partnerName = $derived(partner?.displayName ?? 'Rival front office');
@@ -74,6 +78,9 @@
             {gmPersonalityLabel(partnerPersonality)} GM
           </Badge>
           <Badge tone={valueTone}>Value {deltaLabel}</Badge>
+          {#if expiryLabel !== null}
+            <Badge tone="negative">{expiryLabel}</Badge>
+          {/if}
         </div>
       </div>
     </div>
@@ -84,6 +91,10 @@
   <footer class="trade-offer-foot">
     <blockquote class="trade-offer-quote">“{reason}”</blockquote>
     <div class="trade-offer-actions">
+      {#if onDecline !== undefined}
+        <Button size="sm" tone="ghost" disabled={acceptDisabled} onclick={onDecline}>Decline</Button
+        >
+      {/if}
       <Button size="sm" tone="secondary" onclick={onEdit}>Edit in builder</Button>
       <Button
         size="sm"
@@ -231,6 +242,48 @@
 
     .trade-offer-actions :global(.ui-btn) {
       flex: 0 0 auto;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-offer {
+      gap: 0.976rem;
+      padding: 1.098rem;
+    }
+    .trade-offer-head {
+      gap: 0.793rem;
+    }
+    .trade-offer-partner {
+      gap: 0.854rem;
+    }
+    .trade-offer-logo {
+      width: 3.72rem;
+      height: 3.72rem;
+      padding: 0.3416rem;
+    }
+    .trade-offer-title {
+      gap: 0.2196rem;
+    }
+    .trade-offer-name-row {
+      gap: 0.366rem 0.61rem;
+    }
+    .trade-offer-name {
+      font-size: 1.605rem;
+    }
+    .trade-offer-tags {
+      gap: 0.427rem;
+    }
+    .trade-offer-foot {
+      gap: 0.793rem;
+    }
+    .trade-offer-actions {
+      gap: 0.549rem;
+    }
+    .trade-offer-quote {
+      padding-left: 0.793rem;
+      font-size: 0.9398rem;
     }
   }
 </style>

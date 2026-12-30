@@ -8,14 +8,20 @@ import {
   starPatienceEventKindSchema,
 } from './offseason.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
+import { hotSeatInjurySeveritySchema } from './hot-seat-health.ts';
+import { hotSeatIncomingTradeOfferSchema, hotSeatTradeRumorSchema } from './hot-seat.ts';
 import {
+  hotSeatCounterAskSchema,
   hotSeatFrozenFinancialsSchema,
   hotSeatFrozenOutcomeSchema,
   hotSeatFrozenRosterPlayerSchema,
   hotSeatGradeSchema,
   hotSeatMandateSchema,
+  hotSeatNegotiationStatusSchema,
   hotSeatReportCardSchema,
   hotSeatRequirementResultSchema,
+  hotSeatRoleExpectationSchema,
+  hotSeatRolePromiseSchema,
   hotSeatScenarioIdSchema,
   hotSeatSeatAssessmentSchema,
   hotSeatSeatStatusSchema,
@@ -33,6 +39,11 @@ export const hotSeatRotationPlayerSchema = z.object({
   injured: z.boolean(),
   fatigue: z.number().min(0).max(100),
   developmentFocus: z.boolean(),
+  resting: z.boolean().optional(),
+  injurySeverity: hotSeatInjurySeveritySchema.nullable().optional(),
+  returnGamesRemaining: nonnegativeInt.optional(),
+  returnRust: z.number().min(0).max(100).optional(),
+  minutesLimit: z.number().int().min(0).max(48).nullable().optional(),
 });
 export type HotSeatRotationPlayer = z.infer<typeof hotSeatRotationPlayerSchema>;
 
@@ -60,7 +71,7 @@ export type HotSeatTradeShopRequest = z.infer<typeof hotSeatTradeShopRequestSche
 
 export const hotSeatTradeCounterSchema = z.object({
   counterId: idString,
-  kind: z.enum(['partner-package', 'add-sweetener']),
+  kind: z.enum(['partner-package', 'add-sweetener', 'three-team-package']),
   partnerTeamId: franchiseIdSchema,
   partnerTeamName: z.string().min(1).max(96),
   proposal: tradeProposalSchema,
@@ -71,6 +82,41 @@ export const hotSeatTradeCounterSchema = z.object({
 });
 export type HotSeatTradeCounter = z.infer<typeof hotSeatTradeCounterSchema>;
 
+/**
+ * Direction-aware market tags on the user's trade block. `untouchable` /
+ * `franchise-core` mark pieces rivals should not expect; `available`,
+ * `expiring`, `salary-match`, and `demand-watch` mark realistic movement;
+ * `rival-interest` means a pending rival offer already targets the piece.
+ */
+export const HOT_SEAT_TRADE_BLOCK_TAGS = [
+  'untouchable',
+  'franchise-core',
+  'available',
+  'expiring',
+  'win-now-chip',
+  'rebuild-chip',
+  'sweetener',
+  'salary-match',
+  'demand-watch',
+  'rival-interest',
+] as const;
+export const hotSeatTradeBlockTagSchema = z.enum(HOT_SEAT_TRADE_BLOCK_TAGS);
+export type HotSeatTradeBlockTag = z.infer<typeof hotSeatTradeBlockTagSchema>;
+
+export const HOT_SEAT_TRADE_DIRECTIONS = [
+  'contender',
+  'playoff-chase',
+  'treadmill',
+  'rebuilder',
+] as const;
+export const hotSeatTradeDirectionSchema = z.object({
+  direction: z.enum(HOT_SEAT_TRADE_DIRECTIONS),
+  label: z.string().min(1).max(48),
+  summary: z.string().min(1).max(320),
+  winPct: z.number().min(0).max(1),
+});
+export type HotSeatTradeDirection = z.infer<typeof hotSeatTradeDirectionSchema>;
+
 export const hotSeatTradeBlockPlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
@@ -80,6 +126,7 @@ export const hotSeatTradeBlockPlayerSchema = z.object({
   yearsRemaining: z.number().int().min(1).max(5),
   tradeValue: z.number(),
   surplusDollars: z.number(),
+  tags: z.array(hotSeatTradeBlockTagSchema).max(4).default([]),
 });
 export type HotSeatTradeBlockPlayer = z.infer<typeof hotSeatTradeBlockPlayerSchema>;
 
@@ -93,6 +140,7 @@ export const hotSeatTradeBlockAssetSchema = z.object({
   counterpartyTeamId: franchiseIdSchema.nullable(),
   label: z.string().min(1).max(120),
   tradeValue: z.number(),
+  tags: z.array(hotSeatTradeBlockTagSchema).max(4).default([]),
 });
 export type HotSeatTradeBlockAsset = z.infer<typeof hotSeatTradeBlockAssetSchema>;
 
@@ -101,6 +149,14 @@ export const hotSeatTradeBlockSchema = z.object({
   players: z.array(hotSeatTradeBlockPlayerSchema),
   assets: z.array(hotSeatTradeBlockAssetSchema),
   incomingOffers: z.array(tradeOfferSchema).max(5),
+  direction: hotSeatTradeDirectionSchema.default({
+    direction: 'treadmill',
+    label: 'Treadmill',
+    summary: 'Balanced books with no clear timeline edge.',
+    winPct: 0.5,
+  }),
+  rumors: z.array(hotSeatTradeRumorSchema).max(8).default([]),
+  pendingOffers: z.array(hotSeatIncomingTradeOfferSchema).max(5).default([]),
 });
 export type HotSeatTradeBlock = z.infer<typeof hotSeatTradeBlockSchema>;
 
@@ -192,10 +248,55 @@ export const hotSeatOffseasonOfferSchema = z.object({
     'rookie-scale',
   ]),
   firstYearSalaryDollars: nonnegativeInt,
-  years: z.number().int().min(1).max(4),
-  option: z.enum(['none', 'team', 'player']),
+  years: z.number().int().min(1).max(5),
+  option: z.enum(['none', 'team', 'player', 'early-termination']),
+  raisePercent: z.number().min(0).max(8).optional(),
+  noTradeClause: z.boolean().optional(),
 });
 export type HotSeatOffseasonOffer = z.infer<typeof hotSeatOffseasonOfferSchema>;
+
+const pitchScoreSchema = z.number().int().min(0).max(100);
+
+/** How the user's club pitches to one camp, dimension by dimension (0-100). */
+export const hotSeatPitchViewSchema = z.object({
+  money: pitchScoreSchema,
+  role: pitchScoreSchema,
+  contender: pitchScoreSchema,
+  loyalty: pitchScoreSchema,
+  development: pitchScoreSchema,
+  city: pitchScoreSchema,
+  headline: z.string().min(1).max(320),
+});
+export type HotSeatPitchView = z.infer<typeof hotSeatPitchViewSchema>;
+
+export const hotSeatNegotiationViewSchema = z.object({
+  status: hotSeatNegotiationStatusSchema,
+  meetings: nonnegativeInt,
+  revisedBids: nonnegativeInt,
+  lastDay: nonnegativeInt,
+  role: hotSeatRoleExpectationSchema.optional(),
+  minutes: z.number().int().min(0).max(48).optional(),
+  counterAsk: hotSeatCounterAskSchema.optional(),
+  agentNote: z.string().min(1).max(320),
+});
+export type HotSeatNegotiationView = z.infer<typeof hotSeatNegotiationViewSchema>;
+
+export const hotSeatRecentSigningViewSchema = z.object({
+  playerId: playerIdSchema,
+  displayName: z.string().min(1).max(96),
+  overall: z.number().int().min(40).max(100),
+  age: z.number().int().min(18).max(45),
+  teamId: franchiseIdSchema,
+  teamName: z.string().min(1).max(96),
+  salaryDollars: nonnegativeInt,
+  years: z.number().int().min(1).max(5),
+  wave: z.enum(['wave-1-star', 'wave-2-starter', 'wave-3-roster-fill']),
+  day: nonnegativeInt.optional(),
+  kind: z.enum(['signing', 'sign-and-trade', 'rfa-match']),
+  userTeam: z.boolean(),
+  reason: z.string().min(1).max(320),
+});
+export type HotSeatRecentSigningView = z.infer<typeof hotSeatRecentSigningViewSchema>;
 
 export const hotSeatOffseasonFreeAgentViewSchema = z.object({
   playerId: playerIdSchema,
@@ -213,6 +314,9 @@ export const hotSeatOffseasonFreeAgentViewSchema = z.object({
   franchisePatience: z.number().int().min(0).max(100),
   signed: z.boolean(),
   userOffer: hotSeatOffseasonOfferSchema.nullable(),
+  pitch: hotSeatPitchViewSchema.optional(),
+  negotiation: hotSeatNegotiationViewSchema.nullable().optional(),
+  rolePromise: hotSeatRolePromiseSchema.optional(),
 });
 export type HotSeatOffseasonFreeAgentView = z.infer<typeof hotSeatOffseasonFreeAgentViewSchema>;
 
@@ -227,13 +331,17 @@ export const hotSeatOffseasonBoardSchema = z.object({
     z.object({
       playerId: playerIdSchema,
       displayName: z.string().min(1).max(96),
-      optionType: z.enum(['team', 'player']),
+      optionType: z.enum(['team', 'player', 'early-termination']),
       salaryDollars: nonnegativeInt,
       recommendation: z.string().min(1).max(320),
     }),
   ),
   extensionCandidates: z.array(hotSeatOffseasonExtensionCandidateSchema),
   freeAgents: z.array(hotSeatOffseasonFreeAgentViewSchema),
+  freeAgencyDay: nonnegativeInt.optional(),
+  waveProcessedCount: nonnegativeInt.optional(),
+  waveCandidateCount: nonnegativeInt.optional(),
+  recentSignings: z.array(hotSeatRecentSigningViewSchema).optional(),
 });
 export type HotSeatOffseasonBoard = z.infer<typeof hotSeatOffseasonBoardSchema>;
 
@@ -304,9 +412,26 @@ export const hotSeatContractSummarySchema = z.object({
   displayName: z.string().min(1).max(96),
   salaryDollars: nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
-  optionType: z.enum(['none', 'team', 'player']),
+  optionType: z.enum(['none', 'team', 'player', 'early-termination']),
   rookieScale: z.boolean(),
   birdRights: z.boolean(),
+  contractType: z
+    .enum([
+      'cap-space',
+      'bird-rights',
+      'room-exception',
+      'full-mle',
+      'taxpayer-mle',
+      'veteran-minimum',
+      'rookie-scale',
+    ])
+    .optional(),
+  salaryScheduleDollars: z.array(nonnegativeInt).min(1).max(5).optional(),
+  annualRaisePercent: z.number().min(0).max(8).optional(),
+  noTradeClause: z.boolean().optional(),
+  rookieScalePick: z.number().int().min(1).max(60).optional(),
+  yearsOfService: z.number().int().min(0).max(30).optional(),
+  maxSalaryDollars: nonnegativeInt.optional(),
 });
 export type HotSeatContractSummary = z.infer<typeof hotSeatContractSummarySchema>;
 
@@ -317,6 +442,18 @@ export const hotSeatCapSummarySchema = z.object({
   contracts: z.array(hotSeatContractSummarySchema),
   expiringPlayerIds: z.array(playerIdSchema),
   youngCorePlayerIds: z.array(playerIdSchema),
+  /** Waive/buyout dead money due this season, already inside `payrollDollars`. */
+  deadMoneyDollars: nonnegativeInt.optional(),
+  seasonYear: z.number().int().min(1900).max(2100).optional(),
+  capLineDollars: nonnegativeInt.optional(),
+  taxLineDollars: nonnegativeInt.optional(),
+  firstApronDollars: nonnegativeInt.optional(),
+  secondApronDollars: nonnegativeInt.optional(),
+  maxSalaryDollars: nonnegativeInt.optional(),
+  luxuryTaxDollars: nonnegativeInt.optional(),
+  hardCappedAt: z.enum(['none', 'first-apron', 'second-apron']).optional(),
+  apronPickPenaltyYear: z.number().int().min(1900).max(2100).nullable().optional(),
+  apronPenaltyNote: z.string().min(1).max(320).optional(),
 });
 export type HotSeatCapSummary = z.infer<typeof hotSeatCapSummarySchema>;
 

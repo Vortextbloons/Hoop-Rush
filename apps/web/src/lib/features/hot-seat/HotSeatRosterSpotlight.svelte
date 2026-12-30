@@ -9,7 +9,7 @@
   import HotSeatPortrait from './HotSeatPortrait.svelte';
   import type { PlayerPerGame } from './hot-seat-league.ts';
   import { playerProfileProductionOf, playerProfileTagsOf } from './hot-seat-player-profile.ts';
-  import { playerNameParts } from './hot-seat-roster-presenter.js';
+  import { playerNameParts, rosterSlotLabelOf } from './hot-seat-roster-presenter.js';
 
   let {
     player,
@@ -18,6 +18,7 @@
     projectedMinutes,
     injured,
     injuryGamesRemaining,
+    injurySeverity = null,
     developmentFocus = false,
     patienceValue,
     salaryLabel,
@@ -36,6 +37,7 @@
     projectedMinutes: number;
     injured: boolean;
     injuryGamesRemaining: number;
+    injurySeverity?: 'day-to-day' | 'short-term' | 'long-term' | 'season-ending' | null;
     developmentFocus?: boolean;
     patienceValue: number | null;
     salaryLabel: string;
@@ -160,7 +162,19 @@
             <div class="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge tone="neutral">{formatPositions(player.positions.playable)}</Badge>
               {#if injured}
-                <Badge tone="negative">Out {injuryGamesRemaining}G</Badge>
+                <Badge tone="negative">
+                  {injurySeverity === 'season-ending'
+                    ? 'Season-ending'
+                    : `Out ${injuryGamesRemaining}G`}
+                </Badge>
+              {/if}
+              {#if rosterSlotLabelOf(player) === 'Two-Way'}
+                <Badge tone="accent">Two-Way</Badge>
+              {:else if rosterSlotLabelOf(player) === '10-Day'}
+                <Badge tone="accent">
+                  10-Day{#if player.tenDayExpiresAtSlot != null}
+                    · expires after G{player.tenDayExpiresAtSlot}{/if}
+                </Badge>
               {/if}
               {#if developmentFocus}
                 <Badge tone="accent">Dev focus</Badge>
@@ -795,6 +809,121 @@
 
     .hs-prod-secondary {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-spotlight-top {
+      gap: 0.61rem 1.037rem;
+      padding: 0.854rem 1.098rem;
+    }
+    .hs-cycle-btn {
+      width: 2.79rem;
+      height: 2.79rem;
+    }
+    .hs-cycle-pos {
+      font-size: 0.8731rem;
+    }
+    .hs-spotlight-main {
+      gap: 1.037rem;
+      padding: 1.098rem 1.098rem 0.976rem;
+    }
+    .hs-spotlight-cutout {
+      padding-bottom: 0.427rem;
+    }
+    .hs-spotlight-role {
+      padding: 0.1952rem 0.5124rem;
+      font-size: 0.7937rem;
+    }
+    .hs-spotlight-info {
+      gap: 0.671rem;
+    }
+    .hs-spotlight-heading {
+      gap: 0.915rem;
+    }
+    .hs-spotlight-vitals {
+      font-size: 0.8731rem;
+    }
+    .hs-spotlight-status {
+      gap: 0.427rem;
+    }
+    .hs-status-cell {
+      gap: 0.1708rem;
+      padding: 0.5124rem 0.6344rem;
+    }
+    .hs-status-cell span {
+      font-size: 0.7937rem;
+    }
+    .hs-status-cell strong {
+      font-size: 1.344rem;
+    }
+    .hs-status-cell strong small {
+      font-size: 0.7937rem;
+    }
+    .hs-spotlight-meta {
+      gap: 0.427rem 0.915rem;
+      font-size: 0.915rem;
+    }
+    .hs-spotlight-actions {
+      gap: 0.549rem;
+    }
+    .hs-spotlight-production {
+      gap: 0.671rem;
+      padding: 0.976rem 1.098rem 1.159rem;
+    }
+    .hs-production-head {
+      gap: 0.488rem 1.037rem;
+    }
+    .hs-production-meta {
+      font-size: 0.7937rem;
+    }
+    .hs-prod-headline {
+      gap: 0.549rem;
+    }
+    .hs-prod-feature {
+      gap: 0.1464rem;
+      padding: 0.61rem 0.7076rem 0.549rem;
+    }
+    .hs-prod-feature span {
+      font-size: 0.7425rem;
+    }
+    .hs-prod-secondary {
+      gap: 0.427rem;
+    }
+    .hs-prod-secondary > div {
+      gap: 0.366rem;
+      padding: 0.3904rem 0.5124rem;
+    }
+    .hs-prod-secondary span {
+      font-size: 0.66rem;
+    }
+    .hs-prod-secondary strong {
+      font-size: 1.2036rem;
+    }
+    .hs-prod-shooting {
+      gap: 0.549rem 0.854rem;
+      padding-top: 0.671rem;
+    }
+    .hs-prod-split {
+      gap: 0.427rem;
+    }
+    .hs-prod-split-label {
+      font-size: 0.7425rem;
+    }
+    .hs-prod-split strong {
+      font-size: 0.8255rem;
+    }
+    .hs-prod-empty {
+      gap: 0.2196rem;
+      padding: 0.915rem 1.037rem;
+    }
+    .hs-prod-empty strong {
+      font-size: 1.2096rem;
+    }
+    .hs-prod-empty span {
+      font-size: 0.9144rem;
     }
   }
 </style>

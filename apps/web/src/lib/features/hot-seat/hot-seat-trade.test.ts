@@ -59,7 +59,7 @@ function evaluation(
   overrides: Partial<HotSeatTradeEvaluationView> = {},
 ): HotSeatTradeEvaluationView {
   return {
-    proposal: { sides: [] } as unknown as TradeProposal,
+    proposal: { sides: [] },
     legal: true,
     violations: [],
     user: null,
@@ -184,6 +184,34 @@ describe('hot-seat trade helpers', () => {
 
     expect(lines.sent.map((line) => line.label)).toEqual(['Jalen Williams', '2026 1st (CELTICS)']);
     expect(lines.received.map((line) => line.label)).toEqual(['Jaylen Brown']);
+    expect(lines.receivedFromTeamId).toBe('celtics');
+  });
+
+  test('three-team lines receive from the predecessor in the cycle', () => {
+    const players = new Map<PlayerId, HotSeatPlayer>([
+      ['p1' as PlayerId, player('p1', 'Alpha Wing', 84)],
+      ['p2' as PlayerId, player('p2', 'Beta Wing', 83)],
+      ['p3' as PlayerId, player('p3', 'Gamma Wing', 82)],
+    ]);
+    const assets = new Map<string, HotSeatDraftAsset>();
+    const proposal: TradeProposal = {
+      sides: [
+        { teamId: 'thunder' as FranchiseId, playerIds: ['p1' as PlayerId], assetIds: [] },
+        { teamId: 'celtics' as FranchiseId, playerIds: ['p2' as PlayerId], assetIds: [] },
+        { teamId: 'lakers' as FranchiseId, playerIds: ['p3' as PlayerId], assetIds: [] },
+      ],
+    };
+    const lines = tradeProposalLines(
+      proposal,
+      'thunder',
+      players,
+      assets,
+      (id) => id.toUpperCase(),
+      'okc-2012',
+    );
+    expect(lines.sent.map((line) => line.label)).toEqual(['Alpha Wing']);
+    expect(lines.received.map((line) => line.label)).toEqual(['Gamma Wing']);
+    expect(lines.receivedFromTeamId).toBe('lakers');
   });
 
   test('headline asset prefers selected players, then selected picks, then best available', () => {

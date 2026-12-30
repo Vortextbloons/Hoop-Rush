@@ -4,6 +4,7 @@
   import { formatMoneyForScenario, assetShortLabel } from './hot-seat-presentation.js';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import { tradeBlockTagLabel } from './hot-seat-trade.js';
 
   let {
     kind,
@@ -12,6 +13,7 @@
     selected,
     scenarioId,
     abbrOf,
+    tags = [],
     onToggle,
   }: {
     kind: 'player' | 'pick';
@@ -20,6 +22,7 @@
     selected: boolean;
     scenarioId: string;
     abbrOf: (id: string) => string;
+    tags?: readonly string[];
     onToggle: () => void;
   } = $props();
 
@@ -77,6 +80,16 @@
         Asset unavailable
       {/if}
     </span>
+    {#if tags.length > 0}
+      <span
+        class="trade-slot-tags"
+        aria-label={`Market tags: ${tags.map(tradeBlockTagLabel).join(', ')}`}
+      >
+        {#each tags.slice(0, 2) as tag (tag)}
+          <span class="trade-slot-tag" data-tag={tag}>{tradeBlockTagLabel(tag)}</span>
+        {/each}
+      </span>
+    {/if}
   </span>
 
   <span class="trade-slot-trailing">
@@ -191,6 +204,45 @@
     color: rgb(21 18 4 / 0.78);
   }
 
+  .trade-slot-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.28rem;
+    margin-top: 0.18rem;
+  }
+
+  .trade-slot-tag {
+    padding: 0.08rem 0.38rem;
+    border: 1px solid color-mix(in oklab, var(--trade-gold, #ffda46) 45%, transparent);
+    border-radius: 999px;
+    background: rgb(255 218 70 / 0.12);
+    color: #ffec9e;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .trade-slot-tag[data-tag='untouchable'],
+  .trade-slot-tag[data-tag='franchise-core'] {
+    border-color: rgb(120 192 240 / 0.5);
+    background: rgb(120 192 240 / 0.14);
+    color: #bfe3fb;
+  }
+
+  .trade-slot-tag[data-tag='rival-interest'] {
+    border-color: rgb(240 168 58 / 0.55);
+    background: rgb(240 168 58 / 0.16);
+    color: #ffd9a3;
+  }
+
+  .trade-slot[aria-pressed='true'] .trade-slot-tag {
+    border-color: rgb(21 18 4 / 0.4);
+    background: rgb(21 18 4 / 0.14);
+    color: #171204;
+  }
+
   .trade-slot-trailing {
     display: inline-flex;
     flex: none;
@@ -218,6 +270,35 @@
   @media (prefers-reduced-motion: reduce) {
     .trade-slot {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-slot {
+      gap: 0.793rem;
+      padding: 0.5124rem 0.671rem;
+    }
+    .trade-slot-avatar {
+      width: 2.728rem;
+      height: 2.728rem;
+    }
+    .trade-slot-body {
+      gap: 0.0976rem;
+    }
+    .trade-slot-name {
+      font-size: 0.9912rem;
+    }
+    .trade-slot-meta {
+      font-size: 0.8255rem;
+    }
+    .trade-slot-trailing {
+      gap: 0.61rem;
+    }
+    .trade-slot-action {
+      width: 1.922rem;
+      height: 1.922rem;
     }
   }
 </style>

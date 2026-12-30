@@ -185,4 +185,35 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-gauge[data-variant='compact'] {
+      gap: 0.61rem;
+      padding: 0.4148rem 0.7564rem;
+    }
+    .hs-gauge[data-variant='panel'] {
+      gap: 0.61rem;
+      padding: 0.8784rem 1.037rem;
+    }
+    .hs-gauge-head {
+      gap: 0.61rem;
+    }
+    .hs-gauge-title {
+      font-size: 0.915rem;
+    }
+    .hs-gauge-status {
+      font-size: 1.2096rem;
+    }
+    .hs-gauge-compact-label {
+      font-size: 0.915rem;
+    }
+    .hs-gauge-bars {
+      gap: 0.2684rem;
+    }
+    .hs-gauge-note {
+      font-size: 0.915rem;
+    }
+  }
 </style>

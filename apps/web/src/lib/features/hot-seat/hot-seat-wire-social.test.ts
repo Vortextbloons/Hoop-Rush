@@ -7,6 +7,7 @@ import {
   personasInFeed,
   wireEngagementForPost,
   wireHeatLabel,
+  wirePostAgeLabel,
   wireRepliesForPost,
   wireTrendingTopics,
 } from './hot-seat-wire-social.js';
@@ -81,11 +82,18 @@ describe('wire topics and replies', () => {
     expect(topics.some((topic) => topic.label === 'Test Player')).toBe(true);
   });
 
-  test('returns two distinct deterministic replies', () => {
+  test('returns two distinct deterministic replies with persona avatars', () => {
     const replies = wireRepliesForPost(post());
     expect(replies).toHaveLength(2);
     expect(replies[0]?.text).not.toBe(replies[1]?.text);
+    expect(replies[0]?.persona).toBeTruthy();
     expect(wireRepliesForPost(post())).toEqual(replies);
+  });
+
+  test('assigns a stable relative timestamp per post', () => {
+    expect(wirePostAgeLabel(post())).toBe(wirePostAgeLabel(post()));
+    expect(wirePostAgeLabel(post()).length).toBeGreaterThan(0);
+    expect(wirePostAgeLabel(post({ sparkId: 'spark-2' })).length).toBeGreaterThan(0);
   });
 
   test('lists personas in first-seen order', () => {

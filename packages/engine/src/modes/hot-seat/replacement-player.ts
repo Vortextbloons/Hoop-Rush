@@ -1,0 +1,107 @@
+import {
+  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+  playerVersionId,
+  type FranchiseId,
+  type HotSeatPlayer,
+  type PlayerId,
+  type Position,
+  type SeasonKey,
+  type Seed,
+} from '@hoop-rush/data-contracts';
+import { createRng } from '../../sim/rng.ts';
+import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from './player-factory.ts';
+import {
+  hotSeatProgressionCareerSeed,
+  hotSeatReplacementNameSeed,
+  hotSeatReplacementSeed,
+} from './seeds.ts';
+
+const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
+
+function adjacentPosition(primary: Position): Position {
+  return primary === 'PG'
+    ? 'SG'
+    : primary === 'SG'
+      ? 'PG'
+      : primary === 'SF'
+        ? 'PF'
+        : primary === 'PF'
+          ? 'SF'
+          : 'PF';
+}
+
+/**
+ * Shared deterministic bench-depth ("replacement") player factory for
+ * historical-scenario roster padding and next-season roster refills.
+ *
+ * Continuity guarantees for existing saves and callers:
+ * - The caller supplies the playerId, so each surface keeps its established
+ *   ID scheme (`hs-depth-…` for scenarios, `hs-rep-…` for next-season).
+ * - Position, age, and overall target are drawn from
+ *   hotSeatReplacementSeed in the original order (primary, age, overall),
+ *   with the same ranges and the same one-year veteran-minimum contract.
+ * - The display name comes from a separate seed stream
+ *   (hotSeatReplacementNameSeed) over the shared synthetic name pools, so
+ *   adding plausible names — and probing past names already taken across
+ *   the league — never shifts the seeded player draws above.
+ * - Historical players are untouched: this factory only creates new
+ *   synthetic depth players with no draft year.
+ */
+export function createHotSeatReplacementPlayer(input: {
+  readonly runSeed: Seed;
+  readonly seasonYear: number;
+  readonly seasonKey: SeasonKey;
+  readonly teamId: FranchiseId;
+  readonly index: number;
+  readonly playerId: PlayerId;
+  readonly takenNames?: ReadonlySet<string>;
+}): HotSeatPlayer {
+  const seed = hotSeatReplacementSeed(
+    input.runSeed,
+    input.seasonYear,
+    input.teamId,
+    input.index,
+  );
+  const rng = createRng(seed);
+  const primary =
+    REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
+  const age = 24 + rng.nextInt(0, 6);
+  const overall = 64 + rng.nextInt(0, 8);
+  const displayName = syntheticNameForSeed({
+    seed: hotSeatReplacementNameSeed(
+      input.runSeed,
+      input.seasonYear,
+      input.teamId,
+      input.index,
+    ),
+    takenNames: input.takenNames,
+  });
+  return createSyntheticHotSeatPlayer({
+    playerId: input.playerId,
+    playerVersionId: playerVersionId(
+      input.playerId,
+      input.teamId,
+      'hot-seat',
+      input.seasonKey,
+    ),
+    displayName,
+    teamId: input.teamId,
+    age,
+    primaryPosition: primary,
+    playablePositions: [primary, adjacentPosition(primary)],
+    overall,
+    seed,
+    trajectorySeed: hotSeatProgressionCareerSeed(input.runSeed, input.playerId),
+    contract: {
+      salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+      yearsRemaining: 1,
+      optionType: 'none',
+      rookieScale: false,
+      birdRights: false,
+      contractType: 'veteran-minimum',
+      signedSeasonKey: input.seasonKey,
+    },
+    isRookie: false,
+    draftYear: null,
+  });
+}

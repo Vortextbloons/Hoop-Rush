@@ -276,7 +276,11 @@
                           <span class="hs-player-name-line">
                             <strong class="hs-player-name">{player.displayName}</strong>
                             {#if injured}
-                              <span class="hs-injury-badge">OUT {health.injuryGamesRemaining}G</span
+                              <span class="hs-injury-badge">
+                                {health.injurySeverity === 'season-ending'
+                                  ? 'SEASON-ENDING'
+                                  : `OUT ${health.injuryGamesRemaining}G`}
+                              </span
                               >
                             {/if}
                           </span>
@@ -932,6 +936,125 @@
     .hs-player-row,
     .hs-player-chevron {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-team-stats-hero-top {
+      gap: 0.915rem;
+    }
+    .hs-team-stats-logo {
+      padding: 0.427rem;
+    }
+    .hs-team-stats-footnote {
+      font-size: 0.9144rem;
+    }
+    .hs-team-stats-main {
+      gap: 1.22rem;
+    }
+    .hs-headline-strip {
+      gap: 0.427rem;
+    }
+    .hs-headline-cell {
+      gap: 0.0976rem;
+      padding: 0.549rem 0.732rem;
+    }
+    .hs-headline-cell span {
+      font-size: 0.7425rem;
+    }
+    .hs-headline-cell strong {
+      font-size: 1.512rem;
+    }
+    .hs-headline-cell em {
+      font-size: 0.7937rem;
+    }
+    .hs-team-stats-subhead {
+      font-size: 0.7937rem;
+    }
+    .hs-player-impact-tools {
+      gap: 0.61rem;
+    }
+    .hs-team-stats-panel-head {
+      gap: 0.61rem 1.098rem;
+    }
+    .hs-player-table-head,
+    .hs-player-row {
+      gap: 0.488rem;
+    }
+    .hs-player-table-head {
+      padding: 0.4636rem 0.671rem;
+      font-size: 0.7425rem;
+    }
+    .hs-player-row {
+      padding: 0.366rem 0.671rem;
+    }
+    .hs-player-cell-name {
+      gap: 0.61rem;
+    }
+    .hs-player-face {
+      width: 2.542rem;
+      height: 2.542rem;
+    }
+    .hs-player-copy {
+      gap: 0.0732rem;
+    }
+    .hs-player-name-line {
+      gap: 0.427rem;
+    }
+    .hs-player-name {
+      font-size: 1.0004rem;
+    }
+    .hs-injury-badge {
+      padding: 0.0732rem 0.3416rem;
+      font-size: 0.7425rem;
+    }
+    .hs-player-sub {
+      font-size: 0.8255rem;
+    }
+    .hs-player-cell {
+      font-size: 0.8636rem;
+    }
+    .hs-impact-row {
+      gap: 0.61rem;
+    }
+    .hs-impact-main {
+      gap: 0.793rem;
+      padding: 0.671rem 0.488rem;
+    }
+    .hs-impact-face {
+      width: 2.914rem;
+      height: 2.914rem;
+    }
+    .hs-impact-id {
+      gap: 0.122rem;
+    }
+    .hs-impact-id strong {
+      font-size: 1.062rem;
+    }
+    .hs-impact-id span {
+      font-size: 0.9144rem;
+    }
+    .hs-impact-stat {
+      gap: 0.0976rem;
+    }
+    .hs-impact-stat span {
+      font-size: 0.792rem;
+    }
+    .hs-impact-stat strong {
+      font-size: 1.239rem;
+    }
+    .hs-impact-stat--primary strong {
+      font-size: 1.344rem;
+    }
+    .hs-impact-profile {
+      padding: 0.366rem 0.671rem;
+      font-size: 0.889rem;
+    }
+    .hs-impact-dialog-portrait {
+      width: 3.41rem;
+      height: 3.41rem;
     }
   }
 </style>

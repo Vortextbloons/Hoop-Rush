@@ -858,4 +858,117 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-record-head {
+      gap: 0.732rem 1.22rem;
+    }
+    .hs-record-wall-grid {
+      gap: 0.854rem;
+    }
+    .hs-record-card {
+      gap: 0.183rem;
+      padding: 0.976rem 1.037rem;
+    }
+    .hs-record-card-top {
+      gap: 0.549rem;
+    }
+    .hs-record-icon {
+      width: 2.294rem;
+      height: 2.294rem;
+    }
+    .hs-record-unit {
+      font-size: 0.8636rem;
+    }
+    .hs-record-detail {
+      font-size: 0.889rem;
+    }
+    .hs-record-columns {
+      gap: 1.22rem;
+    }
+    .hs-record-line {
+      padding: 0.732rem 0.854rem;
+    }
+    .hs-record-line-main {
+      gap: 0.915rem;
+    }
+    .hs-record-line-main strong {
+      font-size: 1.9795rem;
+    }
+    .hs-record-season-grid {
+      gap: 0.854rem;
+    }
+    .hs-record-season-col {
+      padding: 0.671rem 0.671rem 0.427rem;
+    }
+    .hs-record-season-col-head {
+      gap: 0.427rem;
+      padding-bottom: 0.427rem;
+    }
+    .hs-record-season-col-head span:last-child {
+      font-size: 0.8128rem;
+    }
+    .hs-record-season-row {
+      gap: 0.488rem;
+      padding: 0.5124rem 0.183rem;
+    }
+    .hs-record-season-rank {
+      font-size: 0.8636rem;
+    }
+    .hs-record-season-id {
+      gap: 0.0976rem;
+    }
+    .hs-record-season-id strong {
+      font-size: 0.9516rem;
+    }
+    .hs-record-season-id span {
+      font-size: 0.8255rem;
+    }
+    .hs-record-season-value {
+      font-size: 1.232rem;
+    }
+    .hs-record-player-grid {
+      gap: 0.854rem;
+    }
+    .hs-record-player-card {
+      gap: 0.488rem;
+      padding: 0.915rem 0.976rem;
+    }
+    .hs-record-player-top {
+      gap: 0.61rem;
+    }
+    .hs-record-player-unit {
+      font-size: 0.8184rem;
+    }
+    .hs-record-player-main {
+      gap: 0.732rem;
+    }
+    .hs-record-player {
+      width: 3.348rem;
+      height: 3.348rem;
+    }
+    .hs-record-player-value {
+      gap: 0.305rem;
+      font-size: 1.9795rem;
+    }
+    .hs-record-player-value small {
+      font-size: 0.8128rem;
+    }
+    .hs-record-player-name {
+      font-size: 1.0004rem;
+    }
+    .hs-record-player-meta {
+      gap: 0.366rem;
+      font-size: 0.8382rem;
+    }
+    .hs-record-player-logo {
+      width: 1.426rem;
+      height: 1.426rem;
+    }
+    .hs-record-empty {
+      font-size: 0.9144rem;
+    }
+  }
 </style>

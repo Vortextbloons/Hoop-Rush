@@ -864,7 +864,10 @@ describe('hot seat audit corrections', () => {
 
     const illegalState = buildLeague();
     const illegalProposal = matchedProposal(illegalState);
-    illegalProposal.sides[0].playerIds = [playerIdSchema.parse('player-team-01-1')];
+    const illegalFirstSide = illegalProposal.sides[0];
+    if (illegalFirstSide !== undefined) {
+      illegalFirstSide.playerIds = [playerIdSchema.parse('player-team-01-1')];
+    }
     const illegalVerdict = expectParity(illegalState, illegalProposal);
     expect(illegalVerdict.genericLegal).toBe(false);
     expect(illegalVerdict.legal).toBe(false);
@@ -992,11 +995,12 @@ describe('hot seat audit corrections', () => {
     expect(rosterVerdict.rosterCountsAfter.find((entry) => entry.teamId === 'team-01')?.count).toBe(
       4,
     );
-    expect(rosterVerdict.reasons.join(' ')).toContain('with 4 players (needs 8-12)');
+    expect(rosterVerdict.reasons.join(' ')).toContain('with 4 standard-slot players (needs 5-15)');
 
-    // In-season the shared 8-player minimum applies, but the same dip
-    // to five is valid offseason consolidation (next-season setup
-    // refills rosters to eight before play resumes).
+    // In-season trades cannot shrink a roster below the 12-player
+    // standard minimum (legacy short rosters keep their lower floor),
+    // but the same dip to five is valid offseason consolidation
+    // (next-season setup refills rosters to twelve before play resumes).
     const flexState = buildLeague();
     flexState.players = flexState.players.filter(
       (player) =>
@@ -1043,7 +1047,9 @@ describe('hot seat audit corrections', () => {
         (violation) => violation.code === 'trade-roster-invalid' && violation.teamId === 'team-01',
       ),
     ).toBe(true);
-    expect(inSeasonVerdict.reasons.join(' ')).toContain('with 5 players (needs 8-12)');
+    expect(inSeasonVerdict.reasons.join(' ')).toContain(
+      'with 5 standard-slot players (needs 6-15)',
+    );
     const offseasonState = structuredClone(flexState);
     offseasonState.phase = 'options-extensions-fa';
     const offseasonVerdict = expectParity(offseasonState, flexProposal);

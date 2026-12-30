@@ -534,4 +534,67 @@
     background: rgb(239 77 77 / 0.2);
     color: #fca5a5;
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-lineup-slots {
+      gap: 0.549rem;
+    }
+    .hs-lineup-slot {
+      gap: 0.488rem;
+      padding: 0.61rem;
+    }
+    .hs-slot-top {
+      gap: 0.427rem;
+    }
+    .hs-slot-pos {
+      padding: 0.122rem 0.3904rem;
+      font-size: 0.7937rem;
+    }
+    .hs-slot-min {
+      font-size: 1.239rem;
+    }
+    .hs-slot-min small {
+      font-size: 0.7425rem;
+    }
+    .hs-slot-body {
+      gap: 0.549rem;
+    }
+    .hs-slot-portrait {
+      width: 2.79rem;
+      height: 2.79rem;
+    }
+    .hs-slot-id {
+      gap: 0.122rem;
+    }
+    .hs-slot-name {
+      font-size: 0.9516rem;
+    }
+    .hs-slot-meta {
+      gap: 0.427rem;
+      font-size: 0.7425rem;
+    }
+    .hs-slot-flag {
+      font-size: 0.7425rem;
+    }
+    .hs-slot-empty {
+      font-size: 0.9144rem;
+    }
+    .hs-lineup-picker {
+      gap: 0.671rem;
+      padding: 0.793rem;
+    }
+    .hs-lineup-options {
+      gap: 0.427rem;
+    }
+    .hs-lineup-option {
+      gap: 0.61rem;
+      padding: 0.5124rem 0.61rem;
+    }
+    .hs-option-tag {
+      padding: 0.0732rem 0.3416rem;
+      font-size: 0.7425rem;
+    }
+  }
 </style>

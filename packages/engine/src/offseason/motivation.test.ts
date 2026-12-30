@@ -11,6 +11,7 @@ import {
   assignFreeAgentMotivations,
   buildContractOffer,
   championshipOddsFromWins,
+  counterOfferForFreeAgent,
   evaluateFreeAgentOffers,
   motivationForPlayer,
   motivationWeightsFor,
@@ -18,6 +19,7 @@ import {
   roleUtilityFor,
   type FreeAgentEvaluationPlayer,
   type FreeAgentOfferCandidate,
+  type FreeAgentPitch,
   type ProjectedRole,
 } from './index.ts';
 
@@ -45,10 +47,17 @@ function candidate(
     readonly years: number;
     readonly option?: 'none' | 'team' | 'player';
     readonly contractType?: OffseasonContractType;
+    readonly pitch?: FreeAgentPitch;
   },
 ): FreeAgentOfferCandidate {
   return {
-    team: { teamId, displayName: teamId.toUpperCase(), wins, role: teamRole },
+    team: {
+      teamId,
+      displayName: teamId.toUpperCase(),
+      wins,
+      role: teamRole,
+      ...(input.pitch === undefined ? {} : { pitch: input.pitch }),
+    },
     offer: buildContractOffer({
       offerId: `offer-${teamId}-${String(input.salaryDollars)}-${String(input.years)}-${input.option ?? 'none'}`,
       teamId,
@@ -330,5 +339,100 @@ describe('motivation-driven offer selection', () => {
       ],
     });
     expect(vetResult.winningTeamId).toBe('team-big');
+  });
+
+  it('lets a promised star role flip a Spotlight Seeker who would otherwise chase the open role', () => {
+    const contenderWithPromise = candidate('contender', 60, FOURTH_OPTION, {
+      salaryDollars: 30_000_000,
+      years: 4,
+      pitch: { role: 'star', minutes: 34, development: 55, city: 85 },
+    });
+    const rebuilder = candidate('rebuilder', 30, STAR_OPTION, {
+      salaryDollars: 15_000_000,
+      years: 4,
+      pitch: { development: 55, city: 40 },
+    });
+    const result = evaluateFreeAgentOffers({
+      player: player('spotlight-seeker', { age: 27, overall: 86 }),
+      offers: [contenderWithPromise, rebuilder],
+    });
+    expect(result.winningTeamId).toBe('contender');
+    expect(result.winningScore?.effectiveRole.rotationRank).toBe(1);
+    expect(result.winningScore?.promisedMinutes).toBe(34);
+    // The promise lifts a 4th-option projection to a genuine 1st-option role.
+    expect(result.winningScore?.roleUtility ?? 0).toBeGreaterThanOrEqual(
+      (result.runnerUpScore?.roleUtility ?? 0) - 5,
+    );
+    expect(result.reason).toContain('1st option');
+  });
+
+  it('scores development and city only when a pitch is present, leaving pitch-free totals untouched', () => {
+    const plain = candidate('alpha', 50, STAR_OPTION, {
+      salaryDollars: 12_000_000,
+      years: 3,
+    });
+    const zeroPitch = candidate('alpha', 50, STAR_OPTION, {
+      salaryDollars: 12_000_000,
+      years: 3,
+      pitch: { development: 0, city: 0 },
+    });
+    const richPitch = candidate('alpha', 50, STAR_OPTION, {
+      salaryDollars: 12_000_000,
+      years: 3,
+      pitch: { development: 90, city: 90 },
+    });
+    const evalPlayer = player('spotlight-seeker', { age: 24, overall: 84 });
+    const plainResult = evaluateFreeAgentOffers({ player: evalPlayer, offers: [plain] });
+    const zeroResult = evaluateFreeAgentOffers({ player: evalPlayer, offers: [zeroPitch] });
+    const richResult = evaluateFreeAgentOffers({ player: evalPlayer, offers: [richPitch] });
+    expect(zeroResult.winningScore?.totalScore).toBe(plainResult.winningScore?.totalScore);
+    expect(plainResult.winningScore?.developmentScore).toBe(0);
+    expect(plainResult.winningScore?.cityScore).toBe(0);
+    expect(richResult.winningScore?.developmentScore ?? 0).toBeGreaterThan(0);
+    expect(richResult.winningScore?.cityScore ?? 0).toBeGreaterThan(0);
+    expect(richResult.winningScore?.totalScore ?? 0).toBeGreaterThan(
+      plainResult.winningScore?.totalScore ?? 0,
+    );
+
+    // Bag Chasers ignore city/development entirely, pitch or not.
+    const bagPlayer = player('bag-chaser', { age: 24, overall: 84 });
+    const bagRich = evaluateFreeAgentOffers({ player: bagPlayer, offers: [richPitch] });
+    const bagPlain = evaluateFreeAgentOffers({ player: bagPlayer, offers: [plain] });
+    expect(bagRich.winningScore?.totalScore).toBe(bagPlain.winningScore?.totalScore);
+  });
+
+  it('counters deterministically: beats the rival annual number and asks for a real role', () => {
+    const currentOffer = buildContractOffer({
+      offerId: 'offer-current',
+      teamId: 'user-team',
+      playerId: 'p-1',
+      contractType: 'cap-space',
+      firstYearSalaryDollars: 10_000_000,
+      years: 3,
+      option: 'none',
+    });
+    const rivalOffer = buildContractOffer({
+      offerId: 'offer-rival',
+      teamId: 'rival-team',
+      playerId: 'p-1',
+      contractType: 'cap-space',
+      firstYearSalaryDollars: 14_000_000,
+      years: 4,
+      option: 'none',
+    });
+    const input = {
+      player: player('spotlight-seeker', { age: 27, overall: 86 }),
+      currentOffer,
+      rivalOffer,
+      projectedRole: FOURTH_OPTION,
+    };
+    const first = counterOfferForFreeAgent(input);
+    const second = counterOfferForFreeAgent(input);
+    expect(first).toEqual(second);
+    expect(first.salaryDollars).toBeGreaterThanOrEqual(14_000_000);
+    expect(first.years).toBe(4);
+    expect(first.role).toBe('star');
+    expect(first.minutes ?? 0).toBeGreaterThanOrEqual(32);
+    expect(first.note).toContain('Camp wants the keys');
   });
 });

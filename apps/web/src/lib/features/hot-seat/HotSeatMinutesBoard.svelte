@@ -565,4 +565,70 @@
     background: var(--hs-rim-soft);
     color: var(--hs-rim-text);
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-min-budget {
+      gap: 0.488rem;
+      padding: 0.793rem 0.915rem;
+    }
+    .hs-min-budget-head {
+      gap: 0.61rem;
+    }
+    .hs-min-total {
+      gap: 0.3904rem;
+    }
+    .hs-min-total span {
+      font-size: 0.8731rem;
+    }
+    .hs-min-chip {
+      padding: 0.244rem 0.5856rem;
+      font-size: 0.7937rem;
+    }
+    .hs-min-groups {
+      gap: 1.037rem;
+    }
+    .hs-min-row {
+      gap: 0.549rem;
+      padding: 0.61rem 0.671rem;
+    }
+    .hs-min-player {
+      gap: 0.61rem;
+    }
+    .hs-min-control {
+      gap: 0.427rem;
+    }
+    .hs-min-line {
+      gap: 0.366rem;
+    }
+    .hs-min-step,
+    .hs-min-lock {
+      width: 2.79rem;
+      height: 2.79rem;
+      min-width: 2.79rem;
+    }
+    .hs-min-number-wrap {
+      gap: 0.2684rem;
+      padding: 0.183rem 0.427rem;
+    }
+    .hs-min-number {
+      font-size: 1.0492rem;
+    }
+    .hs-min-unit {
+      font-size: 0.7937rem;
+    }
+    .hs-min-slider::-webkit-slider-thumb {
+      width: 1.178rem;
+      height: 1.178rem;
+    }
+    .hs-min-slider::-moz-range-thumb {
+      width: 1.178rem;
+      height: 1.178rem;
+    }
+    .hs-min-tag {
+      padding: 0.061rem 0.3172rem;
+      font-size: 0.7425rem;
+    }
+  }
 </style>

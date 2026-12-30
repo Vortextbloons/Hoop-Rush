@@ -47,9 +47,13 @@ import {
   startHotSeatDraft,
   startHotSeatOffseason,
   submitHotSeatFreeAgentBid,
+  advanceHotSeatFreeAgencyDay,
   advanceHotSeatOffseasonStep,
   autoCompleteHotSeatOffseason,
   evaluateHotSeatFreeAgentOffer,
+  evaluateHotSeatSignAndTrade,
+  executeHotSeatSignAndTrade,
+  meetHotSeatFreeAgent,
   offerHotSeatExtension,
   decideHotSeatOption,
   type HotSeatCommandEnvironment,
@@ -470,7 +474,9 @@ describe('hot seat decisions and interactive systems', () => {
     const firstRound = block.assets.find((asset) => asset.kind === 'pick' && asset.round === 1);
     if (firstRound === undefined) throw new Error('missing pick asset');
     const offers = hotSeatShopTradeAsset(state, firstRound.assetId, { maxOffers: 3 });
-    expect(offers.every((offer) => offer.proposal.sides[0].teamId === state.userTeamId)).toBe(true);
+    expect(offers.every((offer) => offer.proposal.sides[0]?.teamId === state.userTeamId)).toBe(
+      true,
+    );
     const userRoster = block.players;
     const bestPartnerPlayer = state.players
       .filter((player) => player.teamId !== state.userTeamId)
@@ -854,5 +860,350 @@ describe('hot seat decisions and interactive systems', () => {
     if (transaction !== undefined) {
       expect(sparks.some((spark) => spark.sparkId.includes(transaction.transactionId))).toBe(true);
     }
+  });
+});
+
+describe('hot seat free-agency negotiation', () => {
+  function openedLeague(): HotSeatState {
+    const state = buildLeague();
+    state.phase = 'options-extensions-fa';
+    const started = startHotSeatOffseason(state);
+    for (const prompt of [...started.pendingOptions]) {
+      decideHotSeatOption(state, prompt.playerId, true);
+    }
+    advanceHotSeatOffseasonStep(state);
+    return state;
+  }
+
+  function waveOneTarget(state: HotSeatState) {
+    const board = hotSeatOffseasonBoard(state);
+    const target = board?.freeAgents.find((fa) => fa.wave === 'wave-1-star' && !fa.signed);
+    if (board === null || target === undefined) throw new Error('missing wave-1 target');
+    return { board, target };
+  }
+
+  test('agent meetings reveal the pitch and camps counter weak bids; revised bids are tracked', () => {
+    const state = openedLeague();
+    const { target } = waveOneTarget(state);
+
+    const meeting = meetHotSeatFreeAgent(state, target.playerId);
+    expect(meeting.meetings).toBe(1);
+    expect(meeting.agentNote.length).toBeGreaterThan(0);
+    expect(meeting.focus.length).toBeGreaterThan(0);
+
+    let board = hotSeatOffseasonBoard(state);
+    const pitched = board?.freeAgents.find((fa) => fa.playerId === target.playerId);
+    expect(pitched?.pitch).toBeDefined();
+    for (const value of [
+      pitched?.pitch?.money,
+      pitched?.pitch?.role,
+      pitched?.pitch?.contender,
+      pitched?.pitch?.loyalty,
+      pitched?.pitch?.development,
+      pitched?.pitch?.city,
+    ]) {
+      expect(value ?? -1).toBeGreaterThanOrEqual(0);
+      expect(value ?? 101).toBeLessThanOrEqual(100);
+    }
+    expect(pitched?.negotiation?.meetings).toBe(1);
+    expect(pitched?.negotiation?.status).toBe('meeting');
+
+    submitHotSeatFreeAgentBid(state, target.playerId, {
+      contractType: 'veteran-minimum',
+      firstYearSalaryDollars: 2_500_000,
+      years: 1,
+      option: 'none',
+    });
+    board = hotSeatOffseasonBoard(state);
+    const countered = board?.freeAgents.find((fa) => fa.playerId === target.playerId);
+    expect(countered?.negotiation?.counterAsk).toBeDefined();
+    expect(countered?.negotiation?.counterAsk?.salaryDollars ?? 0).toBeGreaterThan(2_500_000);
+    expect(countered?.negotiation?.counterAsk?.note.length ?? 0).toBeGreaterThan(0);
+
+    submitHotSeatFreeAgentBid(state, target.playerId, {
+      contractType: 'veteran-minimum',
+      firstYearSalaryDollars: 2_500_000,
+      years: 2,
+      option: 'none',
+    });
+    board = hotSeatOffseasonBoard(state);
+    expect(
+      board?.freeAgents.find((fa) => fa.playerId === target.playerId)?.negotiation?.revisedBids,
+    ).toBe(1);
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('day-by-day resolution matches resolving the whole wave in one step', () => {
+    const base = openedLeague();
+    const { target } = waveOneTarget(base);
+    const bid = {
+      contractType: 'cap-space' as const,
+      firstYearSalaryDollars: Math.max(1_000_000, target.expectedSalaryDollars),
+      years: 3,
+      option: 'none' as const,
+      role: 'star' as const,
+      minutes: 34,
+    };
+    submitHotSeatFreeAgentBid(base, target.playerId, bid);
+
+    const byDay = structuredClone(base);
+    let waveCompleted = false;
+    for (let guard = 0; guard < 16 && !waveCompleted; guard += 1) {
+      waveCompleted = advanceHotSeatFreeAgencyDay(byDay).waveCompleted;
+    }
+    expect(waveCompleted).toBe(true);
+    expect(byDay.offseason?.freeAgencyDay ?? 0).toBeGreaterThanOrEqual(1);
+    expect(byDay.offseason?.waves).toHaveLength(1);
+
+    const byWave = structuredClone(base);
+    const step = advanceHotSeatOffseasonStep(byWave);
+    expect(step.step).toBe('wave-resolved');
+    expect(byWave.offseason?.waves).toHaveLength(1);
+    expect(byDay.offseason?.signings).toEqual(byWave.offseason?.signings);
+    expect(
+      byDay.players.map((player) => ({
+        playerId: player.playerId,
+        teamId: player.teamId,
+        salary: player.contract.salaryDollars,
+        years: player.contract.yearsRemaining,
+      })),
+    ).toEqual(
+      byWave.players.map((player) => ({
+        playerId: player.playerId,
+        teamId: player.teamId,
+        salary: player.contract.salaryDollars,
+        years: player.contract.yearsRemaining,
+      })),
+    );
+    expect(hotSeatStateSchema.parse(byDay)).toEqual(byDay);
+  });
+
+  test('a winning bid with a role promise persists it on the state for morale', () => {
+    const state = openedLeague();
+    const { board, target } = waveOneTarget(state);
+    void board;
+    let winningBid: Parameters<typeof submitHotSeatFreeAgentBid>[2] | null = null;
+    for (const multiplier of [1, 1.15, 1.3, 1.5]) {
+      const candidateBid = {
+        contractType: 'cap-space' as const,
+        firstYearSalaryDollars:
+          Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
+        years: 4,
+        option: 'none' as const,
+        role: 'star' as const,
+        minutes: 34,
+      };
+      const preview = evaluateHotSeatFreeAgentOffer(state, target.playerId, candidateBid);
+      if (preview.interest.legal && preview.interest.interestLabel === 'frontrunner') {
+        winningBid = candidateBid;
+        break;
+      }
+    }
+    if (winningBid === null) throw new Error('no frontrunner bid found for promise test');
+    submitHotSeatFreeAgentBid(state, target.playerId, winningBid);
+    let guard = 0;
+    while (
+      !state.offseason?.signings.some((signing) => signing.playerId === target.playerId) &&
+      guard < 16
+    ) {
+      guard += 1;
+      advanceHotSeatFreeAgencyDay(state);
+    }
+    const signing = state.offseason?.signings.find((entry) => entry.playerId === target.playerId);
+    expect(signing?.teamId).toBe(state.userTeamId);
+    expect(state.rolePromises?.[target.playerId]).toEqual({
+      teamId: state.userTeamId,
+      role: 'star',
+      minutes: 34,
+    });
+    expect(state.players.find((player) => player.playerId === target.playerId)?.teamId).toBe(
+      state.userTeamId,
+    );
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('restricted offer sheets can be matched by the incumbent', () => {
+    const state = buildLeague();
+    const crafted = state.players.find(
+      (player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1,
+    );
+    if (crafted === undefined) throw new Error('missing expiring rival player');
+    crafted.age = 22;
+    crafted.contract.rookieScale = true;
+    crafted.contract.birdRights = true;
+    crafted.summaryRatings = { ...crafted.summaryRatings, overallRating: 88 };
+    crafted.starPatience = 90;
+    state.phase = 'options-extensions-fa';
+    const started = startHotSeatOffseason(state);
+    for (const prompt of [...started.pendingOptions]) {
+      decideHotSeatOption(state, prompt.playerId, true);
+    }
+    advanceHotSeatOffseasonStep(state);
+    const board = hotSeatOffseasonBoard(state);
+    const target = board?.freeAgents.find((fa) => fa.playerId === crafted.playerId);
+    expect(target?.restricted).toBe(true);
+    expect(board?.currentWave).toBe('wave-1-star');
+    if (target === undefined) throw new Error('missing restricted target');
+
+    let sheetBid: Parameters<typeof submitHotSeatFreeAgentBid>[2] | null = null;
+    for (const multiplier of [1, 1.15, 1.3]) {
+      const candidateBid = {
+        contractType: 'cap-space' as const,
+        firstYearSalaryDollars:
+          Math.round((target.expectedSalaryDollars * multiplier) / 100_000) * 100_000,
+        years: 3,
+        option: 'none' as const,
+      };
+      const preview = evaluateHotSeatFreeAgentOffer(state, target.playerId, candidateBid);
+      if (preview.interest.legal) {
+        sheetBid = candidateBid;
+        if (preview.interest.interestLabel === 'frontrunner') break;
+      }
+    }
+    if (sheetBid === null) throw new Error('no legal offer sheet found');
+    const submitted = submitHotSeatFreeAgentBid(state, target.playerId, sheetBid);
+    expect(submitted.wave).toBe('wave-1-star');
+    advanceHotSeatOffseasonStep(state);
+    const signing = state.offseason?.signings.find((entry) => entry.playerId === target.playerId);
+    const negotiation = hotSeatOffseasonBoard(state)?.freeAgents.find(
+      (fa) => fa.playerId === target.playerId,
+    )?.negotiation;
+    if (signing?.teamId === target.incumbentTeamId && signing.reason.includes('matched')) {
+      expect(negotiation?.status).toBe('matched');
+    } else {
+      expect(['won', 'lost', 'matched']).toContain(negotiation?.status);
+    }
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('sign-and-trades enforce consideration, consent and trade review, then execute', () => {
+    const state = buildLeague();
+    const crafted = state.players.find(
+      (player) => player.teamId !== state.userTeamId && player.contract.yearsRemaining === 1,
+    );
+    if (crafted === undefined) throw new Error('missing expiring rival player');
+    crafted.age = 27;
+    crafted.contract.birdRights = true;
+    crafted.summaryRatings = { ...crafted.summaryRatings, overallRating: 88 };
+    const incumbentTeamId = crafted.teamId;
+    state.phase = 'options-extensions-fa';
+    const started = startHotSeatOffseason(state);
+    for (const prompt of [...started.pendingOptions]) {
+      decideHotSeatOption(state, prompt.playerId, true);
+    }
+    advanceHotSeatOffseasonStep(state);
+    const board = hotSeatOffseasonBoard(state);
+    const target = board?.freeAgents.find((fa) => fa.playerId === crafted.playerId);
+    if (target === undefined) throw new Error('missing sign-and-trade target');
+    const expected = target.expectedSalaryDollars;
+
+    const noConsideration = evaluateHotSeatSignAndTrade(state, {
+      playerId: target.playerId,
+      firstYearSalaryDollars: expected,
+      years: 3,
+      option: 'none',
+      outgoingPlayerIds: [],
+      outgoingAssetIds: [],
+    });
+    expect(noConsideration.legal).toBe(false);
+    expect(noConsideration.violations.some((v) => v.code === 'snt-consideration')).toBe(true);
+    const withOption = evaluateHotSeatSignAndTrade(state, {
+      playerId: target.playerId,
+      firstYearSalaryDollars: expected,
+      years: 3,
+      option: 'player',
+      outgoingPlayerIds: [],
+      outgoingAssetIds: [],
+    });
+    expect(withOption.violations.some((v) => v.code === 'snt-option')).toBe(true);
+
+    const userStars = state.players
+      .filter((player) => player.teamId === state.userTeamId)
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating);
+    const firstRound = state.draftAssets.find(
+      (asset) => asset.ownerTeamId === state.userTeamId && asset.round === 1,
+    );
+    const packages: { players: string[]; assets: string[] }[] = [];
+    for (const star of userStars.slice(0, 3)) {
+      packages.push({ players: [star.playerId], assets: [] });
+      if (firstRound !== undefined) {
+        packages.push({ players: [star.playerId], assets: [firstRound.pickId] });
+      }
+    }
+    if (userStars.length >= 2) {
+      packages.push({
+        players: [userStars[0]?.playerId ?? '', userStars[1]?.playerId ?? ''].filter(
+          (id) => id !== '',
+        ),
+        assets: firstRound === undefined ? [] : [firstRound.pickId],
+      });
+    }
+    let legalInput: Parameters<typeof evaluateHotSeatSignAndTrade>[1] | null = null;
+    for (const salary of [
+      expected,
+      Math.round(expected * 1.15),
+      Math.round(expected * 1.3),
+      45_000_000,
+    ]) {
+      for (const pack of packages) {
+        const candidate = {
+          playerId: target.playerId,
+          firstYearSalaryDollars: salary,
+          years: 3,
+          option: 'none' as const,
+          outgoingPlayerIds: pack.players,
+          outgoingAssetIds: pack.assets,
+          role: 'star' as const,
+          minutes: 34,
+        };
+        if (evaluateHotSeatSignAndTrade(state, candidate).legal) {
+          legalInput = candidate;
+          break;
+        }
+      }
+      if (legalInput !== null) break;
+    }
+    if (legalInput === null) throw new Error('no legal sign-and-trade package found');
+    const outgoingIds = [...legalInput.outgoingPlayerIds];
+    const result = executeHotSeatSignAndTrade(state, legalInput);
+    expect(result.signing.teamId).toBe(state.userTeamId);
+    expect(result.signing.contract.contractType).toBe('bird-rights');
+    const signed = state.players.find((player) => player.playerId === target.playerId);
+    expect(signed?.teamId).toBe(state.userTeamId);
+    expect(signed?.contract.birdRights).toBe(true);
+    for (const playerId of outgoingIds) {
+      expect(state.players.find((player) => player.playerId === playerId)?.teamId).toBe(
+        incumbentTeamId,
+      );
+    }
+    expect(state.rolePromises?.[target.playerId]?.role).toBe('star');
+    const recent = hotSeatOffseasonBoard(state)?.recentSignings?.[0];
+    expect(recent?.kind).toBe('sign-and-trade');
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+
+  test('legacy saves without negotiation fields or role promises still parse', () => {
+    const state = openedLeague();
+    const legacy = structuredClone(state);
+    if (legacy.offseason !== null) {
+      const session = legacy.offseason as unknown as Record<string, unknown>;
+      delete session['freeAgencyDay'];
+      delete session['negotiations'];
+      delete session['dailySignings'];
+      delete session['dayProcessedPlayerIds'];
+      delete session['waveProgress'];
+    }
+    delete (legacy as unknown as Record<string, unknown>)['rolePromises'];
+    const parsed = hotSeatStateSchema.parse(legacy);
+    expect(parsed.offseason?.freeAgencyDay).toBeUndefined();
+    expect(parsed.rolePromises).toBeUndefined();
+
+    const withPromise = structuredClone(state);
+    const somePlayer = withPromise.players[0];
+    if (somePlayer === undefined) throw new Error('missing player');
+    withPromise.rolePromises = {
+      [somePlayer.playerId]: { teamId: somePlayer.teamId, role: 'starter', minutes: 30 },
+    };
+    expect(hotSeatStateSchema.parse(withPromise).rolePromises).toEqual(withPromise.rolePromises);
   });
 });

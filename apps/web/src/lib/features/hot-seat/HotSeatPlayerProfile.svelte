@@ -1,6 +1,10 @@
 <script lang="ts">
   import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
-  import { hotSeatRotationProjection } from '@hoop-rush/engine';
+  import {
+    PROMISE_OPPORTUNITY_GAMES,
+    evaluateHotSeatMorale,
+    hotSeatRotationProjection,
+  } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { ratingBarColor } from '#lib/components/basketball/player-hero.ts';
   import { formatPositions } from '#lib/player-positions.js';
@@ -15,7 +19,13 @@
     playerProfileTagsOf,
     playerProfileVitalsOf,
   } from './hot-seat-player-profile.ts';
-  import { moodDotColor, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import {
+    moodDotColor,
+    moraleTone,
+    roleExpectationLabel,
+    teamColorsOf,
+    teamIdentityOf,
+  } from './hot-seat-presentation.js';
   import { playerNameParts } from './hot-seat-roster-presenter.js';
 
   let {
@@ -58,14 +68,19 @@
   );
   const developmentFocus = $derived(run.coaching.developmentPlayerId === player.playerId);
   const resolvedPatience = $derived(isUserPlayer ? (patienceValue ?? player.starPatience) : null);
-  const injuryGamesRemaining = $derived(
-    run.season.health[player.teamId]?.players[player.playerId]?.injuryGamesRemaining ?? 0,
+  const moraleAssessment = $derived(
+    evaluateHotSeatMorale(run, player.teamId).players.find(
+      (entry) => entry.playerId === player.playerId,
+    ) ?? null,
   );
+  const healthEntry = $derived(run.season.health[player.teamId]?.players[player.playerId] ?? null);
+  const injuryGamesRemaining = $derived(healthEntry?.injuryGamesRemaining ?? 0);
+  const injurySeverity = $derived(healthEntry?.injurySeverity ?? null);
   const overall = $derived(Math.round(player.summaryRatings.overallRating));
   const offenseRating = $derived(Math.round(player.summaryRatings.offenseRating));
   const defenseRating = $derived(Math.round(player.summaryRatings.defenseRating));
   const tags = $derived(
-    playerProfileTagsOf(player, { starter: resolvedStarter, injuryGamesRemaining }),
+    playerProfileTagsOf(player, { starter: resolvedStarter, injuryGamesRemaining, injurySeverity }),
   );
   const vitals = $derived(playerProfileVitalsOf(player));
   const perGame = $derived(perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
@@ -369,6 +384,63 @@
               style:background={moodDotColor(resolvedPatience)}
             ></i>
           </span>
+        </div>
+      {/if}
+
+      {#if moraleAssessment !== null}
+        <div class="hs-profile-patience">
+          <div class="hs-profile-patience-head">
+            <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
+            <strong data-tone={moraleTone(moraleAssessment.morale)}
+              >{moraleAssessment.morale}</strong
+            >
+          </div>
+          <span class="hs-profile-patience-track">
+            <i
+              style:width={`${Math.min(100, Math.max(0, moraleAssessment.morale))}%`}
+              style:background={moodDotColor(moraleAssessment.morale)}
+            ></i>
+          </span>
+          <p class="hs-profile-morale-line">
+            {Math.round(moraleAssessment.actualMinutes)} min{#if moraleAssessment.minutesSource === 'projected'}
+              (projected){/if} vs {Math.round(moraleAssessment.expectedMinutes)} expected · Team chem
+            {moraleAssessment.teammateChemistry} · Coach chem {moraleAssessment.coachChemistry}
+          </p>
+          {#if moraleAssessment.promiseStatus === 'kept'}
+            <p class="hs-profile-morale-line" data-tone="positive">
+              Promise kept: {roleExpectationLabel(
+                moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
+              )}{moraleAssessment.promisedMinutes !== null
+                ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
+                : ''}
+            </p>
+          {:else if moraleAssessment.promiseStatus === 'pending'}
+            <p class="hs-profile-morale-line" data-tone="warning">
+              Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity
+              games — no verdict until he has had a real chance to play.
+            </p>
+          {:else if moraleAssessment.brokenPromise}
+            <p class="hs-profile-morale-line" data-tone="negative">
+              Broken promise: expected {roleExpectationLabel(
+                moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
+              )}{moraleAssessment.promisedMinutes !== null
+                ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
+                : ''}, getting {Math.round(moraleAssessment.actualMinutes)}.
+            </p>
+          {/if}
+          {#if moraleAssessment.publicDemand}
+            <p class="hs-profile-morale-line" data-tone="negative">
+              Public demand — wants a {roleExpectationLabel(
+                moraleAssessment.preferredRole,
+              ).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
+                out; {moraleAssessment.demandDestinationTeamName} is the rumored fit{/if}.
+            </p>
+          {/if}
+          {#if moraleAssessment.developmentTension}
+            <p class="hs-profile-morale-line" data-tone="warning">
+              Development focus without development minutes — tension in the room.
+            </p>
+          {/if}
         </div>
       {/if}
     </section>
@@ -1233,6 +1305,25 @@
     color: var(--hs-bad);
   }
 
+  .hs-profile-morale-line {
+    margin: 0.15rem 0 0;
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    line-height: 1.45;
+  }
+
+  .hs-profile-morale-line[data-tone='positive'] {
+    color: var(--hs-good);
+  }
+
+  .hs-profile-morale-line[data-tone='negative'] {
+    color: var(--hs-bad);
+  }
+
+  .hs-profile-morale-line[data-tone='warning'] {
+    color: var(--hs-warn);
+  }
+
   .hs-profile-contract-hero {
     display: flex;
     flex-wrap: wrap;
@@ -1410,6 +1501,225 @@
     .hs-profile-rating-track i,
     .hs-profile-shooting-track i {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-profile-hero {
+      gap: 1.22rem 1.403rem;
+      padding: 1.403rem 1.708rem 1.403rem;
+    }
+    .hs-profile-cutout {
+      padding-bottom: 0.366rem;
+    }
+    .hs-profile-role {
+      padding: 0.1952rem 0.549rem;
+      font-size: 0.7937rem;
+    }
+    .hs-profile-id {
+      gap: 0.5124rem;
+    }
+    .hs-profile-teamline {
+      gap: 0.488rem;
+      font-size: 0.8731rem;
+    }
+    .hs-profile-team-logo {
+      width: 2.232rem;
+      height: 2.232rem;
+      padding: 0.2684rem;
+    }
+    .hs-profile-tags {
+      gap: 0.366rem;
+    }
+    .hs-profile-tag {
+      padding: 0.1952rem 0.5124rem;
+      font-size: 0.8731rem;
+    }
+    .hs-profile-vitals {
+      gap: 0.305rem 1.037rem;
+    }
+    .hs-profile-vitals > div {
+      gap: 0.3416rem;
+    }
+    .hs-profile-vitals dt {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-vitals dd {
+      font-size: 0.9144rem;
+    }
+    .hs-profile-rating {
+      gap: 0.793rem;
+      padding-left: 1.403rem;
+    }
+    .hs-profile-ovr :global(.hs-ovr-ring[data-size='lg']) {
+      width: 7.44rem;
+      height: 7.44rem;
+      padding: 0.4392rem;
+    }
+    .hs-profile-splits {
+      gap: 0.4636rem;
+    }
+    .hs-profile-split {
+      gap: 0.244rem;
+    }
+    .hs-profile-split-head {
+      gap: 0.61rem;
+    }
+    .hs-profile-split-head span {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-split-head strong {
+      font-size: 1.239rem;
+    }
+    .hs-profile-body {
+      gap: 1.098rem;
+      padding: 1.159rem 1.403rem 1.403rem;
+    }
+    .hs-profile-panel {
+      padding: 1.037rem 1.159rem 1.098rem;
+    }
+    .hs-profile-panel-head {
+      gap: 0.427rem 0.915rem;
+      padding-bottom: 0.671rem;
+    }
+    .hs-profile-panel-title {
+      font-size: 1.4336rem;
+    }
+    .hs-profile-panel-meta {
+      font-size: 0.7937rem;
+    }
+    .hs-profile-rating-cols {
+      gap: 1.159rem 1.281rem;
+    }
+    .hs-profile-rating-col {
+      gap: 1.159rem;
+    }
+    .hs-profile-group-head {
+      gap: 0.61rem;
+    }
+    .hs-profile-group-head h4 {
+      font-size: 1.2036rem;
+    }
+    .hs-profile-group-avg {
+      padding: 0.122rem 0.4392rem;
+      font-size: 0.8255rem;
+    }
+    .hs-profile-rating-list {
+      gap: 0.4392rem;
+    }
+    .hs-profile-rating-row {
+      gap: 0.427rem;
+    }
+    .hs-profile-rating-label {
+      font-size: 0.8255rem;
+    }
+    .hs-profile-rating-value {
+      font-size: 0.9398rem;
+    }
+    .hs-profile-prod-headline {
+      gap: 0.488rem;
+    }
+    .hs-profile-prod-feature {
+      gap: 0.1464rem;
+      padding: 0.61rem 0.671rem 0.549rem;
+    }
+    .hs-profile-prod-feature span {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-prod-secondary {
+      gap: 0.427rem;
+    }
+    .hs-profile-prod-secondary > div {
+      gap: 0.0976rem;
+      padding: 0.4148rem 0.5124rem;
+    }
+    .hs-profile-prod-secondary span {
+      font-size: 0.66rem;
+    }
+    .hs-profile-prod-secondary strong {
+      font-size: 1.18rem;
+    }
+    .hs-profile-shooting {
+      gap: 0.4392rem;
+      padding-top: 0.793rem;
+    }
+    .hs-profile-shooting-row {
+      gap: 0.61rem;
+    }
+    .hs-profile-shooting-label {
+      font-size: 0.7937rem;
+    }
+    .hs-profile-shooting-row strong {
+      font-size: 0.9144rem;
+    }
+    .hs-profile-prod-empty {
+      gap: 0.244rem;
+      padding: 1.403rem 0.915rem;
+    }
+    .hs-profile-prod-empty strong {
+      font-size: 1.288rem;
+    }
+    .hs-profile-prod-empty p {
+      font-size: 0.915rem;
+    }
+    .hs-profile-potential {
+      gap: 0.3904rem;
+      padding: 0.61rem 0.7076rem;
+    }
+    .hs-profile-potential-head {
+      gap: 0.61rem;
+    }
+    .hs-profile-potential-head span {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-potential-head strong {
+      font-size: 1.239rem;
+    }
+    .hs-profile-facts {
+      gap: 0.671rem 1.037rem;
+    }
+    .hs-profile-facts > div {
+      gap: 0.0976rem;
+    }
+    .hs-profile-facts dt {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-facts dd {
+      font-size: 1.0004rem;
+    }
+    .hs-profile-patience {
+      gap: 0.3416rem;
+      padding-top: 0.915rem;
+    }
+    .hs-profile-patience-head {
+      gap: 0.61rem;
+    }
+    .hs-profile-patience-head span {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-patience-head strong {
+      font-size: 1.288rem;
+    }
+    .hs-profile-morale-line {
+      font-size: 0.9144rem;
+    }
+    .hs-profile-contract-hero {
+      gap: 0.61rem 1.098rem;
+      padding: 0.61rem 0.7076rem;
+    }
+    .hs-profile-contract-hero > div {
+      gap: 0.1464rem;
+    }
+    .hs-profile-contract-hero span {
+      font-size: 0.7425rem;
+    }
+    .hs-profile-contract-hero strong {
+      font-size: 1.7655rem;
+    }
+    .hs-profile-contract-hero .hs-profile-contract-years {
+      font-size: 1.0492rem;
     }
   }
 </style>

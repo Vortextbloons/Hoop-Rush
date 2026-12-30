@@ -28,6 +28,7 @@ export type TradeViolationCode =
   | 'unknown-team'
   | 'unknown-player'
   | 'player-not-owned'
+  | 'no-trade-clause'
   | 'duplicate-player'
   | 'unknown-asset'
   | 'asset-not-owned'
@@ -66,6 +67,34 @@ export interface TradeLegalityResult {
   readonly legal: boolean;
   readonly violations: readonly TradeViolation[];
   readonly teams: readonly TeamTradeLegality[];
+}
+
+/**
+ * Cycle routing for multi-team proposals: the pieces on side `i` move to
+ * side `i + 1` (wrapping), so side `i` receives the package sent by its
+ * predecessor. For two-team deals this is exactly the other side.
+ */
+export function tradePredecessorIndex(sideCount: number, sideIndex: number): number {
+  return (sideIndex - 1 + sideCount) % sideCount;
+}
+
+export function tradeDestinationIndex(sideCount: number, sideIndex: number): number {
+  return (sideIndex + 1) % sideCount;
+}
+
+export function tradeIncomingRefs(
+  proposal: TradeProposal,
+  sideIndex: number,
+): { readonly playerIds: readonly string[]; readonly assetIds: readonly string[] } {
+  const predecessor = proposal.sides[tradePredecessorIndex(proposal.sides.length, sideIndex)];
+  return predecessor === undefined
+    ? { playerIds: [], assetIds: [] }
+    : { playerIds: predecessor.playerIds, assetIds: predecessor.assetIds };
+}
+
+export function tradeDestinationTeamId(proposal: TradeProposal, sideIndex: number): string | null {
+  const destination = proposal.sides[tradeDestinationIndex(proposal.sides.length, sideIndex)];
+  return destination?.teamId ?? null;
 }
 
 export function formatTradeDollars(dollars: number): string {
@@ -184,12 +213,10 @@ function structuralViolations(
   maps: StructuralMaps,
 ): TradeViolation[] {
   const violations: TradeViolation[] = [];
-  const [firstSide, secondSide] = proposal.sides;
-  const assetCount =
-    firstSide.playerIds.length +
-    firstSide.assetIds.length +
-    secondSide.playerIds.length +
-    secondSide.assetIds.length;
+  const assetCount = proposal.sides.reduce(
+    (total, side) => total + side.playerIds.length + side.assetIds.length,
+    0,
+  );
   if (assetCount === 0) {
     violations.push({
       code: 'empty-trade',
@@ -207,12 +234,16 @@ function structuralViolations(
       });
     }
   }
-  if (firstSide.teamId === secondSide.teamId) {
-    violations.push({
-      code: 'same-team',
-      teamId: firstSide.teamId,
-      message: `Trade rejected: ${firstSide.teamId} cannot trade with itself.`,
-    });
+  const seenTeams = new Set<string>();
+  for (const side of proposal.sides) {
+    if (seenTeams.has(side.teamId)) {
+      violations.push({
+        code: 'same-team',
+        teamId: side.teamId,
+        message: `Trade rejected: ${side.teamId} cannot appear on more than one side.`,
+      });
+    }
+    seenTeams.add(side.teamId);
   }
 
   const seenPlayers = new Set<string>();
@@ -241,6 +272,12 @@ function structuralViolations(
           code: 'player-not-owned',
           teamId: side.teamId,
           message: `Trade rejected: ${teamName} cannot send ${player.displayName}; ${player.teamId} owns his contract.`,
+        });
+      } else if (player.contract.noTradeClause === true) {
+        violations.push({
+          code: 'no-trade-clause',
+          teamId: side.teamId,
+          message: `Trade rejected: ${player.displayName} holds a no-trade clause and has vetoed the deal.`,
         });
       }
     }
@@ -276,8 +313,10 @@ function structuralViolations(
 export function validateTrade(
   snapshot: TradeLeagueSnapshot,
   proposal: TradeProposal,
-  thresholds: TradeApronThresholds = DEFAULT_TRADE_APRON_THRESHOLDS,
+  thresholds?: TradeApronThresholds,
 ): TradeLegalityResult {
+  const resolvedThresholds =
+    thresholds ?? snapshot.apronThresholds ?? DEFAULT_TRADE_APRON_THRESHOLDS;
   const { payrollByTeam, ...maps } = structuralDataFor(snapshot);
   const structural = structuralViolations(snapshot, proposal, maps);
   if (structural.length > 0) {
@@ -296,7 +335,7 @@ export function validateTrade(
   const teamResults: TeamTradeLegality[] = [];
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
-    const otherSide = proposal.sides[1 - sideIndex];
+    const otherSide = proposal.sides[tradePredecessorIndex(proposal.sides.length, sideIndex)];
     if (side === undefined || otherSide === undefined) continue;
     const team = maps.teamById.get(side.teamId);
     if (team === undefined) continue;
@@ -322,10 +361,10 @@ export function validateTrade(
     );
     const payrollDollars = payrollByTeam.get(side.teamId) ?? 0;
     const projectedPayrollDollars = payrollDollars - outgoingSalaryDollars + incomingSalaryDollars;
-    const tier = tierForProjectedPayroll(projectedPayrollDollars, thresholds);
+    const tier = tierForProjectedPayroll(projectedPayrollDollars, resolvedThresholds);
     const capSpaceAvailableDollars = Math.max(
       0,
-      thresholds.salaryCapDollars - (payrollDollars - outgoingSalaryDollars),
+      resolvedThresholds.salaryCapDollars - (payrollDollars - outgoingSalaryDollars),
     );
     const expandedMatchingLimitDollars = expandedMatchingLimit(outgoingSalaryDollars);
     const aggregationAllowed = tier !== 'second-apron';

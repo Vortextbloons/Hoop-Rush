@@ -16,13 +16,21 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
+  import { PROMISE_OPPORTUNITY_GAMES, evaluateUserMoraleBoard } from '@hoop-rush/engine';
   import { formatPositions } from '#lib/player-positions.js';
+  import HotSeatHealthControls from './HotSeatHealthControls.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
     moodDotColor,
+    moraleTone,
+    offseasonProgramHint,
+    offseasonProgramLabel,
     patienceBandLabel,
     patienceBandTone,
+    roleExpectationLabel,
+    trainingFocusHint,
+    trainingFocusLabel,
     trainingIntensityHint,
     trainingIntensityLabel,
     userRosterOf,
@@ -78,6 +86,10 @@
       ? null
       : (roster.find((player) => player.playerId === developmentPlayerId) ?? null),
   );
+
+  const moraleBoard = $derived(evaluateUserMoraleBoard(run));
+  const trainingFocus = $derived(run.coaching.trainingFocus ?? null);
+  const offseasonProgram = $derived(run.coaching.offseasonProgram ?? null);
 
   const injuredCount = $derived(
     roster.filter((player) => (healthPlayers[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
@@ -145,8 +157,12 @@
     }
   }
 
-  function injuryBadgeText(gamesRemaining: number, label: string | null): string {
-    return label === null ? `Out ${gamesRemaining}G` : `Out ${gamesRemaining}G · ${label}`;
+  function injuryBadgeText(health: HotSeatPlayerHealth): string {
+    const games =
+      health.injurySeverity === 'season-ending'
+        ? 'Season-ending'
+        : `Out ${health.injuryGamesRemaining}G`;
+    return health.injuryLabel === null ? games : `${games} · ${health.injuryLabel}`;
   }
 </script>
 
@@ -205,6 +221,8 @@
       </StatGrid>
     </div>
   </Panel>
+
+  <HotSeatHealthControls {controller} {run} />
 
   <Panel
     as="section"
@@ -297,6 +315,179 @@
         {/if}
       </div>
     </div>
+  </Panel>
+
+  <Panel
+    as="section"
+    padding="md"
+    class="hs-glass hs-glass-rim grid gap-3"
+    aria-labelledby="hs-locker-morale-heading"
+  >
+    <div class="flex flex-wrap items-start justify-between gap-3">
+      <div class="min-w-0">
+        <p class="hs-kicker">Morale · roles · chemistry</p>
+        <h3
+          id="hs-locker-morale-heading"
+          class="m-0 mt-0.5 font-display text-xl leading-none font-extrabold uppercase"
+        >
+          Morale &amp; role expectations
+        </h3>
+        <p class="m-0 mt-1 max-w-prose text-xs leading-relaxed text-[var(--hs-muted)]">
+          What each player expects to play, what they are getting, and how the room is holding
+          together. Broken promises and public demands carry into patience and development.
+        </p>
+      </div>
+      <div class="flex shrink-0 flex-wrap gap-1.5">
+        <Badge tone={moraleTone(moraleBoard.teamMorale)}>{moraleBoard.teamMorale} team morale</Badge
+        >
+        {#if moraleBoard.brokenPromises.length > 0}
+          <Badge tone="negative">
+            {moraleBoard.brokenPromises.length} broken promise{moraleBoard.brokenPromises.length ===
+            1
+              ? ''
+              : 's'}
+          </Badge>
+        {/if}
+        {#if moraleBoard.publicDemands.length > 0}
+          <Badge tone="negative">
+            {moraleBoard.publicDemands.length} public demand{moraleBoard.publicDemands.length === 1
+              ? ''
+              : 's'}
+          </Badge>
+        {/if}
+      </div>
+    </div>
+
+    <div class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.625rem] text-[var(--hs-muted)]">
+      <span
+        >TEAMMATE CHEM <strong class="text-[var(--hs-ink)]">{moraleBoard.teammateChemistry}</strong
+        ></span
+      >
+      <span
+        >COACH CHEM <strong class="text-[var(--hs-ink)]">{moraleBoard.coachChemistry}</strong></span
+      >
+      <span
+        >WIN RATE <strong class="text-[var(--hs-ink)]"
+          >{Math.round((moraleBoard.players[0]?.winPct ?? 0.5) * 100)}%</strong
+        ></span
+      >
+      {#if trainingFocus !== null}
+        <span
+          >FOCUS <strong class="text-[var(--hs-ink)]">{trainingFocusLabel(trainingFocus)}</strong>
+          · {trainingFocusHint(trainingFocus)}</span
+        >
+      {/if}
+      {#if offseasonProgram !== null}
+        <span
+          >OFFSEASON <strong class="text-[var(--hs-ink)]"
+            >{offseasonProgramLabel(offseasonProgram)}</strong
+          >
+          · {offseasonProgramHint(offseasonProgram)}</span
+        >
+      {/if}
+    </div>
+
+    {#if moraleBoard.publicDemands.length > 0}
+      <div class="grid gap-2" role="group" aria-label="Public demands">
+        {#each moraleBoard.publicDemands as demand (demand.playerId)}
+          <Alert tone="danger" title={`${demand.displayName} · public demand`}>
+            Wants a {roleExpectationLabel(demand.preferredRole).toLowerCase()} role and a fresh start.
+            {#if demand.demandDestinationTeamName !== null}
+              Rumored destination: <strong>{demand.demandDestinationTeamName}</strong>.
+            {/if}
+            Fix the minutes, keep the promise, or start winning — patience follows this room.
+          </Alert>
+        {/each}
+      </div>
+    {/if}
+
+    <ul class="m-0 grid list-none gap-2 p-0" aria-label="Morale and role expectations by player">
+      {#each moraleBoard.players as row (row.playerId)}
+        <li class="hs-locker-card">
+          <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            <span class="inline-flex min-w-0 items-center gap-2">
+              <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
+                <HotSeatPortrait
+                  playerId={row.playerId}
+                  displayName={row.displayName}
+                  variant="circle"
+                />
+              </span>
+              <span class="min-w-0">
+                <strong
+                  class="block truncate font-display text-base leading-none font-extrabold uppercase"
+                >
+                  {row.displayName}
+                </strong>
+                <span class="mt-0.5 block font-mono text-[0.625rem] text-[var(--hs-muted)]">
+                  {roleExpectationLabel(row.expectedRole)} · {row.overall} OVR · {Math.round(
+                    row.actualMinutes,
+                  )} min vs {Math.round(row.expectedMinutes)} exp
+                </span>
+              </span>
+            </span>
+            <span class="inline-flex flex-wrap items-center gap-1.5">
+              {#if row.promiseStatus === 'kept'}
+                <Badge tone="positive">Promise kept</Badge>
+              {:else if row.promiseStatus === 'pending'}
+                <Badge tone="accent"
+                  >Promise pending · {row.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES}</Badge
+                >
+              {:else if row.brokenPromise}
+                <Badge tone="negative">Promise broken</Badge>
+              {/if}
+              {#if row.developmentFocus}
+                <Badge tone="accent">Dev focus</Badge>
+              {/if}
+              {#if row.developmentTension}
+                <Badge tone="negative">Dev minutes tension</Badge>
+              {/if}
+              <Badge tone={moraleTone(row.morale)}>{row.morale} morale</Badge>
+            </span>
+          </div>
+          <div class="mt-2 grid gap-2 sm:grid-cols-3">
+            <div>
+              <span class="font-mono text-[0.5625rem] text-[var(--hs-muted)]">MORALE</span>
+              <Meter
+                value={row.morale}
+                min={0}
+                max={100}
+                size="sm"
+                tone={moraleTone(row.morale) === 'positive'
+                  ? 'positive'
+                  : moraleTone(row.morale) === 'accent'
+                    ? 'warning'
+                    : 'negative'}
+                ariaLabel={`Morale for ${row.displayName}`}
+                valueText={`${row.morale} out of 100`}
+                class="mt-1"
+              />
+            </div>
+            <div class="font-mono text-[0.625rem] leading-relaxed text-[var(--hs-muted)]">
+              <span class="block text-[0.5625rem]">MINUTES</span>
+              <strong class="text-[var(--hs-ink)]">{Math.round(row.actualMinutes)}</strong> / {Math.round(
+                row.expectedMinutes,
+              )} exp{#if row.minutesSource === 'projected'}
+                <span>· proj.</span>
+              {/if}
+              {#if row.promisedMinutes !== null}
+                <span>· promised {Math.round(row.promisedMinutes)}</span>
+              {/if}
+            </div>
+            <div class="font-mono text-[0.625rem] leading-relaxed text-[var(--hs-muted)]">
+              <span class="block text-[0.5625rem]">CHEMISTRY</span>
+              Team <strong class="text-[var(--hs-ink)]">{row.teammateChemistry}</strong> · Coach
+              <strong class="text-[var(--hs-ink)]">{row.coachChemistry}</strong>
+            </div>
+          </div>
+          {#if row.reasons.length > 0}
+            <p class="m-0 mt-1.5 text-xs leading-relaxed text-[var(--hs-muted)]">
+              {row.reasons.join(' ')}
+            </p>
+          {/if}
+        </li>
+      {/each}
+    </ul>
   </Panel>
 
   <Panel
@@ -511,7 +702,7 @@
                   </strong>
                   {#if row.injured && health !== null}
                     <Badge tone="negative">
-                      {injuryBadgeText(health.injuryGamesRemaining, health.injuryLabel)}
+                      {injuryBadgeText(health)}
                     </Badge>
                   {:else if health !== null && health.fatigue >= FATIGUE_ALERT_THRESHOLD}
                     <Badge tone="accent">Load watch</Badge>
@@ -810,6 +1001,48 @@
   @media (max-width: 639px) {
     .hs-locker-summary :global(.ui-stat:last-child) {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-locker-card {
+      gap: 0.122rem;
+      padding: 0.854rem 0.976rem;
+    }
+    .hs-locker-plan-block {
+      gap: 0.732rem;
+      padding: 0.976rem 1.037rem;
+    }
+    .hs-locker-pips {
+      gap: 0.1952rem;
+    }
+    .hs-locker-workload-row {
+      gap: 0.732rem 1.098rem;
+      padding: 0.793rem 0.915rem;
+    }
+    .hs-locker-workload-stats {
+      gap: 0.671rem;
+    }
+    .hs-locker-workload-stats > div {
+      gap: 0.122rem;
+    }
+    .hs-locker-workload-stats dt {
+      font-size: 0.7425rem;
+    }
+    .hs-locker-workload-stats dd {
+      font-size: 1.239rem;
+    }
+    .hs-locker-timeline {
+      gap: 0.671rem;
+    }
+    .hs-locker-timeline-item {
+      gap: 0.671rem;
+    }
+    .hs-locker-kind {
+      padding: 0.1708rem 0.5124rem;
+      font-size: 0.7937rem;
     }
   }
 </style>

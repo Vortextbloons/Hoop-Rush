@@ -1521,4 +1521,183 @@
       animation: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-lottery-grid {
+      gap: 1.098rem;
+    }
+    .hs-lottery-card {
+      gap: 1.342rem;
+      padding: 1.403rem 1.525rem 1.464rem;
+    }
+    .hs-lottery-card-head {
+      gap: 0.671rem;
+    }
+    .hs-lottery-live {
+      gap: 0.5124rem;
+      font-size: 0.9144rem;
+    }
+    .hs-lottery-tags {
+      gap: 0.427rem;
+    }
+    .hs-lottery-tag {
+      gap: 0.366rem;
+      padding: 0.244rem 0.61rem;
+      font-size: 0.8509rem;
+    }
+    .hs-lottery-hero {
+      gap: 1.098rem 1.22rem;
+    }
+    .hs-lottery-pickline {
+      gap: 0.427rem;
+    }
+    .hs-lottery-pickword {
+      padding-top: 0.61rem;
+    }
+    .hs-lottery-team {
+      gap: 0.854rem;
+    }
+    .hs-lottery-team-logo {
+      width: 5.146rem;
+      height: 5.146rem;
+      padding: 0.549rem;
+    }
+    .hs-lottery-team-note {
+      font-size: 0.915rem;
+    }
+    .hs-lottery-odds {
+      gap: 0.4148rem;
+      padding: 0.7564rem 0.854rem 0.8052rem;
+    }
+    .hs-lottery-odds-row {
+      gap: 0.61rem;
+      font-size: 0.8636rem;
+    }
+    .hs-lottery-odds-row strong {
+      font-size: 1.4rem;
+    }
+    .hs-lottery-card-foot {
+      gap: 0.732rem 1.22rem;
+      padding-top: 1.037rem;
+    }
+    .hs-lottery-move {
+      gap: 0.671rem;
+    }
+    .hs-lottery-move-icon {
+      width: 2.48rem;
+      height: 2.48rem;
+    }
+    .hs-lottery-move-copy {
+      gap: 0.061rem;
+    }
+    .hs-lottery-move-copy strong {
+      font-size: 1.0004rem;
+    }
+    .hs-lottery-move-copy span {
+      font-size: 0.8763rem;
+    }
+    .hs-lottery-owner {
+      gap: 0.488rem;
+      font-size: 0.9398rem;
+    }
+    .hs-lottery-owner-label {
+      font-size: 0.8509rem;
+    }
+    .hs-lottery-owner-logo {
+      width: 1.798rem;
+      height: 1.798rem;
+      padding: 0.1464rem;
+    }
+    .hs-lottery-idle-body {
+      gap: 0.732rem;
+      padding: 1.464rem 0 1.952rem;
+    }
+    .hs-lottery-idle-kicker {
+      font-size: 0.9398rem;
+    }
+    .hs-lottery-idle-copy {
+      font-size: 1.0248rem;
+    }
+    .hs-lottery-actions {
+      gap: 0.854rem 1.22rem;
+      padding: 1.037rem 1.525rem 1.159rem;
+    }
+    .hs-lottery-actions-copy {
+      gap: 0.122rem;
+    }
+    .hs-lottery-actions-label {
+      font-size: 0.976rem;
+    }
+    .hs-lottery-actions-hint {
+      font-size: 0.889rem;
+    }
+    .hs-lottery-actions-buttons {
+      gap: 0.61rem;
+    }
+    .hs-lottery-done-chip {
+      gap: 0.488rem;
+      padding: 0.488rem 0.854rem;
+      font-size: 0.9398rem;
+    }
+    .hs-lottery-board {
+      gap: 0.732rem;
+      padding: 0.976rem 0.915rem 0.915rem;
+    }
+    .hs-lottery-board-head {
+      gap: 0.976rem;
+      padding: 0 0.244rem 0.183rem;
+    }
+    .hs-lottery-board-kicker {
+      font-size: 0.8636rem;
+    }
+    .hs-lottery-board-count {
+      font-size: 1.6585rem;
+    }
+    .hs-lottery-board-count span {
+      font-size: 0.8636rem;
+    }
+    .hs-lottery-progress {
+      gap: 0.1952rem;
+      padding-bottom: 0.2196rem;
+    }
+    .hs-lottery-board-list {
+      gap: 0.244rem;
+    }
+    .hs-lottery-row {
+      gap: 0.5124rem;
+      padding: 0.305rem 0.5856rem 0.305rem 0.427rem;
+    }
+    .hs-lottery-row-pick {
+      font-size: 1.288rem;
+    }
+    .hs-lottery-row-logo {
+      width: 1.984rem;
+      height: 1.984rem;
+      padding: 0.1464rem;
+    }
+    .hs-lottery-row-lock {
+      width: 1.984rem;
+      height: 1.984rem;
+    }
+    .hs-lottery-row-copy {
+      gap: 0.0488rem;
+    }
+    .hs-lottery-row-copy strong {
+      font-size: 0.9272rem;
+    }
+    .hs-lottery-row-copy span {
+      font-size: 0.8128rem;
+    }
+    .hs-lottery-row-move {
+      gap: 0.061rem;
+      padding: 0.1952rem 0.3904rem;
+      font-size: 1.0492rem;
+    }
+    .hs-lottery-row-dots {
+      gap: 0.1952rem;
+      padding-right: 0.183rem;
+    }
+  }
 </style>

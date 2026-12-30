@@ -494,4 +494,22 @@
       font-size: 1.2rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-hero-facts {
+      gap: 1.22rem 2.44rem;
+      padding: 1.037rem 0 0;
+    }
+    .hs-hero-fact {
+      gap: 0.183rem;
+    }
+    .hs-hero-fact dt {
+      font-size: 0.915rem;
+    }
+    .hs-hero-fact dd {
+      font-size: 1.6585rem;
+    }
+  }
 </style>

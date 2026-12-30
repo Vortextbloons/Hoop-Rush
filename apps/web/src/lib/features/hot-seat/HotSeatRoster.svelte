@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
   import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
-  import { hotSeatRotationProjection } from '@hoop-rush/engine';
+  import { hotSeatRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
   import { ArrowLeftRight, ClipboardList, Lock } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -14,6 +14,7 @@
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import HotSeatRosterList from './HotSeatRosterList.svelte';
+  import HotSeatRosterMoves from './HotSeatRosterMoves.svelte';
   import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
   import HotSeatTeamStats from './HotSeatTeamStats.svelte';
   import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
@@ -76,7 +77,9 @@
     ),
   );
 
-  let rosterView = $state<'roster' | 'team-stats'>('roster');
+  const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
+
+  let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
   let selectedPlayerId = $state<string | null>(null);
   let inspectedPlayerId = $state<string | null>(null);
   const selectedIndex = $derived.by(() => {
@@ -98,8 +101,9 @@
   );
 
   const rosterOutOfBounds = $derived(
-    roster.length > HOT_SEAT_MAX_ROSTER_SIZE ||
-      (run.phase !== 'options-extensions-fa' && roster.length < HOT_SEAT_MIN_ROSTER_SIZE),
+    slotCounts.standardSlotsUsed > HOT_SEAT_MAX_ROSTER_SIZE ||
+      (run.phase !== 'options-extensions-fa' &&
+        slotCounts.standardSlotsUsed < HOT_SEAT_MIN_ROSTER_SIZE),
   );
   const shopAvailable = $derived(deadline.open && !controller.busy);
   const shopDisabledReason = $derived(
@@ -184,7 +188,7 @@
           size="sm"
           surface="tile"
           tone={rosterOutOfBounds ? 'negative' : 'default'}
-          value={`${roster.length}/${HOT_SEAT_MAX_ROSTER_SIZE}`}
+          value={`${slotCounts.standardSlotsUsed}/${HOT_SEAT_MAX_ROSTER_SIZE}`}
         />
         <StatTile
           label="Expiring"
@@ -203,8 +207,9 @@
   </Panel>
 
   {#if rosterOutOfBounds}
-    <Alert tone="warning" title="Roster size outside target bounds">
-      Keep between {HOT_SEAT_MIN_ROSTER_SIZE} and {HOT_SEAT_MAX_ROSTER_SIZE} players (currently {roster.length}).
+    <Alert tone="warning" title="Standard slots outside bounds">
+      Keep {HOT_SEAT_MIN_ROSTER_SIZE}–{HOT_SEAT_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}).
+      Open the Moves tab to sign a free agent or a 10-day deal.
     </Alert>
   {/if}
 
@@ -218,6 +223,7 @@
       idPrefix="hs-roster-view"
       options={[
         { value: 'roster', label: 'Roster' },
+        { value: 'moves', label: 'Moves & slots' },
         { value: 'team-stats', label: 'Team stats' },
       ]}
     />
@@ -271,6 +277,7 @@
                 players={roster}
                 {projectionByPlayerId}
                 {healthPlayers}
+                completedRegularSlots={run.season.completedRegularSlots}
                 selectedPlayerId={selectedPlayer.playerId}
                 shopEnabled={shopAvailable}
                 shopLockReason={shopDisabledReason}
@@ -289,6 +296,7 @@
               injured={(healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ?? 0) > 0}
               injuryGamesRemaining={healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ??
                 0}
+              injurySeverity={healthPlayers[selectedPlayer.playerId]?.injurySeverity ?? null}
               developmentFocus={run.coaching.developmentPlayerId === selectedPlayer.playerId}
               patienceValue={patienceOf(selectedPlayer)?.patience ?? selectedPlayer.starPatience}
               salaryLabel={formatMoneyForScenario(
@@ -307,6 +315,15 @@
           </div>
         {/if}
       </Panel>
+    </div>
+  {:else if rosterView === 'moves'}
+    <div
+      role="tabpanel"
+      id="hs-roster-view-panel-moves"
+      aria-labelledby="hs-roster-view-tab-moves"
+      class="min-w-0"
+    >
+      <HotSeatRosterMoves {controller} {run} />
     </div>
   {:else}
     <div
@@ -347,8 +364,16 @@
 
   @media (min-width: 1120px) {
     .hs-roster-workspace {
-      grid-template-columns: minmax(20rem, 25rem) minmax(0, 1fr);
+      grid-template-columns: minmax(22rem, 27.5rem) minmax(0, 1fr);
       gap: 0.9rem;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-roster-workspace {
+      gap: 1.037rem;
     }
   }
 </style>

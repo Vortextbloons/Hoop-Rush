@@ -789,4 +789,46 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    :global(.hs-awards-night-dialog) {
+      gap: 1.098rem;
+      padding: 1.403rem 1.525rem;
+    }
+    .hs-ceremony-progress {
+      gap: 0.366rem;
+    }
+    .hs-ceremony-stage {
+      padding: 1.647rem;
+    }
+    .hs-ceremony-scroll {
+      padding-right: 0.244rem;
+    }
+    .hs-ceremony-center {
+      gap: 1.037rem;
+    }
+    .hs-finale-crest {
+      width: 5.58rem;
+      height: 5.58rem;
+    }
+    .hs-ceremony-winner {
+      gap: 1.22rem;
+    }
+    .hs-ceremony-chip {
+      gap: 0.427rem;
+      padding: 0.4636rem 0.793rem;
+    }
+    .hs-ceremony-chip strong {
+      font-size: 1.605rem;
+    }
+    .hs-ceremony-chip em {
+      font-size: 0.9144rem;
+    }
+    .hs-ceremony-footer {
+      gap: 0.915rem;
+      padding-top: 0.244rem;
+    }
+  }
 </style>

@@ -7,7 +7,12 @@ import type {
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
-import { formatTradeDollars, validateTrade, type TradeLegalityResult } from './legality.ts';
+import {
+  formatTradeDollars,
+  tradeIncomingRefs,
+  validateTrade,
+  type TradeLegalityResult,
+} from './legality.ts';
 import {
   TRADE_GM_PERSONALITIES,
   isAgingStar,
@@ -311,33 +316,23 @@ export function evaluateTradeProposal(
   proposal: TradeProposal,
 ): TradeProposalEvaluation {
   const legality = validateTrade(index.snapshot, proposal);
-  const [firstSide, secondSide] = proposal.sides;
   const teams: TeamTradeEvaluation[] = [];
-  const pairs: Array<{
-    teamId: string;
-    incoming: TradeAssetRefs;
-    outgoing: TradeAssetRefs;
-  }> = [
-    {
-      teamId: firstSide.teamId,
-      incoming: { playerIds: secondSide.playerIds, assetIds: secondSide.assetIds },
-      outgoing: { playerIds: firstSide.playerIds, assetIds: firstSide.assetIds },
-    },
-    {
-      teamId: secondSide.teamId,
-      incoming: { playerIds: firstSide.playerIds, assetIds: firstSide.assetIds },
-      outgoing: { playerIds: secondSide.playerIds, assetIds: secondSide.assetIds },
-    },
-  ];
-  for (const pair of pairs) {
-    if (!index.teamById.has(pair.teamId)) continue;
-    if (!refsExist(index, pair.incoming) || !refsExist(index, pair.outgoing)) continue;
-    teams.push(evaluateTeamTradeSide(index, pair.teamId, pair.incoming, pair.outgoing));
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined) continue;
+    const incoming = tradeIncomingRefs(proposal, sideIndex);
+    const outgoing: TradeAssetRefs = { playerIds: side.playerIds, assetIds: side.assetIds };
+    if (!index.teamById.has(side.teamId)) continue;
+    if (!refsExist(index, incoming) || !refsExist(index, outgoing)) continue;
+    teams.push(evaluateTeamTradeSide(index, side.teamId, incoming, outgoing));
   }
   return {
     legal: legality.legal,
     legality,
     teams,
-    acceptedByAll: legality.legal && teams.length === 2 && teams.every((team) => team.accepted),
+    acceptedByAll:
+      legality.legal &&
+      teams.length === proposal.sides.length &&
+      teams.every((team) => team.accepted),
   };
 }

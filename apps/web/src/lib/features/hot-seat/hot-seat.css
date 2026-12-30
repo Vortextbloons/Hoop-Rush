@@ -186,9 +186,8 @@
 }
 
 .hs-shell {
+  /* Full-bleed: Hot Seat is its own full-screen UI, edge to edge. */
   width: 100%;
-  max-width: 104rem;
-  margin-inline: auto;
   min-width: 0;
 }
 
@@ -615,7 +614,139 @@
   width: 1.2rem;
   height: 1.2rem;
   font-family: var(--hs-font-display);
-  font-size: 0.72rem;
+  font-size: 0.76rem;
+}
+
+/* --------------------------------------------------------------------------
+ * Desktop scale-up (>=1024px): full-bleed room, bigger type everywhere.
+ * Mobile keeps the compact base sizes above; per-component blocks (marked
+ * hs-desktop-scale) handle component-scoped styles the same way.
+ * ------------------------------------------------------------------------ */
+
+@media (min-width: 1024px) {
+  .hs-root,
+  .hs-theme {
+    --hs-text-hero: clamp(2.9rem, 5.8vw, 5.2rem);
+    --hs-text-year: clamp(3.6rem, 7.4vw, 6.4rem);
+    --hs-text-stat-xl: clamp(2.3rem, 3.3vw, 3.15rem);
+    --hs-text-stat-lg: clamp(1.6rem, 2.2vw, 2.2rem);
+    --hs-text-title: clamp(1.72rem, 2.6vw, 2.5rem);
+    --hs-text-heading: clamp(1.42rem, 1.9vw, 1.74rem);
+    --hs-text-subhead: clamp(1.1rem, 1.2vw, 1.22rem);
+    --hs-text-body: clamp(1.02rem, 1vw, 1.08rem);
+    --hs-text-ui: 0.9375rem;
+    --hs-text-label: 0.8125rem;
+    --hs-text-micro: 0.75rem;
+    --ui-control-size: 1rem;
+    --ui-control-size-sm: 0.9rem;
+    --ui-control-height: 3.1rem;
+    --ui-control-height-sm: 2.65rem;
+    --ui-panel-padding-sm: 1.1rem 1.2rem;
+    --ui-panel-padding-md: 1.4rem 1.5rem;
+  }
+
+  .hs-root .ui-segmented button,
+  .hs-theme .ui-segmented button {
+    min-height: 2.5rem;
+  }
+
+  .hs-root .ui-badge,
+  .hs-theme .ui-badge {
+    padding: 0.3rem 0.75rem;
+  }
+
+  .hs-root .ui-tabs[data-variant='underline'] .ui-tab {
+    min-height: 3.15rem;
+    padding: 0.6rem 1.15rem;
+    font-size: clamp(1.08rem, 1.4vw, 1.28rem);
+  }
+
+  .hs-root .hs-mood-dot {
+    width: 0.625rem;
+    height: 0.625rem;
+  }
+
+  .hs-root .hs-logo-plate {
+    padding: 0.4rem;
+  }
+
+  /* Arbitrary Tailwind text sizes used across Hot Seat markup, scaled up */
+  .hs-root .text-\[0\.5625rem\],
+  .hs-theme .text-\[0\.5625rem\] {
+    font-size: 0.74rem;
+  }
+  .hs-root .text-\[0\.625rem\],
+  .hs-theme .text-\[0\.625rem\] {
+    font-size: 0.79rem;
+  }
+  .hs-root .text-\[0\.65rem\],
+  .hs-theme .text-\[0\.65rem\] {
+    font-size: 0.83rem;
+  }
+  .hs-root .text-\[0\.68rem\],
+  .hs-theme .text-\[0\.68rem\] {
+    font-size: 0.86rem;
+  }
+  .hs-root .text-\[0\.6875rem\],
+  .hs-theme .text-\[0\.6875rem\] {
+    font-size: 0.87rem;
+  }
+  .hs-root .text-\[0\.7rem\],
+  .hs-theme .text-\[0\.7rem\] {
+    font-size: 0.89rem;
+  }
+  .hs-root .text-\[0\.72rem\],
+  .hs-theme .text-\[0\.72rem\] {
+    font-size: 0.91rem;
+  }
+  .hs-root .text-\[0\.75rem\],
+  .hs-theme .text-\[0\.75rem\] {
+    font-size: 0.92rem;
+  }
+  .hs-root .text-\[0\.78rem\],
+  .hs-theme .text-\[0\.78rem\] {
+    font-size: 0.95rem;
+  }
+  .hs-root .text-\[0\.81rem\],
+  .hs-theme .text-\[0\.81rem\] {
+    font-size: 0.99rem;
+  }
+  .hs-root .text-\[0\.8125rem\],
+  .hs-theme .text-\[0\.8125rem\] {
+    font-size: 0.99rem;
+  }
+  .hs-root .text-\[0\.82rem\],
+  .hs-theme .text-\[0\.82rem\] {
+    font-size: 1rem;
+  }
+  .hs-root .text-\[0\.84rem\],
+  .hs-theme .text-\[0\.84rem\] {
+    font-size: 1.02rem;
+  }
+  .hs-root .text-\[0\.9375rem\],
+  .hs-theme .text-\[0\.9375rem\] {
+    font-size: 1.11rem;
+  }
+  .hs-root .text-\[1\.05rem\],
+  .hs-theme .text-\[1\.05rem\] {
+    font-size: 1.24rem;
+  }
+  .hs-root .text-\[1\.12rem\],
+  .hs-theme .text-\[1\.12rem\] {
+    font-size: 1.25rem;
+  }
+  .hs-root .text-\[1\.2rem\],
+  .hs-theme .text-\[1\.2rem\] {
+    font-size: 1.34rem;
+  }
+  .hs-root .text-\[1\.22rem\],
+  .hs-theme .text-\[1\.22rem\] {
+    font-size: 1.37rem;
+  }
+  .hs-root .text-\[1\.35rem\],
+  .hs-theme .text-\[1\.35rem\] {
+    font-size: 1.51rem;
+  }
 }
 
 /* --------------------------------------------------------------------------

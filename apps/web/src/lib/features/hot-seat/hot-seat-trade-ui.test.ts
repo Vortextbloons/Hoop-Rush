@@ -114,7 +114,7 @@ const RECEIVED_LINES: readonly TradeAssetLine[] = [
 
 function evaluationFixture(): HotSeatTradeEvaluationView {
   return {
-    proposal: { sides: [] } as unknown as HotSeatTradeEvaluationView['proposal'],
+    proposal: { sides: [] },
     legal: true,
     violations: [],
     user: {

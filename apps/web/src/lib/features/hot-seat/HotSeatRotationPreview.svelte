@@ -46,8 +46,8 @@
       aria-hidden="true"
     />
     <span
-      >Uses the same minute and starting-five logic as game simulation. Injured starters are
-      auto-replaced.</span
+      >Uses the same minute and starting-five logic as game simulation. Injured or resting
+      starters are auto-replaced, and returning players respect their minutes limits.</span
     >
   </p>
 
@@ -78,6 +78,8 @@
             Starter
             <HotSeatOverallRing overall={row.overall} size="xs" />
             {#if row.injured}· <b class="text-[#fca5a5]">Out</b>{/if}
+            {#if row.resting}· <b class="text-[#fcd34d]">Rest</b>{/if}
+            {#if (row.returnGamesRemaining ?? 0) > 0}· <b class="text-[#fcd34d]">Return {row.minutesLimit ?? 0}m</b>{/if}
             {#if row.developmentFocus}· <b class="text-[var(--hs-gold-bright)]">Focus</b>{/if}
           </span>
         </div>
@@ -108,6 +110,8 @@
               Reserve
               <HotSeatOverallRing overall={row.overall} size="xs" />
               {#if row.injured}· <b class="text-[#fca5a5]">Out</b>{/if}
+              {#if row.resting}· <b class="text-[#fcd34d]">Rest</b>{/if}
+              {#if (row.returnGamesRemaining ?? 0) > 0}· <b class="text-[#fcd34d]">Return {row.minutesLimit ?? 0}m</b>{/if}
               {#if row.developmentFocus}· <b class="text-[var(--hs-gold-bright)]">Focus</b>{/if}
             </span>
             <span class="mt-1 flex items-center gap-1.5">
@@ -185,5 +189,20 @@
 
   .hs-preview-min[data-zero='true'] {
     color: var(--hs-dim);
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-preview-row {
+      gap: 0.61rem;
+      padding: 0.488rem 0.549rem;
+    }
+    .hs-preview-min {
+      font-size: 1.512rem;
+    }
+    .hs-preview-min small {
+      font-size: 0.7425rem;
+    }
   }
 </style>

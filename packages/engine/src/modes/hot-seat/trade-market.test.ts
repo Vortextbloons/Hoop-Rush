@@ -1,0 +1,428 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  commandIdSchema,
+  franchiseIdSchema,
+  hotSeatStateSchema,
+  playerIdSchema,
+  playerVersionId,
+  seedFromString,
+  seedSchema,
+  type HotSeatCommand,
+  type HotSeatIncomingTradeOffer,
+  type HotSeatPlayer,
+  type HotSeatState,
+  type Seed,
+  type TradeProposal,
+} from '@hoop-rush/data-contracts';
+import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
+import { createEngineContext } from '../../sim/kernel.ts';
+import { evaluateTradeProposal } from '../../trade/gm.ts';
+import { validateTrade } from '../../trade/legality.ts';
+import { toTradeLeagueIndex } from './projections.ts';
+import {
+  createHotSeatState,
+  createSyntheticHotSeatPlayer,
+  executeHotSeatTrade,
+  expireHotSeatIncomingOffers,
+  hotSeatShopTradePlayer,
+  hotSeatTradeBlock,
+  hotSeatTradeDirectionFor,
+  hotSeatTradeVerdict,
+  runHotSeatOffseasonAiTrades,
+  runProactiveAiTrades,
+  seasonKeyForYear,
+  type HotSeatCommandEnvironment,
+  type HotSeatInitialTeam,
+} from './index.ts';
+import { applyHotSeatCommand } from './commands.ts';
+import { hotSeatTradeWindowForSlot } from './ai-gm.ts';
+
+const RUN_SEED: Seed = seedSchema.parse('fedcba9876543210fedcba9876543210');
+const NOW = '2026-01-01T00:00:00.000Z';
+const ENV: HotSeatCommandEnvironment = {
+  nowIso: NOW,
+  profile: DEFAULT_ERA_SIM_PROFILE,
+  context: createEngineContext(),
+};
+
+function testSeed(label: string): Seed {
+  return seedSchema.parse(seedFromString(`hot-seat-trade-market-test:${label}`));
+}
+
+function buildLeague(): HotSeatState {
+  const seasonYear = 2026;
+  const seasonKey = seasonKeyForYear(seasonYear);
+  const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, teamIndex) => ({
+    teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
+    displayName: `Team ${String(teamIndex)}`,
+    abbreviation: `T${String(teamIndex)}`,
+    conference: teamIndex < 3 ? 'east' : 'west',
+  }));
+  const players: HotSeatPlayer[] = [];
+  for (const team of teams) {
+    for (let playerIndex = 0; playerIndex < 8; playerIndex += 1) {
+      const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
+      const primary = (['PG', 'SG', 'SF', 'PF', 'C'] as const)[playerIndex % 5] ?? 'SF';
+      const isUser = team.teamId === teams[0]?.teamId;
+      const overall =
+        isUser && playerIndex === 0
+          ? 88
+          : 68 + ((playerIndex + Number(team.teamId.slice(-1))) % 14);
+      players.push(
+        createSyntheticHotSeatPlayer({
+          playerId,
+          playerVersionId: playerVersionId(playerId, team.teamId, 'hot-seat', seasonKey),
+          displayName: `Team ${team.teamId.slice(-1)} Player ${String(playerIndex)}`,
+          teamId: team.teamId,
+          age: 24 + (playerIndex % 9),
+          primaryPosition: primary,
+          playablePositions: [primary],
+          overall,
+          seed: testSeed(`profile:${playerId}`),
+          trajectorySeed: testSeed(`career:${playerId}`),
+          contract: {
+            salaryDollars: 4_000_000 + overall * 120_000,
+            yearsRemaining: 1 + ((playerIndex + 1) % 4),
+            optionType: 'none',
+            rookieScale: false,
+            birdRights: playerIndex % 2 === 0,
+            signedSeasonKey: seasonKey,
+          },
+          isRookie: false,
+          draftYear: null,
+        }),
+      );
+    }
+  }
+  return createHotSeatState({
+    runId: 'hot-seat-trade-market-test',
+    runSeed: RUN_SEED,
+    nowIso: NOW,
+    seasonYear,
+    userTeamId: teams[0]?.teamId ?? franchiseIdSchema.parse('team-00'),
+    teams,
+    players,
+  });
+}
+
+let commandCounter = 0;
+function dispatchTradeMarket(
+  state: HotSeatState,
+  payload: Record<string, unknown>,
+): ReturnType<typeof applyHotSeatCommand> {
+  commandCounter += 1;
+  const command = {
+    ...payload,
+    commandId: commandIdSchema.parse(`trade-market-cmd-${String(commandCounter)}`),
+    runId: state.runId,
+    expectedRevision: state.revision,
+  } as unknown as HotSeatCommand;
+  return applyHotSeatCommand(state, command, ENV);
+}
+
+function equalize(player: HotSeatPlayer, overall = 80): void {
+  player.age = 28;
+  player.summaryRatings = { ...player.summaryRatings, overallRating: overall };
+  player.contract = {
+    ...player.contract,
+    salaryDollars: 20_000_000,
+    yearsRemaining: 2,
+    optionType: 'none',
+    birdRights: false,
+  };
+}
+
+function pendingOfferFor(state: HotSeatState, expiresSlot: number): HotSeatIncomingTradeOffer {
+  const target = [...state.players]
+    .filter((player) => player.teamId === state.userTeamId)
+    .sort(
+      (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating,
+    )[0];
+  if (target === undefined) throw new Error('missing user target');
+  equalize(target, 82);
+  const offers = hotSeatShopTradePlayer(state, target.playerId, { maxOffers: 5 });
+  const offer = offers[0];
+  if (offer === undefined) throw new Error('expected at least one shop offer');
+  return {
+    offerId: 'test-incoming-offer-1',
+    seasonKey: state.seasonKey,
+    partnerTeamId: offer.partnerTeamId,
+    partnerTeamName:
+      state.teams.find((team) => team.teamId === offer.partnerTeamId)?.displayName ??
+      offer.partnerTeamId,
+    proposal: offer.proposal,
+    reason: offer.reason,
+    status: 'pending',
+    marketWindow: 'quiet-early',
+    createdSlot: state.season.completedRegularSlots,
+    expiresSlot,
+    resolvedSlot: null,
+    edited: false,
+    userNetGain: 0,
+    partnerNetGain: 0,
+  };
+}
+
+describe('hot seat trade market windows', () => {
+  test('classifies quiet early, ramp-up, and deadline week against the deadline slot', () => {
+    const state = buildLeague();
+    const deadline = state.header.tradeDeadlineSlot;
+    expect(hotSeatTradeWindowForSlot(state, 3)).toBe('quiet-early');
+    expect(hotSeatTradeWindowForSlot(state, deadline - 10)).toBe('ramp-up');
+    expect(hotSeatTradeWindowForSlot(state, deadline - 3)).toBe('deadline-week');
+    expect(hotSeatTradeWindowForSlot(state, deadline)).toBe('deadline-week');
+  });
+
+  test('quiet opening week whispers without closing AI deals and stays deterministic', () => {
+    const first = buildLeague();
+    const second = structuredClone(first);
+    for (let slot = 1; slot <= 5; slot += 1) {
+      runProactiveAiTrades(first, slot);
+      runProactiveAiTrades(second, slot);
+    }
+    expect(first.leagueTransactions).toHaveLength(0);
+    expect(first).toEqual(second);
+    expect(hotSeatStateSchema.parse(first)).toEqual(first);
+  });
+
+  test('deadline-week ticks are deterministic and rumors precede their closes', () => {
+    const base = buildLeague();
+    const tank = base.teams.find((team) => team.teamId === 'team-01');
+    const buyer = base.teams.find((team) => team.teamId === 'team-02');
+    if (tank === undefined || buyer === undefined) throw new Error('missing teams');
+    tank.gmPersonality = 'tank-commander';
+    buyer.gmPersonality = 'win-now-desperate';
+    const veteran = base.players
+      .filter((player) => player.teamId === tank.teamId)
+      .sort((left, right) => right.age - left.age)[0];
+    if (veteran === undefined) throw new Error('missing veteran');
+    veteran.age = 33;
+    const deadline = base.header.tradeDeadlineSlot;
+    const first = structuredClone(base);
+    const second = structuredClone(base);
+    for (let slot = deadline - 13; slot <= deadline; slot += 1) {
+      runProactiveAiTrades(first, slot);
+      runProactiveAiTrades(second, slot);
+    }
+    expect(first).toEqual(second);
+    expect(first.tradeRumors.length).toBeGreaterThan(0);
+    for (const transaction of first.leagueTransactions) {
+      const executed = first.tradeRumors.find(
+        (rumor) =>
+          rumor.status === 'executed' && (rumor.resolveSlot ?? 99) <= (transaction.slot ?? 99),
+      );
+      expect(
+        executed === undefined || (rumorSlotOf(executed) ?? 0) <= (transaction.slot ?? 0),
+      ).toBe(true);
+    }
+    expect(hotSeatStateSchema.parse(first)).toEqual(first);
+  });
+});
+
+function rumorSlotOf(rumor: { readonly slot: number | null }): number | null {
+  return rumor.slot;
+}
+
+describe('hot seat incoming offer lifecycle', () => {
+  test('accept executes the pitched package and settles the offer', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    const offer = pendingOfferFor(state, 20);
+    state.incomingTradeOffers = [offer];
+    const outcome = dispatchTradeMarket(state, {
+      type: 'respond-hot-seat-incoming-offer',
+      offerId: offer.offerId,
+      action: 'accept',
+    });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.incomingTradeOffers[0]?.status).toBe('accepted');
+    expect(outcome.state.gmLedger.some((entry) => entry.kind === 'trade')).toBe(true);
+  });
+
+  test('decline leaves rosters untouched and records the answer', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    const offer = pendingOfferFor(state, 20);
+    state.incomingTradeOffers = [offer];
+    const outcome = dispatchTradeMarket(state, {
+      type: 'respond-hot-seat-incoming-offer',
+      offerId: offer.offerId,
+      action: 'decline',
+    });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.incomingTradeOffers[0]?.status).toBe('declined');
+    expect(outcome.state.gmLedger).toHaveLength(0);
+  });
+
+  test('edit sends a counter package and executes when the rival accepts', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    const offer = pendingOfferFor(state, 20);
+    state.incomingTradeOffers = [offer];
+    const sweetener = state.draftAssets.find(
+      (asset) =>
+        asset.ownerTeamId === state.userTeamId &&
+        asset.round === 2 &&
+        asset.draftYear > state.seasonYear,
+    );
+    if (sweetener === undefined) throw new Error('missing sweetener');
+    const edited: TradeProposal = {
+      sides: offer.proposal.sides.map((side) =>
+        side.teamId === state.userTeamId
+          ? { ...side, assetIds: [...side.assetIds, sweetener.pickId] }
+          : side,
+      ),
+    };
+    expect(hotSeatTradeVerdict(state, edited).executable).toBe(true);
+    const outcome = dispatchTradeMarket(state, {
+      type: 'edit-hot-seat-incoming-offer',
+      offerId: offer.offerId,
+      proposal: edited,
+    });
+    expect(outcome.result.status).toBe('accepted');
+    expect(outcome.state.incomingTradeOffers[0]?.status).toBe('accepted');
+    expect(outcome.state.incomingTradeOffers[0]?.edited).toBe(true);
+  });
+
+  test('expired offers lapse once the completed slot passes their clock', () => {
+    const state = buildLeague();
+    state.season.completedRegularSlots = 10;
+    state.incomingTradeOffers = [pendingOfferFor(state, 12)];
+    state.season.completedRegularSlots = 12;
+    expect(expireHotSeatIncomingOffers(state)).toBe(0);
+    state.season.completedRegularSlots = 13;
+    expect(expireHotSeatIncomingOffers(state)).toBe(1);
+    expect(state.incomingTradeOffers[0]?.status).toBe('expired');
+    const outcome = dispatchTradeMarket(state, {
+      type: 'respond-hot-seat-incoming-offer',
+      offerId: 'test-incoming-offer-1',
+      action: 'accept',
+    });
+    expect(outcome.result.status).toBe('rejected');
+  });
+});
+
+describe('hot seat three-team deals', () => {
+  test('cycle legality, GM acceptance, verdict, and execution rotate every package', () => {
+    const state = buildLeague();
+    const teamIds = ['team-00', 'team-01', 'team-02'] as const;
+    const heads: HotSeatPlayer[] = [];
+    for (const teamId of teamIds) {
+      const team = state.teams.find((entry) => entry.teamId === teamId);
+      if (team === undefined) throw new Error('missing team');
+      team.gmPersonality = 'balanced';
+      const head = state.players.find((player) => player.teamId === teamId);
+      if (head === undefined) throw new Error('missing head');
+      equalize(head);
+      heads.push(head);
+    }
+    const proposal: TradeProposal = {
+      sides: [
+        {
+          teamId: franchiseIdSchema.parse('team-00'),
+          playerIds: [heads[0]?.playerId ?? ''],
+          assetIds: [],
+        },
+        {
+          teamId: franchiseIdSchema.parse('team-01'),
+          playerIds: [heads[1]?.playerId ?? ''],
+          assetIds: [],
+        },
+        {
+          teamId: franchiseIdSchema.parse('team-02'),
+          playerIds: [heads[2]?.playerId ?? ''],
+          assetIds: [],
+        },
+      ],
+    };
+    const index = toTradeLeagueIndex(state);
+    expect(validateTrade(index.snapshot, proposal).legal).toBe(true);
+    expect(evaluateTradeProposal(index, proposal).acceptedByAll).toBe(true);
+    const verdict = hotSeatTradeVerdict(state, proposal);
+    expect(verdict.executable).toBe(true);
+    expect(verdict.partnerAccepted).toBe(true);
+    const executed = executeHotSeatTrade(state, proposal);
+    expect(executed.ok).toBe(true);
+    expect(state.players.find((p) => p.playerId === heads[0]?.playerId)?.teamId).toBe('team-01');
+    expect(state.players.find((p) => p.playerId === heads[1]?.playerId)?.teamId).toBe('team-02');
+    expect(state.players.find((p) => p.playerId === heads[2]?.playerId)?.teamId).toBe('team-00');
+    const ledgerEntry = state.gmLedger.find((entry) => entry.kind === 'trade');
+    expect(ledgerEntry?.kind).toBe('trade');
+    if (ledgerEntry?.kind === 'trade') {
+      expect(ledgerEntry.incomingPlayerNames).toContain(heads[2]?.displayName);
+    }
+  });
+
+  test('a repeated team on two sides is illegal', () => {
+    const state = buildLeague();
+    const first = state.players.find((player) => player.teamId === 'team-01');
+    const second = state.players.find(
+      (player) => player.teamId === 'team-01' && player.playerId !== first?.playerId,
+    );
+    if (first === undefined || second === undefined) throw new Error('missing players');
+    const proposal: TradeProposal = {
+      sides: [
+        { teamId: franchiseIdSchema.parse('team-01'), playerIds: [first.playerId], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('team-01'), playerIds: [second.playerId], assetIds: [] },
+        { teamId: franchiseIdSchema.parse('team-02'), playerIds: [], assetIds: [] },
+      ],
+    };
+    const index = toTradeLeagueIndex(state);
+    const legality = validateTrade(index.snapshot, proposal);
+    expect(legality.legal).toBe(false);
+    expect(legality.violations.some((violation) => violation.code === 'same-team')).toBe(true);
+  });
+});
+
+describe('hot seat direction-aware block tags', () => {
+  test('young pillars read untouchable and expiring veterans read expiring', () => {
+    const state = buildLeague();
+    const userPlayers = state.players.filter((player) => player.teamId === state.userTeamId);
+    const pillar = userPlayers[0];
+    const veteran = userPlayers[3];
+    if (pillar === undefined || veteran === undefined) throw new Error('missing user players');
+    pillar.age = 21;
+    pillar.summaryRatings = { ...pillar.summaryRatings, overallRating: 88 };
+    veteran.age = 31;
+    veteran.summaryRatings = { ...veteran.summaryRatings, overallRating: 76 };
+    veteran.contract = { ...veteran.contract, yearsRemaining: 1 };
+    const block = hotSeatTradeBlock(state);
+    expect(block.players.find((player) => player.playerId === pillar.playerId)?.tags).toContain(
+      'untouchable',
+    );
+    expect(block.players.find((player) => player.playerId === veteran.playerId)?.tags).toContain(
+      'expiring',
+    );
+    expect(['contender', 'playoff-chase', 'treadmill', 'rebuilder']).toContain(
+      hotSeatTradeDirectionFor(state).direction,
+    );
+    expect(block.direction.direction).toBe(hotSeatTradeDirectionFor(state).direction);
+  });
+});
+
+describe('hot seat offseason AI deals', () => {
+  test('run once after free agency completes and stay schema-valid', () => {
+    const state = buildLeague();
+    state.phase = 'options-extensions-fa';
+    state.offseason = {
+      optionDecisions: [],
+      extensions: [],
+      signings: [],
+      waves: [],
+      expiredPlayerIds: [],
+      unsignedPlayerIds: [],
+      completed: true,
+      stage: 'completed',
+      delegated: true,
+      pendingOptions: [],
+      freeAgents: [],
+      userOffers: [],
+    } as HotSeatState['offseason'];
+    const first = runHotSeatOffseasonAiTrades(state);
+    expect(first.rumorsCreated).toBeGreaterThan(0);
+    const second = runHotSeatOffseasonAiTrades(state);
+    expect(second).toEqual({ tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 });
+    expect(state.tradeRumors.every((rumor) => rumor.marketWindow === 'offseason')).toBe(true);
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
+});

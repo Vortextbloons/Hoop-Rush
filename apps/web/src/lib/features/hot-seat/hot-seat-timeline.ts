@@ -1,4 +1,6 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
+import { hotSeatInjurySeverityFromGames } from '@hoop-rush/engine';
+import { injurySeverityLabel } from './hot-seat-health-presentation.js';
 
 export type TimelineEventKind =
   'trade' | 'league-trade' | 'draft' | 'injury' | 'signing' | 'extension' | 'option';
@@ -100,13 +102,23 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
 
   for (const [index, event] of state.injuryEvents.entries()) {
     const seasonYear = event.seasonYear;
+    const severity =
+      event.severity ??
+      (event.seasonEnding === true ? 'season-ending' : hotSeatInjurySeverityFromGames(event.gamesOut));
+    const duration =
+      severity === 'season-ending'
+        ? 'out for the season'
+        : `out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`;
     events.push({
       id: `injury:${event.eventId}`,
       kind: 'injury',
       seasonKey: event.seasonKey,
       seasonYear,
       title: `${event.displayName} injured`,
-      detail: `${event.injuryLabel} · out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`,
+      detail:
+        event.severity === undefined
+          ? `${event.injuryLabel} · ${duration}`
+          : `${event.injuryLabel} · ${injurySeverityLabel(severity)} · ${duration}`,
       badgeLabel: 'Injury',
       tone: 'negative',
       context: `${event.seasonKey} · ${event.phase === 'playoff' ? 'Playoffs' : `Game day ${String(event.dayOffset)}`}`,

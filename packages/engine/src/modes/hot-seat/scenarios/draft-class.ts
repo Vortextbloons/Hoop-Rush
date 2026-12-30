@@ -7,6 +7,7 @@ import {
 import { archetypeLabelFor } from '../../../draft-lab/index.ts';
 import { createRng } from '../../../sim/rng.ts';
 import { createHotSeatProspect, hotSeatProspectCount } from '../player-factory.ts';
+import { buildProspectIdentity } from '../prospect-identity.ts';
 import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';
 import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './types.ts';
@@ -325,6 +326,18 @@ export function buildHistoricalDraftClass(
       durability: player.durability,
       heightInches: player.heightInches,
       weightLbs: player.weightLbs,
+      identity: buildProspectIdentity({
+        primaryPosition: player.positions.primary,
+        skills,
+        detailedRatings,
+        heightInches: player.heightInches ?? 78,
+        weightLbs: player.weightLbs ?? 210,
+        durabilityRating: player.durability.rating,
+        staminaRating: player.stamina.rating,
+        draftYear: input.draftYear,
+        age,
+        seed: `${classSeed}:historical:${player.playerId}` as Seed,
+      }),
     });
   }
   const realCount = prospects.length;
@@ -381,4 +394,30 @@ export function historicalDraftClassProspects(
   input: BuildHistoricalDraftClassInput,
 ): readonly HotSeatProspect[] {
   return buildHistoricalDraftClass(input).prospects;
+}
+
+/** A catalog player's real draft year (late-debut overrides applied). */
+export function historicalDraftYearOf(player: HotSeatHistoricalPlayer): number | null {
+  return effectiveDraftYear(player);
+}
+
+/**
+ * Every draft year with at least one real class member in the catalog,
+ * sorted ascending. Catalog seasons are era snapshots (2012-13 to
+ * 2017-18 and 2023-24 onward), so classes between snapshots (2018-2022)
+ * are supported through their members' later-season versions.
+ */
+export function historicalDraftYears(
+  catalog: HotSeatHistoricalCatalog,
+): readonly number[] {
+  const years = new Set<number>();
+  for (const season of catalog.seasons) {
+    for (const team of season.teams) {
+      for (const player of team.roster) {
+        const draftYear = effectiveDraftYear(player);
+        if (draftYear !== null) years.add(draftYear);
+      }
+    }
+  }
+  return [...years].sort((left, right) => left - right);
 }

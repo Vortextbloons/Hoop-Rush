@@ -9,7 +9,12 @@
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import HotSeatWirePost from './HotSeatWirePost.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
-  import { moodDotColor, patienceBandLabel, patienceBandTone } from './hot-seat-presentation.js';
+  import {
+    moodDotColor,
+    patienceBandLabel,
+    patienceBandTone,
+    teamColorsOf,
+  } from './hot-seat-presentation.js';
   import { findWireTeam } from './hot-seat-wire-social.js';
 
   let {
@@ -18,7 +23,7 @@
     controller: HotSeatController;
   } = $props();
 
-  type WireFilter = 'all' | 'wire' | 'ledger' | 'patience';
+  type WireFilter = 'all' | 'wire' | 'rumors' | 'ledger' | 'patience';
   let filter = $state<WireFilter>('all');
 
   const run = $derived(controller.run);
@@ -28,9 +33,21 @@
   const ledger = $derived(run === null ? [] : [...run.gmLedger].reverse());
   const patienceEvents = $derived(run === null ? [] : [...run.patienceEvents].reverse());
   const aiTrades = $derived(run === null ? [] : [...run.leagueTransactions].reverse());
+  const rumors = $derived(
+    run === null
+      ? []
+      : [...(run.tradeRumors ?? [])]
+          .filter((rumor) => rumor.seasonKey === run.seasonKey)
+          .reverse()
+          .slice(0, 10),
+  );
 
   const totalCount = $derived(
-    (feed?.posts.length ?? 0) + ledger.length + patienceEvents.length + aiTrades.length,
+    (feed?.posts.length ?? 0) +
+      ledger.length +
+      patienceEvents.length +
+      aiTrades.length +
+      rumors.length,
   );
 </script>
 
@@ -67,6 +84,7 @@
       options={[
         { value: 'all', label: 'All' },
         { value: 'wire', label: 'Wire' },
+        { value: 'rumors', label: 'Rumors' },
         { value: 'ledger', label: 'Ledger' },
         { value: 'patience', label: 'Heat' },
       ]}
@@ -112,6 +130,53 @@
                   seasonKey={run?.seasonKey}
                   threaded={idx < feed.posts.length - 1}
                 />
+              {/each}
+            {/if}
+          </section>
+        {/if}
+
+        {#if filter === 'all' || filter === 'rumors'}
+          <section class="grid gap-2" aria-label="Trade rumors">
+            <p class="hs-kicker">
+              Rumor mill · {rumors.filter((r) => r.status === 'open').length} open
+            </p>
+            {#if rumors.length === 0}
+              <p class="m-0 text-xs text-[var(--hs-muted)]">
+                No market buzz yet. Simming toward the deadline lights up the rumor mill before
+                deals close.
+              </p>
+            {:else}
+              {#each rumors as rumor (rumor.rumorId)}
+                {@const colors = teamColorsOf(rumor.teamId)}
+                <article
+                  class="hs-glass grid gap-1.5 px-3 py-2.5"
+                  style={`border-left:3px solid ${colors.primary};`}
+                >
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <strong class="font-display text-base leading-tight font-extrabold uppercase">
+                      {rumor.headline}
+                    </strong>
+                    <Badge
+                      tone={rumor.status === 'executed'
+                        ? 'positive'
+                        : rumor.status === 'fizzled'
+                          ? 'neutral'
+                          : 'accent'}
+                    >
+                      {rumor.status === 'open' ? `${rumor.confidence}% heat` : rumor.status}
+                    </Badge>
+                  </div>
+                  <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">{rumor.detail}</p>
+                  <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+                    {rumor.teamName}{#if rumor.partnerTeamName !== null}
+                      → {rumor.partnerTeamName}{/if}{#if rumor.thirdTeamName !== null}
+                      → {rumor.thirdTeamName}{/if}
+                    · {rumor.marketWindow.replaceAll('-', ' ')}
+                    {#if rumor.resolveSlot !== null}
+                      · closes ~G{String(rumor.resolveSlot)}
+                    {/if}
+                  </p>
+                </article>
               {/each}
             {/if}
           </section>

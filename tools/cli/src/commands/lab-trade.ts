@@ -817,8 +817,9 @@ function formatOfferLines(index: TradeLeagueIndex, offer: TradeOffer, order: num
   lines.push(
     `  ${String(order)}. ${partner} (${partnerGm}) · return ${offer.returnValueToShopTeam.toFixed(1)} pts vs outgoing ${offer.outgoingValueFromShopTeam.toFixed(1)} pts · partner ${offer.partnerIncomingValue.toFixed(1)} vs ${offer.partnerOutgoingValue.toFixed(1)} (threshold ${String(offer.partnerAcceptanceThreshold)})`,
   );
-  const shopReceives = describeRefs(index, offer.proposal.sides[1]);
-  const shopSends = describeRefs(index, offer.proposal.sides[0]);
+  const emptySide: TradeSide = { teamId: offer.shopTeamId, playerIds: [], assetIds: [] };
+  const shopReceives = describeRefs(index, offer.proposal.sides[1] ?? emptySide);
+  const shopSends = describeRefs(index, offer.proposal.sides[0] ?? emptySide);
   lines.push(
     `     ${teamName(index, offer.shopTeamId)} receives: ${shopReceives.length === 0 ? 'nothing (salary dump)' : shopReceives.join('; ')}`,
   );

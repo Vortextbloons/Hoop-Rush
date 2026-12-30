@@ -2,11 +2,14 @@ import type { HotSeatCommandDraft, HotSeatScenarioRecord } from '@hoop-rush/appl
 import type {
   HotSeatCapSummary,
   HotSeatDraftBoardView,
+  HotSeatDraftTradePreviewView,
+  HotSeatIncomingTradeOffer,
   HotSeatLotteryRevealView,
   HotSeatOffseasonBoard,
   HotSeatOffseasonOfferResult,
   HotSeatOutcomeView,
   HotSeatPatienceBoard,
+  HotSeatRoleExpectation,
   HotSeatRotationProjection,
   HotSeatScenarioId,
   HotSeatSeatOutlook,
@@ -67,6 +70,35 @@ function saveSimPreference(value: 'stepped' | 'quick'): void {
   }
 }
 
+function pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
+  return new Set(
+    (state.incomingTradeOffers ?? [])
+      .filter((offer) => offer.status === 'pending')
+      .map((offer) => offer.offerId),
+  );
+}
+
+function newPendingOffers(
+  beforeIds: ReadonlySet<string>,
+  state: HotSeatState,
+): readonly HotSeatIncomingTradeOffer[] {
+  return (state.incomingTradeOffers ?? []).filter(
+    (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
+  );
+}
+
+function newOfferPauseText(offers: readonly HotSeatIncomingTradeOffer[]): string {
+  const first = offers[0];
+  const partner = first?.partnerTeamName ?? 'A rival GM';
+  const clock =
+    first !== undefined && first.expiresSlot !== null
+      ? ` before it expires after G${String(first.expiresSlot)}`
+      : ' before it lapses';
+  return offers.length > 1
+    ? `${String(offers.length)} new live offers from rival front offices — simulation paused. Answer in the Trade Room${clock}.`
+    : `New live offer from ${partner} — simulation paused. Answer in the Trade Room${clock}.`;
+}
+
 /** A just-simmed user game recorded for read-only GameCast replay. */
 export interface HotSeatPlaybackRequest {
   readonly game: HotSeatGamePlayback;
@@ -99,6 +131,8 @@ export class HotSeatController {
   simPreference = $state<'stepped' | 'quick'>(loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
+  /** Monotonic request for the Trade Room to show its live Offers view. */
+  tradeViewRequest = $state(0);
   playback = $state.raw<HotSeatPlaybackRequest | null>(null);
 
   run = $state.raw<HotSeatState | null>(null);
@@ -331,6 +365,15 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
+  /** Route straight to the Trade Room's live Offers view. */
+  openTradeOffers(): void {
+    this.tradeViewRequest += 1;
+    this.activeTab = 'office';
+    this.frontOfficeSection = 'trade';
+    this.error = null;
+    void this.loadVisibleQueries();
+  }
+
   openShopTarget(target: HotSeatTradeShopTarget): void {
     this.pendingShopTarget = target;
     this.activeTab = 'office';
@@ -357,8 +400,11 @@ export class HotSeatController {
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
     if (this.simPreference === 'quick') {
-      return this.runRegularQuick(pacing.gamesPlayed + step, (remaining) =>
-        remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`,
+      return this.runRegularQuick(
+        pacing.gamesPlayed + step,
+        (remaining) =>
+          remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`,
+        { pauseForNewOffers: true },
       );
     }
     if (step === 1) {
@@ -429,12 +475,24 @@ export class HotSeatController {
         const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
         if (effectiveTarget - pacing.gamesPlayed <= 0) break;
+        const offersBefore = pendingOfferIdsOf(current);
         const ok = await this.dispatch(
           { type: 'advance-hot-seat-regular', slots: 1 },
           { busyLabel: `Simming G${String(pacing.gamesPlayed + 1)}…`, fromBatch: true },
         );
         if (!ok) return advancedAny;
         advancedAny = true;
+        // A fresh live offer pauses the batch right away so its clock
+        // never runs out mid-sim without the user seeing it. Offers are
+        // spaced slots apart by the engine, so this cannot spam.
+        const after = this.currentRegularState();
+        if (after !== null && pacing.beforeDeadline) {
+          const freshOffers = newPendingOffers(offersBefore, after);
+          if (freshOffers.length > 0) {
+            this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
+            break;
+          }
+        }
       }
       return advancedAny;
     } finally {
@@ -447,6 +505,7 @@ export class HotSeatController {
   private async runRegularQuick(
     requestedTargetSlot: number,
     labelFor: (remaining: number, effectiveTarget: number) => string,
+    options: { readonly pauseForNewOffers?: boolean } = {},
   ): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive) return false;
     if (this.currentRegularState() === null) return false;
@@ -466,13 +525,29 @@ export class HotSeatController {
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
         const remaining = effectiveTarget - pacing.gamesPlayed;
         if (remaining <= 0) break;
-        const step = Math.min(10, remaining);
+        // Interactive quick sims step one game at a time while the trade
+        // window is open so a fresh live offer pauses the batch before
+        // its clock can run out inside a 10-game chunk. Explicit full
+        // sims (finishRegularSeason) keep the chunked fast path.
+        const pauseForOffers = options.pauseForNewOffers === true && pacing.beforeDeadline;
+        const step = pauseForOffers ? 1 : Math.min(10, remaining);
+        const offersBefore = pendingOfferIdsOf(current);
         const ok = await this.dispatch(
           { type: 'advance-hot-seat-regular', slots: step },
           { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
         );
         if (!ok) return advancedAny;
         advancedAny = true;
+        if (pauseForOffers) {
+          const after = this.currentRegularState();
+          if (after !== null) {
+            const freshOffers = newPendingOffers(offersBefore, after);
+            if (freshOffers.length > 0) {
+              this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
+              break;
+            }
+          }
+        }
       }
       return advancedAny;
     } finally {
@@ -488,6 +563,7 @@ export class HotSeatController {
         targetSlot,
         (remaining, effectiveTarget) =>
           `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
+        { pauseForNewOffers: true },
       );
     }
     return this.runRegularStepped(targetSlot);
@@ -502,6 +578,7 @@ export class HotSeatController {
       return this.runRegularQuick(
         pacing.lastOpenTradeGame,
         (remaining) => `Quick simming to deadline (${String(remaining)} left)…`,
+        { pauseForNewOffers: true },
       );
     }
     return this.runRegularStepped(pacing.lastOpenTradeGame);
@@ -738,6 +815,10 @@ export class HotSeatController {
       readonly firstYearSalaryDollars: number;
       readonly years: number;
       readonly option: OffseasonContractOption;
+      readonly role?: HotSeatRoleExpectation;
+      readonly minutes?: number;
+      readonly raisePercent?: number;
+      readonly noTradeClause?: boolean;
     },
   ): Promise<HotSeatOffseasonOfferResult | null> {
     const state = this.run;
@@ -769,6 +850,25 @@ export class HotSeatController {
       );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return offers;
+    } catch (cause) {
+      if (this.isCancelled(cause)) return null;
+      throw cause;
+    }
+  }
+
+  async evaluateDraftTrade(
+    proposal: TradeProposal,
+  ): Promise<HotSeatDraftTradePreviewView | null> {
+    const state = this.run;
+    if (this.isDisposed() || state === null) return null;
+    const controller = this.replaceController('eval-draft-trade');
+    try {
+      const preview = await this.browserSession.transport.draftTradePreview(state, proposal, {
+        signal: controller.signal,
+        expectedRevision: state.revision,
+      });
+      if (this.isDisposed() || this.run?.revision !== state.revision) return null;
+      return preview;
     } catch (cause) {
       if (this.isCancelled(cause)) return null;
       throw cause;
@@ -826,6 +926,7 @@ export class HotSeatController {
     if (this.activeTab === 'home') {
       tasks.push(this.ensurePatience(force));
       tasks.push(this.ensureStandings(force));
+    } else if (this.activeTab === 'around') {
       tasks.push(this.ensureWire(force));
     } else if (this.activeTab === 'team') {
       tasks.push(this.ensurePatience(force));

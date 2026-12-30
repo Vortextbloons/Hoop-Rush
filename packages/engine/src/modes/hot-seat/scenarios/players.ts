@@ -5,6 +5,7 @@ import {
   type FranchiseId,
   type HotSeatContract,
   type HotSeatPlayer,
+  type PlayerId,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { rookieScaleDollarsFor } from '../../../offseason/index.ts';
@@ -14,6 +15,7 @@ import {
   resolveCareerTrajectoryProfile,
 } from '../../../progression/index.ts';
 import { createRng } from '../../../sim/rng.ts';
+import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';
 import type {
@@ -196,6 +198,15 @@ function matchesMove(
   return move.playerName !== undefined && move.playerName === player.displayName;
 }
 
+/**
+ * Deterministic bench-depth player for a historical catalog team that
+ * carries fewer than the 12-man roster minimum (the packaged catalogs
+ * keep only eight rotation players per team). Delegates to the shared
+ * replacement factory (see replacement-player.ts) with the established
+ * hs-depth playerId scheme; takenNames carries every historical and
+ * previously generated name in the league so depth names stay unique
+ * and clear of historical identities.
+ */
 export function buildScenarioPlayers(
   definition: HotSeatScenarioDefinition,
   season: HotSeatHistoricalSeason,
@@ -246,6 +257,12 @@ export function buildScenarioPlayers(
     ),
   ]);
   const seen = new Set<string>();
+  // Reserve every historical name in the placed pools up front so generated
+  // depth names can never collide with a historical identity on any team,
+  // including teams processed later in this loop.
+  const takenNames = new Set<string>(
+    [...placed.values()].flatMap((roster) => roster.map((player) => player.displayName)),
+  );
   const players: HotSeatPlayer[] = [];
   for (const team of [...season.teams].sort((a, b) => compareIds(a.teamId, b.teamId))) {
     const roster = placed.get(team.teamId) ?? [];
@@ -260,14 +277,16 @@ export function buildScenarioPlayers(
       ...roster.filter((player) => !isProtected(player)).sort(rank),
     ];
     const trimmed = ranked.slice(0, HOT_SEAT_MAX_ROSTER_SIZE);
-    if (trimmed.length < HOT_SEAT_MIN_ROSTER_SIZE) {
+    if (trimmed.length === 0) {
       throw new Error(
-        `hot seat scenario ${definition.id}: team ${team.teamId} has only ${String(trimmed.length)} historical players (minimum ${String(HOT_SEAT_MIN_ROSTER_SIZE)})`,
+        `hot seat scenario ${definition.id}: team ${team.teamId} has no historical players to build a roster from`,
       );
     }
+    let teamCount = 0;
     for (const candidate of trimmed) {
       if (seen.has(candidate.playerId)) continue;
       seen.add(candidate.playerId);
+      teamCount += 1;
       players.push(
         toHotSeatHistoricalPlayer(candidate, {
           teamId: team.teamId,
@@ -277,6 +296,29 @@ export function buildScenarioPlayers(
           specs: definition.contractSpecs,
         }),
       );
+    }
+    // Short historical catalogs (eight rotation players) are valid opening
+    // rosters: keep every historical player and pad only the missing slots
+    // with deterministic supplemental depth up to the shared minimum.
+    let supplementIndex = 0;
+    while (teamCount < HOT_SEAT_MIN_ROSTER_SIZE) {
+      supplementIndex += 1;
+      const playerId =
+        `hs-depth-${String(definition.seasonYear)}-${team.teamId}-${String(supplementIndex)}` as PlayerId;
+      const depth = createHotSeatReplacementPlayer({
+        runSeed,
+        seasonYear: definition.seasonYear,
+        seasonKey: definition.seasonKey,
+        teamId: team.teamId,
+        index: supplementIndex,
+        playerId,
+        takenNames,
+      });
+      if (seen.has(depth.playerId)) continue;
+      seen.add(depth.playerId);
+      takenNames.add(depth.displayName);
+      teamCount += 1;
+      players.push(depth);
     }
   }
   return players.sort(

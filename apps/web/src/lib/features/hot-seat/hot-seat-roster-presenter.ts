@@ -1,3 +1,22 @@
+import type { HotSeatPlayer } from '@hoop-rush/data-contracts';
+
+export type HotSeatRosterSlotLabel = 'Standard' | 'Two-Way' | '10-Day';
+
+export function rosterSlotLabelOf(player: HotSeatPlayer): HotSeatRosterSlotLabel {
+  if (player.rosterSlot === 'two-way') return 'Two-Way';
+  if (player.rosterSlot === 'ten-day') return '10-Day';
+  return 'Standard';
+}
+
+/** Slots of regular-season games a 10-day deal still covers, when known. */
+export function tenDayGamesRemainingOf(
+  player: HotSeatPlayer,
+  completedRegularSlots: number,
+): number | null {
+  if (player.rosterSlot !== 'ten-day' || player.tenDayExpiresAtSlot == null) return null;
+  return Math.max(0, player.tenDayExpiresAtSlot - completedRegularSlots);
+}
+
 export interface PlayerNameParts {
   readonly firstName: string;
   readonly lastName: string;

@@ -110,6 +110,7 @@
   const timeline = $derived(buildHotSeatGamecastTimeline(game, userSide));
   const momentState = $derived(timeline.stateAt(cursor, finished));
   const tickerAccent = $derived.by(() => {
+    if (momentState.moment?.kind === 'injury') return 'var(--hs-bad)';
     const side = momentState.moment?.side ?? momentState.run?.side ?? null;
     if (side === 'user') return 'var(--hs-rim)';
     if (side === 'opponent') return opponentColor;
@@ -525,6 +526,16 @@
     animation: hs-gc-lower-third-in 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 
+  .hs-gc-ticker[data-kind='injury'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 55%, var(--hs-line));
+  }
+
+  .hs-gc-ticker[data-kind='injury'] .hs-gc-ticker-kicker {
+    border-color: color-mix(in oklab, var(--hs-bad) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 18%, transparent);
+    color: #fca5a5;
+  }
+
   .hs-gc-ticker[data-kind='buzzer-beater'] {
     border-color: color-mix(in oklab, var(--hs-gold) 60%, var(--hs-line));
   }
@@ -759,6 +770,55 @@
 
     .hs-gc-final-confetti {
       display: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-gc-team {
+      gap: 0.61rem;
+      font-size: 0.915rem;
+    }
+    .hs-gc-avatar {
+      width: 3.41rem;
+      height: 3.41rem;
+    }
+    .hs-gc :global(.bc-name) {
+      font-size: 1.1062rem;
+    }
+    .hs-gc :global(.bc-ident) {
+      gap: 0.61rem;
+    }
+    .hs-gc-ticker {
+      padding: 0.61rem 1.037rem 0.61rem 1.281rem;
+    }
+    .hs-gc-ticker-row {
+      gap: 0.244rem 0.793rem;
+    }
+    .hs-gc-ticker-kicker {
+      padding: 0.1586rem 0.5124rem;
+      font-size: 0.8382rem;
+    }
+    .hs-gc-ticker-detail {
+      font-size: 0.9144rem;
+    }
+    .hs-gc-final {
+      gap: 0.732rem 1.83rem;
+      padding: 1.037rem 1.403rem;
+    }
+    .hs-gc-final-copy {
+      gap: 0.1464rem;
+    }
+    .hs-gc-final-kicker {
+      font-size: 0.8382rem;
+    }
+    .hs-gc-final-notes {
+      gap: 0.366rem;
+    }
+    .hs-gc-final-notes em {
+      padding: 0.122rem 0.549rem;
+      font-size: 0.8255rem;
     }
   }
 </style>

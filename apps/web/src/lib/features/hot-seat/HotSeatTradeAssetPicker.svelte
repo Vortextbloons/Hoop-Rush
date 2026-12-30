@@ -1010,4 +1010,144 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .shop-picker {
+      gap: 1.098rem;
+    }
+    .shop-toolbar {
+      gap: 0.732rem;
+    }
+    .shop-workspace {
+      gap: 1.098rem;
+    }
+    .shop-browser {
+      gap: 0.732rem;
+      padding: 0.854rem;
+    }
+    .shop-card-scroll {
+      padding-right: 0.183rem;
+    }
+    .shop-player-grid,
+    .shop-pick-grid {
+      gap: 0.61rem;
+    }
+    .shop-browser-note {
+      padding: 1.22rem 0.915rem;
+      font-size: 0.9398rem;
+    }
+    .shop-browser-empty {
+      gap: 0.427rem;
+      padding: 1.952rem 1.22rem;
+      font-size: 0.9271rem;
+    }
+    .shop-browser-empty strong {
+      font-size: 1.344rem;
+    }
+    .shop-player-card,
+    .shop-pick-card {
+      gap: 0.7564rem;
+      padding: 0.671rem 0.7564rem;
+    }
+    .shop-card-avatar {
+      width: 4.03rem;
+      height: 4.03rem;
+    }
+    .shop-card-body {
+      gap: 0.1708rem;
+    }
+    .shop-card-name {
+      font-size: 1.0004rem;
+    }
+    .shop-card-meta {
+      gap: 0.122rem 0.3904rem;
+      font-size: 0.8255rem;
+    }
+    .shop-card-pos {
+      padding: 0.0732rem 0.366rem;
+      font-size: 0.7656rem;
+    }
+    .shop-card-money {
+      font-size: 0.8636rem;
+    }
+    .shop-pick-side {
+      gap: 0.061rem;
+    }
+    .shop-pick-side strong {
+      font-size: 1.288rem;
+    }
+    .shop-pick-side span {
+      font-size: 0.7392rem;
+    }
+    .shop-target-card {
+      gap: 0.915rem;
+      padding: 1.098rem 1.159rem 1.159rem;
+    }
+    .shop-target-head {
+      gap: 0.793rem;
+    }
+    .shop-target-sub {
+      font-size: 0.889rem;
+    }
+    .shop-target-ticket {
+      width: 4.03rem;
+      height: 4.03rem;
+    }
+    .shop-target-portrait {
+      padding: 0.366rem 0.488rem 0.488rem;
+    }
+    .shop-target-portrait::before {
+      width: 6.696rem;
+      height: 6.696rem;
+    }
+    .shop-target-team {
+      padding: 0.1708rem 0.488rem;
+      font-size: 0.9516rem;
+    }
+    .shop-target-tags {
+      gap: 0.3904rem;
+    }
+    .shop-target-facts {
+      gap: 0.427rem;
+    }
+    .shop-target-facts > div {
+      gap: 0.1708rem;
+      padding: 0.5612rem 0.671rem;
+    }
+    .shop-target-facts dt {
+      font-size: 0.7656rem;
+    }
+    .shop-target-facts dd {
+      font-size: 1.2096rem;
+    }
+    .shop-target-pick-hero {
+      gap: 0.183rem;
+      padding: 1.098rem;
+    }
+    .shop-target-pick-round {
+      font-size: 0.8636rem;
+    }
+    .shop-target-action {
+      gap: 0.549rem;
+    }
+    :global(.shop-target-submit) {
+      font-size: 1.2096rem;
+    }
+    .shop-target-note {
+      font-size: 0.8255rem;
+    }
+    .shop-target-empty {
+      gap: 0.488rem;
+      font-size: 0.915rem;
+    }
+    .shop-target-empty strong {
+      font-size: 1.512rem;
+    }
+    .shop-target-empty-icon {
+      width: 3.72rem;
+      height: 3.72rem;
+    }
+  }
 </style>

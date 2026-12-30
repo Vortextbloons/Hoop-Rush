@@ -311,10 +311,7 @@ function buildAllStarTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
   const picksByTeam = new Map<string, { starters: AwardRow[]; reserves: AwardRow[] }>();
   for (const conference of ['east', 'west'] as const) {
     const pool = qualified
-      .filter(
-        (candidate) =>
-          candidate.conference === conference && !used.has(candidate.playerId),
-      )
+      .filter((candidate) => candidate.conference === conference && !used.has(candidate.playerId))
       .sort(
         (left, right) =>
           mvpScore(right) - mvpScore(left) || compareIds(left.playerId, right.playerId),
@@ -453,7 +450,7 @@ function awardContext(
     .filter((stats) => stats.gamesPlayed > 0)
     .map((stats): AwardRow => {
       const player = playersById.get(stats.playerId);
-      const teamId = (player?.teamId ?? stats.teamId);
+      const teamId = player?.teamId ?? stats.teamId;
       const team = teamsById.get(teamId) ?? teamsById.get(stats.teamId);
       const standing = standingsByTeam.get(teamId) ?? standingsByTeam.get(stats.teamId);
       const winPct = standing !== undefined && standing.gamesPlayed > 0 ? standing.winPct : 0.5;

@@ -28,6 +28,7 @@ import {
   computeHotSeatStandings,
   createEngineContext,
   createHotSeatScenarioState,
+  evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
   hotSeatDraftBoard,
   hotSeatLegalTradeCounters,
@@ -70,6 +71,8 @@ const DRAFT_COMMAND_TYPES: ReadonlySet<HotSeatCommand['type']> = new Set([
   'make-hot-seat-draft-pick',
   'scout-hot-seat-prospect',
   'simulate-hot-seat-draft-picks',
+  'invite-hot-seat-summer-league',
+  'sign-hot-seat-udfa',
 ]);
 
 // Remembered outcomes carry a full serialized state, so only the latest
@@ -377,6 +380,12 @@ export class HotSeatWorkerCore {
           evaluation: this.tradeEvaluation(state, request.proposal),
         };
       }
+      case 'hot-seat-draft-trade-preview-query': {
+        return {
+          type: 'hot-seat-draft-trade-preview',
+          preview: evaluateHotSeatDraftTrade(state, request.proposal),
+        };
+      }
       case 'hot-seat-trade-counters-query': {
         return {
           type: 'hot-seat-trade-counters',
@@ -512,6 +521,9 @@ export class HotSeatWorkerCore {
       board.prospects.map((prospect) => [prospect.prospectId, prospect.historicalPlayerId]),
     );
     const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
+    const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
+    const inviteIds = new Set(draft.summerLeagueInviteIds ?? []);
+    const signedIds = new Set(draft.udfaSignedProspectIds ?? []);
     const currentSlot = draft.completed ? undefined : draft.order[draft.picks.length];
     const nextUserSlot = draft.order
       .slice(draft.picks.length)
@@ -532,14 +544,38 @@ export class HotSeatWorkerCore {
       ),
       order: draft.order,
       picks: draft.picks,
+      summerLeagueInviteIds: draft.summerLeagueInviteIds ?? [],
+      summerLeagueLines: draft.summerLeagueLines ?? [],
+      udfaSignedProspectIds: draft.udfaSignedProspectIds ?? [],
+      userPickIds: draft.order
+        .slice(draft.picks.length)
+        .filter((slot) => slot.teamId === state.userTeamId)
+        .map((slot) => slot.pickId),
+      historicalProspectCount: board.prospects.filter(
+        (prospect) => prospect.historicalPlayerId !== undefined,
+      ).length,
       entries: board.scouted.map((scouted) => {
         const historicalPlayerId = historicalIdByProspectId.get(scouted.prospectId);
         const draftedPickNumber = pickByProspectId.get(scouted.prospectId) ?? null;
+        const report = reportByProspectId.get(scouted.prospectId);
+        const undrafted =
+          draft.completed &&
+          draftedPickNumber === null &&
+          board.prospects.some(
+            (prospect) =>
+              prospect.prospectId === scouted.prospectId &&
+              // UDFA pool sits past the 60 drafted slots (prospect suffix > 60).
+              Number(scouted.prospectId.split('-p').at(-1) ?? 0) > 60,
+          );
         return {
           scouted,
           ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
           drafted: draftedPickNumber !== null,
           draftedPickNumber,
+          ...(report === undefined ? {} : { report }),
+          undrafted,
+          summerLeagueInvited: inviteIds.has(scouted.prospectId),
+          udfaSigned: signedIds.has(scouted.prospectId),
         };
       }),
     };
@@ -575,6 +611,17 @@ export class HotSeatWorkerCore {
         partner === null
           ? null
           : teamEvaluationView(partner, extraVetoes(verdict.partnerAcceptance, partner)),
+      others: evaluation.teams
+        .filter((team) => team.teamId !== state.userTeamId && team.teamId !== partner?.teamId)
+        .map((team) =>
+          teamEvaluationView(
+            team,
+            extraVetoes(
+              verdict.partnerAcceptances.find((entry) => entry.teamId === team.teamId) ?? null,
+              team,
+            ),
+          ),
+        ),
       partnerAccepted: verdict.partnerAccepted,
       acceptedByAll: verdict.executable,
     };

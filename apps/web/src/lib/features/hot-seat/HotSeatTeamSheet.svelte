@@ -341,7 +341,11 @@
                     <span class="hs-team-player-top">
                       <strong class="hs-team-player-name">{player.displayName}</strong>
                       {#if injured}
-                        <span class="hs-injury-badge">OUT {health.injuryGamesRemaining}G</span>
+                        <span class="hs-injury-badge">
+                          {health.injurySeverity === 'season-ending'
+                            ? 'SEASON-ENDING'
+                            : `OUT ${health.injuryGamesRemaining}G`}
+                        </span>
                       {/if}
                     </span>
                     <span class="hs-team-player-sub">
@@ -950,6 +954,135 @@
     .hs-team-row,
     .hs-team-chevron {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-team-sheet {
+      gap: 0.854rem;
+    }
+    .hs-team-hero {
+      gap: 0.854rem 1.22rem;
+      padding: 0.854rem 0.976rem;
+    }
+    .hs-team-hero-id {
+      gap: 0.854rem;
+    }
+    .hs-team-logo {
+      width: 5.084rem;
+      height: 5.084rem;
+      padding: 0.427rem;
+    }
+    .hs-team-logo :global(.team-logo[data-size='lg']) {
+      width: 3.844rem;
+      height: 3.844rem;
+    }
+    .hs-team-meta {
+      font-size: 0.9144rem;
+    }
+    .hs-team-record {
+      gap: 0.183rem 0.61rem;
+    }
+    .hs-team-record-value {
+      font-size: 1.7655rem;
+    }
+    .hs-team-record-note {
+      font-size: 0.9144rem;
+    }
+    .hs-team-pulse {
+      gap: 0.427rem;
+    }
+    .hs-team-pulse-cell {
+      gap: 0.0976rem;
+      padding: 0.488rem 0.6344rem;
+    }
+    .hs-team-pulse-cell span {
+      font-size: 0.66rem;
+    }
+    .hs-team-pulse-cell strong {
+      font-size: 1.4336rem;
+    }
+    .hs-team-pulse-cell em {
+      font-size: 0.7937rem;
+    }
+    .hs-team-context {
+      gap: 0.427rem 1.22rem;
+      padding: 0.61rem 0.793rem;
+    }
+    .hs-team-splits-line {
+      gap: 0.183rem 0.5124rem;
+      font-size: 0.915rem;
+    }
+    .hs-team-leaders {
+      gap: 0.305rem 1.037rem;
+    }
+    .hs-team-leader {
+      gap: 0.3904rem;
+      font-size: 0.9144rem;
+    }
+    .hs-team-leader em {
+      font-size: 0.7425rem;
+    }
+    .hs-team-roster {
+      gap: 0.671rem;
+    }
+    .hs-team-roster-head {
+      gap: 0.549rem 0.915rem;
+    }
+    .hs-team-roster-tools {
+      gap: 0.61rem;
+    }
+    .hs-team-table-head,
+    .hs-team-row {
+      gap: 0.488rem;
+    }
+    .hs-team-table-head {
+      padding: 0.4636rem 0.671rem;
+      font-size: 0.7425rem;
+    }
+    .hs-team-row {
+      padding: 0.366rem 0.671rem;
+    }
+    .hs-team-cell-player {
+      gap: 0.61rem;
+    }
+    .hs-team-face {
+      width: 2.542rem;
+      height: 2.542rem;
+    }
+    .hs-team-player-copy {
+      gap: 0.0732rem;
+    }
+    .hs-team-player-top {
+      gap: 0.427rem;
+    }
+    .hs-team-player-name {
+      font-size: 1.0004rem;
+    }
+    .hs-injury-badge {
+      padding: 0.0732rem 0.3416rem;
+      font-size: 0.7425rem;
+    }
+    .hs-team-player-sub {
+      font-size: 0.8255rem;
+    }
+    .hs-team-cell {
+      font-size: 0.8636rem;
+    }
+    .hs-cell-salary {
+      font-size: 0.7937rem;
+    }
+    .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm']) {
+      width: 2.79rem;
+      height: 2.79rem;
+    }
+    .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] strong) {
+      font-size: 1.0856rem;
+    }
+    .hs-cell-ovr :global(.hs-ovr-ring[data-size='sm'] .hs-ovr-ring-caption) {
+      font-size: 0.5544rem;
     }
   }
 </style>

@@ -660,4 +660,13 @@
       margin-bottom: -0.75rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-report-fmvp {
+      gap: 0.915rem;
+      padding: 1.159rem 1.098rem 1.037rem 1.281rem;
+    }
+  }
 </style>

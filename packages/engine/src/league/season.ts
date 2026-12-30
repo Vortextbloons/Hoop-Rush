@@ -18,6 +18,7 @@ import {
   type FullCourtGameInput,
   type FullCourtGameLineupFacts,
   type FullCourtGameResult,
+  type FullCourtInGameInjury,
   type FullCourtTapeEvent,
   type FullCourtTeamGameInput,
 } from '../modes/full-court/game.ts';
@@ -91,6 +92,7 @@ export interface LeaguePlayerBox {
   tpa: number;
   ftm: number;
   fta: number;
+  injuredInGame?: boolean;
 }
 
 export interface LeagueTeamGameBox {
@@ -135,6 +137,11 @@ export interface SimulateLeagueGameInput {
   // Record compact lineup-pair observations for player impact analysis.
   // Tracking never changes the result (seeded determinism is preserved).
   readonly lineupFacts?: boolean;
+  // Per-player in-game injury hazards (chance per second on court). Passing
+  // hazards changes the seeded simulation; recording never does.
+  readonly inGameInjuryHazards?: Readonly<
+    Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
+  >;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -161,6 +168,7 @@ function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox
       tpa: line.threes.attempted,
       ftm: line.freeThrows.made,
       fta: line.freeThrows.attempted,
+      ...(line.injuredInGame === true ? { injuredInGame: true } : {}),
     })),
   };
 }
@@ -170,6 +178,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
   raw: FullCourtGameResult;
   tape: readonly FullCourtTapeEvent[] | null;
   lineupFacts: FullCourtGameLineupFacts | null;
+  inGameInjuries: readonly FullCourtInGameInjury[];
 } {
   const { descriptor, profile } = input;
   const gameInput: FullCourtGameInput = {
@@ -185,6 +194,9 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     ...(input.record === true ? { record: true } : {}),
     ...(input.lineupFacts === true ? { lineupFacts: true } : {}),
     ...(input.effects === undefined ? {} : { effects: input.effects }),
+    ...(input.inGameInjuryHazards === undefined
+      ? {}
+      : { inGameInjuryHazards: input.inGameInjuryHazards }),
   });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {
@@ -213,7 +225,13 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     home: homeBox,
     away: awayBox,
   };
-  return { result, raw: run.result, tape: run.tape, lineupFacts: run.lineupFacts ?? null };
+  return {
+    result,
+    raw: run.result,
+    tape: run.tape,
+    lineupFacts: run.lineupFacts ?? null,
+    inGameInjuries: run.inGameInjuries ?? [],
+  };
 }
 
 export interface LeagueStandingTeam {

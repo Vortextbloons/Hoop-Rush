@@ -29,10 +29,12 @@
     projectedPayrollSim,
     payrollDeltaSim,
     abbrOf,
+    playerTagsById = undefined,
+    assetTagsById = undefined,
     onTogglePlayer,
     onToggleAsset,
   }: {
-    side: 'user' | 'partner';
+    side: 'user' | 'partner' | 'third';
     team: HotSeatTeam;
     seasonKey: string;
     scenarioId: string;
@@ -44,6 +46,8 @@
     projectedPayrollSim: number;
     payrollDeltaSim: number;
     abbrOf: (id: string) => string;
+    playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     onTogglePlayer: (playerId: string) => void;
     onToggleAsset: (assetId: string) => void;
   } = $props();
@@ -72,7 +76,9 @@
     payrollDeltaSim > 0 ? 'increase' : payrollDeltaSim < 0 ? 'decrease' : 'flat',
   );
   const deltaText = $derived(formatSignedTradeMoney(payrollDeltaSim, scenarioId));
-  const roleLabel = $derived(side === 'user' ? 'Your franchise' : 'Trade partner');
+  const roleLabel = $derived(
+    side === 'user' ? 'Your franchise' : side === 'third' ? 'Third team' : 'Trade partner',
+  );
 </script>
 
 <article
@@ -97,7 +103,7 @@
 
   <div class="trade-team-meta">
     <span class="trade-team-package">{packageLabel}</span>
-    {#if side === 'partner'}
+    {#if side !== 'user'}
       <Badge tone={gmPersonalityTone(team.gmPersonality)}>
         {gmPersonalityLabel(team.gmPersonality)} GM
       </Badge>
@@ -175,6 +181,7 @@
             selected={selectedPlayerIds.includes(player.playerId)}
             {scenarioId}
             {abbrOf}
+            tags={playerTagsById?.get(player.playerId) ?? []}
             onToggle={() => onTogglePlayer(player.playerId)}
           />
         {/each}
@@ -196,6 +203,7 @@
             selected={selectedAssetIds.includes(asset.pickId)}
             {scenarioId}
             {abbrOf}
+            tags={assetTagsById?.get(asset.pickId) ?? []}
             onToggle={() => onToggleAsset(asset.pickId)}
           />
         {/each}
@@ -249,7 +257,8 @@
       0 22px 48px -32px rgb(0 0 0 / 0.95);
   }
 
-  .trade-team[data-side='partner'] {
+  .trade-team[data-side='partner'],
+  .trade-team[data-side='third'] {
     background:
       radial-gradient(
         120% 55% at 88% 0%,
@@ -679,6 +688,112 @@
   @media (prefers-reduced-motion: reduce) {
     .trade-hero-portrait :global(.hs-portrait-img) {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-team {
+      gap: 0.915rem;
+      padding: 1.098rem;
+    }
+    .trade-team-head {
+      gap: 0.915rem;
+    }
+    .trade-team-title {
+      gap: 0.1464rem;
+    }
+    .trade-team-role {
+      font-size: 0.8763rem;
+    }
+    .trade-team-sub {
+      font-size: 0.8636rem;
+    }
+    .trade-team-logo {
+      width: 4.34rem;
+      height: 4.34rem;
+      padding: 0.427rem;
+    }
+    .trade-team-meta {
+      gap: 0.488rem 0.732rem;
+      padding-bottom: 0.671rem;
+    }
+    .trade-team-package {
+      font-size: 0.9144rem;
+    }
+    .trade-team-control {
+      font-size: 0.8509rem;
+    }
+    .trade-hero-ring {
+      padding: 0.183rem;
+    }
+    .trade-hero-nameplate {
+      gap: 0.1464rem;
+    }
+    .trade-hero-tag {
+      font-size: 0.792rem;
+    }
+    .trade-hero-meta {
+      font-size: 0.8636rem;
+    }
+    .trade-hero-pick-card {
+      gap: 1.098rem;
+      padding: 1.22rem;
+    }
+    .trade-hero-pick-icon {
+      width: 5.58rem;
+      height: 5.58rem;
+    }
+    .trade-hero-empty {
+      gap: 0.427rem;
+      padding: 1.22rem;
+      font-size: 0.915rem;
+    }
+    .trade-hero-empty strong {
+      font-size: 1.512rem;
+    }
+    .trade-slots {
+      gap: 0.5124rem;
+    }
+    .trade-slots-head {
+      gap: 0.61rem;
+    }
+    .trade-slots-head-picks {
+      padding-top: 0.671rem;
+    }
+    .trade-slots-count {
+      font-size: 0.8255rem;
+    }
+    .trade-slot-list {
+      gap: 0.427rem;
+      padding-right: 0.244rem;
+    }
+    .trade-slots-empty {
+      padding: 0.793rem 0.854rem;
+      font-size: 0.9144rem;
+    }
+    .trade-salary {
+      gap: 0.61rem;
+      padding: 0.8784rem 0.9516rem;
+    }
+    .trade-salary-head {
+      gap: 0.61rem;
+    }
+    .trade-salary-delta {
+      font-size: 1.4rem;
+    }
+    .trade-salary-flow {
+      gap: 0.671rem;
+    }
+    .trade-salary-cell {
+      gap: 0.0976rem;
+    }
+    .trade-salary-cell span {
+      font-size: 0.8052rem;
+    }
+    .trade-salary-cell strong {
+      font-size: 1.4rem;
     }
   }
 </style>

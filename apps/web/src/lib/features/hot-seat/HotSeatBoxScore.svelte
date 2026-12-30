@@ -311,6 +311,9 @@
         <span class="ui-stats-player">
           <span class="ui-stats-player-text">
             <span class="ui-stats-player-name">{row.displayName}</span>
+            {#if row.injuredInGame === true}
+              <span class="hs-box-inj" title="Left game with an injury">INJ</span>
+            {/if}
           </span>
         </span>
       {/snippet}
@@ -383,6 +386,23 @@
     color: #ffffff;
   }
 
+  .hs-box-inj {
+    display: inline-flex;
+    align-items: center;
+    margin-left: 0.35rem;
+    padding: 0.08rem 0.3rem;
+    border: 1px solid rgb(239 77 77 / 0.45);
+    border-radius: 0.18rem;
+    background: rgb(239 77 77 / 0.14);
+    color: #fca5a5;
+    font-family: var(--hs-font-mono, monospace);
+    font-size: 0.55rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    line-height: 1.2;
+    vertical-align: middle;
+  }
+
   .hs-box-mid {
     display: grid;
     justify-items: center;
@@ -415,6 +435,28 @@
 
     .hs-box-side--home {
       padding-right: 0.4rem;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-box {
+      gap: 1.098rem;
+    }
+    .hs-box-board {
+      gap: 0.793rem;
+      padding: 0.854rem 1.037rem;
+    }
+    .hs-box-side {
+      gap: 0.671rem;
+      padding-left: 0.671rem;
+    }
+    .hs-box-side--home {
+      padding-right: 0.671rem;
+    }
+    .hs-box-mid {
+      gap: 0.3416rem;
     }
   }
 </style>

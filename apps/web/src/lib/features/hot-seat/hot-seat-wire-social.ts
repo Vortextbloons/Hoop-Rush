@@ -20,6 +20,7 @@ export interface WireReply {
   readonly handle: string;
   readonly initials: string;
   readonly color: string;
+  readonly persona: WirePersona;
   readonly text: string;
   readonly likes: number;
 }
@@ -116,6 +117,16 @@ export function wireHeatLabel(engagement: WireEngagement): string {
   return 'Quiet';
 }
 
+const POST_AGE_LABELS = ['12m', '38m', '1h', '2h', '4h', '6h', 'Yesterday'] as const;
+
+/** Stable relative timestamp so a post reads like a real timeline entry. */
+export function wirePostAgeLabel(
+  post: Pick<WireFeedPost, 'persona' | 'sparkId' | 'headline'>,
+): string {
+  const random = mulberry32(wirePostHash(post) ^ 0x51ed270b);
+  return POST_AGE_LABELS[Math.floor(random() * POST_AGE_LABELS.length)] ?? '1h';
+}
+
 const HASHTAG_PATTERN = /#[\p{L}\p{N}_]{2,}/gu;
 
 export function hashtagsInText(text: string): string[] {
@@ -153,10 +164,34 @@ export function personasInFeed(posts: readonly WireFeedPost[]): WirePersona[] {
 }
 
 const REPLY_AUTHORS: ReadonlyArray<Omit<WireReply, 'text' | 'likes'>> = [
-  { authorName: 'Upper Deck Voice', handle: '@UpperDeckVoice', initials: 'FP', color: '#f59e0b' },
-  { authorName: 'Prime Time Takes', handle: '@PrimeTimeTakes', initials: 'DT', color: '#ef4444' },
-  { authorName: 'Numbers Don’t Lie', handle: '@NumbersDontLie', initials: 'AN', color: '#a78bfa' },
-  { authorName: 'Inside the Tunnel', handle: '@InsideTheTunnel', initials: 'LR', color: '#22c55e' },
+  {
+    authorName: 'Upper Deck Voice',
+    handle: '@UpperDeckVoice',
+    initials: 'FP',
+    color: '#f59e0b',
+    persona: 'petty-fan',
+  },
+  {
+    authorName: 'Prime Time Takes',
+    handle: '@PrimeTimeTakes',
+    initials: 'DT',
+    color: '#ef4444',
+    persona: 'hot-take',
+  },
+  {
+    authorName: 'Numbers Don’t Lie',
+    handle: '@NumbersDontLie',
+    initials: 'AN',
+    color: '#a78bfa',
+    persona: 'stat-nerd',
+  },
+  {
+    authorName: 'Inside the Tunnel',
+    handle: '@InsideTheTunnel',
+    initials: 'LR',
+    color: '#22c55e',
+    persona: 'player-quote',
+  },
 ];
 
 function replyPool(post: WireFeedPost): string[] {
@@ -189,6 +224,7 @@ export function wireRepliesForPost(post: WireFeedPost): WireReply[] {
         handle: '@LeagueDesk',
         initials: 'LD',
         color: '#94a3b8',
+        persona: 'captain-obvious',
       };
     return {
       ...author,

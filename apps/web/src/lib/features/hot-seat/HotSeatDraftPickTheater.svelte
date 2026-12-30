@@ -1105,4 +1105,88 @@
       display: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    :global(.hs-draft-theater-header) {
+      padding: 0.8784rem 1.22rem 0.854rem;
+    }
+    .hs-theater-topbar {
+      gap: 0.976rem;
+    }
+    .hs-theater-topbar-left,
+    .hs-theater-topbar-right {
+      gap: 0.671rem;
+    }
+    .hs-theater-live {
+      gap: 0.4392rem;
+      font-size: 0.8636rem;
+    }
+    .hs-theater-topbar-meta {
+      font-size: 0.8636rem;
+    }
+    .hs-theater-progress-label {
+      font-size: 0.8636rem;
+    }
+    .hs-theater-progress-dots {
+      gap: 0.2196rem;
+    }
+    .hs-theater-reveal {
+      gap: 0.976rem 1.464rem;
+      padding: 1.708rem 1.952rem 1.464rem;
+    }
+    .hs-theater-copy {
+      gap: 0.671rem;
+    }
+    .hs-theater-tags {
+      gap: 0.427rem;
+    }
+    .hs-theater-tag {
+      gap: 0.366rem;
+      padding: 0.2684rem 0.6344rem;
+      font-size: 0.8636rem;
+    }
+    .hs-theater-teamline {
+      gap: 0.793rem;
+    }
+    .hs-theater-team-logo {
+      width: 4.154rem;
+      height: 4.154rem;
+      padding: 0.5124rem;
+    }
+    .hs-theater-team-kicker {
+      font-size: 0.8382rem;
+    }
+    .hs-theater-selects {
+      font-size: 0.976rem;
+    }
+    .hs-theater-facts {
+      gap: 0.549rem;
+    }
+    .hs-theater-fact {
+      gap: 0.0976rem;
+      padding: 0.5368rem 0.793rem 0.5124rem;
+    }
+    .hs-theater-fact em {
+      font-size: 0.7656rem;
+    }
+    .hs-theater-fact strong {
+      font-size: 1.456rem;
+    }
+    .hs-theater-footer {
+      gap: 0.793rem 1.22rem;
+      padding: 0.8784rem 1.342rem 1.0004rem;
+    }
+    .hs-theater-timer {
+      gap: 0.366rem;
+    }
+    .hs-theater-timer-label {
+      gap: 0.427rem;
+      font-size: 0.8382rem;
+    }
+    .hs-theater-controls {
+      gap: 0.488rem;
+    }
+  }
 </style>

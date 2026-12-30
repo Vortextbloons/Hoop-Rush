@@ -1,9 +1,6 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
-  OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  OFFSEASON_SECOND_APRON_DOLLARS,
   type HotSeatCapSummary,
   type HotSeatDraftLedgerEntry,
   type HotSeatGrade,
@@ -15,6 +12,15 @@ import {
   type RewritePlayoffFinish,
 } from '@hoop-rush/data-contracts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../../league/playoffs.ts';
+import {
+  contractSalaryScheduleDollars,
+  maxSalaryDollarsForPlayer,
+  offseasonApronPenaltyFor,
+  offseasonCapRulesFor,
+  offseasonLuxuryTaxFor,
+  offseasonPayrollTierFor,
+  yearsOfServiceForPlayer,
+} from '../../offseason/index.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import {
   getHotSeatScenarioRule,
@@ -22,6 +28,7 @@ import {
   type HotSeatRunTotals,
   type HotSeatScenarioRule,
 } from './scenario-rules.ts';
+import { deadMoneyDueThisSeason } from './roster.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
 const SERIES_WINS_NEEDED = winsNeededForBestOf(7);
@@ -198,33 +205,79 @@ export function userRosterOf(state: HotSeatState): HotSeatPlayer[] {
 }
 
 export function userPayrollDollars(state: HotSeatState): number {
-  return userRosterOf(state).reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+  return (
+    userRosterOf(state).reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
+    deadMoneyDueThisSeason(state, state.userTeamId)
+  );
 }
 
-export function capTierFor(payrollDollars: number): HotSeatCapSummary['tier'] {
-  if (payrollDollars <= OFFSEASON_CAP_LINE_DOLLARS) return 'under-cap';
-  if (payrollDollars <= OFFSEASON_FIRST_APRON_DOLLARS) return 'over-cap-below-first-apron';
-  if (payrollDollars <= OFFSEASON_SECOND_APRON_DOLLARS) return 'between-aprons';
-  return 'above-second-apron';
+export function capTierFor(
+  payrollDollars: number,
+  seasonYear = 2026,
+  baseSeasonYear = seasonYear,
+): HotSeatCapSummary['tier'] {
+  return offseasonPayrollTierFor(payrollDollars, seasonYear, baseSeasonYear);
 }
 
 export function buildHotSeatCapSummary(state: HotSeatState): HotSeatCapSummary {
   const roster = userRosterOf(state);
-  const payrollDollars = roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-  const capSpaceDollars = Math.max(0, OFFSEASON_CAP_LINE_DOLLARS - payrollDollars);
+  const deadMoneyDollars = deadMoneyDueThisSeason(state, state.userTeamId);
+  const payrollDollars =
+    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
+  const seasonYear = state.seasonYear;
+  const baseSeasonYear = state.header.startedSeasonYear;
+  const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
+  const tier = capTierFor(payrollDollars, seasonYear, baseSeasonYear);
+  const capSpaceDollars = Math.max(0, rules.salaryCapDollars - payrollDollars);
+  const luxuryTax = offseasonLuxuryTaxFor(payrollDollars, seasonYear, baseSeasonYear);
+  const penalty = offseasonApronPenaltyFor(tier, seasonYear);
   return {
     payrollDollars,
     capSpaceDollars,
-    tier: capTierFor(payrollDollars),
-    contracts: roster.map((player) => ({
-      playerId: player.playerId,
-      displayName: player.displayName,
-      salaryDollars: player.contract.salaryDollars,
-      yearsRemaining: player.contract.yearsRemaining,
-      optionType: player.contract.optionType,
-      rookieScale: player.contract.rookieScale,
-      birdRights: player.contract.birdRights,
-    })),
+    tier,
+    seasonYear,
+    capLineDollars: rules.salaryCapDollars,
+    taxLineDollars: rules.taxLineDollars,
+    firstApronDollars: rules.firstApronDollars,
+    secondApronDollars: rules.secondApronDollars,
+    maxSalaryDollars: rules.maxSalaryDollars,
+    luxuryTaxDollars: luxuryTax.billDollars,
+    hardCappedAt: penalty.hardCappedAt,
+    apronPickPenaltyYear: penalty.draftPickPenaltyYear,
+    apronPenaltyNote: penalty.description,
+    deadMoneyDollars,
+    contracts: roster.map((player) => {
+      const yearsOfService = yearsOfServiceForPlayer(
+        { age: player.age, draftYear: player.draftYear },
+        seasonYear,
+      );
+      return {
+        playerId: player.playerId,
+        displayName: player.displayName,
+        salaryDollars: player.contract.salaryDollars,
+        yearsRemaining: player.contract.yearsRemaining,
+        optionType: player.contract.optionType,
+        rookieScale: player.contract.rookieScale,
+        birdRights: player.contract.birdRights,
+        ...(player.contract.contractType === undefined
+          ? {}
+          : { contractType: player.contract.contractType }),
+        salaryScheduleDollars: contractSalaryScheduleDollars(player.contract),
+        ...(player.contract.annualRaisePercent === undefined
+          ? {}
+          : { annualRaisePercent: player.contract.annualRaisePercent }),
+        noTradeClause: player.contract.noTradeClause === true,
+        ...(player.contract.rookieScalePick === undefined
+          ? {}
+          : { rookieScalePick: player.contract.rookieScalePick }),
+        yearsOfService,
+        maxSalaryDollars: maxSalaryDollarsForPlayer(
+          { age: player.age, draftYear: player.draftYear },
+          seasonYear,
+          baseSeasonYear,
+        ),
+      };
+    }),
     expiringPlayerIds: roster
       .filter((player) => player.contract.yearsRemaining === 1)
       .map((player) => player.playerId),

@@ -10,8 +10,7 @@ import type {
   TradePlayer,
 } from '@hoop-rush/data-contracts';
 import {
-  OFFSEASON_MAX_SALARY_DOLLARS,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+  OFFSEASON_CAP_BASE_SEASON_YEAR,
   offseasonContractOfferSchema,
   offseasonExtensionSchema,
   offseasonOptionDecisionSchema,
@@ -20,8 +19,16 @@ import { createRng } from '../sim/rng.ts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import {
   clampDollars,
+  contractGuaranteedDollarsFor,
+  contractTotalDollarsFor,
   formatOffseasonMoneyCompact,
-  offerGuaranteedYears,
+  isNoTradeClauseEligible,
+  maxContractYearsForContractType,
+  maxRaisePercentForContractType,
+  maxSalaryDollarsForPlayer,
+  maxSalaryTierForServiceYears,
+  OFFSEASON_MAX_SALARY_TIER_LABELS,
+  offseasonCapRulesFor,
   roundToHundredThousands,
 } from './cap.ts';
 import { isExtensionRefused, patienceBandFor, STAR_PATIENCE_BAND_LABELS } from './patience.ts';
@@ -37,13 +44,29 @@ export function ageSalaryFactor(age: number): number {
 }
 
 export function expectedMarketSalaryDollars(
-  player: { readonly age: number; readonly overall: number },
+  player: {
+    readonly age: number;
+    readonly overall: number;
+    readonly yearsOfService?: number;
+    readonly draftYear?: number | null;
+  },
   seasonYear: number,
+  baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
 ): number {
+  const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   const fair = fairSalaryDollarsFor(player.overall, seasonYear);
   const adjusted = fair * ageSalaryFactor(player.age);
+  const playerMax = maxSalaryDollarsForPlayer(
+    {
+      age: player.age,
+      ...(player.yearsOfService === undefined ? {} : { yearsOfService: player.yearsOfService }),
+      ...(player.draftYear === undefined ? {} : { draftYear: player.draftYear }),
+    },
+    seasonYear,
+    baseSeasonYear,
+  );
   return roundToHundredThousands(
-    clampDollars(adjusted, OFFSEASON_VETERAN_MINIMUM_DOLLARS, OFFSEASON_MAX_SALARY_DOLLARS),
+    clampDollars(adjusted, rules.veteranMinimumDollars, Math.min(rules.maxSalaryDollars, playerMax)),
   );
 }
 
@@ -55,6 +78,8 @@ export interface BuildContractOfferInput {
   readonly firstYearSalaryDollars: number;
   readonly years: number;
   readonly option: OffseasonContractOption;
+  readonly raisePercent?: number;
+  readonly noTradeClause?: boolean;
 }
 
 export function buildContractOffer(input: BuildContractOfferInput): OffseasonContractOffer {
@@ -63,18 +88,49 @@ export function buildContractOffer(input: BuildContractOfferInput): OffseasonCon
       `offer first-year salary must be a positive integer (got ${String(input.firstYearSalaryDollars)})`,
     );
   }
-  if (!Number.isInteger(input.years) || input.years < 1 || input.years > 4) {
-    throw new Error(`offer years must be 1..4 (got ${String(input.years)})`);
+  const maxYears = maxContractYearsForContractType(input.contractType);
+  if (!Number.isInteger(input.years) || input.years < 1 || input.years > maxYears) {
+    throw new Error(
+      `offer years must be 1..${String(maxYears)} for ${input.contractType} (got ${String(input.years)})`,
+    );
   }
-  const guaranteedYears = offerGuaranteedYears(input.option, input.years);
+  const maxRaise = maxRaisePercentForContractType(input.contractType);
+  const raisePercent = input.raisePercent ?? 0;
+  if (!Number.isFinite(raisePercent) || raisePercent < 0 || raisePercent > maxRaise) {
+    throw new Error(
+      `offer raise must be 0..${String(maxRaise)}% for ${input.contractType} (got ${String(raisePercent)})`,
+    );
+  }
+  const totalDollars = contractTotalDollarsFor(
+    input.firstYearSalaryDollars,
+    input.years,
+    raisePercent,
+  );
+  const guaranteedDollars = contractGuaranteedDollarsFor(
+    input.firstYearSalaryDollars,
+    input.years,
+    input.option,
+    raisePercent,
+  );
   return offseasonContractOfferSchema.parse({
-    ...input,
-    totalDollars: input.firstYearSalaryDollars * input.years,
-    guaranteedDollars: input.firstYearSalaryDollars * guaranteedYears,
+    offerId: input.offerId,
+    teamId: input.teamId,
+    playerId: input.playerId,
+    contractType: input.contractType,
+    firstYearSalaryDollars: input.firstYearSalaryDollars,
+    years: input.years,
+    option: input.option,
+    ...(input.raisePercent === undefined ? {} : { raisePercent: input.raisePercent }),
+    ...(input.noTradeClause === undefined ? {} : { noTradeClause: input.noTradeClause }),
+    totalDollars,
+    guaranteedDollars,
   });
 }
 
 export function optionTypeForPlayer(player: TradePlayer): OffseasonOptionType {
+  if (player.contract.optionType !== undefined && player.contract.optionType !== 'none') {
+    return player.contract.optionType;
+  }
   if (player.contract.rookieScale) return 'team';
   if (player.age <= 25 && player.overall < 84) return 'team';
   return 'player';
@@ -85,6 +141,7 @@ export interface DecideOptionInput {
   readonly team: { readonly teamId: string; readonly displayName: string };
   readonly personality: TradeGmPersonality;
   readonly seasonYear: number;
+  readonly baseSeasonYear?: number;
   readonly seed: Seed;
 }
 
@@ -94,12 +151,16 @@ export function decideOption(input: DecideOptionInput): OffseasonOptionDecision 
     throw new Error(`player ${player.playerId} does not have a contract option`);
   }
   const optionType = optionTypeForPlayer(player);
-  const expected = expectedMarketSalaryDollars(player, input.seasonYear);
+  const expected = expectedMarketSalaryDollars(
+    player,
+    input.seasonYear,
+    input.baseSeasonYear ?? OFFSEASON_CAP_BASE_SEASON_YEAR,
+  );
   const salary = player.contract.salaryDollars;
   const surplus = expected - salary;
   let exercised: boolean;
 
-  if (optionType === 'player') {
+  if (optionType === 'player' || optionType === 'early-termination') {
     exercised = salary >= expected * 0.92;
   } else if (input.personality === 'tank-commander') {
     exercised =
@@ -117,13 +178,17 @@ export function decideOption(input: DecideOptionInput): OffseasonOptionDecision 
   }
 
   const reason =
-    optionType === 'player'
+    optionType === 'early-termination'
       ? exercised
-        ? `Player opts into ${formatOffseasonMoneyCompact(salary)} (market value ~${formatOffseasonMoneyCompact(expected)}).`
-        : `Player declines ${formatOffseasonMoneyCompact(salary)} option to test free agency (market value ~${formatOffseasonMoneyCompact(expected)}).`
-      : exercised
-        ? `Team exercises ${formatOffseasonMoneyCompact(salary)} option (market value ~${formatOffseasonMoneyCompact(expected)}).`
-        : `Team declines ${formatOffseasonMoneyCompact(salary)} option (market value ~${formatOffseasonMoneyCompact(expected)}).`;
+        ? `Player declines early termination and stays for ${formatOffseasonMoneyCompact(salary)} (market value ~${formatOffseasonMoneyCompact(expected)}).`
+        : `Player exercises early termination on ${formatOffseasonMoneyCompact(salary)} to test free agency (market value ~${formatOffseasonMoneyCompact(expected)}).`
+      : optionType === 'player'
+        ? exercised
+          ? `Player opts into ${formatOffseasonMoneyCompact(salary)} (market value ~${formatOffseasonMoneyCompact(expected)}).`
+          : `Player declines ${formatOffseasonMoneyCompact(salary)} option to test free agency (market value ~${formatOffseasonMoneyCompact(expected)}).`
+        : exercised
+          ? `Team exercises ${formatOffseasonMoneyCompact(salary)} option (market value ~${formatOffseasonMoneyCompact(expected)}).`
+          : `Team declines ${formatOffseasonMoneyCompact(salary)} option (market value ~${formatOffseasonMoneyCompact(expected)}).`;
 
   return offseasonOptionDecisionSchema.parse({
     playerId: player.playerId,
@@ -146,14 +211,20 @@ export function isEarlyExtensionEligible(player: TradePlayer): boolean {
   );
 }
 
-export function extensionSalaryDollars(player: TradePlayer, seasonYear: number): number {
-  const expected = expectedMarketSalaryDollars(player, seasonYear);
+export function extensionSalaryDollars(
+  player: TradePlayer,
+  seasonYear: number,
+  baseSeasonYear = OFFSEASON_CAP_BASE_SEASON_YEAR,
+): number {
+  const expected = expectedMarketSalaryDollars(player, seasonYear, baseSeasonYear);
+  const rules = offseasonCapRulesFor(seasonYear, baseSeasonYear);
   const factor = player.age <= 27 ? 1.05 : player.age <= 31 ? 0.98 : 0.88;
+  const playerMax = maxSalaryDollarsForPlayer(player, seasonYear, baseSeasonYear);
   return roundToHundredThousands(
     clampDollars(
       expected * factor,
-      OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-      OFFSEASON_MAX_SALARY_DOLLARS,
+      rules.veteranMinimumDollars,
+      Math.min(rules.maxSalaryDollars, playerMax),
     ),
   );
 }
@@ -176,6 +247,7 @@ export interface EvaluateEarlyExtensionInput {
   readonly team: { readonly teamId: string; readonly displayName: string };
   readonly personality: TradeGmPersonality;
   readonly seasonYear: number;
+  readonly baseSeasonYear?: number;
   readonly patience: number;
   readonly seed: Seed;
 }
@@ -226,7 +298,11 @@ export function evaluateEarlyExtensionDecision(
       reason: 'Team declined to offer an early extension.',
     };
   }
-  const newSalaryDollars = extensionSalaryDollars(player, input.seasonYear);
+  const newSalaryDollars = extensionSalaryDollars(
+    player,
+    input.seasonYear,
+    input.baseSeasonYear ?? OFFSEASON_CAP_BASE_SEASON_YEAR,
+  );
   const newYearsRemaining = extensionYearsRemaining(player);
   const patience = Math.max(0, Math.min(100, Math.round(input.patience)));
   const refusedForPatience = isExtensionRefused(patience);
@@ -288,6 +364,11 @@ export function applyEarlyExtension(
   extension: OffseasonExtension,
 ): TradePlayer {
   if (!extension.accepted) return player;
+  const qualifiesForNoTradeClause = isNoTradeClauseEligible({
+    yearsOfService: player.yearsOfService,
+    age: player.age,
+    birdRights: true,
+  });
   return {
     ...player,
     contract: {
@@ -295,9 +376,24 @@ export function applyEarlyExtension(
       yearsRemaining: extension.newYearsRemaining,
       rookieScale: false,
       option: false,
+      optionType: 'none',
       birdRights: true,
+      ...(player.contract.noTradeClause === true || qualifiesForNoTradeClause
+        ? { noTradeClause: true }
+        : {}),
     },
   };
+}
+
+export function describeMaxSalaryTier(player: TradePlayer, seasonYear: number): string {
+  const service = player.yearsOfService ?? Math.max(0, Math.round(player.age) - 19);
+  const tier = maxSalaryTierForServiceYears(service);
+  const max = maxSalaryDollarsForPlayer(
+    { ...player, yearsOfService: service },
+    seasonYear,
+    OFFSEASON_CAP_BASE_SEASON_YEAR,
+  );
+  return `${OFFSEASON_MAX_SALARY_TIER_LABELS[tier]} · ${formatOffseasonMoneyCompact(max)}`;
 }
 
 export function formatOptionDecision(decision: OffseasonOptionDecision): string {

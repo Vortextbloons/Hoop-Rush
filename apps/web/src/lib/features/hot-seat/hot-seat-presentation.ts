@@ -1,11 +1,14 @@
 import type {
   HotSeatGrade,
+  HotSeatOffseasonProgram,
   HotSeatPhase,
   HotSeatPlayer,
+  HotSeatRoleExpectation,
   HotSeatScenarioId,
   HotSeatSeatStatus,
   HotSeatState,
   HotSeatTeam,
+  HotSeatTrainingFocus,
   HotSeatTrainingIntensity,
   OffseasonContractOption,
   OffseasonContractType,
@@ -33,7 +36,7 @@ import {
 import type { StepItem } from '#lib/components/ui/StepIndicator.svelte';
 import { formatMillions } from '#lib/format.js';
 
-export type HotSeatHubTab = 'home' | 'team' | 'office' | 'league' | 'awards' | 'legacy';
+export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 export type HotSeatTeamSection = 'roster' | 'rotation' | 'locker-room';
 export type HotSeatFrontOfficeSection = 'trade' | 'transition' | 'assets';
 
@@ -498,6 +501,87 @@ export function trainingIntensityHint(intensity: HotSeatTrainingIntensity): stri
   }
 }
 
+export function roleExpectationLabel(role: HotSeatRoleExpectation): string {
+  switch (role) {
+    case 'star':
+      return 'Star';
+    case 'starter':
+      return 'Starter';
+    case 'sixth-man':
+      return 'Sixth man';
+    case 'rotation':
+      return 'Rotation';
+    case 'development':
+      return 'Development';
+  }
+}
+
+export function moraleTone(morale: number): 'positive' | 'accent' | 'negative' {
+  if (morale >= 65) return 'positive';
+  if (morale >= 45) return 'accent';
+  return 'negative';
+}
+
+export function trainingFocusLabel(focus: HotSeatTrainingFocus): string {
+  switch (focus) {
+    case 'shooting':
+      return 'Shooting';
+    case 'defense':
+      return 'Defense';
+    case 'playmaking':
+      return 'Playmaking';
+    case 'rebounding':
+      return 'Rebounding';
+    case 'athleticism':
+      return 'Athleticism';
+    case 'iq':
+      return 'Basketball IQ';
+  }
+}
+
+export function trainingFocusHint(focus: HotSeatTrainingFocus): string {
+  switch (focus) {
+    case 'shooting':
+      return 'Extra finishing, midrange and three-point work in every session.';
+    case 'defense':
+      return 'Slides, closeouts and shell drills — perimeter and interior work.';
+    case 'playmaking':
+      return 'Ball-handling and passing reps that sharpen offensive reads.';
+    case 'rebounding':
+      return 'Box-out circuits and pursuit work on both boards.';
+    case 'athleticism':
+      return 'Speed, vertical and strength work — the physical edge.';
+    case 'iq':
+      return 'Film, positioning and decision-making for both ends.';
+  }
+}
+
+export function offseasonProgramLabel(program: HotSeatOffseasonProgram): string {
+  switch (program) {
+    case 'skills':
+      return 'Skills';
+    case 'strength':
+      return 'Strength';
+    case 'recovery':
+      return 'Recovery';
+    case 'chemistry':
+      return 'Chemistry';
+  }
+}
+
+export function offseasonProgramHint(program: HotSeatOffseasonProgram): string {
+  switch (program) {
+    case 'skills':
+      return 'Shooting and IQ gains; lighter on the body.';
+    case 'strength':
+      return 'Athleticism and rebounding gains, with real soreness.';
+    case 'recovery':
+      return 'Engineered rest — slower gains, gentler aging curve.';
+    case 'chemistry':
+      return 'Team bonding that steadies morale through the summer.';
+  }
+}
+
 export function contractTypeLabel(type: OffseasonContractType): string {
   switch (type) {
     case 'cap-space':
@@ -523,10 +607,48 @@ export function optionTypeLabel(option: OffseasonContractOption): string {
       return 'Team option';
     case 'player':
       return 'Player option';
+    case 'early-termination':
+      return 'Early termination';
     case 'none':
       return 'Fully guaranteed';
   }
 }
+
+export function negotiationStatusLabel(
+  status: 'meeting' | 'bid-live' | 'countered' | 'offer-sheet' | 'sign-and-trade' | 'matched' | 'won' | 'lost' | 'closed',
+): string {
+  switch (status) {
+    case 'meeting':
+      return 'Agent meeting';
+    case 'bid-live':
+      return 'Bid live';
+    case 'countered':
+      return 'Camp countered';
+    case 'offer-sheet':
+      return 'Offer sheet live';
+    case 'sign-and-trade':
+      return 'Sign-and-trade';
+    case 'matched':
+      return 'Matched by incumbent';
+    case 'won':
+      return 'Signed';
+    case 'lost':
+      return 'Lost';
+    case 'closed':
+      return 'Closed';
+  }
+}
+
+/** Broadcast pitch dimensions, in the order the meeting room reads them. */
+export const PITCH_DIMENSIONS = [
+  { key: 'money', label: 'Money' },
+  { key: 'role', label: 'Role & minutes' },
+  { key: 'contender', label: 'Contender' },
+  { key: 'loyalty', label: 'Loyalty' },
+  { key: 'development', label: 'Development' },
+  { key: 'city', label: 'City' },
+] as const;
+export type PitchDimensionKey = (typeof PITCH_DIMENSIONS)[number]['key'];
 
 export function motivationLabel(motivation: OffseasonMotivation): string {
   switch (motivation) {

@@ -1,4 +1,5 @@
 import type {
+  HotSeatRoleExpectation,
   OffseasonContractOffer,
   OffseasonMotivation,
   Position,
@@ -163,6 +164,8 @@ export interface MotivationWeights {
   readonly titleWeightMillions: number;
   readonly roleWeightMillions: number;
   readonly loyaltyBonusMillions: number;
+  readonly developmentWeightMillions: number;
+  readonly cityWeightMillions: number;
 }
 
 export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
@@ -174,6 +177,8 @@ export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
     titleWeightMillions: 320,
     roleWeightMillions: 20,
     loyaltyBonusMillions: 6,
+    developmentWeightMillions: 0,
+    cityWeightMillions: 15,
   },
   'bag-chaser': {
     moneyWeight: 1,
@@ -181,6 +186,8 @@ export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
     titleWeightMillions: 0,
     roleWeightMillions: 0,
     loyaltyBonusMillions: 0,
+    developmentWeightMillions: 0,
+    cityWeightMillions: 0,
   },
   'spotlight-seeker': {
     moneyWeight: 0.62,
@@ -188,6 +195,8 @@ export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
     titleWeightMillions: 18,
     roleWeightMillions: 130,
     loyaltyBonusMillions: 5,
+    developmentWeightMillions: 25,
+    cityWeightMillions: 45,
   },
   loyalist: {
     moneyWeight: 0.75,
@@ -195,14 +204,52 @@ export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
     titleWeightMillions: 10,
     roleWeightMillions: 25,
     loyaltyBonusMillions: 55,
+    developmentWeightMillions: 10,
+    cityWeightMillions: 12,
   },
 };
+
+/**
+ * A club's non-money pitch to one camp. Present only when a caller computed
+ * a pitch (Hot Seat agent meetings); shared market callers omit it and keep
+ * the historical seeded scoring exactly.
+ */
+export interface FreeAgentPitch {
+  readonly role?: HotSeatRoleExpectation;
+  readonly minutes?: number;
+  readonly development?: number;
+  readonly city?: number;
+}
+
+/** Minutes/usage a promised role implies, aligned with the morale expectations. */
+export const ROLE_PROMISE_TEMPLATES: Readonly<Record<HotSeatRoleExpectation, ProjectedRole>> = {
+  star: { rotationRank: 1, projectedMinutes: 34, usageRate: 0.28 },
+  starter: { rotationRank: 2, projectedMinutes: 29, usageRate: 0.2 },
+  'sixth-man': { rotationRank: 3, projectedMinutes: 24, usageRate: 0.18 },
+  rotation: { rotationRank: 4, projectedMinutes: 16, usageRate: 0.12 },
+  development: { rotationRank: 5, projectedMinutes: 14, usageRate: 0.1 },
+};
+
+export function roleFromPromise(promise: {
+  readonly role: HotSeatRoleExpectation;
+  readonly minutes?: number;
+}): ProjectedRole {
+  const template = ROLE_PROMISE_TEMPLATES[promise.role];
+  if (promise.minutes === undefined) return template;
+  const minutes = Math.max(4, Math.min(40, Math.round(promise.minutes)));
+  return {
+    rotationRank: template.rotationRank,
+    projectedMinutes: minutes,
+    usageRate: Math.max(0.08, Math.min(0.32, 0.06 + minutes * 0.006)),
+  };
+}
 
 export interface FreeAgentOfferTeam {
   readonly teamId: string;
   readonly displayName?: string;
   readonly wins: number;
   readonly role: ProjectedRole;
+  readonly pitch?: FreeAgentPitch;
 }
 
 export interface FreeAgentEvaluationPlayer {
@@ -227,10 +274,14 @@ export interface OfferScoreBreakdown {
   readonly titleScore: number;
   readonly roleScore: number;
   readonly loyaltyScore: number;
+  readonly developmentScore: number;
+  readonly cityScore: number;
   readonly moneyFloorPenalty: number;
   readonly totalScore: number;
   readonly titleOdds: number;
   readonly roleUtility: number;
+  readonly effectiveRole: ProjectedRole;
+  readonly promisedMinutes: number | null;
   readonly loyaltyApplied: boolean;
   readonly isIncumbent: boolean;
   readonly weights: MotivationWeights;
@@ -298,7 +349,15 @@ function scoreOffer(
   const guaranteedMillions = candidate.offer.guaranteedDollars / 1_000_000;
   const securityYears = candidate.offer.years - (candidate.offer.option === 'none' ? 0 : 0.5);
   const titleOdds = championshipOddsFromWins(candidate.team.wins);
-  const roleUtility = roleUtilityFor(candidate.team.role);
+  const pitch = candidate.team.pitch;
+  const effectiveRole =
+    pitch?.role !== undefined
+      ? roleFromPromise({
+          role: pitch.role,
+          ...(pitch.minutes === undefined ? {} : { minutes: pitch.minutes }),
+        })
+      : candidate.team.role;
+  const roleUtility = roleUtilityFor(effectiveRole);
   const isIncumbent = candidate.team.teamId === player.incumbentTeamId;
   const patience = player.franchisePatience ?? 100;
   const loyaltyApplied = isIncumbent && patience >= STAR_PATIENCE_CONTENT_MIN;
@@ -308,6 +367,22 @@ function scoreOffer(
   const ageRoleScale = player.age <= 30 ? 1 : player.age <= 32 ? 0.55 : 0.22;
   const roleScore = round2((roleUtility / 100) * weights.roleWeightMillions * ageRoleScale);
   const loyaltyScore = loyaltyApplied ? weights.loyaltyBonusMillions : 0;
+  // Development/city only move the score when the caller actually pitched
+  // them, so pitch-free market runs keep their historical seeded totals.
+  const developmentAgeScale =
+    player.age >= 32 ? 0 : Math.max(0, Math.min(1, (32 - player.age) / 10));
+  const developmentPitch =
+    pitch?.development === undefined
+      ? 0
+      : pitch.role === 'development'
+        ? Math.max(pitch.development, 75)
+        : pitch.development;
+  const developmentScore =
+    pitch === undefined
+      ? 0
+      : round2((developmentPitch / 100) * weights.developmentWeightMillions * developmentAgeScale);
+  const cityScore =
+    pitch?.city === undefined ? 0 : round2((pitch.city / 100) * weights.cityWeightMillions);
   const moneyFloorPenalty = primeStarMoneyFloorPenalty(
     player,
     candidate.offer,
@@ -319,12 +394,23 @@ function scoreOffer(
     titleScore,
     roleScore,
     loyaltyScore,
+    developmentScore,
+    cityScore,
     moneyFloorPenalty,
     totalScore: round2(
-      moneyScore + yearsScore + titleScore + roleScore + loyaltyScore - moneyFloorPenalty,
+      moneyScore +
+        yearsScore +
+        titleScore +
+        roleScore +
+        loyaltyScore +
+        developmentScore +
+        cityScore -
+        moneyFloorPenalty,
     ),
     titleOdds,
     roleUtility,
+    effectiveRole,
+    promisedMinutes: pitch?.minutes ?? null,
     loyaltyApplied,
     isIncumbent,
     weights,
@@ -403,11 +489,14 @@ export function describeSigningReason(
   }
 
   if (player.motivation === 'spotlight-seeker') {
-    const winnerRole = roleLabelFor(winner.team.role.rotationRank);
-    const winnerUsage = (winner.team.role.usageRate * 100).toFixed(0);
-    if (runnerUp !== null && winner.team.role.rotationRank < runnerUp.team.role.rotationRank) {
+    const winnerRole = roleLabelFor(winner.score.effectiveRole.rotationRank);
+    const winnerUsage = (winner.score.effectiveRole.usageRate * 100).toFixed(0);
+    if (
+      runnerUp !== null &&
+      winner.score.effectiveRole.rotationRank < runnerUp.score.effectiveRole.rotationRank
+    ) {
       return truncateReason(
-        `Spotlight Seeker chose a ${winnerRole} with ${winnerTeam} (${winnerUsage}% usage) over ${runnerTeam ?? 'the field'}'s ${roleLabelFor(runnerUp.team.role.rotationRank)} role.`,
+        `Spotlight Seeker chose a ${winnerRole} with ${winnerTeam} (${winnerUsage}% usage) over ${runnerTeam ?? 'the field'}'s ${roleLabelFor(runnerUp.score.effectiveRole.rotationRank)} role.`,
       );
     }
     return truncateReason(
@@ -465,5 +554,92 @@ export function evaluateFreeAgentOffers(input: {
     reason,
     evaluated,
     motivation: player.motivation,
+  };
+}
+
+/** The lever an agent meeting should lead with for this camp. */
+export function agentFocusForMotivation(
+  motivation: OffseasonMotivation,
+): 'money' | 'role' | 'contender' | 'loyalty' {
+  switch (motivation) {
+    case 'bag-chaser':
+      return 'money';
+    case 'spotlight-seeker':
+      return 'role';
+    case 'ring-chaser':
+      return 'contender';
+    case 'loyalist':
+      return 'loyalty';
+  }
+}
+
+export interface FreeAgentCounterAsk {
+  readonly salaryDollars: number;
+  readonly years: number;
+  readonly option: OffseasonContractOffer['option'];
+  readonly role?: HotSeatRoleExpectation;
+  readonly minutes?: number;
+  readonly note: string;
+}
+
+function roundAskDollars(value: number): number {
+  return Math.round(value / 100_000) * 100_000;
+}
+
+/**
+ * Deterministic camp counter when a bid is not winning: beat the leading
+ * rival's annual money (or lift the current bid), keep rival length unless
+ * age argues shorter, and ask for a real role when the projected one is
+ * thin. Pure function of the offers in front of the camp.
+ */
+export function counterOfferForFreeAgent(input: {
+  readonly player: FreeAgentEvaluationPlayer;
+  readonly currentOffer: OffseasonContractOffer;
+  readonly rivalOffer: OffseasonContractOffer | null;
+  readonly projectedRole: ProjectedRole;
+  readonly promisedRole?: HotSeatRoleExpectation;
+  readonly promisedMinutes?: number;
+}): FreeAgentCounterAsk {
+  const { player, currentOffer, rivalOffer, projectedRole } = input;
+  const lift = player.motivation === 'bag-chaser' ? 1.1 : 1.06;
+  const rivalAnnual = rivalOffer?.firstYearSalaryDollars ?? 0;
+  const salaryDollars = Math.max(
+    1,
+    roundAskDollars(Math.max(currentOffer.firstYearSalaryDollars * lift, rivalAnnual)),
+  );
+  let years = Math.max(1, Math.min(5, rivalOffer?.years ?? currentOffer.years));
+  if (player.age >= 34) years = Math.min(years, 2);
+  else if (player.age >= 32) years = Math.min(years, 3);
+  const option: OffseasonContractOffer['option'] =
+    years >= 2 && player.motivation !== 'loyalist' && salaryDollars >= 15_000_000
+      ? 'player'
+      : currentOffer.option === 'player' && years >= 2
+        ? 'player'
+        : 'none';
+  const asksRole =
+    player.motivation === 'spotlight-seeker' &&
+    projectedRole.rotationRank >= 3 &&
+    input.promisedRole !== 'star';
+  const role = asksRole ? 'star' : input.promisedRole;
+  const minutes = asksRole ? Math.max(32, input.promisedMinutes ?? 0) : input.promisedMinutes;
+  const rivalNote =
+    rivalOffer === null
+      ? ''
+      : ` ${moneyMillions(rivalOffer.firstYearSalaryDollars)}/yr is the number to beat.`;
+  const note =
+    player.motivation === 'bag-chaser'
+      ? `Camp wants guaranteed money first: ${moneyMillions(salaryDollars)}/yr on the table gets it done.${rivalNote}`
+      : player.motivation === 'ring-chaser'
+        ? `Camp needs a contender's deal: ${moneyMillions(salaryDollars)}/yr over ${String(years)} year${years === 1 ? '' : 's'} with a real path to June.${rivalNote}`
+        : player.motivation === 'spotlight-seeker'
+          ? `Camp wants the keys: feature role and ${String(minutes ?? 32)} minutes, plus ${moneyMillions(salaryDollars)}/yr.${rivalNote}`
+          : `Camp is listening, but home matters: ${moneyMillions(salaryDollars)}/yr over ${String(years)} year${years === 1 ? '' : 's'} to leave.${rivalNote}`;
+  return {
+    salaryDollars,
+    years,
+    option,
+    ...(role === undefined ? {} : { role }),
+    ...(minutes === undefined ? {} : { minutes: Math.max(0, Math.min(48, Math.round(minutes))) }),
+    note,
   };
 }

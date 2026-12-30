@@ -453,4 +453,43 @@
       height: 2.05rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-team-card {
+      gap: 0.854rem;
+      padding: 1.159rem 1.22rem;
+    }
+    .hs-team-head {
+      gap: 0.732rem;
+      padding-bottom: 0.671rem;
+    }
+    .hs-team-title {
+      font-size: 1.4336rem;
+    }
+    .hs-conf-tag {
+      padding: 0.2196rem 0.6344rem;
+    }
+    .hs-roster-list {
+      gap: 0.366rem;
+    }
+    .hs-roster-list li {
+      gap: 0.671rem;
+      padding: 0.4636rem 0.61rem;
+    }
+    .hs-slot-chip {
+      width: 1.922rem;
+      height: 1.922rem;
+      font-size: 0.8731rem;
+    }
+    .hs-face-sm {
+      width: 2.852rem;
+      height: 2.852rem;
+    }
+    .hs-user-dot {
+      padding: 0.061rem 0.427rem;
+      font-size: 0.7937rem;
+    }
+  }
 </style>

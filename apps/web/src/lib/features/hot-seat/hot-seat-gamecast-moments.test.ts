@@ -263,6 +263,34 @@ describe('Hot Seat gamecast moments', () => {
     });
   });
 
+  test('surfaces in-game injuries as a broadcast moment and final note', () => {
+    const game = makeGame([
+      trip(0, 600, 0, 10, 8),
+      {
+        kind: 'substitution',
+        period: 0,
+        clockSeconds: 570,
+        side: 0,
+        outPlayerId: 'h1',
+        inPlayerId: 'h6',
+        reason: 'injury',
+      },
+    ]);
+    (game.result.home as unknown as { players: unknown[] }).players = [
+      { playerId: 'h1', displayName: 'Kevin Durant' },
+    ];
+    const timeline = buildHotSeatGamecastTimeline(game, 'home');
+    expect(timeline.stateAt(2, false).moment).toEqual({
+      id: 'injury:2',
+      kind: 'injury',
+      kicker: 'Injury',
+      title: 'Kevin Durant injured',
+      detail: 'Q1 9:30 · forced out',
+      side: 'user',
+    });
+    expect(timeline.stateAt(2, true).final?.notes).toContain('Injury: Kevin Durant');
+  });
+
   test('shows the quarter score line when a quarter closes without a bigger moment', () => {
     const game = makeGame([
       trip(0, 500, 0, 24, 18),

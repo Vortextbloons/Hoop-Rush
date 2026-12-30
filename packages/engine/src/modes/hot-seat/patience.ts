@@ -18,6 +18,7 @@ import {
 } from '../../offseason/index.ts';
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../../trade/valuation.ts';
+import { evaluateHotSeatMorale, moralePatienceAdjustment } from './morale.ts';
 import { resolveHotSeatRotation } from './rotation.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { finishForLostRoundForTotal } from './phases/playoffs.ts';
@@ -346,10 +347,21 @@ export function applyHotSeatStarPatience(state: HotSeatState): {
 } {
   const result = evaluateHotSeatStarPatience(state);
   const updateById = new Map(result.updates.map((entry) => [entry.playerId, entry]));
+  // Promise consequences only: saves without role promises keep the
+  // historically calibrated patience numbers above untouched.
+  const moraleByPlayer = new Map<string, number>();
+  if (state.rolePromises !== undefined && Object.keys(state.rolePromises).length > 0) {
+    for (const team of state.teams) {
+      for (const assessment of evaluateHotSeatMorale(state, team.teamId).players) {
+        moraleByPlayer.set(assessment.playerId, moralePatienceAdjustment(assessment));
+      }
+    }
+  }
   for (const player of state.players) {
     const update = updateById.get(player.playerId);
     if (update === undefined) continue;
-    player.starPatience = update.patience;
+    const adjustment = moraleByPlayer.get(player.playerId) ?? 0;
+    player.starPatience = Math.max(0, Math.min(100, update.patience + adjustment));
   }
   if (result.events.length > 0) {
     const eventIds = new Set(state.patienceEvents.map((event) => event.eventId));

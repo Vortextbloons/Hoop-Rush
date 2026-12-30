@@ -5,7 +5,6 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatGameDay from './HotSeatGameDay.svelte';
-  import HotSeatOverviewLeague from './HotSeatOverviewLeague.svelte';
   import HotSeatOverviewMarquee from './HotSeatOverviewMarquee.svelte';
   import HotSeatOverviewSchedule from './HotSeatOverviewSchedule.svelte';
   import HotSeatOverviewStakes from './HotSeatOverviewStakes.svelte';
@@ -126,8 +125,6 @@
       </div>
     </section>
   {/if}
-
-  <HotSeatOverviewLeague {controller} {run} />
 </div>
 
 <style>
@@ -187,8 +184,35 @@
 
   @media (min-width: 1180px) {
     .hs-overview-grid {
-      grid-template-columns: minmax(0, 1fr) minmax(20rem, 23rem);
+      grid-template-columns: minmax(0, 1fr) minmax(22rem, 26rem);
       gap: 1rem;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-overview {
+      gap: 1.098rem;
+    }
+    .hs-overview-grid {
+      gap: 1.098rem;
+    }
+    .hs-overview-main {
+      gap: 1.098rem;
+    }
+    .hs-seat-log {
+      gap: 0.915rem;
+      padding: 1.098rem 1.22rem 1.22rem;
+    }
+    .hs-seat-log-head {
+      gap: 0.671rem;
+    }
+    .hs-seat-log-grid {
+      gap: 0.671rem;
+    }
+    .hs-seat-log-card {
+      padding: 0.8296rem 0.915rem;
     }
   }
 </style>

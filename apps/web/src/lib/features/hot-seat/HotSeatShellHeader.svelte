@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { resolve } from '$app/paths';
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import {
     ArrowLeft,
@@ -10,6 +11,7 @@
     Trophy,
     Zap,
   } from '@lucide/svelte';
+  import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
@@ -72,6 +74,7 @@
       label: 'Office',
       badge: officeNeedsAction ? '!' : null,
     },
+    { value: 'around' as const, label: 'Around', badge: null },
     { value: 'league' as const, label: 'League', badge: null },
     { value: 'awards' as const, label: 'Awards', badge: null },
     { value: 'legacy' as const, label: 'Legacy', badge: null },
@@ -145,6 +148,11 @@
     </div>
 
     <div class="hs-shell-actions">
+      <a class="hs-shell-modes" href={resolve('/')} aria-label="Back to modes menu">
+        <ArrowLeft size={14} aria-hidden="true" />
+        <span>Modes</span>
+      </a>
+
       <span class="hs-shell-save" aria-live="polite">
         {#key controller.saveStatus}
           <span class="hs-enter-fast inline-flex items-center gap-1.5">
@@ -204,6 +212,8 @@
           <span class="hidden lg:inline">Replay on</span>
         {/if}
       </Button>
+
+      <LiteModeToggle />
 
       {#if primaryAction !== null}
         <Button
@@ -480,6 +490,39 @@
     gap: 0.4rem;
   }
 
+  .hs-shell-modes {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.35rem;
+    min-height: 2.75rem;
+    padding: 0.45rem 0.8rem;
+    border: 1px solid rgb(243 241 235 / 0.14);
+    border-radius: 0.3rem;
+    background: transparent;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: var(--hs-text-ui);
+    font-weight: 700;
+    line-height: 1;
+    text-decoration: none;
+    transition:
+      color 150ms ease,
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .hs-shell-modes:hover {
+    color: var(--hs-ink);
+    background: rgb(243 241 235 / 0.07);
+    border-color: rgb(243 241 235 / 0.3);
+  }
+
+  .hs-shell-modes:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
   .hs-shell-save {
     display: inline-flex;
     align-items: center;
@@ -601,8 +644,21 @@
   @media (min-width: 1080px) {
     .hs-shell-header {
       position: sticky;
-      top: var(--ui-header-height-desktop, 4rem);
+      top: 0.5rem;
       z-index: 20;
+    }
+
+    .hs-shell-modes {
+      min-height: 2.65rem;
+      padding: 0.55rem 1rem;
+    }
+
+    .hs-shell-team {
+      font-size: clamp(2rem, 2.4vw, 2.9rem);
+    }
+
+    .hs-shell-record-value {
+      font-size: clamp(2.8rem, 3vw, 3.9rem);
     }
 
     .hs-shell-banner {
@@ -613,8 +669,8 @@
     }
 
     .hs-shell-crest {
-      width: 4.85rem;
-      height: 4.85rem;
+      width: 5.5rem;
+      height: 5.5rem;
     }
 
     .hs-shell-pulse {
@@ -654,6 +710,69 @@
       padding: 0.42rem 0.72rem;
       font-size: 0.9rem;
       letter-spacing: 0.02em;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-shell-banner {
+      gap: 0.793rem 1.098rem;
+      padding: 0.976rem 0.976rem 0.915rem;
+    }
+    .hs-shell-identity {
+      gap: 0.976rem;
+    }
+    .hs-shell-crest {
+      padding: 0.427rem;
+    }
+    .hs-shell-titles {
+      gap: 0.2196rem;
+    }
+    .hs-shell-kicker {
+      gap: 0.1464rem 0.4636rem;
+      font-size: 0.9144rem;
+    }
+    .hs-shell-name-row {
+      gap: 0.427rem 0.61rem;
+    }
+    .hs-shell-pulse {
+      gap: 1.037rem;
+      padding-top: 0.671rem;
+    }
+    .hs-shell-record {
+      gap: 0.0976rem;
+    }
+    .hs-shell-record-label {
+      font-size: 0.9144rem;
+    }
+    .hs-shell-seat {
+      gap: 0.2928rem;
+    }
+    .hs-shell-deadline {
+      font-size: 0.889rem;
+    }
+    .hs-shell-actions {
+      gap: 0.488rem;
+    }
+    .hs-shell-save {
+      gap: 0.366rem;
+      font-size: 0.9144rem;
+    }
+    .hs-wire-count {
+      padding-inline: 0.366rem;
+      font-size: 0.8731rem;
+    }
+    .hs-shell-nav {
+      gap: 0.915rem;
+      padding: 0.366rem 0.732rem;
+    }
+    .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
+      gap: 0.366rem;
+      padding: 0.2928rem 0;
+    }
+    .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab) {
+      padding: 0.549rem 1.1224rem;
     }
   }
 </style>

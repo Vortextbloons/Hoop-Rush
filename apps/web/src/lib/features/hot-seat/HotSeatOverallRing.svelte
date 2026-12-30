@@ -122,4 +122,50 @@
   .hs-ovr-ring[data-size='lg'] .hs-ovr-ring-caption {
     font-size: 0.5625rem;
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-ovr-ring {
+      width: 3.1rem;
+      height: 3.1rem;
+      padding: 0.2684rem;
+    }
+    .hs-ovr-ring[data-size='xs'] {
+      width: 1.984rem;
+      height: 1.984rem;
+      padding: 0.1952rem;
+    }
+    .hs-ovr-ring[data-size='md'] {
+      width: 4.34rem;
+      height: 4.34rem;
+      padding: 0.3416rem;
+    }
+    .hs-ovr-ring[data-size='lg'] {
+      width: 6.2rem;
+      height: 6.2rem;
+      padding: 0.3904rem;
+    }
+    .hs-ovr-ring-caption {
+      font-size: 0.66rem;
+    }
+    .hs-ovr-ring strong {
+      font-size: 1.239rem;
+    }
+    .hs-ovr-ring[data-size='xs'] strong {
+      font-size: 0.8636rem;
+    }
+    .hs-ovr-ring[data-size='md'] strong {
+      font-size: 1.512rem;
+    }
+    .hs-ovr-ring[data-size='md'] .hs-ovr-ring-caption {
+      font-size: 0.726rem;
+    }
+    .hs-ovr-ring[data-size='lg'] strong {
+      font-size: 2.033rem;
+    }
+    .hs-ovr-ring[data-size='lg'] .hs-ovr-ring-caption {
+      font-size: 0.7425rem;
+    }
+  }
 </style>

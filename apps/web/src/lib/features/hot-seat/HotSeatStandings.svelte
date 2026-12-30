@@ -511,4 +511,48 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-picture-strip {
+      gap: 0.976rem;
+      padding: 1.037rem 1.22rem;
+    }
+    .hs-standings-head,
+    .hs-standing-row {
+      column-gap: 0.671rem;
+    }
+    .hs-standings-head {
+      padding: 0.671rem 0.488rem 0.366rem;
+    }
+    .hs-standing-row {
+      padding: 0.549rem 0.488rem;
+    }
+    .hs-seed-medallion {
+      width: 2.232rem;
+      height: 2.232rem;
+      font-size: 1.121rem;
+    }
+    .hs-standing-name {
+      font-size: 1.1062rem;
+    }
+    .hs-standing-meta {
+      font-size: 0.915rem;
+    }
+    .hs-standing-record {
+      font-size: 1.288rem;
+    }
+    .hs-standing-diff {
+      font-size: 0.9912rem;
+    }
+    .hs-cutoff {
+      gap: 0.732rem;
+      padding: 0.61rem 0.488rem 0.427rem;
+    }
+    .hs-standings-foot {
+      padding-top: 0.732rem;
+      font-size: 0.915rem;
+    }
+  }
 </style>

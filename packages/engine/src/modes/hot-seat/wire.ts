@@ -270,6 +270,45 @@ function buildSeatAndBadgeSparks(state: HotSeatState): StorySpark[] {
   return sparks;
 }
 
+function buildRumorSparks(state: HotSeatState): StorySpark[] {
+  const rumors = state.tradeRumors
+    .filter((rumor) => rumor.seasonKey === state.seasonKey)
+    .slice(-6)
+    .reverse();
+  const sparks: StorySpark[] = [];
+  for (const rumor of rumors) {
+    const statusNote =
+      rumor.status === 'executed'
+        ? ' Talks closed into a done deal.'
+        : rumor.status === 'fizzled'
+          ? ' Talks have since gone cold.'
+          : ` Framework watch: movement possible by ${rumor.resolveSlot === null ? 'the next market turn' : `slot ${String(rumor.resolveSlot)}`}.`;
+    const spark = makeSpark({
+      sparkId: `hot-seat:rumor:${rumor.rumorId}`,
+      kind: 'chaos-deck',
+      dramaScore: Math.max(
+        30,
+        Math.min(88, rumor.confidence + (rumor.status === 'executed' ? 8 : 0)),
+      ),
+      title: `Rumor Mill: ${rumor.headline}`,
+      summary: `${rumor.detail}${statusNote}`,
+      playerId: rumor.playerId,
+      playerName: rumor.playerName,
+      teamId: rumor.teamId,
+      teamName: rumor.teamName,
+      gameId: `hot-seat:${rumor.rumorId}`,
+      facts: {
+        flavorNote: `Market buzz (${rumor.marketWindow.replaceAll('-', ' ')}): ${rumor.headline}`,
+        confidence: rumor.confidence,
+        status: rumor.status,
+        partnerTeamName: rumor.partnerTeamName ?? 'undisclosed',
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
 function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
   const transactions = state.leagueTransactions.slice(-3).reverse();
   const sparks: StorySpark[] = [];
@@ -278,7 +317,10 @@ function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
       sparkId: `hot-seat:league-trade:${transaction.transactionId}`,
       kind: 'chaos-deck',
       dramaScore: 52,
-      title: `League Trade: ${transaction.teamAName} and ${transaction.teamBName}`,
+      title:
+        transaction.teamCName === null || transaction.teamCName === undefined
+          ? `League Trade: ${transaction.teamAName} and ${transaction.teamBName}`
+          : `Three-Team League Trade: ${transaction.teamAName}, ${transaction.teamBName} + ${transaction.teamCName}`,
       summary: transaction.summary,
       teamId: transaction.teamAId,
       teamName: transaction.teamAName,
@@ -420,6 +462,7 @@ export function projectHotSeatStorySparks(
     ...buildDraftSparks(state),
     ...buildPatienceSparks(state),
     ...buildSeatAndBadgeSparks(state),
+    ...buildRumorSparks(state),
     ...buildAiTradeSparks(state),
     ...buildOffseasonSparks(state),
   );

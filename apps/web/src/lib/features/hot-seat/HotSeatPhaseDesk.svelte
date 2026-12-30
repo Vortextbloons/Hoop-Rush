@@ -285,4 +285,40 @@
       padding: 1.45rem 1.4rem 1.5rem;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-phase-desk {
+      gap: 1.342rem;
+      padding: 1.403rem 1.342rem 1.464rem;
+    }
+    .hs-phase-copy {
+      gap: 0.8784rem;
+    }
+    .hs-phase-body {
+      font-size: 1.062rem;
+    }
+    .hs-phase-actions {
+      gap: 0.61rem;
+      padding-top: 0.183rem;
+    }
+    .hs-phase-actions :global(.ui-btn.hs-phase-cta[data-tone='primary']) {
+      padding-inline: 1.464rem;
+      font-size: 1.3664rem;
+    }
+    .hs-phase-side {
+      gap: 0.549rem;
+      padding: 1.037rem 1.098rem 1.098rem;
+    }
+    .hs-phase-side-head {
+      gap: 0.366rem 0.61rem;
+    }
+    .hs-phase-side-count {
+      font-size: 0.889rem;
+    }
+    .hs-phase-steps {
+      padding-top: 0.183rem;
+    }
+  }
 </style>

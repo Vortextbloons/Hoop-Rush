@@ -3,6 +3,7 @@
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import HotSeatAroundLeague from './HotSeatAroundLeague.svelte';
   import HotSeatAwards from './HotSeatAwards.svelte';
   import HotSeatDraftPickTheater from './HotSeatDraftPickTheater.svelte';
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
@@ -146,7 +147,7 @@
 </script>
 
 <div
-  class="hs-hub hs-grid-safe grid w-full min-w-0 max-w-full gap-3 sm:gap-3.5"
+  class="hs-hub hs-grid-safe grid w-full min-w-0 max-w-full gap-3 sm:gap-3.5 lg:gap-5"
   data-scenario={scenarioId}
   style={themeVarsForScenario(scenarioId)}
 >
@@ -199,6 +200,8 @@
           <HotSeatTeam {controller} {run} />
         {:else if controller.activeTab === 'office'}
           <HotSeatFrontOffice {controller} {run} />
+        {:else if controller.activeTab === 'around'}
+          <HotSeatAroundLeague {controller} {run} />
         {:else if controller.activeTab === 'league'}
           <HotSeatLeague {controller} {run} />
         {:else if controller.activeTab === 'awards'}

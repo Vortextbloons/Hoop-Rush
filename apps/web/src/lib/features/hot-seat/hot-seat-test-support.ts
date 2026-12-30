@@ -27,7 +27,7 @@ const TEAMS: readonly { teamId: string; conference: 'east' | 'west' }[] = [
   { teamId: 'heat', conference: 'east' },
 ];
 
-const ROSTER_SIZE = 8;
+const ROSTER_SIZE = 12;
 
 function candidateFor(input: {
   readonly franchiseId: string;

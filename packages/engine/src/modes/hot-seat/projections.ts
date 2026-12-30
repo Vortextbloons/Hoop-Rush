@@ -9,6 +9,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { computeLeagueStandings, type LeagueStandingRow } from '../../league/season.ts';
 import { createTradeLeagueIndex, type TradeLeagueIndex } from '../../trade/valuation.ts';
+import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../../offseason/index.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function playoffTeamsPerConferenceFor(
@@ -106,17 +107,29 @@ export function toTradeLeagueSnapshot(state: HotSeatState): TradeLeagueSnapshot 
       age: clamp(Math.round(player.age), 18, 45),
       overall: clamp(Math.round(player.summaryRatings.overallRating), 40, 100),
       positions: [...player.positions.playable],
+      yearsOfService: yearsOfServiceForPlayer(
+        { age: player.age, draftYear: player.draftYear },
+        state.seasonYear,
+      ),
       contract: {
         salaryDollars: player.contract.salaryDollars,
         yearsRemaining: player.contract.yearsRemaining,
         rookieScale: player.contract.rookieScale,
         option: player.contract.optionType !== 'none',
+        optionType: player.contract.optionType,
         birdRights: player.contract.birdRights,
+        ...(player.contract.noTradeClause === true ? { noTradeClause: true } : {}),
       },
     }));
+  const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
   return tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear: state.seasonYear,
+    apronThresholds: {
+      salaryCapDollars: rules.salaryCapDollars,
+      firstApronDollars: rules.firstApronDollars,
+      secondApronDollars: rules.secondApronDollars,
+    },
     teams,
     players,
   });

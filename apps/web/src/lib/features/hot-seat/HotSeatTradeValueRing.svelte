@@ -162,4 +162,39 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-ring {
+      width: 5.58rem;
+      height: 5.58rem;
+    }
+    .trade-ring[data-size='sm'] {
+      width: 3.41rem;
+      height: 3.41rem;
+    }
+    .trade-ring[data-size='lg'] {
+      width: 6.82rem;
+      height: 6.82rem;
+    }
+    .trade-ring-copy strong {
+      font-size: 1.5515rem;
+    }
+    .trade-ring-copy span {
+      font-size: 0.726rem;
+    }
+    .trade-ring[data-size='sm'] .trade-ring-copy strong {
+      font-size: 1.121rem;
+    }
+    .trade-ring[data-size='sm'] .trade-ring-copy span {
+      font-size: 0.594rem;
+    }
+    .trade-ring[data-size='lg'] .trade-ring-copy strong {
+      font-size: 1.9795rem;
+    }
+    .trade-ring[data-size='lg'] .trade-ring-copy span {
+      font-size: 0.8184rem;
+    }
+  }
 </style>

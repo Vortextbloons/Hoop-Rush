@@ -1,25 +1,20 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
   HOT_SEAT_MIN_ROSTER_SIZE,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-  playerVersionId as makePlayerVersionId,
-  type FranchiseId,
   type HotSeatPlayer,
   type HotSeatSeasonArchive,
   type HotSeatState,
   type PlayerId,
-  type Position,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../../../sim/rng.ts';
+import { contractSalaryScheduleDollars } from '../../../offseason/index.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { archiveHotSeatSeason } from '../history.ts';
-import { createSyntheticHotSeatPlayer } from '../player-factory.ts';
-import { hotSeatProgressionCareerSeed, hotSeatReplacementSeed } from '../seeds.ts';
+import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
+import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
-
-const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 
 function ageContract(
   player: HotSeatPlayer,
@@ -33,117 +28,136 @@ function ageContract(
   }
   const yearsRemaining = player.contract.yearsRemaining - 1;
   if (yearsRemaining <= 0) return null;
+  const contract = { ...player.contract, yearsRemaining };
+  if (player.contract.salaryScheduleDollars !== undefined) {
+    const todaySchedule = contractSalaryScheduleDollars(player.contract);
+    const nextSchedule = todaySchedule.slice(1, 1 + yearsRemaining);
+    while (nextSchedule.length < yearsRemaining) {
+      nextSchedule.push(nextSchedule[nextSchedule.length - 1] ?? player.contract.salaryDollars);
+    }
+    contract.salaryDollars = nextSchedule[0] ?? player.contract.salaryDollars;
+    contract.salaryScheduleDollars = nextSchedule;
+  }
   return {
     ...player,
     isRookie: player.draftYear !== null && seasonKeyForYear(player.draftYear) === nextSeasonKey,
-    contract: { ...player.contract, yearsRemaining },
-  };
-}
-
-function createReplacementPlayer(input: {
-  state: HotSeatState;
-  teamId: FranchiseId;
-  teamAbbreviation: string;
-  nextSeasonKey: HotSeatState['seasonKey'];
-  existingIndex: number;
-}): HotSeatPlayer {
-  const seed = hotSeatReplacementSeed(
-    input.state.runSeed,
-    input.state.seasonYear + 1,
-    input.teamId,
-    input.existingIndex,
-  );
-  const rng = createRng(seed);
-  const primary = REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
-  const adjacent =
-    primary === 'PG'
-      ? 'SG'
-      : primary === 'SG'
-        ? 'PG'
-        : primary === 'SF'
-          ? 'PF'
-          : primary === 'PF'
-            ? 'SF'
-            : 'PF';
-  const playerId =
-    `hs-rep-${String(input.state.seasonYear + 1)}-${input.teamId}-${String(input.existingIndex)}` as PlayerId;
-  const age = 24 + rng.nextInt(0, 6);
-  const overall = 64 + rng.nextInt(0, 8);
-  const displayName = `Replacement ${input.teamAbbreviation} ${String(input.existingIndex)}`;
-  const contract = {
-    salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-    yearsRemaining: 1,
-    optionType: 'none' as const,
-    rookieScale: false,
-    birdRights: false,
-    contractType: 'veteran-minimum' as const,
-    signedSeasonKey: input.nextSeasonKey,
-  };
-  return createSyntheticHotSeatPlayer({
-    playerId,
-    playerVersionId: makePlayerVersionId(playerId, input.teamId, 'hot-seat', input.nextSeasonKey),
-    displayName,
-    teamId: input.teamId,
-    age,
-    primaryPosition: primary,
-    playablePositions: [primary, adjacent],
-    overall,
-    seed,
-    trajectorySeed: hotSeatProgressionCareerSeed(input.state.runSeed, playerId),
     contract,
-    isRookie: false,
-    draftYear: null,
-  });
+  };
 }
 
 function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['seasonKey']): void {
   const nextPlayers: HotSeatPlayer[] = [];
+  const cutPlayers: HotSeatPlayer[] = [];
+  // Reserve every name already in the league (rosters + unsigned pool) so
+  // refill players get plausible names unique across the league.
+  const takenNames = new Set<string>([
+    ...state.players.map((player) => player.displayName),
+    ...state.freeAgentPlayers.map((player) => player.displayName),
+  ]);
   for (const team of state.teams) {
     let roster = state.players
       .filter((player) => player.teamId === team.teamId)
       .sort((left, right) => compareIds(left.playerId, right.playerId));
+    let standard = roster.filter((player) => rosterSlotOf(player) === 'standard');
     let counter = 0;
-    while (roster.length < HOT_SEAT_MIN_ROSTER_SIZE) {
+    while (
+      standard.length < HOT_SEAT_MIN_ROSTER_SIZE &&
+      roster.length < HOT_SEAT_MIN_ROSTER_SIZE + 2
+    ) {
       counter += 1;
       const candidateId = `hs-rep-${String(state.seasonYear + 1)}-${team.teamId}-${String(counter)}`;
       if (state.players.some((player) => player.playerId === candidateId)) continue;
-      roster.push(
-        createReplacementPlayer({
-          state,
-          teamId: team.teamId,
-          teamAbbreviation: team.abbreviation,
-          nextSeasonKey,
-          existingIndex: counter,
-        }),
-      );
+      const replacement = createHotSeatReplacementPlayer({
+        runSeed: state.runSeed,
+        seasonYear: state.seasonYear + 1,
+        seasonKey: nextSeasonKey,
+        teamId: team.teamId,
+        index: counter,
+        playerId: candidateId as PlayerId,
+        takenNames,
+      });
+      takenNames.add(replacement.displayName);
+      roster.push(replacement);
+      standard.push(replacement);
     }
-    while (roster.length > HOT_SEAT_MAX_ROSTER_SIZE) {
-      const sorted = [...roster].sort(
+    while (standard.length > HOT_SEAT_MAX_ROSTER_SIZE) {
+      const sorted = [...standard].sort(
         (left, right) =>
           left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
           compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
+      standard = standard.filter((player) => player.playerId !== cut.playerId);
       roster = roster.filter((player) => player.playerId !== cut.playerId);
+      cutPlayers.push(cut);
+    }
+    let twoWays = roster.filter((player) => rosterSlotOf(player) === 'two-way');
+    while (twoWays.length > 2) {
+      const sorted = [...twoWays].sort(
+        (left, right) =>
+          left.summaryRatings.overallRating - right.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      );
+      const cut = sorted[0];
+      if (cut === undefined) break;
+      twoWays = twoWays.filter((player) => player.playerId !== cut.playerId);
+      roster = roster.filter((player) => player.playerId !== cut.playerId);
+      cutPlayers.push(cut);
     }
     nextPlayers.push(...roster);
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
+  for (const cut of cutPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {
+    addPlayerToFreeAgentPool(state, {
+      ...cut,
+      consecutiveTenDayStints: 0,
+      tenDayTeamId: null,
+    });
+  }
 }
 
 function rollHotSeatToNextSeason(state: HotSeatState): void {
+  // The old season's inbox dies with the old season: expire while the
+  // season key still names the offers, before the slot counter resets.
+  expireHotSeatIncomingOffers(state);
   const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
   const nextSeasonYear = state.seasonYear + 1;
   const nextSeasonKey = seasonKeyForYear(nextSeasonYear);
   state.seasonYear = nextSeasonYear;
   state.seasonKey = nextSeasonKey;
   const agedPlayers: HotSeatPlayer[] = [];
+  const expiredPlayers: HotSeatPlayer[] = [];
   for (const player of state.players) {
     const aged = ageContract(player, nextSeasonKey);
     if (aged !== null) agedPlayers.push(aged);
+    else expiredPlayers.push(player);
   }
   state.players = agedPlayers;
+  // Expired contracts (including finished 10-day and two-way deals) and
+  // unsigned offseason free agents become signable from the pool.
+  for (const player of expiredPlayers.sort((a, b) => compareIds(a.playerId, b.playerId))) {
+    addPlayerToFreeAgentPool(state, {
+      ...player,
+      consecutiveTenDayStints: 0,
+      tenDayTeamId: null,
+    });
+  }
+  if (state.offseason !== null) {
+    const signedIds = new Set(state.offseason.signings.map((signing) => signing.playerId));
+    const unsigned = state.offseason.freeAgents
+      .filter((fa) => !signedIds.has(fa.player.playerId))
+      .sort((a, b) => compareIds(a.player.playerId, b.player.playerId));
+    for (const fa of unsigned) {
+      addPlayerToFreeAgentPool(state, {
+        ...fa.player,
+        rosterSlot: 'standard' as const,
+        tenDayExpiresAtSlot: null,
+        consecutiveTenDayStints: 0,
+        tenDayTeamId: null,
+      });
+    }
+  }
   state.draftAssets = ensureFutureDraftAssets(
     state.teams,
     state.draftAssets,
@@ -199,6 +213,7 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
       null;
     freezeCompletedHotSeatOutcome(state, finalAssessment);
     const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
+    expireHotSeatIncomingOffers(state);
     state.phase = 'next-season-setup';
     state.season = emptySeasonState([], []);
     if (priorRegularStats !== undefined) {

@@ -163,6 +163,8 @@
     width: 100%;
     height: 100%;
     overflow: hidden;
+    /* Fallback initials size themselves to the well via cqw units. */
+    container-type: inline-size;
   }
 
   .hs-portrait[data-variant='circle'] {
@@ -388,7 +390,7 @@
     display: grid;
     place-items: center;
     font-family: var(--hs-font-display, var(--font-display));
-    font-size: 0.95rem;
+    font-size: clamp(0.8rem, 40cqw, 2.25rem);
     font-weight: 800;
     letter-spacing: 0.04em;
     color: var(--hs-muted, #a8b0be);
@@ -407,6 +409,31 @@
     .hs-portrait-fallback,
     .hs-portrait-crest {
       animation: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-portrait[data-variant='cutout'][data-framed='true'][data-frame='hero'] {
+      padding-bottom: 0.915rem;
+    }
+    .hs-portrait[data-variant='cutout'][data-frame='thumb'] .hs-portrait-img[data-nba='false'] {
+      width: 6.076rem;
+      height: 6.076rem;
+    }
+    .hs-portrait[data-variant='cutout'][data-frame='card'] {
+      padding: 0 0.427rem;
+    }
+    .hs-portrait[data-frame='thumb'] .hs-portrait-crest {
+      width: 5.58rem;
+      height: 5.58rem;
+    }
+    .hs-portrait[data-frame='thumb'] .hs-portrait-crest-initials {
+      font-size: 1.8725rem;
+    }
+    .hs-portrait-fallback {
+      font-size: clamp(0.95rem, 40cqw, 2.6rem);
     }
   }
 </style>

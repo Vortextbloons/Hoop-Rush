@@ -2,6 +2,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import type {
     FranchiseId,
+    HotSeatIncomingTradeOffer,
     HotSeatState,
     HotSeatTradeCounter,
     HotSeatTradeEvaluationView,
@@ -10,7 +11,7 @@
     TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, Lock, RefreshCw, Sparkles } from '@lucide/svelte';
+  import { ArrowLeftRight, Lock, RefreshCw, Sparkles, Users } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -37,8 +38,10 @@
     userTeamOf,
   } from './hot-seat-presentation.js';
   import {
+    incomingOfferExpiryLabel,
     offerValueDelta,
     sortOffersByValue,
+    tradeMarketWindowOf,
     tradeProposalLines,
     tradeSalaryImpact,
     tradeVerdictOf,
@@ -77,7 +80,32 @@
   const tradeBlock = $derived(controller.tradeBlock);
   const blockLoading = $derived(controller.queryLoading['tradeBlock'] === true);
   const blockError = $derived(controller.queryErrors['tradeBlock'] ?? null);
-  const incomingOfferCount = $derived(tradeBlock?.incomingOffers.length ?? 0);
+  const marketWindow = $derived(
+    tradeMarketWindowOf({
+      phase: run.phase,
+      completedRegularSlots: run.season.completedRegularSlots,
+      tradeDeadlineSlot: run.header.tradeDeadlineSlot,
+    }),
+  );
+  const direction = $derived(tradeBlock?.direction ?? null);
+  const pendingOffers = $derived<readonly HotSeatIncomingTradeOffer[]>(
+    tradeBlock?.pendingOffers ?? [],
+  );
+  const incomingOfferCount = $derived(
+    pendingOffers.length + (tradeBlock?.incomingOffers.length ?? 0),
+  );
+  const openRumors = $derived(
+    [...(run.tradeRumors ?? [])]
+      .filter((rumor) => rumor.status === 'open' && rumor.seasonKey === run.seasonKey)
+      .slice(-6)
+      .reverse(),
+  );
+  const userPlayerTagsById = $derived(
+    new Map((tradeBlock?.players ?? []).map((player) => [player.playerId as string, player.tags])),
+  );
+  const userAssetTagsById = $derived(
+    new Map((tradeBlock?.assets ?? []).map((asset) => [asset.assetId, asset.tags])),
+  );
   const lockReason = $derived(
     deadline.open
       ? null
@@ -102,6 +130,11 @@
   let sendAssetIds = $state<string[]>([]);
   let recvPlayerIds = $state<string[]>([]);
   let recvAssetIds = $state<string[]>([]);
+  let thirdId = $state<string>('');
+  let thirdEnabled = $state(false);
+  let thirdPlayerIds = $state<string[]>([]);
+  let thirdAssetIds = $state<string[]>([]);
+  let editingOfferId = $state<string | null>(null);
   let evaluation = $state.raw<HotSeatTradeEvaluationView | null>(null);
   let evalKey = $state('');
   let evalBusy = $state(false);
@@ -115,6 +148,9 @@
     readonly proposal: TradeProposal;
     readonly partnerName: string;
     readonly summary: string;
+    readonly confirmLabel?: string;
+    readonly offerId?: string;
+    readonly action?: 'accept' | 'decline' | 'edit';
   } | null>(null);
 
   const effectivePartnerId = $derived(
@@ -130,6 +166,31 @@
     run.draftAssets
       .filter((a) => a.ownerTeamId === effectivePartnerId)
       .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
+  );
+  const effectiveThirdId = $derived(
+    thirdEnabled && thirdId !== '' && thirdId !== run.userTeamId && thirdId !== effectivePartnerId
+      ? thirdId
+      : '',
+  );
+  const thirdTeam = $derived(
+    effectiveThirdId === '' ? null : (teamById.get(effectiveThirdId as FranchiseId) ?? null),
+  );
+  const thirdRoster = $derived(
+    effectiveThirdId === ''
+      ? []
+      : [...run.players]
+          .filter((p) => p.teamId === effectiveThirdId)
+          .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating),
+  );
+  const thirdAssets = $derived(
+    effectiveThirdId === ''
+      ? []
+      : run.draftAssets
+          .filter((a) => a.ownerTeamId === effectiveThirdId)
+          .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
+  );
+  const thirdTeamOptions = $derived(
+    partnerTeams.filter((team) => team.teamId !== effectivePartnerId),
   );
 
   const effectiveShopTargetId = $derived.by(() => {
@@ -162,11 +223,28 @@
       0,
     ),
   );
+  const thirdPayrollSim = $derived(
+    thirdRoster.reduce((sum, p) => sum + p.contract.salaryDollars, 0),
+  );
+  const thirdOutgoingSalarySim = $derived(
+    thirdPlayerIds.reduce(
+      (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
+      0,
+    ),
+  );
+  // Cycle routing [you -> partner -> third -> you]: each club's incoming
+  // salary is its predecessor's outgoing package.
+  const userIncomingSalarySim = $derived(
+    effectiveThirdId !== '' ? thirdOutgoingSalarySim : incomingSalarySim,
+  );
   const userSalaryImpact = $derived(
-    tradeSalaryImpact(currentPayrollSim, outgoingSalarySim, incomingSalarySim),
+    tradeSalaryImpact(currentPayrollSim, outgoingSalarySim, userIncomingSalarySim),
   );
   const partnerSalaryImpact = $derived(
     tradeSalaryImpact(partnerPayrollSim, incomingSalarySim, outgoingSalarySim),
+  );
+  const thirdSalaryImpact = $derived(
+    tradeSalaryImpact(thirdPayrollSim, thirdOutgoingSalarySim, incomingSalarySim),
   );
 
   let evalTimer: ReturnType<typeof setTimeout> | null = null;
@@ -183,7 +261,12 @@
   });
 
   const hasUserSide = $derived(sendPlayerIds.length + sendAssetIds.length > 0);
-  const hasPartnerSide = $derived(recvPlayerIds.length + recvAssetIds.length > 0);
+  const hasPartnerSide = $derived.by(() => {
+    const partnerHasPieces = recvPlayerIds.length + recvAssetIds.length > 0;
+    if (!partnerHasPieces) return false;
+    if (effectiveThirdId === '') return true;
+    return thirdPlayerIds.length + thirdAssetIds.length > 0;
+  });
   const hasCompleteSides = $derived(hasUserSide && hasPartnerSide);
 
   const activeProposal = $derived.by((): TradeProposal | null => {
@@ -192,24 +275,32 @@
       sendPlayerIds.length === 0 &&
       sendAssetIds.length === 0 &&
       recvPlayerIds.length === 0 &&
-      recvAssetIds.length === 0
+      recvAssetIds.length === 0 &&
+      thirdPlayerIds.length === 0 &&
+      thirdAssetIds.length === 0
     ) {
       return null;
     }
-    return {
-      sides: [
-        {
-          teamId: run.userTeamId,
-          playerIds: sendPlayerIds as PlayerId[],
-          assetIds: sendAssetIds,
-        },
-        {
-          teamId: effectivePartnerId as FranchiseId,
-          playerIds: recvPlayerIds as PlayerId[],
-          assetIds: recvAssetIds,
-        },
-      ],
-    };
+    const sides: TradeProposal['sides'] = [
+      {
+        teamId: run.userTeamId,
+        playerIds: sendPlayerIds as PlayerId[],
+        assetIds: sendAssetIds,
+      },
+      {
+        teamId: effectivePartnerId as FranchiseId,
+        playerIds: recvPlayerIds as PlayerId[],
+        assetIds: recvAssetIds,
+      },
+    ];
+    if (effectiveThirdId !== '') {
+      sides.push({
+        teamId: effectiveThirdId as FranchiseId,
+        playerIds: thirdPlayerIds as PlayerId[],
+        assetIds: thirdAssetIds,
+      });
+    }
+    return { sides };
   });
 
   const proposalFingerprint = $derived(
@@ -321,11 +412,16 @@
     sendAssetIds = [];
     recvPlayerIds = [];
     recvAssetIds = [];
+    thirdPlayerIds = [];
+    thirdAssetIds = [];
+    editingOfferId = null;
   }
 
-  function toggleBuilderPlayer(side: 'user' | 'partner', playerId: string): void {
+  function toggleBuilderPlayer(side: 'user' | 'partner' | 'third', playerId: string): void {
     if (side === 'user') {
       sendPlayerIds = toggleId(sendPlayerIds, playerId);
+    } else if (side === 'third') {
+      thirdPlayerIds = toggleId(thirdPlayerIds, playerId);
     } else {
       recvPlayerIds = toggleId(recvPlayerIds, playerId);
     }
@@ -333,9 +429,11 @@
     scheduleAutoEvaluate();
   }
 
-  function toggleBuilderAsset(side: 'user' | 'partner', assetId: string): void {
+  function toggleBuilderAsset(side: 'user' | 'partner' | 'third', assetId: string): void {
     if (side === 'user') {
       sendAssetIds = toggleId(sendAssetIds, assetId);
+    } else if (side === 'third') {
+      thirdAssetIds = toggleId(thirdAssetIds, assetId);
     } else {
       recvAssetIds = toggleId(recvAssetIds, assetId);
     }
@@ -347,12 +445,44 @@
     partnerId = nextPartnerId;
     recvPlayerIds = [];
     recvAssetIds = [];
+    if (thirdId === nextPartnerId) {
+      thirdId = '';
+      thirdPlayerIds = [];
+      thirdAssetIds = [];
+    }
     resetReviewState();
   }
 
-  function loadProposalIntoBuilder(proposal: TradeProposal): void {
+  function toggleThirdTeam(): void {
+    if (thirdEnabled) {
+      thirdEnabled = false;
+      thirdPlayerIds = [];
+      thirdAssetIds = [];
+    } else {
+      thirdEnabled = true;
+      if (thirdId === '' || thirdId === effectivePartnerId || thirdId === run.userTeamId) {
+        thirdId = thirdTeamOptions[0]?.teamId ?? '';
+      }
+    }
+    resetReviewState();
+    scheduleAutoEvaluate();
+  }
+
+  function changeThirdPartner(nextThirdId: string): void {
+    thirdId = nextThirdId;
+    thirdPlayerIds = [];
+    thirdAssetIds = [];
+    resetReviewState();
+  }
+
+  function loadProposalIntoBuilder(
+    proposal: TradeProposal,
+    sourceOfferId: string | null = null,
+  ): void {
     const userSide = proposal.sides.find((side) => side.teamId === run.userTeamId);
-    const otherSide = proposal.sides.find((side) => side.teamId !== run.userTeamId);
+    const otherSides = proposal.sides.filter((side) => side.teamId !== run.userTeamId);
+    const otherSide = otherSides[0];
+    const thirdSide = otherSides[1];
     if (userSide === undefined || otherSide === undefined) return;
     resetReviewState();
     partnerId = otherSide.teamId;
@@ -360,6 +490,17 @@
     sendAssetIds = [...userSide.assetIds];
     recvPlayerIds = [...otherSide.playerIds];
     recvAssetIds = [...otherSide.assetIds];
+    if (thirdSide !== undefined) {
+      thirdEnabled = true;
+      thirdId = thirdSide.teamId;
+      thirdPlayerIds = [...thirdSide.playerIds];
+      thirdAssetIds = [...thirdSide.assetIds];
+    } else {
+      thirdEnabled = false;
+      thirdPlayerIds = [];
+      thirdAssetIds = [];
+    }
+    editingOfferId = sourceOfferId;
     view = 'builder';
     scheduleAutoEvaluate(120);
   }
@@ -506,13 +647,54 @@
     const sendList = [...sendPlayerIds.map(nameOfPlayer), ...sendAssetIds.map(labelOfAsset)].join(
       ', ',
     );
-    const recvList = [...recvPlayerIds.map(nameOfPlayer), ...recvAssetIds.map(labelOfAsset)].join(
-      ', ',
+    const lines = tradeProposalLines(
+      activeProposal,
+      run.userTeamId,
+      playerById,
+      assetById,
+      abbrOf,
+      scenarioId,
     );
+    const recvList = lines.received.map((line) => line.label).join(', ');
+    const editing = editingOfferId !== null;
     pendingProposal = {
       proposal: activeProposal,
       partnerName: partnerTeam.displayName,
       summary: `You send: ${sendList || 'nothing'} · You receive: ${recvList || 'nothing'}`,
+      ...(editing
+        ? {
+            confirmLabel: 'Send counter',
+            offerId: editingOfferId ?? undefined,
+            action: 'edit' as const,
+          }
+        : {}),
+    };
+  }
+
+  function requestRespondOffer(
+    offer: HotSeatIncomingTradeOffer,
+    action: 'accept' | 'decline',
+  ): void {
+    const lines = tradeProposalLines(
+      offer.proposal,
+      run.userTeamId,
+      playerById,
+      assetById,
+      abbrOf,
+      scenarioId,
+    );
+    const sendList = lines.sent.map((line) => line.label).join(', ');
+    const recvList = lines.received.map((line) => line.label).join(', ');
+    pendingProposal = {
+      proposal: offer.proposal,
+      partnerName: offer.partnerTeamName,
+      summary:
+        action === 'accept'
+          ? `You send: ${sendList || 'nothing'} · You receive: ${recvList || 'nothing'}`
+          : `Decline the package from ${offer.partnerTeamName}? They may call again when the market moves.`,
+      confirmLabel: action === 'accept' ? 'Accept offer' : 'Decline offer',
+      offerId: offer.offerId,
+      action,
     };
   }
 
@@ -520,10 +702,32 @@
     const pending = pendingProposal;
     pendingProposal = null;
     if (pending === null) return;
-    const ok = await controller.dispatch(
-      { type: 'execute-hot-seat-trade', proposal: pending.proposal },
-      { busyLabel: `Completing trade with ${pending.partnerName}…` },
-    );
+    let ok: boolean;
+    if (pending.action === 'decline' && pending.offerId !== undefined) {
+      ok = await controller.dispatch(
+        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'decline' },
+        { busyLabel: `Declining ${pending.partnerName}'s offer…` },
+      );
+    } else if (pending.action === 'accept' && pending.offerId !== undefined) {
+      ok = await controller.dispatch(
+        { type: 'respond-hot-seat-incoming-offer', offerId: pending.offerId, action: 'accept' },
+        { busyLabel: `Accepting ${pending.partnerName}'s offer…` },
+      );
+    } else if (pending.action === 'edit' && pending.offerId !== undefined) {
+      ok = await controller.dispatch(
+        {
+          type: 'edit-hot-seat-incoming-offer',
+          offerId: pending.offerId,
+          proposal: pending.proposal,
+        },
+        { busyLabel: `Sending counter to ${pending.partnerName}…` },
+      );
+    } else {
+      ok = await controller.dispatch(
+        { type: 'execute-hot-seat-trade', proposal: pending.proposal },
+        { busyLabel: `Completing trade with ${pending.partnerName}…` },
+      );
+    }
     if (ok) {
       clearBuilder();
       shopOffers = null;
@@ -558,6 +762,12 @@
           {#if !deadline.open}<Lock size={11} class="mr-1" aria-hidden="true" />{/if}
           {deadline.label}: {deadline.value}
         </Badge>
+        <Badge tone={marketWindow.key === 'deadline-week' ? 'accent' : 'neutral'}>
+          {marketWindow.label}
+        </Badge>
+        {#if direction !== null}
+          <Badge tone="neutral" title={direction.summary}>{direction.label} direction</Badge>
+        {/if}
         <SegmentedControl
           label="Trade room view"
           value={view}
@@ -595,6 +805,77 @@
       </Alert>
     {/if}
   </Panel>
+
+  {#if openRumors.length > 0}
+    <Panel
+      as="section"
+      padding="md"
+      class="hs-glass trade-rumors grid min-w-0 gap-3"
+      aria-label="Trade rumors"
+    >
+      <div class="flex min-w-0 flex-wrap items-end justify-between gap-2">
+        <div class="min-w-0">
+          <p class="hs-kicker">On the wire · pre-deal buzz</p>
+          <h3 class="trade-section-title trade-section-title-sm">Rumors with real frameworks</h3>
+        </div>
+        <span class="trade-results-note">{marketWindow.detail}</span>
+      </div>
+      <div class="trade-rumor-row">
+        {#each openRumors as rumor (rumor.rumorId)}
+          {@const rumorColors = teamColorsOf(rumor.teamId)}
+          {@const involvesUser =
+            rumor.proposal?.sides.some((side) => side.teamId === run.userTeamId) ?? false}
+          <article
+            class="trade-rumor-card"
+            style={`--rumor-primary:${rumorColors.primary};--rumor-secondary:${rumorColors.secondary};`}
+          >
+            <div class="trade-rumor-head">
+              <span class="trade-rumor-abbr" aria-hidden="true">{abbrOf(rumor.teamId)}</span>
+              <Badge tone={rumor.kind === 'three-team' ? 'accent' : 'neutral'}>
+                {rumor.kind.replaceAll('-', ' ')}
+              </Badge>
+              <span class="trade-rumor-heat">{rumor.confidence}% heat</span>
+            </div>
+            <strong class="trade-rumor-title">{rumor.headline}</strong>
+            <p class="trade-rumor-detail">{rumor.detail}</p>
+            <div class="trade-rumor-foot">
+              <span class="trade-rumor-teams">
+                {abbrOf(rumor.teamId)}{#if rumor.partnerTeamId !== null}
+                  → {abbrOf(rumor.partnerTeamId)}{/if}{#if rumor.thirdTeamId !== null}
+                  → {abbrOf(rumor.thirdTeamId)}{/if}
+              </span>
+              <span class="trade-rumor-when">
+                {rumor.resolveSlot === null
+                  ? 'Offseason wire'
+                  : `Closes around G${String(rumor.resolveSlot)}`}
+              </span>
+            </div>
+            <Meter
+              value={rumor.confidence}
+              min={0}
+              max={100}
+              size="sm"
+              tone={rumor.confidence >= 70
+                ? 'negative'
+                : rumor.confidence >= 50
+                  ? 'primary'
+                  : 'muted'}
+              ariaLabel={`Rumor heat ${String(rumor.confidence)} percent`}
+            />
+            {#if involvesUser && rumor.proposal !== null}
+              <Button
+                size="sm"
+                tone="secondary"
+                onclick={() => loadProposalIntoBuilder(rumor.proposal)}
+              >
+                Open in builder
+              </Button>
+            {/if}
+          </article>
+        {/each}
+      </div>
+    </Panel>
+  {/if}
 
   {#key view}
     <div class="hs-enter min-w-0">
@@ -770,10 +1051,48 @@
                 seasonKey={run.seasonKey}
                 onSelect={changePartner}
               />
-              <div class="trade-builder-hint">
-                <span class="trade-builder-hint-dot" aria-hidden="true"></span>
-                <span>Gold slots are in the deal · both sides must clear review</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <Button
+                  size="sm"
+                  tone={thirdEnabled ? 'primary' : 'secondary'}
+                  onclick={toggleThirdTeam}
+                >
+                  <Users size={13} aria-hidden="true" />
+                  {thirdEnabled ? 'Remove third team' : 'Add third team'}
+                </Button>
+                <span class="trade-builder-hint">
+                  <span class="trade-builder-hint-dot" aria-hidden="true"></span>
+                  <span>
+                    {#if thirdEnabled}
+                      Cycle routing: you → partner → third team → you. Every front office must
+                      approve.
+                    {:else}
+                      Gold slots are in the deal · both sides must clear review
+                    {/if}
+                  </span>
+                </span>
               </div>
+              {#if thirdEnabled}
+                <HotSeatTradePartnerPicker
+                  teams={thirdTeamOptions}
+                  selectedTeamId={effectiveThirdId}
+                  seasonKey={run.seasonKey}
+                  onSelect={changeThirdPartner}
+                  title="Third team"
+                  note="The broker across the table. Switching teams clears the third package; pieces cycle back to you."
+                />
+              {/if}
+              {#if editingOfferId !== null}
+                <Alert tone="warning" title="Counter in progress">
+                  Editing a live rival offer — executing sends your counter instead of a fresh
+                  proposal.
+                  {#snippet actions()}
+                    <Button size="sm" tone="secondary" onclick={() => (editingOfferId = null)}>
+                      Cancel edit
+                    </Button>
+                  {/snippet}
+                </Alert>
+              {/if}
             </div>
           </Panel>
 
@@ -797,6 +1116,16 @@
             userDeltaSim={userSalaryImpact.deltaSim}
             partnerDeltaSim={partnerSalaryImpact.deltaSim}
             {abbrOf}
+            {thirdTeam}
+            {thirdRoster}
+            {thirdAssets}
+            {thirdPlayerIds}
+            {thirdAssetIds}
+            {thirdPayrollSim}
+            thirdProjectedPayrollSim={thirdSalaryImpact.projectedSim}
+            thirdDeltaSim={thirdSalaryImpact.deltaSim}
+            {userPlayerTagsById}
+            {userAssetTagsById}
             onTogglePlayer={toggleBuilderPlayer}
             onToggleAsset={toggleBuilderAsset}
           />
@@ -947,42 +1276,86 @@
                 </Button>
               {/snippet}
             </Alert>
-          {:else if tradeBlock === null || sortedIncomingOffers.length === 0}
+          {:else if pendingOffers.length === 0 && (tradeBlock === null || sortedIncomingOffers.length === 0)}
             <EmptyState
               surface="none"
               title="Quiet inbox"
-              message="No rival GMs are pitching right now. Use Shop or Builder to initiate talks."
+              message="No rival GMs are pitching right now. Simming games heats the market — offers land here with a clock on them. Use Shop or Builder to initiate talks."
             />
           {:else}
-            {#key `${sortedIncomingOffers[0]?.offerId ?? 'incoming'}:${sortedIncomingOffers.length}`}
-              <div class="trade-offer-grid hs-enter-fast">
-                {#each sortedIncomingOffers as offer, index (offer.offerId)}
-                  {@const lines = tradeProposalLines(
-                    offer.proposal,
-                    run.userTeamId,
-                    playerById,
-                    assetById,
-                    abbrOf,
-                    scenarioId,
-                  )}
-                  <HotSeatTradeOfferCard
-                    partner={teamById.get(offer.partnerTeamId) ?? null}
-                    seasonKey={run.seasonKey}
-                    sent={lines.sent}
-                    received={lines.received}
-                    reason={offer.reason}
-                    partnerPersonality={offer.partnerPersonality}
-                    valueDelta={offerValueDelta(offer)}
-                    variant="incoming"
-                    best={index === 0 && sortedIncomingOffers.length > 1}
-                    acceptDisabled={!deadline.open || controller.busy}
-                    acceptTitle={lockReason}
-                    onEdit={() => loadProposalIntoBuilder(offer.proposal)}
-                    onAccept={() => requestExecuteOffer(offer)}
-                  />
-                {/each}
+            {#if pendingOffers.length > 0}
+              <div class="grid min-w-0 gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  <Badge tone="accent">Live offers ({pendingOffers.length})</Badge>
+                  <span class="trade-results-note">
+                    Accept, decline, or edit into a counter before the clock runs out.
+                  </span>
+                </div>
+                <div class="trade-offer-grid hs-enter-fast">
+                  {#each pendingOffers as offer (offer.offerId)}
+                    {@const lines = tradeProposalLines(
+                      offer.proposal,
+                      run.userTeamId,
+                      playerById,
+                      assetById,
+                      abbrOf,
+                      scenarioId,
+                    )}
+                    {@const partnerTeamRow = teamById.get(offer.partnerTeamId) ?? null}
+                    <HotSeatTradeOfferCard
+                      partner={partnerTeamRow}
+                      seasonKey={run.seasonKey}
+                      sent={lines.sent}
+                      received={lines.received}
+                      reason={offer.reason}
+                      partnerPersonality={partnerTeamRow?.gmPersonality ?? 'balanced'}
+                      valueDelta={offer.userNetGain}
+                      variant="incoming"
+                      acceptDisabled={!deadline.open || controller.busy}
+                      acceptTitle={lockReason}
+                      expiryLabel={incomingOfferExpiryLabel(offer)}
+                      onEdit={() => loadProposalIntoBuilder(offer.proposal, offer.offerId)}
+                      onAccept={() => requestRespondOffer(offer, 'accept')}
+                      onDecline={() => requestRespondOffer(offer, 'decline')}
+                    />
+                  {/each}
+                </div>
               </div>
-            {/key}
+            {/if}
+            {#if sortedIncomingOffers.length > 0}
+              {#if pendingOffers.length > 0}
+                <p class="hs-kicker">Fresh market pitches</p>
+              {/if}
+              {#key `${sortedIncomingOffers[0]?.offerId ?? 'incoming'}:${sortedIncomingOffers.length}`}
+                <div class="trade-offer-grid hs-enter-fast">
+                  {#each sortedIncomingOffers as offer, index (offer.offerId)}
+                    {@const lines = tradeProposalLines(
+                      offer.proposal,
+                      run.userTeamId,
+                      playerById,
+                      assetById,
+                      abbrOf,
+                      scenarioId,
+                    )}
+                    <HotSeatTradeOfferCard
+                      partner={teamById.get(offer.partnerTeamId) ?? null}
+                      seasonKey={run.seasonKey}
+                      sent={lines.sent}
+                      received={lines.received}
+                      reason={offer.reason}
+                      partnerPersonality={offer.partnerPersonality}
+                      valueDelta={offerValueDelta(offer)}
+                      variant="incoming"
+                      best={index === 0 && sortedIncomingOffers.length > 1}
+                      acceptDisabled={!deadline.open || controller.busy}
+                      acceptTitle={lockReason}
+                      onEdit={() => loadProposalIntoBuilder(offer.proposal)}
+                      onAccept={() => requestExecuteOffer(offer)}
+                    />
+                  {/each}
+                </div>
+              {/key}
+            {/if}
           {/if}
         </Panel>
       {/if}
@@ -997,7 +1370,7 @@
   }}
   title={pendingProposal ? `Confirm trade with ${pendingProposal.partnerName}` : 'Confirm trade'}
   description={pendingProposal?.summary ?? ''}
-  confirmLabel="Execute trade"
+  confirmLabel={pendingProposal?.confirmLabel ?? 'Execute trade'}
   cancelLabel="Cancel"
   tone="primary"
   busy={controller.busy}
@@ -1198,6 +1571,110 @@
     line-height: 1.4;
   }
 
+  .trade-rumor-row {
+    display: grid;
+    gap: 0.65rem;
+    min-width: 0;
+  }
+
+  @media (min-width: 900px) {
+    .trade-rumor-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .trade-rumor-row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  .trade-rumor-card {
+    --rumor-primary: var(--trade-gold, #ffda46);
+    --rumor-secondary: var(--hs-rim-2, #ef3b24);
+    display: grid;
+    align-content: start;
+    gap: 0.45rem;
+    min-width: 0;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border-left: 3px solid var(--rumor-primary);
+    border-radius: 0.4rem;
+    background:
+      radial-gradient(
+        110% 90% at 0% 0%,
+        color-mix(in oklab, var(--rumor-primary) 20%, transparent) 0%,
+        transparent 62%
+      ),
+      linear-gradient(180deg, rgb(16 20 27 / 0.92), rgb(9 12 16 / 0.88));
+  }
+
+  .trade-rumor-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .trade-rumor-abbr {
+    display: grid;
+    place-items: center;
+    min-width: 2.1rem;
+    padding: 0.18rem 0.4rem;
+    border-radius: 0.25rem;
+    background: var(--rumor-primary);
+    color: #090b0f;
+    font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+  }
+
+  .trade-rumor-heat {
+    margin-left: auto;
+    color: #ffec9e;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trade-rumor-title {
+    font-size: 0.9rem;
+    font-weight: 800;
+    line-height: 1.25;
+  }
+
+  .trade-rumor-detail {
+    margin: 0;
+    color: var(--hs-muted, #a8b0be);
+    font-size: 0.73rem;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .trade-rumor-foot {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0.35rem 0.6rem;
+    font-size: 0.68rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .trade-rumor-teams {
+    color: var(--hs-ink, #f3f1eb);
+    letter-spacing: 0.03em;
+  }
+
+  .trade-rumor-when {
+    color: var(--hs-muted, #a8b0be);
+  }
+
   @media (max-width: 639px) {
     :global(.trade-view-switch) {
       width: 100%;
@@ -1205,6 +1682,58 @@
 
     :global(.trade-view-switch button) {
       flex: 1 1 auto;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .trade-section-copy {
+      font-size: 0.9516rem;
+    }
+    .trade-shop-head {
+      gap: 0.915rem 1.22rem;
+    }
+    .trade-shop-summary {
+      gap: 0.488rem;
+    }
+    .trade-shop-summary span {
+      gap: 0.3904rem;
+      padding: 0.4148rem 0.732rem;
+      font-size: 0.8382rem;
+    }
+    .trade-shop-summary strong {
+      font-size: 1.18rem;
+    }
+    .trade-results-note {
+      font-size: 0.8636rem;
+    }
+    .trade-offer-grid {
+      gap: 0.915rem;
+    }
+    .trade-builder-hint {
+      gap: 0.549rem;
+      font-size: 0.889rem;
+    }
+    .trade-counter {
+      gap: 0.671rem;
+      padding: 0.976rem 1.037rem;
+    }
+    .trade-counter-head {
+      gap: 0.61rem 0.915rem;
+    }
+    .trade-counter-title {
+      gap: 0.427rem;
+    }
+    .trade-counter-net {
+      padding: 0.1952rem 0.5124rem;
+      font-size: 0.8128rem;
+    }
+    .trade-counter-summary {
+      font-size: 1.0248rem;
+    }
+    .trade-counter-reason {
+      font-size: 0.9271rem;
     }
   }
 </style>

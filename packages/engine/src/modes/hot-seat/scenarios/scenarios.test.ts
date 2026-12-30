@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  HOT_SEAT_MIN_ROSTER_SIZE,
   OFFSEASON_CAP_LINE_DOLLARS,
   franchiseIdSchema,
   hotSeatStateSchema,
@@ -543,6 +544,96 @@ describe('createHotSeatScenarioState', () => {
     expect(harden?.contract.rookieScale).toBe(true);
     expect(harden?.contract.yearsRemaining).toBe(1);
     expect(new Set(state.players.map((player) => player.playerId)).size).toBe(state.players.length);
+  });
+
+  test('eight-player historical catalogs pad to the 12-man minimum with deterministic supplemental depth', () => {
+    for (const scenarioId of HOT_SEAT_SCENARIO_IDS) {
+      const state = createHotSeatScenarioState({
+        scenarioId,
+        runId: `run-pad-${scenarioId}`,
+        catalog,
+        runSeed: RUN_SEED,
+        nowIso: NOW,
+      });
+      expect(hotSeatStateSchema.parse(state)).toEqual(state);
+      const catalogIds = new Set(
+        catalog.seasons.flatMap((season) =>
+          season.teams.flatMap((team) => team.roster.map((player) => player.playerId)),
+        ),
+      );
+      for (const team of state.teams) {
+        const roster = state.players.filter((player) => player.teamId === team.teamId);
+        expect(roster.length).toBeGreaterThanOrEqual(HOT_SEAT_MIN_ROSTER_SIZE);
+        const supplemental = roster.filter((player) => player.playerId.startsWith('hs-depth-'));
+        // Fixture catalogs carry eight historical players per team (after
+        // scenario moves), so exactly the missing slots are supplemental.
+        expect(supplemental).toHaveLength(4);
+        expect(roster.length - supplemental.length).toBeGreaterThan(0);
+        for (const depth of supplemental) {
+          expect(catalogIds.has(depth.playerId)).toBe(false);
+          expect(depth.draftYear).toBeNull();
+          expect(depth.isRookie).toBe(false);
+          expect(depth.contract.contractType).toBe('veteran-minimum');
+          expect(depth.contract.yearsRemaining).toBe(1);
+          expect(depth.displayName).not.toMatch(/^Replacement\b/);
+        }
+      }
+      expect(new Set(state.players.map((player) => player.playerId)).size).toBe(
+        state.players.length,
+      );
+      // Generated depth names are plausible and unique across the league,
+      // and never collide with a historical player's name.
+      const depthNames = state.players
+        .filter((player) => player.playerId.startsWith('hs-depth-'))
+        .map((player) => player.displayName);
+      const historicalNames = new Set(
+        state.players
+          .filter((player) => !player.playerId.startsWith('hs-depth-'))
+          .map((player) => player.displayName),
+      );
+      expect(new Set(depthNames).size).toBe(depthNames.length);
+      for (const name of depthNames) expect(historicalNames.has(name)).toBe(false);
+    }
+
+    const first = createHotSeatScenarioState({
+      scenarioId: 'okc-2012',
+      runId: 'run-pad-okc',
+      catalog,
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    const thunder = first.players.filter((player) => player.teamId === 'thunder');
+    // Historical starters are preserved untouched; only depth is added.
+    const thunderNames = thunder.map((player) => player.displayName);
+    for (const name of ['Kevin Durant', 'Russell Westbrook', 'James Harden', 'Serge Ibaka']) {
+      expect(thunderNames).toContain(name);
+    }
+    const supplementalOf = (state: ReturnType<typeof createHotSeatScenarioState>) =>
+      state.players
+        .filter((player) => player.playerId.startsWith('hs-depth-'))
+        .map((player) => ({
+          id: player.playerId,
+          name: player.displayName,
+          overall: player.summaryRatings.overallRating,
+          age: player.age,
+          position: player.positions.primary,
+        }));
+    const again = createHotSeatScenarioState({
+      scenarioId: 'okc-2012',
+      runId: 'run-pad-okc',
+      catalog,
+      runSeed: RUN_SEED,
+      nowIso: NOW,
+    });
+    expect(supplementalOf(again)).toEqual(supplementalOf(first));
+    const altSeed = createHotSeatScenarioState({
+      scenarioId: 'okc-2012',
+      runId: 'run-pad-okc-alt',
+      catalog,
+      runSeed: testSeed('hot-seat-scenario-pad-alt'),
+      nowIso: NOW,
+    });
+    expect(supplementalOf(altSeed)).not.toEqual(supplementalOf(first));
   });
 
   test('bkn-2013 owes Boston the famous unprotected picks and the 2017 swap', () => {

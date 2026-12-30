@@ -1,7 +1,13 @@
 <script lang="ts">
   import { untrack } from 'svelte';
-  import type { HotSeatState, HotSeatTrainingIntensity, PlayerId } from '@hoop-rush/data-contracts';
-  import { HOT_SEAT_MINUTE_TOTAL } from '@hoop-rush/data-contracts';
+  import type {
+    HotSeatOffseasonProgram,
+    HotSeatState,
+    HotSeatTrainingFocus,
+    HotSeatTrainingIntensity,
+    PlayerId,
+  } from '@hoop-rush/data-contracts';
+  import { HOT_SEAT_MINUTE_TOTAL, HOT_SEAT_TWO_WAY_GAME_LIMIT } from '@hoop-rush/data-contracts';
   import { hotSeatRotationProjectionFor } from '@hoop-rush/engine';
   import { RefreshCw, RotateCcw, Save, Undo2 } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -16,6 +22,10 @@
   import HotSeatStartingFive from './HotSeatStartingFive.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
+    offseasonProgramHint,
+    offseasonProgramLabel,
+    trainingFocusHint,
+    trainingFocusLabel,
     trainingIntensityHint,
     trainingIntensityLabel,
     userRosterOf,
@@ -46,13 +56,28 @@
   const injuredIds = $derived(
     new Set(
       roster
-        .filter((player) => (health?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
+        .filter(
+          (player) =>
+            (health?.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0 ||
+            (run.phase === 'regular-season' &&
+              player.rosterSlot === 'two-way' &&
+              (health?.players[player.playerId]?.gamesPlayed ?? 0) >= HOT_SEAT_TWO_WAY_GAME_LIMIT),
+        )
         .map((player) => player.playerId),
     ),
   );
 
   let draft = $state<HotSeatRotationDraft>(
-    untrack(() => createHotSeatRotationDraft(userRosterOf(run), run.coaching)),
+    untrack(() =>
+      createHotSeatRotationDraft(userRosterOf(run), run.coaching, {
+        phase: run.phase,
+        twoWayGamesPlayed: new Map(
+          Object.entries(run.season.health[run.userTeamId]?.players ?? {}).map(
+            ([playerId, entry]) => [playerId, entry.gamesPlayed],
+          ),
+        ),
+      }),
+    ),
   );
   let savedSignature = $state(untrack(() => rotationDraftSignature(draft)));
   let lastEditedId: string | null = null;
@@ -60,6 +85,8 @@
     untrack(() => run.coaching.trainingIntensity ?? 'standard'),
   );
   let devPlayerId = $state<string>(untrack(() => run.coaching.developmentPlayerId ?? ''));
+  let trainingFocus = $state<string>(untrack(() => run.coaching.trainingFocus ?? ''));
+  let offseasonProgram = $state<string>(untrack(() => run.coaching.offseasonProgram ?? ''));
   let announcement = $state('');
   let rotationError = $state<string | null>(null);
   let rotationNotice = $state<string | null>(null);
@@ -70,14 +97,26 @@
   const validation = $derived(validateRotationDraft(draft, roster));
   const coachingDirty = $derived(
     intensity !== (run.coaching.trainingIntensity ?? 'standard') ||
-      devPlayerId !== (run.coaching.developmentPlayerId ?? ''),
+      devPlayerId !== (run.coaching.developmentPlayerId ?? '') ||
+      trainingFocus !== (run.coaching.trainingFocus ?? '') ||
+      offseasonProgram !== (run.coaching.offseasonProgram ?? ''),
   );
+  const devPreviewMinutes = $derived.by(() => {
+    if (devPlayerId === '') return null;
+    return (
+      preview.players.find((entry) => entry.playerId === devPlayerId)?.projectedMinutes ?? null
+    );
+  });
+  const devTension = $derived(devPreviewMinutes !== null && devPreviewMinutes < 12);
   const preview = $derived(
     hotSeatRotationProjectionFor(
       roster,
       {
         ...run.coaching,
         trainingIntensity: intensity,
+        trainingFocus: trainingFocus === '' ? null : (trainingFocus as HotSeatTrainingFocus),
+        offseasonProgram:
+          offseasonProgram === '' ? null : (offseasonProgram as HotSeatOffseasonProgram),
         developmentPlayerId: devPlayerId === '' ? null : (devPlayerId as PlayerId),
         startingFive: [...draft.startingFive],
         minuteTargets: { ...draft.minuteTargets },
@@ -108,6 +147,24 @@
     announcement = `${trainingIntensityLabel(next)} training selected. Save plan to apply.`;
   }
 
+  function editTrainingFocus(next: string): void {
+    trainingFocus = next;
+    clearCoachingFeedback();
+    announcement =
+      next === ''
+        ? 'Training focus cleared. Save plan to apply.'
+        : `${trainingFocusLabel(next as HotSeatTrainingFocus)} training focus selected. Save plan to apply.`;
+  }
+
+  function editOffseasonProgram(next: string): void {
+    offseasonProgram = next;
+    clearCoachingFeedback();
+    announcement =
+      next === ''
+        ? 'Offseason program cleared. Save plan to apply.'
+        : `${offseasonProgramLabel(next as HotSeatOffseasonProgram)} program selected. Save plan to apply.`;
+  }
+
   function editDevPlayer(next: string): void {
     devPlayerId = next;
     clearCoachingFeedback();
@@ -124,6 +181,9 @@
       {
         type: 'set-hot-seat-coaching',
         trainingIntensity: intensity,
+        trainingFocus: trainingFocus === '' ? null : (trainingFocus as HotSeatTrainingFocus),
+        offseasonProgram:
+          offseasonProgram === '' ? null : (offseasonProgram as HotSeatOffseasonProgram),
         developmentPlayerId: devPlayerId === '' ? null : (devPlayerId as PlayerId),
       },
       { busyLabel: 'Saving coaching plan…', successPrefix: 'Coaching saved.' },
@@ -507,6 +567,59 @@
           </div>
         {/if}
       </section>
+
+      <section class="hs-coaching-block" aria-label="Training focus and offseason program">
+        <div class="flex flex-wrap items-end justify-between gap-2">
+          <div>
+            <p class="hs-kicker">Skill plan</p>
+            <h4 class="hs-coaching-block-title">Training focus &amp; summer program</h4>
+          </div>
+        </div>
+
+        <Select
+          label="Training focus"
+          value={trainingFocus}
+          disabled={controller.busy}
+          hint="The skill family practice emphasizes all season. Heavy loads grow faster and wear harder; light loads recover."
+          onchange={(event) => editTrainingFocus((event.currentTarget as HTMLSelectElement).value)}
+        >
+          <option value="">Balanced (no single focus)</option>
+          {#each ['shooting', 'defense', 'playmaking', 'rebounding', 'athleticism', 'iq'] as const as focus (focus)}
+            <option value={focus}>{trainingFocusLabel(focus)}</option>
+          {/each}
+        </Select>
+        {#if trainingFocus !== ''}
+          <p class="hs-coaching-note">
+            {trainingFocusHint(trainingFocus as HotSeatTrainingFocus)}
+          </p>
+        {/if}
+
+        <Select
+          label="Offseason program"
+          value={offseasonProgram}
+          disabled={controller.busy}
+          hint="Applied during progression each offseason."
+          onchange={(event) =>
+            editOffseasonProgram((event.currentTarget as HTMLSelectElement).value)}
+        >
+          <option value="">No set program</option>
+          {#each ['skills', 'strength', 'recovery', 'chemistry'] as const as program (program)}
+            <option value={program}>{offseasonProgramLabel(program)}</option>
+          {/each}
+        </Select>
+        {#if offseasonProgram !== ''}
+          <p class="hs-coaching-note">
+            {offseasonProgramHint(offseasonProgram as HotSeatOffseasonProgram)}
+          </p>
+        {/if}
+
+        {#if devTension}
+          <Alert tone="warning" title="Development minutes tension">
+            Your development focus is projected for {devPreviewMinutes} minutes. Development reps only
+            pay off at 10+ minutes — raise his rotation spot or pick a focus who plays.
+          </Alert>
+        {/if}
+      </section>
     </div>
   </Panel>
 </div>
@@ -811,6 +924,80 @@
 
     .hs-dev-metrics > div:last-child {
       grid-column: 1 / -1;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-coaching-blocks {
+      gap: 1.22rem;
+    }
+    .hs-coaching-block {
+      gap: 1.037rem;
+      padding: 1.098rem;
+    }
+    .hs-coaching-block-title {
+      font-size: 1.512rem;
+    }
+    .hs-intensity-card {
+      gap: 0.549rem;
+      padding: 0.854rem 0.915rem;
+    }
+    .hs-intensity-top {
+      gap: 0.61rem;
+    }
+    .hs-intensity-top strong {
+      font-size: 1.498rem;
+    }
+    .hs-intensity-pips {
+      gap: 0.1952rem;
+    }
+    .hs-intensity-hint {
+      font-size: 0.9144rem;
+    }
+    .hs-intensity-state {
+      font-size: 0.7425rem;
+    }
+    .hs-coaching-note {
+      padding-top: 0.793rem;
+      font-size: 0.9144rem;
+    }
+    .hs-dev-card {
+      gap: 0.854rem;
+      padding: 0.915rem;
+    }
+    .hs-dev-card[data-empty='true'] strong {
+      font-size: 1.344rem;
+    }
+    .hs-dev-card[data-empty='true'] span {
+      font-size: 0.915rem;
+    }
+    .hs-dev-card-head {
+      gap: 0.732rem;
+    }
+    .hs-dev-portrait {
+      width: 3.41rem;
+      height: 3.41rem;
+    }
+    .hs-dev-name {
+      font-size: 1.062rem;
+    }
+    .hs-dev-meta {
+      font-size: 0.7937rem;
+    }
+    .hs-dev-metrics {
+      gap: 0.488rem;
+    }
+    .hs-dev-metrics > div {
+      gap: 0.1464rem;
+      padding: 0.5124rem 0.5856rem;
+    }
+    .hs-dev-metrics dt {
+      font-size: 0.66rem;
+    }
+    .hs-dev-metrics dd {
+      font-size: 1.239rem;
     }
   }
 </style>

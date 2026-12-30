@@ -639,4 +639,110 @@
       transition: none;
     }
   }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .hs-power-head {
+      gap: 0.732rem 1.22rem;
+    }
+    .hs-power-row {
+      gap: 0.671rem;
+      padding: 0.671rem 0.427rem;
+    }
+    .hs-power-rank {
+      width: 2.17rem;
+      height: 2.17rem;
+      font-size: 1.18rem;
+    }
+    .hs-power-logo,
+    .hs-odds-logo {
+      width: 2.604rem;
+      height: 2.604rem;
+      padding: 0.244rem;
+    }
+    .hs-power-id,
+    .hs-odds-id {
+      gap: 0.0976rem;
+    }
+    .hs-power-name {
+      gap: 0.427rem;
+    }
+    .hs-power-name strong {
+      font-size: 1.037rem;
+    }
+    .hs-power-you {
+      padding: 0.0244rem 0.3416rem;
+      font-size: 0.792rem;
+    }
+    .hs-power-meta {
+      font-size: 0.889rem;
+    }
+    .hs-power-diff {
+      font-size: 0.9516rem;
+    }
+    .hs-power-score {
+      gap: 0.061rem;
+    }
+    .hs-power-score strong {
+      font-size: 1.456rem;
+    }
+    .hs-power-score span {
+      font-size: 0.7656rem;
+    }
+    .hs-power-pin-sep {
+      padding: 0.427rem 0.488rem 0.305rem;
+      font-size: 0.8255rem;
+    }
+    .hs-power-more {
+      padding-top: 0.854rem;
+    }
+    .hs-odds-grid {
+      gap: 1.342rem;
+    }
+    .hs-odds-head {
+      gap: 0.305rem 0.61rem;
+      padding: 0.305rem 0.427rem 0.488rem;
+    }
+    .hs-odds-title {
+      font-size: 1.239rem;
+    }
+    .hs-odds-head span {
+      font-size: 0.8255rem;
+    }
+    .hs-odds-row {
+      gap: 0.549rem;
+      padding: 0.5856rem 0.305rem;
+    }
+    .hs-odds-seed {
+      font-size: 0.889rem;
+    }
+    .hs-odds-logo {
+      width: 2.17rem;
+      height: 2.17rem;
+      padding: 0.183rem;
+    }
+    .hs-odds-id strong {
+      font-size: 0.9516rem;
+    }
+    .hs-odds-id span {
+      font-size: 0.8255rem;
+    }
+    .hs-odds-projection {
+      gap: 0.061rem;
+    }
+    .hs-odds-projection strong {
+      font-size: 1.1564rem;
+    }
+    .hs-odds-projection span {
+      font-size: 0.726rem;
+    }
+    .hs-odds-value {
+      font-size: 1.239rem;
+    }
+    .hs-power-footnote {
+      padding-top: 0.793rem;
+      font-size: 0.889rem;
+    }
+  }
 </style>

@@ -10,11 +10,15 @@
     selectedTeamId,
     seasonKey,
     onSelect,
+    title = 'Trade partner',
+    note = 'Pick the front office across the table. Switching teams clears the incoming package.',
   }: {
     teams: readonly HotSeatTeam[];
     selectedTeamId: string;
     seasonKey: string;
     onSelect: (teamId: string) => void;
+    title?: string;
+    note?: string;
   } = $props();
 
   let railEl = $state<HTMLDivElement | null>(null);
@@ -34,9 +38,9 @@
 <section class="partner-picker" aria-label="Trade partner">
   <div class="partner-picker-head">
     <div class="min-w-0">
-      <p class="hs-kicker">Trade partner</p>
+      <p class="hs-kicker">{title}</p>
       <p class="partner-picker-note">
-        Pick the front office across the table. Switching teams clears the incoming package.
+        {note}
       </p>
     </div>
     {#if teams.length > 0}
@@ -262,6 +266,49 @@
   @media (prefers-reduced-motion: reduce) {
     .partner-tile {
       transition: none;
+    }
+  }
+
+  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
+     and bigger player wells. Mobile keeps the compact sizes above. */
+  @media (min-width: 1024px) {
+    .partner-picker {
+      gap: 0.671rem;
+    }
+    .partner-picker-head {
+      gap: 0.915rem;
+    }
+    .partner-picker-note {
+      font-size: 0.889rem;
+    }
+    .partner-picker-nav {
+      gap: 0.427rem;
+    }
+    .partner-rail {
+      gap: 0.549rem;
+      padding: 0.183rem 0.183rem 0.61rem;
+    }
+    .partner-tile {
+      gap: 0.671rem;
+      padding: 0.5124rem 0.671rem;
+    }
+    .partner-tile-logo {
+      width: 2.666rem;
+      height: 2.666rem;
+      padding: 0.2196rem;
+    }
+    .partner-tile-copy {
+      gap: 0.0976rem;
+    }
+    .partner-tile-copy strong {
+      font-size: 0.9272rem;
+    }
+    .partner-tile-copy span {
+      font-size: 0.8184rem;
+    }
+    .partner-picker-empty {
+      padding: 0.854rem 0.976rem;
+      font-size: 0.915rem;
     }
   }
 </style>
