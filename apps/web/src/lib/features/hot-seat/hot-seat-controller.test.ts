@@ -9,6 +9,7 @@ function makeRun(overrides: {
   completedRegularSlots?: number;
   tradeDeadlineSlot?: number;
   revision?: number;
+  playoffs?: HotSeatState['playoffs'];
 }): HotSeatState {
   const phase = overrides.phase ?? 'regular-season';
   const completedRegularSlots = overrides.completedRegularSlots ?? 0;
@@ -61,7 +62,7 @@ function makeRun(overrides: {
       playerStats: [],
       health: {},
     },
-    playoffs: null,
+    playoffs: overrides.playoffs ?? null,
     draft: null,
     offseason: null,
     progression: null,
@@ -142,6 +143,74 @@ function makeFakeSession(
   controllerRef.current = controller;
   controller.run = initial;
   return { controller, dispatched, getState: () => state };
+}
+
+function makePlayoffRun(winners: readonly string[]): HotSeatState {
+  return makeRun({
+    phase: 'playoffs',
+    completedRegularSlots: 82,
+    playoffs: {
+      totalRounds: 4,
+      championTeamId: null,
+      userFinish: null,
+      series: [
+        {
+          seriesId: 'r1-w0',
+          round: 1,
+          seriesSlot: 0,
+          highSeed: 1,
+          lowSeed: 8,
+          highTeamId: 'thunder',
+          lowTeamId: 'lakers',
+          games: winners.map((winnerTeamId, index) => {
+            const ordinal = index + 1;
+            return {
+              gameId: `hs-r1-w0-g${String(ordinal)}`,
+              gameOrdinal: ordinal,
+              homeTeamId: 'thunder',
+              awayTeamId: 'lakers',
+              dayOffset: 246 + ordinal * 3,
+              homePoints: winnerTeamId === 'thunder' ? 110 : 100,
+              awayPoints: winnerTeamId === 'thunder' ? 100 : 110,
+              winnerTeamId,
+            };
+          }),
+        },
+      ],
+    },
+  });
+}
+
+function withNextUserSeriesGame(current: HotSeatState, winnerTeamId: string): HotSeatState {
+  const playoffs = current.playoffs;
+  if (playoffs === null) return { ...current, revision: current.revision + 1 };
+  return {
+    ...current,
+    revision: current.revision + 1,
+    playoffs: {
+      ...playoffs,
+      series: playoffs.series.map((entry) => {
+        if (entry.seriesId !== 'r1-w0') return entry;
+        const ordinal = entry.games.length + 1;
+        return {
+          ...entry,
+          games: [
+            ...entry.games,
+            {
+              gameId: `hs-r1-w0-g${String(ordinal)}`,
+              gameOrdinal: ordinal,
+              homeTeamId: 'thunder',
+              awayTeamId: 'lakers',
+              dayOffset: 246 + ordinal * 3,
+              homePoints: winnerTeamId === 'thunder' ? 110 : 100,
+              awayPoints: winnerTeamId === 'thunder' ? 100 : 110,
+              winnerTeamId,
+            },
+          ],
+        };
+      }),
+    },
+  };
 }
 
 describe('HotSeatController game-day pacing and guards', () => {
@@ -277,6 +346,80 @@ describe('HotSeatController game-day pacing and guards', () => {
       { type: 'advance-hot-seat-playoffs' },
     ]);
     expect(controller.batchSimulating).toBe(false);
+  });
+
+  test('simPlayoffSeries steps unrecorded until the user wins the series, then stops', async () => {
+    const { controller, dispatched, getState } = makeFakeSession(
+      makePlayoffRun(['thunder', 'lakers', 'thunder']),
+      {
+        onDispatch: (draft, current) =>
+          draft.type === 'advance-hot-seat-playoffs'
+            ? withNextUserSeriesGame(current, 'thunder')
+            : current,
+      },
+    );
+    expect(await controller.simPlayoffSeries()).toBe(true);
+    expect(dispatched).toEqual([
+      { type: 'advance-hot-seat-playoffs' },
+      { type: 'advance-hot-seat-playoffs' },
+    ]);
+    const series = getState().playoffs?.series[0];
+    expect(series?.games).toHaveLength(5);
+    expect(series?.games.filter((game) => game.winnerTeamId === 'thunder')).toHaveLength(4);
+    expect(getState().phase).toBe('playoffs');
+    expect(controller.batchSimulating).toBe(false);
+  });
+
+  test('simPlayoffSeries stops as soon as the user loses the series', async () => {
+    const { controller, dispatched, getState } = makeFakeSession(
+      makePlayoffRun(['thunder', 'lakers', 'thunder', 'lakers']),
+      {
+        onDispatch: (draft, current) =>
+          draft.type === 'advance-hot-seat-playoffs'
+            ? withNextUserSeriesGame(current, 'lakers')
+            : current,
+      },
+    );
+    expect(await controller.simPlayoffSeries()).toBe(true);
+    expect(dispatched).toHaveLength(2);
+    const series = getState().playoffs?.series[0];
+    expect(series?.games.filter((game) => game.winnerTeamId === 'lakers')).toHaveLength(4);
+    expect(getState().phase).toBe('playoffs');
+    expect(controller.batchSimulating).toBe(false);
+  });
+
+  test('simPlayoffSeries refuses when there is no active user series', async () => {
+    const decided = makeFakeSession(makePlayoffRun(['thunder', 'thunder', 'thunder', 'thunder']));
+    expect(await decided.controller.simPlayoffSeries()).toBe(false);
+    expect(decided.dispatched).toHaveLength(0);
+
+    const missed = makeFakeSession(
+      makeRun({
+        phase: 'playoffs',
+        completedRegularSlots: 82,
+        playoffs: { totalRounds: 4, series: [], championTeamId: null, userFinish: 'missed' },
+      }),
+    );
+    expect(await missed.controller.simPlayoffSeries()).toBe(false);
+    expect(missed.dispatched).toHaveLength(0);
+  });
+
+  test('simPlayoffSeries stops after the current game when Pause is requested', async () => {
+    const { controller, dispatched, getState } = makeFakeSession(
+      makePlayoffRun(['thunder', 'lakers', 'thunder']),
+      {
+        onDispatch: (draft, current, ref) => {
+          if (draft.type !== 'advance-hot-seat-playoffs') return current;
+          ref.current?.requestStopSimulation();
+          return withNextUserSeriesGame(current, 'thunder');
+        },
+      },
+    );
+    expect(await controller.simPlayoffSeries()).toBe(true);
+    expect(dispatched).toEqual([{ type: 'advance-hot-seat-playoffs' }]);
+    expect(getState().playoffs?.series[0]?.games).toHaveLength(4);
+    expect(controller.batchSimulating).toBe(false);
+    expect(controller.simStopRequested).toBe(false);
   });
 
   test('single-game regular advances record automatically; multi-game advances step game by game', async () => {

@@ -46,6 +46,7 @@
   );
   const leader = $derived(board.entries[0] ?? null);
   const chasers = $derived(board.entries.slice(1));
+  const pursuit = $derived(board.entries.slice(1, 4));
   const userTeamAbbreviation = $derived(
     run.teams.find((team) => team.teamId === run.userTeamId)?.abbreviation ?? 'Your team',
   );
@@ -57,8 +58,11 @@
 
   const scopeOptions = [
     { value: 'players' as const, label: 'Players' },
+    { value: 'rookies' as const, label: 'Rookies' },
+    { value: 'sophomores' as const, label: 'Sophomores' },
     { value: 'teams' as const, label: 'Teams' },
     { value: 'games' as const, label: 'Game highs' },
+    { value: 'records' as const, label: 'Records' },
   ];
   const valueOptions = [
     { value: 'per-game' as const, label: 'Per game' },
@@ -68,12 +72,21 @@
   const scopeHeading = $derived(
     scope === 'players'
       ? 'Player leaders'
-      : scope === 'teams'
-        ? 'Team rankings'
-        : 'Single-game highs',
+      : scope === 'rookies'
+        ? 'Rookie watch'
+        : scope === 'sophomores'
+          ? 'Sophomore leap'
+          : scope === 'teams'
+            ? 'Team rankings'
+            : scope === 'games'
+              ? 'Single-game highs'
+              : 'Record book leaders',
   );
   const modeSummary = $derived.by(() => {
     if (scope === 'games') return 'Single game';
+    if (scope === 'records') return 'All-time';
+    if (activeMeta.key === 'ladder') return 'Rookie ladder';
+    if (activeMeta.key === 'leap') return 'Efficiency leap';
     if (activeMeta.percentage) return 'Season percentage';
     if (activeMeta.key === 'impact') return 'Per 100 possessions';
     return valueMode === 'totals' ? 'Season totals' : 'Per game';
@@ -81,6 +94,7 @@
   const leaderUnit = $derived.by(() => {
     if (scope === 'games') return activeMeta.totalsUnit ?? activeMeta.perGameUnit;
     if (activeMeta.percentage) return activeMeta.perGameUnit;
+    if (activeMeta.totalsUnit === null) return activeMeta.perGameUnit;
     return valueMode === 'totals'
       ? (activeMeta.totalsUnit ?? activeMeta.perGameUnit)
       : activeMeta.perGameUnit;
@@ -90,7 +104,13 @@
       ? 'No recorded games yet'
       : scope === 'teams'
         ? 'No team games yet'
-        : 'No player leaders yet',
+        : scope === 'rookies'
+          ? 'No rookie leaders yet'
+          : scope === 'sophomores'
+            ? 'No sophomore leap yet'
+            : scope === 'records'
+              ? 'No record book marks yet'
+              : 'No player leaders yet',
   );
 
   function changeScope(next: LeaderScope): void {
@@ -128,6 +148,15 @@
   function entryAriaLabel(entry: LeaderBoardEntry): string {
     if (scope === 'teams') return `Open ${entry.displayName} team sheet`;
     return `View ${entry.displayName} player profile`;
+  }
+
+  function pursuitGap(entry: LeaderBoardEntry): string {
+    if (leader === null) return '';
+    const raw = activeMeta.lowerIsBetter ? entry.value - leader.value : leader.value - entry.value;
+    const diff = activeMeta.percentage ? raw * 100 : raw;
+    if (diff <= 0) return 'Even';
+    const integer = scope === 'games' || activeMeta.key.startsWith('game');
+    return `${diff.toFixed(integer ? 0 : 1)} ${activeMeta.percentage ? 'pts' : leaderUnit} back`;
   }
 </script>
 
@@ -260,24 +289,116 @@
     </Panel>
   {:else}
     <div class="hs-leaders-grid">
-      {#if canOpenEntry(leader)}
-        <button
-          type="button"
-          class="hs-leader-spotlight"
-          style={`--team-primary:${teamColorsOf(leader.teamId).primary};--team-secondary:${teamColorsOf(leader.teamId).secondary}`}
-          aria-label={entryAriaLabel(leader)}
-          onclick={() => openEntry(leader)}
-        >
-          {@render spotlightContent(leader)}
-        </button>
-      {:else}
-        <article
-          class="hs-leader-spotlight"
-          style={`--team-primary:${teamColorsOf(leader.teamId).primary};--team-secondary:${teamColorsOf(leader.teamId).secondary}`}
-        >
-          {@render spotlightContent(leader)}
-        </article>
-      {/if}
+      <div class="hs-leader-left">
+        {#if canOpenEntry(leader)}
+          <button
+            type="button"
+            class="hs-leader-spotlight"
+            style={`--team-primary:${teamColorsOf(leader.teamId).primary};--team-secondary:${teamColorsOf(leader.teamId).secondary}`}
+            aria-label={entryAriaLabel(leader)}
+            onclick={() => openEntry(leader)}
+          >
+            {@render spotlightContent(leader)}
+          </button>
+        {:else}
+          <article
+            class="hs-leader-spotlight"
+            style={`--team-primary:${teamColorsOf(leader.teamId).primary};--team-secondary:${teamColorsOf(leader.teamId).secondary}`}
+          >
+            {@render spotlightContent(leader)}
+          </article>
+        {/if}
+
+        {#if pursuit.length > 0}
+          <Panel as="section" padding="sm" class="hs-glass hs-pursuit-card">
+            <header class="hs-leader-board-head">
+              <div>
+                <p class="hs-kicker">Chasing #{leader.rank}</p>
+                <h4 class="hs-leader-board-title">The pursuit</h4>
+              </div>
+              <span class="hs-leader-board-note">{activeMeta.label}</span>
+            </header>
+            <ol class="hs-pursuit-list">
+              {#each pursuit as entry (entry.key)}
+                <li>
+                  {#if canOpenEntry(entry)}
+                    <button
+                      type="button"
+                      class="hs-pursuit-row"
+                      data-user={entry.isUserTeam ? 'true' : undefined}
+                      style={`--team-primary:${teamColorsOf(entry.teamId).primary}`}
+                      aria-label={entryAriaLabel(entry)}
+                      onclick={() => openEntry(entry)}
+                    >
+                      <span class="hs-pursuit-rank">#{entry.rank}</span>
+                      <span class="hs-pursuit-face">
+                        {#if scope === 'teams'}
+                          <TeamLogo
+                            team={teamIdentityFor(entry)}
+                            seasonKey={run.seasonKey}
+                            size="xs"
+                          />
+                        {:else}
+                          <HotSeatPortrait
+                            playerId={entry.primaryId}
+                            displayName={entry.displayName}
+                            variant="circle"
+                          />
+                        {/if}
+                      </span>
+                      <span class="hs-pursuit-id">
+                        <strong>{entry.displayName}</strong>
+                        <span>{entry.detail}</span>
+                      </span>
+                      <span class="hs-pursuit-gap">
+                        <strong>{entry.displayValue}</strong>
+                        <span>{pursuitGap(entry)}</span>
+                      </span>
+                    </button>
+                  {:else}
+                    <div
+                      class="hs-pursuit-row"
+                      data-user={entry.isUserTeam ? 'true' : undefined}
+                      style={`--team-primary:${teamColorsOf(entry.teamId).primary}`}
+                    >
+                      <span class="hs-pursuit-rank">#{entry.rank}</span>
+                      <span class="hs-pursuit-face">
+                        {#if scope === 'teams'}
+                          <TeamLogo
+                            team={teamIdentityFor(entry)}
+                            seasonKey={run.seasonKey}
+                            size="xs"
+                          />
+                        {:else}
+                          <HotSeatPortrait
+                            playerId={entry.primaryId}
+                            displayName={entry.displayName}
+                            variant="circle"
+                          />
+                        {/if}
+                      </span>
+                      <span class="hs-pursuit-id">
+                        <strong>{entry.displayName}</strong>
+                        <span>{entry.detail}</span>
+                      </span>
+                      <span class="hs-pursuit-gap">
+                        <strong>{entry.displayValue}</strong>
+                        <span>{pursuitGap(entry)}</span>
+                      </span>
+                    </div>
+                  {/if}
+                </li>
+              {/each}
+            </ol>
+          </Panel>
+        {:else}
+          <Panel as="section" padding="sm" class="hs-glass hs-pursuit-card">
+            <p class="hs-leader-board-empty">
+              One qualified leader so far — sim more games to build the chase pack.
+            </p>
+          </Panel>
+        {/if}
+      </div>
 
       <Panel as="section" padding="sm" class="hs-glass hs-leader-board">
         <header class="hs-leader-board-head">
@@ -360,6 +481,17 @@
         {#if scope === 'games'}
           Single-game highs come from recorded box scores in user games. Multi-game sims only keep
           team scores.
+        {:else if scope === 'records'}
+          Record-book leaderboards combine archived season leaders and saved single-game records
+          with the current season.
+        {:else if scope === 'rookies'}
+          Rookie Watch filters the leaderboards to first-year players. Ladder score blends
+          efficiency, scoring, playmaking, defense, and minutes.
+        {:else if scope === 'sophomores'}
+          Sophomore Leap compares second-year players against their prior-season
+          {run.season.priorRegularStats === undefined
+            ? 'baseline (unlocks after Year 1)'
+            : 'efficiency per game'}.
         {:else if activeMeta.key === 'efficiency'}
           Efficiency = PTS + REB + AST + STL + BLK − missed FG − missed FT − TO.
         {:else if activeMeta.key === 'impact'}
@@ -424,10 +556,128 @@
     gap: 1rem;
   }
 
+  .hs-leader-left {
+    display: grid;
+    align-content: start;
+    gap: 1rem;
+    min-width: 0;
+  }
+
   @media (min-width: 920px) {
     .hs-leaders-grid {
-      grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.4fr);
+      grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.36fr);
     }
+  }
+
+  .hs-pursuit-card {
+    min-width: 0;
+  }
+
+  .hs-pursuit-list {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-pursuit-list li {
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-pursuit-list li:last-child {
+    border-bottom: 0;
+  }
+
+  .hs-pursuit-row {
+    display: grid;
+    grid-template-columns: 1.5rem 2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.48rem 0.35rem;
+    border: 0;
+    background: transparent;
+    color: var(--hs-ink);
+    font: inherit;
+    text-align: left;
+    touch-action: manipulation;
+  }
+
+  button.hs-pursuit-row {
+    cursor: pointer;
+  }
+
+  button.hs-pursuit-row:hover {
+    background: color-mix(in oklab, var(--team-primary) 9%, transparent);
+  }
+
+  button.hs-pursuit-row:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: -2px;
+  }
+
+  .hs-pursuit-rank {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+  }
+
+  .hs-pursuit-face {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    overflow: hidden;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: radial-gradient(circle at 50% 25%, #2a3040 0%, #12151d 85%);
+  }
+
+  .hs-pursuit-id {
+    display: grid;
+    gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .hs-pursuit-id strong {
+    overflow: hidden;
+    font-size: 0.8rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-pursuit-id span {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.68rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-pursuit-gap {
+    display: grid;
+    justify-items: end;
+    gap: 0.05rem;
+    line-height: 1;
+    white-space: nowrap;
+  }
+
+  .hs-pursuit-gap strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-pursuit-gap span {
+    color: var(--hs-dim);
+    font-size: 0.62rem;
+    font-variant-numeric: tabular-nums;
   }
 
   .hs-leader-spotlight {

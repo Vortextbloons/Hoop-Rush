@@ -18,10 +18,13 @@ import type {
   HotSeatTradeShopTarget,
   OffseasonContractOption,
   OffseasonContractType,
+  RewritePlayoffSeries,
   TradeOffer,
   TradeProposal,
   WireFeed,
 } from '@hoop-rush/data-contracts';
+import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
+import { seriesWinnerOf } from '@hoop-rush/engine';
 import { createBrowserHotSeatSession, type BrowserHotSeatSession } from './hot-seat-session.js';
 import {
   friendlyErrorMessage,
@@ -373,6 +376,15 @@ export class HotSeatController {
     return state !== null && state.phase === 'playoffs' ? state : null;
   }
 
+  private activeUserPlayoffSeries(state: HotSeatState): RewritePlayoffSeries | null {
+    const matches = (state.playoffs?.series ?? []).filter(
+      (entry) => entry.highTeamId === state.userTeamId || entry.lowTeamId === state.userTeamId,
+    );
+    const latest = matches.at(-1) ?? null;
+    if (latest === null) return null;
+    return seriesWinnerOf(latest, NBA_PLAYOFF_SERIES_WINS) === null ? latest : null;
+  }
+
   private shouldContinueBatch(): boolean {
     return !this.disposed && !this.simStopRequested;
   }
@@ -517,6 +529,51 @@ export class HotSeatController {
       { type: 'advance-hot-seat-playoffs', record: this.simPreference === 'stepped' },
       { busyLabel: 'Simming playoff game…' },
     );
+  }
+
+  /**
+   * Sim to the end of your current series only (like Cap Rush's Sim series):
+   * steps one playoff slate at a time without recording, stopping as soon as
+   * your series is decided — win or lose — instead of finishing the whole
+   * postseason. Other series in each slate tick along with yours, the next
+   * round never starts, and Pause stops cleanly between games. Always
+   * stepped, even in quick preference, so it can stop at the series edge.
+   */
+  async simPlayoffSeries(): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
+    if (this.run.phase !== 'playoffs') return false;
+    const target = this.activeUserPlayoffSeries(this.run);
+    if (target === null) return false;
+    const targetSeriesId = target.seriesId;
+
+    this.batchActive = true;
+    this.batchSimulating = true;
+    this.simStopRequested = false;
+    let advancedAny = false;
+    try {
+      for (let guard = 0; guard < 512; guard += 1) {
+        if (!this.shouldContinueBatch()) break;
+        const current = this.playoffsRun();
+        if (current === null) break;
+        if (this.activeUserPlayoffSeries(current)?.seriesId !== targetSeriesId) break;
+        const revisionBefore = current.revision;
+        const ok = await this.dispatch(
+          { type: 'advance-hot-seat-playoffs' },
+          { busyLabel: 'Simming playoff series…', fromBatch: true },
+        );
+        if (!ok) break;
+        advancedAny = true;
+        const after = this.playoffsRun();
+        if (after === null) break;
+        if (after.revision === revisionBefore) break;
+        if (this.activeUserPlayoffSeries(after)?.seriesId !== targetSeriesId) break;
+      }
+      return advancedAny;
+    } finally {
+      this.batchActive = false;
+      this.batchSimulating = false;
+      this.simStopRequested = false;
+    }
   }
 
   /**

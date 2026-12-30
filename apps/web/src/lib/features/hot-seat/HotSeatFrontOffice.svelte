@@ -1170,7 +1170,7 @@
             {:else}
               <ul class="pick-cupboard-grid m-0 list-none p-0">
                 {#each userAssets as asset (asset.pickId)}
-                  <li class="min-w-0">
+                  <li class="pick-card-cell min-w-0">
                     <HotSeatDraftPickCard
                       {asset}
                       originTeam={originTeamOf(asset)}
@@ -1211,5 +1211,11 @@
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(min(19.5rem, 100%), 1fr));
     gap: 0.65rem;
+  }
+
+  /* Card width drives its compact layout, not the viewport width. */
+  .pick-card-cell {
+    container-type: inline-size;
+    min-width: 0;
   }
 </style>

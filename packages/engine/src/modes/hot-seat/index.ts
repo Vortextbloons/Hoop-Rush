@@ -203,4 +203,11 @@ export {
   type HotSeatImpactSummary,
   type HotSeatLeagueImpactSummary,
 } from './impact.ts';
+export { buildHotSeatSeasonRecordBook } from './records.ts';
+export {
+  buildHotSeatPowerBoard,
+  type HotSeatPlayoffOddsRow,
+  type HotSeatPowerBoard,
+  type HotSeatPowerRankRow,
+} from './power.ts';
 export * from './scenarios/index.ts';

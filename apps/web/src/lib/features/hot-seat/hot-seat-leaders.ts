@@ -8,8 +8,10 @@ import type {
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
 import { buildHotSeatLeagueImpact, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { buildHotSeatClassBoards, isRookiePlayer, isSophomorePlayer } from './hot-seat-classes.ts';
+import { buildHotSeatRecordBookView } from './hot-seat-record-book.ts';
 
-export type LeaderScope = 'players' | 'teams' | 'games';
+export type LeaderScope = 'players' | 'teams' | 'games' | 'rookies' | 'sophomores' | 'records';
 
 export type LeaderCategory =
   | 'points'
@@ -24,7 +26,18 @@ export type LeaderCategory =
   | 'efficiency'
   | 'impact'
   | 'oppPoints'
-  | 'turnovers';
+  | 'turnovers'
+  | 'ladder'
+  | 'leap'
+  | 'seasonPoints'
+  | 'seasonRebounds'
+  | 'seasonAssists'
+  | 'gamePoints'
+  | 'gameRebounds'
+  | 'gameAssists'
+  | 'gameSteals'
+  | 'gameBlocks'
+  | 'gameThrees';
 
 export type LeaderValueMode = 'per-game' | 'totals';
 
@@ -171,23 +184,135 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     lowerIsBetter: true,
     blurb: 'Fewest giveaways per game; lower is better.',
   },
+  ladder: {
+    key: 'ladder',
+    label: 'Rookie ladder',
+    chipLabel: 'Ladder',
+    perGameUnit: 'LADDER',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb:
+      'Composite rookie ladder score built from efficiency, scoring, playmaking, defense, and minutes.',
+  },
+  leap: {
+    key: 'leap',
+    label: 'Sophomore leap',
+    chipLabel: 'Leap',
+    perGameUnit: 'EFF Δ',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Year-over-year efficiency improvement per game against last season.',
+  },
+  seasonPoints: {
+    key: 'seasonPoints',
+    label: 'Single-season scoring',
+    chipLabel: 'Season PPG',
+    perGameUnit: 'PPG',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Best single-season scoring averages in franchise record-book history.',
+  },
+  seasonRebounds: {
+    key: 'seasonRebounds',
+    label: 'Single-season rebounds',
+    chipLabel: 'Season RPG',
+    perGameUnit: 'RPG',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Best single-season rebounding averages in franchise record-book history.',
+  },
+  seasonAssists: {
+    key: 'seasonAssists',
+    label: 'Single-season assists',
+    chipLabel: 'Season APG',
+    perGameUnit: 'APG',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Best single-season assist averages in franchise record-book history.',
+  },
+  gamePoints: {
+    key: 'gamePoints',
+    label: 'Single-game points',
+    chipLabel: 'Game PTS',
+    perGameUnit: 'PTS',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Highest single-game scoring marks across recorded box scores.',
+  },
+  gameRebounds: {
+    key: 'gameRebounds',
+    label: 'Single-game rebounds',
+    chipLabel: 'Game REB',
+    perGameUnit: 'REB',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Highest single-game rebound totals across recorded box scores.',
+  },
+  gameAssists: {
+    key: 'gameAssists',
+    label: 'Single-game assists',
+    chipLabel: 'Game AST',
+    perGameUnit: 'AST',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Highest single-game assist totals across recorded box scores.',
+  },
+  gameSteals: {
+    key: 'gameSteals',
+    label: 'Single-game steals',
+    chipLabel: 'Game STL',
+    perGameUnit: 'STL',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Highest single-game steal totals across recorded box scores.',
+  },
+  gameBlocks: {
+    key: 'gameBlocks',
+    label: 'Single-game blocks',
+    chipLabel: 'Game BLK',
+    perGameUnit: 'BLK',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Highest single-game block totals across recorded box scores.',
+  },
+  gameThrees: {
+    key: 'gameThrees',
+    label: 'Single-game 3-pointers',
+    chipLabel: 'Game 3PM',
+    perGameUnit: '3PM',
+    totalsUnit: null,
+    percentage: false,
+    lowerIsBetter: false,
+    blurb: 'Most threes made in a single recorded game.',
+  },
 };
+
+const CLASS_STAT_CATEGORIES: readonly LeaderCategory[] = [
+  'points',
+  'rebounds',
+  'assists',
+  'steals',
+  'blocks',
+  'threes',
+  'fgPct',
+  'tpPct',
+  'ftPct',
+  'efficiency',
+];
 
 export const LEADER_CATEGORIES_BY_SCOPE: Readonly<Record<LeaderScope, readonly LeaderCategory[]>> =
   {
-    players: [
-      'points',
-      'rebounds',
-      'assists',
-      'steals',
-      'blocks',
-      'threes',
-      'fgPct',
-      'tpPct',
-      'ftPct',
-      'efficiency',
-      'impact',
-    ],
+    players: [...CLASS_STAT_CATEGORIES, 'impact'],
     teams: [
       'points',
       'oppPoints',
@@ -203,6 +328,19 @@ export const LEADER_CATEGORIES_BY_SCOPE: Readonly<Record<LeaderScope, readonly L
       'efficiency',
     ],
     games: ['points', 'rebounds', 'assists', 'steals', 'blocks', 'threes'],
+    rookies: ['ladder', ...CLASS_STAT_CATEGORIES],
+    sophomores: ['leap', ...CLASS_STAT_CATEGORIES],
+    records: [
+      'seasonPoints',
+      'seasonRebounds',
+      'seasonAssists',
+      'gamePoints',
+      'gameRebounds',
+      'gameAssists',
+      'gameSteals',
+      'gameBlocks',
+      'gameThrees',
+    ],
   };
 
 export interface LeaderBoardEntry {
@@ -273,9 +411,12 @@ export function buildLeaderBoard(
   const meta = LEADER_CATEGORY_META[category];
   const mode: LeaderValueMode =
     scope === 'games' || meta.percentage || meta.totalsUnit === null ? 'per-game' : requestedMode;
-  if (scope === 'players') return buildPlayerLeaderBoard(state, category, meta, mode);
+  if (scope === 'players' || scope === 'rookies' || scope === 'sophomores') {
+    return buildPlayerLeaderBoard(state, scope, category, meta, mode);
+  }
   if (scope === 'teams') return buildTeamLeaderBoard(state, category, meta, mode);
-  return buildGameHighLeaderBoard(state, category, meta);
+  if (scope === 'games') return buildGameHighLeaderBoard(state, category, meta);
+  return buildRecordLeaderBoard(state, category, meta);
 }
 
 function fallbackAbbreviation(teamId: string): string {
@@ -368,6 +509,7 @@ interface LeaderDraft {
   readonly gamesPlayed: number | null;
   readonly detail: string;
   readonly value: number;
+  readonly displayValueOverride?: string;
   readonly isUserTeam: boolean;
   readonly player: HotSeatPlayer | null;
 }
@@ -390,7 +532,8 @@ function formatLeaderValue(
   scope: LeaderScope,
 ): string {
   if (scope === 'games') return String(Math.max(0, Math.round(value)));
-  if (meta.key === 'impact') {
+  if (meta.key.startsWith('game')) return String(Math.max(0, Math.round(value)));
+  if (meta.key === 'impact' || meta.key === 'leap') {
     return `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`;
   }
   if (meta.percentage) return `${(value * 100).toFixed(1)}%`;
@@ -424,20 +567,30 @@ function finalizeEntries(
   return drafts.map((draft, index) => ({
     ...draft,
     rank: index + 1,
-    displayValue: formatLeaderValue(draft.value, meta, mode, scope),
+    displayValue: draft.displayValueOverride ?? formatLeaderValue(draft.value, meta, mode, scope),
     barPercent: barPercentFor(draft.value, leaderValue, meta),
   }));
+}
+
+function classFilterForScope(
+  state: HotSeatState,
+  scope: LeaderScope,
+): ((player: HotSeatPlayer) => boolean) | null {
+  if (scope === 'rookies') return isRookiePlayer;
+  if (scope === 'sophomores') return (player) => isSophomorePlayer(player, state.seasonYear);
+  return null;
 }
 
 function buildPlayerImpactLeaderBoard(
   state: HotSeatState,
   meta: LeaderCategoryMeta,
+  scope: LeaderScope,
 ): LeaderBoardView {
   const impact = buildHotSeatLeagueImpact(state);
   const note = `${String(impact.gamesRecorded)} of ${String(impact.regularGames)} games with lineup facts`;
   if (impact.rows.length === 0) {
     return {
-      scope: 'players',
+      scope,
       category: 'impact',
       mode: 'per-game',
       entries: [],
@@ -450,8 +603,13 @@ function buildPlayerImpactLeaderBoard(
   }
 
   const { playerById, teamById } = teamMaps(state);
-  const sampled = impact.rows.filter((row) => row.sampleMet);
-  const pool = impact.rows;
+  const classFilter = classFilterForScope(state, scope);
+  const eligibleRows = impact.rows.filter((row) => {
+    const player = playerById.get(row.player.playerId);
+    return player !== undefined && (classFilter === null || classFilter(player));
+  });
+  const sampled = eligibleRows.filter((row) => row.sampleMet);
+  const pool = eligibleRows;
   const drafts: LeaderDraft[] = [];
   for (const row of pool) {
     const player = playerById.get(row.player.playerId);
@@ -473,7 +631,7 @@ function buildPlayerImpactLeaderBoard(
     });
   }
   sortLeaderDrafts(drafts, meta);
-  const entries = finalizeEntries(drafts, meta, 'per-game', 'players');
+  const entries = finalizeEntries(drafts, meta, 'per-game', scope);
   const sampleLabel =
     sampled.length === 0
       ? 'provisional sample'
@@ -482,7 +640,7 @@ function buildPlayerImpactLeaderBoard(
         : 'mixed sample';
   const qualifierNote = entries.length === 0 ? note : `${note} · ${sampleLabel}`;
   return {
-    scope: 'players',
+    scope,
     category: 'impact',
     mode: 'per-game',
     entries: entries.slice(0, LEADER_BOARD_LIMIT),
@@ -493,23 +651,210 @@ function buildPlayerImpactLeaderBoard(
   };
 }
 
+function buildClassLeaderBoard(
+  state: HotSeatState,
+  scope: 'rookies' | 'sophomores',
+  meta: LeaderCategoryMeta,
+): LeaderBoardView {
+  const boards = buildHotSeatClassBoards(state);
+  const isRookieScope = scope === 'rookies';
+  const sourceRows = isRookieScope ? boards.rookies : boards.sophomores;
+  const pool = isRookieScope
+    ? sourceRows
+    : boards.sophomoreBaselineAvailable
+      ? sourceRows.filter((entry) => entry.leap !== null)
+      : sourceRows;
+  const category: LeaderCategory = isRookieScope ? 'ladder' : 'leap';
+  if (pool.length === 0) {
+    return {
+      scope,
+      category,
+      mode: 'per-game',
+      entries: [],
+      userBest: null,
+      note: isRookieScope ? 'Rookie ladder' : 'Sophomore leap',
+      emptyMessage: isRookieScope
+        ? 'No rookie stats yet. Rookies appear once they log regular-season minutes.'
+        : boards.sophomoreBaselineAvailable
+          ? 'No sophomores with both a prior-season baseline and current-season minutes yet.'
+          : 'No sophomore stats yet. Sophomore Leap needs players from the previous draft class.',
+      totalCount: 0,
+    };
+  }
+
+  const { playerById, teamById } = teamMaps(state);
+  const priorSeasonKey = `${String(state.seasonYear - 1)}-${String(state.seasonYear % 100).padStart(2, '0')}`;
+  const drafts: LeaderDraft[] = [];
+  for (const entry of pool) {
+    const player = playerById.get(entry.playerId) ?? null;
+    const team = teamById.get(entry.teamId);
+    const teamAbbreviation = team?.abbreviation ?? entry.teamAbbreviation;
+    const value = isRookieScope
+      ? entry.ladderScore
+      : boards.sophomoreBaselineAvailable
+        ? (entry.leap ?? 0)
+        : entry.efficiencyPerGame;
+    const displayValueOverride = isRookieScope
+      ? entry.ladderScore.toFixed(1)
+      : boards.sophomoreBaselineAvailable
+        ? `${value > 0 ? '+' : value < 0 ? '−' : ''}${Math.abs(value).toFixed(1)}`
+        : entry.efficiencyPerGame.toFixed(1);
+    const detail = isRookieScope
+      ? `${teamAbbreviation} · ${String(entry.gamesPlayed)} GP · ${String(entry.age)} yrs`
+      : boards.sophomoreBaselineAvailable
+        ? `${teamAbbreviation} · ${String(entry.gamesPlayed)} GP · ${entry.priorEfficiencyPerGame?.toFixed(1) ?? '—'} → ${entry.efficiencyPerGame.toFixed(1)} EFF`
+        : `${teamAbbreviation} · ${String(entry.gamesPlayed)} GP · ${entry.efficiencyPerGame.toFixed(1)} EFF/G`;
+    drafts.push({
+      key: entry.playerId,
+      primaryId: entry.playerId,
+      displayName: entry.displayName,
+      teamId: entry.teamId,
+      teamAbbreviation,
+      teamName: team?.displayName ?? entry.teamName,
+      gamesPlayed: entry.gamesPlayed,
+      detail,
+      value,
+      displayValueOverride,
+      isUserTeam: entry.teamId === state.userTeamId,
+      player,
+    });
+  }
+  sortLeaderDrafts(drafts, meta);
+  const entries = finalizeEntries(drafts, meta, 'per-game', scope);
+  const note = isRookieScope
+    ? `${String(entries.length)} rookies · EFF/G with scoring, playmaking, defense, and minute bonuses`
+    : boards.sophomoreBaselineAvailable
+      ? `${String(entries.length)} sophomores · EFF/G change vs. ${priorSeasonKey}`
+      : `${String(entries.length)} sophomores · no prior-season baseline · ranked by EFF/G`;
+  return {
+    scope,
+    category,
+    mode: 'per-game',
+    entries: entries.slice(0, LEADER_BOARD_LIMIT),
+    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
+    note,
+    emptyMessage: null,
+    totalCount: entries.length,
+  };
+}
+
+function buildRecordLeaderBoard(
+  state: HotSeatState,
+  category: LeaderCategory,
+  meta: LeaderCategoryMeta,
+): LeaderBoardView {
+  const view = buildHotSeatRecordBookView(state);
+  const { playerById, teamById } = teamMaps(state);
+  const drafts: LeaderDraft[] = [];
+
+  if (
+    category === 'seasonPoints' ||
+    category === 'seasonRebounds' ||
+    category === 'seasonAssists'
+  ) {
+    const key =
+      category === 'seasonPoints'
+        ? 'points'
+        : category === 'seasonRebounds'
+          ? 'rebounds'
+          : 'assists';
+    for (const entry of view.seasonLeaders[key]) {
+      const team = teamById.get(entry.teamId);
+      drafts.push({
+        key: `${entry.seasonKey}:${entry.playerId}`,
+        primaryId: entry.playerId,
+        displayName: entry.displayName,
+        teamId: entry.teamId,
+        teamAbbreviation: team?.abbreviation ?? fallbackAbbreviation(entry.teamId),
+        teamName: entry.teamName,
+        gamesPlayed: null,
+        detail: `${entry.seasonKey}${entry.isCurrent ? ' · Current' : ''}`,
+        value: entry.value,
+        isUserTeam: entry.teamId === state.userTeamId,
+        player: playerById.get(entry.playerId) ?? null,
+      });
+    }
+  } else {
+    const gameCategory =
+      category === 'gamePoints'
+        ? 'points'
+        : category === 'gameRebounds'
+          ? 'rebounds'
+          : category === 'gameAssists'
+            ? 'assists'
+            : category === 'gameSteals'
+              ? 'steals'
+              : category === 'gameBlocks'
+                ? 'blocks'
+                : 'threes';
+    for (const entry of view.leagueGameHighs[gameCategory]) {
+      const record = entry.record;
+      const team = teamById.get(record.teamId);
+      drafts.push({
+        key: `${entry.seasonKey}:${record.gameId}:${record.playerId}:${gameCategory}`,
+        primaryId: record.playerId,
+        displayName: record.displayName,
+        teamId: record.teamId,
+        teamAbbreviation: team?.abbreviation ?? fallbackAbbreviation(record.teamId),
+        teamName: team?.displayName ?? record.teamId,
+        gamesPlayed: null,
+        detail: `${entry.seasonKey} · ${record.phase === 'playoff' ? 'Playoffs' : 'Regular season'} · vs ${record.opponentAbbreviation}`,
+        value: entry.value,
+        isUserTeam: record.teamId === state.userTeamId,
+        player: playerById.get(record.playerId) ?? null,
+      });
+    }
+  }
+
+  const entries = finalizeEntries(drafts, meta, 'per-game', 'records');
+  const hasArchive = view.archivedSeasons > 0;
+  return {
+    scope: 'records',
+    category,
+    mode: 'per-game',
+    entries: entries.slice(0, LEADER_BOARD_LIMIT),
+    userBest: entries.find((entry) => entry.isUserTeam) ?? null,
+    note: `${String(entries.length)} all-time marks · ${hasArchive ? `${String(view.archivedSeasons)} archived season${view.archivedSeasons === 1 ? '' : 's'}` : 'current season only'}`,
+    emptyMessage:
+      entries.length === 0
+        ? 'No record book entries yet. Sim games and finish seasons to build the all-time record book.'
+        : null,
+    totalCount: entries.length,
+  };
+}
+
 function buildPlayerLeaderBoard(
   state: HotSeatState,
+  scope: LeaderScope,
   category: LeaderCategory,
   meta: LeaderCategoryMeta,
   mode: LeaderValueMode,
 ): LeaderBoardView {
-  if (category === 'impact') return buildPlayerImpactLeaderBoard(state, meta);
-  const statsRows = hotSeatRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
+  if (category === 'ladder') return buildClassLeaderBoard(state, 'rookies', meta);
+  if (category === 'leap') return buildClassLeaderBoard(state, 'sophomores', meta);
+  if (category === 'impact') return buildPlayerImpactLeaderBoard(state, meta, scope);
+  const { playerById, teamById } = teamMaps(state);
+  const classFilter = classFilterForScope(state, scope);
+  const statsRows = hotSeatRegularStatsRows(state).filter((row) => {
+    if (row.gamesPlayed <= 0) return false;
+    if (classFilter === null) return true;
+    const player = playerById.get(row.playerId);
+    return player !== undefined && classFilter(player);
+  });
   if (statsRows.length === 0) {
     return {
-      scope: 'players',
+      scope,
       category,
       mode,
       entries: [],
       userBest: null,
-      note: 'No player games recorded',
-      emptyMessage: 'Sim regular-season games to populate player league leaders.',
+      note: 'No games recorded',
+      emptyMessage:
+        scope === 'rookies'
+          ? 'No rookie stats yet. Rookies appear once they log regular-season minutes.'
+          : scope === 'sophomores'
+            ? 'No sophomore stats yet. Sophomores need a prior draft class in this run.'
+            : 'Sim regular-season games to populate player league leaders.',
       totalCount: 0,
     };
   }
@@ -521,8 +866,9 @@ function buildPlayerLeaderBoard(
   const qualified = statsRows.filter(
     (row) => row.gamesPlayed >= minGames && meetsAttemptMinimum(row, category, minAttempts),
   );
+  const subject = scope === 'rookies' ? 'rookie' : scope === 'sophomores' ? 'sophomore' : 'player';
   const noteParts = [
-    `${String(qualified.length)} qualified player${qualified.length === 1 ? '' : 's'}`,
+    `${String(qualified.length)} qualified ${subject}${qualified.length === 1 ? '' : 's'}`,
     `min ${String(minGames)} GP`,
   ];
   if (minAttempts !== null && attemptLabel !== null) {
@@ -537,18 +883,17 @@ function buildPlayerLeaderBoard(
         ? `${gamesPlayedLabel} and ${String(minAttempts)} ${attemptLabel}`
         : gamesPlayedLabel;
     return {
-      scope: 'players',
+      scope,
       category,
       mode,
       entries: [],
       userBest: null,
       note,
-      emptyMessage: `No qualified ${meta.label} leaders yet. Players need ${qualifier}.`,
+      emptyMessage: `No qualified ${meta.label} leaders yet. ${subject[0]?.toUpperCase() ?? ''}${subject.slice(1)}s need ${qualifier}.`,
       totalCount: 0,
     };
   }
 
-  const { playerById, teamById } = teamMaps(state);
   const drafts: LeaderDraft[] = [];
   for (const row of qualified) {
     const total = playerMetricTotal(row, category);
@@ -573,9 +918,9 @@ function buildPlayerLeaderBoard(
   }
 
   sortLeaderDrafts(drafts, meta);
-  const entries = finalizeEntries(drafts, meta, mode, 'players');
+  const entries = finalizeEntries(drafts, meta, mode, scope);
   return {
-    scope: 'players',
+    scope,
     category,
     mode,
     entries: entries.slice(0, LEADER_BOARD_LIMIT),

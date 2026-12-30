@@ -75,15 +75,22 @@ function makeState(input: {
   readonly stats: readonly HotSeatPlayerSeasonStats[];
   readonly games?: readonly HotSeatGameSummary[];
   readonly userTeamId?: string;
+  readonly seasonYear?: number;
+  readonly priorRegularStats?: readonly HotSeatPlayerSeasonStats[];
+  readonly history?: readonly unknown[];
 }): HotSeatState {
   return {
     userTeamId: input.userTeamId ?? 'thunder',
     teams: TEAMS,
     players: input.players,
+    seasonKey: '2025-26',
+    seasonYear: input.seasonYear ?? 2026,
+    history: input.history ?? [],
     season: {
       completedRegularSlots: 82,
       games: input.games ?? [],
       playerStats: input.stats,
+      priorRegularStats: input.priorRegularStats,
       health: {},
     },
   } as unknown as HotSeatState;
@@ -457,6 +464,76 @@ describe('buildLeaderBoard player impact', () => {
   });
 });
 
+describe('class and record scopes', () => {
+  test('ranks rookie ladder and sophomore leap boards', () => {
+    const rookie = {
+      ...player('r1', 'thunder', 'Rookie Star'),
+      isRookie: true,
+      draftYear: 2026,
+      age: 19,
+    } as unknown as HotSeatPlayer;
+    const sophomore = {
+      ...player('s1', 'lakers', 'Sophomore Star'),
+      isRookie: false,
+      draftYear: 2025,
+      age: 21,
+    } as unknown as HotSeatPlayer;
+    const state = makeState({
+      players: [rookie, sophomore],
+      stats: [
+        statLine({ playerId: 'r1', points: 800, rebounds: 240, assists: 160 }),
+        statLine({ playerId: 's1', teamId: 'lakers', points: 1600, rebounds: 400, assists: 300 }),
+      ],
+      seasonYear: 2026,
+      priorRegularStats: [
+        statLine({ playerId: 's1', teamId: 'lakers', points: 1200, rebounds: 350, assists: 250 }),
+      ],
+    });
+
+    const rookies = buildLeaderBoard(state, 'rookies', 'ladder', 'per-game');
+    expect(rookies.scope).toBe('rookies');
+    expect(rookies.entries).toHaveLength(1);
+    expect(rookies.entries[0]?.displayName).toBe('Rookie Star');
+    expect(rookies.entries[0]?.displayValue).toMatch(/^\d+\.\d$/);
+    expect(rookies.note).toContain('rookies');
+
+    const sophomores = buildLeaderBoard(state, 'sophomores', 'leap', 'per-game');
+    expect(sophomores.scope).toBe('sophomores');
+    expect(sophomores.entries).toHaveLength(1);
+    expect(sophomores.entries[0]?.displayName).toBe('Sophomore Star');
+    expect(sophomores.entries[0]?.displayValue).toMatch(/^[+−]?\d+\.\d$/);
+    expect(sophomores.note).toContain('EFF/G change');
+  });
+
+  test('builds record-book leaderboards from archived season leaders', () => {
+    const state = makeState({
+      players: [player('p1', 'thunder', 'Kevin Durant')],
+      stats: [statLine({ playerId: 'p1', points: 2000 })],
+      history: [
+        {
+          seasonKey: '2012-13',
+          leaders: [
+            {
+              category: 'points',
+              playerId: 'old-star',
+              displayName: 'Old Star',
+              teamId: 'thunder',
+              teamName: 'Oklahoma City Thunder',
+              value: 32.1,
+              displayValue: '32.1',
+            },
+          ],
+        },
+      ],
+    });
+    const board = buildLeaderBoard(state, 'records', 'seasonPoints', 'per-game');
+    expect(board.scope).toBe('records');
+    expect(board.entries.map((entry) => entry.displayName)).toEqual(['Old Star', 'Kevin Durant']);
+    expect(board.entries[0]?.displayValue).toBe('32.1');
+    expect(board.note).toContain('archived season');
+  });
+});
+
 describe('leader helpers', () => {
   test('falls back to a category that exists for the scope', () => {
     expect(categoriesForScope('games')).toEqual([
@@ -468,6 +545,9 @@ describe('leader helpers', () => {
       'threes',
     ]);
     expect(categoriesForScope('players')).toContain('impact');
+    expect(categoriesForScope('rookies')[0]).toBe('ladder');
+    expect(categoriesForScope('sophomores')[0]).toBe('leap');
+    expect(categoriesForScope('records')).toContain('gamePoints');
     expect(resolveLeaderCategory('players', 'oppPoints')).toBe('points');
     expect(resolveLeaderCategory('games', 'fgPct')).toBe('points');
     expect(resolveLeaderCategory('teams', 'oppPoints')).toBe('oppPoints');

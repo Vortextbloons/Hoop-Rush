@@ -264,7 +264,7 @@ describe('buildHotSeatPlayerProduction', () => {
 
     const rows = buildHotSeatPlayerProduction(players, lines);
 
-    expect(rows.map((row) => row.player.playerId)).toEqual([
+    expect(rows.map((row) => String(row.player.playerId))).toEqual([
       'scorer-a',
       'scorer-b',
       'scorer-c',
@@ -280,7 +280,7 @@ describe('buildHotSeatPlayerProduction', () => {
 
     const rows = buildHotSeatPlayerProduction(players, []);
 
-    expect(rows.map((row) => row.player.playerId)).toEqual(['p-high', 'p-low']);
+    expect(rows.map((row) => String(row.player.playerId))).toEqual(['p-high', 'p-low']);
     expect(rows.every((row) => row.line === null)).toBe(true);
   });
 });

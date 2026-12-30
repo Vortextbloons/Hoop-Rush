@@ -439,6 +439,7 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     frozenOutcome: null,
     patienceEvents: [],
     leagueTransactions: [],
+    injuryEvents: [],
   };
   return hotSeatStateSchema.parse(state);
 }

@@ -6,6 +6,7 @@
     HotSeatTeam,
     RewritePlayoffSeries,
   } from '@hoop-rush/data-contracts';
+  import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
   import { seriesWinnerOf } from '@hoop-rush/engine';
   import { flip } from 'svelte/animate';
   import {
@@ -419,6 +420,10 @@
     return matches.at(-1) ?? null;
   });
 
+  const userSeriesActive = $derived(
+    userLatestSeries !== null && seriesWinnerOf(userLatestSeries, NBA_PLAYOFF_SERIES_WINS) === null,
+  );
+
   const userEliminatedRound = $derived.by((): string | null => {
     if (playoffs === null || userIsChampion) return null;
     if (playoffs.userFinish === null || playoffs.userFinish === 'missed') return null;
@@ -464,7 +469,7 @@
   });
 
   const activeSeriesWinnerId = $derived(
-    activeSeries === null ? null : seriesWinnerOf(activeSeries, 4),
+    activeSeries === null ? null : seriesWinnerOf(activeSeries, NBA_PLAYOFF_SERIES_WINS),
   );
   const activeSeriesNextVenue = $derived.by(() => {
     if (activeSeries === null || activeSeriesWinnerId !== null) return null;
@@ -1057,6 +1062,17 @@
             >
               <Play size={14} aria-hidden="true" /> Sim next game
             </Button>
+            {#if userSeriesActive}
+              <Button
+                tone="secondary"
+                size="sm"
+                loading={controller.busy}
+                disabled={controller.busy || controller.batchSimulating}
+                onclick={() => void controller.simPlayoffSeries()}
+              >
+                <FastForward size={14} aria-hidden="true" /> Sim series
+              </Button>
+            {/if}
           {/if}
           <Button tone="ghost" size="sm" onclick={() => controller.setTab('league')}>
             League &amp; history <ArrowRight size={13} aria-hidden="true" />

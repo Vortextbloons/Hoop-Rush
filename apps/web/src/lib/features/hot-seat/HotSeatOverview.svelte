@@ -48,13 +48,16 @@
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
             <HotSeatOverviewMarquee {controller} {run} />
+            <HotSeatOverviewLeague {controller} {run} />
             <HotSeatOverviewSchedule {controller} {run} />
           {:else if run.phase === 'playoffs'}
-            <div class="hs-overview-playoffs">
+            <div class="hs-overview-playoffs grid gap-[0.9rem]">
               <HotSeatGameDay {controller} {run} />
+              <HotSeatOverviewLeague {controller} {run} />
             </div>
           {:else}
             <HotSeatPhaseDesk {controller} {run} />
+            <HotSeatOverviewLeague {controller} {run} />
           {/if}
         </div>
       {/key}
@@ -126,8 +129,6 @@
       </div>
     </section>
   {/if}
-
-  <HotSeatOverviewLeague {controller} {run} />
 </div>
 
 <style>

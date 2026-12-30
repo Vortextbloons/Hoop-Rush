@@ -24,6 +24,7 @@ import {
   tradeLedgerStats,
 } from './insights.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
+import { buildHotSeatSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
 
@@ -92,6 +93,7 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
     awards: awardsView.winners,
     honorTeams: awardsView.teams,
     leaders: leadersForState(state),
+    records: buildHotSeatSeasonRecordBook(state),
     retirements: state.progression?.retirements ?? [],
   };
 }

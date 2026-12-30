@@ -11,6 +11,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import HotSeatPowerBoard from './HotSeatPowerBoard.svelte';
   import {
     cutoffContextOf,
     formatGamesBehind,
@@ -248,6 +249,8 @@
   <p class="m-0 text-center text-xs text-[var(--hs-muted)] sm:text-left">
     Tap any team to see its roster, player ratings, contracts, and season stats.
   </p>
+
+  <HotSeatPowerBoard {run} {onTeamSelect} />
 </div>
 
 <style>

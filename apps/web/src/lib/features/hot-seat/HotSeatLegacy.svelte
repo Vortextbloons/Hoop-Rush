@@ -15,7 +15,10 @@
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
+  import HotSeatDraftRecap from './HotSeatDraftRecap.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import HotSeatRecordBook from './HotSeatRecordBook.svelte';
+  import HotSeatTimeline from './HotSeatTimeline.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import { archiveLeaderGroups } from './hot-seat-leaders.ts';
   import {
@@ -63,19 +66,6 @@
     readonly isCurrent: boolean;
   }
 
-  interface UserGameResult {
-    readonly gameId: string;
-    readonly phase: 'regular' | 'playoff';
-    readonly isHome: boolean;
-    readonly userScore: number;
-    readonly opponentScore: number;
-    readonly opponentAbbreviation: string;
-    readonly margin: number;
-    readonly won: boolean;
-    readonly round: number | null;
-    readonly gameOrdinal: number | null;
-  }
-
   const GRADE_ORDER: readonly string[] = [
     'A+',
     'A',
@@ -111,22 +101,12 @@
     return { seasonKey, wins, losses, pct: wins / games, isCurrent };
   }
 
-  function gameLineNote(game: UserGameResult): string {
-    const venue = game.isHome ? 'vs' : '@';
-    const phase =
-      game.phase === 'playoff'
-        ? ` · R${String(game.round ?? '?')} G${String(game.gameOrdinal ?? '?')}`
-        : '';
-    return `${venue} ${game.opponentAbbreviation} · ${game.won ? 'W' : 'L'} ${String(game.userScore)}–${String(game.opponentScore)}${phase}`;
-  }
-
   const userTeam = $derived(userTeamOf(run));
   const currentRecord = $derived(userRecordOf(run));
   const reversedHistory = $derived([...run.history].reverse());
   const currentSeasonArchived = $derived(
     run.history.some((archive) => archive.seasonKey === run.seasonKey),
   );
-  const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
 
   const stretchBadges = $derived(
     run.header.stretchBadges.length > 0
@@ -316,72 +296,6 @@
     }
     return rows;
   });
-
-  const currentSeasonGames = $derived.by((): readonly UserGameResult[] => {
-    const userTeamId = run.userTeamId;
-    return [...run.season.games]
-      .filter((game) => game.homeTeamId === userTeamId || game.awayTeamId === userTeamId)
-      .sort(
-        (left, right) =>
-          left.dayOffset - right.dayOffset ||
-          left.slot - right.slot ||
-          left.gameId.localeCompare(right.gameId),
-      )
-      .map((game) => {
-        const isHome = game.homeTeamId === userTeamId;
-        const userScore = isHome ? game.homePoints : game.awayPoints;
-        const opponentScore = isHome ? game.awayPoints : game.homePoints;
-        const opponentTeamId = isHome ? game.awayTeamId : game.homeTeamId;
-        const opponent = teamById.get(opponentTeamId);
-        return {
-          gameId: game.gameId,
-          phase: game.phase,
-          isHome,
-          userScore,
-          opponentScore,
-          opponentAbbreviation: opponent?.abbreviation ?? opponentTeamId.slice(0, 3).toUpperCase(),
-          margin: userScore - opponentScore,
-          won: userScore > opponentScore,
-          round: game.round,
-          gameOrdinal: game.gameOrdinal,
-        };
-      });
-  });
-
-  const gameHighlights = $derived.by(
-    (): {
-      readonly highestPoints: UserGameResult | null;
-      readonly biggestWin: UserGameResult | null;
-      readonly longestWinStreak: number;
-      readonly currentWinStreak: number;
-    } => {
-      if (currentSeasonGames.length === 0) {
-        return {
-          highestPoints: null,
-          biggestWin: null,
-          longestWinStreak: 0,
-          currentWinStreak: 0,
-        };
-      }
-      let highestPoints: UserGameResult | null = null;
-      let biggestWin: UserGameResult | null = null;
-      let longestWinStreak = 0;
-      let currentWinStreak = 0;
-      for (const game of currentSeasonGames) {
-        if (highestPoints === null || game.userScore > highestPoints.userScore) {
-          highestPoints = game;
-        }
-        if (game.won) {
-          currentWinStreak += 1;
-          if (currentWinStreak > longestWinStreak) longestWinStreak = currentWinStreak;
-          if (biggestWin === null || game.margin > biggestWin.margin) biggestWin = game;
-        } else {
-          currentWinStreak = 0;
-        }
-      }
-      return { highestPoints, biggestWin, longestWinStreak, currentWinStreak };
-    },
-  );
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
@@ -877,89 +791,7 @@
             </Panel>
           </div>
         {:else if section === 'moves'}
-          <div class="grid gap-4 lg:grid-cols-2">
-            <Panel as="section" padding="md" class="hs-glass grid content-start gap-3">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p class="hs-kicker">Front office</p>
-                  <h3 class="hs-heading m-0 mt-0.5">GM ledger</h3>
-                </div>
-                <Badge tone="neutral">{run.gmLedger.length} moves</Badge>
-              </div>
-              {#if run.gmLedger.length === 0}
-                <EmptyState
-                  surface="none"
-                  title="No GM moves yet"
-                  message="Trades and draft picks you make will build the franchise ledger here."
-                />
-              {:else}
-                <ul class="m-0 grid list-none gap-2 p-0">
-                  {#each [...run.gmLedger].reverse() as entry (entry.entryId)}
-                    <li class="hs-legacy-move">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <Badge tone={entry.kind === 'trade' ? 'accent' : 'primary'}>
-                          {entry.kind === 'trade' ? 'Trade' : `Pick #${String(entry.pickNumber)}`}
-                        </Badge>
-                        <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
-                          {entry.seasonKey}
-                        </span>
-                        {#if entry.kind === 'draft-pick'}
-                          <span class="text-xs text-[var(--hs-muted)]">
-                            {entry.prospectName} · {entry.teamName}
-                          </span>
-                        {:else}
-                          <span class="text-xs text-[var(--hs-muted)]">
-                            {entry.partnerTeamName}
-                          </span>
-                        {/if}
-                      </div>
-                      <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
-                        {entry.note}
-                      </p>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </Panel>
-
-            <Panel as="section" padding="md" class="hs-glass grid content-start gap-3">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p class="hs-kicker">League wire</p>
-                  <h3 class="hs-heading m-0 mt-0.5">Around the league</h3>
-                </div>
-                <Badge tone="neutral">{run.leagueTransactions.length} trades</Badge>
-              </div>
-              {#if run.leagueTransactions.length === 0}
-                <EmptyState
-                  surface="none"
-                  title="No league moves yet"
-                  message="Trades around the league will be logged here as other front offices wheel and deal."
-                />
-              {:else}
-                <ul class="m-0 grid list-none gap-2 p-0">
-                  {#each [...run.leagueTransactions].reverse() as transaction (transaction.transactionId)}
-                    <li class="hs-legacy-move">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <Badge tone="neutral">League trade</Badge>
-                        <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
-                          {transaction.seasonKey}
-                        </span>
-                        {#if transaction.slot !== null}
-                          <span class="font-mono text-[0.65rem] text-[var(--hs-dim)]">
-                            Slot {transaction.slot}
-                          </span>
-                        {/if}
-                      </div>
-                      <p class="m-0 text-sm leading-relaxed text-[var(--hs-muted)]">
-                        {transaction.summary}
-                      </p>
-                    </li>
-                  {/each}
-                </ul>
-              {/if}
-            </Panel>
-          </div>
+          <HotSeatTimeline {run} />
         {:else}
           <div class="grid gap-4">
             <Panel as="section" padding="md" class="hs-glass grid gap-3">
@@ -1051,87 +883,8 @@
               </StatGrid>
             </Panel>
 
-            <Panel as="section" padding="md" class="hs-glass grid gap-3">
-              <div class="flex flex-wrap items-start justify-between gap-2">
-                <div>
-                  <p class="hs-kicker">Current season · {run.seasonKey}</p>
-                  <h3 class="hs-heading m-0 mt-0.5">Single-game highs</h3>
-                  <p class="m-0 mt-1 max-w-prose text-xs text-[var(--hs-muted)]">
-                    Every recorded game this season, regular season and playoffs.
-                  </p>
-                </div>
-                <Badge tone="neutral">
-                  {currentRecord.wins}–{currentRecord.losses}
-                </Badge>
-              </div>
-              <StatGrid columns={3} mobile={1} gap="sm">
-                <StatTile
-                  label="Most points"
-                  value={gameHighlights.highestPoints !== null
-                    ? String(gameHighlights.highestPoints.userScore)
-                    : '—'}
-                  note={gameHighlights.highestPoints !== null
-                    ? gameLineNote(gameHighlights.highestPoints)
-                    : 'No games played yet'}
-                  surface="tile"
-                  size="lg"
-                />
-                <StatTile
-                  label="Biggest win margin"
-                  value={gameHighlights.biggestWin !== null
-                    ? `+${String(gameHighlights.biggestWin.margin)}`
-                    : '—'}
-                  note={gameHighlights.biggestWin !== null
-                    ? gameLineNote(gameHighlights.biggestWin)
-                    : currentSeasonGames.length === 0
-                      ? 'No games played yet'
-                      : 'No wins recorded yet'}
-                  surface="tile"
-                  size="lg"
-                />
-                <StatTile
-                  label="Longest win streak"
-                  value={currentSeasonGames.length === 0
-                    ? '—'
-                    : String(gameHighlights.longestWinStreak)}
-                  note={currentSeasonGames.length === 0
-                    ? 'No games played yet'
-                    : `${String(currentSeasonGames.length)} GP${gameHighlights.currentWinStreak > 0 ? ` · Current ${String(gameHighlights.currentWinStreak)}W` : ''}`}
-                  surface="tile"
-                  size="lg"
-                />
-              </StatGrid>
-            </Panel>
-
-            {#if draftPicks.length > 0}
-              <Panel as="section" padding="md" class="hs-glass grid gap-3">
-                <div class="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <p class="hs-kicker">Draft ledger</p>
-                    <h3 class="hs-heading m-0 mt-0.5">Draft picks made</h3>
-                  </div>
-                  <Badge tone="primary">{draftPicks.length} picks</Badge>
-                </div>
-                <ul class="m-0 grid list-none gap-2 p-0 sm:grid-cols-2">
-                  {#each draftPicks as pick (pick.entryId)}
-                    <li class="hs-legacy-move">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <Badge tone="primary">Pick #{pick.pickNumber}</Badge>
-                        <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
-                          {pick.seasonKey} · Round {pick.round}
-                        </span>
-                      </div>
-                      <strong class="font-display text-base leading-tight font-extrabold uppercase">
-                        {pick.prospectName}
-                      </strong>
-                      <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
-                        {pick.note}
-                      </p>
-                    </li>
-                  {/each}
-                </ul>
-              </Panel>
-            {/if}
+            <HotSeatRecordBook {run} />
+            <HotSeatDraftRecap {run} />
           </div>
         {/if}
       </div>

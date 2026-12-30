@@ -429,6 +429,23 @@ function applyPostGameHealth(
       health.injuryLabel =
         INJURY_LABELS[injuryRng.nextInt(0, INJURY_LABELS.length - 1)] ?? 'injury';
       health.fatigue = round2(clamp(health.fatigue + 8, 0, 100));
+      const eventId = `${descriptor.gameId}:${line.playerId}`;
+      if (!state.injuryEvents.some((event) => event.eventId === eventId)) {
+        state.injuryEvents.push({
+          eventId,
+          seasonKey: state.seasonKey,
+          seasonYear: state.seasonYear,
+          dayOffset: descriptor.dayOffset,
+          slot: descriptor.phase === 'regular' ? descriptor.slot : null,
+          phase: descriptor.phase,
+          teamId: side.teamId,
+          playerId: player.playerId,
+          displayName: player.displayName,
+          injuryLabel: health.injuryLabel,
+          gamesOut: duration,
+        });
+        if (state.injuryEvents.length > 300) state.injuryEvents = state.injuryEvents.slice(-300);
+      }
     }
     const load = teamHealth.trainingLoad;
     const isUser = side.teamId === state.userTeamId;
@@ -601,6 +618,10 @@ export function simulateHotSeatGame(
     homePoints: result.homePoints,
     awayPoints: result.awayPoints,
     overtimePeriods: result.overtimePeriods,
+    largestDeficit: {
+      home: result.largestDeficit.home,
+      away: result.largestDeficit.away,
+    },
     ...(boxScore === undefined ? {} : { boxScore }),
     ...(lineups === undefined ? {} : { lineups }),
   };
