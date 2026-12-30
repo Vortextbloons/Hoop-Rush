@@ -1,6 +1,7 @@
 import type { EraSimulationProfile, HotSeatState } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
+import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings } from '../projections.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
@@ -82,6 +83,7 @@ export function advanceHotSeatRegular(
   context: EngineContext,
 ): { simulatedSlots: number; gamesSimulated: number; userGamesSimulated: number } {
   if (state.season.completedRegularSlots >= 82) {
+    ensureHotSeatAwardsLocks(state);
     ensureHotSeatPlayoffsSeeded(state);
     return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0 };
   }
@@ -123,11 +125,13 @@ export function advanceHotSeatRegular(
       }
     }
     state.season.completedRegularSlots = slot;
+    ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
     runProactiveAiTrades(state, slot);
   }
   if (state.season.completedRegularSlots >= 82) {
+    ensureHotSeatAwardsLocks(state);
     ensureHotSeatPlayoffsSeeded(state);
     updateEndOfSeasonBadge(state);
     state.phase = 'playoffs';

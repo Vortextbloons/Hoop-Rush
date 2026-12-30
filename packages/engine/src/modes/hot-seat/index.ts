@@ -24,6 +24,17 @@ export {
   buildHotSeatSeasonArchive,
   championHistoryOf,
 } from './history.ts';
+export {
+  buildHotSeatAwardsView,
+  ensureHotSeatAwardsLocks,
+  HOT_SEAT_ALL_STAR_SLOT,
+  hotSeatRegularStatsRows,
+  lockHotSeatFinalsMvp,
+  type HotSeatAwardRaceView,
+  type HotSeatAwardsView,
+  type HotSeatHonorTeamView,
+} from './awards.ts';
+export { scheduleForState as hotSeatScheduleForState } from './phases/game-sim.ts';
 export { advanceHotSeatRegular } from './phases/regular-season.ts';
 export {
   advanceHotSeatPlayoffs,

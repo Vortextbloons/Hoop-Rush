@@ -15,6 +15,7 @@ import {
   winsNeededForBestOf,
   PLAYOFF_OPENING_PAIRS,
 } from '../../../league/playoffs.ts';
+import { ensureHotSeatAwardsLocks, lockHotSeatFinalsMvp } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
 import { simulateHotSeatGame } from './game-sim.ts';
@@ -246,12 +247,15 @@ function advanceHotSeatPlayoffStep(
   context: EngineContext,
   gameBudget?: number,
 ): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number } {
+  ensureHotSeatAwardsLocks(state);
   ensureHotSeatPlayoffsSeeded(state);
   const playoffs = state.playoffs;
   if (playoffs === null)
     return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0 };
-  if (playoffs.championTeamId !== null)
+  if (playoffs.championTeamId !== null) {
+    lockHotSeatFinalsMvp(state);
     return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0 };
+  }
   const active = playoffs.series
     .filter((series) => seriesWinner(series) === null)
     .sort(
@@ -320,6 +324,7 @@ function advanceHotSeatPlayoffStep(
     if (champion !== null) {
       playoffs.championTeamId = champion as FranchiseId;
       if (champion === state.userTeamId) playoffs.userFinish = 'champion';
+      lockHotSeatFinalsMvp(state);
       updatePlayoffBadges(state);
       return {
         championReached: true,

@@ -1,7 +1,16 @@
 <script lang="ts">
-  import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import type {
+    HotSeatGameBoxScoreLine,
+    HotSeatGameSummary,
+    HotSeatState,
+    HotSeatTeam,
+    RewritePlayoffSeries,
+  } from '@hoop-rush/data-contracts';
   import AwardCard from '#lib/components/screens/AwardCard.svelte';
+  import SeriesRecap from '#lib/components/screens/SeriesRecap.svelte';
   import ConferenceStandingsTable from '#lib/components/basketball/ConferenceStandingsTable.svelte';
+  import type { BracketSeries } from '#lib/components/basketball/playoff-bracket.js';
+  import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -10,6 +19,9 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import type { SeriesRecapGame } from '#lib/components/ui/types.js';
+  import HotSeatAwards from './HotSeatAwards.svelte';
+  import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
@@ -29,7 +41,7 @@
     run: HotSeatState;
   } = $props();
 
-  type LeagueSection = 'standings' | 'playoffs' | 'patience' | 'history';
+  type LeagueSection = 'standings' | 'awards' | 'playoffs' | 'patience' | 'history';
   let section = $state<LeagueSection>('standings');
 
   const standings = $derived(controller.standings);
@@ -39,11 +51,106 @@
   const patienceLoading = $derived(controller.queryLoading['patience'] === true);
   const patienceError = $derived(controller.queryErrors['patience'] ?? null);
   const userTeam = $derived(userTeamOf(run));
-  const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
+  const teamById = $derived(
+    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+  );
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
+  const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
   const userPatience = $derived(
     patience?.players.filter((player) => player.teamId === run.userTeamId) ?? [],
   );
+
+  let selectedSeriesId = $state<string | null>(null);
+  const selectedSeries = $derived.by((): RewritePlayoffSeries | null => {
+    if (latestPlayoffs === null || latestPlayoffs.series.length === 0) return null;
+    if (selectedSeriesId !== null) {
+      const found = latestPlayoffs.series.find((entry) => entry.seriesId === selectedSeriesId);
+      if (found !== undefined) return found;
+    }
+    const userSeries = latestPlayoffs.series
+      .filter((entry) => entry.highTeamId === run.userTeamId || entry.lowTeamId === run.userTeamId)
+      .at(-1);
+    return userSeries ?? latestPlayoffs.series.at(-1) ?? null;
+  });
+
+  const playoffSummaryByKey = $derived.by(() => {
+    const map = new Map<string, HotSeatGameSummary>();
+    if (!viewingCurrentPlayoffs) return map;
+    for (const game of run.season.games) {
+      if (game.phase !== 'playoff') continue;
+      map.set(game.gameId, game);
+      if (game.seriesId !== null && game.gameOrdinal !== null) {
+        map.set(`${game.seriesId}|${String(game.gameOrdinal)}`, game);
+      }
+    }
+    return map;
+  });
+
+  const selectedSeriesRecap = $derived.by((): SeriesRecapGame[] => {
+    if (selectedSeries === null) return [];
+    const focusTeamId =
+      selectedSeries.highTeamId === run.userTeamId || selectedSeries.lowTeamId === run.userTeamId
+        ? run.userTeamId
+        : selectedSeries.highTeamId;
+    return selectedSeries.games.map((game) => {
+      const summary =
+        playoffSummaryByKey.get(game.gameId) ??
+        playoffSummaryByKey.get(`${selectedSeries.seriesId}|${String(game.gameOrdinal)}`) ??
+        null;
+      const focusHome = game.homeTeamId === focusTeamId;
+      return {
+        gameNumber: game.gameOrdinal,
+        won: game.winnerTeamId === focusTeamId,
+        score: `${String(focusHome ? game.homePoints : game.awayPoints)}–${String(focusHome ? game.awayPoints : game.homePoints)}`,
+        overtime: (summary?.overtimePeriods ?? 0) > 0,
+        note: focusHome ? 'HOME' : 'AWAY',
+      };
+    });
+  });
+
+  let boxModal = $state<{
+    readonly awayTeam: HotSeatTeam;
+    readonly homeTeam: HotSeatTeam;
+    readonly awayPoints: number;
+    readonly homePoints: number;
+    readonly overtimePeriods: number;
+    readonly gameLabel: string;
+    readonly boxScore: readonly HotSeatGameBoxScoreLine[] | null;
+  } | null>(null);
+
+  function teamOf(teamId: string): HotSeatTeam {
+    return (
+      teamById.get(teamId) ?? {
+        teamId: teamId as HotSeatTeam['teamId'],
+        displayName: teamId,
+        abbreviation: teamId.slice(0, 3).toUpperCase(),
+        conference: 'west',
+        gmPersonality: 'balanced',
+      }
+    );
+  }
+
+  function handleSeriesSelect(entry: BracketSeries): void {
+    selectedSeriesId = entry.seriesId;
+  }
+
+  function openPlayoffGame(series: RewritePlayoffSeries, gameOrdinal: number): void {
+    const game = series.games.find((entry) => entry.gameOrdinal === gameOrdinal);
+    if (game === undefined) return;
+    const summary =
+      playoffSummaryByKey.get(game.gameId) ??
+      playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ??
+      null;
+    boxModal = {
+      awayTeam: teamOf(game.awayTeamId),
+      homeTeam: teamOf(game.homeTeamId),
+      awayPoints: summary?.awayPoints ?? game.awayPoints,
+      homePoints: summary?.homePoints ?? game.homePoints,
+      overtimePeriods: summary?.overtimePeriods ?? 0,
+      gameLabel: `${run.seasonKey} · R${String(series.round)} G${String(game.gameOrdinal)}`,
+      boxScore: summary?.boxScore ?? null,
+    };
+  }
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
@@ -58,6 +165,7 @@
       onchange={(next) => (section = next)}
       options={[
         { value: 'standings', label: 'Standings' },
+        { value: 'awards', label: 'Awards' },
         { value: 'playoffs', label: 'Playoffs' },
         { value: 'patience', label: 'Patience' },
         { value: 'history', label: 'History' },
@@ -111,21 +219,46 @@
         </Panel>
       </div>
     {/if}
+  {:else if section === 'awards'}
+    <HotSeatAwards {run} />
   {:else if section === 'playoffs'}
-    <Panel as="section" padding="md" class="hs-glass">
-      {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
-        <HotSeatBracket
-          teams={run.teams}
-          seasonKey={run.seasonKey}
-          userTeamId={run.userTeamId}
-          playoffs={latestPlayoffs}
-        />
-      {:else}
-        <p class="m-0 text-sm text-[var(--hs-muted)]">
-          Finish the 82-game regular season to seed the playoff bracket.
-        </p>
+    <div class="grid gap-4">
+      <Panel as="section" padding="md" class="hs-glass">
+        {#if latestPlayoffs !== null && latestPlayoffs.series.length > 0}
+          <HotSeatBracket
+            teams={run.teams}
+            seasonKey={viewingCurrentPlayoffs
+              ? run.seasonKey
+              : (run.history.at(-1)?.seasonKey ?? run.seasonKey)}
+            userTeamId={run.userTeamId}
+            playoffs={latestPlayoffs}
+            selectedSeriesId={selectedSeries?.seriesId ?? null}
+            onSeriesSelect={handleSeriesSelect}
+          />
+        {:else}
+          <p class="m-0 text-sm text-[var(--hs-muted)]">
+            Finish the 82-game regular season to seed the playoff bracket.
+          </p>
+        {/if}
+      </Panel>
+
+      {#if selectedSeries !== null && selectedSeriesRecap.length > 0}
+        <Panel as="section" padding="md" class="hs-glass grid gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="m-0 font-display text-xl font-extrabold uppercase">
+              {teamOf(selectedSeries.highTeamId).abbreviation} vs {teamOf(selectedSeries.lowTeamId)
+                .abbreviation} · Round {selectedSeries.round}
+            </h3>
+            <span class="text-xs text-[var(--hs-muted)]">Select a game for details</span>
+          </div>
+          <SeriesRecap
+            games={selectedSeriesRecap}
+            label="Series games"
+            onselect={(gameNumber) => openPlayoffGame(selectedSeries, gameNumber)}
+          />
+        </Panel>
       {/if}
-    </Panel>
+    </div>
   {:else if section === 'patience'}
     <Panel as="section" padding="md" class="hs-glass grid gap-3">
       <div class="flex items-center justify-between gap-2">
@@ -239,9 +372,55 @@
                 </p>
               {/if}
             </Disclosure>
+            {#if archive.playoffs !== null && archive.playoffs.series.length > 0}
+              <Disclosure summary="Playoff bracket" meta={`${archive.seasonKey} postseason`}>
+                <HotSeatBracket
+                  teams={run.teams}
+                  seasonKey={archive.seasonKey}
+                  userTeamId={run.userTeamId}
+                  playoffs={archive.playoffs}
+                  ariaLabel={`${archive.seasonKey} playoff bracket`}
+                />
+              </Disclosure>
+            {/if}
           </Panel>
         {/each}
       {/if}
     </div>
   {/if}
 </div>
+
+<DialogShell
+  open={boxModal !== null}
+  onOpenChange={(open) => {
+    if (!open) boxModal = null;
+  }}
+  layout="center"
+  size="xl"
+  contentClass="hs-dialog hs-theme"
+  closeLabel="Close box score"
+>
+  {#snippet header()}
+    {#if boxModal !== null}
+      <div>
+        <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">{boxModal.gameLabel}</p>
+        <h3 class="m-0 font-display text-2xl font-extrabold uppercase">
+          {boxModal.awayTeam.displayName} @ {boxModal.homeTeam.displayName}
+        </h3>
+      </div>
+    {/if}
+  {/snippet}
+  {#if boxModal !== null}
+    <HotSeatBoxScore
+      awayTeam={boxModal.awayTeam}
+      homeTeam={boxModal.homeTeam}
+      awayPoints={boxModal.awayPoints}
+      homePoints={boxModal.homePoints}
+      overtimePeriods={boxModal.overtimePeriods}
+      userTeamId={run.userTeamId}
+      seasonKey={run.seasonKey}
+      gameLabel={boxModal.gameLabel}
+      boxScore={boxModal.boxScore}
+    />
+  {/if}
+</DialogShell>

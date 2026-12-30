@@ -9,6 +9,7 @@ import {
   type PlayerId,
 } from '@hoop-rush/data-contracts';
 import { CONTENT_BIRD_INCUMBENT_POLICY, runOffseasonFreeAgency } from '../../../offseason/index.ts';
+import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
 import {
@@ -84,6 +85,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
       'hot seat offseason: a session already exists for this cycle; complete it instead of re-running the delegated offseason',
     );
   }
+  ensureHotSeatAwardsLocks(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
   applyHotSeatStarPatience(state);
   const snapshot = toTradeLeagueSnapshot(state);

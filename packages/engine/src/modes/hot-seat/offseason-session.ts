@@ -61,6 +61,7 @@ import {
   rosterNeedFor,
   waveForOverall,
 } from '../../offseason/market.ts';
+import { ensureHotSeatAwardsLocks } from './awards.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { applyHotSeatStarPatience, hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
@@ -564,6 +565,7 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
     }
     return existing;
   }
+  ensureHotSeatAwardsLocks(state);
   applyHotSeatStarPatience(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
   const session: HotSeatOffseasonState = {

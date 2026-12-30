@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { progressionRoleOf, simulatePlayerProgression } from '../../../progression/index.ts';
 import { minutesBaselineOf } from '../../../league/rotation.ts';
+import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncHotSeatCoachingTiers } from '../state.ts';
@@ -36,6 +37,7 @@ export function advanceHotSeatProgression(state: HotSeatState): {
   progressed: number;
   retirements: HotSeatRetirementRecord[];
 } {
+  ensureHotSeatAwardsLocks(state);
   const statsByPlayer = hotSeatPlayerStatsMap(state);
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
   const retirements: HotSeatRetirementRecord[] = [];

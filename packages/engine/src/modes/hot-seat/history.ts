@@ -1,6 +1,5 @@
 import {
   hotSeatReportCardSchema,
-  type HotSeatAwardWinner,
   type HotSeatPlayerLeader,
   type HotSeatReportCard,
   type HotSeatSeasonArchive,
@@ -9,8 +8,8 @@ import {
   type HotSeatScoreComponent,
   type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
+import { buildHotSeatAwardsView, ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from './awards.ts';
 import { computeHotSeatStandings } from './projections.ts';
-import { formatStatLine } from './phases/game-sim.ts';
 import {
   applyHotSeatMandateGradePolicy,
   buildHotSeatCapSummary,
@@ -24,97 +23,10 @@ import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import { getHotSeatScenarioRule } from './scenario-rules.ts';
 import { compareIds, round1 } from './util.ts';
 
-function awardsForState(state: HotSeatState): HotSeatAwardWinner[] {
-  const playersById = new Map(state.players.map((player) => [player.playerId, player]));
-  const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
-  const standings = computeHotSeatStandings(state);
-  const standingsByTeam = new Map(
-    [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
-  );
-  const maxGames = Math.max(
-    0,
-    ...[...standings.east, ...standings.west].map((row) => row.gamesPlayed),
-  );
-  const qualification = Math.max(1, Math.min(50, Math.round(0.6 * maxGames)));
-  const qualified = state.season.playerStats.filter(
-    (row) => row.gamesPlayed > 0 && row.gamesPlayed >= qualification,
-  );
-  const perGame = (value: number, games: number): number => (games === 0 ? 0 : value / games);
-  const mvpScore = (row: (typeof qualified)[number]): number => {
-    const games = row.gamesPlayed;
-    const winPct = standingsByTeam.get(row.teamId)?.winPct ?? 0.5;
-    return (
-      perGame(row.points, games) +
-      perGame(row.rebounds, games) * 0.8 +
-      perGame(row.assists, games) * 0.9 +
-      (winPct - 0.5) * 14
-    );
-  };
-  const defensiveScore = (row: (typeof qualified)[number]): number => {
-    const games = row.gamesPlayed;
-    const winPct = standingsByTeam.get(row.teamId)?.winPct ?? 0.5;
-    const player = playersById.get(row.playerId);
-    const defenseRating =
-      player === undefined
-        ? 70
-        : (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense) / 2;
-    return (
-      perGame(row.steals, games) * 1.8 +
-      perGame(row.blocks, games) * 1.7 +
-      perGame(row.rebounds, games) * 0.15 +
-      defenseRating * 0.1 +
-      winPct * 3
-    );
-  };
-  const winnerOf = (
-    awardId: string,
-    title: string,
-    pool: typeof qualified,
-    scoreOf: (row: (typeof qualified)[number]) => number,
-  ): HotSeatAwardWinner | null => {
-    const sorted = [...pool].sort(
-      (left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
-    );
-    const winner = sorted[0];
-    if (winner === undefined) return null;
-    const player = playersById.get(winner.playerId);
-    const team = teamsById.get(winner.teamId);
-    return {
-      awardId,
-      title,
-      playerId: winner.playerId,
-      displayName: player?.displayName ?? winner.playerId,
-      teamId: winner.teamId,
-      teamName: team?.displayName ?? winner.teamId,
-      statLine: formatStatLine(winner),
-    };
-  };
-  const awards: HotSeatAwardWinner[] = [];
-  const mvp = winnerOf('mvp', 'League MVP', qualified, mvpScore);
-  if (mvp !== null) awards.push(mvp);
-  const dpoy = winnerOf('dpoy', 'Defensive Player of the Year', qualified, defensiveScore);
-  if (dpoy !== null) awards.push(dpoy);
-  const rookies = qualified.filter((row) => playersById.get(row.playerId)?.isRookie === true);
-  const roy = winnerOf('rookie-of-the-year', 'Rookie of the Year', rookies, mvpScore);
-  if (roy !== null) awards.push(roy);
-  const championId = state.playoffs?.championTeamId ?? null;
-  if (championId !== null) {
-    const championRosterIds = new Set(
-      state.players
-        .filter((player) => player.teamId === championId)
-        .map((player) => player.playerId),
-    );
-    const finalsPool = qualified.filter((row) => championRosterIds.has(row.playerId));
-    const finalsMvp = winnerOf('finals-mvp', 'Finals MVP', finalsPool, mvpScore);
-    if (finalsMvp !== null) awards.push(finalsMvp);
-  }
-  return awards;
-}
-
 function leadersForState(state: HotSeatState): HotSeatPlayerLeader[] {
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
-  const rows = state.season.playerStats.filter((row) => row.gamesPlayed > 0);
+  const rows = hotSeatRegularStatsRows(state).filter((row) => row.gamesPlayed > 0);
   const leaders: HotSeatPlayerLeader[] = [];
   for (const category of ['points', 'rebounds', 'assists'] as const) {
     const field =
@@ -161,6 +73,7 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
       ? undefined
       : state.teams.find((team) => team.teamId === championTeamId);
   const userPlayoffFinish = state.playoffs?.userFinish ?? 'missed';
+  const awardsView = buildHotSeatAwardsView(state);
   return {
     seasonKey: state.seasonKey,
     seasonYear: state.seasonYear,
@@ -172,20 +85,19 @@ export function buildHotSeatSeasonArchive(state: HotSeatState): HotSeatSeasonArc
     userPlayoffFinish,
     standings: standingRows,
     playoffs: state.playoffs === null ? null : structuredClone(state.playoffs),
-    awards: awardsForState(state),
+    awards: awardsView.winners,
+    honorTeams: awardsView.teams,
     leaders: leadersForState(state),
     retirements: state.progression?.retirements ?? [],
   };
 }
 
 export function archiveHotSeatSeason(state: HotSeatState): HotSeatSeasonArchive {
+  const existing = state.history.find((entry) => entry.seasonKey === state.seasonKey);
+  if (existing !== undefined) return existing;
+  ensureHotSeatAwardsLocks(state);
   const archive = buildHotSeatSeasonArchive(state);
-  const existingIndex = state.history.findIndex((entry) => entry.seasonKey === archive.seasonKey);
-  if (existingIndex >= 0) {
-    state.history[existingIndex] = archive;
-  } else {
-    state.history.push(archive);
-  }
+  state.history.push(archive);
   return archive;
 }
 

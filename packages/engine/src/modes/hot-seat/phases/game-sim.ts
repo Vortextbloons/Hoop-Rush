@@ -1,6 +1,7 @@
 import type {
   EraSimulationProfile,
   FranchiseId,
+  HotSeatGameBoxScoreLine,
   HotSeatGameSummary,
   HotSeatPlayer,
   HotSeatPlayerHealth,
@@ -290,11 +291,11 @@ function recoverBeforeTipoff(state: HotSeatState, teamId: string, dayOffset: num
 }
 
 function ensurePlayerStats(
-  state: HotSeatState,
+  rows: HotSeatPlayerSeasonStats[],
   playerId: PlayerId,
   teamId: FranchiseId,
 ): HotSeatPlayerSeasonStats {
-  let entry = state.season.playerStats.find((row) => row.playerId === playerId);
+  let entry = rows.find((row) => row.playerId === playerId);
   if (entry === undefined) {
     entry = {
       playerId,
@@ -317,17 +318,20 @@ function ensurePlayerStats(
       ftm: 0,
       fta: 0,
     };
-    state.season.playerStats.push(entry);
+    rows.push(entry);
   }
   return entry;
 }
 
-function applyBoxStats(state: HotSeatState, result: LeagueGameResult): void {
+function accumulateBoxStats(
+  rows: HotSeatPlayerSeasonStats[],
+  result: LeagueGameResult,
+): void {
   for (const box of [result.home, result.away]) {
     const teamId = box.teamId as FranchiseId;
     for (const line of box.players) {
       if (line.seconds <= 0) continue;
-      const stats = ensurePlayerStats(state, line.playerId as PlayerId, teamId);
+      const stats = ensurePlayerStats(rows, line.playerId as PlayerId, teamId);
       stats.teamId = teamId;
       stats.gamesPlayed += 1;
       if (line.started) stats.starts += 1;
@@ -348,6 +352,25 @@ function applyBoxStats(state: HotSeatState, result: LeagueGameResult): void {
       stats.fta += line.fta;
     }
   }
+}
+
+function applyBoxStats(state: HotSeatState, result: LeagueGameResult): void {
+  accumulateBoxStats(state.season.playerStats, result);
+}
+
+function isFinalsGame(state: HotSeatState, descriptor: LeagueGameDescriptor): boolean {
+  if (descriptor.phase !== 'playoff' || state.playoffs === null) return false;
+  return descriptor.round === state.playoffs.totalRounds;
+}
+
+function applyFinalsStats(
+  state: HotSeatState,
+  descriptor: LeagueGameDescriptor,
+  result: LeagueGameResult,
+): void {
+  if (!isFinalsGame(state, descriptor)) return;
+  state.season.finalsPlayerStats ??= [];
+  accumulateBoxStats(state.season.finalsPlayerStats, result);
 }
 
 function applyPostGameHealth(
@@ -434,6 +457,55 @@ function applyPostGameHealth(
   }
 }
 
+/**
+ * Compact per-player lines for the calendar, copied verbatim from the played
+ * engine result. User games only (regular or playoff); AI-only games omit the
+ * field entirely so league-wide schedules stay small. Names and team ids are
+ * snapshotted from the selected sides at tip-off, so later trades or renames
+ * do not rewrite a finished game's box score. Pure projection: no RNG draws.
+ */
+function compactBoxScoreForUserGame(
+  state: HotSeatState,
+  result: LeagueGameResult,
+  sides: ReadonlyArray<SelectedSide>,
+): HotSeatGameBoxScoreLine[] | undefined {
+  const isUserGame =
+    result.homeTeamId === state.userTeamId || result.awayTeamId === state.userTeamId;
+  if (!isUserGame) return undefined;
+  const displayNameByPlayerId = new Map<string, string>();
+  for (const side of sides) {
+    for (const player of side.selected) {
+      displayNameByPlayerId.set(player.playerId, player.displayName);
+    }
+  }
+  const lines: HotSeatGameBoxScoreLine[] = [];
+  for (const box of [result.home, result.away]) {
+    const teamId = box.teamId as FranchiseId;
+    for (const line of box.players) {
+      if (line.seconds <= 0) continue;
+      lines.push({
+        playerId: line.playerId as PlayerId,
+        teamId,
+        displayName: displayNameByPlayerId.get(line.playerId) ?? line.playerId,
+        seconds: line.seconds,
+        points: line.points,
+        rebounds: line.rebounds,
+        assists: line.assists,
+        steals: line.steals,
+        blocks: line.blocks,
+        turnovers: line.turnovers,
+        fgm: line.fgm,
+        fga: line.fga,
+        tpm: line.tpm,
+        tpa: line.tpa,
+        ftm: line.ftm,
+        fta: line.fta,
+      });
+    }
+  }
+  return lines;
+}
+
 export interface HotSeatGameSimulation {
   readonly summary: HotSeatGameSummary;
   readonly result: LeagueGameResult;
@@ -479,7 +551,16 @@ export function simulateHotSeatGame(
     { side: homeSide, gapDays: homeGap },
     { side: awaySide, gapDays: awayGap },
   ]);
+  if (
+    descriptor.phase === 'playoff' &&
+    state.season.regularPlayerStats === undefined &&
+    state.season.completedRegularSlots >= 82
+  ) {
+    state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
+  }
   applyBoxStats(state, result);
+  applyFinalsStats(state, descriptor, result);
+  const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
   const summary: HotSeatGameSummary = {
     gameId: result.gameId,
     phase: result.phase,
@@ -493,6 +574,7 @@ export function simulateHotSeatGame(
     homePoints: result.homePoints,
     awayPoints: result.awayPoints,
     overtimePeriods: result.overtimePeriods,
+    ...(boxScore === undefined ? {} : { boxScore }),
   };
   state.season.games.push(summary);
   return { summary, result };

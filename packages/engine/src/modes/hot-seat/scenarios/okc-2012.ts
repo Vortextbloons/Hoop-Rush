@@ -7,7 +7,7 @@ export const OKC_2012_SCENARIO: HotSeatScenarioDefinition = {
   id: 'okc-2012',
   title: 'Keep the Core',
   premise:
-    'October 2012: the Harden extension gets done. Durant, Westbrook and Harden stay together in Oklahoma City — win two championships in four years before the bill and the clock run out.',
+    'October 2012: Oklahoma City passes on the Houston trade. Harden and Ibaka enter the final year of their rookie deals beside Durant and Westbrook — keep the trio together and win two championships in four years before the bill and the clock run out.',
   seasonYear: 2012,
   seasonKey: seasonKeySchema.parse('2012-13'),
   userTeamId: team('thunder'),

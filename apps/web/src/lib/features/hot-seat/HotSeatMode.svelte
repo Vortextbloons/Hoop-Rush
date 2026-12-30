@@ -4,6 +4,8 @@
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import HotSeatArenaBackdrop from './HotSeatArenaBackdrop.svelte';
+  import HotSeatAwardsNight from './HotSeatAwardsNight.svelte';
   import HotSeatEntry from './HotSeatEntry.svelte';
   import HotSeatHub from './HotSeatHub.svelte';
   import HotSeatReport from './HotSeatReport.svelte';
@@ -36,21 +38,30 @@
   const activeScenarioId = $derived(
     activeRun?.header.scenarioId ?? controller?.selectedScenarioId ?? 'okc-2012',
   );
+  const backdropMode = $derived<'entry' | 'hub'>(
+    controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry',
+  );
 </script>
 
 <PageShell
   as="section"
-  width="xl"
+  width="full"
   padding="none"
-  class="px-3 pt-3 pb-[calc(var(--bottom-chrome-height,0px)+1.5rem)] sm:px-5 sm:pt-5 md:pb-14"
+  class="px-3 pt-3 pb-[calc(var(--bottom-chrome-height,0px)+1.75rem)] sm:px-5 sm:pt-4 md:px-6 md:pb-14"
 >
-  <div class="hs-root" style={themeVarsForScenario(activeScenarioId)}>
+  <div
+    class="hs-root hs-shell"
+    data-scenario={activeScenarioId}
+    style={themeVarsForScenario(activeScenarioId)}
+  >
+    <HotSeatArenaBackdrop mode={backdropMode} />
+
     {#if startupError !== null}
       <Alert tone="danger" title="Hot Seat could not start">
         {startupError}
       </Alert>
     {:else if controller === null || !controller.loaded}
-      <div class="py-10">
+      <div class="py-12">
         <LoadingState
           variant="skeleton"
           lines={5}
@@ -80,6 +91,7 @@
       />
     {:else if controller.viewMode === 'hub' && activeRun !== null}
       <HotSeatHub {controller} run={activeRun} />
+      <HotSeatAwardsNight run={activeRun} />
     {:else}
       <HotSeatEntry
         {activeRun}

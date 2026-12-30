@@ -47,6 +47,7 @@ export class HotSeatController {
   private readonly browserSession: BrowserHotSeatSession;
   private readonly controllers = new Map<string, AbortController>();
   private disposed = false;
+  private batchActive = false;
   private pendingShopTarget: HotSeatTradeShopTarget | null = null;
 
   private isDisposed(): boolean {
@@ -56,6 +57,8 @@ export class HotSeatController {
   loaded = $state(false);
   busy = $state(false);
   busyLabel = $state<string | null>(null);
+  batchSimulating = $state(false);
+  simStopRequested = $state(false);
   saveStatus = $state<SaveIndicator>('idle');
   error = $state<string | null>(null);
   notice = $state<HotSeatNotice | null>(null);
@@ -173,7 +176,7 @@ export class HotSeatController {
   }
 
   async startScenario(scenarioId: HotSeatScenarioId, replace = false): Promise<boolean> {
-    if (this.isDisposed() || this.busy) return false;
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
     this.abortAllQueries();
     this.busy = true;
     const meta = scenarioMetaOf(scenarioId);
@@ -269,7 +272,7 @@ export class HotSeatController {
   }
 
   async advanceRegularGames(count: number): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.run === null) return false;
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'regular-season') return false;
     const pacing = regularSeasonPacingOf(this.run);
     const maxAllowed = pacing.beforeDeadline
@@ -285,34 +288,82 @@ export class HotSeatController {
     );
   }
 
+  requestStopSimulation(): void {
+    if (this.batchActive) {
+      this.simStopRequested = true;
+    }
+  }
+
   private currentRegularState(): HotSeatState | null {
     const state = this.run;
     return state !== null && state.phase === 'regular-season' ? state : null;
   }
 
-  async simToDeadline(): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.currentRegularState() === null) return false;
+  private shouldContinueBatch(): boolean {
+    return !this.disposed && !this.simStopRequested;
+  }
+
+  private async runRegularBatches(
+    requestedTargetSlot: number,
+    labelFor: (remaining: number, effectiveTarget: number) => string,
+  ): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive) return false;
+    const initial = this.currentRegularState();
+    if (initial === null) return false;
+    const normalizedTarget = Math.floor(requestedTargetSlot);
+    if (!Number.isFinite(normalizedTarget)) return false;
+
+    this.batchActive = true;
+    this.batchSimulating = true;
+    this.simStopRequested = false;
     let advancedAny = false;
-    while (!this.isDisposed()) {
-      const current = this.currentRegularState();
-      if (current === null) break;
-      const pacing = regularSeasonPacingOf(current);
-      if (pacing.gamesLeftToLastChance <= 0) break;
-      const step = Math.min(10, pacing.gamesLeftToLastChance);
-      const ok = await this.dispatch(
-        { type: 'advance-hot-seat-regular', slots: step },
-        {
-          busyLabel: `Simulating to deadline (${String(pacing.gamesLeftToLastChance)} left)…`,
-        },
-      );
-      if (!ok) return advancedAny;
-      advancedAny = true;
+    try {
+      while (this.shouldContinueBatch()) {
+        const current = this.currentRegularState();
+        if (current === null) break;
+        const pacing = regularSeasonPacingOf(current);
+        if (pacing.atLastChance) break;
+        const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
+        const effectiveTarget = Math.min(normalizedTarget, ceiling);
+        const remaining = effectiveTarget - pacing.gamesPlayed;
+        if (remaining <= 0) break;
+        const step = Math.min(10, remaining);
+        const ok = await this.dispatch(
+          { type: 'advance-hot-seat-regular', slots: step },
+          { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
+        );
+        if (!ok) return advancedAny;
+        advancedAny = true;
+      }
+      return advancedAny;
+    } finally {
+      this.batchActive = false;
+      this.batchSimulating = false;
+      this.simStopRequested = false;
     }
-    return advancedAny;
+  }
+
+  async simRegularToSlot(targetSlot: number): Promise<boolean> {
+    return this.runRegularBatches(
+      targetSlot,
+      (remaining, effectiveTarget) =>
+        `Simulating to G${String(effectiveTarget)} (${String(remaining)} left)…`,
+    );
+  }
+
+  async simToDeadline(): Promise<boolean> {
+    const state = this.currentRegularState();
+    if (state === null) return false;
+    const pacing = regularSeasonPacingOf(state);
+    if (pacing.gamesLeftToLastChance <= 0) return false;
+    return this.runRegularBatches(
+      pacing.lastOpenTradeGame,
+      (remaining) => `Simulating to deadline (${String(remaining)} left)…`,
+    );
   }
 
   async closeDeadlineAndSim(): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.run === null) return false;
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'regular-season') return false;
     const pacing = regularSeasonPacingOf(this.run);
     if (pacing.afterDeadline) return false;
@@ -324,17 +375,28 @@ export class HotSeatController {
   }
 
   async finishRegularSeason(): Promise<void> {
-    if (this.isDisposed() || this.busy) return;
-    while (!this.isDisposed() && this.run?.phase === 'regular-season') {
-      const pacing = regularSeasonPacingOf(this.run);
-      if (pacing.gamesLeftToSeasonEnd <= 0) break;
-      const step = Math.min(10, pacing.gamesLeftToSeasonEnd);
-      const ok = await this.dispatch(
-        { type: 'advance-hot-seat-regular', slots: step },
-        { busyLabel: `Finishing season (${String(pacing.gamesLeftToSeasonEnd)} left)…` },
-      );
-      if (!ok) break;
-    }
+    await this.runRegularBatches(
+      82,
+      (remaining) => `Finishing season (${String(remaining)} left)…`,
+    );
+  }
+
+  async simPlayoffGame(): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
+    if (this.run.phase !== 'playoffs') return false;
+    return this.dispatch(
+      { type: 'advance-hot-seat-playoffs' },
+      { busyLabel: 'Simulating playoff game…' },
+    );
+  }
+
+  async finishPlayoffs(): Promise<boolean> {
+    if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
+    if (this.run.phase !== 'playoffs') return false;
+    return this.dispatch(
+      { type: 'advance-hot-seat-playoffs', finish: true },
+      { busyLabel: 'Finishing playoffs…' },
+    );
   }
 
   setFrontOfficeSection(section: HotSeatFrontOfficeSection): void {
@@ -359,9 +421,20 @@ export class HotSeatController {
 
   async dispatch(
     draft: HotSeatCommandDraft,
-    options: { readonly busyLabel?: string; readonly successPrefix?: string } = {},
+    options: {
+      readonly busyLabel?: string;
+      readonly successPrefix?: string;
+      readonly fromBatch?: boolean;
+    } = {},
   ): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.run === null) return false;
+    if (
+      this.isDisposed() ||
+      this.busy ||
+      (this.batchActive && options.fromBatch !== true) ||
+      this.run === null
+    ) {
+      return false;
+    }
     const prevPhase = this.run.phase;
     this.busy = true;
     this.busyLabel = options.busyLabel ?? 'Saving move…';
@@ -763,6 +836,7 @@ export class HotSeatController {
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.simStopRequested = true;
     this.abortAllQueries();
     this.browserSession.dispose();
   }

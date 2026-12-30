@@ -133,6 +133,7 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
 }
 
 function rollHotSeatToNextSeason(state: HotSeatState): void {
+  const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
   const nextSeasonYear = state.seasonYear + 1;
   const nextSeasonKey = seasonKeyForYear(nextSeasonYear);
   state.seasonYear = nextSeasonYear;
@@ -151,6 +152,9 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
   );
   enforceRosterBounds(state, nextSeasonKey);
   state.season = emptySeasonState(state.teams, state.players);
+  if (priorRegularStats !== undefined) {
+    state.season.priorRegularStats = structuredClone(priorRegularStats);
+  }
   state.playoffs = null;
   state.draft = null;
   state.offseason = null;
@@ -194,8 +198,12 @@ export function advanceHotSeatNextSeason(state: HotSeatState): {
       state.seatAssessments[state.seatAssessments.length - 1] ??
       null;
     freezeCompletedHotSeatOutcome(state, finalAssessment);
+    const priorRegularStats = state.season.regularPlayerStats ?? state.season.priorRegularStats;
     state.phase = 'next-season-setup';
     state.season = emptySeasonState([], []);
+    if (priorRegularStats !== undefined) {
+      state.season.priorRegularStats = structuredClone(priorRegularStats);
+    }
     state.playoffs = null;
     state.draft = null;
     state.offseason = null;

@@ -7,18 +7,24 @@
     BracketTeamIdentity,
   } from '#lib/components/basketball/playoff-bracket.js';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import { teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
   let {
     teams,
     seasonKey,
     userTeamId,
     playoffs,
+    selectedSeriesId = null,
+    onSeriesSelect = undefined,
+    ariaLabel = 'Playoff bracket',
   }: {
     teams: readonly HotSeatTeam[];
     seasonKey: string;
     userTeamId: string;
     playoffs: HotSeatPlayoffState;
+    selectedSeriesId?: string | null;
+    onSeriesSelect?: ((series: BracketSeries) => void) | undefined;
+    ariaLabel?: string;
   } = $props();
 
   const teamById = $derived(new Map<string, HotSeatTeam>(teams.map((team) => [team.teamId, team])));
@@ -49,10 +55,29 @@
     };
   }
 
+  function conferenceFromSeriesId(seriesId: string): 'east' | 'west' | 'finals' | null {
+    const match = /^r\d+-([ewf])\d+$/i.exec(seriesId);
+    if (match === null) return null;
+    const code = match[1]?.toLowerCase();
+    if (code === 'e') return 'east';
+    if (code === 'w') return 'west';
+    if (code === 'f') return 'finals';
+    return null;
+  }
+
   function placementOf(entry: BracketSeries): BracketPlacement | null {
     if (entry.round === playoffs.totalRounds) return { conference: 'finals', order: 0 };
-    const conference = teamById.get(entry.highTeamId)?.conference;
+    const idConference = conferenceFromSeriesId(entry.seriesId);
+    if (idConference === 'finals') return { conference: 'finals', order: 0 };
+    const conference = idConference ?? teamById.get(entry.highTeamId)?.conference;
     return conference === undefined ? null : { conference, order: entry.seriesSlot };
+  }
+
+  function teamStyleOf(teamId: string): string | null {
+    const team = teamById.get(teamId);
+    if (team === undefined) return null;
+    const colors = teamColorsOf(team.teamId);
+    return `--bracket-team-primary:${colors.primary};--bracket-team-secondary:${colors.secondary}`;
   }
 </script>
 
@@ -62,11 +87,14 @@
   {teamSeedOf}
   teamIdentityOf={identityOf}
   {userTeamId}
-  ariaLabel="Playoff bracket"
+  {ariaLabel}
   hideHeading
   {placementOf}
   neededWinsOf={() => 4}
   championTeamId={playoffs.championTeamId}
+  {teamStyleOf}
+  {selectedSeriesId}
+  {onSeriesSelect}
 >
   {#snippet teamLogo({ teamId })}
     {@const team = teamById.get(teamId)}

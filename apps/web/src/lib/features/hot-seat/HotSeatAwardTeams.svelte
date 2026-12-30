@@ -1,0 +1,434 @@
+<script lang="ts">
+  import type { HotSeatHonorTeam, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import { Shield, Sparkles, Star } from '@lucide/svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import {
+    compactStatLine,
+    slotLabelForHonorTeam,
+    type HotSeatAllStarConferenceGroup,
+  } from './hot-seat-awards.js';
+  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+
+  let {
+    allStars = [],
+    allLeagueTeams = [],
+    otherTeams = [],
+    teamById,
+    userTeamId,
+    seasonKey,
+    regularFinal = false,
+    allStarsFinal = false,
+    compact = false,
+    showAllStars = true,
+    showAllLeague = true,
+  }: {
+    allStars?: readonly HotSeatAllStarConferenceGroup[];
+    allLeagueTeams?: readonly HotSeatHonorTeam[];
+    otherTeams?: readonly HotSeatHonorTeam[];
+    teamById: ReadonlyMap<string, HotSeatTeam>;
+    userTeamId: string;
+    seasonKey: string;
+    regularFinal?: boolean;
+    allStarsFinal?: boolean;
+    compact?: boolean;
+    showAllStars?: boolean;
+    showAllLeague?: boolean;
+  } = $props();
+
+  const lineupTeams = $derived([...allLeagueTeams, ...otherTeams]);
+
+  function teamMeta(teamId: string, fallbackName: string) {
+    const found = teamById.get(teamId);
+    if (found) {
+      return {
+        identity: teamIdentityOf(found),
+        abbr: found.abbreviation,
+        name: found.displayName,
+        colors: teamColorsOf(found.teamId),
+      };
+    }
+    return {
+      identity: {
+        teamId: teamId as HotSeatTeam['teamId'],
+        abbreviation: teamId.slice(0, 3).toUpperCase(),
+        colors: teamColorsOf(teamId),
+      },
+      abbr: teamId.slice(0, 3).toUpperCase(),
+      name: fallbackName || teamId,
+      colors: teamColorsOf(teamId),
+    };
+  }
+</script>
+
+{#if showAllStars && allStars.length > 0}
+  <section class="grid gap-3" aria-label="All-Star rosters by conference">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        <Star size={16} class="hs-gold-text" aria-hidden="true" />
+        <h3 class="hs-heading text-[var(--hs-ink)]">All-Star selections</h3>
+      </div>
+      <Badge tone={allStarsFinal ? 'accent' : 'neutral'}>
+        {allStarsFinal ? 'Selected' : 'Live ballot'}
+      </Badge>
+    </div>
+
+    <div class="grid gap-3 min-[900px]:grid-cols-2">
+      {#each allStars as group (group.conference)}
+        <article
+          class="hs-team-card"
+          data-conference={group.conference}
+          data-compact={compact ? 'true' : undefined}
+        >
+          <header class="hs-team-head">
+            <div>
+              <h4 class="hs-team-title">{group.label}</h4>
+              <p class="hs-team-sub">
+                {group.starters.length} starters, {group.reserves.length} reserves
+              </p>
+            </div>
+            <span class="hs-conf-tag" data-conference={group.conference}>
+              {group.conference === 'east' ? 'East' : 'West'}
+            </span>
+          </header>
+
+          {#if group.starters.length > 0}
+            <div class="grid gap-1.5">
+              <p class="hs-group-label">Starters</p>
+              <ol class="hs-roster-list" data-tier="starter">
+                {#each group.starters as player, i (player.playerId ?? `${group.conference}-s-${i}`)}
+                  {@const meta = teamMeta(player.teamId, player.teamName)}
+                  {@const isUser = player.teamId === userTeamId}
+                  <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
+                    <span class="hs-slot-chip" data-tier="starter">{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span>
+                    <div class="hs-face-sm">
+                      <HotSeatPortrait
+                        playerId={player.playerId ?? ''}
+                        displayName={player.displayName ?? 'Player'}
+                        variant="circle"
+                      />
+                    </div>
+                    <div class="min-w-0 grid gap-0.5">
+                      <div class="flex min-w-0 items-baseline gap-1.5">
+                        <strong class="truncate text-[0.84rem] font-bold text-[var(--hs-ink)]">
+                          {player.displayName ?? '—'}
+                        </strong>
+                        <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                          {meta.abbr}
+                        </span>
+                        {#if isUser}
+                          <span class="hs-user-dot" title="Your franchise">You</span>
+                        {/if}
+                      </div>
+                      <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                        {compactStatLine(player.statLine)}
+                      </span>
+                    </div>
+                    <TeamLogo team={meta.identity} {seasonKey} size="xs" />
+                  </li>
+                {/each}
+              </ol>
+            </div>
+          {/if}
+
+          {#if group.reserves.length > 0}
+            <div class="grid gap-1.5">
+              <p class="hs-group-label">Reserves</p>
+              <ol class="hs-roster-list" data-tier="reserve">
+                {#each group.reserves as player, i (player.playerId ?? `${group.conference}-r-${i}`)}
+                  {@const meta = teamMeta(player.teamId, player.teamName)}
+                  {@const isUser = player.teamId === userTeamId}
+                  <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
+                    <span class="hs-slot-chip" data-tier="reserve">R</span>
+                    <div class="hs-face-sm">
+                      <HotSeatPortrait
+                        playerId={player.playerId ?? ''}
+                        displayName={player.displayName ?? 'Player'}
+                        variant="circle"
+                      />
+                    </div>
+                    <div class="min-w-0 grid gap-0.5">
+                      <div class="flex min-w-0 items-baseline gap-1.5">
+                        <strong class="truncate text-[0.81rem] font-semibold text-[var(--hs-ink)]">
+                          {player.displayName ?? '—'}
+                        </strong>
+                        <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                          {meta.abbr}
+                        </span>
+                        {#if isUser}
+                          <span class="hs-user-dot" title="Your franchise">You</span>
+                        {/if}
+                      </div>
+                      <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                        {compactStatLine(player.statLine)}
+                      </span>
+                    </div>
+                    <TeamLogo team={meta.identity} {seasonKey} size="xs" />
+                  </li>
+                {/each}
+              </ol>
+            </div>
+          {/if}
+
+          {#if group.starters.length === 0 && group.reserves.length === 0}
+            <p class="m-0 py-3 text-xs text-[var(--hs-muted)]">No selections recorded yet.</p>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+{#if showAllLeague && lineupTeams.length > 0}
+  <section class="grid gap-3" aria-label="All-League positional teams">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2">
+        {#if lineupTeams.some((t) => t.id.toLowerCase().includes('defens'))}
+          <Shield size={16} class="hs-gold-text" aria-hidden="true" />
+        {:else}
+          <Sparkles size={16} class="hs-gold-text" aria-hidden="true" />
+        {/if}
+        <h3 class="hs-heading text-[var(--hs-ink)]">All-League teams</h3>
+      </div>
+      <Badge tone={regularFinal ? 'accent' : 'neutral'}>
+        {regularFinal ? 'Final' : 'Projected'}
+      </Badge>
+    </div>
+
+    <div
+      class={[
+        'grid gap-3',
+        compact ? 'min-[760px]:grid-cols-2' : 'min-[760px]:grid-cols-2 min-[1180px]:grid-cols-3',
+      ]}
+    >
+      {#each lineupTeams as team (team.id)}
+        {@const hasUser = team.players.some((p) => p.teamId === userTeamId)}
+        <article class="hs-team-card" data-user-group={hasUser ? 'true' : undefined}>
+          <header class="hs-team-head">
+            <div class="min-w-0">
+              <h4 class="hs-team-title">{team.title}</h4>
+              <p class="hs-team-sub">
+                {team.players.length > 0
+                  ? `${team.players.length} selection${team.players.length === 1 ? '' : 's'}`
+                  : 'Pending qualification'}
+              </p>
+            </div>
+            {#if hasUser}
+              <Badge tone="primary">Your team</Badge>
+            {/if}
+          </header>
+
+          {#if team.players.length === 0}
+            <p class="m-0 py-3 text-xs text-[var(--hs-muted)]">
+              Not enough qualified players yet.
+            </p>
+          {:else}
+            <ol class="hs-roster-list" data-tier="league">
+              {#each team.players as player, i (player.playerId ?? `${team.id}-${i}`)}
+                {@const meta = teamMeta(player.teamId, player.teamName)}
+                {@const isUser = player.teamId === userTeamId}
+                <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
+                  <span class="hs-slot-chip" data-tier="league">
+                    {slotLabelForHonorTeam(team, i)}
+                  </span>
+                  <div class="hs-face-sm">
+                    <HotSeatPortrait
+                      playerId={player.playerId ?? ''}
+                      displayName={player.displayName ?? 'Player'}
+                      variant="circle"
+                    />
+                  </div>
+                  <div class="min-w-0 grid gap-0.5">
+                    <div class="flex min-w-0 items-baseline gap-1.5">
+                      <strong class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]">
+                        {player.displayName ?? '—'}
+                      </strong>
+                      <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                        {meta.abbr}
+                      </span>
+                      {#if isUser}
+                        <span class="hs-user-dot" title="Your franchise">You</span>
+                      {/if}
+                    </div>
+                    <span class="truncate text-[0.72rem] text-[var(--hs-muted)] tabular-nums">
+                      {compactStatLine(player.statLine)}
+                    </span>
+                  </div>
+                  <TeamLogo team={meta.identity} {seasonKey} size="xs" />
+                </li>
+              {/each}
+            </ol>
+          {/if}
+        </article>
+      {/each}
+    </div>
+  </section>
+{/if}
+
+<style>
+  .hs-team-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.7rem;
+    min-width: 0;
+    padding: 0.95rem 1rem;
+    border: 1px solid var(--hs-line);
+    border-radius: var(--hs-radius);
+    background: linear-gradient(170deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 68%);
+    box-shadow: inset 0 1px 0 rgb(243 241 235 / 0.05);
+  }
+
+  .hs-team-card[data-conference='east'] {
+    background:
+      radial-gradient(65% 80% at 100% 0%, rgb(59 130 246 / 0.14) 0%, transparent 65%),
+      linear-gradient(170deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 70%);
+  }
+
+  .hs-team-card[data-conference='west'] {
+    background:
+      radial-gradient(65% 80% at 100% 0%, rgb(239 68 68 / 0.12) 0%, transparent 65%),
+      linear-gradient(170deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 70%);
+  }
+
+  .hs-team-card[data-user-group='true'] {
+    border-color: color-mix(in oklab, var(--hs-rim) 48%, var(--hs-line));
+  }
+
+  .hs-team-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.6rem;
+    padding-bottom: 0.55rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-team-title {
+    margin: 0;
+    font-family: var(--hs-font-display);
+    font-size: 1.28rem;
+    font-weight: 800;
+    line-height: 0.96;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
+    color: var(--hs-ink);
+  }
+
+  .hs-team-sub {
+    margin: 0.2rem 0 0;
+    font-size: var(--hs-text-label);
+    color: var(--hs-muted);
+  }
+
+  .hs-conf-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 0.18rem 0.52rem;
+    border-radius: 0.22rem;
+    font-size: var(--hs-text-micro);
+    font-weight: 700;
+    background: rgb(243 241 235 / 0.08);
+    color: var(--hs-ink);
+  }
+
+  .hs-conf-tag[data-conference='east'] {
+    background: rgb(59 130 246 / 0.2);
+    color: #93c5fd;
+  }
+
+  .hs-conf-tag[data-conference='west'] {
+    background: rgb(239 68 68 / 0.2);
+    color: #fca5a5;
+  }
+
+  .hs-group-label {
+    margin: 0;
+    font-size: var(--hs-text-micro);
+    font-weight: 700;
+    color: var(--hs-dim);
+  }
+
+  .hs-roster-list {
+    display: grid;
+    gap: 0.3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-roster-list li {
+    display: grid;
+    grid-template-columns: 1.6rem 2.3rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.38rem 0.5rem;
+    border-radius: var(--hs-radius-sm);
+    background: rgb(8 10 14 / 0.54);
+    border: 1px solid var(--hs-line-soft);
+  }
+
+  .hs-roster-list[data-tier='starter'] li {
+    background: rgb(255 255 255 / 0.035);
+    border-color: var(--hs-line);
+  }
+
+  .hs-roster-list li[data-user='true'] {
+    background: color-mix(in oklab, var(--hs-rim) 18%, rgb(8 10 14 / 0.68));
+    border-color: color-mix(in oklab, var(--hs-rim) 55%, var(--hs-line));
+    box-shadow: inset 3px 0 0 var(--hs-rim);
+  }
+
+  .hs-slot-chip {
+    display: grid;
+    place-items: center;
+    width: 1.55rem;
+    height: 1.55rem;
+    border-radius: 0.22rem;
+    background: var(--hs-surface-3);
+    font-family: var(--hs-font-mono);
+    font-size: 0.6875rem;
+    font-weight: 800;
+    color: var(--hs-gold-bright);
+  }
+
+  .hs-slot-chip[data-tier='reserve'] {
+    color: var(--hs-muted);
+  }
+
+  .hs-face-sm {
+    width: 2.3rem;
+    height: 2.3rem;
+    flex: none;
+  }
+
+  .hs-user-dot {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    padding: 0.05rem 0.35rem;
+    border-radius: 0.18rem;
+    background: var(--hs-rim);
+    color: var(--hs-rim-ink);
+    font-size: 0.625rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+
+  @media (max-width: 440px) {
+    .hs-team-card {
+      padding: 0.8rem 0.78rem;
+    }
+
+    .hs-roster-list li {
+      grid-template-columns: 1.45rem 2.05rem minmax(0, 1fr) auto;
+      gap: 0.42rem;
+      padding: 0.34rem 0.4rem;
+    }
+
+    .hs-face-sm {
+      width: 2.05rem;
+      height: 2.05rem;
+    }
+  }
+</style>

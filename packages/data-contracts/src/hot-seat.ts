@@ -316,20 +316,92 @@ export const hotSeatLeagueTransactionSchema = z.object({
 });
 export type HotSeatLeagueTransaction = z.infer<typeof hotSeatLeagueTransactionSchema>;
 
-export const hotSeatGameSummarySchema = z.object({
-  gameId: z.string().min(1).max(80),
-  phase: z.enum(['regular', 'playoff']),
-  slot: z.number().int().min(0).max(82),
-  round: z.number().int().min(1).max(4).nullable(),
-  seriesId: idString.nullable(),
-  gameOrdinal: z.number().int().min(1).nullable(),
-  dayOffset: nonnegativeInt,
-  homeTeamId: franchiseIdSchema,
-  awayTeamId: franchiseIdSchema,
-  homePoints: nonnegativeInt,
-  awayPoints: nonnegativeInt,
-  overtimePeriods: nonnegativeInt,
+/**
+ * One played player's compact line from a single game. `displayName` and
+ * `teamId` are a snapshot from tip-off so the line still reads correctly
+ * after later trades or renames. Only present on user-team games.
+ */
+export const hotSeatGameBoxScoreLineSchema = z.object({
+  playerId: playerIdSchema,
+  teamId: franchiseIdSchema,
+  displayName: shortName,
+  seconds: nonnegativeInt,
+  points: nonnegativeInt,
+  rebounds: nonnegativeInt,
+  assists: nonnegativeInt,
+  steals: nonnegativeInt,
+  blocks: nonnegativeInt,
+  turnovers: nonnegativeInt,
+  fgm: nonnegativeInt,
+  fga: nonnegativeInt,
+  tpm: nonnegativeInt,
+  tpa: nonnegativeInt,
+  ftm: nonnegativeInt,
+  fta: nonnegativeInt,
 });
+export type HotSeatGameBoxScoreLine = z.infer<typeof hotSeatGameBoxScoreLineSchema>;
+
+export const hotSeatGameSummarySchema = z
+  .object({
+    gameId: z.string().min(1).max(80),
+    phase: z.enum(['regular', 'playoff']),
+    slot: z.number().int().min(0).max(82),
+    round: z.number().int().min(1).max(4).nullable(),
+    seriesId: idString.nullable(),
+    gameOrdinal: z.number().int().min(1).nullable(),
+    dayOffset: nonnegativeInt,
+    homeTeamId: franchiseIdSchema,
+    awayTeamId: franchiseIdSchema,
+    homePoints: nonnegativeInt,
+    awayPoints: nonnegativeInt,
+    overtimePeriods: nonnegativeInt,
+    boxScore: z.array(hotSeatGameBoxScoreLineSchema).min(1).max(30).optional(),
+  })
+  .superRefine((game, ctx) => {
+    if (game.boxScore === undefined) return;
+    const seenPlayerIds = new Set<string>();
+    const pointsByTeam = new Map<string, number>([
+      [game.homeTeamId, 0],
+      [game.awayTeamId, 0],
+    ]);
+    for (const [index, line] of game.boxScore.entries()) {
+      if (seenPlayerIds.has(line.playerId)) {
+        addIssue(ctx, ['boxScore', index, 'playerId'], 'box score player lines must be unique');
+      }
+      seenPlayerIds.add(line.playerId);
+      if (!pointsByTeam.has(line.teamId)) {
+        addIssue(ctx, ['boxScore', index, 'teamId'], 'box score team must be a game team');
+      } else {
+        pointsByTeam.set(line.teamId, (pointsByTeam.get(line.teamId) ?? 0) + line.points);
+      }
+      if (line.seconds <= 0) {
+        addIssue(
+          ctx,
+          ['boxScore', index, 'seconds'],
+          'box score lines only include played players',
+        );
+      }
+      if (line.fgm > line.fga) {
+        addIssue(ctx, ['boxScore', index, 'fgm'], 'field goals made cannot exceed attempts');
+      }
+      if (line.tpm > line.tpa || line.tpm > line.fgm) {
+        addIssue(
+          ctx,
+          ['boxScore', index, 'tpm'],
+          'threes made cannot exceed attempts or field goals',
+        );
+      }
+      if (line.ftm > line.fta) {
+        addIssue(ctx, ['boxScore', index, 'ftm'], 'free throws made cannot exceed attempts');
+      }
+    }
+    if ((pointsByTeam.get(game.homeTeamId) ?? 0) !== game.homePoints) {
+      addIssue(ctx, ['boxScore'], 'home player points must sum to home points');
+    }
+    if ((pointsByTeam.get(game.awayTeamId) ?? 0) !== game.awayPoints) {
+      addIssue(ctx, ['boxScore'], 'away player points must sum to away points');
+    }
+  });
 export type HotSeatGameSummary = z.infer<typeof hotSeatGameSummarySchema>;
 
 export const hotSeatPlayerSeasonStatsSchema = z.object({
@@ -355,6 +427,39 @@ export const hotSeatPlayerSeasonStatsSchema = z.object({
 });
 export type HotSeatPlayerSeasonStats = z.infer<typeof hotSeatPlayerSeasonStatsSchema>;
 
+export const hotSeatAwardWinnerSchema = z.object({
+  awardId: z.string().min(1).max(48),
+  title: z.string().min(1).max(64),
+  playerId: playerIdSchema.nullable(),
+  displayName: shortName.nullable(),
+  teamId: franchiseIdSchema,
+  teamName: shortName,
+  statLine: z.string().min(1).max(200),
+});
+export type HotSeatAwardWinner = z.infer<typeof hotSeatAwardWinnerSchema>;
+
+export const hotSeatHonorTeamSchema = z.object({
+  id: z.string().min(1).max(64),
+  title: z.string().min(1).max(96),
+  players: z.array(hotSeatAwardWinnerSchema).max(15),
+});
+export type HotSeatHonorTeam = z.infer<typeof hotSeatHonorTeamSchema>;
+
+export const hotSeatAwardRaceSchema = z.object({
+  awardId: z.string().min(1).max(48),
+  title: z.string().min(1).max(64),
+  candidates: z.array(hotSeatAwardWinnerSchema).max(5),
+  reason: z.string().min(1).max(240).optional(),
+});
+export type HotSeatAwardRace = z.infer<typeof hotSeatAwardRaceSchema>;
+
+export const hotSeatAwardsLockSchema = z.object({
+  races: z.array(hotSeatAwardRaceSchema).max(8),
+  winners: z.array(hotSeatAwardWinnerSchema).max(8),
+  honorTeams: z.array(hotSeatHonorTeamSchema).max(12),
+});
+export type HotSeatAwardsLock = z.infer<typeof hotSeatAwardsLockSchema>;
+
 export const hotSeatPlayerHealthSchema = z.object({
   playerId: playerIdSchema,
   fatigue: z.number().min(0).max(100),
@@ -378,6 +483,12 @@ export const hotSeatSeasonStateSchema = z.object({
   games: z.array(hotSeatGameSummarySchema),
   playerStats: z.array(hotSeatPlayerSeasonStatsSchema),
   health: z.record(idString, hotSeatTeamHealthSchema),
+  regularPlayerStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
+  priorRegularStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
+  allStarTeams: z.array(hotSeatHonorTeamSchema).max(4).optional(),
+  regularAwards: hotSeatAwardsLockSchema.optional(),
+  finalsPlayerStats: z.array(hotSeatPlayerSeasonStatsSchema).optional(),
+  finalsMvp: hotSeatAwardWinnerSchema.optional(),
 });
 export type HotSeatSeasonState = z.infer<typeof hotSeatSeasonStateSchema>;
 
@@ -524,17 +635,6 @@ export const hotSeatStandingRowSchema = z.object({
 });
 export type HotSeatStandingRow = z.infer<typeof hotSeatStandingRowSchema>;
 
-export const hotSeatAwardWinnerSchema = z.object({
-  awardId: z.string().min(1).max(48),
-  title: z.string().min(1).max(64),
-  playerId: playerIdSchema.nullable(),
-  displayName: shortName.nullable(),
-  teamId: franchiseIdSchema,
-  teamName: shortName,
-  statLine: z.string().min(1).max(200),
-});
-export type HotSeatAwardWinner = z.infer<typeof hotSeatAwardWinnerSchema>;
-
 export const hotSeatPlayerLeaderSchema = z.object({
   category: z.enum(['points', 'rebounds', 'assists']),
   playerId: playerIdSchema,
@@ -558,6 +658,7 @@ export const hotSeatSeasonArchiveSchema = z.object({
   standings: z.array(hotSeatStandingRowSchema),
   playoffs: hotSeatPlayoffStateSchema.nullable(),
   awards: z.array(hotSeatAwardWinnerSchema),
+  honorTeams: z.array(hotSeatHonorTeamSchema).max(12).optional(),
   leaders: z.array(hotSeatPlayerLeaderSchema),
   retirements: z.array(hotSeatRetirementRecordSchema),
 });

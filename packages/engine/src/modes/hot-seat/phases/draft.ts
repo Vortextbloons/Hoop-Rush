@@ -31,6 +31,7 @@ import {
 } from '../../../draft-lab/index.ts';
 import { assignProgressionTrajectory } from '../../../progression/index.ts';
 import { rookieScaleDollarsFor } from '../../../offseason/index.ts';
+import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
 import {
   hotSeatAutoDraftSeed,
@@ -441,6 +442,7 @@ function buildDraftOrder(
 }
 
 export function startHotSeatDraft(state: HotSeatState): HotSeatDraftState {
+  ensureHotSeatAwardsLocks(state);
   if (state.draft !== null && !state.draft.completed) return state.draft;
   const draftYear = state.seasonYear + 1;
   const resolution = buildLottery(state);
@@ -462,6 +464,7 @@ export function startHotSeatDraft(state: HotSeatState): HotSeatDraftState {
 }
 
 export function ensureHotSeatDraftStarted(state: HotSeatState): HotSeatDraftState {
+  ensureHotSeatAwardsLocks(state);
   if (state.draft === null) return startHotSeatDraft(state);
   return state.draft;
 }
