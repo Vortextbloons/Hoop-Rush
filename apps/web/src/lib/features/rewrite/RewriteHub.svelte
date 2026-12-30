@@ -5,14 +5,7 @@
     RewriteScenario,
   } from '@hoop-rush/data-contracts';
   import { onDestroy } from 'svelte';
-  import {
-    ArrowLeft,
-    CalendarDays,
-    FastForward,
-    RefreshCw,
-    Square,
-    TriangleAlert,
-  } from '@lucide/svelte';
+  import { ArrowLeft, CalendarDays, RefreshCw, TriangleAlert } from '@lucide/svelte';
   import { Dialog } from 'bits-ui';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamBroadcastShell from '#lib/components/screens/TeamBroadcastShell.svelte';
@@ -394,6 +387,11 @@
         onSimPlayoffSeries={simPlayoffSeries}
         onSetEmphasis={setEmphasis}
         onGoCoaching={() => selectTab('coaching')}
+        onStop={() => controller.requestStopSim()}
+        stopRequested={controller.stopRequested}
+        simSpeed={controller.simSpeed}
+        onToggleSpeed={() =>
+          controller.setSimSpeed(controller.simSpeed === 'normal' ? 'fast' : 'normal')}
       />
     {:else if tab === 'roster'}
       <RewriteRoster
@@ -444,74 +442,6 @@
       </div>
     {/if}
   </div>
-
-  {#if controller.simulating && controller.progress !== null}
-    {@const p = controller.progress}
-    {@const pct = p.total > 0 ? Math.min(100, (p.completed / p.total) * 100) : 0}
-    <div
-      class="sticky bottom-2.5 z-[var(--z-dock,30)] flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-[0.28rem] border-[1.5px] border-[#d4f536] bg-[rgb(12_13_18/0.96)] px-3.5 py-2.5 shadow-[0_18px_40px_-12px_rgb(0_0_0/0.9),0_0_0_1px_rgb(212_245_54/0.2)] backdrop-blur-md"
-      role="status"
-      aria-live="polite"
-    >
-      <div class="grid min-w-0 flex-[1_1_15rem] gap-1.5">
-        <div
-          class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 font-mono text-[0.58rem] font-extrabold tracking-[0.08em]"
-        >
-          <span class="inline-flex items-center gap-1.5 text-[#d4f536]">
-            <i
-              class="h-2 w-2 animate-[rw-live-pulse_900ms_ease-in-out_infinite_alternate] rounded-full bg-[#d4f536]"
-            ></i>
-            SIMULATING · {dateLabel}
-          </span>
-          <span class="text-white">
-            {userRow?.wins ?? 0}–{userRow?.losses ?? 0}
-          </span>
-          <span class="ml-auto text-[var(--rw-muted)]">{p.completed} / {p.total}</span>
-        </div>
-        <div class="h-1.5 overflow-hidden rounded-full bg-[#232632]">
-          <span
-            class="block h-full rounded-full bg-[linear-gradient(90deg,#94e829,#d4f536)] transition-[width] duration-150"
-            style:width={`${pct}%`}
-          ></span>
-        </div>
-        {#if p.latest}
-          <div
-            class="flex items-center gap-1.5 font-mono text-[0.6rem] text-[#dcdfe6] [&>b]:rounded-[0.12rem] [&>b]:px-1 [&>b]:py-0.5 [&>b]:text-[0.54rem] [&>b]:font-extrabold [&>b]:text-white [&>b]:data-[won=false]:bg-[#b91c1c] [&>b]:data-[won=true]:bg-[#16a34a] [&>strong]:tabular-nums [&>strong]:text-white"
-          >
-            <b data-won={p.latest.won ? 'true' : 'false'}>{p.latest.won ? 'W' : 'L'}</b>
-            <span>
-              {p.latest.slot > 0 ? `G${p.latest.slot}` : 'PLAYOFFS'} vs {p.latest
-                .opponentAbbreviation}
-            </span>
-            <strong>{p.latest.userPoints}–{p.latest.opponentPoints}</strong>
-          </div>
-        {/if}
-      </div>
-      <div class="flex items-center gap-1.5">
-        <Button
-          size="sm"
-          tone="secondary"
-          class="min-h-[2.2rem] font-mono text-[0.58rem] data-[fast=true]:border-[#d4f536] data-[fast=true]:bg-[rgb(212_245_54/0.18)] data-[fast=true]:text-[#d4f536]"
-          data-fast={controller.simSpeed === 'fast' ? 'true' : undefined}
-          onclick={() =>
-            controller.setSimSpeed(controller.simSpeed === 'normal' ? 'fast' : 'normal')}
-        >
-          <FastForward size={13} aria-hidden="true" />
-          {controller.simSpeed === 'fast' ? 'FAST' : '1×'}
-        </Button>
-        <Button
-          tone="danger"
-          size="sm"
-          class="min-h-[2.2rem] border-[#ef4444] bg-[#dc2626] font-display text-[0.86rem] font-extrabold tracking-[0.06em] text-white hover:bg-[#ef4444] disabled:cursor-wait"
-          disabled={controller.stopRequested}
-          onclick={() => controller.requestStopSim()}
-        >
-          <Square size={11} aria-hidden="true" />
-          {controller.stopRequested ? 'STOPPING' : 'STOP'}
-        </Button>
-      </div>
-    </div>
-  {/if}
 </TeamBroadcastShell>
 
 <ConfirmDialog
@@ -559,16 +489,6 @@
         black calc(100% - 0.75rem),
         transparent
       );
-    }
-  }
-  @keyframes rw-live-pulse {
-    from {
-      opacity: 0.35;
-      transform: scale(0.85);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1.15);
     }
   }
 </style>

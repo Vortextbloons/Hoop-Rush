@@ -17,11 +17,10 @@ import {
 import { NBA_ROOT, PUBLIC_DATA, REPO_ROOT, DEFAULT_SEASONS } from '../config.ts';
 import { readJson, writeJsonRetry } from '../json.ts';
 import { DEFAULT_RATINGS_MODEL_ARTIFACT } from './artifact.ts';
-import { getEra } from './era.ts';
 import { derivePlayerRecord } from './v2.ts';
 import { eraAdjustmentFor } from './v3.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
-import { loadEvidenceMap } from './compute.ts';
+import { loadEvidenceMap, seasonContext } from './compute.ts';
 import {
   loadOverallEvidence,
   loadOverallTracking,
@@ -169,10 +168,18 @@ export function calibrateOverallScale(
   output = join(PUBLIC_DATA, 'ratings-model.json'),
 ): OverallScale {
   output = resolve(REPO_ROOT, output);
-  const peaks = new Map<string, { key: string; score: number }>();
+  const seasonScores = new Map<string, number>();
   const samples = new Map<
     string,
-    { id: string; season: string; base: number; postseason: number; replacement: boolean }
+    {
+      id: string;
+      season: string;
+      base: number;
+      postseason: number;
+      replacement: boolean;
+      offense: number;
+      defense: number;
+    }
   >();
   const eraSamples = new Map<string, number[]>();
   const threePointReconstruction = loadThreePointReconstructionArtifact();
@@ -184,7 +191,7 @@ export function calibrateOverallScale(
       .parse(readJson(join(directory, 'season-stats.json')));
     const byId = new Map(stats.map((row) => [row.playerExternalId, row]));
     const roster = z.array(referenceRosterSchema).parse(readJson(join(directory, 'roster.json')));
-    const era = getEra(season);
+    const era = seasonContext(season);
     const evidence = loadOverallEvidence(season, true);
     const tracking = loadOverallTracking(season);
     const overlays = loadEvidenceMap(directory);
@@ -227,6 +234,8 @@ export function calibrateOverallScale(
           (diagnostics.teamRecordContribution ?? 0),
         postseason: diagnostics.postseasonContribution ?? 0,
         replacement: minutesPerGame >= 6 && minutesPerGame <= 15,
+        offense: diagnostics.offensiveValue,
+        defense: diagnostics.defensiveValue,
       });
     }
   }
@@ -260,23 +269,62 @@ export function calibrateOverallScale(
           sample.postseason) *
           10000,
       ) / 10000;
-    const previous = peaks.get(sample.id);
-    if (!previous || score > previous.score) peaks.set(sample.id, { key, score });
+    seasonScores.set(key, score);
     if (sample.replacement) replacementSamples.push(score);
   }
-  const scale = buildOverallScale([...peaks.values()], {
-    firstSeason: seasons[0],
-    lastSeason: seasons.at(-1),
-    minimumGames: 0,
-    minimumMinutes: 400,
-    population: 'unique-player-peaks',
-  });
+  // The scale population is player-seasons, not career peaks: draft cards are
+  // single seasons, so a season's overall should express where that season
+  // sits among seasons, not among all-time peak seasons (which systematically
+  // docked every non-peak star season several points).
+  const scale = buildOverallScale(
+    [...seasonScores].map(([key, score]) => ({ key, score })),
+    {
+      firstSeason: seasons[0],
+      lastSeason: seasons.at(-1),
+      minimumGames: 0,
+      minimumMinutes: 400,
+      population: 'player-seasons',
+    },
+  );
+  // Career prior for a player-season is their previous sampled season's final
+  // score (same path as the scale scores), keyed as compute.ts looks it up.
+  const careerPriors: Record<string, number> = {};
+  const scoresByPlayer = new Map<string, { season: string; score: number }[]>();
+  for (const [key, score] of seasonScores) {
+    const [id, season] = key.split('|');
+    if (id === undefined || season === undefined) continue;
+    const list = scoresByPlayer.get(id) ?? [];
+    list.push({ season, score });
+    scoresByPlayer.set(id, list);
+  }
+  // Expand to every season (including unsampled and 2026-27): the prior for a
+  // season is the player's most recent sampled score strictly before it, so
+  // zero-game seasons — which have no scale sample — still resolve a prior.
+  const allSeasons = [...DEFAULT_SEASONS].sort();
+  for (const [id, list] of scoresByPlayer) {
+    list.sort((a, b) => a.season.localeCompare(b.season));
+    let cursor = 0;
+    let latest: number | undefined;
+    for (const season of allSeasons) {
+      while (cursor < list.length && (list[cursor]?.season ?? '') < season) {
+        latest = list[cursor]?.score;
+        cursor += 1;
+      }
+      if (latest !== undefined) careerPriors[`p-${id}|${season}`] = latest;
+    }
+  }
   if (replacementSamples.length === 0) throw new Error('No replacement-reference evidence');
+  const domainReference = {
+    offense: referenceFor([...samples.values()].map((sample) => sample.offense)),
+    defense: referenceFor([...samples.values()].map((sample) => sample.defense)),
+  };
   const artifact = ratingsModelArtifactSchema.parse({
     ...DEFAULT_RATINGS_MODEL_ARTIFACT,
     schemaVersion: 3,
     eraReference,
     eraReferences,
+    domainReference,
+    careerPriors,
     replacementReferenceScore:
       replacementSamples.reduce((sum, score) => sum + score, 0) / replacementSamples.length,
     modelVersion: RATING_MODEL_VERSION,

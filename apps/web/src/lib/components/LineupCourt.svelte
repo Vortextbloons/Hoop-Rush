@@ -105,7 +105,7 @@
               <IconButton
                 label={`Remove ${player.displayName}`}
                 onclick={() => onremove(index)}
-                class="absolute top-[-8px] right-[-8px] z-10 h-6 w-6 border-border bg-background text-xs font-bold"
+                class="absolute top-[-10px] right-[-10px] z-10 min-h-11 min-w-11 border-border bg-background text-sm font-bold"
               >
                 ×
               </IconButton>

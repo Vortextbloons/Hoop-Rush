@@ -4,5 +4,9 @@ import { fullCourtStateDigest } from './state-digest.ts';
 
 test('pins the draft state digest to the external seed derivation versions', () => {
   const setup = fullCourtTestSetup();
-  expect(fullCourtStateDigest(setup.state)).toBe('199adfe46a4235b058ded9b6741fbb34');
+  // Re-pinned after the intentional nonlinear shooting change (draft picks
+  // follow projections, so the resulting draft state legitimately differs),
+  // and again after the ratings-v7.1 overall rework changed derivation
+  // versions and the packaged catalog.
+  expect(fullCourtStateDigest(setup.state)).toBe('4fc64012743d810e2d67fcec1380bca2');
 });

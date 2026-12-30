@@ -1,13 +1,15 @@
 <script lang="ts">
-  import PauseSimulationButton from '#lib/components/screens/PauseSimulationButton.svelte';
-  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
-  import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
-  import { Play, SkipForward } from '@lucide/svelte';
+  import { CAP_RUSH_GAME_COUNT, franchiseAbbreviation } from '@hoop-rush/data-contracts';
+  import { FastForward, Play, Trophy } from '@lucide/svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
+  import Badge from '#lib/components/ui/Badge.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
+  import type { TeamIdentity } from '#lib/assets/shared-art.js';
   import CapRushBoxScore from './CapRushBoxScore.svelte';
   import CapRushSimcast from './CapRushSimcast.svelte';
   import CapRushLineup from './CapRushLineup.svelte';
@@ -20,8 +22,8 @@
   import { capRushPlayoffStatusOf } from './cap-rush-playoff-presentation.ts';
   import type { CapRushArt } from './cap-rush-art.ts';
   import { variantLabel } from './cap-rush-presentation.ts';
+  import { buildCapRushSeasonCalendar } from './cap-rush-season-calendar.ts';
   import { formatMillions, recordLabel } from '#lib/format.js';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import { loadCapRushProfileReferences } from './cap-rush-profile-references.ts';
   import type { PlayerProfileReferences } from '#lib/players/player-profile.js';
 
@@ -48,26 +50,15 @@
   const identity = $derived(
     franchise === null || art === null ? null : art.teamFor(franchise.franchiseId),
   );
-  const nextEntry = $derived(locked === null ? null : (locked.schedule[played] ?? null));
-  const nextOpponent = $derived.by(() => {
-    if (locked === null || nextEntry === null) return null;
-    return (
-      locked.opponents.find((entry) => entry.team.teamId === nextEntry.opponentId)?.team ?? null
-    );
-  });
-  const nextIdentity = $derived(
-    nextOpponent === null || art === null ? null : art.teamFor(nextOpponent.teamId),
+  const opponentsById = $derived(
+    new Map((locked?.opponents ?? []).map((entry) => [entry.opponentId, entry.team])),
   );
-  const recent = $derived([...controller.games].reverse().slice(0, 5));
-  const leagueProgress = $derived(
-    season === null || season.leagueGamesTotal === 0
-      ? null
-      : {
-          completed: season.leagueGamesAccepted,
-          total: season.leagueGamesTotal,
-        },
+  const recordText = $derived(
+    season === null ? '0–0' : recordLabel(season.aggregate.wins, season.aggregate.losses),
   );
+
   let selectedBox = $state<CapRushSelectedBox | null>(null);
+  let selectedGameNumber = $state<number | null>(null);
   let references = $state.raw<PlayerProfileReferences | null>(null);
 
   $effect(() => {
@@ -84,9 +75,110 @@
     };
   });
 
+  function opponentTeamOf(opponentId: string): TeamIdentity | null {
+    const team = opponentsById.get(opponentId);
+    if (team === undefined) return null;
+    const teamIdentity = art === null ? null : art.teamFor(team.teamId);
+    return {
+      teamId: team.teamId,
+      abbreviation: teamIdentity?.abbreviation ?? franchiseAbbreviation(team.teamId),
+      // Badge fallback only; the crest resolves from the manifest.
+      colors: { primary: '#3f4756', secondary: '#9ca3b0' },
+    };
+  }
+
+  function opponentSeasonOf(opponentId: string): string | null {
+    const team = opponentsById.get(opponentId);
+    return team === undefined || art === null ? null : art.opponentSeasonFor(team);
+  }
+
+  const calendar = $derived.by(() =>
+    locked === null || season === null
+      ? null
+      : buildCapRushSeasonCalendar({
+          schedule: locked.schedule,
+          summaries: season.games,
+          opponentNameOf: (opponentId) => opponentsById.get(opponentId)?.displayName ?? opponentId,
+          opponentTeamOf,
+          opponentSeasonOf,
+          selectedGameNumber,
+          justPlayedGameNumber:
+            controller.busy && season.games.at(-1) !== undefined
+              ? season.games.at(-1)?.gameNumber
+              : null,
+        }),
+  );
+  const calendarGames = $derived(
+    calendar === null
+      ? []
+      : calendar.games.map((game) => ({
+          ...game,
+          disabled: controller.busy ? true : game.disabled,
+        })),
+  );
+  const inspectedGame = $derived.by(() => {
+    if (calendar === null) return null;
+    if (selectedGameNumber !== null) {
+      const selected = calendar.games.find((game) => game.gameNumber === selectedGameNumber);
+      if (selected !== undefined) return selected;
+    }
+    return calendar.nextGame ?? calendar.latestGame ?? null;
+  });
+
+  const latestSummary = $derived(season?.games.at(-1) ?? null);
+  const latestResult = $derived.by(() => {
+    if (latestSummary === null) return null;
+    const opponent = opponentsById.get(latestSummary.opponentId);
+    return {
+      won: latestSummary.won,
+      label: opponent?.displayName ?? latestSummary.opponentId,
+      scoreLabel: `${String(latestSummary.humanPoints)}–${String(latestSummary.opponentPoints)}`,
+    };
+  });
+  const simStatusLine = $derived.by(() => {
+    if (!controller.busy) return null;
+    const parts = ['SIMULATING'];
+    if (calendar?.nextGame !== null && calendar?.nextGame !== undefined) {
+      parts.push(`GAME ${String(calendar.nextGame.gameNumber)} OF ${String(CAP_RUSH_GAME_COUNT)}`);
+    } else if (complete) {
+      parts.push('REGULAR SEASON COMPLETE');
+    }
+    parts.push(recordText);
+    if (controller.progress !== null && controller.progress.total > 0) {
+      parts.push(
+        `${String(controller.progress.completed)} OF ${String(controller.progress.total)} IN BATCH`,
+      );
+    }
+    if (latestResult !== null) {
+      parts.push(
+        `${latestResult.won ? 'W' : 'L'} ${latestResult.label} ${latestResult.scoreLabel ?? ''}`.trim(),
+      );
+    }
+    return parts.join(' · ');
+  });
+  const statusLabel = $derived(
+    complete
+      ? 'Regular season complete'
+      : calendar?.nextGame !== null && calendar?.nextGame !== undefined
+        ? `Game ${String(calendar.nextGame.gameNumber)} of ${String(CAP_RUSH_GAME_COUNT)}`
+        : `${String(played)} of ${String(CAP_RUSH_GAME_COUNT)} played`,
+  );
+
   function openRegularSeasonBox(gameNumber: number): void {
     const selected = controller.regularSeasonBoxOf(gameNumber);
-    if (selected !== null) selectedBox = selected;
+    if (selected !== null) {
+      selectedGameNumber = gameNumber;
+      selectedBox = selected;
+    }
+  }
+
+  function handleSelectGame(key: string): void {
+    const gameNumber = Number(key);
+    if (!Number.isInteger(gameNumber)) return;
+    selectedGameNumber = gameNumber;
+    if (season?.games.some((game) => game.gameNumber === gameNumber) === true) {
+      openRegularSeasonBox(gameNumber);
+    }
   }
 </script>
 
@@ -118,13 +210,9 @@
       message={controller.error ?? 'Start a draft to begin an 82-game season.'}
     >
       {#snippet actions()}
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-          onclick={onNewRun}
-        >
+        <Button tone="secondary" onclick={onNewRun}>
           {controller.unsupported ? 'Go to draft recovery' : 'Start a Cap Rush run'}
-        </button>
+        </Button>
       {/snippet}
     </EmptyState>
   {:else if season === null}
@@ -134,223 +222,148 @@
       message="Lock your five to open the season."
     >
       {#snippet actions()}
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center rounded-xl border border-line-strong px-4 text-sm font-semibold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-          onclick={onNewRun}
-        >
-          Back to the draft
-        </button>
+        <Button tone="secondary" onclick={onNewRun}>Back to the draft</Button>
       {/snippet}
     </EmptyState>
   {:else if inPostseason && view.postseason !== null}
     <CapRushPostseasonView {controller} {view} {art} {onReport} />
-  {:else}
-    <header class="flex flex-wrap items-end justify-between gap-3">
-      <div class="flex min-w-0 items-center gap-3">
-        {#if identity && art}
-          <TeamLogo
-            manifest={art.manifest}
-            franchiseId={identity.franchiseId}
-            teamExternalId={identity.teamExternalId}
-            alt=""
-            className="h-12 w-12"
-          />
-        {/if}
-        <div class="min-w-0">
-          <p class="ui-label">
-            Cap Rush · {variantLabel(view.draft.variant)}
-          </p>
-          <h1
-            class="font-display mt-1 truncate text-3xl font-extrabold tracking-tight uppercase sm:text-4xl"
-          >
-            {franchise?.displayName ?? 'Your five'}
-          </h1>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <span
-          class="rounded-lg border border-line-soft bg-surface-1 px-3 py-1.5 font-mono text-[10px] uppercase"
-        >
-          {recordLabel(season.aggregate.wins, season.aggregate.losses)}
-        </span>
-        <span
-          class="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1.5 font-mono text-[10px] text-accent uppercase"
-        >
-          {formatMillions(view.payrollDollars)} payroll
-        </span>
-      </div>
-    </header>
-
-    <div class="mt-4 flex flex-col gap-3">
-      {#if view.draft.stage === 'locked' && !complete}
-        <Panel
-          as="section"
-          padding="none"
-          class="border-primary/30 p-4 sm:p-5"
-          aria-label="Next matchup and simulation controls"
-        >
-          <div class="flex flex-wrap items-start justify-between gap-4">
-            <div class="min-w-0">
-              <p class="ui-label">
-                Game {played + 1} of {CAP_RUSH_GAME_COUNT} ·
-                {nextEntry?.humanHome ? 'Home' : 'Away'}
-              </p>
-              <div class="mt-2 flex items-center gap-3">
-                {#if nextIdentity && art}
-                  <TeamLogo
-                    manifest={art.manifest}
-                    franchiseId={nextIdentity.franchiseId}
-                    teamExternalId={nextIdentity.teamExternalId}
-                    alt=""
-                    className="h-9 w-9"
-                  />
-                {/if}
-                <div class="min-w-0">
-                  <p class="font-display truncate text-xl font-extrabold uppercase">
-                    {nextEntry?.humanHome ? 'vs' : '@'}
-                    {nextOpponent?.displayName ?? 'Opponent'}
-                  </p>
-                  <p class="font-mono text-[10px] text-muted-foreground uppercase">
-                    Record {recordLabel(season.aggregate.wins, season.aggregate.losses)}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-              {#if controller.busy}
-                <PauseSimulationButton
-                  stopping={controller.cancelling}
-                  onStop={() => controller.cancel()}
-                />
-              {:else}
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => void controller.playNextGame()}
-                >
-                  <Play size={15} aria-hidden="true" />
-                  Sim next game
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-bold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => void controller.playSeason()}
-                >
-                  <SkipForward size={15} aria-hidden="true" />
-                  Sim remaining games
-                </button>
-              {/if}
-            </div>
-          </div>
-
-          {#if controller.progress !== null}
-            <SimulationProgress
-              class="mt-3"
-              label="Season simulation progress"
-              progress={controller.progress}
+  {:else if locked !== null && calendar !== null}
+    <div class="flex min-w-0 flex-col gap-4">
+      <SeasonSimSurface
+        eyebrow={`Cap Rush · ${variantLabel(view.draft.variant)}`}
+        title={franchise?.displayName ?? 'Your five'}
+        metrics={[
+          { label: 'Record', value: recordText },
+          { label: 'Payroll', value: formatMillions(view.payrollDollars) },
+          {
+            label: 'Points',
+            value: `${String(season.aggregate.pointsFor)} PF · ${String(season.aggregate.pointsAgainst)} PA`,
+          },
+        ]}
+        {statusLabel}
+        recordLabel={recordText}
+        months={calendar.months}
+        games={calendarGames}
+        label={`${franchise?.displayName ?? 'Cap Rush'} schedule`}
+        onSelectGame={handleSelectGame}
+        simulating={controller.busy}
+        {simStatusLine}
+        {latestResult}
+        onStop={() => controller.cancel()}
+        stopRequested={controller.cancelling}
+        stopLabel="Pause"
+      >
+        {#snippet headerLead()}
+          {#if identity && art}
+            <TeamLogo
+              manifest={art.manifest}
+              franchiseId={identity.franchiseId}
+              teamExternalId={identity.teamExternalId}
+              alt=""
+              className="h-12 w-12"
             />
           {/if}
+        {/snippet}
 
-          {#if leagueProgress !== null}
-            <div class="mt-3">
-              <div class="flex items-baseline justify-between gap-2">
-                <span class="font-mono text-[9px] tracking-[0.1em] text-muted-foreground uppercase">
-                  League results accepted
-                </span>
-                <span class="font-mono text-[10px] tabular-nums">
-                  {leagueProgress.completed}/{leagueProgress.total}
-                </span>
-              </div>
-              <SimulationProgress
-                class="mt-1 h-1.5"
-                label="Background league progress"
-                progress={leagueProgress}
-                tone="accent"
-              />
-            </div>
+        {#snippet simActions()}
+          {#if view.draft.stage === 'locked' && !complete}
+            <Button
+              tone="primary"
+              size="sm"
+              loading={controller.busy}
+              disabled={controller.busy}
+              onclick={() => void controller.playNextGame()}
+            >
+              <Play size={14} aria-hidden="true" />
+              Sim next game
+            </Button>
+            <Button
+              tone="secondary"
+              size="sm"
+              disabled={controller.busy}
+              onclick={() => void controller.playSeason()}
+            >
+              <FastForward size={14} aria-hidden="true" />
+              Sim remaining
+            </Button>
+          {:else if complete}
+            <Button tone="primary" size="sm" onclick={onReport}>
+              <Trophy size={14} aria-hidden="true" />
+              Open final report
+            </Button>
           {/if}
+        {/snippet}
 
-          {#if controller.notice !== null}
-            <p class="mt-3 text-xs font-semibold text-muted-foreground" role="status">
-              {controller.notice}
+        <div
+          class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line-soft pt-3"
+        >
+          {#if inspectedGame !== null}
+            <div class="flex min-w-0 items-center gap-2.5">
+              {#if identity && art}
+                <TeamLogo
+                  manifest={art.manifest}
+                  franchiseId={identity.franchiseId}
+                  teamExternalId={identity.teamExternalId}
+                  alt=""
+                  className="h-9 w-9"
+                />
+              {/if}
+              <div class="grid min-w-0 leading-tight">
+                <span class="ui-label" data-tone="muted">
+                  {inspectedGame.dateLabel} · {inspectedGame.slotLabel} · {inspectedGame.isHome
+                    ? 'Home'
+                    : 'Away'}
+                </span>
+                <strong class="font-display truncate text-lg font-extrabold uppercase">
+                  {inspectedGame.isHome ? 'vs' : '@'}
+                  {inspectedGame.opponentDisplayName}
+                </strong>
+              </div>
+              {#if inspectedGame.opponentTeam}
+                <TeamLogo
+                  team={inspectedGame.opponentTeam}
+                  seasonKey={inspectedGame.seasonKey ?? undefined}
+                  size="sm"
+                />
+              {/if}
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              {#if inspectedGame.result !== null}
+                <Badge tone={inspectedGame.result === 'win' ? 'positive' : 'negative'}>
+                  {inspectedGame.result === 'win' ? 'Win' : 'Loss'}
+                  {inspectedGame.scoreLabel ?? ''}
+                </Badge>
+                <span class="text-xs text-muted-foreground">Tap for box score</span>
+              {:else if inspectedGame.isNext}
+                <Badge tone="primary">Next game</Badge>
+              {:else if inspectedGame.slotLabel}
+                <Badge tone="neutral">{inspectedGame.slotLabel}</Badge>
+              {/if}
+            </div>
+          {:else if complete}
+            <p class="font-semibold">
+              Regular season complete · {recordText}
+              {#if season.aggregate.perfectSeason}
+                · 82–0{/if}
+            </p>
+          {:else}
+            <p class="text-muted-foreground">
+              {view.draft.stage === 'abandoned' ? 'This run was abandoned.' : 'Season complete.'}
             </p>
           {/if}
-        </Panel>
-      {:else if complete}
-        <Panel
-          as="section"
-          padding="none"
-          class="border-primary/30 p-4 sm:p-5"
-          aria-label="Season complete"
-        >
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <p class="ui-label">Regular season complete</p>
-              <p class="font-display mt-1 text-2xl font-extrabold uppercase">
-                {recordLabel(season.aggregate.wins, season.aggregate.losses)}
-                {#if season.aggregate.perfectSeason}
-                  · 82–0{/if}
-              </p>
-            </div>
-            <button
-              type="button"
-              class="inline-flex min-h-11 items-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-              onclick={onReport}
-            >
-              Open the final report
-            </button>
-          </div>
-        </Panel>
-      {:else}
-        <Panel padding="none" class="p-4 sm:p-5">
-          <p class="text-sm font-semibold">
-            {view.draft.stage === 'abandoned' ? 'This run was abandoned.' : 'Season complete.'}
-          </p>
-        </Panel>
+        </div>
+      </SeasonSimSurface>
+
+      {#if controller.notice !== null}
+        <p class="text-xs font-semibold text-muted-foreground" role="status">
+          {controller.notice}
+        </p>
       {/if}
 
-      {#if recent.length > 0}
-        <Panel as="section" padding="none" class="p-4 sm:p-5" aria-label="Recent results">
-          <div class="flex items-baseline justify-between gap-2">
-            <p class="ui-label">Recent results</p>
-            <span class="font-mono text-[9px] text-muted-foreground uppercase">accepted games</span>
-          </div>
-          <ol class="mt-3 flex flex-col gap-1">
-            {#each recent as game (game.gameNumber)}
-              {@const won = game.summary.won}
-              <li>
-                <button
-                  type="button"
-                  class="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line-soft px-3 py-2 text-left outline-none hover:border-primary focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => openRegularSeasonBox(game.gameNumber)}
-                >
-                  <span class="font-mono text-[9px] text-muted-foreground uppercase">
-                    G{game.gameNumber}
-                  </span>
-                  <span class="font-mono text-[9px] text-muted-foreground uppercase">
-                    {game.summary.humanHome ? 'vs' : '@'}
-                  </span>
-                  <span class="min-w-0 flex-1 truncate text-[11px] font-semibold">
-                    {locked?.opponents.find(
-                      (entry) => entry.team.teamId === game.summary.opponentId,
-                    )?.team.displayName ?? game.summary.opponentId}
-                  </span>
-                  <span class="font-display text-base font-extrabold tabular-nums">
-                    {game.summary.humanPoints}–{game.summary.opponentPoints}
-                  </span>
-                  <span
-                    class="rounded-full border px-2 py-0.5 font-mono text-[8px] font-bold uppercase {won
-                      ? 'border-positive/40 bg-positive/10 text-positive'
-                      : 'border-negative/40 bg-negative/10 text-negative'}"
-                  >
-                    {won ? 'W' : 'L'}
-                  </span>
-                </button>
-              </li>
-            {/each}
-          </ol>
-        </Panel>
+      {#if season.leagueGamesTotal > 0}
+        <p class="font-mono text-[11px] text-muted-foreground tabular-nums" role="status">
+          League results accepted: {season.leagueGamesAccepted}/{season.leagueGamesTotal}
+        </p>
       {/if}
 
       <CapRushSeasonProgress draft={view.draft} {season} storedGames={controller.games} {art} />
@@ -375,13 +388,26 @@
         </Alert>
       {/if}
     </div>
+  {:else}
+    <EmptyState
+      kind="empty"
+      title="Season unavailable"
+      message="This run has no locked schedule yet."
+    >
+      {#snippet actions()}
+        <Button tone="secondary" onclick={onNewRun}>Back to the draft</Button>
+      {/snippet}
+    </EmptyState>
   {/if}
 </PageShell>
 
 <DialogShell
   open={selectedBox !== null && controller.playback === null}
   onOpenChange={(open) => {
-    if (!open) selectedBox = null;
+    if (!open) {
+      selectedBox = null;
+      selectedGameNumber = null;
+    }
   }}
   size="xl"
   layout="sheet"

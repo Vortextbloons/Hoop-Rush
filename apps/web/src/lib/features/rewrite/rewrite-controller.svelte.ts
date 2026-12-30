@@ -49,16 +49,27 @@ export interface RewriteBlockRace {
   readonly id: string;
   readonly title: string;
   readonly leader: string;
+  readonly playerId: string | null;
+  readonly teamId: string;
+  readonly teamName: string;
   readonly line: string;
   readonly movement: 'up' | 'down' | 'same' | 'new';
 }
 
 export interface RewriteBlockInjury {
+  readonly playerId: string;
   readonly playerName: string;
+  readonly teamId: string;
   readonly teamName: string;
   readonly label: string;
   readonly gamesRemaining: number;
   readonly isUserTeam: boolean;
+}
+
+export interface RewriteBlockTiredPlayer {
+  readonly playerId: string;
+  readonly playerName: string;
+  readonly fatigue: number;
 }
 
 export interface RewriteBlockReport {
@@ -66,7 +77,7 @@ export interface RewriteBlockReport {
   readonly simulatedSlots: number;
   readonly games: readonly RewriteBlockGame[];
   readonly injuries: readonly RewriteBlockInjury[];
-  readonly tiredPlayers: readonly { readonly playerName: string; readonly fatigue: number }[];
+  readonly tiredPlayers: readonly RewriteBlockTiredPlayer[];
   readonly races: readonly RewriteBlockRace[];
   readonly trainingLoad: number;
   readonly mastery: number;
@@ -478,7 +489,14 @@ export class RewriteController {
         if (!this.#disposed) {
           this.activeRun = current;
           this.upsertRun(current);
-          this.blockReport = buildBlockReport(before, current, scenario, 'regular');
+          // Single-game sims stay inline in the calendar matchup strip; the
+          // blocking block report is reserved for multi-game stretches and
+          // the season-finale game.
+          const simulatedSlots = current.completedRegularSlots - before.completedRegularSlots;
+          this.blockReport =
+            simulatedSlots > 1 || current.status === 'completed'
+              ? buildBlockReport(before, current, scenario, 'regular')
+              : null;
           if (current.status === 'completed') await this.#awardAchievements(current, scenario);
         }
       }
@@ -517,7 +535,9 @@ export class RewriteController {
       if (this.#disposed) return;
       this.activeRun = next;
       this.upsertRun(next);
-      this.blockReport = report;
+      // A single playoff game updates the bracket inline; only the
+      // season-finale report is blocking.
+      this.blockReport = next.status === 'completed' ? report : null;
       if (next.status === 'completed') await this.#awardAchievements(next, scenario);
     } catch (error) {
       if (!this.#disposed) this.error = errorMessageOf(error);
@@ -661,7 +681,10 @@ export class RewriteController {
         if (!this.#disposed) {
           this.activeRun = current;
           this.upsertRun(current);
-          this.blockReport = buildBlockReport(before, current, scenario, 'playoff');
+          this.blockReport =
+            completed > 1 || current.status === 'completed'
+              ? buildBlockReport(before, current, scenario, 'playoff')
+              : null;
           if (current.status === 'completed') await this.#awardAchievements(current, scenario);
         }
       }
@@ -816,7 +839,9 @@ function buildBlockReport(
       if (!increased || health.injuryGamesRemaining <= 0) continue;
       const found = findPlayer(scenario, playerId);
       injuries.push({
+        playerId: found?.player.playerId ?? playerId,
         playerName: found?.player.displayName ?? playerId,
+        teamId,
         teamName: teamName(scenario, teamId),
         label: health.injuryLabel ?? 'Injury',
         gamesRemaining: health.injuryGamesRemaining,
@@ -834,6 +859,7 @@ function buildBlockReport(
   const tiredPlayers = Object.entries(userHealth?.players ?? {})
     .filter(([, health]) => health.fatigue >= 60 && health.injuryGamesRemaining === 0)
     .map(([playerId, health]) => ({
+      playerId,
       playerName: findPlayer(scenario, playerId)?.player.displayName ?? playerId,
       fatigue: health.fatigue,
     }))
@@ -934,6 +960,9 @@ function raceMovement(
       id,
       title: next.title,
       leader: leader.displayName,
+      playerId: leader.playerId,
+      teamId: leader.teamId,
+      teamName: leader.teamName,
       line: leader.statLine,
       movement,
     });

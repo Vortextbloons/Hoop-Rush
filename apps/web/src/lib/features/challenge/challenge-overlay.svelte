@@ -1,11 +1,13 @@
 ﻿<script lang="ts">
   import { resolve } from '$app/paths';
-  import { X } from '@lucide/svelte';
   import type { ChallengeRun, HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import type { ChallengePhase } from '@hoop-rush/application/challenge';
-  import GameStrip from '#lib/components/GameStrip.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
+  import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
+  import { buildChallengeCalendar } from './challenge-calendar.js';
   let {
     manifest,
     run,
@@ -32,6 +34,7 @@
   }
   const record = $derived(run.aggregates.team);
   const latest = $derived(run.games.at(-1) ?? null);
+  const calendar = $derived(buildChallengeCalendar(run));
   const latestOpponent = $derived.by(() => {
     if (!latest) return null;
     const entry = run.bracket.schedule[latest.gameNumber - 1];
@@ -44,6 +47,15 @@
     latestOpponent && manifest
       ? (manifest.modernFranchiseSlots.find((e) => e.franchiseId === latestOpponent.teamId) ?? null)
       : null,
+  );
+  const latestResult = $derived(
+    latest === null
+      ? null
+      : {
+          won: latest.winner === 'home',
+          label: latestOpponent?.displayName ?? 'Opponent',
+          scoreLabel: `${String(latest.home.box.points)}–${String(latest.away.box.points)}`,
+        },
   );
   $effect(() => {
     if (typeof document === 'undefined') return;
@@ -58,7 +70,9 @@
 <div
   class="fixed inset-0 z-50 overflow-x-hidden overflow-y-auto overscroll-none bg-background [scrollbar-gutter:stable]"
 >
-  <div class="mx-auto flex w-full max-w-4xl flex-col px-4 py-8 sm:px-6 sm:py-10">
+  <div
+    class="mx-auto flex w-full max-w-4xl flex-col px-3 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-10"
+  >
     <p class="ui-label">
       {modeLabel} · {franchiseLabel(run.franchiseId)}
     </p>
@@ -75,10 +89,10 @@
     </h1>
 
     <div
-      class="mt-6 grid grid-cols-[minmax(0,1fr)_9.5rem_minmax(0,1fr)] items-center gap-3 rounded-2xl border border-line-strong bg-card p-4 shadow-[0_0_24px_hsl(13_100%_62%/0.12)] sm:grid-cols-[minmax(0,1fr)_12rem_minmax(0,1fr)] sm:p-6"
+      class="mt-6 flex flex-col gap-4 border border-line-strong bg-card p-4 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:items-center sm:p-5"
     >
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
-        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center sm:h-8 sm:w-8">
+        <span class="inline-flex h-8 w-8 shrink-0 items-center justify-center">
           {#if franchise && manifest}
             <TeamLogo
               {manifest}
@@ -95,14 +109,17 @@
           >
             {run.homeDisplayName}
           </p>
-          <p class="font-mono text-[10px] text-muted-foreground">
+          <p class="font-mono text-xs text-muted-foreground">
             {franchiseLabel(run.franchiseId)}
           </p>
         </div>
       </div>
-      <div class="flex w-full flex-col items-center gap-1">
+      <div class="flex flex-col items-center gap-1.5">
         <p
-          class="font-mono flex w-full items-baseline justify-center gap-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl"
+          class="font-mono flex items-baseline justify-center gap-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl"
+          aria-label={latest === null
+            ? 'No games played yet'
+            : `Latest score ${String(latest.home.box.points)} to ${String(latest.away.box.points)}`}
         >
           <span
             class="inline-block w-[3ch] text-right {latest?.winner === 'home'
@@ -121,7 +138,7 @@
           </span>
         </p>
         <p
-          class="min-w-[11rem] rounded-full border border-border px-3 py-0.5 text-center font-mono text-[10px] tabular-nums uppercase"
+          class="rounded-full border border-border px-3 py-1 text-center font-mono text-xs tabular-nums uppercase"
         >
           Game {run.games.length} · {record?.wins ?? 0}–{record?.losses ?? 0}
         </p>
@@ -133,7 +150,7 @@
           >
             {latestOpponent?.displayName ?? 'Waiting for the first tip…'}
           </p>
-          <p class="font-mono truncate text-[10px] text-muted-foreground">
+          <p class="font-mono truncate text-xs text-muted-foreground">
             {latestOpponent?.seasonKey ?? 'Medium difficulty'}
           </p>
         </div>
@@ -151,55 +168,46 @@
       </div>
     </div>
 
-    <div class="mt-6 rounded-xl border border-border bg-card p-4 sm:p-5">
-      <GameStrip {run} games={run.games} />
-      <div class="mt-3 flex justify-end font-mono text-[10px] tabular-nums text-muted-foreground">
-        {run.games.length}/82
-      </div>
+    <div class="mt-6">
+      <SeasonSimSurface
+        eyebrow={modeLabel}
+        title="Season schedule"
+        metrics={[
+          {
+            label: 'Record',
+            value: `${String(record?.wins ?? 0)}–${String(record?.losses ?? 0)}`,
+          },
+          { label: 'Played', value: `${String(run.games.length)} / 82` },
+        ]}
+        statusLabel={calendar.nextGame === null
+          ? 'Season complete'
+          : `Game ${String(calendar.nextGame.gameNumber)} of 82`}
+        months={calendar.months}
+        games={calendar.games}
+        label="82-game schedule"
+        simulating={phase === 'running'}
+        onStop={phase === 'running' ? onCancel : undefined}
+        stopLabel="Pause"
+        {latestResult}
+      >
+        {#snippet simActions()}
+          {#if phase === 'paused'}
+            <Button class="min-h-11" onclick={onResume}>Resume</Button>
+            <ActionLink tone="secondary" href={resolve(draftHref as any)}>
+              Leave the challenge
+            </ActionLink>
+          {:else if phase === 'error' && error}
+            <Button class="min-h-11" onclick={onResume}>Retry</Button>
+            <ActionLink tone="secondary" href={resolve((resultHref ?? draftHref) as any)}>
+              View progress so far
+            </ActionLink>
+          {/if}
+        {/snippet}
+      </SeasonSimSurface>
     </div>
 
-    <div class="mt-6 flex flex-wrap items-center gap-3">
-      {#if phase === 'running'}
-        <button
-          type="button"
-          onclick={onCancel}
-          class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold transition-colors hover:border-line-strong outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          <X class="h-4 w-4" />
-          Pause
-        </button>
-      {:else if phase === 'paused'}
-        <button
-          type="button"
-          onclick={onResume}
-          class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Resume
-        </button>
-        <a
-          href={resolve(draftHref as any)}
-          class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-        >
-          Leave the challenge
-        </a>
-      {:else if phase === 'error' && error}
-        <button
-          type="button"
-          onclick={onResume}
-          class="inline-flex items-center justify-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          Retry
-        </button>
-        <a
-          href={resolve((resultHref ?? draftHref) as any)}
-          class="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold text-muted-foreground transition-colors hover:text-foreground"
-        >
-          View progress so far
-        </a>
-      {/if}
-      {#if phase === 'error' && error}
-        <p class="w-full text-sm text-destructive">Couldn't finish the run. Try again.</p>
-      {/if}
-    </div>
+    {#if phase === 'error' && error}
+      <p class="mt-4 text-sm text-destructive" role="alert">Couldn't finish the run. Try again.</p>
+    {/if}
   </div>
 </div>

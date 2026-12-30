@@ -459,7 +459,7 @@
         <EmptyState kind="loading" title="Loading draft…" message="Picking up your picks." />
       </div>
     {:else if !draft}
-      <div class="mt-10 flex flex-col gap-6 pb-32">
+      <div class="mt-10 flex flex-col gap-6 pb-10">
         <div>
           <span class="text-label text-muted-foreground"> Choose a variant </span>
         </div>
@@ -467,9 +467,12 @@
           <button
             type="button"
             onclick={() => startDraft('ratings')}
-            class="group flex h-full flex-col rounded-xl border border-border bg-card p-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">Ratings</h3>
+            <p class="mt-3 flex-1 text-sm leading-relaxed text-muted-foreground">
+              Every rating on the card. Chase the highest-overall five.
+            </p>
             <span class="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-primary">
               Start Ratings draft
               <span
@@ -483,7 +486,7 @@
           <button
             type="button"
             onclick={() => startDraft('ball-knowledge')}
-            class="group flex h-full flex-col rounded-xl border border-border bg-card p-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
+            class="group flex h-full min-h-44 flex-col border-t-2 border-primary bg-card px-5 py-6 text-left outline-none transition-colors hover:bg-surface-2 focus-visible:ring-2 focus-visible:ring-ring sm:p-7"
           >
             <h3 class="font-display text-4xl font-extrabold tracking-tight uppercase">
               Ball Knowledge
@@ -511,7 +514,7 @@
         {/if}
       </div>
     {:else}
-      <div class="mt-10 flex flex-col gap-6 pb-32">
+      <div class="mt-10 flex flex-col gap-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
         {#if draft.status === 'drafting' && roll}
           {#if rollFranchise && rollEra}
             <DraftRoundCard
@@ -580,7 +583,7 @@
               {actionError}
             </p>
           {/if}
-          <div class="rounded-xl bg-surface-1">
+          <div class="border-t-2 border-primary bg-card">
             <div class="px-3 py-3 sm:px-4">
               <h3 class="font-display text-lg font-extrabold tracking-tight uppercase">
                 Your five
@@ -626,7 +629,7 @@
               type="button"
               onclick={() => launchRun(completeDraft)}
               disabled={starting}
-              class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {starting ? 'Starting…' : launchError ? 'Try again' : 'Start season'}
             </button>

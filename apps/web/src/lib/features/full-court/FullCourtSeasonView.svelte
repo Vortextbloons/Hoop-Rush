@@ -1,5 +1,5 @@
 <script lang="ts">
-  import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
+  import { FastForward, Play, ShieldAlert, SkipForward, Trophy } from '@lucide/svelte';
   import {
     NBA_REGULAR_SEASON_GAMES_PER_TEAM,
     CAP_RUSH_CONFERENCE_NAMES,
@@ -20,22 +20,20 @@
   } from '@hoop-rush/engine';
   import { franchiseIdentityOf } from '#lib/branding.js';
   import { recordLabel } from '#lib/format.js';
-  import LeagueLatestGame from '#lib/components/basketball/LeagueLatestGame.svelte';
   import LeagueScoringPanel from '#lib/components/basketball/LeagueScoringPanel.svelte';
-  import LeagueSeasonHeader from '#lib/components/basketball/LeagueSeasonHeader.svelte';
   import LeagueStandings from '#lib/components/basketball/LeagueStandings.svelte';
+  import SeasonCalendar from '#lib/components/basketball/SeasonCalendar.svelte';
+  import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
+  import type { TeamIdentity } from '#lib/assets/shared-art.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
-  import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
-  import type { ScheduleCell } from '#lib/components/ui/types.js';
-  import type { FullCourtSimProgress, FullCourtSimTick } from './full-court-controller.svelte.js';
+  import type { FullCourtSimTick } from './full-court-controller.svelte.js';
+  import { buildFullCourtSeasonCalendar } from './full-court-season-calendar.ts';
   import type { FullCourtArt } from './full-court-art.ts';
   import { useFullCourtManifest } from './full-court-manifest.svelte.ts';
   import FullCourtAwardsPanel from './FullCourtAwardsPanel.svelte';
@@ -44,16 +42,17 @@
   import FullCourtMomentsPanel from './FullCourtMomentsPanel.svelte';
   import FullCourtRosterStatsPanel from './FullCourtRosterStatsPanel.svelte';
   import FullCourtPostseasonView from './FullCourtPostseasonView.svelte';
-  import FullCourtSimulationControls from './FullCourtSimulationControls.svelte';
   import FullCourtTeamDetail from './FullCourtTeamDetail.svelte';
   import {
     FULL_COURT_REVIEW_SLOTS,
     fullCourtGameDayReadiness,
+    fullCourtHomeActionOptions,
     fullCourtHomeControls,
     fullCourtNextUserFixture,
     fullCourtResultOf,
     fullCourtUserSchedule,
     type FullCourtAdvanceOptions,
+    type FullCourtHomeAction,
     type FullCourtPlayoffView,
     type FullCourtSeasonSection,
     type FullCourtSimulationNotice,
@@ -76,7 +75,6 @@
     onDismissNotice,
     art = null,
     simulating = false,
-    simProgress = null,
     simTicker = [],
     stopRequested = false,
     onStopAfterGame,
@@ -104,7 +102,6 @@
     onDismissNotice?: () => void;
     art?: FullCourtArt | null;
     simulating?: boolean;
-    simProgress?: FullCourtSimProgress | null;
     simTicker?: readonly FullCourtSimTick[];
     stopRequested?: boolean;
     onStopAfterGame?: () => void;
@@ -178,9 +175,6 @@
   );
   const userRow = $derived(rowByTeam.get(userTeamId) ?? null);
   const recordText = $derived(recordLabel(userRow?.wins ?? 0, userRow?.losses ?? 0));
-  const lastSimResult = $derived(
-    simTicker.length === 0 ? null : simTicker[0]?.won === true ? 'win' : 'loss',
-  );
   const userIdentity = $derived(
     manifestState.manifest === null
       ? null
@@ -204,38 +198,59 @@
       ...(playoff === null ? {} : { series: playoff.series }),
     }),
   );
-  const scheduleCells = $derived(
-    schedule.map((cell): ScheduleCell => {
-      const result = cell.result;
-      const homeAway = cell.userHome ? 'vs' : 'at';
-      const topMoment = moments.byGameId.get(cell.gameId)?.[0] ?? null;
-      const momentNote =
-        topMoment === null
-          ? ''
-          : ` · ${topMoment.headline}: ${topMoment.playerName ?? topMoment.teamName} (${topMoment.statLine})`;
-      return {
-        key: String(cell.slot),
-        label: `${cell.slot} ${cell.opponentAbbreviation}`,
-        sublabel:
-          result === null
-            ? cell.userHome
-              ? 'vs'
-              : '@'
-            : `${result.won ? 'W' : 'L'} ${result.compactLabel}`,
-        state: result === null ? 'upcoming' : result.won ? 'win' : 'loss',
-        ariaLabel:
-          result === null
-            ? `Game ${cell.slot} ${homeAway} ${cell.opponentName}, not played`
-            : `Game ${cell.slot} ${homeAway} ${cell.opponentName}, ${result.won ? 'win' : 'loss'} ${result.scoreLabel}${momentNote}`,
-        title:
-          result === null
-            ? `Game ${cell.slot} ${homeAway} ${cell.opponentAbbreviation} · not played`
-            : `Game ${cell.slot} ${homeAway} ${cell.opponentAbbreviation} · ${result.won ? 'W' : 'L'} ${result.compactLabel}${momentNote}`,
-      };
+  let selectedSlot = $state<number | null>(null);
+  const selectedSlotResolved = $derived.by(() => {
+    if (selectedSlot !== null && schedule.some((cell) => cell.slot === selectedSlot)) {
+      return selectedSlot;
+    }
+    const next = schedule.find((cell) => cell.result === null);
+    return next?.slot ?? schedule.at(-1)?.slot ?? null;
+  });
+  const selectedCell = $derived(
+    selectedSlotResolved === null
+      ? null
+      : (schedule.find((cell) => cell.slot === selectedSlotResolved) ?? null),
+  );
+  const selectedMoment = $derived(
+    selectedCell === null ? null : (moments.byGameId.get(selectedCell.gameId)?.[0] ?? null),
+  );
+
+  function opponentTeamOf(opponentId: string): TeamIdentity | null {
+    const identity = identityOf(opponentId);
+    if (identity === null) return null;
+    return {
+      teamId: identity.franchiseId,
+      abbreviation: identity.abbreviation,
+      // Badge fallback only; the crest resolves from the manifest.
+      colors: { primary: '#3f4756', secondary: '#9ca3b0' },
+    };
+  }
+
+  function opponentSeasonOf(opponentId: string): string | null {
+    const team = teamsById.get(opponentId) as { readonly seasonKey?: unknown } | undefined;
+    return typeof team?.seasonKey === 'string' ? team.seasonKey : null;
+  }
+
+  const calendar = $derived(
+    buildFullCourtSeasonCalendar({
+      schedule,
+      opponentTeamOf,
+      opponentSeasonOf,
+      selectedSlot: selectedSlotResolved,
+      justPlayedSlot: simTicker[0]?.slot ?? null,
     }),
   );
-  const latestCell = $derived(schedule.findLast((cell) => cell.result !== null) ?? null);
-  const latestResult = $derived(latestCell?.result ?? null);
+  const calendarGames = $derived(
+    calendar.games.map((game) => ({
+      ...game,
+      disabled: simulating ? true : game.disabled,
+    })),
+  );
+  const selectedCalendarGame = $derived(
+    selectedSlotResolved === null
+      ? null
+      : (calendar.games.find((game) => game.slot === selectedSlotResolved) ?? null),
+  );
   const review = $derived.by(() => {
     if (notice?.stop.kind !== 'review') return null;
     const end = notice.stop.slot;
@@ -355,6 +370,25 @@
     return teamsById.get(teamId)?.displayName ?? teamId;
   }
 
+  function runHomeAction(action: FullCourtHomeAction): void {
+    if (busy || pendingForfeit) return;
+    if (action.kind === 'start-playoffs') {
+      onStartPlayoffs();
+    } else if (action.count > 0) {
+      onAdvance(action.count, false, fullCourtHomeActionOptions(action));
+    }
+  }
+
+  const tickerLatest = $derived.by(() => {
+    const tick = simTicker[0];
+    if (tick === undefined) return null;
+    return {
+      won: tick.won,
+      label: franchiseAbbreviation(tick.opponentTeamId),
+      scoreLabel: tick.scoreLabel,
+    };
+  });
+
   function identityOf(teamId: string) {
     return manifestState.manifest === null
       ? null
@@ -375,79 +409,63 @@
   }
 </script>
 
-{#snippet simControlsBar()}
-  <FullCourtSimulationControls
-    phase="regular"
-    {controls}
-    {busy}
-    {simulating}
-    {simProgress}
-    {stopRequested}
-    {pendingForfeit}
-    {notice}
-    {onAdvance}
-    {onStartPlayoffs}
-    {onStopAfterGame}
-    {onDismissNotice}
-  >
-    {#snippet extraAction()}
-      {#if onEditGamePlan !== undefined && section === 'home'}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="flex-1 whitespace-nowrap sm:flex-initial"
-          disabled={busy}
-          onclick={onEditGamePlan}
-        >
-          Edit game plan
-        </Button>
-      {/if}
-    {/snippet}
-  </FullCourtSimulationControls>
-{/snippet}
-
-{#snippet latestStatus()}
-  <span class="ui-micro font-bold">
-    {#if latestResult?.forfeit}
-      {latestResult.scoreLabel}
-    {:else}
-      {latestCell?.userHome ? 'vs' : '@'}
-    {/if}
-  </span>
-{/snippet}
-
-{#snippet matchupSide(teamId: string, role: 'Home' | 'Away')}
-  {@const identity = identityOf(teamId)}
-  {@const isUser = teamId === userTeamId}
-  <div
-    class="flex min-w-0 flex-col gap-1 rounded-lg border p-2 sm:gap-2 sm:p-3 {isUser
-      ? 'border-primary/50 bg-primary/5'
-      : 'border-line-soft bg-surface-1'}"
-  >
-    <div class="flex flex-wrap items-center gap-2">
-      {#if identity !== null && manifestState.manifest !== null}
-        <TeamLogo
-          manifest={manifestState.manifest}
-          franchiseId={identity.franchiseId}
-          teamExternalId={identity.teamExternalId}
-          alt=""
-          className="h-9 w-9"
-        />
-      {/if}
-      <p
-        class="font-display min-w-0 basis-full break-words text-sm leading-tight font-extrabold uppercase sm:flex-1 sm:text-lg"
-        title={teamName(teamId)}
-      >
-        {teamName(teamId)}
-      </p>
-      {#if isUser}
-        <span class="shrink-0 font-mono text-[9px] font-bold text-primary uppercase">You</span>
+{#snippet gameInspector()}
+  {#if selectedCell !== null && selectedCalendarGame !== null}
+    {@const opponentIdentity = identityOf(selectedCell.opponentId)}
+    <div
+      class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-line-soft pt-3"
+      aria-label="Selected game"
+    >
+      <div class="flex min-w-0 items-center gap-2.5">
+        {#if userIdentity !== null && manifestState.manifest !== null}
+          <TeamLogo
+            manifest={manifestState.manifest}
+            franchiseId={userIdentity.franchiseId}
+            teamExternalId={userIdentity.teamExternalId}
+            alt=""
+            className="h-9 w-9"
+          />
+        {/if}
+        <div class="grid min-w-0 leading-tight">
+          <span class="ui-label" data-tone="muted">
+            {selectedCalendarGame.dateLabel} · Game {selectedCell.slot}
+          </span>
+          <strong class="font-display truncate text-lg font-extrabold uppercase">
+            {selectedCell.userHome ? 'vs' : '@'}
+            {selectedCell.opponentName}
+          </strong>
+          <span class="text-xs text-muted-foreground">{sideMeta(selectedCell.opponentId)}</span>
+        </div>
+        {#if opponentIdentity !== null && manifestState.manifest !== null}
+          <TeamLogo
+            manifest={manifestState.manifest}
+            franchiseId={opponentIdentity.franchiseId}
+            teamExternalId={opponentIdentity.teamExternalId}
+            alt=""
+            className="h-9 w-9"
+          />
+        {/if}
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        {#if selectedCell.result !== null}
+          <Badge tone={selectedCell.result.won ? 'positive' : 'negative'}>
+            {selectedCell.result.won ? 'Win' : 'Loss'}
+            {selectedCell.result.scoreLabel}
+          </Badge>
+        {:else if selectedCalendarGame.isNext}
+          <Badge tone="primary">Next game</Badge>
+        {/if}
+        {#if selectedCalendarGame.isNext && onEditRotation && gameDayReadiness.warnings.length > 0}
+          <Button size="sm" tone="secondary" onclick={onEditRotation}>Review rotation</Button>
+        {/if}
+      </div>
+      {#if selectedMoment !== null}
+        <p class="w-full text-xs text-muted-foreground">
+          {selectedMoment.headline}: {selectedMoment.playerName ?? selectedMoment.teamName} ({selectedMoment.statLine})
+        </p>
       {/if}
     </div>
-    <p class="font-mono text-[10px] text-muted-foreground uppercase">
-      {role} · {sideMeta(teamId)}
-    </p>
-  </div>
+  {/if}
 {/snippet}
 
 {#snippet reviewPanel()}
@@ -504,133 +522,120 @@
 {/snippet}
 
 {#snippet homePanel()}
-  <LeagueSeasonHeader
-    eyebrow="Regular season record"
-    {recordText}
-    playedLabel={`${played} of ${NBA_REGULAR_SEASON_GAMES_PER_TEAM} games played${userConferenceName !== null ? ` · ${userConferenceName}` : ''}`}
-    ariaLabel="Full Court season progress"
-    teamName={userTeamName}
-    manifest={manifestState.manifest}
-    identity={userIdentity}
-    recordClass="record-bump"
-    recordResult={lastSimResult}
-  >
-    {#snippet tiles()}
-      <StatGrid columns={3} mobile={3} gap="md">
-        <StatTile label="Remaining" size="md" surface="tile" value={remaining} />
-        <StatTile
-          label="Playoff seed"
-          size="md"
-          surface="tile"
-          tone={userRow?.qualified === true ? 'accent' : 'muted'}
-          value={userRow === null ? '—' : `#${String(userRow.seed)}`}
-        />
-        <StatTile
-          label="Point diff"
-          size="md"
-          surface="tile"
-          tone={(userRow?.pointDifferential ?? 0) > 0
-            ? 'primary'
-            : (userRow?.pointDifferential ?? 0) < 0
-              ? 'negative'
-              : 'muted'}
-          value={signed(userRow?.pointDifferential ?? 0)}
-        />
-      </StatGrid>
-    {/snippet}
-
-    {#if nextUserFixture !== null}
-      <div class="mt-4 rounded-xl border border-primary/30 bg-surface-2/50 p-4">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <p class="ui-label" data-tone="muted">{nextUserFixture.label}</p>
-          <Badge tone="neutral">Next game</Badge>
-        </div>
-        <div
-          class="mt-3 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-stretch gap-1.5 sm:gap-2"
-        >
-          {@render matchupSide(nextUserFixture.homeTeamId, 'Home')}
-          <span
-            class="self-center text-center font-mono text-[10px] text-muted-foreground uppercase"
-          >
-            vs
-          </span>
-          {@render matchupSide(nextUserFixture.awayTeamId, 'Away')}
-        </div>
-        {@render homeActions()}
-        {#if onEditRotation && gameDayReadiness.warnings.length > 0}
-          <div class="mt-2 flex flex-wrap gap-2">
-            <Button size="sm" tone="secondary" onclick={onEditRotation}>Review rotation</Button>
-          </div>
-        {/if}
-      </div>
-    {:else}
-      {@render homeActions()}
-    {/if}
-
-    <section class="mt-4" aria-label="Game day readiness">
-      <p
-        class="mb-2 font-mono text-[10px] font-bold tracking-[0.1em] text-muted-foreground uppercase"
-      >
-        Game day readiness
-      </p>
-      <FullCourtGameDayPanel
-        readiness={gameDayReadiness}
-        {restingPlayerIds}
-        {busy}
-        {onRestingChange}
-        {art}
-      />
-    </section>
-  </LeagueSeasonHeader>
-{/snippet}
-
-{#snippet homeActions()}
-  {#if playoff === null}
-    {@render simControlsBar()}
-  {:else if simulating}
-    <SimulationStatus class="mt-3" stopping={stopRequested} onStop={onStopAfterGame} />
-  {:else if onOpenPlayoffs}
-    <Button class="mt-3" tone="primary" onclick={onOpenPlayoffs}>Open playoffs</Button>
-  {/if}
-{/snippet}
-
-{#snippet latestResultPanel()}
-  <LeagueLatestGame
-    heading={latestCell === null
-      ? 'Latest result'
-      : `Latest result · Game ${String(latestCell.slot)}`}
-    ariaLabel="Latest Full Court result"
-    teams={[
-      {
-        key: 'you',
-        label: userTeamName,
-        score: latestResult?.userPoints ?? '—',
-        winner:
-          latestResult === null ? false : latestResult.doubleForfeit ? false : latestResult.won,
-      },
-      {
-        key: 'opponent',
-        label: latestCell?.opponentName ?? 'Opponent',
-        score: latestResult?.opponentPoints ?? '—',
-        winner:
-          latestResult === null ? false : latestResult.doubleForfeit ? false : !latestResult.won,
-      },
+  <SeasonSimSurface
+    eyebrow="Regular season"
+    title={userTeamName}
+    metrics={[
+      { label: 'Record', value: recordText },
+      { label: 'Seed', value: userRow === null ? '—' : `#${String(userRow.seed)}` },
+      { label: 'Point diff', value: signed(userRow?.pointDifferential ?? 0) },
     ]}
-    scoreboardLabel={latestCell === null
-      ? 'Latest result'
-      : `Game ${String(latestCell.slot)} result`}
-    hasResult={latestCell !== null && latestResult !== null}
-    emptyText="No Full Court games have been played yet. Your first result lands here."
-    status={latestStatus}
+    statusLabel={regularComplete
+      ? 'Regular season complete'
+      : `Game ${String(played + 1)} of ${String(NBA_REGULAR_SEASON_GAMES_PER_TEAM)}`}
+    recordLabel={recordText}
+    months={calendar.months}
+    games={calendarGames}
+    label={`${userTeamName} schedule`}
+    onSelectGame={(key) => (selectedSlot = Number(key))}
+    {simulating}
+    latestResult={tickerLatest}
+    onStop={onStopAfterGame !== undefined ? () => onStopAfterGame() : undefined}
+    {stopRequested}
+    stopLabel="Stop after game"
   >
-    {#snippet badge()}
-      {#if latestResult !== null}
-        <Badge tone={latestResult.won ? 'positive' : 'negative'}>
-          {latestResult.doubleForfeit ? 'Double forfeit' : latestResult.won ? 'Win' : 'Loss'}
-        </Badge>
+    {#snippet headerLead()}
+      {#if userIdentity !== null && manifestState.manifest !== null}
+        <TeamLogo
+          manifest={manifestState.manifest}
+          franchiseId={userIdentity.franchiseId}
+          teamExternalId={userIdentity.teamExternalId}
+          alt=""
+          className="h-12 w-12"
+        />
       {/if}
     {/snippet}
-  </LeagueLatestGame>
+
+    {#snippet simActions()}
+      {#if playoff === null && !pendingForfeit}
+        {#if controls.primary !== null}
+          {@const action = controls.primary}
+          <Button tone="primary" size="sm" disabled={busy} onclick={() => runHomeAction(action)}>
+            {#if action.kind === 'start-playoffs'}
+              <Trophy size={14} aria-hidden="true" />
+            {:else}
+              <Play size={14} aria-hidden="true" />
+            {/if}
+            {action.label}
+          </Button>
+        {/if}
+        {#each controls.secondary as action (action.label)}
+          <Button tone="secondary" size="sm" disabled={busy} onclick={() => runHomeAction(action)}>
+            {#if action.count >= 5}
+              <FastForward size={13} aria-hidden="true" />
+            {:else}
+              <SkipForward size={13} aria-hidden="true" />
+            {/if}
+            {action.label}
+          </Button>
+        {/each}
+        {#if onEditGamePlan !== undefined}
+          <Button tone="secondary" size="sm" disabled={busy} onclick={onEditGamePlan}>
+            Edit game plan
+          </Button>
+        {/if}
+      {:else if playoff !== null && !simulating && onOpenPlayoffs}
+        <Button tone="primary" size="sm" onclick={onOpenPlayoffs}>
+          <Trophy size={14} aria-hidden="true" />
+          Open playoffs
+        </Button>
+      {/if}
+    {/snippet}
+
+    {@render gameInspector()}
+  </SeasonSimSurface>
+
+  {#if controls.status && !simulating}
+    <p class="text-[11px] text-muted-foreground" role="status">{controls.status}</p>
+  {/if}
+
+  {#if pendingForfeit}
+    <Alert tone="warning" title="Confirm the forfeit">
+      <p>
+        The next Full Court game is a forfeit. Confirm it to record the result and continue the
+        season.
+      </p>
+      {#snippet actions()}
+        <Button tone="primary" disabled={busy} onclick={() => onAdvance(1, true)}>
+          <ShieldAlert size={15} aria-hidden="true" />
+          {busy ? 'Recording…' : 'Confirm forfeit'}
+        </Button>
+      {/snippet}
+    </Alert>
+  {/if}
+
+  {#if notice !== null && !busy && notice.stop.kind === 'injury'}
+    <Alert tone={notice.tone} title={notice.title}>
+      <p>{notice.message}</p>
+      {#snippet actions()}
+        <Button size="sm" tone="secondary" onclick={() => onDismissNotice?.()}>Dismiss</Button>
+      {/snippet}
+    </Alert>
+  {:else if notice !== null && !busy && notice.stop.kind !== 'review' && notice.stop.kind !== 'injury'}
+    <p class="text-xs font-medium text-muted-foreground" role="status">
+      <span class="font-semibold text-foreground">{notice.title}</span> · {notice.message}
+    </p>
+  {/if}
+
+  <section aria-label="Game day readiness">
+    <FullCourtGameDayPanel
+      readiness={gameDayReadiness}
+      {restingPlayerIds}
+      {busy}
+      {onRestingChange}
+      {art}
+    />
+  </section>
 {/snippet}
 
 {#snippet statsPanel()}
@@ -711,7 +716,15 @@
         ? 'The regular season is complete.'
         : `${remaining} ${remaining === 1 ? 'game' : 'games'} remain on your schedule.`}
     </p>
-    <ScheduleGrid class="mt-4" cells={scheduleCells} columns={8} label="Full Court game results" />
+    <div class="mt-4">
+      <SeasonCalendar
+        months={calendar.months}
+        games={calendarGames}
+        label={`${userTeamName} schedule`}
+        onSelectGame={(key) => (selectedSlot = Number(key))}
+      />
+      {@render gameInspector()}
+    </div>
   </Panel>
 
   <LeagueStandings
@@ -771,7 +784,6 @@
       {pendingForfeit}
       {busy}
       {simulating}
-      {simProgress}
       {simTicker}
       {stopRequested}
       {notice}
@@ -793,10 +805,6 @@
   {:else}
     {@render reviewPanel()}
     {@render homePanel()}
-    {@render latestResultPanel()}
-    {#if playoff === null && !pendingForfeit}
-      <div class="h-[calc(7rem+env(safe-area-inset-bottom))] sm:hidden" aria-hidden="true"></div>
-    {/if}
   {/if}
 </div>
 

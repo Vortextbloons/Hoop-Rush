@@ -1,49 +1,25 @@
 <script lang="ts">
   import {
-    CAP_RUSH_CONFERENCE_NAMES,
-    CAP_RUSH_GAME_COUNT,
     POSITIONS,
-    capRushConferenceStandingsEntries,
-    franchiseAbbreviation,
     type CapRushDraftState,
     type CapRushPlayerSeasonLine,
     type CapRushStoredGame,
-    type HavocParticipantLine,
   } from '@hoop-rush/data-contracts';
   import type { CapRushSeasonView } from '@hoop-rush/application/cap-rush';
   import { capRushPlayerSeasonLines } from '@hoop-rush/engine';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
-  import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import PlayerStatsSection from '#lib/components/basketball/PlayerStatsSection.svelte';
-  import LeagueBoxScore from '#lib/components/basketball/LeagueBoxScore.svelte';
-  import LeagueLatestGame from '#lib/components/basketball/LeagueLatestGame.svelte';
-  import LeagueSeasonHeader from '#lib/components/basketball/LeagueSeasonHeader.svelte';
   import { seasonStatColumns } from '#lib/components/season-stat-columns.js';
-  import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
-  import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import type { ScheduleCell } from '#lib/components/ui/types.js';
   import {
     formatAverage,
     formatMillions,
     formatShootingPercentage,
-    recordLabel,
     trueShootingPct,
     usagePct,
     usagePossessions,
   } from '#lib/format.js';
   import type { CapRushArt } from './cap-rush-art.ts';
-  import {
-    capRushLineTotal,
-    capRushTeamUsage,
-    initialsOf,
-    variantLabel,
-  } from './cap-rush-presentation.ts';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
+  import { capRushTeamUsage, initialsOf } from './cap-rush-presentation.ts';
 
   let {
     draft,
@@ -57,37 +33,10 @@
     art?: CapRushArt | null;
   } = $props();
 
-  let selectedGameNumber = $state<number | null>(null);
-
   const locked = $derived(draft.locked);
-  const playoffStandings = $derived(draft.postseason?.standings ?? null);
-  const userPlayoffEntry = $derived.by(() => {
-    const standings = playoffStandings;
-    const teamId = locked?.human.teamId;
-    if (standings === null || teamId === undefined) return null;
-    const entries = capRushConferenceStandingsEntries(standings);
-    return entries.find((entry) => entry.teamId === teamId) ?? null;
-  });
-  const userConference = $derived(userPlayoffEntry?.conference ?? null);
-  const userPlayoffSeed = $derived(
-    userPlayoffEntry !== null && userPlayoffEntry.qualified ? userPlayoffEntry.seed : null,
-  );
   const played = $derived(season.games.length);
-  const latest = $derived(season.games.at(-1) ?? null);
-  const remaining = $derived(Math.max(0, CAP_RUSH_GAME_COUNT - played));
   const hasBoxScores = $derived(storedGames.length > 0);
   const boxScoresComplete = $derived(played > 0 && storedGames.length === played);
-  const gamesByNumber = $derived(new Map(storedGames.map((game) => [game.gameNumber, game])));
-  const summaryByNumber = $derived(new Map(season.games.map((game) => [game.gameNumber, game])));
-  const opponentTeams = $derived(
-    new Map((locked?.opponents ?? []).map((entry) => [entry.opponentId, entry.team])),
-  );
-  const latestOpponent = $derived(
-    latest === null ? null : (opponentTeams.get(latest.opponentId) ?? null),
-  );
-  const latestIdentity = $derived(
-    latestOpponent === null || art === null ? null : art.teamFor(latestOpponent.teamId),
-  );
   const picksBySlot = $derived(new Map(draft.picks.map((pick) => [pick.slot, pick])));
   const slotLines = $derived(
     locked === null
@@ -115,361 +64,69 @@
         teamUsagePossessions,
       ),
   });
-  const seasonTotals = $derived.by((): PlayerStatsTotals<CapRushPlayerSeasonLine> => {
-    const total = (field: Parameters<typeof capRushLineTotal>[1]) =>
-      capRushLineTotal(slotLines, field);
-    const byKey: Record<string, string | number> = {
-      points: total('points'),
-      rebounds: total('rebounds'),
-      assists: total('assists'),
-      steals: total('steals'),
-      blocks: total('blocks'),
-      turnovers: total('turnovers'),
-      fgPct: formatShootingPercentage(total('fieldGoalsMade'), total('fieldGoalsAttempted')),
-      threePct: formatShootingPercentage(total('threesMade'), total('threesAttempted')),
-      ftPct: formatShootingPercentage(total('freeThrowsMade'), total('freeThrowsAttempted')),
-      tsPct: trueShootingPct(
-        total('points'),
-        total('fieldGoalsAttempted'),
-        total('freeThrowsAttempted'),
-      ),
-      usagePct: usagePct(teamUsagePossessions, teamUsagePossessions),
-    };
-    return { label: 'Season totals', value: (column) => byKey[column.key] ?? '—' };
-  });
-  const selectedGame = $derived(
-    selectedGameNumber === null ? null : (gamesByNumber.get(selectedGameNumber) ?? null),
-  );
-  const selectedSummary = $derived(
-    selectedGameNumber === null ? null : (summaryByNumber.get(selectedGameNumber) ?? null),
-  );
-  const humanTeam = $derived(
-    selectedGame === null
-      ? null
-      : selectedGame.summary.humanHome
-        ? selectedGame.result.home
-        : selectedGame.result.away,
-  );
-  const opponentTeam = $derived(
-    selectedGame === null
-      ? null
-      : selectedGame.summary.humanHome
-        ? selectedGame.result.away
-        : selectedGame.result.home,
-  );
-
-  const cells = $derived(
-    Array.from({ length: CAP_RUSH_GAME_COUNT }, (_, index) => {
-      const gameNumber = index + 1;
-      const summary = summaryByNumber.get(gameNumber) ?? null;
-      const schedule = locked?.schedule[gameNumber - 1] ?? null;
-      const opponentId = summary?.opponentId ?? schedule?.opponentId ?? null;
-      const team = opponentId === null ? null : (opponentTeams.get(opponentId) ?? null);
-      const identity = team === null || art === null ? null : art.teamFor(team.teamId);
-      return {
-        gameNumber,
-        summary,
-        stored: gamesByNumber.has(gameNumber),
-        opponentLabel:
-          identity?.abbreviation ??
-          (team === null ? (opponentId ?? '—') : franchiseAbbreviation(team.teamId)),
-        opponentName: team?.displayName ?? opponentId ?? 'Unknown opponent',
-        humanHome: summary?.humanHome ?? schedule?.humanHome ?? false,
-      };
-    }),
-  );
-  const scheduleCells = $derived(
-    cells.map((cell): ScheduleCell => {
-      const summary = cell.summary;
-      const resultText =
-        summary === null
-          ? 'not played'
-          : `${summary.won ? 'win' : 'loss'} ${summary.humanPoints} to ${summary.opponentPoints}`;
-      return {
-        key: String(cell.gameNumber),
-        label: `${cell.gameNumber} ${cell.opponentLabel}`,
-        sublabel:
-          summary === null
-            ? cell.humanHome
-              ? 'vs'
-              : '@'
-            : `${summary.won ? 'W' : 'L'} ${summary.humanPoints}–${summary.opponentPoints}`,
-        state: summary === null ? 'upcoming' : summary.won ? 'win' : 'loss',
-        selectable: cell.stored,
-        selected: cell.stored && selectedGameNumber === cell.gameNumber,
-        ariaLabel: `Game ${cell.gameNumber} vs ${cell.opponentName}, ${resultText}`,
-        title:
-          summary === null
-            ? `Game ${cell.gameNumber} vs ${cell.opponentLabel} · not played`
-            : `Game ${cell.gameNumber} vs ${cell.opponentLabel} · ${summary.won ? 'W' : 'L'} ${summary.humanPoints}–${summary.opponentPoints}`,
-      };
-    }),
-  );
-
-  function participantKindLabel(kind: HavocParticipantLine['kind']): string {
-    return kind === 'starter' ? 'Starter' : kind === 'replacement' ? 'Replacement' : 'Clone';
-  }
-
-  function boxColumns(teamUsage: number): readonly PlayerStatColumn<HavocParticipantLine>[] {
-    return [
-      { key: 'minutes', label: 'Min', value: (line) => line.minutes },
-      { key: 'points', label: 'Pts', value: (line) => line.points, cellClass: 'font-bold' },
-      { key: 'rebounds', label: 'Reb', value: (line) => line.rebounds.total },
-      { key: 'assists', label: 'Ast', value: (line) => line.assists },
-      { key: 'steals', label: 'Stl', value: (line) => line.steals },
-      { key: 'blocks', label: 'Blk', value: (line) => line.blocks },
-      { key: 'turnovers', label: 'TO', value: (line) => line.turnovers },
-      { key: 'fouls', label: 'PF', value: (line) => line.fouls },
-      {
-        key: 'trueShooting',
-        label: 'TS%',
-        value: (line) =>
-          trueShootingPct(line.points, line.fieldGoals.attempted, line.freeThrows.attempted),
-      },
-      {
-        key: 'usage',
-        label: 'USG%',
-        value: (line) =>
-          usagePct(
-            usagePossessions(line.fieldGoals.attempted, line.freeThrows.attempted, line.turnovers),
-            teamUsage,
-          ),
-      },
-    ];
-  }
-
-  function selectGame(key: string): void {
-    const gameNumber = Number(key);
-    if (!gamesByNumber.has(gameNumber)) return;
-    selectedGameNumber = selectedGameNumber === gameNumber ? null : gameNumber;
-  }
 </script>
 
-<div class="flex flex-col gap-3">
-  <LeagueSeasonHeader
-    eyebrow={`${variantLabel(draft.variant)} · ${season.completedAt === null ? 'Season in progress' : 'Season complete'}`}
-    recordText={recordLabel(season.aggregate.wins, season.aggregate.losses)}
-    playedLabel={`${played} of ${CAP_RUSH_GAME_COUNT} games played`}
-    ariaLabel="Season progress"
-  >
-    {#snippet tiles()}
-      <StatGrid
-        columns={userPlayoffSeed !== null ? 4 : 3}
-        mobile={userPlayoffSeed !== null ? 2 : 3}
-        gap="md"
-      >
-        <StatTile label="Points for" size="md" surface="tile" value={season.aggregate.pointsFor} />
-        <StatTile
-          label="Points against"
-          size="md"
-          surface="tile"
-          value={season.aggregate.pointsAgainst}
-        />
-        <StatTile label="Remaining" size="md" surface="tile" value={remaining} />
-        {#if userPlayoffSeed !== null}
-          <StatTile label="Playoff seed" size="md" surface="tile" tone="accent">
-            {userConference === null
-              ? `#${userPlayoffSeed}`
-              : `${CAP_RUSH_CONFERENCE_NAMES[userConference].split(' ')[0]} #${userPlayoffSeed}`}
-          </StatTile>
-        {/if}
-      </StatGrid>
-    {/snippet}
-
-    {#if latest !== null}
-      <div class="mt-5">
-        <LeagueLatestGame
-          heading={`Latest result · Game ${latest.gameNumber}`}
-          ariaLabel={`Latest result · Game ${latest.gameNumber}`}
-          teams={[
-            { key: 'you', label: 'Your five', score: latest.humanPoints, winner: latest.won },
-            {
-              key: 'opponent',
-              label: opponentTeams.get(latest.opponentId)?.displayName ?? latest.opponentId,
-              score: latest.opponentPoints,
-              winner: !latest.won,
-            },
-          ]}
-          scoreboardLabel={`Game ${latest.gameNumber} score`}
-          hasResult={true}
-          manifest={art?.manifest ?? null}
-          identityForKey={(key) => (key === 'opponent' ? latestIdentity : null)}
-        />
-      </div>
-    {/if}
-    {#if season.completedAt !== null}
-      <p class="mt-2 text-xs font-semibold text-positive">
-        Season complete · {new Date(season.completedAt).toLocaleDateString()}
-      </p>
-    {/if}
-  </LeagueSeasonHeader>
-
-  <Panel as="section" padding="md" aria-label="Schedule results">
-    <SectionHeading title="Schedule · 82 games" level={3} size="sm">
-      {#snippet actions()}
-        <p class="ui-micro">
-          {hasBoxScores ? 'Select a stored game for its box score' : 'Results only'}
-        </p>
-      {/snippet}
-    </SectionHeading>
-
-    <ScheduleGrid
-      class="mt-3"
-      cells={scheduleCells}
-      columns={8}
-      label="Game results"
-      onselect={selectGame}
-    />
-  </Panel>
-
-  {#if selectedSummary !== null}
-    <Panel as="section" padding="md" aria-label={`Game ${selectedSummary.gameNumber} box score`}>
-      <div class="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p class="ui-label" data-tone="muted">
-            Game {selectedSummary.gameNumber} · {selectedSummary.humanHome ? 'Home' : 'Away'}
-            {#if selectedSummary.overtimePeriods > 0}
-              · {selectedSummary.overtimePeriods} OT
-            {/if}
-          </p>
-          <GameScoreboard
-            teams={[
-              {
-                key: 'you',
-                label: 'Your five',
-                score: selectedSummary.humanPoints,
-                winner: selectedSummary.won,
-              },
-              {
-                key: 'opponent',
-                label:
-                  opponentTeams.get(selectedSummary.opponentId)?.displayName ??
-                  selectedSummary.opponentId,
-                score: selectedSummary.opponentPoints,
-                winner: !selectedSummary.won,
-              },
-            ]}
-            label={`Game ${selectedSummary.gameNumber} score`}
-            class="mt-2"
-          />
-        </div>
-        <Button
-          size="sm"
-          class="text-muted-foreground hover:text-foreground"
-          onclick={() => (selectedGameNumber = null)}
-        >
-          Close box score
-        </Button>
-      </div>
-
-      {#if humanTeam === null || opponentTeam === null}
-        <p class="mt-3 text-xs text-muted-foreground">
-          The full box score for this game is not available on this device.
-        </p>
+<PlayerStatsSection
+  title="Season averages"
+  ariaLabel="Season player averages"
+  description={hasBoxScores && !boxScoresComplete
+    ? `Only the ${storedGames.length} box scores accepted in this session are loaded, so the averages below cover those games rather than the full ${played}-game season.`
+    : null}
+  rows={hasBoxScores ? slotLines : null}
+  columns={seasonColumns}
+  rowKey={(line) => line.slot}
+  playerLabel="Slot"
+  tableClass="text-[11px]"
+  statCellClass="font-mono"
+  stickyIdentity
+>
+  {#snippet actions()}
+    <p class="ui-micro">
+      {#if boxScoresComplete}
+        {storedGames.length} stored {storedGames.length === 1 ? 'game' : 'games'}
+      {:else if hasBoxScores}
+        {storedGames.length} of {played} box scores
       {:else}
-        <div class="mt-3">
-          <LeagueBoxScore
-            label={`Game ${selectedSummary.gameNumber} box score`}
-            teams={[humanTeam, opponentTeam].map((team) => ({
-              teamId: team.teamId,
-              displayName: team.displayName,
-              points: team.points,
-              participants: team.participants,
-            }))}
-            showHeader={false}
-            columns={(team) =>
-              boxColumns(
-                (team.participants ?? []).reduce(
-                  (total, line) =>
-                    total +
-                    usagePossessions(
-                      line.fieldGoals.attempted,
-                      line.freeThrows.attempted,
-                      line.turnovers,
-                    ),
-                  0,
-                ),
-              )}
-            rowKey={(line) => line.instanceId}
-            tableClass="text-[11px]"
-          >
-            {#snippet identity(line: HavocParticipantLine)}
-              <span class="min-w-0">
-                <span class="block max-w-40 truncate font-semibold">{line.displayName}</span>
-                <span class="font-mono text-[9px] font-normal text-muted-foreground">
-                  {line.slot} · {participantKindLabel(line.kind)}
-                </span>
-              </span>
-            {/snippet}
-          </LeagueBoxScore>
-        </div>
+        No stored box scores
       {/if}
-    </Panel>
-  {/if}
-
-  <PlayerStatsSection
-    title="Season averages"
-    ariaLabel="Season player totals and averages"
-    description={hasBoxScores && !boxScoresComplete
-      ? `Only the ${storedGames.length} box scores accepted in this session are loaded, so the totals below cover those games rather than the full ${played}-game season.`
-      : null}
-    rows={hasBoxScores ? slotLines : null}
-    columns={seasonColumns}
-    rowKey={(line) => line.slot}
-    totalsRow={seasonTotals}
-    playerLabel="Slot"
-    tableClass="text-[11px]"
-    statCellClass="font-mono"
-    stickyIdentity
-  >
-    {#snippet actions()}
-      <p class="ui-micro">
-        {#if boxScoresComplete}
-          {storedGames.length} stored {storedGames.length === 1 ? 'game' : 'games'}
-        {:else if hasBoxScores}
-          {storedGames.length} of {played} box scores
+    </p>
+  {/snippet}
+  {#snippet identity(line)}
+    {@const pick = picksBySlot.get(line.slot) ?? null}
+    {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
+    <span class="flex min-w-0 items-center gap-2">
+      <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[10px] font-bold">
+        {line.slot}
+      </span>
+      {#if art !== null}
+        {#if face !== null}
+          <PlayerFace
+            player={face}
+            manifest={art.manifest}
+            size="sm"
+            fallbackInitials={initialsOf(line.displayName)}
+          />
         {:else}
-          No stored box scores
-        {/if}
-      </p>
-    {/snippet}
-    {#snippet identity(line)}
-      {@const pick = picksBySlot.get(line.slot) ?? null}
-      {@const face = art !== null && pick !== null ? art.faceFor(pick.card.source) : null}
-      <span class="flex min-w-0 items-center gap-2">
-        <span class="shrink-0 rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[9px] font-bold">
-          {line.slot}
-        </span>
-        {#if art !== null}
-          {#if face !== null}
-            <PlayerFace
-              player={face}
-              manifest={art.manifest}
-              size="sm"
-              fallbackInitials={initialsOf(line.displayName)}
-            />
-          {:else}
-            <span
-              class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
-              aria-hidden="true"
-            >
-              {initialsOf(line.displayName)}
-            </span>
-          {/if}
-        {/if}
-        <span class="min-w-0">
-          <span class="block truncate text-xs font-bold">{line.displayName}</span>
-          <span class="font-mono text-[9px] text-muted-foreground uppercase">
-            {formatMillions(line.salaryDollars)}
+          <span
+            class="grid h-9 w-9 shrink-0 place-items-center rounded-md bg-surface-3 font-display text-xs font-extrabold text-muted-foreground"
+            aria-hidden="true"
+          >
+            {initialsOf(line.displayName)}
           </span>
+        {/if}
+      {/if}
+      <span class="min-w-0">
+        <span class="block truncate text-xs font-bold">{line.displayName}</span>
+        <span class="font-mono text-[10px] text-muted-foreground uppercase">
+          {formatMillions(line.salaryDollars)}
         </span>
       </span>
-    {/snippet}
-    {#snippet empty()}
-      <p class="text-xs leading-relaxed text-muted-foreground">
-        Season player totals need the stored box scores from this run. They appear as games are
-        played and accepted in this session.
-      </p>
-    {/snippet}
-  </PlayerStatsSection>
-</div>
+    </span>
+  {/snippet}
+  {#snippet empty()}
+    <p class="text-xs leading-relaxed text-muted-foreground">
+      Season averages need the stored box scores from this run. They appear as games are played and
+      accepted in this session.
+    </p>
+  {/snippet}
+</PlayerStatsSection>

@@ -519,8 +519,8 @@
   >
     {#if !readOnly}
       <div
-        class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border px-3.5 py-2 transition-colors {dirty
-          ? 'sticky top-2 z-20 border-primary/45 bg-surface-1 shadow-[0_10px_28px_-14px_rgba(0,0,0,0.65)]'
+        class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border px-3.5 py-2 transition-colors {dirty
+          ? 'sticky top-2 z-20 border-primary/45 bg-surface-1'
           : 'border-line-soft bg-surface-1 lg:sticky lg:top-2 lg:z-20'}"
       >
         <p
@@ -575,11 +575,9 @@
     {/if}
 
     <header
-      class="overflow-hidden rounded-xl border border-line-soft border-l-[3px] border-l-primary bg-surface-1"
+      class="overflow-hidden rounded-lg border border-line-soft border-l-[3px] border-l-primary bg-surface-1"
     >
-      <div
-        class="flex flex-wrap items-start justify-between gap-4 bg-[radial-gradient(80%_140%_at_0%_0%,color-mix(in_srgb,var(--color-primary)_10%,transparent),transparent_58%)] px-5 py-4"
-      >
+      <div class="flex flex-wrap items-start justify-between gap-4 px-5 py-4">
         <div class="min-w-0">
           <h3
             class="font-display text-[clamp(1.6rem,4vw,2.25rem)] leading-none font-extrabold tracking-tight"

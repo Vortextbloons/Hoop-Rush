@@ -144,37 +144,11 @@ def jsonable_rows(df: Any) -> list[dict[str, Any]]:
     return rows
 
 
-def estimate_per(pts: float, reb: float, ast: float, stl: float, blk: float, tov: float,
-                  fga: float, fta: float, oreb: float, gp: int) -> float:
-    """Estimate PER from box score stats (Hollinger-style)."""
-    if gp == 0:
-        return 0
-    ppg = pts / gp
-    rpg = reb / gp
-    apg = ast / gp
-    spg = stl / gp
-    bpg = blk / gp
-    topg = tov / gp
-    fg2a = max(0, fga - (fta * 0.44) - 0)
-    # Hollinger PER rough estimate
-    per = (ppg + rpg * 1.2 + apg * 1.5 + spg * 2 + bpg * 2 - topg * 1.5) / 2
-    return clamp(per, 0, 40)
-
-
-def estimate_bpm(pts: float, reb: float, ast: float, stl: float, blk: float,
-                  tov: float, fga: float, fta: float, gp: int) -> float:
-    """Estimate BPM from box score stats."""
-    if gp == 0:
-        return 0
-    ppg = pts / gp
-    rpg = reb / gp
-    apg = ast / gp
-    spg = stl / gp
-    bpg = blk / gp
-    topg = tov / gp
-    # Simple BPM: league avg contribution is ~0, stars are +5 to +10
-    bpm = ppg * 0.12 + rpg * 0.15 + apg * 0.2 + spg * 1.8 + bpg * 1.8 - topg * 0.7 - 4
-    return clamp(bpm, -8, 15)
+# PER and BPM are published advanced metrics with specific definitions; when the
+# advanced dashboard does not report them they stay null. Inventing look-alike
+# values splices a fictional metric into columns players and downstream code
+# read as the real PER/BPM (packaged Jokic 2023-24 "BPM" was 4.7 vs the real
+# 13.1). Players without advanced data simply carry nulls here.
 
 
 def to_player_season_stats(payload: list[dict[str, Any]], season: str, roster: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -221,31 +195,10 @@ def to_player_season_stats(payload: list[dict[str, Any]], season: str, roster: l
                 "fta": totals["fta"],
                 "tsPct": _nullable(a.get("TS_PCT")),
                 "efgPct": _nullable(a.get("EFG_PCT")),
-                "per": _safe_float(a.get("PER")) or estimate_per(
-                    _safe_float(b.get("PTS")),
-                    _safe_float(b.get("REB")),
-                    _safe_float(b.get("AST")),
-                    _safe_float(b.get("STL")),
-                    _safe_float(b.get("BLK")),
-                    _safe_float(b.get("TOV")),
-                    _safe_float(b.get("FGA")),
-                    _safe_float(b.get("FTA")),
-                    _safe_float(b.get("OREB")),
-                    gp,
-                ),
+                "per": _nullable(a.get("PER")),
                 "usageRate": _nullable(a.get("USG_PCT")) * 100 if a.get("USG_PCT") is not None else None,
                 "winShares": _safe_float(a.get("WS")),
-                "boxPlusMinus": _safe_float(a.get("BPM")) or estimate_bpm(
-                    _safe_float(b.get("PTS")),
-                    _safe_float(b.get("REB")),
-                    _safe_float(b.get("AST")),
-                    _safe_float(b.get("STL")),
-                    _safe_float(b.get("BLK")),
-                    _safe_float(b.get("TOV")),
-                    _safe_float(b.get("FGA")),
-                    _safe_float(b.get("FTA")),
-                    gp,
-                ),
+                "boxPlusMinus": _nullable(a.get("BPM")),
                 "vorp": _safe_float(a.get("VORP")),
                 "statsSource": "nba-dashboard-totals",
         }
@@ -442,17 +395,11 @@ def stats_from_stints(season: str) -> list[dict[str, Any]]:
                 "fta": _present(t, "fta"),
                 "tsPct": ts,
                 "efgPct": efg,
-                "per": estimate_per(
-                    pts, rebounds or 0.0, assists or 0.0, stl or 0.0,
-                    blk or 0.0, tov or 0.0, fga, fta, 0, gp,
-                ),
+                "per": None,
                 "usageRate": estimate_usage(fga, fta, tov or 0.0, gp) if fga > 0 else None,
-                "winShares": 0,
-                "boxPlusMinus": estimate_bpm(
-                    pts, rebounds or 0.0, assists or 0.0, stl or 0.0,
-                    blk or 0.0, tov or 0.0, fga, fta, gp,
-                ),
-                "vorp": 0,
+                "winShares": None,
+                "boxPlusMinus": None,
+                "vorp": None,
                 "statsSource": "stints-derived",
             }
         )

@@ -113,7 +113,7 @@ export const overallDiagnosticsSchema = z.union([
     postseasonWeight: z.number().min(0).max(0.12).optional(),
     postseasonSourceAvailable: z.boolean().optional(),
     valueAboveReplacement: z.number().optional(),
-    eraContribution: z.number().min(-4).max(4).optional(),
+    eraContribution: z.number().min(-9).max(9).optional(),
     synergyContribution: z.number().min(0).max(2.5).optional(),
     weaknessContribution: z.number().min(-3).max(0).optional(),
     roleContribution: z.number().min(-10).max(0).optional(),
@@ -121,6 +121,7 @@ export const overallDiagnosticsSchema = z.union([
     impactContribution: z.number().min(-2).max(2).optional(),
     teamRecordContribution: z.number().min(-1).max(1).optional(),
     clampContribution: z.number().min(-20).max(20).optional(),
+    careerPriorContribution: z.number().min(-20).max(20).optional(),
   }),
 ]);
 export const ratingProfileSchema = z
@@ -165,7 +166,8 @@ export const ratingProfileSchema = z
                 (diagnostics.roleContribution ?? 0) +
                 (diagnostics.impactContribution ?? 0) +
                 (diagnostics.teamRecordContribution ?? 0) +
-                (diagnostics.clampContribution ?? 0)
+                (diagnostics.clampContribution ?? 0) +
+                (diagnostics.careerPriorContribution ?? 0)
               : 0),
         ) > 0.021 ||
         Math.abs(diagnostics.confidenceWeight - profile.production.weight) > 0.00001)
@@ -196,6 +198,21 @@ export const ratingsModelArtifactSchema = z
         }),
       )
       .optional(),
+    domainReference: z
+      .object({
+        offense: z.object({
+          mean: z.number(),
+          standardDeviation: z.number().positive(),
+          sampleCount: z.number().int().positive(),
+        }),
+        defense: z.object({
+          mean: z.number(),
+          standardDeviation: z.number().positive(),
+          sampleCount: z.number().int().positive(),
+        }),
+      })
+      .optional(),
+    careerPriors: z.record(z.string().min(1), z.number()).optional(),
     overallScale: overallScaleSchema.optional(),
     impactModelVersion: z.string().min(1).max(64).optional(),
     modelVersion: z.string().min(1).max(64),

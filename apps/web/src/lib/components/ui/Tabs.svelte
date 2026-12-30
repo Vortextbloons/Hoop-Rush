@@ -117,7 +117,7 @@
     max-width: 100%;
     padding: 0.2rem;
     border: 1px solid var(--color-line-soft);
-    border-radius: var(--radius-lg, 0.75rem);
+    border-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--color-surface-2);
   }
 
@@ -162,7 +162,7 @@
   .ui-tab:focus-visible {
     outline: 2px solid var(--ui-focus);
     outline-offset: -2px;
-    border-radius: var(--radius-sm, 0.5rem);
+    border-radius: var(--ui-control-radius-sm, 0.625rem);
   }
 
   .ui-tab:disabled {
@@ -193,7 +193,7 @@
   .ui-tabs[data-variant='pill'] .ui-tab {
     min-height: 2.125rem;
     padding: 0.375rem 0.75rem;
-    border-radius: var(--radius-sm, 0.5rem);
+    border-radius: var(--ui-control-radius-sm, 0.625rem);
   }
 
   .ui-tabs[data-variant='pill'] .ui-tab[aria-selected='true'] {

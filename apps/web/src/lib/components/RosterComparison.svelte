@@ -134,7 +134,7 @@
 
 {#if selected.length > 0}
   <div
-    class="fixed inset-x-3 bottom-3 z-30 rounded-xl border border-primary/35 bg-card/95 p-3 shadow-2xl shadow-black/25 backdrop-blur sm:sticky sm:inset-x-auto sm:bottom-5 sm:mt-4 sm:flex sm:items-center sm:gap-4"
+    class="fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 rounded-xl border border-primary/35 bg-card/95 p-3 shadow-2xl shadow-black/25 backdrop-blur sm:sticky sm:inset-x-auto sm:bottom-5 sm:mt-4 sm:flex sm:items-center sm:gap-4"
   >
     <div class="min-w-0 flex-1">
       <p class="font-mono text-[10px] font-bold tracking-[0.14em] text-primary uppercase">
@@ -150,9 +150,9 @@
               type="button"
               aria-label={`Remove ${displayName(player)} from comparison`}
               onclick={() => onremove(selectionKey(player))}
-              class="grid h-5 w-5 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              class="-my-2 grid min-h-11 min-w-11 shrink-0 place-items-center rounded text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
-              <X class="h-3 w-3" />
+              <X class="h-4 w-4" />
             </button>
           </span>
         {/each}
@@ -164,14 +164,14 @@
         bind:this={compareButton}
         disabled={!ready}
         onclick={openComparison}
-        class="flex-1 rounded-md bg-primary px-3 py-2 font-mono text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+        class="min-h-11 flex-1 rounded-md bg-primary px-4 font-mono text-xs font-bold text-primary-foreground outline-none transition-colors hover:bg-primary/90 focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
       >
         Compare players
       </button>
       <button
         type="button"
         onclick={onclear}
-        class="rounded-md border border-border px-3 py-2 font-mono text-xs font-bold text-foreground outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring"
+        class="min-h-11 rounded-md border border-border px-4 font-mono text-xs font-bold text-foreground outline-none transition-colors hover:border-line-strong focus-visible:ring-2 focus-visible:ring-ring"
       >
         Clear
       </button>
@@ -205,7 +205,7 @@
 
   <div class="mt-5 grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-2 sm:gap-4">
     {#each selected as player (selectionKey(player))}
-      <section class="min-w-0 rounded-lg border border-border bg-surface-1 p-3 sm:p-4">
+      <section class="min-w-0 border-t border-border pt-3 sm:pt-4">
         <div class="flex items-center gap-2.5">
           <PlayerFace
             {player}

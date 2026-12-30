@@ -61,7 +61,7 @@
   );
 </script>
 
-<div class="min-w-0 overflow-hidden rounded-xl bg-surface-1">
+<div class="min-w-0 overflow-hidden border-t-2 border-primary bg-card">
   <div
     class="flex min-w-0 flex-wrap items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3"
   >

@@ -305,6 +305,7 @@ describe('total ability overall', () => {
       'points',
       'rebounds',
       'offensiveRebounds',
+      'defensiveRebounds',
       'assists',
       'steals',
       'blocks',
@@ -323,7 +324,9 @@ describe('total ability overall', () => {
     expect(enormous).toBe(saturated);
     const missing = derive({ stats: { ...input.stats, steals: null, blocks: null } });
     const zero = derive({ stats: { ...input.stats, steals: 0, blocks: 0 } });
-    expect(missing.profile.production.score).toBe(zero.profile.production.score);
+    // Defensive events now feed production: absent fields are prior-neutral,
+    // while an observed zero is negative evidence. Both stay finite.
+    expect(missing.profile.production.score).toBeGreaterThan(zero.profile.production.score);
     expect(input.stats.steals).not.toBeNull();
   });
 
@@ -390,7 +393,17 @@ describe('total ability overall', () => {
   it('normalizes individual production by possession exposure rather than team success', () => {
     const slower: RatingProfileInput['stats'] = { ...input.stats, possessionPace: 90 };
     const faster: RatingProfileInput['stats'] = { ...input.stats, possessionPace: 120 };
-    for (const key of ['points', 'assists', 'offensiveRebounds', 'fga', 'fta', 'turnovers'])
+    for (const key of [
+      'points',
+      'assists',
+      'offensiveRebounds',
+      'defensiveRebounds',
+      'steals',
+      'blocks',
+      'fga',
+      'fta',
+      'turnovers',
+    ])
       faster[key] = (Number(slower[key]) * 120) / 90;
     expect(
       Math.abs(
@@ -656,6 +669,61 @@ describe('total ability overall', () => {
         stats: starterStats({ points: 2400, assists: 650, tsPct: 0.62, usageRate: 32 }),
       }).profile.rawOverallScore,
     ).toBeGreaterThan(offense.profile.rawOverallScore);
+  });
+
+  it('shrinks a thin season toward the previous sampled season and leaves full seasons alone', () => {
+    const thinStats = {
+      ...input.stats,
+      gamesPlayed: 0,
+      minutes: 0,
+      points: 0,
+      assists: 0,
+      offensiveRebounds: 0,
+      turnovers: 0,
+      fga: 0,
+      fta: 0,
+    };
+    const noPrior = derive({ stats: thinStats }).profile;
+    const withPrior = derive({ stats: thinStats, careerPriorScore: 80 }).profile;
+    expect(withPrior.rawOverallScore).toBeGreaterThan(noPrior.rawOverallScore);
+    const diagnostics = withPrior.overallDiagnostics;
+    if (diagnostics?.schemaVersion !== 2) throw new Error('missing diagnostics');
+    expect(diagnostics.careerPriorContribution).toBeGreaterThan(0);
+    const fullNoPrior = derive().profile;
+    const fullWithPrior = derive({ careerPriorScore: 80 }).profile;
+    expect(Math.abs(fullWithPrior.rawOverallScore - fullNoPrior.rawOverallScore)).toBeLessThan(
+      0.01,
+    );
+    expect(ratingProfileSchema.safeParse(withPrior).success).toBe(true);
+  });
+
+  it('credits a stronger postseason even when regular-season production saturates the display score', () => {
+    const saturated = {
+      ...input.stats,
+      points: Number(input.stats.points) * 2,
+      assists: Number(input.stats.assists) * 2,
+    };
+    const regular = derive({ stats: saturated }).profile;
+    expect(regular.production.score).toBe(100);
+    const postseason = {
+      playerExternalId: 'sample',
+      gamesPlayed: 20,
+      minutes: 720,
+      points: 900,
+      assists: 300,
+      rebounds: 120,
+      offensiveRebounds: 20,
+      defensiveRebounds: 100,
+      steals: 20,
+      blocks: 10,
+      turnovers: 30,
+      fga: 500,
+      fta: 180,
+      tsPct: 0.66,
+    };
+    const strong = derive({ stats: saturated, postseason }).profile;
+    expect(strong.rawOverallScore).toBeGreaterThan(regular.rawOverallScore);
+    expect(ratingProfileSchema.safeParse(strong).success).toBe(true);
   });
 
   it('uses bounded individual postseason evidence without penalizing absent postseason data', () => {

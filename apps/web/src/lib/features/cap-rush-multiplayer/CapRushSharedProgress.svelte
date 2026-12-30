@@ -6,17 +6,20 @@
   import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
   import { capRushMultiplayerPendingH2H } from '@hoop-rush/application/cap-rush-multiplayer';
   import { capRushMultiplayerSeasonWindow } from './cap-rush-multiplayer-derived.js';
+  import { buildCapRushMultiplayerCalendar } from './cap-rush-multiplayer-calendar.js';
+  import { seatScheduleCells } from './cap-rush-multiplayer-presentation.js';
+  import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
   import GameScoreboard from '#lib/components/GameScoreboard.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { capStatusLabel } from '../cap-rush/cap-rush-presentation.js';
   import { seatLabelFor, teamNameOf } from './cap-rush-multiplayer-presentation.js';
+  import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
-  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
 
   type StepAction = 'watch-h2h' | null;
 
@@ -29,7 +32,7 @@
   }
 
   let {
-    state,
+    state: roomState,
     displayedSlot,
     localSeat,
     art = null,
@@ -46,8 +49,8 @@
     onwatchh2h: (gameId: string) => void;
   } = $props();
 
-  const season = $derived(state.season);
-  const locked = $derived(state.locked);
+  const season = $derived(roomState.season);
+  const locked = $derived(roomState.locked);
   const window = $derived(
     season === null || locked === null
       ? null
@@ -74,8 +77,27 @@
       ? null
       : art.teamFor(locked.seats[otherSeat].franchise.franchiseId),
   );
-  const h2h = $derived(capRushMultiplayerPendingH2H({ state, locked }));
-  const progress = $derived((displayedSlot / CAP_RUSH_GAME_COUNT) * 100);
+  const h2h = $derived(capRushMultiplayerPendingH2H({ state: roomState, locked }));
+  const localTeamId = $derived(
+    locked === null ? null : locked.seats[localSeat].franchise.franchiseId,
+  );
+  const otherTeamId = $derived(
+    locked === null ? null : locked.seats[otherSeat].franchise.franchiseId,
+  );
+  const calendar = $derived.by(() => {
+    if (season === null || locked === null || localTeamId === null || otherTeamId === null) {
+      return null;
+    }
+    return buildCapRushMultiplayerCalendar({
+      cells: seatScheduleCells({
+        schedule: locked.leagueSchedule,
+        games: season.games,
+        teamId: localTeamId,
+        opponentTeamId: otherTeamId,
+      }),
+      opponentNameOf: (opponentId) => teamNameOf(locked, opponentId),
+    });
+  });
   const played = $derived(localRecord?.played ?? 0);
   const remaining = $derived(Math.max(0, CAP_RUSH_GAME_COUNT - played));
   const h2hGame = $derived(
@@ -204,17 +226,13 @@
             </p>
           </div>
         </div>
-        <SimulationProgress
-          class="mt-4"
-          label="Shared season progress"
-          progress={{ completed: Math.floor(displayedSlot), total: CAP_RUSH_GAME_COUNT }}
-        />
-        <div
-          class="ui-micro mt-2 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 tabular-nums"
-        >
-          <span>{Math.floor(progress)}% of the shared season</span>
-          <span>{visibleGames.length} / 1230 results</span>
-        </div>
+        <p class="ui-micro mt-3 tabular-nums" role="status">
+          Through game {Math.floor(displayedSlot)} of {CAP_RUSH_GAME_COUNT}
+          {#if latest !== null}
+            · Latest: {latest.won ? 'W' : 'L'}
+            {String(latest.pointsFor)}–{String(latest.pointsAgainst)}
+          {/if}
+        </p>
       </div>
 
       <div class="min-w-0">
@@ -228,7 +246,7 @@
           />
           <StatTile label="Remaining" size="lg" surface="tile" value={remaining} />
         </StatGrid>
-        <Panel padding="none" class="mt-2 flex min-w-0 items-center gap-2 px-3 py-2">
+        <div class="mt-3 flex min-w-0 items-center gap-2 border-t border-line-soft px-1 pt-3">
           {#if otherIdentity !== null && art !== null}
             <TeamLogo
               manifest={art.manifest}
@@ -253,12 +271,40 @@
           <p class="shrink-0 font-display text-2xl font-extrabold tabular-nums">
             {otherRecord.wins}–{otherRecord.losses}
           </p>
-        </Panel>
+        </div>
       </div>
     </div>
 
+    {#if calendar !== null}
+      <SeasonSimSurface
+        eyebrow="Shared season"
+        title="Your schedule"
+        metrics={[
+          { label: 'You', value: `${String(localRecord.wins)}–${String(localRecord.losses)}` },
+          { label: 'Opponent', value: `${String(otherRecord.wins)}–${String(otherRecord.losses)}` },
+        ]}
+        statusLabel={calendar.nextGame === null
+          ? 'Regular season complete'
+          : `Game ${String(calendar.nextGame.slot)} of ${String(CAP_RUSH_GAME_COUNT)}`}
+        months={calendar.months}
+        games={calendar.games}
+        label="Your shared-season schedule"
+        simulating={season.frontierSlot < CAP_RUSH_GAME_COUNT && h2h === null}
+        simStatusLine={h2h !== null ? nextStep.title : null}
+        latestResult={latest === null
+          ? null
+          : {
+              won: latest.won,
+              label: teamName(latest.opponentId),
+              scoreLabel: `${String(latest.pointsFor)}–${String(latest.pointsAgainst)}`,
+            }}
+      />
+    {/if}
+
     <div class="grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)]">
-      <Panel padding="none" class="min-w-0 border-line-strong p-4">
+      <div
+        class="min-w-0 border-t border-line-strong pt-4 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-4"
+      >
         {#if latest === null}
           <p class="ui-label" data-tone="muted">Latest result</p>
           <p class="mt-2 text-sm text-muted-foreground">
@@ -302,7 +348,7 @@
             {/snippet}
           </GameScoreboard>
         {/if}
-      </Panel>
+      </div>
 
       <div
         class="flex min-w-0 flex-col gap-2 rounded-xl border p-4 {nextStep.mine
@@ -332,15 +378,15 @@
           <p class="text-xs leading-relaxed text-muted-foreground">{nextStep.detail}</p>
         {/if}
         {#if nextStep.action === 'watch-h2h' && h2hGame !== null}
-          <button
-            type="button"
-            class="mt-1 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none
-              focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40 sm:w-fit"
+          <Button
+            tone="primary"
+            size="sm"
+            class="mt-1 w-full sm:w-fit"
             disabled={busy || broadcastLoading}
             onclick={() => onwatchh2h(h2hGame.gameId)}
           >
             {broadcastLoading ? 'Preparing broadcast…' : nextStep.actionLabel}
-          </button>
+          </Button>
         {/if}
       </div>
     </div>

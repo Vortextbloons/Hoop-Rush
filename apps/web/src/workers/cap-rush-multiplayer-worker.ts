@@ -57,13 +57,14 @@ const postError = worker.createErrorPoster(
 
 worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) => {
   if (request.kind === 'cap-rush-multiplayer-cancel') return;
-  const reply = (kind: string, fields: Record<string, unknown> = {}): void =>
+  const reply = (kind: string, fields: Record<string, unknown> = {}): void => {
     post({
       schemaVersion: CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
       kind,
       requestId: request.requestId,
       ...fields,
     });
+  };
   try {
     if (request.kind === 'cap-rush-multiplayer-hydrate') {
       environments.set(environmentKeyOf(request.environment), {

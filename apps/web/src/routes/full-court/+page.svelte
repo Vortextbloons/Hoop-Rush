@@ -192,6 +192,13 @@
     userTeam && fullCourtStaffRotation(userTeam, health, nextUserFixture?.dayOffset ?? null),
   );
   const playback = $derived(current?.playback ?? null);
+  /** The draft owns its full-width shell; every other branch uses the lg shell below. */
+  const showDraftView = $derived(
+    playback === null &&
+      !season &&
+      draft?.stage === 'drafting' &&
+      (current?.index ?? null) !== null,
+  );
 
   /**
    * Once the regular season is over the postseason screen is the only place that
@@ -238,6 +245,38 @@
   <title>Full Court · Hoop Rush</title>
 </svelte:head>
 
+{#if showDraftView && current !== null && draft !== null && draft !== undefined && current.index !== null}
+  {#if current.error !== null}
+    <div class="px-3 pt-4 sm:px-6">
+      <Alert tone="danger" title={current.unsupportedSave ? 'This Full Court save uses an older format' : undefined}>
+        {current.error}
+        {#snippet actions()}
+          {#if !current.unsupportedSave}
+            <Button size="sm" tone="secondary" onclick={() => void current.load()}>Reload save</Button>
+          {/if}
+          <Button size="sm" tone="danger" disabled={current.busy} onclick={() => void abandonRun(current)}>
+            Abandon run
+          </Button>
+        {/snippet}
+      </Alert>
+    </div>
+  {/if}
+  <FullCourtDraftView
+    {draft}
+    index={current.index}
+    busy={current.busy}
+    onPick={(versionId) => void current.editDraft('pick-full-court-player', versionId)}
+    onRemove={(versionId) => void current.editDraft('remove-full-court-player', versionId)}
+    onAbandon={() => void abandonRun(current)}
+    onPurchasePerk={(kind, focus) => void current.purchasePerk(kind, focus)}
+    onRerollPerks={() => void current.rerollPerks()}
+    onRerollDraftOffer={() => void current.rerollDraftOffer()}
+    onFinish={() => {
+      selectSection('home');
+      void current.editDraft('finish-full-court-draft');
+    }}
+  />
+{:else}
 <PageShell as="section" width="lg" padding="md">
   {#if draft?.stage !== 'drafting' && !season}
     <PageHeader class="mb-5" eyebrow="Season mode" title="Full Court">
@@ -495,7 +534,6 @@
           restingPlayerIds={current.restingPlayerIds}
           busy={current.busy}
           simulating={current.simulating}
-          simProgress={current.simProgress}
           simTicker={current.simTicker}
           stopRequested={current.stopRequested}
           onStopAfterGame={() => current.stopAfterGame()}
@@ -565,22 +603,6 @@
           Start season
         </Button>
       </Panel>
-    {:else if draft?.stage === 'drafting' && current.index !== null}
-      <FullCourtDraftView
-        {draft}
-        index={current.index}
-        busy={current.busy}
-        onPick={(versionId) => void current.editDraft('pick-full-court-player', versionId)}
-        onRemove={(versionId) => void current.editDraft('remove-full-court-player', versionId)}
-        onAbandon={() => void abandonRun(current)}
-        onPurchasePerk={(kind, focus) => void current.purchasePerk(kind, focus)}
-        onRerollPerks={() => void current.rerollPerks()}
-        onRerollDraftOffer={() => void current.rerollDraftOffer()}
-        onFinish={() => {
-          selectSection('home');
-          void current.editDraft('finish-full-court-draft');
-        }}
-      />
     {:else if current.busy}
       <p role="status" class="text-sm text-muted-foreground">Opening Full Court…</p>
     {:else if current.index !== null && draft == null}
@@ -634,3 +656,4 @@
     {/if}
   {/if}
 </PageShell>
+{/if}

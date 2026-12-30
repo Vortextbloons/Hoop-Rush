@@ -8,7 +8,7 @@ import {
   simulationTendenciesSchema,
   summaryRatingsSchema,
 } from '@hoop-rush/data-contracts';
-import { DEFAULT_SEASONS, ensureOutputDir } from '../config.ts';
+import { DEFAULT_SEASONS, NBA_ROOT, ensureOutputDir } from '../config.ts';
 import { fileExists, parseJsonLoose, readJson, safeFloat, writeJsonRetry } from '../json.ts';
 import { chunkList, defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
 import { join } from 'node:path';
@@ -102,9 +102,46 @@ function safeHeight(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Math.trunc(value);
 }
-function seasonContext(season: string): SeasonContext {
+const league2pCache = new Map<string, number | undefined>();
+export function league2pPctForSeason(season: string): number | undefined {
+  if (league2pCache.has(season)) return league2pCache.get(season);
+  let result: number | undefined;
+  try {
+    const rows = z
+      .array(
+        z.looseObject({
+          fgm: z.unknown().optional(),
+          tpm: z.unknown().optional(),
+          fga: z.unknown().optional(),
+          tpa: z.unknown().optional(),
+        }),
+      )
+      .parse(readJson(join(NBA_ROOT, season, 'season-stats.json')));
+    let made2 = 0;
+    let attempted2 = 0;
+    for (const row of rows) {
+      const fgm = safeFloat(row.fgm);
+      const tpm = safeFloat(row.tpm);
+      const fga = safeFloat(row.fga);
+      const tpa = safeFloat(row.tpa);
+      made2 += Math.max(0, Math.min(fgm - tpm, fga - tpa));
+      attempted2 += Math.max(0, fga - tpa);
+    }
+    if (attempted2 > 0) result = made2 / attempted2;
+  } catch {
+    result = undefined;
+  }
+  league2pCache.set(season, result);
+  return result;
+}
+export function seasonContext(season: string): SeasonContext {
   const era = getEra(season);
-  return { leaguePpg: era.leaguePpg, league3PARate: era.league3PARate, pace: era.pace };
+  return {
+    leaguePpg: era.leaguePpg,
+    league3PARate: era.league3PARate,
+    pace: era.pace,
+    league2pPct: league2pPctForSeason(season),
+  };
 }
 export function loadEvidenceMap(outDir: string): Map<string, Record<string, unknown>> {
   const path = join(outDir, 'evidence.json');
@@ -204,9 +241,14 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
           primaryPositionForSource(player.position ?? 'SF'),
         heightInches: safeHeight(player.heightInches),
         playerId: player.externalId ? `p-${player.externalId}` : (player.id ?? undefined),
+        careerPriorScore:
+          artifact.careerPriors?.[
+            `${player.externalId ? `p-${player.externalId}` : (player.id ?? '')}|${season}`
+          ] ?? null,
         artifact,
         eraPace: era.pace,
         eraThreeRate: era.league3PARate,
+        eraLeaguePpg: era.leaguePpg,
         postseason: postseason.players.get(player.externalId ?? ''),
         postseasonEvidenceAvailable:
           postseason.available && !postseason.missingPlayers.has(player.externalId ?? ''),
@@ -291,6 +333,9 @@ export function computeForSeason(season: string, force = false, overallOnly = fa
     const derived = derivePlayerRecord({
       season,
       playerId: extId !== '' ? `p-${extId}` : (player.id ?? undefined),
+      careerPriorScore:
+        artifact.careerPriors?.[`${extId !== '' ? `p-${extId}` : (player.id ?? '')}|${season}`] ??
+        null,
       position: pos,
       heightInches: safeHeight(player.heightInches),
       weightLbs: safeFloat(player.weightLbs),

@@ -1,6 +1,5 @@
 <script lang="ts">
   import PauseSimulationButton from '#lib/components/screens/PauseSimulationButton.svelte';
-  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   import {
     CAP_RUSH_SERIES_WINS,
     capRushConferenceStandingsEntries,
@@ -35,7 +34,7 @@
   import { initialsOf } from './cap-rush-presentation.ts';
   import { formatAverage, recordLabel } from '#lib/format.js';
   import MvpCard from '#lib/components/screens/MvpCard.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
 
@@ -155,11 +154,11 @@
   function actionLabel(): string {
     if (awaitingStandings) return 'Complete league standings';
     if (reviewingSeason) return 'Continue to postseason';
-    if (finalsReady || postseason?.phase === 'complete') return 'Open the final report';
-    if (postseason?.userOutcome.status === 'not-qualified') return 'Sim remaining games';
-    if (postseason?.userOutcome.status === 'eliminated') return 'Sim remaining games';
+    if (finalsReady || postseason?.phase === 'complete') return 'Open final report';
+    if (postseason?.userOutcome.status === 'not-qualified') return 'Sim remaining';
+    if (postseason?.userOutcome.status === 'eliminated') return 'Sim remaining';
     if (userSeriesActive) return 'Sim next game';
-    return 'Continue the postseason';
+    return 'Advance postseason';
   }
 
   function statusHeadline(): string {
@@ -267,11 +266,24 @@
         ? '82 games complete'
         : null,
   );
+  const liveStatusLine = $derived.by(() => {
+    if (!controller.busy) return null;
+    const parts = ['SIMULATING'];
+    if (userSeries !== null) {
+      parts.push(`${roundName(userSeries.round)} · Game ${String(userSeries.games.length + 1)}`);
+    } else if (awaitingStandings) {
+      parts.push('FINAL STANDINGS');
+    } else {
+      parts.push(roundName(latestRound));
+    }
+    if (seedLabel !== null) parts.push(seedLabel);
+    return parts.join(' · ');
+  });
 </script>
 
 {#snippet otherChampion()}
   {#if championEntry !== null}
-    <Panel role="status" padding="md">
+    <section role="status" aria-label="Champion" class="border-t border-line-soft pt-4">
       <SectionHeading
         eyebrow="Champion"
         eyebrowTone="muted"
@@ -280,7 +292,7 @@
         size="md"
         description="Your run is over, but the bracket finished."
       />
-    </Panel>
+    </section>
   {/if}
 {/snippet}
 
@@ -344,18 +356,13 @@
     {#if controller.busy}
       <PauseSimulationButton stopping={controller.cancelling} onStop={() => controller.cancel()} />
     {:else if postseason?.phase === 'complete'}
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring"
-        onclick={onReport}
-      >
+      <Button tone="primary" onclick={onReport}>
         <Trophy size={15} aria-hidden="true" />
-        Open the final report
-      </button>
+        {actionLabel()}
+      </Button>
     {:else}
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none hover:bg-primary/15 focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+      <Button
+        tone="primary"
         onclick={() =>
           reviewingSeason && !awaitingStandings
             ? (reviewingSeason = false)
@@ -363,24 +370,22 @@
                 ? controller.advancePostseason()
                 : controller.playNextGame())}
       >
-        <Play size={15} aria-hidden="true" />
+        {#if finalsReady}
+          <Trophy size={15} aria-hidden="true" />
+        {:else}
+          <Play size={15} aria-hidden="true" />
+        {/if}
         {actionLabel()}
-      </button>
+      </Button>
       {#if userSeriesActive && !reviewingSeason}
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line-strong px-4 text-sm font-bold outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-          onclick={() => void controller.simSeries()}
-        >
+        <Button tone="secondary" onclick={() => void controller.simSeries()}>
           <SkipForward size={15} aria-hidden="true" />
           Sim series
-        </button>
+        </Button>
       {/if}
     {/if}
     <span class="text-[11px] text-muted-foreground">
-      {#if controller.progress !== null}
-        {controller.progress.completed} of {controller.progress.total} tasks in this batch…
-      {:else if postseason?.phase === 'complete'}
+      {#if postseason?.phase === 'complete'}
         The bracket and Finals MVP are saved.
       {:else}
         Accepted results save immediately.
@@ -388,12 +393,15 @@
     </span>
   </div>
 
-  {#if controller.progress !== null}
-    <SimulationProgress
-      class="mt-3"
-      label="Postseason simulation progress"
-      progress={controller.progress}
-    />
+  {#if liveStatusLine !== null}
+    <p
+      class="mt-3 flex items-center gap-2 font-mono text-[11px] font-bold tracking-[0.06em] uppercase"
+      role="status"
+      aria-live="polite"
+    >
+      <span class="h-2 w-2 shrink-0 rounded-full bg-primary" aria-hidden="true"></span>
+      {liveStatusLine}
+    </p>
   {/if}
 
   {#if controller.notice !== null}
@@ -465,12 +473,14 @@
       />
     {/if}
   {:else if awaitingStandings}
-    <Panel padding="none" class="p-5 text-sm text-muted-foreground">
-      <p class="font-display text-lg font-extrabold uppercase">Seeding the bracket</p>
+    <div class="border-t border-line-soft pt-4 text-sm text-muted-foreground">
+      <p class="font-display text-lg font-extrabold text-foreground uppercase">
+        Seeding the bracket
+      </p>
       <p class="mt-1">
         The conference tables are finalising. Accepted results are saved as they arrive.
       </p>
-    </Panel>
+    </div>
   {/if}
 </LeaguePostseason>
 

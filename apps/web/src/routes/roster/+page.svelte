@@ -452,16 +452,13 @@
   as="section"
   width="xl"
   padding="lg"
-  class={compareSelection.length > 0 ? 'pb-40 md:pb-10' : 'pb-24 md:pb-10'}
+  class={compareSelection.length > 0
+    ? 'pb-[calc(13.5rem+env(safe-area-inset-bottom))] md:pb-10'
+    : 'pb-24 md:pb-10'}
 >
   <PageHeader eyebrow="Roster" title="Player database">
     {#snippet actions()}
-      <ActionLink
-        href={resolve('sandbox/')}
-        tone="ghost"
-        size="sm"
-        class="hidden shrink-0 sm:inline-flex"
-      >
+      <ActionLink href={resolve('sandbox/')} tone="ghost" size="sm" class="min-h-11 shrink-0">
         Draft a lineup <ArrowRight class="h-3.5 w-3.5" />
       </ActionLink>
     {/snippet}
@@ -506,7 +503,7 @@
         <EmptyState kind="loading" title="Loading players…" message="Getting rosters ready." />
       </div>
     {:else}
-      <div class="mt-8 flex flex-col gap-4 rounded-xl bg-surface-1 p-2 sm:p-3">
+      <div class="mt-8 flex flex-col gap-4 border-t border-border pt-4">
         <div class="flex flex-col gap-2">
           <FilterBar
             bind:search={searchInput}
@@ -533,7 +530,7 @@
                 type="button"
                 aria-pressed={sortId === opt.id}
                 onclick={() => chooseSort(opt.id)}
-                class="shrink-0 rounded-md px-2.5 py-1.5 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {sortId ===
+                class="min-h-11 shrink-0 rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {sortId ===
                 opt.id
                   ? 'bg-primary text-primary-foreground'
                   : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
@@ -546,7 +543,7 @@
                 type="button"
                 onclick={() => chooseSort(sortId)}
                 aria-label={`Sort direction: ${sortDir === 'asc' ? 'ascending' : 'descending'}`}
-                class="shrink-0 rounded-md bg-surface-2 px-2.5 py-1.5 text-xs font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3"
+                class="min-h-11 shrink-0 rounded-md bg-surface-2 px-3 text-xs font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:bg-surface-3"
               >
                 {sortDir === 'asc' ? '↑' : '↓'}
               </button>
@@ -556,7 +553,7 @@
 
         {#if detailsError}
           <div
-            class="flex flex-col gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+            class="flex flex-col gap-2 border-y border-destructive/40 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
           >
             <p class="text-xs text-destructive">
               Detailed stats unavailable. Basic player info is still available.

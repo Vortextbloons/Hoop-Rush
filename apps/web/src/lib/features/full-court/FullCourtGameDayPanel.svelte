@@ -1,7 +1,6 @@
 <script lang="ts">
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import type { FullCourtArt } from './full-court-art.ts';
   import type {
@@ -48,7 +47,7 @@
   }
 </script>
 
-<Panel as="section" padding="md" aria-label="Full Court game-day readiness">
+<section aria-label="Full Court game-day readiness" class="border-t border-line-soft pt-4">
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2">
       <span
@@ -127,7 +126,7 @@
                     style={`width: ${String(staminaPct)}%`}
                   ></div>
                 </div>
-                <span class="font-mono text-[9px] text-muted-foreground tabular-nums">
+                <span class="font-mono text-[11px] text-muted-foreground tabular-nums">
                   {loadPct}% load
                 </span>
               </div>
@@ -145,7 +144,7 @@
               aria-pressed={player.resting}
               aria-label={`Rest ${player.displayName} for ${readiness.fixture.label}`}
               onclick={() => toggle(player.playerId)}
-              class="min-h-7 shrink-0 rounded-md border px-2 font-mono text-[9px] font-bold tracking-[0.06em] uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {player.resting
+              class="min-h-11 shrink-0 rounded-md border px-3 font-mono text-[11px] font-bold tracking-[0.06em] uppercase transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {player.resting
                 ? 'border-primary bg-primary/15 text-primary'
                 : 'border-line-strong bg-surface-2 text-muted-foreground hover:text-foreground'} {busy ||
               !player.canRest
@@ -159,7 +158,7 @@
       {/each}
     </ul>
   {/if}
-</Panel>
+</section>
 
 <style>
   [data-status='ready'] {

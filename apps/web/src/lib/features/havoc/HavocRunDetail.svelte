@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from '$app/paths';
   import type { HavocHistoryState } from './havoc-history-state.svelte.js';
+  import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocReportView from './HavocReportView.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import HavocSquadReport from './HavocSquadReport.svelte';
@@ -165,6 +166,8 @@
       <div class="mt-4">
         {#if report !== null}
           <HavocReportView {report} />
+        {:else if comparisonComplete && comparison !== null}
+          <HavocComparisonView {comparison} />
         {:else}
           <Panel as="section" padding="md">
             <SectionHeading title="Report unavailable" level={2} size="sm" />

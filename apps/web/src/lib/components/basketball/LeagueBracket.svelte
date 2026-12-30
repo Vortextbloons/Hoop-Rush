@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseIdentityOf } from '#lib/branding.js';
+  import { franchiseStyleOf } from '#lib/franchise-colors.js';
   import PlayoffBracket from './PlayoffBracket.svelte';
   import type { BracketSeries, BracketTeamIdentity } from './playoff-bracket.js';
 
@@ -17,7 +18,7 @@
     userTeamId = null,
     ariaLabel = 'Playoff bracket',
     eyebrow = null,
-    title = 'Bracket',
+    title = 'Playoff bracket',
     onTeamSelect = null,
     onSeriesSelect = null,
     selectedSeriesId = null,
@@ -54,6 +55,10 @@
       abbreviation: identity.abbreviation,
     };
   }
+
+  function styleOf(teamId: string): string | null {
+    return franchiseStyleOf(teamId);
+  }
 </script>
 
 <PlayoffBracket
@@ -69,4 +74,5 @@
   onTeamSelect={onTeamSelect ?? undefined}
   onSeriesSelect={onSeriesSelect === null ? undefined : (entry) => onSeriesSelect(entry)}
   {selectedSeriesId}
+  teamStyleOf={styleOf}
 />

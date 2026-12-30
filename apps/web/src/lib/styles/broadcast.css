@@ -1,86 +1,100 @@
 /*
- * Broadcast theme — opt-in reusable root for MyNBA-style screens.
+ * Broadcast theme — reusable frame for MyNBA-style screens (Rewrite).
  * Obsidian graphite surfaces, sharp white active tabs, electric volt-lime
  * selection highlights, royal blue home / crimson away game tiles, and gold
- * for real-life history benchmarks. Apply `.broadcast-root` to a screen root
- * (or a dialog portal wrapper) to opt in; other Hoop Rush modes keep their
- * own visual identities. The `--rw-*` variables are preserved for existing
- Rewrite screens keep their gameplay widgets local.
+ * for real-life history benchmarks.
+ *
+ * Shared tokens (defined in foundations.css, mapped here):
+ *   --bcast-bg / -bg-chrome / -bg-elev / -bg-panel / -bg-hover  surfaces
+ *   --bcast-line / -line-soft / -line-strong                    borders
+ *   --bcast-ink / -muted / -dim                                 text
+ *   --bcast-signal (+ -signal-ink)                              volt lime
+ *   --bcast-real, --bcast-home(-bright), --bcast-away(-bright)  accents
+ *   --bcast-good / -warn / -bad                                 status
+ *   --bcast-accent / -accent-2                                  team accent,
+ *     derived below from the inline --rw-accent / --rw-accent-2 that
+ *     themeVars() sets on this element (or an ancestor). --rw-accent-ink
+ *     overrides the default light ink used on accent fills.
+ *   --bcast-accent-soft / -accent-2-soft                        translucent tints
+ * The --rw-* names remain working aliases of the same palette, and the
+ * shared --color-* / --ui-* tokens are remapped so ui-* primitives render
+ * in broadcast geometry inside the frame. On narrow screens the frame goes
+ * edge-to-edge (no border/radius/outer offset).
  */
 :where(.broadcast-root) {
   position: relative;
   isolation: isolate;
   overflow: hidden;
   padding: clamp(0.75rem, 1.8vw, 1.35rem);
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid var(--bcast-line, rgb(255 255 255 / 0.11));
   border-radius: 0.5rem;
   color-scheme: dark;
-  color: #f8f9fb;
+  color: var(--bcast-ink, #f8f9fb);
 
-  /* Core broadcast palette */
-  --rw-bg: #0c0d11;
-  --rw-bg-chrome: #101116;
-  --rw-bg-elev: #16171d;
-  --rw-bg-panel: #1c1e26;
-  --rw-bg-hover: #242731;
-  --rw-line: rgb(255 255 255 / 0.11);
-  --rw-line-soft: rgb(255 255 255 / 0.06);
-  --rw-line-strong: rgb(255 255 255 / 0.2);
+  /* Derived team accent (inline --rw-accent/--rw-accent-2 win) */
+  --bcast-accent: var(--rw-accent, var(--bcast-home-bright, #1968b8));
+  --bcast-accent-2: var(--rw-accent-2, var(--bcast-away-bright, #d61f47));
+  --bcast-accent-ink: var(--rw-accent-ink, #f8f9fb);
+  --bcast-accent-soft: color-mix(in oklab, var(--bcast-accent) 16%, transparent);
+  --bcast-accent-2-soft: color-mix(in oklab, var(--bcast-accent-2) 12%, transparent);
 
-  /* Ink */
-  --rw-paper: #f8f9fb;
-  --rw-ink: #f8f9fb;
-  --rw-muted: #9ca3b0;
-  --rw-dim: #6e7584;
+  /* --rw-* aliases, self-contained inside the frame */
+  --rw-bg: var(--bcast-bg, #0c0d11);
+  --rw-bg-chrome: var(--bcast-bg-chrome, #101116);
+  --rw-bg-elev: var(--bcast-bg-elev, #16171d);
+  --rw-bg-panel: var(--bcast-bg-panel, #1c1e26);
+  --rw-bg-hover: var(--bcast-bg-hover, #242731);
+  --rw-line: var(--bcast-line, rgb(255 255 255 / 0.11));
+  --rw-line-soft: var(--bcast-line-soft, rgb(255 255 255 / 0.06));
+  --rw-line-strong: var(--bcast-line-strong, rgb(255 255 255 / 0.2));
+  --rw-paper: var(--bcast-ink, #f8f9fb);
+  --rw-ink: var(--bcast-ink, #f8f9fb);
+  --rw-muted: var(--bcast-muted, #9ca3b0);
+  --rw-dim: var(--bcast-dim, #6e7584);
+  --rw-lime: var(--bcast-signal, #d4f536);
+  --rw-lime-ink: var(--bcast-signal-ink, #0b0d10);
+  --rw-real: var(--bcast-real, #f5b82e);
+  --rw-sim: var(--bcast-ink, #f8f9fb);
+  --rw-home: var(--bcast-home, #0d4b8c);
+  --rw-home-bright: var(--bcast-home-bright, #1968b8);
+  --rw-away: var(--bcast-away, #8c1631);
+  --rw-away-bright: var(--bcast-away-bright, #d61f47);
+  --rw-good: var(--bcast-good, #22c55e);
+  --rw-warn: var(--bcast-warn, #f59e0b);
+  --rw-bad: var(--bcast-bad, #ef4444);
 
-  /* Signal accents */
-  --rw-lime: #d4f536;
-  --rw-lime-ink: #0b0d10;
-  --rw-real: #f5b82e;
-  --rw-sim: #f8f9fb;
-  --rw-home: #0d4b8c;
-  --rw-home-bright: #1968b8;
-  --rw-away: #8c1631;
-  --rw-away-bright: #d61f47;
-  --rw-good: #22c55e;
-  --rw-warn: #f59e0b;
-  --rw-bad: #ef4444;
-  --rw-finals: #e8ee38;
-  --rw-finals-ink: #0c0e11;
-
-  /* Shared primitive overrides inside broadcast screens */
-  --ui-focus: #d4f536;
-  --color-background: #0c0d11;
-  --color-foreground: #f8f9fb;
-  --color-card: #16171d;
-  --color-card-foreground: #f8f9fb;
+  /* Shared primitive remapping inside broadcast screens */
+  --ui-focus: var(--bcast-signal, #d4f536);
+  --color-background: var(--bcast-bg, #0c0d11);
+  --color-foreground: var(--bcast-ink, #f8f9fb);
+  --color-card: var(--bcast-bg-elev, #16171d);
+  --color-card-foreground: var(--bcast-ink, #f8f9fb);
   --color-popover: #111218;
-  --color-popover-foreground: #f8f9fb;
-  --color-primary: #d4f536;
-  --color-primary-foreground: #0b0d10;
+  --color-popover-foreground: var(--bcast-ink, #f8f9fb);
+  --color-primary: var(--bcast-signal, #d4f536);
+  --color-primary-foreground: var(--bcast-signal-ink, #0b0d10);
   --color-secondary: #1e2029;
-  --color-secondary-foreground: #f8f9fb;
+  --color-secondary-foreground: var(--bcast-ink, #f8f9fb);
   --color-muted: #1e2029;
-  --color-muted-foreground: #9ca3b0;
-  --color-accent: #f5b82e;
-  --color-accent-foreground: #0b0d10;
-  --color-ring: #d4f536;
-  --color-positive: #22c55e;
-  --color-negative: #ef4444;
-  --color-surface-1: #16171d;
-  --color-surface-2: #1c1e26;
+  --color-muted-foreground: var(--bcast-muted, #9ca3b0);
+  --color-accent: var(--bcast-real, #f5b82e);
+  --color-accent-foreground: var(--bcast-signal-ink, #0b0d10);
+  --color-ring: var(--bcast-signal, #d4f536);
+  --color-positive: var(--bcast-good, #22c55e);
+  --color-negative: var(--bcast-bad, #ef4444);
+  --color-surface-1: var(--bcast-bg-elev, #16171d);
+  --color-surface-2: var(--bcast-bg-panel, #1c1e26);
   --color-surface-3: #252833;
-  --color-border: rgb(255 255 255 / 0.11);
+  --color-border: var(--bcast-line, rgb(255 255 255 / 0.11));
   --color-line-soft: rgb(255 255 255 / 0.08);
-  --color-line-strong: rgb(255 255 255 / 0.2);
-  --color-border-strong: rgb(255 255 255 / 0.2);
+  --color-line-strong: var(--bcast-line-strong, rgb(255 255 255 / 0.2));
+  --color-border-strong: var(--bcast-line-strong, rgb(255 255 255 / 0.2));
 
-  /* Shared ui-* button & control shaping (sharp broadcast geometry) */
-  --ui-primary-bg: #d4f536;
-  --ui-primary-fg: #0b0d10;
-  --ui-primary-border: #d4f536;
+  --ui-primary-bg: var(--bcast-signal, #d4f536);
+  --ui-primary-fg: var(--bcast-signal-ink, #0b0d10);
+  --ui-primary-border: var(--bcast-signal, #d4f536);
   --ui-secondary-bg: #22252f;
-  --ui-secondary-fg: #f8f9fb;
+  --ui-secondary-fg: var(--bcast-ink, #f8f9fb);
   --ui-secondary-border: rgb(255 255 255 / 0.16);
   --ui-ghost-bg: transparent;
   --ui-ghost-fg: #b4bbc8;
@@ -89,22 +103,26 @@
   --ui-control-radius-sm: 0.2rem;
   --ui-control-tracking: 0.06em;
   --ui-control-hover-filter: brightness(1.08);
-  --ui-panel-bg: #16171d;
-  --ui-panel-line: rgb(255 255 255 / 0.11);
+  --ui-panel-bg: var(--bcast-bg-elev, #16171d);
+  --ui-panel-line: var(--bcast-line, rgb(255 255 255 / 0.11));
   --ui-panel-radius: 0.35rem;
+  --ui-badge-radius: 0.2rem;
+  --ui-icon-radius: 0.25rem;
+  --ui-panel-padding-sm: 0.78rem 0.88rem;
+  --ui-panel-padding-md: 1.05rem 1.1rem;
 
   background:
     radial-gradient(
       65% 42% at 12% 0%,
-      color-mix(in oklab, var(--rw-accent, #1968b8) 16%, transparent) 0%,
+      color-mix(in oklab, var(--bcast-accent) 16%, transparent) 0%,
       transparent 65%
     ),
     radial-gradient(
       55% 38% at 92% 0%,
-      color-mix(in oklab, var(--rw-accent-2, #8c1631) 12%, transparent) 0%,
+      color-mix(in oklab, var(--bcast-accent-2) 12%, transparent) 0%,
       transparent 62%
     ),
-    linear-gradient(180deg, #101218 0%, #0b0c10 100%);
+    linear-gradient(180deg, var(--bcast-bg-chrome, #101116) 0%, var(--bcast-bg, #0c0d11) 100%);
   box-shadow: 0 28px 70px -28px rgb(0 0 0 / 0.85);
 }
 
@@ -116,9 +134,9 @@
   height: 2px;
   background: linear-gradient(
     90deg,
-    var(--rw-accent, #d4f536) 0%,
-    var(--rw-lime) 48%,
-    var(--rw-real) 100%
+    var(--bcast-accent) 0%,
+    var(--bcast-signal, #d4f536) 48%,
+    var(--bcast-real, #f5b82e) 100%
   );
   opacity: 0.85;
   pointer-events: none;
@@ -139,14 +157,16 @@
   display: none;
 }
 
-/* Override shared Tabs inside broadcast screens for crisp solid-white active tab */
-.broadcast-root .ui-tabs[data-variant='underline'],
+/*
+ * Tabs overrides need !important: Tabs.svelte ships scoped styles at equal
+ * specificity. Segmented rules below need none (foundations styles are
+ * layered, this file is not).
+ */
 .broadcast-root .ui-tabs[data-variant='underline'] {
   border-bottom: 0 !important;
   gap: 0.15rem !important;
 }
 
-.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab,
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab {
   min-height: 2.55rem !important;
   padding: 0.5rem 0.95rem !important;
@@ -162,59 +182,51 @@
     color 140ms ease !important;
 }
 
-.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab::after,
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab::after {
   display: none !important;
 }
 
-.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled),
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled) {
   background: rgb(255 255 255 / 0.08) !important;
-  color: #f8f9fb !important;
+  color: var(--bcast-ink, #f8f9fb) !important;
 }
 
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true'],
-.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']:hover,
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']:hover {
-  background: #ffffff !important;
-  color: #0b0d10 !important;
+  background: var(--bcast-ink, #f8f9fb) !important;
+  color: var(--bcast-signal-ink, #0b0d10) !important;
 }
 
-.broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:focus-visible,
 .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab:focus-visible {
-  outline: 2px solid #d4f536 !important;
+  outline: 2px solid var(--bcast-signal, #d4f536) !important;
   outline-offset: -2px !important;
 }
 
 /* Sharp segmented controls inside broadcast screens */
-.broadcast-root .ui-segmented,
 .broadcast-root .ui-segmented {
-  border-radius: 0.25rem !important;
-  border-color: var(--rw-line) !important;
-  background: #101116 !important;
-  padding: 0.15rem !important;
+  border-radius: var(--ui-control-radius, 0.25rem);
+  border-color: var(--bcast-line, rgb(255 255 255 / 0.11));
+  background: var(--bcast-bg-chrome, #101116);
+  padding: 0.15rem;
 }
 
-.broadcast-root .ui-segmented button,
 .broadcast-root .ui-segmented button {
-  border-radius: 0.18rem !important;
-  color: #9ca3b0 !important;
-  font-family: var(--font-display) !important;
-  font-size: 0.78rem !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.06em !important;
+  border-radius: var(--ui-control-radius-sm, 0.2rem);
+  color: var(--bcast-muted, #9ca3b0);
+  font-family: var(--font-display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
 }
 
-.broadcast-root .ui-segmented button[aria-pressed='true'],
 .broadcast-root .ui-segmented button[aria-pressed='true'] {
-  background: #ffffff !important;
-  color: #0b0d10 !important;
+  background: var(--bcast-ink, #f8f9fb);
+  color: var(--bcast-signal-ink, #0b0d10);
 }
 
-.broadcast-root .ui-segmented button:focus-visible,
 .broadcast-root .ui-segmented button:focus-visible {
-  outline: 2px solid #d4f536 !important;
-  outline-offset: 1px !important;
+  outline: 2px solid var(--bcast-signal, #d4f536);
+  outline-offset: 1px;
 }
 
 /* Narrow-screen safety for the actual broadcast containers owned by the
@@ -242,30 +254,30 @@
 }
 
 /* Crisp custom scrollbars for horizontal mobile strips */
-.broadcast-root ::-webkit-scrollbar,
 .broadcast-root ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
 }
 
-.broadcast-root ::-webkit-scrollbar-thumb,
 .broadcast-root ::-webkit-scrollbar-thumb {
-  background: rgb(255 255 255 / 0.16);
+  background: var(--bcast-line-strong, rgb(255 255 255 / 0.2));
   border-radius: 999px;
 }
 
 @media (max-width: 640px) {
-  .broadcast-root,
+  /* Edge-to-edge on phones: no border, radius, or outer offset. Inner
+     padding keeps content off the screen edges. */
   .broadcast-root {
-    border-radius: 0.35rem;
-    padding: 0.65rem 0.55rem;
+    padding: 0.65rem 0.75rem;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
 
   .broadcast-root--bare {
     padding: 0;
   }
 
-  .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab,
   .broadcast-root .ui-tabs[data-variant='underline'] .ui-tab {
     flex: none !important;
     min-height: 2.35rem;
@@ -278,14 +290,9 @@
    Mode screens opt in via .broadcast-root; the shared components in
    components/screens/ and the ui-* primitives pick these up, so modes keep
    only their data wiring and art snippets local. */
-.broadcast-root {
-  --ui-panel-padding-sm: 0.78rem 0.88rem;
-  --ui-panel-padding-md: 1.05rem 1.1rem;
-}
-
 .broadcast-root .bcast-kicker {
   margin: 0;
-  color: var(--rw-muted, #9ca3b0);
+  color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
   font-size: 0.6rem;
   font-weight: 700;
@@ -324,7 +331,7 @@
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: var(--rw-muted, #9ca3b0);
+  color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
   font-size: 0.56rem;
   font-weight: 800;
@@ -334,12 +341,12 @@
 
 .broadcast-root .bcast-panel-head--ruled {
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.06));
+  border-bottom: 1px solid var(--bcast-line-soft, rgb(255 255 255 / 0.06));
 }
 
 .broadcast-root .bcast-empty {
   margin: 0;
-  color: var(--rw-muted, #9ca3b0);
+  color: var(--bcast-muted, #9ca3b0);
   font-size: 0.78rem;
   line-height: 1.5;
 }
@@ -350,8 +357,8 @@
   gap: 0.2rem;
   padding: 0.14rem 0.38rem;
   border-radius: 0.14rem;
-  background: #232632;
-  color: #9ca3b0;
+  background: var(--bcast-bg-hover, #242731);
+  color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
   font-size: 0.52rem;
   font-weight: 800;
@@ -360,31 +367,31 @@
 }
 
 .broadcast-root .bcast-chip[data-tone='danger'] {
-  background: rgb(239 68 68 / 0.2);
+  background: color-mix(in oklab, var(--bcast-bad, #ef4444) 20%, transparent);
   color: #f87171;
 }
 
 .broadcast-root .bcast-chip[data-tone='gold'] {
-  background: rgb(245 184 46 / 0.18);
+  background: color-mix(in oklab, var(--bcast-real, #f5b82e) 18%, transparent);
   color: #fde047;
 }
 
 /* Stat tiles rendered through ui StatTile inside broadcast screens get the
    sharp broadcast geometry instead of the rounded foundation tile. */
 .broadcast-root .ui-stat[data-surface='tile'] {
-  border-radius: 0.25rem;
-  background: var(--rw-bg-elev, #16171d);
+  border-radius: var(--ui-control-radius, 0.25rem);
+  background: var(--bcast-bg-elev, #16171d);
 }
 
 .broadcast-root .ui-stat .ui-micro {
-  color: var(--rw-dim, #6e7584);
+  color: var(--bcast-dim, #6e7584);
 }
 
 /* Real-vs-sim comparison tables (shared ComparisonTable) inside broadcast
    screens: gold left column, white right column, scrollable wrap. */
 .broadcast-root .bcast-comparison-wrap {
   overflow-x: auto;
-  border: 1px solid var(--rw-line-soft, rgb(255 255 255 / 0.06));
+  border: 1px solid var(--bcast-line-soft, rgb(255 255 255 / 0.06));
   border-radius: 0.2rem;
 }
 
@@ -393,21 +400,21 @@
 }
 
 .broadcast-root .ui-comparison [data-align='start'] {
-  color: var(--rw-real, #f5b82e);
+  color: var(--bcast-real, #f5b82e);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
 }
 
 .broadcast-root .ui-comparison [data-align='end'] {
-  color: #f8f9fb;
+  color: var(--bcast-ink, #f8f9fb);
   font-family: var(--font-mono);
   font-size: 0.72rem;
   font-weight: 700;
 }
 
 .broadcast-root .ui-comparison tbody th {
-  color: var(--rw-muted, #9ca3b0);
+  color: var(--bcast-muted, #9ca3b0);
   font-family: var(--font-mono);
   font-size: 0.58rem;
   font-weight: 700;
@@ -424,11 +431,11 @@
 }
 
 .broadcast-root .ui-comparison thead th[data-align='start'] {
-  color: var(--rw-real, #f5b82e);
+  color: var(--bcast-real, #f5b82e);
 }
 
 .broadcast-root .ui-comparison thead th[data-align='end'] {
-  color: #f8f9fb;
+  color: var(--bcast-ink, #f8f9fb);
 }
 
 .broadcast-root .ui-comparison-note {
@@ -436,7 +443,11 @@
   margin-left: 0.3rem;
   padding: 0.08rem 0.28rem;
   border-radius: 999px;
-  background: #1c2a36;
+  background: color-mix(
+    in oklab,
+    var(--bcast-home-bright, #1968b8) 35%,
+    var(--bcast-bg-elev, #16171d)
+  );
   color: #c4c9d4;
   font-size: 0.48rem;
   letter-spacing: 0.05em;
@@ -444,7 +455,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .broadcast-root *,
   .broadcast-root * {
     scroll-behavior: auto !important;
   }

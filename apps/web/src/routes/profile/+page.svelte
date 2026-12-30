@@ -89,7 +89,7 @@
 
 <svelte:head><title>Profile | Hoop Rush</title></svelte:head>
 
-<PageShell width="xl" padding="xl" class="pb-28">
+<PageShell width="xl" padding="xl" class="pb-28 md:pb-10">
   <PageHeader eyebrow="Your basketball career" title="Player profile">
     {#snippet actions()}
       <ActionLink href={resolve('/full-court/history')} tone="secondary" size="sm">
@@ -99,63 +99,66 @@
   </PageHeader>
   {#if error}<Alert class="mt-4" tone="danger">{error}</Alert>{/if}
   {#if profile}
-    <div class="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <Panel as="section" padding="lg">
-        <div
-          class="mt-6 rounded-2xl border-2 p-6"
-          class:border-accent={profile.border === 'gold'}
-          class:border-border={profile.border === 'classic'}
-        >
-          <div class="flex items-center gap-4">
-            <div
-              class="grid h-16 w-16 place-items-center rounded-full bg-primary text-2xl font-black text-primary-foreground"
+    <Panel
+      as="section"
+      padding="lg"
+      class="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]"
+      style={profile.border === 'gold'
+        ? 'box-shadow: inset 0 0 0 2px var(--color-accent)'
+        : undefined}
+    >
+      <div class="min-w-0 lg:pr-8">
+        <div class="flex items-center gap-4">
+          <div
+            class="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-primary text-2xl font-black text-primary-foreground"
+          >
+            {profile.avatar === 'ball'
+              ? '🏀'
+              : profile.avatar === 'crown'
+                ? '👑'
+                : profile.name.slice(0, 2).toUpperCase()}
+          </div>
+          <div class="min-w-0">
+            <h2
+              class="font-display text-2xl font-bold {profile.nameColor === 'blue'
+                ? 'text-[var(--color-chart-4)]'
+                : profile.nameColor === 'orange'
+                  ? 'text-primary'
+                  : ''}"
             >
-              {profile.avatar === 'ball'
-                ? '🏀'
-                : profile.avatar === 'crown'
-                  ? '👑'
-                  : profile.name.slice(0, 2).toUpperCase()}
-            </div>
-            <div>
-              <h2
-                class="font-display text-2xl font-bold {profile.nameColor === 'blue'
-                  ? 'text-[var(--color-chart-4)]'
-                  : profile.nameColor === 'orange'
-                    ? 'text-primary'
-                    : ''}"
-              >
-                {profile.name}
-              </h2>
-              <p class="text-muted-foreground">
-                {profile.title === 'none' ? 'Player' : profileTitles[profile.title].name}
-              </p>
-            </div>
-          </div>
-          <div class="mt-6 grid grid-cols-3 gap-3 text-center">
-            <div>
-              <strong class="text-2xl">{profile.wins}</strong>
-              <p class="text-sm text-muted-foreground">Wins</p>
-            </div>
-            <div>
-              <strong class="text-2xl">{profile.games}</strong>
-              <p class="text-sm text-muted-foreground">Games</p>
-            </div>
-            <div>
-              <strong class="text-2xl">{profile.bestStreak}</strong>
-              <p class="text-sm text-muted-foreground">Best streak</p>
-            </div>
-          </div>
-          {#if profile.featuredAchievement}
-            {@const badge = achievements[profile.featuredAchievement]}
-            {@const Icon = badge.icon ?? Trophy}
-            <p class="mt-6 flex items-center gap-2 text-sm">
-              <Icon class="size-4 text-primary" aria-hidden="true" />
-              <span>Featured badge <strong>{badge.name}</strong></span>
+              {profile.name}
+            </h2>
+            <p class="text-muted-foreground">
+              {profile.title === 'none' ? 'Player' : profileTitles[profile.title].name}
             </p>
-          {/if}
+          </div>
         </div>
-      </Panel>
-      <Panel as="section" padding="lg">
+        <div
+          class="mt-6 grid grid-cols-3 divide-x divide-border border-y border-border text-center"
+        >
+          <div class="px-2 py-3">
+            <strong class="text-2xl tabular-nums">{profile.wins}</strong>
+            <p class="text-sm text-muted-foreground">Wins</p>
+          </div>
+          <div class="px-2 py-3">
+            <strong class="text-2xl tabular-nums">{profile.games}</strong>
+            <p class="text-sm text-muted-foreground">Games</p>
+          </div>
+          <div class="px-2 py-3">
+            <strong class="text-2xl tabular-nums">{profile.bestStreak}</strong>
+            <p class="text-sm text-muted-foreground">Best streak</p>
+          </div>
+        </div>
+        {#if profile.featuredAchievement}
+          {@const badge = achievements[profile.featuredAchievement]}
+          {@const Icon = badge.icon ?? Trophy}
+          <p class="mt-6 flex items-center gap-2 text-sm">
+            <Icon class="size-4 text-primary" aria-hidden="true" />
+            <span>Featured badge <strong>{badge.name}</strong></span>
+          </p>
+        {/if}
+      </div>
+      <div class="min-w-0 lg:border-l lg:border-border lg:pl-8">
         <h2 class="font-display text-2xl font-bold">Customize</h2>
         <form
           class="mt-5 grid gap-4 sm:grid-cols-2"
@@ -239,12 +242,12 @@
               <option value={id}>{achievements[id].name}</option>
             {/each}
           </Select>
-          <Button type="submit" tone="primary" disabled={busy} class="sm:col-span-2">
+          <Button type="submit" tone="primary" disabled={busy} class="min-h-11 sm:col-span-2">
             Save changes
           </Button>
         </form>
-      </Panel>
-    </div>
+      </div>
+    </Panel>
     <section class="mt-10">
       <div class="flex items-end justify-between gap-4">
         <div>
@@ -255,57 +258,61 @@
             .length}/{collectionAchievementIdSchema.options.length}
         </strong>
       </div>
-      {#each achievementGroups as { name: groupName, ids } (groupName)}
-        <h3
-          class="mt-8 mb-3 flex items-baseline justify-between gap-2 font-display text-xl font-bold"
+      {#each achievementGroups as { name: groupName, ids }, groupIndex (groupName)}
+        <Disclosure
+          summary={groupName}
+          meta={`${ids.filter((id) => earned.has(id)).length}/${ids.length} unlocked`}
+          open={groupIndex === 0}
+          class="mt-3"
         >
-          {groupName}
-          <span class="text-sm font-normal tabular-nums text-muted-foreground">
-            {ids.filter((id) => earned.has(id)).length}/{ids.length}
-          </span>
-        </h3>
-        <ul class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {#each ids as id (id)}
-            {@const badge = achievementCatalog[id]}
-            {@const Icon = badge.icon}
-            {@const rewardTitle = achievementTitleFor(id)}
-            <Panel as="li" padding="none" class="flex gap-3 p-4">
-              <div
-                class={[
-                  'flex size-10 shrink-0 items-center justify-center rounded-lg border',
-                  earned.has(id)
-                    ? 'border-primary/35 bg-primary/10 text-primary'
-                    : 'border-border text-muted-foreground',
-                ]}
-              >
-                <Icon class="size-5" aria-hidden="true" />
-              </div>
-              <div>
-                <p class="text-xs capitalize text-muted-foreground">
-                  {#if 'rarity' in badge}{badge.rarity} ·
-                  {/if}{earned.has(id) ? 'Unlocked' : 'Locked'}
-                </p>
-                <h4 class="font-display text-base font-bold">{badge.name}</h4>
-                <p class="mt-1 text-sm text-muted-foreground">{badge.description}</p>
-                {#if rewardTitle}
-                  <p class="mt-2 flex items-center gap-1.5 text-sm">
-                    <Trophy class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
-                    <span>
-                      {earned.has(id) ? 'Title unlocked' : 'Title reward'}:
-                      <strong>{profileTitles[rewardTitle].name}</strong>
-                    </span>
+          <ul class="divide-y divide-border">
+            {#each ids as id (id)}
+              {@const badge = achievementCatalog[id]}
+              {@const Icon = badge.icon}
+              {@const rewardTitle = achievementTitleFor(id)}
+              <li class="flex gap-3 py-3" class:opacity-60={!earned.has(id)}>
+                <div
+                  class={[
+                    'flex size-9 shrink-0 items-center justify-center rounded-lg border',
+                    earned.has(id)
+                      ? 'border-primary/35 bg-primary/10 text-primary'
+                      : 'border-border text-muted-foreground',
+                  ]}
+                >
+                  <Icon class="size-4.5" aria-hidden="true" />
+                </div>
+                <div class="min-w-0">
+                  <p class="text-xs text-muted-foreground capitalize">
+                    {#if 'rarity' in badge}{badge.rarity} ·
+                    {/if}{earned.has(id)
+                      ? 'Unlocked'
+                      : 'Locked'}{#if profile.featuredAchievement === id}<span
+                        class="ml-1.5 rounded-full bg-primary px-1.5 py-0.5 font-bold text-primary-foreground normal-case"
+                        >Featured</span
+                      >{/if}
                   </p>
-                {/if}
-                {#if evidence.has(id)}
-                  <p class="mt-2 text-sm text-primary">{evidence.get(id)}</p>
-                {/if}
-              </div>
-            </Panel>
-          {/each}
-        </ul>
+                  <h4 class="font-display text-base font-bold">{badge.name}</h4>
+                  <p class="mt-0.5 text-sm text-muted-foreground">{badge.description}</p>
+                  {#if rewardTitle}
+                    <p class="mt-1.5 flex items-center gap-1.5 text-sm">
+                      <Trophy class="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                      <span>
+                        {earned.has(id) ? 'Title unlocked' : 'Title reward'}:
+                        <strong>{profileTitles[rewardTitle].name}</strong>
+                      </span>
+                    </p>
+                  {/if}
+                  {#if evidence.has(id)}
+                    <p class="mt-1.5 text-sm text-primary">{evidence.get(id)}</p>
+                  {/if}
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </Disclosure>
       {/each}
       {#if legacyAchievementIdSchema.options.some((id) => earned.has(id))}
-        <Disclosure summary="Earlier badges" class="mt-8">
+        <Disclosure summary="Earlier badges" class="mt-3">
           <ul class="flex flex-wrap gap-3">
             {#each legacyAchievementIdSchema.options.filter((id) => earned.has(id)) as id (id)}
               <li class="flex items-center gap-2 text-sm">

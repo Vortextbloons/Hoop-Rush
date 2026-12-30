@@ -61,6 +61,8 @@ export interface RatingProfileInput {
   age?: number | null;
   eraPace?: number | null;
   eraThreeRate?: number | null;
+  eraLeaguePpg?: number | null;
+  careerPriorScore?: number | null;
   postseason?: PostseasonPlayerStats;
   postseasonEvidenceAvailable?: boolean;
 }
@@ -107,7 +109,8 @@ export function productionEvidence(
   stats: StatsRow,
   eraPace?: number | null,
   eraThreeRate?: number | null,
-): ProductionEvidence {
+  eraLeaguePpg?: number | null,
+): ProductionEvidence & { rawScore: number } {
   const pace = possessionPaceFor(stats, eraPace);
   const exposure = possessionExposure(stats, pace);
   const games = Math.max(0, Math.trunc(observed(stats, 'gamesPlayed') ?? 0));
@@ -127,16 +130,41 @@ export function productionEvidence(
   const turnovers = ratePer100(stats, 'turnovers', pace);
   const expectedTurnovers = 1.5 + usage * 0.045 + creation * 0.12;
   const security = turnovers === null ? 0 : clamp((expectedTurnovers - turnovers) * 1.5, -5, 5);
-  const score = clamp(
+  // Defensive production belongs in the production score. It used to be
+  // offense-only (points/creation/offensive rebounds/TS surplus), which
+  // structurally capped elite defenders (Rodman, Allen, Wallace) regardless
+  // of their defensive ratings. Missing defensive fields return their priors
+  // here, contributing ~0 — pre-1973 players are neither rewarded nor taxed.
+  // Unshrunk per-100 rates (prior only when the field is absent) keep this
+  // term exactly pace- and sample-scale-invariant like the other production
+  // rates; a fixed shrinkage prior would drift with exposure.
+  const defStocks =
+    (ratePer100(stats, 'steals', pace) ?? 1.3) + (ratePer100(stats, 'blocks', pace) ?? 1.1);
+  const dreb = ratePer100(stats, 'defensiveRebounds', pace) ?? 6.5;
+  const defenseSurplus = clamp((defStocks - 2.4) * 0.9, -3, 5) + clamp((dreb - 6.5) * 0.35, -2, 5);
+  // Era-relative scoring center: league points per 100 possessions were
+  // ~97 in 1961-62 vs ~116 today, so a fixed center of 22/100 systematically
+  // taxed early eras. The volume term is convex because extreme scoring
+  // rates are exponentially rarer — linear credit made Wilt's 40.1 pts/100
+  // in 1961-62 merely tie his 37.4 in 1962-63, so peak selection passed
+  // over the 50.4ppg season. Surplus weight drops to 1.25 because TS
+  // efficiency is already counted in the shooting ability ratings.
+  const pointsCenter =
+    eraLeaguePpg != null && Number.isFinite(eraLeaguePpg) && pace > 0
+      ? clamp((eraLeaguePpg / pace) * 20, 17, 25)
+      : 22;
+  // Keep the unclamped score: the clamped display score saturates at 100 for
+  // stars, which destroyed the ordering information the postseason diff needs.
+  const rawScore =
     50 +
-      (points - 22) * 0.75 +
-      (creation - 4.5) * 1.25 +
-      (rebounds - 2) * 1 +
-      security +
-      scoringSurplus * 1.5,
-    0,
-    100,
-  );
+    (points - pointsCenter) * 0.75 +
+    Math.pow(Math.max(0, points - 26), 1.5) * 0.45 +
+    (creation - 4.5) * 1.25 +
+    (rebounds - 2) * 1 +
+    security +
+    scoringSurplus * 1.25 +
+    defenseSurplus * 0.8;
+  const score = clamp(rawScore, 0, 100);
   const shrinkage = exposure / (exposure + 400);
   return {
     score,
@@ -151,6 +179,7 @@ export function productionEvidence(
     sampleMinutes: minutes,
     shrinkage,
     creationPer36: (creation * pace * 36) / 4800,
+    rawScore,
   };
 }
 export function possessionPaceFor(stats: StatsRow, eraPace?: number | null): number {
@@ -221,7 +250,9 @@ export function combineDomainValues(
   defense: number,
 ): { score: number; offenseWeight: number; defenseWeight: number } {
   const offenseWeight = 0.6;
-  const defenseWeight = 0.4 * 0.9;
+  // Weights must sum to 1: the old 0.4*0.9 silently scaled every raw score
+  // down by 4%, compressing the distribution the Overall scale is built on.
+  const defenseWeight = 0.4;
   return { score: offenseWeight * offense + defenseWeight * defense, offenseWeight, defenseWeight };
 }
 export function eraAdjustmentFor(
@@ -238,7 +269,10 @@ export function eraAdjustmentFor(
     ((score - reference.mean) * artifact.eraReference.standardDeviation) /
       reference.standardDeviation;
   const confidence = reference.sampleCount / (reference.sampleCount + 100);
-  return clamp((relative - score) * 0.45 * confidence, -4, 4);
+  // The old ±4 clamp at 45% weight could correct at most ~1.7 raw points,
+  // far less than the systematic modern-era drift (~9 Overall points from
+  // the 1960s to the 2020s) driven by tracking availability and shot mix.
+  return clamp((relative - score) * 0.9 * confidence, -9, 9);
 }
 function evidenceCoverage(input: RatingProfileInput, keys: readonly string[]): number {
   return (
@@ -405,7 +439,12 @@ export function computeOffenseDefense(
   return offenseDefenseOf(ratings, tendencies, eraThreeRate, position == null ? null : group);
 }
 export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingProfile {
-  const production = productionEvidence(input.stats, input.eraPace, input.eraThreeRate);
+  const production = productionEvidence(
+    input.stats,
+    input.eraPace,
+    input.eraThreeRate,
+    input.eraLeaguePpg,
+  );
   const memberships = deriveMemberships(input);
   const spacingWeight = spacingWeightForEra(input.eraThreeRate);
   const nonlinear = deriveNonlinear(
@@ -432,16 +471,34 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     sampleCount: calibrated?.sampleCount ?? 0,
     artifactVersion: input.artifact.impactModelVersion ?? input.artifact.modelVersion,
   };
-  const summary = computeOffenseDefense(
-    input.ratings,
-    input.tendencies,
-    input.eraThreeRate,
-    input.position,
-  );
   const offensiveAbility = offensiveAbilityFor(input.ratings, input.tendencies, input.eraThreeRate);
   const defensiveAbility = defensiveAbilityFor(input.ratings, input.position);
-  const defensiveTrackingAdjustment = 0;
-  const defensiveValue = defensiveAbility;
+  // Defensive tracking (deflections, contested threes) was plumbed through the
+  // schema and diagnostics but hard-coded to a 0 adjustment. Compute a small
+  // exposure-shrunk adjustment when hustle data actually exists; players
+  // without tracking get exactly 0 — never a penalty for missing data.
+  const trackingPace = possessionPaceFor(input.stats, input.eraPace);
+  const hustleMinutes = observed(input.stats, 'hustleMinutes');
+  const trackingExposure =
+    hustleMinutes !== null && hustleMinutes > 0
+      ? (hustleMinutes * trackingPace) / 48
+      : possessionExposure(input.stats, trackingPace);
+  const per100Possessions = (key: string): number | null => {
+    const value = observed(input.stats, key);
+    return value !== null && trackingExposure > 0 ? (value * 100) / trackingExposure : null;
+  };
+  const deflectionsPer100 = per100Possessions('deflections');
+  const contestsPer100 = per100Possessions('contestedShots3pt');
+  const defensiveTrackingAdjustment =
+    deflectionsPer100 === null && contestsPer100 === null
+      ? 0
+      : clamp(
+          ((deflectionsPer100 ?? 2.5) - 2.5) * 0.5 + ((contestsPer100 ?? 3) - 3) * 0.25,
+          -3,
+          3,
+        ) *
+        (trackingExposure / (trackingExposure + 400));
+  const defensiveValue = defensiveAbility + defensiveTrackingAdjustment;
   const offensiveValue =
     offensiveAbility * (1 - production.weight) + production.score * production.weight;
   const baseScore = combineDomainValues(offensiveAbility, defensiveValue).score;
@@ -464,6 +521,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
           },
           input.eraPace,
           input.eraThreeRate,
+          input.eraLeaguePpg,
         );
   const postseasonWeight =
     input.postseason === undefined
@@ -476,15 +534,20 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
   const postseasonContribution =
     postseasonProduction === null
       ? 0
-      : clamp((postseasonProduction.score - production.score) * postseasonWeight, -1.8, 1.8);
+      : clamp((postseasonProduction.rawScore - production.rawScore) * postseasonWeight, -1.8, 1.8);
   const synergyContribution = nonlinear.synergyBonus * 0.5;
   const weaknessContribution = nonlinear.weaknessPenalty * 0.5;
   const impactContribution = calibratedImpact.adjustment;
+  // Awards are consequences of performance already counted in production and
+  // ability; at the old values (MVP 4 + NBA1 3) recognition added up to ~2.5
+  // raw points on a population whose raw SD is 3.6 — pure double-counting
+  // that inflated decorated guards above greater players. Halved; defensive
+  // honors keep full value because defensive production is thinner evidence.
   const awardValues: Record<IndividualHonor, number> = {
-    'MVP-1': 4,
-    NBA1: 3,
-    NBA2: 2,
-    NBA3: 1,
+    'MVP-1': 2,
+    NBA1: 1.5,
+    NBA2: 1,
+    NBA3: 0.5,
     DEF1: 1,
     DEF2: 0.5,
   };
@@ -499,7 +562,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     0,
     ...honors.filter((honor) => honor.startsWith('DEF')).map((honor) => awardValues[honor]),
   );
-  const recognitionWeight = honors.length > 0 ? 0.5 * production.shrinkage : 0;
+  const recognitionWeight = honors.length > 0 ? 0.35 * production.shrinkage : 0;
   const recognitionContribution = (offenseAward + defenseAward) * recognitionWeight;
   const minutesPerGame =
     production.sampleGames > 0 ? production.sampleMinutes / production.sampleGames : 0;
@@ -525,7 +588,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     input.season,
     input.artifact,
   );
-  const unboundedRaw =
+  const unboundedWithoutCareer =
     rawBeforeRecognition +
     eraContribution +
     postseasonContribution +
@@ -536,12 +599,51 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     impactContribution +
     recognitionContribution +
     teamRecordContribution;
+  // Career prior: a thin or empty season (injury return, zero games) should
+  // shrink toward the player's previous sampled season instead of pricing
+  // noise at face value. Full seasons (2,000+ possessions) get no pull.
+  const careerExposure = possessionExposure(
+    input.stats,
+    possessionPaceFor(input.stats, input.eraPace),
+  );
+  const careerPriorWeight =
+    input.careerPriorScore == null || !Number.isFinite(input.careerPriorScore)
+      ? 0
+      : clamp(1 - careerExposure / 2000, 0, 0.75);
+  const careerPriorContribution =
+    (input.careerPriorScore ?? unboundedWithoutCareer) * careerPriorWeight -
+    unboundedWithoutCareer * careerPriorWeight;
+  const unboundedRaw = unboundedWithoutCareer + careerPriorContribution;
   const clampContribution = clamp(unboundedRaw, 0, 100) - unboundedRaw;
   const raw = Math.round(clamp(unboundedRaw, 0, 100) * 10000) / 10000;
   const mapped = input.artifact.overallScale
     ? overallForScore(raw, input.artifact.overallScale)
     : { overall: clampRating(raw), percentile: 0.5 };
   const canonicalOverall = mapped.overall;
+  // Displayed OFF/DEF must live on the same scale as Overall. The old summary
+  // blend centered near 60 while Overall was percentile-stretched to a mean
+  // of 71, so 88% of players showed an Overall above both their Offense and
+  // Defense. Map each domain value (with its own era normalization) through
+  // the same scale; Overall then sits between them except for the explicit
+  // extras (recognition, role discount) that are not domain abilities.
+  // Domain values have their own means/spreads (defense runs hotter and
+  // wider), so mapping them straight through the combined-score scale
+  // saturates dozens of players at DEF 100. Normalize each domain into
+  // combined-score space using the calibration population references first.
+  const domainDisplay = (value: number, domain: 'offense' | 'defense'): number => {
+    const ref = input.artifact.domainReference?.[domain];
+    const combined = input.artifact.eraReference;
+    const normalized =
+      ref && combined
+        ? combined.mean + ((value - ref.mean) * combined.standardDeviation) / ref.standardDeviation
+        : value;
+    const eraAdjusted = normalized + eraAdjustmentFor(normalized, input.season, input.artifact);
+    return input.artifact.overallScale
+      ? overallForScore(eraAdjusted, input.artifact.overallScale).overall
+      : clampRating(eraAdjusted);
+  };
+  const offenseDisplay = domainDisplay(offensiveValue, 'offense');
+  const defenseDisplay = domainDisplay(defensiveValue, 'defense');
   const profile: RatingProfile = {
     schemaVersion: 4,
     modelVersion: RATING_MODEL_VERSION,
@@ -565,6 +667,7 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
       defensiveRecognitionWeight: defenseAward > 0 ? recognitionWeight : 0,
       teamRecordContribution,
       clampContribution,
+      careerPriorContribution,
       postseasonContribution,
       eraContribution,
       synergyContribution,
@@ -603,12 +706,16 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     calibratedImpact,
     canonicalOverall,
     rawOverallScore: raw,
-    offenseRating: summary.offenseRating,
-    defenseRating: summary.defenseRating,
+    offenseRating: offenseDisplay,
+    defenseRating: defenseDisplay,
   };
   return {
     profile,
-    summaryRatings: { ...summary, overallRating: canonicalOverall },
+    summaryRatings: {
+      offenseRating: offenseDisplay,
+      defenseRating: defenseDisplay,
+      overallRating: canonicalOverall,
+    },
   };
 }
 export function tendenciesForProfile(
@@ -653,8 +760,8 @@ export function tendenciesForProfile(
     transitionRate: 15,
     cutRate: 10,
     foulRate: clamp((safeFloat(stats.fouls) / Math.max(1, safeFloat(stats.minutes))) * 48, 0, 100),
-    stealAttemptRate: clamp(5 + ratings.steal * 0.08, 0, 100),
-    blockAttemptRate: clamp(5 + ratings.block * 0.08, 0, 100),
-    crashOffensiveGlassRate: clamp(10 + ratings.offensiveRebound * 0.12, 0, 100),
+    stealAttemptRate: clamp(3 + ratings.steal * 0.16, 0, 100),
+    blockAttemptRate: clamp(3 + ratings.block * 0.16, 0, 100),
+    crashOffensiveGlassRate: clamp(2 + ratings.offensiveRebound * 0.2, 0, 100),
   };
 }

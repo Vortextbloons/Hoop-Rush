@@ -1,8 +1,6 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
   import { FastForward, Play, ShieldAlert, SkipForward, Trophy } from '@lucide/svelte';
   import type { Snippet } from 'svelte';
-  import SimulationProgress from '#lib/components/screens/SimulationProgress.svelte';
   import SimulationStatus from '#lib/components/screens/SimulationStatus.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -19,7 +17,6 @@
     controls,
     busy,
     simulating,
-    simProgress,
     stopRequested,
     pendingForfeit,
     notice,
@@ -34,7 +31,6 @@
     controls: FullCourtHomeControls;
     busy: boolean;
     simulating: boolean;
-    simProgress: { readonly completed: number; readonly total: number } | null;
     stopRequested: boolean;
     pendingForfeit: boolean;
     notice: FullCourtSimulationNotice | null;
@@ -48,30 +44,6 @@
   } = $props();
 
   const regular = $derived(phase === 'regular');
-
-  const preferenceKey = 'hoop-rush:full-court:sim-choice';
-  let preferredLabel = $state('');
-  const selectedAction = $derived(
-    controls.secondary.find((action) => action.label === preferredLabel) ?? controls.secondary[0],
-  );
-
-  onMount(() => {
-    if (!regular) return;
-    try {
-      preferredLabel = localStorage.getItem(preferenceKey) ?? '';
-    } catch {
-      // Storage can be unavailable in private or embedded sessions.
-    }
-  });
-
-  function selectSimulation(label: string): void {
-    preferredLabel = label;
-    try {
-      localStorage.setItem(preferenceKey, label);
-    } catch {
-      // The choice remains available for the current view.
-    }
-  }
 
   function runAction(action: FullCourtHomeAction): void {
     if (busy || pendingForfeit) return;
@@ -88,6 +60,7 @@
     {@const action = controls.primary}
     <Button
       tone="primary"
+      size="sm"
       class={regular ? 'flex-1 whitespace-nowrap sm:flex-initial' : ''}
       disabled={busy}
       onclick={() => runAction(action)}
@@ -101,7 +74,7 @@
     </Button>
   {:else if !regular}
     <span
-      class="inline-flex min-h-11 items-center gap-2 font-mono text-[10px] font-bold text-muted-foreground uppercase"
+      class="inline-flex min-h-11 items-center gap-2 font-mono text-[11px] font-bold text-muted-foreground uppercase"
     >
       <Trophy size={14} aria-hidden="true" />
       Bracket complete
@@ -123,58 +96,13 @@
   {/each}
 {/snippet}
 
-<div
-  class={regular ? 'mt-4 border-t border-line-soft pt-4' : 'flex flex-wrap items-center gap-2'}
-  aria-busy={regular ? busy : undefined}
->
+<div class="flex flex-wrap items-center gap-2" aria-busy={busy || undefined}>
   {#if simulating}
-    {#if ticker}
-      {@render ticker()}
-    {/if}
-    {#if simProgress !== null && simProgress.total > 0}
-      <SimulationProgress class="mb-2" progress={simProgress} label="Simulating games" />
-    {/if}
-    <SimulationStatus
-      class={regular ? '' : 'w-full'}
-      stopping={stopRequested}
-      onStop={onStopAfterGame}
-    />
-  {:else if regular && !pendingForfeit}
-    <div
-      class="fixed inset-x-0 bottom-0 z-20 grid gap-2 border-t border-line-soft bg-surface-1 px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:static sm:flex sm:flex-wrap sm:items-center sm:border-0 sm:bg-transparent sm:p-0"
-    >
-      <div class="flex min-w-0 gap-2 [&>button]:min-h-11">
-        {@render primary()}
-      </div>
-      {#if selectedAction !== undefined}
-        <div class="flex min-w-0 items-center gap-2">
-          <select
-            aria-label="Games to simulate"
-            class="min-h-11 min-w-0 flex-1 rounded-lg border border-line-soft bg-surface-2 px-2 text-sm text-foreground focus-visible:ring-2 focus-visible:ring-ring sm:flex-initial"
-            value={selectedAction.label}
-            disabled={busy}
-            onchange={(event) => selectSimulation(event.currentTarget.value)}
-          >
-            {#each controls.secondary as action (action.label)}
-              <option value={action.label}>{action.label}</option>
-            {/each}
-          </select>
-          <Button
-            class="min-h-11 shrink-0"
-            tone="secondary"
-            disabled={busy}
-            onclick={() => runAction(selectedAction)}
-          >
-            Sim
-          </Button>
-        </div>
-      {/if}
-    </div>
-  {:else if !regular}
+    {#if ticker}{@render ticker()}{/if}
+    <SimulationStatus stopping={stopRequested} onStop={onStopAfterGame} />
+  {:else if !pendingForfeit}
     {@render primary()}
-    {#if !pendingForfeit}
-      {@render secondary()}
-    {/if}
+    {@render secondary()}
   {/if}
 </div>
 

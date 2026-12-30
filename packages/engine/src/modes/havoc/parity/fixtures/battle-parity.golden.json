@@ -97,24 +97,24 @@
       "seed": "4cfeffe84cfeffe84cfeffe84cfeffe8",
       "apron": null,
       "expected": {
-        "resultHash": "b0339dadd6b9eb59467265ef4e92e47d",
-        "tapeHash": "3d02f1354a6a9fb938b51c8ff47cb485",
+        "resultHash": "58937b0c18617d48e6fd598a5b9db3bc",
+        "tapeHash": "d572155bd97d767f492332190afbc60b",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 95,
-          "awayPoints": 97,
+          "homePoints": 93,
+          "awayPoints": 101,
           "overtimePeriods": 0,
-          "tapeEvents": 567,
-          "tapeScoring": 112,
+          "tapeEvents": 555,
+          "tapeScoring": 108,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
         },
         "inputDigest": "753155afffa828cb435afdf5ff5cc71f",
-        "resultDigest": "32cd822322774667d90061311aaf3093",
-        "tapeDigest": "b2e19cb63ceaca32d64241ec2f88f526",
-        "features": ["clone-entered", "clone-exited", "foul-out"]
+        "resultDigest": "61943d2e21cea03231f58dd0d66dd1fe",
+        "tapeDigest": "5730d9ec865ede38e1de4686285624bc",
+        "features": ["clone-entered"]
       }
     },
     {
@@ -125,23 +125,23 @@
       "seed": "c343bd96c343bd96c343bd96c343bd96",
       "apron": null,
       "expected": {
-        "resultHash": "cabf1b95105d68b969c45a0b40edb4e5",
-        "tapeHash": "f274714daae51ff1d6aa41d3d96aa55d",
+        "resultHash": "0bdf941463409368acbaf94e28ec6324",
+        "tapeHash": "380346f4e985de084d705f1699135ee4",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 82,
-          "awayPoints": 98,
+          "homePoints": 102,
+          "awayPoints": 86,
           "overtimePeriods": 0,
-          "tapeEvents": 546,
-          "tapeScoring": 96,
+          "tapeEvents": 551,
+          "tapeScoring": 98,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
         },
         "inputDigest": "6d0e912cc27a17b0d90d774e77fe5f1c",
-        "resultDigest": "54729f57da4792632942ac11532921c7",
-        "tapeDigest": "ff633e02a7a52c4ed5e9504408daacb2",
+        "resultDigest": "97e3af3aceb555b6ab389470373a4cea",
+        "tapeDigest": "b680b6d516835fa1fd8eba8328561265",
         "features": ["fusion"]
       }
     },
@@ -153,24 +153,24 @@
       "seed": "117eb33d117eb33d117eb33d117eb33d",
       "apron": null,
       "expected": {
-        "resultHash": "c6481acc4b1235e05df706be48007d1c",
-        "tapeHash": "59392a5ce2c6629808abed26a8d8804c",
+        "resultHash": "44da847b24ffb30758255ce5b321ea0b",
+        "tapeHash": "844d89aa1d36e0cead4d16bc0fe2073a",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 113,
-          "awayPoints": 105,
-          "overtimePeriods": 0,
-          "tapeEvents": 591,
-          "tapeScoring": 129,
+          "homePoints": 115,
+          "awayPoints": 106,
+          "overtimePeriods": 1,
+          "tapeEvents": 670,
+          "tapeScoring": 131,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
         },
         "inputDigest": "aa5bc2c2b3d0a43675f261cc938739b2",
-        "resultDigest": "e07a079a4c5907762bb30d386904108a",
-        "tapeDigest": "a1302197139f86fbc3d5d77504f19727",
-        "features": ["foul-out"]
+        "resultDigest": "19d862796dad462d8d14816fd87204a9",
+        "tapeDigest": "594cb6b5226da9315ec1c62be47c21a5",
+        "features": ["foul-out", "overtime"]
       }
     },
     {
@@ -181,24 +181,24 @@
       "seed": "f6ccebf1f6ccebf1f6ccebf1f6ccebf1",
       "apron": null,
       "expected": {
-        "resultHash": "1ce6f029eb97395d560440638d429e79",
-        "tapeHash": "d4318784ff117128a835886226585154",
+        "resultHash": "e71fc5c072182f940a058c7642afeb90",
+        "tapeHash": "f1102d791d4cdea55e0b7ac797687e49",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 109,
-          "awayPoints": 112,
-          "overtimePeriods": 1,
-          "tapeEvents": 635,
-          "tapeScoring": 124,
+          "homePoints": 102,
+          "awayPoints": 101,
+          "overtimePeriods": 0,
+          "tapeEvents": 566,
+          "tapeScoring": 114,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
         },
         "inputDigest": "0027a1a696b23fe20a0b55600a28c236",
-        "resultDigest": "fc1c1f2fdc17edfb332c3475f685565f",
-        "tapeDigest": "1ad7363d6dfa4dd90fd0abc78f64e36d",
-        "features": ["overtime"]
+        "resultDigest": "47c7fe32f1e0cbaed122bcacd30e0422",
+        "tapeDigest": "6de515580719863cd060cf3aa2cd5c48",
+        "features": []
       }
     },
     {

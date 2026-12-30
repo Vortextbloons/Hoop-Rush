@@ -407,8 +407,8 @@
         <EmptyState kind="loading" title="Loading players…" message="Getting rosters ready." />
       </div>
     {:else}
-      <div class="mt-10 flex flex-col gap-6 pb-32">
-        <div class="rounded-xl bg-surface-1 p-3 sm:p-4">
+      <div class="mt-10 flex flex-col gap-6 pb-[calc(7rem+env(safe-area-inset-bottom))]">
+        <div class="border-t-2 border-primary bg-card px-3 py-4 sm:px-4">
           <RosterFilters
             {manifest}
             franchiseId={franchiseFilter}
@@ -469,7 +469,7 @@
               type="button"
               onclick={play82}
               disabled={starting}
-              class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {starting ? 'Starting…' : 'Play 82 games'}
               <ArrowRight class="h-4 w-4" />

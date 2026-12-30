@@ -183,16 +183,39 @@ Types for the shared row/cell shapes live in `ui/types.ts`.
 
 ## Theming
 
-`lib/styles/foundations.css` owns the defaults. Mode wrappers override scoped
-CSS variables rather than branching inside a primitive:
+Dark-only. The default theme is the original orange dark palette (`@theme`
+in `src/app.css`); every mode inherits it unless it is Rewrite or Havoc.
+`lib/styles/foundations.css` owns the `--ui-*` primitive defaults, the shared
+`--bcast-*` broadcast palette, and the Rewrite mode skin.
+
+Shell mode skins: `routes/+layout.svelte` derives `html[data-mode]` from the
+route id — `rewrite` for `/rewrite…`, `havoc` for `/havoc…`, `default`
+otherwise — and sets `meta[name=theme-color]` to match (`#0c0d11` / `#141b39`
+/ `#0f1115`). A skin redefines the shared `--color-*` / `--ui-*` tokens, so
+the whole shell (body background, header, focus rings, scrollbars,
+selection) follows the active mode. Rewrite's skin is the broadcast
+obsidian/lime system with sharp geometry (`--ui-panel-radius: 0.35rem`,
+`--ui-control-radius: 0.25rem`); Havoc's navy/gold/pink skin lives in
+`lib/styles/havoc-tokens.css` (`html[data-mode='havoc']`, `.havoc-world`,
+`.havoc-theme`, `.bc-theme-havoc`).
+
+Inside a `.broadcast-root` (Rewrite screens), `lib/styles/broadcast.css`
+remaps the same tokens and derives `--bcast-accent` / `--bcast-accent-2` /
+`--bcast-accent-ink` from the inline `--rw-accent` / `--rw-accent-2` that
+`themeVars()` sets on the frame element, so the featured team's colors paint
+the frame itself. `--rw-*` remains as a compatibility alias layer over
+`--bcast-*`. On narrow screens (≤640px) the frame is edge-to-edge.
+
+Mode wrappers can still override scoped CSS variables rather than branching
+inside a primitive:
 
 ```css
 .havoc-world {
   --ui-control-bg: var(--h-gold);
   --ui-control-fg: var(--h-ink);
   --ui-control-hover-transform: translateY(-2px);
-  --ui-panel-bg: #20294c;
-  --ui-panel-line: #465273;
+  --ui-panel-bg: var(--h-surface-1);
+  --ui-panel-line: var(--h-line);
   --ui-panel-radius: 22px;
 }
 
@@ -203,6 +226,10 @@ CSS variables rather than branching inside a primitive:
   --ui-secondary-border: var(--color-line-strong);
 }
 ```
+
+`.havoc-world` is a token-only skin; page layout (min-height, radial wash)
+lives on `.havoc-page` in the Havoc route layout, so dialogs borrowing
+`.havoc-world` are not stretched to viewport height.
 
 Add a new token to `foundations.css` when a mode needs a different shape or
 color. Do not add mode-name conditions to the primitives. When a mode has a

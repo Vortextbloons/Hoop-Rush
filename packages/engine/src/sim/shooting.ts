@@ -31,6 +31,17 @@ export function teamSpacing(team: SimulationTeam): number {
 export function shotQualityBonus(action: ActionType, zone: ShotZone): number {
   return ENGINE_CONSTANTS.shotQuality[action][zone];
 }
+
+/**
+ * Nonlinear skill response: 70 is neutral, and the tails bend outward so an
+ * elite 92 shooter separates from an 80 shooter by more than an 80 separates
+ * from a 68. The old purely linear term compressed exactly the differences
+ * that decide games (and mirrored the importer's old linear rating pileups).
+ */
+function skillCurve(rating: number): number {
+  const x = (rating - 70) / 30;
+  return x + 0.6 * x * Math.abs(x);
+}
 export function shotComponents(
   shooter: SimulationPlayer,
   profile: EraSimulationProfile,
@@ -60,9 +71,13 @@ export function shotComponents(
     ? hasObserved
       ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
       : hasReconstructed
-        ? 0
-        : ((zoneSkillRating(shooter, zone) - 70) / 30) * C.skillRange
-    : ((zoneSkillRating(shooter, zone) - 70) / 30) *
+        ? // Reconstructed shooters carry a real threePoint rating derived from
+          // their reconstruction; crediting it at half weight replaces the old
+          // flat 0, which taxed every reconstructed player twice (conservative
+          // base accuracy AND no skill term at all).
+          skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange * 0.5
+        : skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange
+    : skillCurve(zoneSkillRating(shooter, zone)) *
       C.skillRange *
       (anchor !== null ? C.twoPointAnchorSkillScale : 1);
   const era =

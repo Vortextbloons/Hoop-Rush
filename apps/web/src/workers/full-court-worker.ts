@@ -77,13 +77,14 @@ function playoffLockFor(input: {
 worker.listenForWorkerRequests(
   fullCourtWorkerRequestSchema,
   (request) => {
-    const reply = (type: string, fields: Record<string, unknown>): void =>
+    const reply = (type: string, fields: Record<string, unknown>): void => {
       post({
         schemaVersion: FULL_COURT_WORKER_WIRE_SCHEMA_VERSION,
         type,
         requestId: request.requestId,
         ...fields,
       });
+    };
     try {
       if (request.type === 'full-court-simulate-slot') {
         const lock = seasonLockFor(request);

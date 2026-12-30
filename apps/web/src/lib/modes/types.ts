@@ -95,6 +95,10 @@ export interface ModeDefinition<TId extends string = ModeId> {
     navigationOrder?: number;
     cta?: string;
     artwork?: string;
+    /** Large right-side hero art for Home. Falls back to `artwork` when unset or missing. */
+    heroArtwork?: string;
+    /** Short orange highlights shown under the Home hero title, bar-separated. */
+    highlights?: readonly string[];
     accent?: boolean;
   };
   solo?: {

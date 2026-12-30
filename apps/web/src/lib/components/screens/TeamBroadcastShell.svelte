@@ -78,7 +78,7 @@
     display: grid;
     gap: 0.7rem;
     min-width: 0;
-    color: var(--rw-ink, var(--color-foreground));
+    color: var(--bcast-ink, var(--rw-ink, var(--color-foreground)));
   }
 
   .tb-shell > :global(*) {
@@ -97,9 +97,14 @@
     border-radius: 0.3rem;
     background: linear-gradient(
       95deg,
-      color-mix(in oklab, var(--rw-accent, var(--color-primary)) 22%, #13141a) 0%,
-      #14151c 42%,
-      #111218 100%
+      color-mix(
+          in oklab,
+          var(--bcast-accent, var(--rw-accent, var(--color-primary))) 22%,
+          var(--bcast-bg-elev, #16171d)
+        )
+        0%,
+      var(--bcast-bg-elev, #16171d) 42%,
+      var(--bcast-bg-chrome, #101116) 100%
     );
   }
 
@@ -132,7 +137,7 @@
   }
 
   .tb-emblem em {
-    color: #ef4444;
+    color: var(--bcast-bad, #ef4444);
     font-family: var(--font-display);
     font-size: 1.05rem;
     font-style: italic;
@@ -142,8 +147,8 @@
   .tb-emblem span {
     margin-top: 0.1rem;
     padding: 0.08rem 0.32rem;
-    background: var(--rw-home-bright, #1968b8);
-    color: #ffffff;
+    background: var(--bcast-home-bright, var(--rw-home-bright, #1968b8));
+    color: var(--bcast-ink, #f8f9fb);
     font-family: var(--font-mono);
     font-size: 0.5rem;
     font-weight: 800;
@@ -173,7 +178,7 @@
     align-items: center;
     gap: 0.15rem 0.35rem;
     margin: 0.18rem 0 0;
-    color: var(--rw-muted, var(--color-muted-foreground));
+    color: var(--bcast-muted, var(--rw-muted, var(--color-muted-foreground)));
     font-family: var(--font-mono);
     font-size: 0.58rem;
     font-weight: 700;
@@ -181,7 +186,7 @@
   }
 
   .tb-sub :global(b) {
-    color: var(--rw-dim, var(--color-muted-foreground));
+    color: var(--bcast-dim, var(--rw-dim, var(--color-muted-foreground)));
   }
 
   .tb-meta {
@@ -200,7 +205,7 @@
   }
 
   .tb-shell :global(.tb-kpi > span) {
-    color: var(--rw-dim, var(--color-muted-foreground));
+    color: var(--bcast-dim, var(--rw-dim, var(--color-muted-foreground)));
     font-family: var(--font-mono);
     font-size: 0.5rem;
     font-weight: 800;
@@ -209,7 +214,7 @@
 
   .tb-shell :global(.tb-kpi > strong) {
     margin-top: 0.12rem;
-    color: #ffffff;
+    color: var(--bcast-ink, #f8f9fb);
     font-family: var(--font-display);
     font-size: 1.35rem;
     font-weight: 800;
@@ -230,8 +235,8 @@
     padding: 0.35rem 0.68rem;
     border: 1px solid var(--rw-line-strong, var(--color-border-strong));
     border-radius: 0.2rem;
-    background: #1a1c24;
-    color: #f8f9fb;
+    background: var(--bcast-bg-panel, #1c1e26);
+    color: var(--bcast-ink, #f8f9fb);
     font-family: var(--font-display);
     font-size: 0.84rem;
     font-weight: 800;
@@ -244,12 +249,12 @@
   }
 
   .tb-shell :global(.tb-exit:hover) {
-    background: #ffffff;
-    color: #0b0d10;
+    background: var(--bcast-ink, #f8f9fb);
+    color: var(--bcast-signal-ink, #0b0d10);
   }
 
   .tb-shell :global(.tb-exit:focus-visible) {
-    outline: 2px solid var(--rw-lime, var(--color-ring));
+    outline: 2px solid var(--bcast-signal, var(--rw-lime, var(--color-ring)));
     outline-offset: 2px;
   }
 
@@ -262,9 +267,9 @@
     min-width: 0;
     padding: 0.28rem 0.4rem 0;
     border: 1px solid var(--rw-line, var(--color-border));
-    border-bottom: 2px solid #ffffff;
+    border-bottom: 2px solid var(--bcast-ink, #f8f9fb);
     border-radius: 0.25rem 0.25rem 0 0;
-    background: var(--rw-bg-chrome, #101116);
+    background: var(--bcast-bg-chrome, var(--rw-bg-chrome, #101116));
   }
 
   .tb-navstrip :global(.ui-tabs) {

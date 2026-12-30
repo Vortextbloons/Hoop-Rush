@@ -3,19 +3,14 @@
     CapRushMultiplayerSeatId,
     CapRushMultiplayerState,
   } from '@hoop-rush/data-contracts';
-  import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
-  import {
-    type CapRushSeatScheduleCell,
-    seatScheduleCells,
-    teamNameOf,
-  } from './cap-rush-multiplayer-presentation.js';
+  import { seatScheduleCells, teamNameOf } from './cap-rush-multiplayer-presentation.js';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import ScheduleGrid from '#lib/components/screens/ScheduleGrid.svelte';
-  import type { ScheduleCell } from '#lib/components/ui/types.js';
+  import SeasonCalendar from '#lib/components/basketball/SeasonCalendar.svelte';
+  import { buildCapRushMultiplayerCalendar } from './cap-rush-multiplayer-calendar.js';
 
   let {
-    state,
+    state: roomState,
     localSeat,
     art = null,
     busy = false,
@@ -28,8 +23,8 @@
     onreviewgame: (gameId: string) => void;
   } = $props();
 
-  const season = $derived(state.season);
-  const locked = $derived(state.locked);
+  const season = $derived(roomState.season);
+  const locked = $derived(roomState.locked);
   const teamId = $derived(locked === null ? null : locked.seats[localSeat].franchise.franchiseId);
   const opponentTeamId = $derived(
     locked === null ? null : locked.seats[localSeat === 'p1' ? 'p2' : 'p1'].franchise.franchiseId,
@@ -57,38 +52,14 @@
     return teamNameOf(locked, teamId);
   }
 
-  function opponentLabel(cell: CapRushSeatScheduleCell): string {
-    return art?.teamFor(cell.opponentId)?.abbreviation ?? franchiseAbbreviation(cell.opponentId);
-  }
-
-  function cellLabel(cell: CapRushSeatScheduleCell): string {
-    const opponent = teamName(cell.opponentId);
-    if (!cell.played) {
-      return `Game ${String(cell.slot)} ${cell.humanHome ? 'versus' : 'at'} ${opponent}, not played`;
-    }
-    return `Game ${String(cell.slot)} ${cell.humanHome ? 'versus' : 'at'} ${opponent}, ${
-      cell.won ? 'win' : 'loss'
-    } ${String(cell.pointsFor)} to ${String(cell.pointsAgainst)}${
-      cell.h2h ? ', head-to-head' : ''
-    }`;
-  }
-
-  function reviewable(cell: CapRushSeatScheduleCell): boolean {
-    return cell.played && !busy;
-  }
-
-  const scheduleCells = $derived(
-    cells.map((cell): ScheduleCell => ({
-      key: cell.gameId,
-      label: `G${cell.slot} ${opponentLabel(cell)}`,
-      sublabel: cell.played
-        ? `${cell.h2h ? 'H2H · ' : ''}${cell.won ? 'W' : 'L'} ${cell.pointsFor}–${cell.pointsAgainst}`
-        : `${cell.h2h ? 'H2H · ' : ''}${cell.humanHome ? 'vs' : '@'}`,
-      state: cell.played ? (cell.won ? 'win' : 'loss') : 'upcoming',
-      selectable: reviewable(cell),
-      title: reviewable(cell) ? `Review ${cellLabel(cell)}` : cellLabel(cell),
-      ariaLabel: cellLabel(cell),
-    })),
+  const calendar = $derived(
+    buildCapRushMultiplayerCalendar({
+      cells,
+      opponentNameOf: (opponentId) => teamName(opponentId),
+    }),
+  );
+  const calendarGames = $derived(
+    calendar.games.map((game) => ({ ...game, disabled: !game.result || busy })),
   );
 </script>
 
@@ -108,23 +79,21 @@
           {played} played · {remaining} left
         </h2>
       </div>
-      <p class="font-mono text-[10px] tracking-[0.08em] text-muted-foreground uppercase">
+      <p class="font-mono text-xs tracking-[0.08em] text-muted-foreground uppercase">
         {played > 0 ? 'Select any result to review' : 'Results appear slot by slot'}
       </p>
     </header>
 
-    <ScheduleGrid
-      cells={scheduleCells}
-      columns={8}
+    <SeasonCalendar
+      months={calendar.months}
+      games={calendarGames}
       label="82-game schedule"
-      onselect={(gameId) => onreviewgame?.(gameId)}
+      onSelectGame={(gameId) => onreviewgame?.(gameId)}
     />
 
     {#if recent.length > 0}
       <div class="flex min-w-0 flex-col gap-2 border-t border-line-soft pt-3">
-        <p
-          class="font-mono text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase"
-        >
+        <p class="font-mono text-xs font-bold tracking-[0.14em] text-muted-foreground uppercase">
           Recent results
         </p>
         <ul class="grid min-w-0 gap-1.5 sm:grid-cols-2">
@@ -133,11 +102,11 @@
               class="flex min-w-0 items-center justify-between gap-2 rounded-lg border border-line-soft bg-surface-1 px-2.5 py-2"
             >
               <span class="min-w-0 truncate text-xs">
-                <span class="font-mono text-[9px] text-muted-foreground">G{cell.slot}</span>
+                <span class="font-mono text-xs text-muted-foreground">G{cell.slot}</span>
                 <span class="text-muted-foreground"> {cell.humanHome ? 'vs' : '@'} </span>
                 <span class="font-semibold">{teamName(cell.opponentId)}</span>
                 {#if cell.h2h}
-                  <span class="ml-1 font-mono text-[8px] font-bold text-accent uppercase">H2H</span>
+                  <span class="ml-1 font-mono text-xs font-bold text-accent uppercase">H2H</span>
                 {/if}
               </span>
               <span class="flex shrink-0 items-center gap-2">

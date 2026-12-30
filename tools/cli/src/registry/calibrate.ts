@@ -10,7 +10,7 @@ export const calibrateCommands: CommandSpec[] = [
   {
     name: 'calibrate overall',
     options: { output: 'string' },
-    help: `  calibrate overall      Freeze the Overall scale from unique player peaks
+    help: `  calibrate overall      Freeze the Overall scale from player-seasons
                          across all supported NBA seasons.
                           --output <path>  Ratings model artifact`,
     run: (args) => calibrateOverall(s(args, 'output')),

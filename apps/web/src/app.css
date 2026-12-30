@@ -16,6 +16,13 @@
   initial-value: 0px;
 }
 
+/*
+ * Default app theme (original orange dark palette). Only two modes override
+ * it at the shell level: Rewrite (broadcast obsidian/lime skin) and Hoop
+ * Havoc (navy/gold/pink) — see html[data-mode='…'] in
+ * lib/styles/foundations.css and havoc-tokens.css. Dark-only product: there
+ * is no light theme.
+ */
 @theme {
   --color-background: hsl(222 22% 6%);
   --color-foreground: hsl(40 20% 94%);
@@ -106,43 +113,6 @@
   --font-mono: 'Roboto Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-.light {
-  --color-background: hsl(40 20% 97%);
-  --color-foreground: hsl(222 30% 8%);
-  --color-card: hsl(0 0% 100%);
-  --color-card-foreground: hsl(222 30% 8%);
-  --color-popover: hsl(0 0% 100%);
-  --color-popover-foreground: hsl(222 30% 8%);
-  --color-primary: hsl(13 92% 46%);
-  --color-primary-foreground: hsl(0 0% 100%);
-  --color-secondary: hsl(40 14% 92%);
-  --color-secondary-foreground: hsl(222 30% 8%);
-  --color-muted: hsl(40 14% 92%);
-  --color-muted-foreground: hsl(222 10% 38%);
-  --color-accent: hsl(42 90% 36%);
-  --color-accent-foreground: hsl(0 0% 100%);
-  --color-destructive: hsl(0 72% 50%);
-  --color-destructive-foreground: hsl(0 0% 100%);
-  --color-border: hsl(40 14% 86%);
-  --color-input: hsl(40 14% 92%);
-  --color-ring: hsl(13 92% 46%);
-
-  --color-surface-1: hsl(0 0% 100%);
-  --color-surface-2: hsl(40 14% 96%);
-  --color-surface-3: hsl(40 14% 92%);
-  --color-line-soft: hsl(40 14% 86%);
-  --color-line-strong: hsl(40 14% 76%);
-  --color-border-strong: hsl(40 14% 76%);
-  --color-positive: hsl(150 60% 36%);
-  --color-negative: hsl(0 72% 50%);
-  --destructive: hsl(0 72% 50%);
-  --color-opponent: hsl(212 82% 44%);
-  --color-chart-4: hsl(208 78% 44%);
-  --shadow-card: 0 1px 3px rgb(15 23 42 / 0.08);
-  --shadow-overlay: 0 24px 60px -12px rgb(15 23 42 / 0.24);
-  --shadow-sticky-x: 4px 0 8px -4px rgb(15 23 42 / 0.14);
-}
-
 @layer base {
   * {
     border-color: var(--color-border);
@@ -153,7 +123,9 @@
     overflow-x: hidden;
   }
   html {
+    color-scheme: dark;
     scrollbar-gutter: stable;
+    scrollbar-color: var(--color-line-strong) transparent;
   }
   body {
     background-color: var(--color-background);
@@ -208,7 +180,7 @@
 .road-strip {
   position: relative;
   padding: 0.75rem 1rem;
-  border-radius: var(--radius);
+  border-radius: var(--ui-panel-radius, 0.875rem);
   background: var(--color-surface-1);
 }
 

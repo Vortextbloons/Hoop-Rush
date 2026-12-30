@@ -84,7 +84,7 @@
   }
 </script>
 
-<section class="rounded-none bg-surface-1 sm:rounded-xl" aria-labelledby="draft-value-heading">
+<section class="border-t-2 border-primary bg-card" aria-labelledby="draft-value-heading">
   <div class="flex flex-wrap items-start justify-between gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
     <div>
       <p class="font-mono text-[10px] tracking-[0.14em] text-primary uppercase">Context</p>
@@ -120,7 +120,7 @@
               type="button"
               disabled={onSuggestionPick === undefined}
               onclick={() => onSuggestionPick?.(suggestion.playerId)}
-              class="flex w-full items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left transition-colors disabled:cursor-default {rank ===
+              class="flex min-h-11 w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-default {rank ===
               0
                 ? 'border-primary/45 bg-primary/10 hover:bg-primary/15'
                 : 'border-border/60 bg-surface-2 hover:bg-surface-3'}"

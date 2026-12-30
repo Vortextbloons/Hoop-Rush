@@ -776,9 +776,14 @@
     border-bottom: 2px solid color-mix(in oklab, var(--aw-color, #f5b82e) 75%, #000);
     background:
       radial-gradient(
-        85% 130% at 88% 100%,
-        color-mix(in oklab, var(--aw-color, #f5b82e) 58%, transparent) 0%,
-        transparent 68%
+        58% 82% at 86% 78%,
+        color-mix(in oklab, var(--aw-color, #f5b82e) 46%, transparent) 0%,
+        transparent 72%
+      ),
+      radial-gradient(
+        90% 130% at 88% 100%,
+        color-mix(in oklab, var(--aw-color, #f5b82e) 24%, transparent) 0%,
+        transparent 70%
       ),
       linear-gradient(125deg, #171923 0%, #0e0f15 100%);
   }
@@ -803,6 +808,8 @@
   .rw-aw-card[data-featured='true'] .rw-aw-stage-cutout {
     height: 10.6rem;
     margin-bottom: -0.9rem;
+    mask-image: linear-gradient(to top, transparent 0%, #000 16%, #000 100%);
+    -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 16%, #000 100%);
   }
   @media (max-width: 520px) {
     .rw-aw-card[data-featured='true'] .rw-aw-stage-cutout {

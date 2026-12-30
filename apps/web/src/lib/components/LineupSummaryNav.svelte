@@ -25,7 +25,7 @@
     <div class="flex items-center justify-between gap-2 sm:hidden">
       <a
         href="#your-five"
-        class="font-display text-sm font-extrabold tracking-tight uppercase transition-colors hover:text-primary"
+        class="inline-flex min-h-11 items-center font-display text-sm font-extrabold tracking-tight uppercase transition-colors hover:text-primary"
       >
         Your five
       </a>
@@ -45,7 +45,7 @@
           <a
             href="#court-slot-{slotIndex}"
             aria-label={`${SLOT_NAMES[slotIndex]} slot: ${slots[slotIndex]?.displayName ?? 'empty'}`}
-            class="grid h-9 min-w-9 flex-1 place-items-center rounded-md text-[10px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:w-8 sm:flex-none {slots[
+            class="grid h-11 min-w-11 flex-1 place-items-center rounded-md text-[10px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring sm:h-8 sm:min-w-8 sm:w-8 sm:flex-none {slots[
               slotIndex
             ]
               ? 'bg-primary text-primary-foreground'

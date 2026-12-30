@@ -49,7 +49,9 @@ export const createSimpleErrorPoster = (
   type: string,
 ): ((requestId: string, message: string) => void) => {
   const post = createErrorPoster(schema, schemaVersion, 'type', type, { code: false });
-  return (requestId, message) => post(requestId, '', message);
+  return (requestId, message) => {
+    post(requestId, '', message);
+  };
 };
 
 export const createCodedErrorPoster = (

@@ -213,13 +213,36 @@
           <ul
             class="m-0 grid list-none gap-1 p-0 [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:rounded-[0.18rem] [&>li]:border-l-[2.5px] [&>li]:border-l-[#3b4052] [&>li]:bg-[#161820] [&>li]:px-2 [&>li]:py-1.5 [&>li[data-user=true]]:border-l-[#ef4444] [&>li[data-user=true]]:bg-[rgb(239_68_68/0.12)]"
           >
-            {#each report.injuries as injury (injury.playerName + injury.teamName)}
+            {#each report.injuries as injury (injury.playerId + injury.teamId + injury.label)}
+              {@const injuryPlayer = findPlayer(scenario, injury.playerId)?.player ?? null}
+              {@const injuryTeam = teamOf(scenario, injury.teamId)}
               <li data-user={injury.isUserTeam ? 'true' : undefined}>
-                <div class="grid min-w-0 leading-[1.18]">
-                  <strong class="text-[0.76rem] text-[#f8f9fb]">{injury.playerName}</strong>
-                  <span class="font-mono text-[0.52rem] text-[#8c93a5] uppercase">
-                    {injury.teamName} · {injury.label}
-                  </span>
+                <div class="flex min-w-0 items-center gap-2">
+                  {#if injuryPlayer !== null}
+                    <PlayerFace
+                      player={injuryPlayer}
+                      size="sm"
+                      ring="soft"
+                      legacyMask
+                      class="rw-face"
+                    />
+                  {/if}
+                  <div class="grid min-w-0 leading-[1.18]">
+                    <strong class="truncate text-[0.76rem] text-[#f8f9fb]"
+                      >{injury.playerName}</strong
+                    >
+                    <span
+                      class="flex min-w-0 items-center gap-1 font-mono text-[0.52rem] text-[#8c93a5] uppercase"
+                    >
+                      <TeamLogo
+                        team={injuryTeam}
+                        seasonKey={scenario.seasonKey}
+                        size="xs"
+                        className="rw-logo"
+                      />
+                      <span class="truncate">{injury.teamName} · {injury.label}</span>
+                    </span>
+                  </div>
                 </div>
                 <span
                   class="flex-none rounded-[0.14rem] bg-[rgb(239_68_68/0.18)] px-1.5 py-0.5 font-mono text-[0.56rem] font-extrabold text-[#f87171]"
@@ -236,11 +259,18 @@
             <span class="font-mono text-[0.5rem] font-extrabold tracking-[0.08em] text-[#f59e0b]">
               HEAVY LEGS
             </span>
-            <div
-              class="flex flex-wrap gap-1 [&>span]:rounded-[0.14rem] [&>span]:bg-[rgb(245_158_11/0.14)] [&>span]:px-1.5 [&>span]:py-0.5 [&>span]:text-[0.64rem] [&>span]:text-[#fcd34d]"
-            >
-              {#each report.tiredPlayers as player (player.playerName)}
-                <span>{player.playerName} <b>{Math.round(player.fatigue)}%</b></span>
+            <div class="flex flex-wrap gap-1">
+              {#each report.tiredPlayers as player (player.playerId)}
+                {@const tiredFace = findPlayer(scenario, player.playerId)?.player ?? null}
+                <span
+                  class="inline-flex items-center gap-1.5 rounded-[0.14rem] bg-[rgb(245_158_11/0.14)] px-1.5 py-0.5 text-[0.64rem] text-[#fcd34d]"
+                >
+                  {#if tiredFace !== null}
+                    <PlayerFace player={tiredFace} size="xs" legacyMask />
+                  {/if}
+                  {player.playerName}
+                  <b>{Math.round(player.fatigue)}%</b>
+                </span>
               {/each}
             </div>
           </div>
@@ -287,10 +317,35 @@
             class="m-0 grid list-none gap-1 border-t border-white/[0.08] px-0 pt-1.5 pb-0 [&>li]:flex [&>li]:items-center [&>li]:justify-between [&>li]:gap-2.5 [&>li]:rounded-[0.16rem] [&>li]:bg-[#161820] [&>li]:px-2 [&>li]:py-1.5"
           >
             {#each report.races as race (race.id)}
+              {@const racePlayer = race.playerId
+                ? (findPlayer(scenario, race.playerId)?.player ?? null)
+                : null}
+              {@const raceTeam = teamOf(scenario, race.teamId)}
               <li>
-                <div class="grid leading-[1.15]">
-                  <strong class="text-[0.76rem]">{race.leader}</strong>
-                  <span class="font-mono text-[0.5rem] text-[#7c8494] uppercase">{race.title}</span>
+                <div class="flex min-w-0 items-center gap-2">
+                  {#if racePlayer !== null}
+                    <PlayerFace
+                      player={racePlayer}
+                      size="sm"
+                      ring="soft"
+                      legacyMask
+                      class="rw-face"
+                    />
+                  {/if}
+                  <div class="grid min-w-0 leading-[1.15]">
+                    <strong class="truncate text-[0.76rem]">{race.leader}</strong>
+                    <span
+                      class="flex min-w-0 items-center gap-1 font-mono text-[0.5rem] text-[#7c8494] uppercase"
+                    >
+                      <TeamLogo
+                        team={raceTeam}
+                        seasonKey={scenario.seasonKey}
+                        size="xs"
+                        className="rw-logo"
+                      />
+                      <span class="truncate">{race.title}</span>
+                    </span>
+                  </div>
                 </div>
                 <span
                   class="inline-flex items-center gap-0.5 rounded-[0.14rem] bg-[#232632] px-1.5 py-0.5 font-mono text-[0.5rem] font-extrabold text-[#9ca3b0] data-[move=down]:bg-[rgb(239_68_68/0.18)] data-[move=down]:text-[#f87171] data-[move=new]:bg-[rgb(212_245_54/0.2)] data-[move=new]:text-[#d4f536] data-[move=up]:bg-[rgb(34_197_94/0.18)] data-[move=up]:text-[#4ade80]"

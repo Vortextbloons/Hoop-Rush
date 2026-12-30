@@ -4,4 +4,4 @@
   let { children }: { children: Snippet } = $props();
 </script>
 
-<div class="havoc-world">{@render children()}</div>
+<div class="havoc-world havoc-page">{@render children()}</div>

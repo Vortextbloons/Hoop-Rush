@@ -156,7 +156,7 @@
   });
 </script>
 
-<div class="min-w-0 overflow-x-clip rounded-none bg-surface-1 sm:rounded-xl">
+<div class="min-w-0 overflow-x-clip border-t-2 border-primary bg-card">
   <div class="flex min-w-0 items-center justify-between gap-2 px-3 py-2.5 sm:gap-3 sm:px-4 sm:py-3">
     <h2
       class="min-w-0 truncate font-display text-base font-extrabold tracking-tight uppercase sm:text-lg"
@@ -276,7 +276,7 @@
         <button
           type="button"
           onclick={() => (visibleCount += PAGE_SIZE)}
-          class="rounded-md border border-border px-3 py-1.5 font-mono text-[11px] font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:border-line-strong"
+          class="min-h-11 rounded-md border border-border px-4 font-mono text-[11px] font-bold text-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring hover:border-line-strong"
         >
           Show {PAGE_SIZE} more
         </button>

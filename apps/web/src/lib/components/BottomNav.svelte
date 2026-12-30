@@ -42,7 +42,7 @@
           onpointerenter={() => intent(item.id)}
           onfocus={() => intent(item.id)}
           ontouchstart={() => intent(item.id)}
-          class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
+          class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--ui-control-radius,0.75rem)] px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
             ? 'bg-primary text-primary-foreground'
             : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         >
@@ -58,7 +58,7 @@
         type="button"
         aria-expanded={overflowOpen}
         aria-controls="bottom-nav-overflow"
-        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
+        class="flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-[var(--ui-control-radius,0.75rem)] px-1 py-2 text-[10px] font-semibold leading-none outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {overflowActive
           ? 'bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
         onclick={() => (overflowOpen = !overflowOpen)}
@@ -76,7 +76,7 @@
     {#if overflowOpen}
       <div
         id="bottom-nav-overflow"
-        class="absolute right-1 bottom-full left-1 mb-2 grid grid-cols-2 gap-1 rounded-2xl border border-border bg-card/95 p-2 shadow-2xl shadow-black/40 backdrop-blur"
+        class="absolute right-1 bottom-full left-1 mb-2 grid grid-cols-2 gap-1 rounded-[var(--ui-panel-radius,0.875rem)] border border-border bg-card/95 p-2 shadow-2xl shadow-black/40 backdrop-blur"
       >
         {#each overflowItems as item (item.id)}
           {@const active = isNavItemActive(item, routeId)}
@@ -87,7 +87,7 @@
               onclick={closeOverflow}
               onpointerenter={() => intent(item.id)}
               onfocus={() => intent(item.id)}
-              class="flex min-h-11 min-w-0 items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
+              class="flex min-h-11 min-w-0 items-center gap-2 rounded-[var(--ui-control-radius,0.75rem)] px-3 py-2 text-left text-xs font-semibold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring {active
                 ? 'bg-primary text-primary-foreground'
                 : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
             >

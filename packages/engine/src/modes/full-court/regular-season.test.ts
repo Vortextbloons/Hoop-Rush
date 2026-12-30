@@ -612,9 +612,11 @@ function completedSeason() {
 
 test('pins the regular-season and playoff seed digests', () => {
   const { lock, regular, scores } = completedSeason();
-  expect(String(lock.digest)).toBe('d32dadc34eb8ec8736bdd375bacc1f13');
+  // Re-pinned after the intentional nonlinear shooting change, and again
+  // after the ratings-v7.1 overall rework (new derivation versions + scale).
+  expect(String(lock.digest)).toBe('24648479234a4d4daa005bd37fe9d2c9');
   expect(String(lockFullCourtPlayoffs(lock, regular, scores).digest)).toBe(
-    'd0bea573e1a14c27d6862cf546f3d0a3',
+    'b5e37dbe604b2b6a0f2055b04f7aedae',
   );
 });
 

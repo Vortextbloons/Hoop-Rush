@@ -9,6 +9,7 @@
   import RewriteHub from '#lib/features/rewrite/RewriteHub.svelte';
   import RewriteScenarioSelect from '#lib/features/rewrite/RewriteScenarioSelect.svelte';
   import RewriteSeasonReport from '#lib/features/rewrite/RewriteSeasonReport.svelte';
+  import { themeVars } from '#lib/features/rewrite/rewrite-presentation.js';
   import { RewriteController } from '#lib/features/rewrite/rewrite-controller.svelte.js';
 
   let controller = $state.raw<RewriteController | null>(null);
@@ -35,6 +36,14 @@
   const catalog = $derived(controller?.catalog ?? null);
   const activeRun = $derived(controller?.activeRun ?? null);
   const activeScenario = $derived(controller?.activeScenario() ?? null);
+  const isShelf = $derived(
+    startupError === null &&
+      controller !== null &&
+      controller.loaded &&
+      controller.error === null &&
+      catalog !== null &&
+      activeRun === null,
+  );
 
   function startScenario(scenarioId: string): void {
     void controller?.startScenario(scenarioId);
@@ -57,8 +66,16 @@
   />
 </svelte:head>
 
-<PageShell as="section" width="xl" padding="none" class="px-3 pt-5 pb-24 sm:px-5 md:pb-14">
-  <div class="broadcast-root">
+<PageShell as="section" width="xl" padding="none" class="px-0 pt-3 pb-24 sm:px-5 sm:pt-5 md:pb-14">
+  <!--
+    The broadcast frame carries the active scenario's team accent. On the
+    shelf, RewriteScenarioSelect owns the frame instead (its root is the
+    .broadcast-root), so this wrapper steps aside with display:contents.
+  -->
+  <div
+    class={isShelf ? 'contents' : 'broadcast-root'}
+    style={activeScenario !== null && !isShelf ? themeVars(activeScenario) : undefined}
+  >
     {#if startupError !== null}
       <Alert tone="danger" title="Rewrite could not start">{startupError}</Alert>
     {:else if controller === null || (!controller.loaded && controller.error === null)}

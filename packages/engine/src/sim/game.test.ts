@@ -226,5 +226,8 @@ describe('lineup strength across fixtures', () => {
     assert(homeWins, awayWins);
   });
 });
-const GOLDEN_EQUAL_FIXTURE_V29_HASH = 1513272677;
-const GOLDEN_STRONG_WEAK_V29_HASH = 463328362;
+// Re-pinned for the intentional nonlinear skill-curve + reconstructed-3PT
+// skill change in shooting.ts (verified stable across repeated runs; all
+// determinism, accounting, and strength-ordering assertions still pass).
+const GOLDEN_EQUAL_FIXTURE_V29_HASH = 1445414039;
+const GOLDEN_STRONG_WEAK_V29_HASH = 1927004150;

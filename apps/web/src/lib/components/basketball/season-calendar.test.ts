@@ -1,9 +1,23 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  buildSeasonCalendarSections,
   buildSeasonMonthCells,
+  buildSeasonMonths,
+  formatSeasonSimStatus,
   seasonGameAriaLabel,
+  seasonGameOpponentPrefix,
+  seasonGameVenue,
+  seasonGameVenueLabel,
   type SeasonCalendarGame,
 } from './season-calendar.ts';
+import {
+  formatSeasonMonthYear,
+  formatSeasonShortDate,
+  seasonCalendarDate,
+  seasonGameDayOffsetForSlot,
+  seasonMonthKey,
+  seasonYearFromKey,
+} from '../../season-calendar-dates.ts';
 
 const lakers = {
   teamId: 'lal',
@@ -83,6 +97,125 @@ describe('buildSeasonMonthCells', () => {
     expect(feb2024.filter((cell) => cell.kind === 'off')).toHaveLength(29);
     const feb2025 = buildSeasonMonthCells({ monthKey: '2025-02', shortLabel: 'Feb', games: [] });
     expect(feb2025.filter((cell) => cell.kind === 'off')).toHaveLength(28);
+  });
+});
+
+describe('season calendar dates', () => {
+  test('anchors on Oct 24 UTC and rolls across months and years', () => {
+    expect(seasonCalendarDate(2024, 0).toISOString()).toBe('2024-10-24T00:00:00.000Z');
+    expect(formatSeasonShortDate(2024, 0)).toBe('Oct 24');
+    expect(formatSeasonShortDate(2024, 8)).toBe('Nov 1');
+    expect(seasonMonthKey(2024, 8)).toBe('2024-11');
+    expect(formatSeasonMonthYear(2024, 69)).toBe('January 2025');
+    expect(seasonMonthKey(1995, 0)).toBe('1995-10');
+  });
+
+  test('parses the season start year from a season key', () => {
+    expect(seasonYearFromKey('1995-96')).toBe(1995);
+    expect(seasonYearFromKey('2024-25')).toBe(2024);
+    expect(seasonYearFromKey('bogus')).toBe(2024);
+  });
+
+  test('mirrors the Rewrite slot spacing for display', () => {
+    expect(seasonGameDayOffsetForSlot(1)).toBe(3);
+    expect(seasonGameDayOffsetForSlot(11)).toBe(31);
+    expect(seasonGameDayOffsetForSlot(22)).toBe(64);
+    expect(seasonGameDayOffsetForSlot(82)).toBe(246);
+  });
+});
+
+describe('buildSeasonMonths', () => {
+  test('buckets in first-appearance order with W-L meta once played', () => {
+    const months = buildSeasonMonths([
+      { monthKey: '2024-10', result: 'win' },
+      { monthKey: '2024-10', result: 'win' },
+      { monthKey: '2024-10', result: 'loss' },
+      { monthKey: '2024-11', result: null },
+      { monthKey: '2024-11', result: null },
+    ]);
+    expect(months).toEqual([
+      { key: '2024-10', label: 'October 2024', shortLabel: 'Oct', meta: '2–1' },
+      { key: '2024-11', label: 'November 2024', shortLabel: 'Nov', meta: '2G' },
+    ]);
+  });
+
+  test('keeps owner-supplied labels', () => {
+    const months = buildSeasonMonths([
+      { monthKey: '1995-10', monthLabel: 'October 1995', monthShortLabel: 'OCT', result: 'loss' },
+    ]);
+    expect(months[0]).toMatchObject({ label: 'October 1995', shortLabel: 'OCT', meta: '0–1' });
+  });
+});
+
+describe('buildSeasonCalendarSections', () => {
+  const october = { key: '2024-10', label: 'October 2024', shortLabel: 'Oct', meta: '1G' };
+  const november = { key: '2024-11', label: 'November 2024', shortLabel: 'Nov', meta: '1G' };
+
+  test('buckets every game by monthKey into one continuous calendar', () => {
+    const sections = buildSeasonCalendarSections({
+      months: [october, november],
+      games: [
+        game(22, { key: 'oct-22', monthKey: '2024-10' }),
+        game(5, { key: 'nov-5', monthKey: '2024-11', dateLabel: 'Nov 5' }),
+        game(6, { key: 'no-month' }),
+      ],
+    });
+    const keysIn = (section: (typeof sections)[number] | undefined): string[] =>
+      (section?.cells ?? []).flatMap((cell) =>
+        cell.kind === 'game' ? cell.games.map((entry) => entry.key) : [],
+      );
+    expect(sections).toHaveLength(2);
+    expect(sections[0]?.month.key).toBe('2024-10');
+    expect(keysIn(sections[0])).toEqual(['oct-22']);
+    expect(keysIn(sections[1])).toEqual(['nov-5']);
+  });
+
+  test('passes month context through to off-day titles', () => {
+    const sections = buildSeasonCalendarSections({
+      months: [october],
+      games: [game(22, { monthKey: '2024-10' })],
+      offDayTitle: ({ monthKey, day }) => `${monthKey} day ${String(day)}`,
+    });
+    const cell = sections[0]?.cells.find((entry) => entry.kind === 'off' && entry.day === 21);
+    expect(cell).toMatchObject({ kind: 'off', day: 21, title: '2024-10 day 21' });
+  });
+});
+
+describe('neutral venue (isHome omitted)', () => {
+  test('reports neutral venue with no prefix or badge', () => {
+    const neutral = game(22, { isHome: undefined });
+    expect(seasonGameVenue(neutral)).toBe('neutral');
+    expect(seasonGameVenueLabel(neutral)).toBeNull();
+    expect(seasonGameOpponentPrefix(neutral)).toBe('');
+    expect(seasonGameVenue(game(22, { isHome: true }))).toBe('home');
+    expect(seasonGameVenue(game(22, { isHome: false }))).toBe('away');
+    expect(seasonGameVenueLabel(game(22, { isHome: false }))).toBe('AWAY');
+  });
+
+  test('aria label drops vs/at for neutral fixtures', () => {
+    expect(seasonGameAriaLabel(game(22, { isHome: undefined }))).toBe(
+      'Oct 22, Los Angeles Lakers G22',
+    );
+    expect(
+      seasonGameAriaLabel(game(22, { isHome: null, result: 'loss', scoreLabel: '98–110' })),
+    ).toBe('Oct 22, Los Angeles Lakers lost 98–110');
+  });
+});
+
+describe('formatSeasonSimStatus', () => {
+  test('composes the live line and stays silent when idle', () => {
+    expect(
+      formatSeasonSimStatus({
+        simulating: true,
+        statusLabel: 'Game 12 of 82',
+        recordLabel: '7–4',
+        latest: { won: true, label: 'BOS', scoreLabel: '112–108' },
+      }),
+    ).toBe('SIMULATING · Game 12 of 82 · 7–4 · W BOS 112–108');
+    expect(formatSeasonSimStatus({ simulating: false })).toBeNull();
+    expect(formatSeasonSimStatus({ simulating: true, explicitLine: 'SIMULATING · CUSTOM' })).toBe(
+      'SIMULATING · CUSTOM',
+    );
   });
 });
 

@@ -158,7 +158,7 @@
 {#if desktop}
   <div aria-label={heading}>
     <div
-      class="overflow-x-auto overscroll-x-contain [scrollbar-gutter:stable]"
+      class="overflow-x-auto overscroll-x-contain rounded-xl border border-border bg-card [scrollbar-gutter:stable]"
       style="scrollbar-gutter: stable;"
     >
       <table class="min-w-[720px] w-full border-separate border-spacing-0 text-left">
@@ -175,7 +175,7 @@
                 scope="col"
                 class="border-b border-border px-2 py-3 text-xs font-bold tracking-[0.1em] whitespace-nowrap text-muted-foreground uppercase {col.key ===
                 'player'
-                  ? 'sticky left-10 z-20 min-w-[180px] bg-card pl-3 [box-shadow:var(--shadow-sticky-x)]'
+                  ? 'sticky left-10 z-20 min-w-[180px] border-r border-border/70 bg-card pl-3'
                   : ''} {col.numeric ? 'text-right' : ''} {hideClass(col.hideBelow)}"
               >
                 {#if col.sort}
@@ -228,11 +228,13 @@
                     openPlayerRow(player);
                   }
                 }}
-                class="cursor-pointer transition-colors hover:bg-surface-2 group"
+                class="group cursor-pointer transition-colors"
                 data-virtual-row
               >
-                <td class="sticky left-0 z-10 bg-card px-2 py-3 group-hover:bg-surface-2">
-                  <label class="flex cursor-pointer items-center justify-center">
+                <td
+                  class="sticky left-0 z-10 bg-card px-1 py-3 transition-colors group-hover:bg-surface-2"
+                >
+                  <label class="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
                     <input
                       type="checkbox"
                       checked={isCompared(player)}
@@ -240,12 +242,12 @@
                       aria-label={compareLabel(player)}
                       onclick={(event) => event.stopPropagation()}
                       onchange={() => onToggleCompare(player)}
-                      class="h-4 w-4 rounded border-border accent-primary"
+                      class="h-5 w-5 rounded border-border accent-primary"
                     />
                   </label>
                 </td>
                 <td
-                  class="sticky left-10 z-10 min-w-[180px] bg-card px-3 py-3 [box-shadow:var(--shadow-sticky-x)] group-hover:bg-surface-2"
+                  class="sticky left-10 z-10 min-w-[180px] border-r border-border/70 bg-card px-3 py-3 transition-colors group-hover:bg-surface-2"
                 >
                   <div class="flex min-w-0 items-center gap-2.5">
                     <PlayerFace
@@ -291,7 +293,7 @@
                 </td>
                 {#each dataColumns as col (col.key)}
                   <td
-                    class="px-2 py-3 text-sm whitespace-nowrap {col.numeric
+                    class="px-2 py-3 text-sm whitespace-nowrap transition-colors group-hover:bg-surface-2 {col.numeric
                       ? 'text-right font-mono tabular-nums'
                       : 'text-muted-foreground'} {col.key === 'overall'
                       ? 'font-bold text-foreground'
@@ -334,10 +336,12 @@
                 openPlayerRow(player);
               }
             }}
-            class="cursor-pointer rounded-lg bg-card px-3 py-4 transition-colors hover:bg-surface-2"
+            class="cursor-pointer border-b border-border px-1 py-4 transition-colors hover:bg-surface-2/60"
           >
             <div class="flex items-start gap-3">
-              <span class="mt-1 flex shrink-0 items-center">
+              <label
+                class="-mt-2 -ml-2 flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center"
+              >
                 <input
                   type="checkbox"
                   checked={isCompared(player)}
@@ -345,9 +349,9 @@
                   aria-label={compareLabel(player)}
                   onclick={(event) => event.stopPropagation()}
                   onchange={() => onToggleCompare(player)}
-                  class="h-4 w-4 cursor-pointer rounded border-border accent-primary"
+                  class="h-5 w-5 cursor-pointer rounded border-border accent-primary"
                 />
-              </span>
+              </label>
               <PlayerFace
                 {player}
                 {manifest}
@@ -383,7 +387,7 @@
               </span>
             </div>
             <div
-              class="mt-3 grid grid-cols-3 gap-1 rounded-md bg-surface-1 p-2 text-center text-xs"
+              class="mt-3 grid grid-cols-3 gap-1 border-t border-border pt-3 text-center text-xs"
             >
               <span class="rounded px-1 py-0.5">
                 <span class="block text-[10px] text-muted-foreground uppercase">Games</span>
@@ -428,7 +432,7 @@
     <span class="text-xs text-muted-foreground">
       Showing {visiblePlayers.toLocaleString()} of {filteredCount.toLocaleString()} players
     </span>
-    <Button tone="secondary" size="sm" onclick={onShowMore}>
+    <Button tone="secondary" size="sm" class="min-h-11" onclick={onShowMore}>
       {moreLabel}
     </Button>
   </div>

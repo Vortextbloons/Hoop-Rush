@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HavocReport } from '@hoop-rush/data-contracts';
   import type { HavocComparison, HavocStatLine } from '@hoop-rush/data-contracts';
+  import HavocComparisonView from './HavocComparisonView.svelte';
   import HavocMvpCard from './HavocMvpCard.svelte';
   import RarityTierBadge from '#lib/components/RarityTierBadge.svelte';
   import { trueShootingPct, usagePct } from '#lib/format.js';
@@ -429,6 +430,8 @@
         {/each}
       </div>
     </Panel>
+
+    <HavocComparisonView {comparison} />
   {:else}
     <Panel as="section" padding="md">
       <SectionHeading title="Matched comparison" level={3} size="sm" />

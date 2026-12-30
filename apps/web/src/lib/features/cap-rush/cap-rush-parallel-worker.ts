@@ -52,7 +52,9 @@ export class CapRushParallelWorker {
     const runId = request.runId ?? request.locked?.runId;
     if (request.locked !== undefined) {
       if (request.locked.runId !== this.locked?.runId)
-        this.laneLocks.forEach((cache) => cache.clear());
+        this.laneLocks.forEach((cache) => {
+          cache.clear();
+        });
       this.locked = request.locked;
     }
     const locked = this.locked?.runId === runId ? this.locked : null;
@@ -300,7 +302,9 @@ export class CapRushParallelWorker {
     this.generation += 1;
     for (const worker of this.workers) worker.terminate();
     this.workers = [];
-    this.laneLocks.forEach((cache) => cache.clear());
+    this.laneLocks.forEach((cache) => {
+      cache.clear();
+    });
     this.singleRequestId = null;
   }
 

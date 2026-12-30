@@ -39,7 +39,7 @@
       type="button"
       aria-pressed={position === null}
       onclick={() => onposition(null)}
-      class="draft-filter-pill min-h-9 shrink-0 touch-manipulation rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
+      class="draft-filter-pill min-h-11 shrink-0 touch-manipulation rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
       null
         ? 'bg-primary text-primary-foreground'
         : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"
@@ -51,7 +51,7 @@
         type="button"
         aria-pressed={position === index}
         onclick={() => onposition(position === index ? null : index)}
-        class="draft-filter-pill min-h-9 shrink-0 touch-manipulation rounded-md px-2.5 py-1 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
+        class="draft-filter-pill min-h-11 shrink-0 touch-manipulation rounded-md px-3 text-xs font-bold transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring {position ===
         index
           ? 'bg-primary text-primary-foreground'
           : 'text-muted-foreground hover:bg-surface-2 hover:text-foreground'}"

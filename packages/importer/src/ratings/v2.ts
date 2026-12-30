@@ -28,6 +28,7 @@ export interface SeasonContext {
   leaguePpg: number;
   league3PARate: number;
   pace: number;
+  league2pPct?: number;
 }
 export interface DerivationInput {
   season: string;
@@ -45,6 +46,7 @@ export interface DerivationInput {
   };
   threePointReconstruction?: ThreePointReconstructionArtifact;
   teamWinPct?: number | null;
+  careerPriorScore?: number | null;
   postseason?: PostseasonPlayerStats;
   postseasonEvidenceAvailable?: boolean;
 }
@@ -463,9 +465,16 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     reconstructedThreePoint,
   );
   if (reconstructedThreePoint !== undefined && reconstructionArtifact !== undefined) {
-    attributeEstimates.threePoint.value = ratingFromAccuracy(
-      reconstructionArtifact,
-      reconstructedThreePoint.accuracyConservative,
+    // Reconstructed shooters (pre-line / missing data) are inferred, mostly
+    // from FT touch; shrink toward average and cap at 84 so high-FT% guards
+    // of the 1960s–70s do not rate as all-time elite marksmen rivaling Curry.
+    attributeEstimates.threePoint.value = clamp(
+      58 +
+        (ratingFromAccuracy(reconstructionArtifact, reconstructedThreePoint.accuracyConservative) -
+          58) *
+          0.75,
+      30,
+      84,
     );
     attributeEstimates.threePoint.notesCode = THREE_POINT_RECONSTRUCTION_VERSION;
   }
@@ -519,8 +528,18 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       ? ['usageRate']
       : ['fga', 'fta', 'turnovers', 'minutes', 'possessionPace'],
   );
-  const passEvidence = apg !== null ? (apg / Math.max(1, apg + (ppg ?? 10) * 0.5 + 1)) * 40 : 18;
-  t('passRate', passEvidence, apg !== null ? 'derived' : 'estimated', ['assists', 'points']);
+  // Pass tendency from assists per 36 minutes. The old formula divided assists
+  // by a points-inflated denominator, so prolific scorers who also create
+  // (Jokic) rated as reluctant passers (15) below pure passers of lesser
+  // creation volume.
+  const astPer36 = apg !== null && mpg > 0 ? (apg * 36) / mpg : null;
+  const passEvidence =
+    astPer36 !== null
+      ? clamp(3 + astPer36 * 1.7, 1, 38)
+      : apg !== null
+        ? clamp(3 + apg * 3.4, 1, 38)
+        : 10;
+  t('passRate', passEvidence, apg !== null ? 'derived' : 'estimated', ['assists', 'minutes']);
   t(
     'shotRate',
     fgaPerGame !== null ? (fgaPerGame / 48) * 100 : 18,
@@ -538,15 +557,15 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const interiorRole = clamp((oreb.value / 4 + Math.max(0, (rpg ?? 4) - 4) / 12) / 2, 0, 1);
   const guardRole = position === 'G' ? 1 : position === 'F' ? 0.45 : 0.1;
   const driveRateFormula = clamp(
-    6 + guardRole * 10 + freeThrowPressure * 22 + (usageVal - 18) * 0.25,
-    3,
-    35,
-  );
-  const driveRate = drivesPer36 !== null ? clamp(drivesPer36, 3, 35) : driveRateFormula;
-  const postUpRate = clamp(
-    3 + interiorRole * 18 + (1 - threeRate) * (position === 'C' ? 7 : 2),
+    4 + guardRole * 14 + freeThrowPressure * 30 + (usageVal - 18) * 0.35,
     2,
-    32,
+    42,
+  );
+  const driveRate = drivesPer36 !== null ? clamp(drivesPer36, 2, 42) : driveRateFormula;
+  const postUpRate = clamp(
+    2 + interiorRole * 26 + (1 - threeRate) * (position === 'C' ? 10 : 3),
+    2,
+    38,
   );
   const insideFga = totals.insideFga;
   const closeFga = totals.closeFga;
@@ -574,14 +593,14 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     (position === 'C' || position === 'F') && threeRateMixForBig < 0.08 && ftaPerFgaMix > 0.3;
   const dunkSignal = threeRateMixForBig < 0.1 ? clamp((fgPctForMix - 0.55) / 0.15, 0, 1) : 0;
   const rimHeuristic = clamp(
-    12 +
-      freeThrowPressure * 25 +
-      interiorRole * 16 +
+    10 +
+      freeThrowPressure * 32 +
+      interiorRole * 20 +
       guardRole * 2 +
-      dunkSignal * 26 +
-      (rimReliantBigMix ? 8 : 0),
-    8,
-    72,
+      dunkSignal * 30 +
+      (rimReliantBigMix ? 10 : 0),
+    6,
+    78,
   );
   let rimFrequency: number;
   let rimKind: ProvenanceKind;
@@ -589,7 +608,7 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   let rimNotesCode: string | undefined;
   if (hasZoneVolume && zoneVolumeTotal > 0) {
     const twoRate = clamp(1 - threeRate, 0, 1);
-    rimFrequency = clamp((insideFga / zoneVolumeTotal) * twoRate * 100, 8, 72);
+    rimFrequency = clamp((insideFga / zoneVolumeTotal) * twoRate * 100, 6, 78);
     rimKind = 'derived';
     rimFields = ['insideFga', 'closeFga', 'midFga', 'tpa', 'fga'];
     rimNotesCode = undefined;
@@ -599,12 +618,14 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     rimFields = ['fta', 'fga', 'offensiveRebounds', 'position', 'fgm'];
     rimNotesCode = zoneFallbackNote;
   }
-  const nonThreeShare = clamp(100 - threeRate * 100 - rimFrequency, 5, 80);
+  const nonThreeShare = clamp(100 - threeRate * 100 - rimFrequency, 5, 85);
   const longMidFactor = rimReliantBigMix ? 0.22 : 0.34 + guardRole * 0.12;
-  const longMidShare = clamp(nonThreeShare * longMidFactor, 4, 30);
-  const shortMidShare = clamp(nonThreeShare - longMidShare, 5, 35);
-  const cornerShare = clamp(threeRate * 100 * (0.28 + (1 - assistRole) * 0.18), 0, 35);
-  const aboveBreakShare = clamp(threeRate * 100 - cornerShare, 0, 55);
+  const longMidShare = clamp(nonThreeShare * longMidFactor, 4, 36);
+  // Caps sit beyond where the formula's raw values land for most players; the
+  // old short-mid cap of 35 stacked 56% of the league on one identical value.
+  const shortMidShare = clamp(nonThreeShare - longMidShare, 5, 52);
+  const cornerShare = clamp(threeRate * 100 * (0.28 + (1 - assistRole) * 0.18), 0, 42);
+  const aboveBreakShare = clamp(threeRate * 100 - cornerShare, 0, 62);
   t(
     'driveRate',
     driveRate,
@@ -689,41 +710,45 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       'fta',
     ]);
   } else {
-    t('turnoverRate', (usageVal / 20) * 12 + 4, 'estimated', ['usageRate', 'prior']);
+    // Missing turnovers (pre-1978): the old usage-scaled guess reached 27% for
+    // high-usage stars, far above any plausible center rate (~15%). Use a
+    // compressed range so pre-1978 hubs are not weakness-penalized for
+    // unrecorded turnovers they likely never committed at that rate.
+    t('turnoverRate', clamp(8 + usageVal * 0.18, 8, 20), 'estimated', ['usageRate', 'prior']);
   }
   t(
     'isolationRate',
-    clamp((usageVal - 10) * (0.22 + guardRole * 0.12), 1, 18),
+    clamp((usageVal - 8) * (0.42 + guardRole * 0.28), 1, 30),
     usage !== null ? 'derived' : 'estimated',
     ['usageRate', 'position'],
   );
   t(
     'pickAndRollBallHandlerRate',
-    clamp(8 + guardRole * 13 + assistRole * 17 + Math.max(0, usageVal - 20) * 0.45, 5, 45),
+    clamp(6 + guardRole * 16 + assistRole * 20 + Math.max(0, usageVal - 20) * 0.55, 4, 52),
     apg !== null ? 'derived' : 'estimated',
     ['assists', 'usageRate', 'position'],
   );
   t(
     'pickAndRollRollManRate',
-    clamp(5 + interiorRole * 22 + (position === 'C' ? 5 : 0), 3, 35),
+    clamp(4 + interiorRole * 30 + (position === 'C' ? 6 : 0), 2, 42),
     oreb.kind === 'observed' ? 'derived' : 'estimated',
     ['offensiveRebounds', 'rebounds', 'position'],
   );
   t(
     'spotUpRate',
-    clamp(9 + threeRate * 34 + (1 - clamp(usageVal / 32, 0, 1)) * 10, 7, 32),
+    clamp(7 + threeRate * 44 + (1 - clamp(usageVal / 32, 0, 1)) * 12, 5, 38),
     tpa !== null ? 'derived' : 'estimated',
     ['tpa', 'fga', 'usageRate'],
   );
   t(
     'transitionRate',
-    clamp(7 + (ratings.speed - 50) * 0.3 + spg.value * 1.2, 5, 28),
+    clamp(6 + (ratings.speed - 50) * 0.5 + spg.value * 2.2, 4, 34),
     spg.kind === 'observed' ? 'derived' : 'estimated',
     ['speed', 'steals'],
   );
   t(
     'cutRate',
-    clamp(5 + (1 - clamp(usageVal / 32, 0, 1)) * 8 + interiorRole * 6, 4, 22),
+    clamp(4 + (1 - clamp(usageVal / 32, 0, 1)) * 12 + interiorRole * 10, 3, 30),
     usage !== null ? 'derived' : 'estimated',
     ['usageRate', 'offensiveRebounds', 'rebounds'],
   );
@@ -733,11 +758,12 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     (totals.fouls ?? 0) > 0 ? 'derived' : 'estimated',
     ['fouls'],
   );
-  t('stealAttemptRate', 5 + ratings.steal * 0.08, 'derived', ['steal']);
-  t('blockAttemptRate', 5 + ratings.block * 0.08, 'derived', ['block']);
-  t('crashOffensiveGlassRate', 10 + ratings.offensiveRebound * 0.12, 'derived', [
-    'offensiveRebound',
-  ]);
+  // Attempt tendencies used to be near-constants (stealAttempt sd 0.7 across
+  // the league) because a ~60-centered rating was multiplied by 0.08. Wider
+  // slopes let genuinely different hunters/gamblers/rim-protectors separate.
+  t('stealAttemptRate', 3 + ratings.steal * 0.16, 'derived', ['steal']);
+  t('blockAttemptRate', 3 + ratings.block * 0.16, 'derived', ['block']);
+  t('crashOffensiveGlassRate', 2 + ratings.offensiveRebound * 0.2, 'derived', ['offensiveRebound']);
   const games = Math.max(1, gp);
   const threePointAttemptRate = tpa !== null && fga !== null && fga > 0 ? tpa / fga : null;
   const freeThrowAttemptRate = fta !== null && fga !== null && fga > 0 ? fta / fga : 0;
@@ -779,9 +805,11 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       (typeof input.stats.playerExternalId === 'string' ? input.stats.playerExternalId : undefined),
     artifact: input.artifact ?? DEFAULT_RATINGS_MODEL_ARTIFACT,
     teamWinPct: input.teamWinPct,
+    careerPriorScore: input.careerPriorScore,
     age: input.age,
     eraPace: input.era.pace,
     eraThreeRate: input.era.league3PARate,
+    eraLeaguePpg: input.era.leaguePpg,
     postseason: input.postseason,
     postseasonEvidenceAvailable: input.postseasonEvidenceAvailable,
   });

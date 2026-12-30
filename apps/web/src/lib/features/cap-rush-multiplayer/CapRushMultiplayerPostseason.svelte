@@ -15,7 +15,9 @@
     capRushSeriesWins,
     capRushSeriesWinner,
   } from '@hoop-rush/engine';
+  import { Play, SkipForward, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import type { CapRushArt } from '../cap-rush/cap-rush-art.js';
   import { initialsOf } from '../cap-rush/cap-rush-presentation.js';
   import CapRushStandings from '../cap-rush/CapRushStandings.svelte';
@@ -334,13 +336,10 @@
     {/if}
 
     {#if showLeagueResults && standings !== null}
-      <button
-        type="button"
-        class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onclick={() => (showingPlayoffs = true)}
-      >
-        Continue to playoffs
-      </button>
+      <Button tone="primary" size="sm" class="w-fit" onclick={() => (showingPlayoffs = true)}>
+        <Play size={15} aria-hidden="true" />
+        Continue to postseason
+      </Button>
     {:else if standings === null}
       <Panel as="section" padding="none" class="p-4">
         <p class="ui-label text-muted-foreground">Bracket</p>
@@ -360,36 +359,34 @@
         </header>
 
         {#if pendingFinalsGame !== null}
-          <button
-            type="button"
-            class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-            disabled={busy}
-            onclick={onwatchplayoff}
-          >
-            Watch Simcast &middot; Game {pendingFinalsGame.gameOrdinal}
-          </button>
+          <Button tone="primary" size="sm" class="w-fit" disabled={busy} onclick={onwatchplayoff}>
+            <Play size={15} aria-hidden="true" />
+            Watch Simcast · Game {pendingFinalsGame.gameOrdinal}
+          </Button>
         {/if}
         {#if championTeamId === null}
           {#if pendingFinalsGame === null}
             <div class="flex flex-wrap gap-2">
               {#if !forcedFinals}
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+                <Button
+                  tone="secondary"
+                  size="sm"
                   disabled={forcedFinals || busy || (localPlan !== null && (!ishost || !bothPlans))}
                   onclick={() => (localPlan === null ? onchooseplan('sim') : onsimulatestep())}
                 >
+                  <SkipForward size={15} aria-hidden="true" />
                   Sim series
-                </button>
+                </Button>
               {/if}
-              <button
-                type="button"
-                class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-surface-2 px-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
+              <Button
+                tone="secondary"
+                size="sm"
                 disabled={busy || !hasOpenSeries || (forcedFinals && localPlan !== null)}
                 onclick={() => (localPlan === null ? onchooseplan('simcast') : onwatchplayoff())}
               >
+                <Play size={15} aria-hidden="true" />
                 Simcast game
-              </button>
+              </Button>
             </div>
           {/if}
         {:else}
@@ -414,15 +411,10 @@
                 {seatLabelFor(championSeat, localSeat)}'s franchise
               </p>
             {/if}
-            <button
-              type="button"
-              class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none
-                focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-40"
-              disabled={busy}
-              onclick={oncomplete}
-            >
-              Accept final report
-            </button>
+            <Button tone="primary" size="sm" class="w-fit" disabled={busy} onclick={oncomplete}>
+              <Trophy size={15} aria-hidden="true" />
+              Open final report
+            </Button>
           </div>
         {/if}
       </Panel>

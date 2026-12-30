@@ -11,8 +11,14 @@ import {
   type RewriteTeam,
   type RewriteTier,
 } from '@hoop-rush/data-contracts';
-import { rewriteAwards, rewriteLeaderboards, rewriteTeamStats } from '@hoop-rush/engine';
+import { rewriteAwards, rewriteTeamStats } from '@hoop-rush/engine';
 import type { RewriteRunSummary } from '@hoop-rush/persistence';
+import {
+  formatSeasonMonthYearFromDate,
+  formatSeasonShortDateFromDate,
+  seasonCalendarDateFromKey,
+  seasonMonthKeyFromDate,
+} from '#lib/season-calendar-dates.js';
 
 export {
   buildRewriteSchedule,
@@ -30,54 +36,19 @@ export {
 
 /** Convert a Rewrite season key ("1995-96") + dayOffset (0..250+) into an authentic NBA calendar date. */
 export function rewriteCalendarDate(seasonKey: string, dayOffset: number): Date {
-  const startYear = Number.parseInt(seasonKey.split('-')[0] ?? '2024', 10) || 2024;
-  // Opening night falls around October 24 of the season start year.
-  const date = new Date(Date.UTC(startYear, 9, 24));
-  date.setUTCDate(date.getUTCDate() + dayOffset);
-  return date;
+  return seasonCalendarDateFromKey(seasonKey, dayOffset);
 }
 
 export function formatRewriteShortDate(seasonKey: string, dayOffset: number): string {
-  const date = rewriteCalendarDate(seasonKey, dayOffset);
-  const months = [
-    'Jan',
-    'Feb',
-    'Mar',
-    'Apr',
-    'May',
-    'Jun',
-    'Jul',
-    'Aug',
-    'Sep',
-    'Oct',
-    'Nov',
-    'Dec',
-  ];
-  return `${months[date.getUTCMonth()] ?? 'Oct'} ${String(date.getUTCDate())}`;
+  return formatSeasonShortDateFromDate(rewriteCalendarDate(seasonKey, dayOffset));
 }
 
 export function formatRewriteMonthYear(seasonKey: string, dayOffset: number): string {
-  const date = rewriteCalendarDate(seasonKey, dayOffset);
-  const months = [
-    'January',
-    'February',
-    'March',
-    'April',
-    'May',
-    'June',
-    'July',
-    'August',
-    'September',
-    'October',
-    'November',
-    'December',
-  ];
-  return `${months[date.getUTCMonth()] ?? 'October'} ${String(date.getUTCFullYear())}`;
+  return formatSeasonMonthYearFromDate(rewriteCalendarDate(seasonKey, dayOffset));
 }
 
 export function rewriteMonthKey(seasonKey: string, dayOffset: number): string {
-  const date = rewriteCalendarDate(seasonKey, dayOffset);
-  return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
+  return seasonMonthKeyFromDate(rewriteCalendarDate(seasonKey, dayOffset));
 }
 
 export function overallRingColor(ovr: number): string {

@@ -69,7 +69,7 @@
 </script>
 
 <section
-  class="mt-5 mb-6 rounded-xl border border-border border-t-3 border-t-primary bg-card p-6 max-[560px]:p-4.5"
+  class="mt-4 mb-5 border-b-2 border-primary bg-card px-4 py-5 sm:px-6"
   class:compact-mobile={compactMobile}
 >
   <PageHeader

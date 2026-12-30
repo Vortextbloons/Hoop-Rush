@@ -51,6 +51,8 @@ export interface FullCourtResultView {
 export interface FullCourtScheduleCell {
   readonly slot: number;
   readonly gameId: string;
+  /** Display-only day offset from the locked season games. */
+  readonly dayOffset: number;
   readonly opponentId: string;
   readonly opponentName: string;
   readonly opponentAbbreviation: string;
@@ -158,6 +160,7 @@ export function fullCourtUserSchedule(
     return {
       slot,
       gameId: fixture.gameId,
+      dayOffset: fixture.dayOffset,
       opponentId,
       opponentName: opponent?.displayName ?? opponentId,
       opponentAbbreviation: franchiseAbbreviation(opponentId),
@@ -435,7 +438,7 @@ export function fullCourtHomeControls(input: {
     const userAlive = playoff.userOutcome.status === 'pending';
     return withStatus(
       {
-        primary: sim('Play next game', 1),
+        primary: sim('Sim next game', 1),
         secondary: [
           userAlive
             ? sim('Sim series', NBA_PLAYOFF_SERIES_MAX_GAMES)
@@ -483,11 +486,11 @@ export function fullCourtHomeControls(input: {
     secondary.push(sim('Sim to back-to-back', backToBackCount - 1, interrupted));
   }
   if (remaining !== shortCount && remaining !== reviewCount) {
-    secondary.push(sim('Sim remaining games', remaining));
+    secondary.push(sim('Sim remaining', remaining));
   }
   return withStatus(
     {
-      primary: sim('Play next game', 1, interrupted),
+      primary: sim('Sim next game', 1, interrupted),
       secondary,
     },
     '',

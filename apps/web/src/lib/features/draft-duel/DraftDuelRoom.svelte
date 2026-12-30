@@ -274,7 +274,7 @@
       <div class="lobby-layout">
         <div class="invite-panel">
           <div class="lobby-photo">
-            <img src="/images/multiplayer/draft-duel.png" alt="" width="1536" height="1024" /><span
+            <img src="/images/multiplayer/draft-duel.jpg" alt="" width="1024" height="682" /><span
               class="photo-caption"
             >
               Draft Duel · Head to head

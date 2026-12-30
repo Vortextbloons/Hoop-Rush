@@ -26,6 +26,7 @@
   --ui-secondary-bg: var(--h-surface-2);
   --ui-secondary-fg: var(--h-paper);
   --ui-secondary-border: transparent;
+  --ui-badge-radius: 999px;
   --ui-badge-bg: var(--h-surface-2);
   --ui-badge-border: var(--h-line);
   --ui-badge-fg: var(--h-muted);
@@ -37,8 +38,17 @@
   --ui-result-screen-accent: var(--h-gold);
 
   color: var(--h-paper);
+}
+
+/* Page layout only (route wrapper). Dialogs that borrow .havoc-world as a
+   token skin must not inherit viewport height or the radial page wash. */
+.havoc-page {
   min-height: calc(100svh - 64px);
   background: radial-gradient(ellipse at 85% 5%, var(--h-glow) 0, transparent 48%), var(--h-ink);
+}
+.havoc-world.ui-dialog-center,
+.havoc-world.ui-dialog-sheet {
+  min-height: 0;
 }
 .havoc-world :is(button, a, summary):focus-visible {
   outline: 3px solid var(--h-pink);
@@ -82,7 +92,7 @@
   line-height: 1.1;
 }
 .havoc-world .h-copy {
-  color: #c1cae4;
+  color: var(--h-muted);
   font-size: 14px;
   line-height: 1.65;
   max-width: 540px;
@@ -106,14 +116,14 @@
   gap: 20px;
 }
 .havoc-world .h-card {
-  border: 1px solid color-mix(in srgb, var(--card-color) 65%, #465273);
-  background: #20294c;
-  border-radius: 22px;
+  border: 1px solid color-mix(in srgb, var(--card-color) 65%, var(--h-line));
+  background: var(--h-surface-1);
+  border-radius: var(--ui-panel-radius, 22px);
   overflow: hidden;
   display: flex;
   flex-direction: column;
   min-width: 0;
-  box-shadow: 0 12px 30px #060b242b;
+  box-shadow: 0 12px 30px color-mix(in srgb, var(--h-ink) 17%, transparent);
 }
 .havoc-world .h-card-top {
   display: flex;
@@ -124,8 +134,8 @@
 .havoc-world .h-card-art {
   background: radial-gradient(
     ellipse at bottom,
-    color-mix(in srgb, var(--card-color) 45%, #20294c),
-    #20294c 75%
+    color-mix(in srgb, var(--card-color) 45%, var(--h-surface-1)),
+    var(--h-surface-1) 75%
   );
 }
 .havoc-world .h-card-body {
@@ -136,7 +146,7 @@
   flex: none;
 }
 .havoc-world .h-card-name {
-  color: #f2f4ff;
+  color: var(--h-paper);
   font-family: var(--font-display);
   font-weight: 900;
   font-size: 1.9rem;
@@ -149,7 +159,7 @@
 }
 .havoc-world .h-card details {
   font-size: 12px;
-  color: #c1cae4;
+  color: var(--h-muted);
 }
 .havoc-world summary:not(.ui-disclosure-summary) {
   cursor: pointer;
@@ -170,12 +180,12 @@
 }
 .havoc-world .h-rating-grid > div {
   padding: 8px;
-  background: #141b39;
+  background: var(--h-ink);
   border-radius: 8px;
 }
 .havoc-world .h-rating-grid dt {
   font-size: 10px;
-  color: #aab9db;
+  color: var(--h-muted-soft);
 }
 .havoc-world .h-rating-grid dd {
   font-weight: 800;
@@ -189,11 +199,11 @@
 .havoc-world .h-affected-grid > div {
   background: transparent;
   border-radius: 0;
-  border-bottom: 1px solid #3c486b;
+  border-bottom: 1px solid var(--h-line-soft);
   padding: 7px 0;
 }
 .havoc-world .h-affected-grid dt {
-  color: #c1cae4;
+  color: var(--h-muted);
   font-size: 10px;
 }
 .havoc-world .h-affected-grid dd {
@@ -204,13 +214,13 @@
   font-variant-numeric: tabular-nums;
 }
 .havoc-world .h-affected-grid dd > span {
-  color: #aab9db;
+  color: var(--h-muted-soft);
 }
 .havoc-world .h-affected-grid strong {
-  color: #8bceaf;
+  color: var(--h-positive);
 }
 .havoc-world .h-affected-grid strong.reduced {
-  color: #f290c5;
+  color: var(--h-pink);
 }
 .havoc-world .h-card-scroll {
   height: 360px;
@@ -232,7 +242,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 24px;
-  color: #c1cae4;
+  color: var(--h-muted);
   font-size: 13px;
   margin: 32px 0;
 }

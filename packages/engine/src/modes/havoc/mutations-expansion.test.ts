@@ -528,7 +528,7 @@ describe('fusion dance runtime', () => {
   it('keeps fusion through a donor exit and ends it when the owner exits', () => {
     const human = buildScenarioTeam('human', fusionSlots());
     for (const [seed, ownerExits] of [
-      ['fusion-v29-45', false],
+      ['fusion-v29-38', false],
       ['fusion-v29-12', true],
     ] as const) {
       const { tape } = runScenario(human, away, seed);

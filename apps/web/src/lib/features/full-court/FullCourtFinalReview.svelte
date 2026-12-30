@@ -111,7 +111,7 @@
     <ActionLink href={resolve('/full-court/report/[runId]', { runId: entry.runId })}>
       Open final report
     </ActionLink>
-    <Button tone="secondary" loading={busy} onclick={onStartNewGame}>Start new game</Button>
+    <Button tone="secondary" loading={busy} onclick={onStartNewGame}>Start new run</Button>
     <ActionLink href={resolve('/full-court/history')} tone="ghost" size="sm">
       Run history
     </ActionLink>

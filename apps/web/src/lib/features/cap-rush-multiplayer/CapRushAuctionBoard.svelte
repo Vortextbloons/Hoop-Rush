@@ -455,23 +455,18 @@
               {#if !rejection.isTarget}· {rejection.playerName}{/if}
             </p>
             {#if rejectionAction !== null}
-              {#if rejectionAction.kind === 'use-next-bid'}
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-accent/50 bg-accent/10 px-3 text-xs font-bold text-accent outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => runRejectionAction(rejectionAction)}
-                >
+              <Button
+                tone="secondary"
+                size="sm"
+                class="w-fit"
+                onclick={() => runRejectionAction(rejectionAction)}
+              >
+                {#if rejectionAction.kind === 'use-next-bid'}
                   Use next bid {exactMoney(rejectionAction.totalDollars)}
-                </button>
-              {:else}
-                <button
-                  type="button"
-                  class="inline-flex min-h-11 w-fit items-center justify-center rounded-xl border border-accent/50 bg-accent/10 px-3 text-xs font-bold text-accent outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  onclick={() => runRejectionAction(rejectionAction)}
-                >
+                {:else}
                   {rejectionAction.label}
-                </button>
-              {/if}
+                {/if}
+              </Button>
             {/if}
           </div>
         {/if}

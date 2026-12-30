@@ -118,7 +118,7 @@
   }
 </script>
 
-<div class="grid gap-5 pb-4 text-[var(--rw-ink)]" style={themeVars(featuredScenario)}>
+<div class="broadcast-root grid gap-5 text-[var(--rw-ink)]" style={themeVars(featuredScenario)}>
   <!-- Top Broadcast Wordmark Bar (MyNBA ERAS vibe) -->
   <header class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
     <div class="flex flex-wrap items-center gap-x-4.5 gap-y-2.5">

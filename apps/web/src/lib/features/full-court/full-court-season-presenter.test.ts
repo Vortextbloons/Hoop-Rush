@@ -147,7 +147,7 @@ describe('full court home controls', () => {
       pendingForfeit: false,
       busy: false,
     });
-    expect(controls.primary).toMatchObject({ kind: 'sim', label: 'Play next game', count: 1 });
+    expect(controls.primary).toMatchObject({ kind: 'sim', label: 'Sim next game', count: 1 });
     expect(controls.secondary).toHaveLength(1);
     expect(controls.secondary[0]).toMatchObject({
       label: 'Sim series',
@@ -164,7 +164,7 @@ describe('full court home controls', () => {
       pendingForfeit: false,
       busy: false,
     });
-    expect(controls.primary).toMatchObject({ kind: 'sim', label: 'Play next game', count: 1 });
+    expect(controls.primary).toMatchObject({ kind: 'sim', label: 'Sim next game', count: 1 });
     expect(controls.secondary[0]).toMatchObject({
       label: 'Sim rest of bracket',
     });
@@ -387,7 +387,7 @@ describe('full court simulation interruptions', () => {
     });
     const five = controls.secondary.find((action) => action.label === 'Sim 5');
     expect(five).toMatchObject({ stopAtInjury: true, stopAtReview: true });
-    const remaining = controls.secondary.find((action) => action.label === 'Sim remaining games');
+    const remaining = controls.secondary.find((action) => action.label === 'Sim remaining');
     expect(remaining).toBeDefined();
     expect(remaining?.stopAtInjury).toBeUndefined();
     expect(remaining?.stopAtReview).toBeUndefined();

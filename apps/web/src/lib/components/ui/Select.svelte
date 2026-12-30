@@ -59,11 +59,11 @@
   .ui-select {
     width: 100%;
     min-width: 0;
-    min-height: 2.75rem;
+    min-height: var(--ui-control-height, 2.75rem);
     padding: 0.5rem 0.75rem;
     border: 1px solid var(--color-line-soft);
-    border-radius: var(--radius-md, 0.625rem);
-    background: var(--color-surface-2);
+    border-radius: var(--ui-control-radius, 0.75rem);
+    background: var(--ui-control-bg, var(--color-surface-2));
     color: var(--color-foreground);
     font-family: var(--font-sans);
     font-size: 0.875rem;
@@ -73,7 +73,8 @@
   }
 
   .ui-select[data-size='sm'] {
-    min-height: 2.25rem;
+    min-height: var(--ui-control-height-sm, 2.25rem);
+    border-radius: var(--ui-control-radius-sm, 0.625rem);
     padding: 0.35rem 0.65rem;
     font-size: 0.8125rem;
   }

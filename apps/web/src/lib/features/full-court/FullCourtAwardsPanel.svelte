@@ -315,7 +315,7 @@
                                 {runnerUp.player.displayName}
                               </strong>
                               <span
-                                class="shrink-0 font-mono text-[9px] font-semibold text-muted-foreground uppercase"
+                                class="shrink-0 font-mono text-[10px] font-semibold text-muted-foreground uppercase"
                               >
                                 {franchiseAbbreviation(runnerUp.player.teamId)}
                               </span>
@@ -371,7 +371,7 @@
                           </strong>
                           {#if pos}
                             <span
-                              class="hidden shrink-0 rounded bg-surface-3 px-1 py-px font-mono text-[9px] font-semibold text-muted-foreground uppercase sm:inline"
+                              class="hidden shrink-0 rounded bg-surface-3 px-1 py-px font-mono text-[10px] font-semibold text-muted-foreground uppercase sm:inline"
                             >
                               {pos}
                             </span>
@@ -417,13 +417,7 @@
     --award-tone: var(--color-accent);
     position: relative;
     border-color: color-mix(in srgb, var(--award-tone) 24%, var(--color-line-soft));
-    background:
-      radial-gradient(
-        105% 80% at 0% 0%,
-        color-mix(in srgb, var(--award-tone) 11%, transparent),
-        transparent 58%
-      ),
-      var(--ui-panel-bg);
+    background: var(--ui-panel-bg);
   }
 
   .award-card::before {
@@ -460,24 +454,10 @@
 
   .award-card[data-featured='true'] {
     border-color: color-mix(in srgb, var(--award-tone) 42%, var(--color-line-soft));
-    background:
-      radial-gradient(
-        90% 110% at 8% 15%,
-        color-mix(in srgb, var(--award-tone) 16%, transparent),
-        transparent 60%
-      ),
-      var(--ui-panel-bg);
   }
 
   .award-card[data-sealed='true'] {
     border-color: color-mix(in srgb, var(--award-tone) 22%, var(--color-line-soft));
-    background:
-      radial-gradient(
-        80% 70% at 50% 45%,
-        color-mix(in srgb, var(--award-tone) 9%, transparent),
-        transparent 70%
-      ),
-      var(--ui-panel-bg);
   }
 
   .award-icon {
@@ -507,7 +487,6 @@
       color-mix(in srgb, var(--award-tone) 78%, white 10%),
       color-mix(in srgb, var(--award-tone) 22%, var(--color-line-strong))
     );
-    box-shadow: 0 10px 24px -14px color-mix(in srgb, var(--award-tone) 70%, transparent);
   }
 
   .award-portrait-crop {
@@ -535,7 +514,6 @@
     border: 1.5px solid color-mix(in srgb, var(--award-tone) 45%, var(--color-line-strong));
     border-radius: 9999px;
     background: var(--color-surface-1);
-    box-shadow: 0 4px 10px -2px rgb(0 0 0 / 0.45);
   }
 
   .award-stats {
@@ -631,7 +609,6 @@
       color-mix(in srgb, var(--color-surface-2) 85%, transparent) 78%
     );
     color: var(--award-tone);
-    box-shadow: 0 0 0 6px color-mix(in srgb, var(--award-tone) 7%, transparent);
   }
 
   .award-seal-lock {
@@ -669,13 +646,6 @@
 
   .award-team-panel[data-tier='first'] {
     --team-tone: var(--color-accent);
-    background:
-      radial-gradient(
-        90% 70% at 0% 0%,
-        color-mix(in srgb, var(--color-accent) 9%, transparent),
-        transparent 55%
-      ),
-      var(--ui-panel-bg);
   }
 
   .award-team-panel[data-tier='first'] .ui-label {

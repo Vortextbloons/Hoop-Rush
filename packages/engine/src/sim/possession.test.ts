@@ -10,16 +10,13 @@ import {
   OVERTIME_PERIOD_SECONDS,
   REGULATION_PERIOD_SECONDS,
 } from './clock.ts';
-import { createGameState, createTripContext, resolveTrip, type TripContext } from './possession.ts';
+import { createGameState, createTripContext, resolveTrip } from './possession.ts';
 
 function driveGame(input: GameSimulationInput): [RecorderSide, RecorderSide] {
   const rng = createEngineContext().rngFactory(input.seed);
   const recorder = new GameRecorder();
   const state = createGameState();
-  const ctx: TripContext = createTripContext(rng, recorder, state, input.profile, [
-    input.home,
-    input.away,
-  ]);
+  const ctx = createTripContext(rng, recorder, state, input.profile, [input.home, input.away]);
   let offense: SideIndex = rng.chance(0.5) ? 0 : 1;
   let secondsRemaining = REGULATION_PERIOD_SECONDS;
   state.periodIndex = 0;

@@ -38,7 +38,6 @@
     pendingForfeit,
     busy,
     simulating = false,
-    simProgress = null,
     simTicker = [],
     stopRequested = false,
     notice = null,
@@ -55,7 +54,6 @@
     pendingForfeit: boolean;
     busy: boolean;
     simulating?: boolean;
-    simProgress?: { readonly completed: number; readonly total: number } | null;
     simTicker?: readonly FullCourtSimTick[];
     stopRequested?: boolean;
     notice?: FullCourtSimulationNotice | null;
@@ -265,7 +263,6 @@
     {controls}
     {busy}
     {simulating}
-    {simProgress}
     {stopRequested}
     {pendingForfeit}
     {notice}

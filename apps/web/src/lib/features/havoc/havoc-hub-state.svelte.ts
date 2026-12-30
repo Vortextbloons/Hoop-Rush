@@ -13,6 +13,7 @@ import { errorMessageOf } from '#lib/errors.js';
 export class HavocHubState {
   run = $state.raw<HavocRunView | null>(null);
   games = $state.raw<HavocGameSummary[]>([]);
+  normalGames = $state.raw<HavocGameSummary[]>([]);
   loading = $state(true);
   busy = $state(false);
   cancelling = $state(false);
@@ -53,6 +54,14 @@ export class HavocHubState {
     if (event.type === 'progress') {
       this.progress = event.progress;
       this.run = this.service.getSnapshot().run;
+    } else if (event.type === 'game-accepted') {
+      const summary = event.summary;
+      const list = summary.variant === 'normal' ? this.normalGames : this.games;
+      if (!list.some((entry) => entry.gameNumber === summary.gameNumber)) {
+        const next = [...list, summary].sort((a, b) => a.gameNumber - b.gameNumber);
+        if (summary.variant === 'normal') this.normalGames = next;
+        else this.games = next;
+      }
     } else if (event.type === 'error') {
       this.error = event.message;
     }
@@ -70,11 +79,16 @@ export class HavocHubState {
       this.run = snapshot.run;
       if (snapshot.run === null) {
         this.games = [];
+        this.normalGames = [];
         return;
       }
-      const games = await this.service.listGames('havoc');
+      const [games, normalGames] = await Promise.all([
+        this.service.listGames('havoc'),
+        this.service.listGames('normal'),
+      ]);
       if (this.isDestroyed()) return;
       this.games = games;
+      this.normalGames = normalGames;
     } catch (error) {
       if (!this.isDestroyed()) this.setError(error);
     } finally {
@@ -264,6 +278,7 @@ export class HavocHubState {
       this.closeGamecast();
       this.run = null;
       this.games = [];
+      this.normalGames = [];
       this.seasonStats = null;
       return true;
     } catch (error) {
@@ -289,6 +304,7 @@ export class HavocHubState {
       this.closeGamecast();
       this.run = null;
       this.games = [];
+      this.normalGames = [];
       this.seasonStats = null;
       this.notice = 'The outdated run was discarded. Start a fresh draft.';
       return true;

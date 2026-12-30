@@ -201,7 +201,7 @@
 {#snippet calendarFactIcon()}<CalendarDays size={14} aria-hidden="true" />{/snippet}
 
 <section
-  class="mx-auto max-w-[1480px] px-8 pt-12 pb-20 max-[760px]:px-4.5 max-[760px]:pt-7 max-[760px]:pb-22"
+  class="mx-auto w-full max-w-[var(--shell-max-width,72rem)] px-3 pt-7 pb-24 sm:px-6 sm:pt-10 md:pb-16"
 >
   <PageHeader
     class="mb-7 md:mb-10"
@@ -214,9 +214,7 @@
   >
     {#snippet actions()}
       {#if lastRoomId}
-        <div
-          class="flex items-center gap-4 rounded-xl border border-line-soft bg-card p-4.5 max-[760px]:p-3.5"
-        >
+        <div class="flex items-center gap-3 border-b-2 border-primary pb-3 max-[760px]:gap-2.5">
           <Users size={24} aria-hidden="true" class="shrink-0 text-muted-foreground" />
           <div>
             <p class="ui-label">Your last room</p>
@@ -226,7 +224,7 @@
               Get back in the game
             </p>
           </div>
-          <Button size="sm" disabled={busy} onclick={resumeLast}>
+          <Button size="sm" class="min-h-11 shrink-0" disabled={busy} onclick={resumeLast}>
             Resume <ArrowRight size={16} aria-hidden="true" />
           </Button>
         </div>
@@ -271,7 +269,7 @@
       </div>
     {/if}
     <aside
-      class="overflow-hidden rounded-xl border border-line-strong border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
+      class="overflow-hidden border border-border border-t-2 border-t-primary bg-card min-[1200px]:sticky min-[1200px]:top-6"
       aria-label="Match setup"
     >
       {#if view !== 'choose'}
@@ -279,7 +277,7 @@
           <button
             type="button"
             aria-pressed={view === 'create'}
-            class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
+            class={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${view === 'create' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
             onclick={openCreate}
           >
@@ -288,7 +286,7 @@
           <button
             type="button"
             aria-pressed={view === 'join'}
-            class={`flex items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold ${view === 'join' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
+            class={`flex min-h-11 items-center justify-center gap-1.5 border-b-2 px-2.5 py-4 text-xs font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset ${view === 'join' ? 'border-primary bg-surface-2 text-foreground' : 'border-transparent text-muted-foreground'}`}
             disabled={busy}
             onclick={() => switchView('join')}
           >
@@ -380,7 +378,7 @@
               oninput={cleanCode}
               onpaste={handleCodePaste}
               disabled={busy}
-              class="w-full rounded-lg border border-line-strong bg-surface-2 p-4 text-center font-mono text-[28px] tracking-[0.4em]"
+              class="min-h-14 w-full border border-input bg-surface-2 p-4 text-center font-mono text-[28px] tracking-[0.4em] outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <div class="mt-3.5 flex gap-2.5">
               <Button

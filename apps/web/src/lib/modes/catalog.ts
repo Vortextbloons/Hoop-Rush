@@ -16,14 +16,29 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Rewrite',
     description:
       'Take over a real NBA team and coach its 82-game season and playoffs. Get graded against what really happened.',
-    discovery: { homeOrder: 5, navigationOrder: 0, cta: 'Start a rewrite', accent: true },
+    discovery: {
+      homeOrder: 5,
+      navigationOrder: 0,
+      cta: 'Start a rewrite',
+      accent: true,
+      artwork: 'images/modes/rewrite.jpg',
+      heroArtwork: 'images/heroes/rewrite.png',
+      highlights: ['82-Game Season', 'Real History', 'Coach the Run'],
+    },
     solo: { href: '/rewrite', warmPlayersIndex: true, loadResume: rewriteResumeLoader },
   },
   {
     id: 'classic',
     label: 'Classic',
     description: '5 rounds. Each assigns a franchise + decade. One reroll each, then build.',
-    discovery: { homeOrder: 0, navigationOrder: 1, cta: 'Start classic' },
+    discovery: {
+      homeOrder: 0,
+      navigationOrder: 1,
+      cta: 'Start classic',
+      artwork: 'images/modes/classic.jpg',
+      heroArtwork: 'images/heroes/classic.png',
+      highlights: ['5-Round Draft', 'Franchise + Decade', 'Build Your Five'],
+    },
     solo: {
       href: '/classic',
       warmPlayersIndex: true,
@@ -69,7 +84,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     id: 'sandbox',
     label: 'Sandbox',
     description: 'Pick any 5 peak seasons, then play all 30 teams.',
-    discovery: { homeOrder: 1, navigationOrder: 2, cta: 'Start sandbox' },
+    discovery: {
+      homeOrder: 1,
+      navigationOrder: 2,
+      cta: 'Start sandbox',
+      artwork: 'images/modes/sandbox.jpg',
+      heroArtwork: 'images/heroes/sandbox.png',
+      highlights: ['Any 5 Peak Seasons', 'All 30 Teams', 'No Rules'],
+    },
     solo: {
       href: '/sandbox',
       warmPlayersIndex: true,
@@ -82,7 +104,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Hoop Havoc',
     description:
       'Draft five mutated freaks, run an automatic 82-game season, then replay it without powers to see what changed.',
-    discovery: { homeOrder: 2, navigationOrder: 3, cta: 'Start Havoc' },
+    discovery: {
+      homeOrder: 2,
+      navigationOrder: 3,
+      cta: 'Start Havoc',
+      artwork: 'images/modes/havoc.jpg',
+      heroArtwork: 'images/heroes/havoc.png',
+      highlights: ['Mutated Powers', 'Auto Season', 'Power-Off Rematch'],
+    },
     solo: {
       href: '/havoc',
       history: { href: 'havoc/history/' },
@@ -99,7 +128,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
           name: 'Hoop Havoc',
           category: '5 rounds · Bo7',
           icon: Flame,
-          image: '/images/multiplayer/hoop-havoc.png',
+          image: '/images/multiplayer/hoop-havoc.jpg',
           format: 'Best of 7',
           description:
             'Draft five mutated freaks, one per position, then let a best-of-seven broadcast decide whose powers survive.',
@@ -116,7 +145,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Cap Rush',
     description:
       'Draft five historical seasons at exact positions, manage the apron, and build the lineup you would take into an 82-game run.',
-    discovery: { homeOrder: 3, navigationOrder: 4, cta: 'Start Cap Rush' },
+    discovery: {
+      homeOrder: 3,
+      navigationOrder: 4,
+      cta: 'Start Cap Rush',
+      artwork: 'images/modes/cap-rush.jpg',
+      heroArtwork: 'images/heroes/cap-rush.png',
+      highlights: ['Exact Positions', 'Mind the Apron', '82-Game Run'],
+    },
     solo: {
       href: '/cap-rush',
       history: { href: 'cap-rush/history/' },
@@ -133,7 +169,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
           name: 'Cap Rush',
           category: '2 seats · 82 games',
           icon: Trophy,
-          image: '/images/multiplayer/cap-rush.png',
+          image: '/images/multiplayer/cap-rush.jpg',
           format: '82 games',
           description: 'Cap Clash and Cap Roulette.',
         },
@@ -149,7 +185,14 @@ export const modeCatalog: readonly ModeDefinition[] = [
     label: 'Full Court',
     description:
       'Regular or Sandbox: draft six to twelve historical players and put your bench to work across an 82-game season and four playoff rounds.',
-    discovery: { homeOrder: 4, navigationOrder: 5, cta: 'Start Full Court' },
+    discovery: {
+      homeOrder: 4,
+      navigationOrder: 5,
+      cta: 'Start Full Court',
+      artwork: 'images/modes/full-court.jpg',
+      heroArtwork: 'images/heroes/full-court.png',
+      highlights: ['Deep Bench', '6–12 Players', 'Four Playoff Rounds'],
+    },
     solo: { href: '/full-court', loadResume: fullCourtResumeLoader },
   },
   {
@@ -169,7 +212,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
           name: 'Draft Duel',
           category: '5 rounds · Bo7',
           icon: Sparkles,
-          image: '/images/multiplayer/draft-duel.png',
+          image: '/images/multiplayer/draft-duel.jpg',
           format: 'Best of 7',
           description:
             'Five rounds, eight cards, one pick each round. Both tables reveal together, then a best-of-seven broadcast settles it.',

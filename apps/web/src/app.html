@@ -13,6 +13,24 @@
     <link rel="apple-touch-icon" sizes="180x180" href="%sveltekit.assets%/apple-touch-icon.png" />
     <script>
       (function () {
+        // Set the shell mode before first paint so /havoc and /rewrite
+        // deep loads don't flash the default orange theme. Mirrors the
+        // route-prefix rules in routes/+layout.svelte.
+        try {
+          var modePath = location.pathname;
+          var mode = /(^|\/)havoc(\/|$)/.test(modePath)
+            ? 'havoc'
+            : /(^|\/)rewrite(\/|$)/.test(modePath)
+              ? 'rewrite'
+              : 'default';
+          document.documentElement.dataset.mode = mode;
+          var themeMeta = document.querySelector('meta[name="theme-color"]');
+          if (themeMeta)
+            themeMeta.setAttribute(
+              'content',
+              mode === 'havoc' ? '#141b39' : mode === 'rewrite' ? '#0c0d11' : '#0f1115',
+            );
+        } catch (e) {}
         try {
           var nav = navigator;
           var manual = null;

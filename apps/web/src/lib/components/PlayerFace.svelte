@@ -1,5 +1,6 @@
 <script lang="ts">
   import {
+    isNbaCdnHeadshotUrl,
     resolveHeadshotUrls,
     shouldStallTimeoutHeadshot,
     type HoopRushManifest,
@@ -106,7 +107,14 @@
   });
   const src = $derived(fallback.src);
   const attempt = $derived(src === '' ? urls.length : urls.indexOf(src));
-  const isLegacy = $derived(legacyMask && isLegacyHeadshotUrl(src));
+  const isLegacy = $derived(
+    legacyMask && src !== '' && (isLegacyHeadshotUrl(src) || !isNbaCdnHeadshotUrl(src)),
+  );
+  const imgClass = $derived(
+    variant === 'cutout'
+      ? 'player-face-img player-face-img-cutout'
+      : `player-face-img h-full w-full origin-top object-cover object-top ${size === 'fill' ? 'scale-[1.08]' : 'scale-[1.2]'}`,
+  );
   const applyStallTimeout = $derived(
     shouldStallTimeoutHeadshot(src, urls, Math.max(attempt, 0), headshotPlayer),
   );
@@ -151,16 +159,9 @@
         {src}
         bind:this={imgEl}
         alt=""
-        width={intrinsicSize}
-        height={intrinsicSize}
-        class={[
-          'player-face-img h-full w-full origin-top object-cover object-top',
-          variant === 'cutout'
-            ? 'player-face-img-cutout'
-            : size === 'fill'
-              ? 'scale-[1.08]'
-              : 'scale-[1.2]',
-        ]}
+        width={variant === 'cutout' ? undefined : intrinsicSize}
+        height={variant === 'cutout' ? undefined : intrinsicSize}
+        class={imgClass}
         data-visible={isLoaded ? 'true' : 'false'}
         data-variant={variant}
         data-legacy={isLegacy ? 'true' : undefined}
@@ -185,6 +186,9 @@
 
 <style>
   .player-face[data-variant='cutout'] {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
     overflow: visible;
     border-radius: 0;
     background: transparent;
@@ -214,6 +218,12 @@
   }
 
   .player-face-img-cutout {
+    display: block;
+    flex: none;
+    width: auto;
+    height: auto;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
     object-position: center bottom;
     transform: none;
@@ -228,9 +238,10 @@
   }
 
   .player-face-img-cutout[data-legacy='true'] {
-    border-radius: 0.5rem;
-    mask-image: radial-gradient(ellipse 76% 84% at 50% 45%, black 52%, transparent 96%);
-    -webkit-mask-image: radial-gradient(ellipse 76% 84% at 50% 45%, black 52%, transparent 96%);
+    border-radius: 0;
+    object-position: center bottom;
+    mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
+    -webkit-mask-image: radial-gradient(ellipse 72% 86% at 50% 40%, black 46%, transparent 96%);
     filter: contrast(1.06) saturate(0.95) drop-shadow(0 8px 18px rgb(0 0 0 / 0.55));
   }
 
@@ -241,6 +252,10 @@
       rgb(23 24 30 / 0.92) 72%,
       #101116 100%
     );
+  }
+
+  .player-face[data-variant='cutout'][data-legacy-mask='true'] {
+    background: transparent;
   }
 
   .player-face[data-legacy-mask='true'] .player-face-fallback {

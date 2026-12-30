@@ -23,7 +23,7 @@
     type FullCourtCatalogIndex,
   } from '@hoop-rush/engine';
   import { onMount, untrack } from 'svelte';
-  import { ArrowLeft, Check, Lock, RefreshCw, Users, X } from '@lucide/svelte';
+  import { ArrowLeft, Check, Lock, RefreshCw, X } from '@lucide/svelte';
   import DraftPoolFilters from '#lib/components/draft/DraftPoolFilters.svelte';
   import PlayerProfileDialog from '#lib/components/PlayerProfileDialog.svelte';
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
@@ -382,7 +382,7 @@
 <PageShell
   width="full"
   padding="none"
-  class="px-3 pt-4 pb-[calc(7.5rem_+_env(safe-area-inset-bottom))] sm:px-6 lg:pb-10"
+  class="px-3 pt-4 pb-10 sm:px-6"
   aria-busy={busy ? 'true' : undefined}
 >
   <header class="flex flex-wrap items-end justify-between gap-4">
@@ -488,13 +488,13 @@
               {/each}
               {#if payrollPct > 0}
                 <span
-                  class="absolute inset-y-0 w-0.5 bg-foreground shadow-[0_0_8px_rgba(255,255,255,0.65)]"
+                  class="absolute inset-y-0 w-0.5 bg-foreground"
                   style:left={`calc(${payrollPct}% - 1px)`}
                 ></span>
               {/if}
             </div>
             <div
-              class="mt-1.5 flex font-mono text-[8px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[9px]"
+              class="mt-1.5 flex font-mono text-[10px] tracking-[0.04em] text-muted-foreground uppercase sm:text-[11px]"
             >
               <span class="flex justify-between" style:width={`${capPct}%`}>
                 <span>$0</span><span>{formatMillions(draft.money.capLineDollars)}</span>
@@ -571,7 +571,7 @@
               aria-pressed={owned}
               disabled={busy || owned || !canBuyAnotherPerk}
               onclick={() => purchasePerk(kind)}
-              class="flex flex-col items-start rounded-xl border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed {owned
+              class="flex flex-col items-start rounded-lg border p-3 text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed {owned
                 ? 'border-primary bg-primary/10'
                 : canBuyAnotherPerk
                   ? 'border-border bg-surface-1 hover:border-line-strong'
@@ -597,7 +597,7 @@
         </div>
 
         {#if campFocusOpen}
-          <div class="mt-3 rounded-xl border border-primary/40 bg-primary/5 p-3">
+          <div class="mt-3 rounded-lg border border-primary/40 bg-primary/5 p-3">
             <p class="ui-label">Training camp focus</p>
             <div class="mt-2 grid gap-2 sm:grid-cols-3">
               {#each Object.entries(FULL_COURT_CAMP_FOCUS_PRESENTATION) as [focus, copy] (focus)}
@@ -790,7 +790,7 @@
         <div
           bind:this={inspectorPanel}
           tabindex="-1"
-          class="scroll-mt-4 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          class="scroll-mt-4 rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Panel as="section" padding="md" aria-label="Selected player">
             {#if inspectedRow !== null}
@@ -853,7 +853,7 @@
                   <FullCourtTeamMeta player={row.player} {art} class="mt-0.5" />
                   <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                     <span
-                      class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[8px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
+                      class="rounded border border-line-soft bg-surface-1 px-1.5 py-0.5 font-mono text-[10px] font-bold tracking-[0.06em] text-muted-foreground uppercase"
                     >
                       {row.player.positions.join('/')}
                     </span>
@@ -882,7 +882,7 @@
 
               {#if impact.apronShift !== null}
                 <p
-                  class="mt-2 rounded border border-accent/35 bg-accent/[0.08] px-2 py-1 font-mono text-[9px] font-bold tracking-[0.04em] text-accent uppercase"
+                  class="mt-2 rounded border border-accent/35 bg-accent/[0.08] px-2 py-1 font-mono text-[11px] font-bold tracking-[0.04em] text-accent uppercase"
                 >
                   {impact.apronShift}
                 </p>
@@ -933,7 +933,7 @@
                   <Disclosure summary="Show playstyle" meta="Scouting report active">
                     <div class="mt-2 grid gap-2">
                       <p
-                        class="truncate font-mono text-[9px] font-bold tracking-[0.08em] text-accent uppercase"
+                        class="truncate font-mono text-[11px] font-bold tracking-[0.08em] text-accent uppercase"
                       >
                         {inspectedProfile.archetype}
                       </p>
@@ -1060,31 +1060,6 @@
       </div>
     {/if}
 
-    <div
-      class="fixed right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-3 z-30 flex items-center gap-2 rounded-xl border border-line-strong bg-card/95 p-2.5 shadow-lg backdrop-blur lg:hidden"
-      role="group"
-      aria-label="Draft actions"
-    >
-      <a
-        href="#draft-roster"
-        onclick={() => {
-          if (rosterDetails) rosterDetails.open = true;
-        }}
-        class="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line-strong px-3 text-xs font-bold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <Users size={14} aria-hidden="true" />
-        <span>Roster {summary.rosterCount}</span>
-      </a>
-      <div class="min-w-0 flex-1">
-        <p class="font-display truncate text-[10px] font-extrabold uppercase sm:text-xs">
-          {lock.headline}
-        </p>
-      </div>
-      <Button size="sm" tone="primary" disabled={busy || !summary.canFinish} onclick={onFinish}>
-        <Lock size={14} aria-hidden="true" />
-        Lock
-      </Button>
-    </div>
   </div>
 </PageShell>
 

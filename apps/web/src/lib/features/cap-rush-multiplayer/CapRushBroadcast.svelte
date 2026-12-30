@@ -137,20 +137,8 @@
     <GamecastBattleBox {teamIdentity} {boxes} {localSide} theme="duel" />
 
     <footer class="flex flex-wrap items-center justify-end gap-2">
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center justify-center rounded-xl border border-border px-4 text-sm font-bold outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onclick={() => playback.replay()}
-      >
-        Watch again
-      </button>
-      <button
-        type="button"
-        class="inline-flex min-h-11 items-center justify-center rounded-xl border border-primary/50 bg-primary/10 px-4 text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        onclick={oncomplete}
-      >
-        Continue
-      </button>
+      <Button tone="secondary" onclick={() => playback.replay()}>Watch again</Button>
+      <Button tone="primary" onclick={oncomplete}>Continue</Button>
     </footer>
   </Panel>
 {:else}

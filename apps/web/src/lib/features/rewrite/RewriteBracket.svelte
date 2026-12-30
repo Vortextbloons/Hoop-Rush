@@ -71,7 +71,6 @@
     {teamIdentityOf}
     userTeamId={scenario.teamId}
     ariaLabel="Playoff bracket"
-    variant="broadcast"
     hideHeading
     {placementOf}
     neededWinsOf={(entry) => rewriteSeriesNeededWins(scenario, entry.round)}
