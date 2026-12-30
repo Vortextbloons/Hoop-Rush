@@ -8,6 +8,7 @@ import {
   starPatienceEventKindSchema,
 } from './offseason.ts';
 import { pickProtectionSchema } from './draft-lab.ts';
+import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { hotSeatInjurySeveritySchema } from './hot-seat-health.ts';
 import { hotSeatIncomingTradeOfferSchema, hotSeatTradeRumorSchema } from './hot-seat.ts';
 import {
@@ -44,6 +45,8 @@ export const hotSeatRotationPlayerSchema = z.object({
   returnGamesRemaining: nonnegativeInt.optional(),
   returnRust: z.number().min(0).max(100).optional(),
   minutesLimit: z.number().int().min(0).max(48).nullable().optional(),
+  /** Dealt deck portrait for generated players (see HotSeatPlayer.portrait). */
+  portrait: prospectPortraitDescriptorSchema.optional(),
 });
 export type HotSeatRotationPlayer = z.infer<typeof hotSeatRotationPlayerSchema>;
 

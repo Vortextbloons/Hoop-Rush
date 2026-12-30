@@ -66,13 +66,14 @@
         >
           <span class="roster-identity">
             {#if showIndex}
-              <span class="roster-rank" aria-hidden="true"
-                >{String(index + 1).padStart(2, '0')}</span
-              >
+              <span class="roster-rank" aria-hidden="true">
+                {String(index + 1).padStart(2, '0')}
+              </span>
             {/if}
             <span class="roster-avatar">
               <PlayerPortrait
                 playerId={row.portraitId ?? row.id}
+                descriptor={row.portrait}
                 displayName={row.name}
                 variant="circle"
               />
@@ -82,9 +83,9 @@
                 <strong class="roster-name">{row.name}</strong>
                 {#if row.badges !== undefined}
                   {#each row.badges as badge (badge.label)}
-                    <span class="roster-badge" data-kind={badge.kind ?? 'neutral'}
-                      >{badge.label}</span
-                    >
+                    <span class="roster-badge" data-kind={badge.kind ?? 'neutral'}>
+                      {badge.label}
+                    </span>
                   {/each}
                 {/if}
               </span>

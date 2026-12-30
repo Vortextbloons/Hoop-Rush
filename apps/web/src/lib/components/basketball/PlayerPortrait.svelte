@@ -1,12 +1,17 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { isNbaCdnHeadshotUrl, resolveHeadshotUrls } from '@hoop-rush/data-contracts';
+  import {
+    isNbaCdnHeadshotUrl,
+    resolveHeadshotUrls,
+    type ProspectPortraitDescriptor,
+  } from '@hoop-rush/data-contracts';
   import {
     faceEntryFor,
     headshotPlayerFor,
     loadSharedArt,
     type SharedArt,
   } from '#lib/assets/shared-art.js';
+  import DeckPortrait from './DeckPortrait.svelte';
   import { initialsOf } from '#lib/branding.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
 
@@ -18,10 +23,13 @@
     variant = 'circle',
     frame = 'hero',
     eager = false,
+    descriptor = undefined,
     class: className = '',
   }: {
     playerId?: string;
     displayName: string;
+    /** Dealt deck portrait for generated players; wins over shared-art photos. */
+    descriptor?: ProspectPortraitDescriptor | undefined;
     variant?: 'circle' | 'cutout';
     frame?: 'hero' | 'thumb' | 'card';
     eager?: boolean;
@@ -127,30 +135,34 @@
   data-framed={isLegacyFramed ? 'true' : undefined}
   data-loaded={isLoaded ? 'true' : undefined}
 >
-  {#if src !== ''}
-    {#key src}
-      <img
-        bind:this={imgEl}
-        {src}
-        alt=""
-        class="hs-portrait-img"
-        data-visible={isLoaded ? 'true' : 'false'}
-        data-nba={isNba ? 'true' : 'false'}
-        loading={eager ? 'eager' : 'lazy'}
-        fetchpriority={eager ? 'high' : 'auto'}
-        decoding="async"
-        referrerpolicy="no-referrer"
-        onload={() => (loadedSrc = src)}
-        onerror={onError}
-      />
-    {/key}
-  {/if}
-  {#if variant === 'circle' && (src === '' || !isLoaded)}
-    <span class="hs-portrait-fallback" aria-hidden="true">{initials}</span>
-  {:else if variant === 'cutout' && (src === '' || !isLoaded)}
-    <span class="hs-portrait-crest" aria-hidden="true">
-      <span class="hs-portrait-crest-initials">{initials}</span>
-    </span>
+  {#if descriptor !== undefined}
+    <DeckPortrait {descriptor} {displayName} {eager} class="pointer-events-none h-full w-full" />
+  {:else}
+    {#if src !== ''}
+      {#key src}
+        <img
+          bind:this={imgEl}
+          {src}
+          alt=""
+          class="hs-portrait-img"
+          data-visible={isLoaded ? 'true' : 'false'}
+          data-nba={isNba ? 'true' : 'false'}
+          loading={eager ? 'eager' : 'lazy'}
+          fetchpriority={eager ? 'high' : 'auto'}
+          decoding="async"
+          referrerpolicy="no-referrer"
+          onload={() => (loadedSrc = src)}
+          onerror={onError}
+        />
+      {/key}
+    {/if}
+    {#if variant === 'circle' && (src === '' || !isLoaded)}
+      <span class="hs-portrait-fallback" aria-hidden="true">{initials}</span>
+    {:else if variant === 'cutout' && (src === '' || !isLoaded)}
+      <span class="hs-portrait-crest" aria-hidden="true">
+        <span class="hs-portrait-crest-initials">{initials}</span>
+      </span>
+    {/if}
   {/if}
 </span>
 

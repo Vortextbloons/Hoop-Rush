@@ -98,8 +98,8 @@ describe('slotMetaLabel', () => {
       runId: 'r1',
       name: 'Thunder 2012-13',
       updatedAtIso: '2026-01-01T00:00:00.000Z',
-      seasonKey: '2012-13',
-      userTeamId: 'okc',
+      seasonKey: seasonKeySchema.parse('2012-13'),
+      userTeamId: franchiseIdSchema.parse('okc'),
       kind: 'franchise',
       isActive: true,
     };

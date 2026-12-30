@@ -350,8 +350,9 @@ export function applyHotSeatReturnMinuteLimits(
         (minutes.get(candidate.playerId) ?? 0) > 0 &&
         (minutes.get(candidate.playerId) ?? 0) < HOT_SEAT_MAX_PLAYER_MINUTES,
     );
-    const activeCount = ordered.filter((candidate) => (minutes.get(candidate.playerId) ?? 0) > 0)
-      .length;
+    const activeCount = ordered.filter(
+      (candidate) => (minutes.get(candidate.playerId) ?? 0) > 0,
+    ).length;
     const benchSlotsLeft = Math.max(0, 12 - activeCount);
     const benchFill =
       benchSlotsLeft > 0
@@ -570,6 +571,7 @@ export function hotSeatRotationProjectionFor(
       returnGamesRemaining: entry?.returnGamesRemaining ?? 0,
       returnRust: entry?.returnRust ?? 0,
       minutesLimit: entry?.minutesLimit ?? null,
+      ...(player.portrait === undefined ? {} : { portrait: player.portrait }),
     };
   });
   const minuteTotal = players.reduce((sum, player) => sum + player.projectedMinutes, 0);

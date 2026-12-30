@@ -110,6 +110,11 @@
     return pick.historicalPlayerId ?? pick.prospectId;
   }
 
+  function portraitForPick(pick: HotSeatDraftPickResult) {
+    return draftBoard.entries.find((entry) => entry.scouted.prospectId === pick.prospectId)
+      ?.portrait;
+  }
+
   function abbrOf(teamId: FranchiseId): string {
     return teamById.get(teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
   }
@@ -210,6 +215,7 @@
             <span class="hs-draft-recap-avatar">
               <PlayerPortrait
                 playerId={portraitIdForPick(pick)}
+                descriptor={portraitForPick(pick)}
                 displayName={pick.prospectName}
                 variant="circle"
               />
@@ -244,6 +250,7 @@
                 <span class="hs-udfa-avatar">
                   <PlayerPortrait
                     playerId={portraitIdForEntry(entry)}
+                    descriptor={entry.portrait}
                     displayName={s.displayName}
                     variant="circle"
                   />
@@ -411,6 +418,7 @@
                 <span class="hs-prospect-row-avatar">
                   <PlayerPortrait
                     playerId={portraitIdForEntry(entry)}
+                    descriptor={entry.portrait}
                     displayName={s.displayName}
                     variant="circle"
                   />
@@ -484,6 +492,7 @@
                   <div class="hs-prospect-card-portrait-inner">
                     <PlayerPortrait
                       playerId={portraitIdForEntry(selectedProspect)}
+                      descriptor={selectedProspect.portrait}
                       displayName={s.displayName}
                       variant="cutout"
                       frame="card"
@@ -723,6 +732,7 @@
                   <span class="hs-draft-ticker-avatar">
                     <PlayerPortrait
                       playerId={portraitIdForPick(pick)}
+                      descriptor={portraitForPick(pick)}
                       displayName={pick.prospectName}
                       variant="circle"
                     />

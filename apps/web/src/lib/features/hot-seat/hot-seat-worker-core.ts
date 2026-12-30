@@ -560,6 +560,9 @@ export class HotSeatWorkerCore {
     const historicalIdByProspectId = new Map(
       board.prospects.map((prospect) => [prospect.prospectId, prospect.historicalPlayerId]),
     );
+    const portraitByProspectId = new Map(
+      board.prospects.map((prospect) => [prospect.prospectId, prospect.portrait]),
+    );
     const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
     const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
     const inviteIds = new Set(draft.summerLeagueInviteIds);
@@ -596,6 +599,7 @@ export class HotSeatWorkerCore {
       ).length,
       entries: board.scouted.map((scouted) => {
         const historicalPlayerId = historicalIdByProspectId.get(scouted.prospectId);
+        const portrait = portraitByProspectId.get(scouted.prospectId);
         const draftedPickNumber = pickByProspectId.get(scouted.prospectId) ?? null;
         const report = reportByProspectId.get(scouted.prospectId);
         const undrafted =
@@ -610,6 +614,7 @@ export class HotSeatWorkerCore {
         return {
           scouted,
           ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
+          ...(portrait === undefined ? {} : { portrait }),
           drafted: draftedPickNumber !== null,
           draftedPickNumber,
           ...(report === undefined ? {} : { report }),

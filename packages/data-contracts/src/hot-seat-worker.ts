@@ -27,6 +27,7 @@ import {
 } from './hot-seat-gameplay.ts';
 import { tradeGmPersonalitySchema, tradeOfferSchema, tradeProposalSchema } from './trade.ts';
 import { scoutedProspectSchema, scoutingLevelSchema } from './draft-lab.ts';
+import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { wireFeedSchema } from './story-sparks.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 
@@ -235,6 +236,8 @@ export const hotSeatDraftBoardEntrySchema = z.object({
   summerLeagueInvited: z.boolean().optional(),
   /** True once the user signed this UDFA to a roster spot. */
   udfaSigned: z.boolean().optional(),
+  /** Dealt deck portrait for synthetic prospects (historicals resolve photos). */
+  portrait: prospectPortraitDescriptorSchema.optional(),
 });
 export type HotSeatDraftBoardEntry = z.infer<typeof hotSeatDraftBoardEntrySchema>;
 

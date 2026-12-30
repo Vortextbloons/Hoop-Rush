@@ -65,6 +65,7 @@
       <span class="preview-avatar">
         <PlayerPortrait
           playerId={row.portraitId ?? row.id}
+          descriptor={row.portrait}
           displayName={row.name}
           variant="circle"
         />

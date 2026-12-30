@@ -147,6 +147,7 @@
     firstName: name.firstName,
     lastName: name.lastName,
     portraitId: player.playerId,
+    portrait: player.portrait,
     positionLabel,
     overall,
     age: player.age,

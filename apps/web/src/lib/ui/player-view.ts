@@ -5,6 +5,8 @@
  * or data-contract domain types.
  */
 
+import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
+
 export interface PlayerNameParts {
   readonly firstName: string;
   readonly lastName: string;
@@ -44,6 +46,8 @@ export interface RosterListRow {
   readonly name: string;
   /** Player id used to resolve artwork; defaults to `id`. */
   readonly portraitId?: string;
+  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
+  readonly portrait?: ProspectPortraitDescriptor;
   /** Secondary line under the name (positions, age, contract notes…). */
   readonly meta?: string;
   readonly overall: number;
@@ -116,6 +120,8 @@ export interface SpotlightPlayer {
   readonly firstName?: string;
   readonly lastName?: string;
   readonly portraitId?: string;
+  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
+  readonly portrait?: ProspectPortraitDescriptor;
   readonly positionLabel: string;
   readonly overall: number;
   readonly age?: number | string | null;
@@ -139,6 +145,8 @@ export interface MinutesBoardRow {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
+  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
+  readonly portrait?: ProspectPortraitDescriptor;
   /** Position label under the name (e.g. "PG/SG"). */
   readonly meta?: string;
   readonly overall?: number | null;
@@ -163,6 +171,8 @@ export interface LineupSlotPlayer {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
+  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
+  readonly portrait?: ProspectPortraitDescriptor;
   readonly overall: number;
   readonly positionLabel: string;
   readonly minutes?: number | null;
@@ -179,6 +189,8 @@ export interface RotationPreviewRow {
   readonly id: string;
   readonly name: string;
   readonly portraitId?: string;
+  /** Dealt deck portrait for generated players; wins over `portraitId` artwork. */
+  readonly portrait?: ProspectPortraitDescriptor;
   readonly overall: number;
   readonly projectedMinutes: number;
   readonly injured?: boolean;

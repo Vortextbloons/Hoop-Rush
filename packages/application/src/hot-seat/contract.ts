@@ -87,11 +87,8 @@ export interface MyNbaSaveSummary {
   readonly runId: string;
   readonly name: string;
   readonly updatedAtIso: string;
-  // Plain strings here (not SeasonKey/FranchiseId) to stay structurally
-  // identical to persistence's HotSeatSaveSummary; values are branded at
-  // runtime. Picker/catalog summaries below use the branded ids.
-  readonly seasonKey: string;
-  readonly userTeamId: string;
+  readonly seasonKey: SeasonKey;
+  readonly userTeamId: FranchiseId;
   readonly scenarioId?: string;
   readonly kind: MyNbaSetupKind;
   readonly isActive: boolean;

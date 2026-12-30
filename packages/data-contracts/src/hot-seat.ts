@@ -38,6 +38,7 @@ import {
   starPatienceEventSchema,
 } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
+import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
 import {
   HOT_SEAT_MAX_HISTORY_SEASONS,
@@ -311,6 +312,12 @@ export const hotSeatPlayerSchema = z.object({
   contract: hotSeatContractSchema,
   identity: hotSeatPlayerIdentitySchema.optional(),
   /**
+   * Dealt portrait-deck descriptor for generated (non-historical) players.
+   * Absent on historical sorts and pre-portrait saves; rendering falls back
+   * to shared-art photos, then the monogram well.
+   */
+  portrait: prospectPortraitDescriptorSchema.optional(),
+  /**
    * Roster slot the contract occupies. Absent on pre-roster-rules saves and
    * factory fixtures; those players are standard-slot players.
    */
@@ -397,6 +404,8 @@ export const hotSeatProspectSchema = z
     weightLbs: z.number().int().min(120).max(400).nullable(),
     historicalPlayerId: z.string().min(1).max(80).optional(),
     identity: hotSeatPlayerIdentitySchema.optional(),
+    /** Dealt portrait for synthetic prospects; historical prospects use photos. */
+    portrait: prospectPortraitDescriptorSchema.optional(),
   })
   .superRefine((prospect, ctx) => {
     if (prospect.trueFloorOverall > prospect.trueOverall) {

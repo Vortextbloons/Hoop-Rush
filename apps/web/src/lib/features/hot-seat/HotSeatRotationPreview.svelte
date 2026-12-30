@@ -16,6 +16,7 @@
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
+      portrait: player.portrait,
       overall: Math.round(player.overall),
       projectedMinutes: player.projectedMinutes,
       injured: player.injured,

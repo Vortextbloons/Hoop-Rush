@@ -2,7 +2,7 @@
   import { browser } from '$app/env';
   import { asset, resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { ArrowLeft, Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
+  import { ArrowLeft, Camera, Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
   import '../app.css';
   import BottomNav from '#lib/components/BottomNav.svelte';
   import LiteModeToggle from '#lib/components/LiteModeToggle.svelte';
@@ -15,6 +15,7 @@
     { id: 'roster', label: 'Roster', href: '/roster', icon: Users },
     { id: 'multiplayer', label: 'Multiplayer', href: '/multiplayer', icon: Swords },
     { id: 'profile', label: 'Profile', href: '/profile', icon: CircleUserRound },
+    { id: 'creator', label: 'Creator', href: '/creator', icon: Camera },
   ];
   const routeId = $derived(page.route.id);
   type ShellMode = 'default' | 'rewrite' | 'havoc' | 'hotseat';
@@ -41,7 +42,8 @@
     routeId === '/' ||
       routeId === '/roster' ||
       routeId === '/multiplayer' ||
-      routeId === '/profile',
+      routeId === '/profile' ||
+      routeId === '/creator',
   );
   $effect(() => {
     if (!browser) return;

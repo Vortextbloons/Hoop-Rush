@@ -76,6 +76,7 @@
         id: player.playerId,
         name: player.displayName,
         portraitId: player.playerId,
+        portrait: player.portrait,
         meta: metaParts.join(' · '),
         overall: Math.round(player.summaryRatings.overallRating),
         minutes: info?.projectedMinutes ?? 0,

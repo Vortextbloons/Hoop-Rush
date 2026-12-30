@@ -140,6 +140,7 @@
         <span class="spotlight-cutout">
           <PlayerPortrait
             playerId={player.portraitId ?? player.id}
+            descriptor={player.portrait}
             displayName={player.name}
             variant="cutout"
             frame="hero"

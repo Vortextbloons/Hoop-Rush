@@ -25,6 +25,7 @@
       id: player.playerId,
       name: player.displayName,
       portraitId: player.playerId,
+      portrait: player.portrait,
       overall: Math.round(player.summaryRatings.overallRating),
       positionLabel: formatPositions(player.positions.playable),
       minutes: minutes[player.playerId] ?? 0,

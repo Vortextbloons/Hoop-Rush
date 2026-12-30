@@ -113,6 +113,7 @@
               <span class="slot-portrait">
                 <PlayerPortrait
                   playerId={player.portraitId ?? player.id}
+                  descriptor={player.portrait}
                   displayName={player.name}
                   variant="circle"
                 />
@@ -182,6 +183,7 @@
             <span class="lineup-option-avatar">
               <PlayerPortrait
                 playerId={player.portraitId ?? player.id}
+                descriptor={player.portrait}
                 displayName={player.name}
                 variant="circle"
               />
