@@ -141,6 +141,12 @@
         "typescript": "catalog:",
       },
     },
+    "tools/latency-harness": {
+      "name": "@hoop-rush/latency-harness",
+      "dependencies": {
+        "@supabase/supabase-js": "^2.121.0",
+      },
+    },
   },
   "overrides": {
     "@typescript-eslint/parser": {
@@ -209,6 +215,8 @@
     "@hoop-rush/engine": ["@hoop-rush/engine@workspace:packages/engine"],
 
     "@hoop-rush/importer": ["@hoop-rush/importer@workspace:packages/importer"],
+
+    "@hoop-rush/latency-harness": ["@hoop-rush/latency-harness@workspace:tools/latency-harness"],
 
     "@hoop-rush/persistence": ["@hoop-rush/persistence@workspace:packages/persistence"],
 
