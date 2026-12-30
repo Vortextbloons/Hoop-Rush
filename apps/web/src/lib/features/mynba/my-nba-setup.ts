@@ -26,9 +26,7 @@ export const MYNBA_KIND_BLURBS: Record<MyNbaKind, string> = {
 export function parseMyNbaVariant(value: string | null | undefined): MyNbaKind | null {
   if (value === null || value === undefined) return null;
   const normalized = value.trim().toLowerCase();
-  return (MYNBA_KINDS as readonly string[]).includes(normalized)
-    ? (normalized as MyNbaKind)
-    : null;
+  return (MYNBA_KINDS as readonly string[]).includes(normalized) ? (normalized as MyNbaKind) : null;
 }
 
 /** A short display label for a saved slot, e.g. "Franchise · 2012-13". */

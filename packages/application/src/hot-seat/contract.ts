@@ -127,10 +127,6 @@ export interface MyNbaHistoricalScenario {
 export interface HotSeatSessionService {
   getSnapshot(): HotSeatSnapshot;
   loadActive(): Promise<HotSeatSnapshot>;
-  startScenario(
-    scenarioId: HotSeatScenarioId,
-    options?: { readonly replace?: boolean },
-  ): Promise<HotSeatState>;
   /**
    * Starts a new independent MyNBA save slot from `setup` under `name` and
    * makes it the active run. Existing slots are never overwritten.
@@ -147,7 +143,6 @@ export interface HotSeatSessionService {
   listDraftPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]>;
   listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]>;
   dispatch(draft: HotSeatCommandDraft): Promise<HotSeatDispatchOutcome>;
-  discardActive(): Promise<void>;
   loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
   listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
 }

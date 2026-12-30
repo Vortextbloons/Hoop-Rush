@@ -53,10 +53,7 @@ export type SoloEntryPath =
   | 'havoc/run/'
   | 'havoc/result/'
   | 'hot-seat/';
-export type SoloHistoryPath =
-  | 'classic/history/'
-  | 'cap-rush/history/'
-  | 'havoc/history/';
+export type SoloHistoryPath = 'classic/history/' | 'cap-rush/history/' | 'havoc/history/';
 
 export interface ModeResumeEntry {
   readonly href: SoloEntryPath;

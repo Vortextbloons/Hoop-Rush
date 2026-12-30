@@ -492,7 +492,9 @@ function findStarDemandBlockbuster(
               : 0;
       return { team, score: avgOvr + personalityBoost + rng.next() * 4 };
     })
-    .sort((left, right) => right.score - left.score || compareIds(left.team.teamId, right.team.teamId));
+    .sort(
+      (left, right) => right.score - left.score || compareIds(left.team.teamId, right.team.teamId),
+    );
 
   for (const { team: buyer } of contenders.slice(0, 12)) {
     const buyerPlayers = [...(index.playersByTeam.get(buyer.teamId) ?? [])].sort(
@@ -504,7 +506,9 @@ function findStarDemandBlockbuster(
     );
     const matchingPlayers = buyerPlayers.filter((player) => player.overall >= 72);
     const firstRoundPicks = [...(index.assetsByTeam.get(buyer.teamId) ?? [])]
-      .filter((asset) => asset.kind === 'pick' && asset.round === 1 && asset.year > state.seasonYear)
+      .filter(
+        (asset) => asset.kind === 'pick' && asset.round === 1 && asset.year > state.seasonYear,
+      )
       .sort((left, right) => left.year - right.year || compareIds(left.assetId, right.assetId));
 
     const playerBundles: PlayerId[][] = [];
@@ -1182,7 +1186,9 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
     const candidates = marketCandidates(state, rng);
     if (candidates.length === 0) break;
     const demandCandidates = candidates.filter(
-      (entry) => entry.kind === 'star-demand' && !triedKeys.has(`${entry.sellerTeamId}:${entry.playerId ?? ''}`),
+      (entry) =>
+        entry.kind === 'star-demand' &&
+        !triedKeys.has(`${entry.sellerTeamId}:${entry.playerId ?? ''}`),
     );
     const pool = demandCandidates.length > 0 ? demandCandidates : candidates;
     const candidate = pool[rng.nextInt(0, pool.length - 1)];

@@ -74,7 +74,10 @@ describe('browser hot seat session', () => {
     const fetch = createFixtureFetch();
     try {
       const first = makeFactory(db, fetch.fetchBytes);
-      const started = await first.factory.session.startScenario('sas-2023');
+      const started = await first.factory.session.startMyNba(
+        { kind: 'hot-seat', scenarioId: 'sas-2023' },
+        'Wemby Window',
+      );
       expect(started.header.scenarioId).toBe('sas-2023');
       expect(started.revision).toBe(0);
       expect(started.userTeamId).toBe(franchiseIdSchema.parse('spurs'));
@@ -118,7 +121,10 @@ describe('browser hot seat session', () => {
     const posted: Record<string, unknown>[] = [];
     try {
       const created = makeFactory(db, fetch.fetchBytes, posted);
-      const started = await created.factory.session.startScenario('sas-2023');
+      const started = await created.factory.session.startMyNba(
+        { kind: 'hot-seat', scenarioId: 'sas-2023' },
+        'Wemby Window',
+      );
       const dispatched = await created.factory.session.dispatch({
         type: 'set-hot-seat-coaching',
         trainingIntensity: 'heavy',

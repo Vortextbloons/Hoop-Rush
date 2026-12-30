@@ -75,9 +75,7 @@ function scenarioIdOf(state: HotSeatState): HotSeatScenarioId | null {
 }
 
 function runKindOf(state: HotSeatState): HotSeatRunKind {
-  const parsed = myNbaRunVariantSchema.safeParse(
-    (state as { variant?: unknown }).variant,
-  );
+  const parsed = myNbaRunVariantSchema.safeParse((state as { variant?: unknown }).variant);
   return parsed.success ? parsed.data : 'hot-seat';
 }
 
@@ -245,20 +243,16 @@ export class DexieHotSeatRepository {
   }
 
   async loadActiveRun(): Promise<HotSeatState | null> {
-    return this.db.transaction(
-      'r',
-      [this.db.hotSeatRuns, this.db.hotSeatActive],
-      async () => {
-        const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
-        if (pointerRow === undefined) return null;
-        const pointer = this.parseActiveRecord(pointerRow);
-        const runRow = await this.db.hotSeatRuns.get(pointer.runId);
-        if (runRow === undefined) {
-          throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-        }
-        return this.parseRunRecord(runRow, pointer.runId).state;
-      },
-    );
+    return this.db.transaction('r', [this.db.hotSeatRuns, this.db.hotSeatActive], async () => {
+      const pointerRow = await this.db.hotSeatActive.get(HOT_SEAT_ACTIVE_RECORD_ID);
+      if (pointerRow === undefined) return null;
+      const pointer = this.parseActiveRecord(pointerRow);
+      const runRow = await this.db.hotSeatRuns.get(pointer.runId);
+      if (runRow === undefined) {
+        throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
+      }
+      return this.parseRunRecord(runRow, pointer.runId).state;
+    });
   }
 
   async loadRun(runId: string): Promise<HotSeatState | null> {
@@ -287,10 +281,7 @@ export class DexieHotSeatRepository {
             activeRunId = null;
           }
         }
-        const rows = await this.db.hotSeatSlotSummaries
-          .orderBy('updatedAtIso')
-          .reverse()
-          .toArray();
+        const rows = await this.db.hotSeatSlotSummaries.orderBy('updatedAtIso').reverse().toArray();
         const summaries: HotSeatSaveSummary[] = [];
         for (const row of rows) {
           try {
@@ -456,12 +447,16 @@ export class DexieHotSeatRepository {
           const collisionRow = await this.db.hotSeatRuns.get(validated.runId);
           if (collisionRow !== undefined) {
             this.parseRunRecord(collisionRow, validated.runId);
-            throw new SaveConflictError(`a hot seat save with run ${validated.runId} already exists`);
+            throw new SaveConflictError(
+              `a hot seat save with run ${validated.runId} already exists`,
+            );
           }
           const collisionSummary = await this.db.hotSeatSlotSummaries.get(validated.runId);
           if (collisionSummary !== undefined) {
             this.parseSummaryRecord(collisionSummary, validated.runId);
-            throw new SaveConflictError(`a hot seat save with run ${validated.runId} already exists`);
+            throw new SaveConflictError(
+              `a hot seat save with run ${validated.runId} already exists`,
+            );
           }
         }
         if (previousRunId !== null && previousRunId !== validated.runId) {

@@ -17,7 +17,6 @@ export {
 export type {
   HotSeatClockPort,
   HotSeatCreateMyNbaRunRequest,
-  HotSeatCreateRunRequest,
   HotSeatDispatchRequest,
   HotSeatIdPort,
   HotSeatRepositoryPort,

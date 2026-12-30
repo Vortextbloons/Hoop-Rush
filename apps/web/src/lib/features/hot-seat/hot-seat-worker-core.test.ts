@@ -33,8 +33,8 @@ function base(requestId: string) {
 async function createSasRun(core: HotSeatWorkerCore, requestId = 'req-create') {
   const message = await core.handle({
     ...base(requestId),
-    type: 'hot-seat-create-run',
-    scenarioId: 'sas-2023',
+    type: 'hot-seat-create-my-nba-run',
+    setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
     runId: idSchema.parse('run-core-1'),
     runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
     nowIso: NOW,
@@ -343,8 +343,8 @@ describe('HotSeatWorkerCore', () => {
     // A dispatch for another run evicts retained states from this run.
     const otherRun = await core.handle({
       ...base('req-cache-other-create'),
-      type: 'hot-seat-create-run',
-      scenarioId: 'sas-2023',
+      type: 'hot-seat-create-my-nba-run',
+      setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
       runId: idSchema.parse('run-core-2'),
       runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
       nowIso: NOW,
@@ -417,8 +417,8 @@ describe('HotSeatWorkerCore', () => {
       expect(fetch.state.catalogFetches).toBe(1);
       expect(fetch.state.manifestFetches).toBe(1);
       expect(fetch.state.profileFetches).toBe(1);
-      const created = await transport.createRun({
-        scenarioId: 'sas-2023',
+      const created = await transport.createMyNbaRun({
+        setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
         runId: idSchema.parse('run-warmed'),
         runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
         nowIso: NOW,
@@ -449,8 +449,8 @@ describe('HotSeatWorkerTransport queries', () => {
       manifestUrl: TEST_MANIFEST_URL,
     });
     try {
-      const state = await transport.createRun({
-        scenarioId: 'sas-2023',
+      const state = await transport.createMyNbaRun({
+        setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
         runId: idSchema.parse('run-token'),
         runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
         nowIso: NOW,
@@ -532,8 +532,8 @@ describe('relative asset URLs (P0 regression)', () => {
         schemaVersion: HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
         requestId: `req-rel-create${basePath}`,
         ...urls,
-        type: 'hot-seat-create-run',
-        scenarioId: 'sas-2023',
+        type: 'hot-seat-create-my-nba-run',
+        setup: { kind: 'hot-seat', scenarioId: 'sas-2023' },
         runId: idSchema.parse('run-rel-1'),
         runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
         nowIso: NOW,
@@ -716,8 +716,7 @@ describe('relative asset URLs (P0 regression)', () => {
     const picked: string[] = [];
     for (const slot of ['PG', 'SG', 'SF', 'PF', 'C']) {
       const best = poolMessage.players.find(
-        (player) =>
-          player.position === slot && !picked.includes(player.playerId),
+        (player) => player.position === slot && !picked.includes(player.playerId),
       );
       if (best !== undefined) picked.push(best.playerId);
     }

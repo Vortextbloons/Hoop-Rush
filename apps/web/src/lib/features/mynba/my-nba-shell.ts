@@ -20,13 +20,7 @@ export type MyNbaShellTab = 'home' | 'team' | 'office' | 'league' | 'history';
 
 /** Controller tab values today; the shell maps onto these, never vice versa. */
 export type MyNbaControllerTab =
-  | 'home'
-  | 'team'
-  | 'office'
-  | 'around'
-  | 'league'
-  | 'awards'
-  | 'legacy';
+  'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
 
 export const MY_NBA_SHELL_TABS: readonly {
   readonly value: MyNbaShellTab;
@@ -89,9 +83,7 @@ export function variantBrand(kind: MyNbaVariant): MyNbaVariantBrand {
     kind,
     // Historical runs are a single season graded against reality (peer-confirmed branding).
     label:
-      kind === 'historical'
-        ? 'MyNBA Historical · One-season challenge'
-        : `MyNBA · ${shortLabel}`,
+      kind === 'historical' ? 'MyNBA Historical · One-season challenge' : `MyNBA · ${shortLabel}`,
     shortLabel,
     blurb: MYNBA_KIND_BLURBS[kind],
   };
@@ -211,4 +203,3 @@ export function controllerTabForShellTab(tab: MyNbaShellTab): MyNbaControllerTab
       return 'legacy';
   }
 }
-

@@ -1,8 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import type {
-  HotSeatCommandDraft,
-  MyNbaSaveSummary,
-} from '@hoop-rush/application/hot-seat';
+import type { HotSeatCommandDraft, MyNbaSaveSummary } from '@hoop-rush/application/hot-seat';
 import {
   franchiseIdSchema,
   idSchema,
@@ -128,7 +125,6 @@ function makeFakeSession(
     session: {
       loadActive: () => Promise.resolve({ state, record: null }),
       listScenarioRecords: () => Promise.resolve([]),
-      startScenario: () => Promise.resolve(state),
       startMyNba: async (setup: Parameters<HotSeatController['startMyNba']>[0], name: string) => {
         mynbaCounter += 1;
         const runId = `run-mynba-${String(mynbaCounter)}`;
@@ -687,10 +683,7 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
       },
       'First',
     );
-    await controller.startMyNba(
-      { kind: 'historical', scenarioId: '1995-96-bulls' },
-      'Second',
-    );
+    await controller.startMyNba({ kind: 'historical', scenarioId: '1995-96-bulls' }, 'Second');
     expect(controller.run?.runId).toBe(idSchema.parse('run-mynba-2'));
 
     expect(await controller.selectSlot('run-mynba-1')).toBe(true);
@@ -716,7 +709,7 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     expect(controller.error).not.toBeNull();
   });
 
-  test('catalog lists are cached and the season-player alias shares the cache', async () => {
+  test('catalog lists are cached per season', async () => {
     const { controller, catalogCalls } = makeFakeSession(makeRun({}));
     const seasons = await controller.listStartingSeasons();
     expect(seasons[0]?.teams[0]?.teamId).toBe(franchiseIdSchema.parse('thunder'));
@@ -725,7 +718,7 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     expect(catalogCalls.startingSeasons).toBe(1);
 
     expect(await controller.listDraftPlayers('2012-13')).toHaveLength(1);
-    expect(await controller.listSeasonPlayers('2012-13')).toHaveLength(1);
+    expect(await controller.listDraftPlayers('2012-13')).toHaveLength(1);
     expect(catalogCalls.draftPlayers).toBe(1);
 
     const historical = await controller.listHistoricalScenarios();
@@ -744,9 +737,7 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     expect(historicalRun.controller.viewMode).toBe('hub');
     expect(historicalRun.controller.run?.variant).toBe('historical');
 
-    const hotSeatRun = makeFakeSession(
-      makeRun({ variant: 'hot-seat', scenarioId: 'sas-2023' }),
-    );
+    const hotSeatRun = makeFakeSession(makeRun({ variant: 'hot-seat', scenarioId: 'sas-2023' }));
     await hotSeatRun.controller.load();
     expect(hotSeatRun.controller.selectedScenarioId).toBe('sas-2023');
 
@@ -761,10 +752,7 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     await controller.startMyNba({ kind: 'hot-seat', scenarioId: 'sas-2023' }, 'Champs');
     expect(controller.selectedScenarioId).toBe('sas-2023');
 
-    await controller.startMyNba(
-      { kind: 'historical', scenarioId: '1995-96-bulls' },
-      '72-One',
-    );
+    await controller.startMyNba({ kind: 'historical', scenarioId: '1995-96-bulls' }, '72-One');
     expect(await controller.selectSlot('run-mynba-2')).toBe(true);
     expect(controller.run?.variant).toBe('historical');
     expect(controller.selectedScenarioId).toBe('sas-2023');

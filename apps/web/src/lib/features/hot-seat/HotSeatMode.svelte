@@ -96,9 +96,7 @@
   }
 
   const activeRun = $derived(controller?.run ?? null);
-  const activeScenarioId = $derived(
-    activeRun?.header.scenarioId ?? controller?.selectedScenarioId,
-  );
+  const activeScenarioId = $derived(activeRun?.header.scenarioId ?? controller?.selectedScenarioId);
   const backdropMode = $derived<'entry' | 'hub'>(
     controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry',
   );

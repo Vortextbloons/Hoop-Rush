@@ -35,8 +35,7 @@ export type {
 export type MyNbaKind = import('@hoop-rush/data-contracts').MyNbaSetupKind;
 
 /** Fantasy-draft pool rows are the application's draft-player view. */
-export type MyNbaSeasonPlayer =
-  import('@hoop-rush/application/hot-seat').MyNbaDraftPlayer;
+export type MyNbaSeasonPlayer = import('@hoop-rush/application/hot-seat').MyNbaDraftPlayer;
 
 /** Slot-management surface used by the save list. */
 export type MyNbaSlotController = Pick<
@@ -58,7 +57,6 @@ export type MyNbaSetupController = Pick<
   | 'error'
   | 'listStartingSeasons'
   | 'listDraftPlayers'
-  | 'listSeasonPlayers'
   | 'listHistoricalScenarios'
 >;
 

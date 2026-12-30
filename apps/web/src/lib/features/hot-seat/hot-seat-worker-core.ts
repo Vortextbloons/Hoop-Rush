@@ -29,7 +29,6 @@ import {
   buildHotSeatWireFeed,
   computeHotSeatStandings,
   createEngineContext,
-  createHotSeatScenarioState,
   createMyNbaState,
   evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
@@ -322,29 +321,6 @@ export class HotSeatWorkerCore {
   private async executeRequest(
     request: Exclude<HotSeatWorkerRequest, { type: 'hot-seat-cancel' }>,
   ): Promise<ResponseFields> {
-    if (request.type === 'hot-seat-create-run') {
-      const catalog = await this.catalogFor(request.catalogUrl);
-      this.throwIfCancelled(request.requestId);
-      const state = createHotSeatScenarioState({
-        scenarioId: request.scenarioId,
-        runId: request.runId,
-        catalog,
-        runSeed: request.runSeed,
-        nowIso: request.nowIso,
-      });
-      const validated = hotSeatStateSchema.parse(state);
-      if (validated.header.scenarioId !== request.scenarioId) {
-        throw new HotSeatWorkerRequestError(
-          'internal',
-          `hot seat scenario ${request.scenarioId} did not preserve its scenario id on the created state`,
-        );
-      }
-      return {
-        type: 'hot-seat-created',
-        state: validated,
-        stateToken: this.rememberState(validated),
-      };
-    }
     if (request.type === 'hot-seat-warm') {
       const work: Array<Promise<unknown>> = [this.manifestFor(request.manifestUrl)];
       if (request.loadCatalog === true) work.push(this.catalogFor(request.catalogUrl));

@@ -59,7 +59,9 @@
 
 <aside
   class="hs-stakes hs-deck"
-  aria-label={ownerPressure ? 'Franchise mandate, core, and payroll' : 'Run briefing, core, and payroll'}
+  aria-label={ownerPressure
+    ? 'Franchise mandate, core, and payroll'
+    : 'Run briefing, core, and payroll'}
 >
   {#if ownerPressure}
     <section class="hs-stakes-section hs-stakes-mandate">
@@ -67,92 +69,92 @@
         <div class="hs-stakes-mandate-copy">
           <p class="hs-label text-[var(--hs-rim-text)]">
             Owner mandate · {clockLabelForRun(run, variant)}
-          {#if run.status === 'continued'}
-            · Ungraded
-          {/if}
-        </p>
-        <h2 class="hs-stakes-mandate-title">{run.header.ownerMandate.label}</h2>
+            {#if run.status === 'continued'}
+              · Ungraded
+            {/if}
+          </p>
+          <h2 class="hs-stakes-mandate-title">{run.header.ownerMandate.label}</h2>
+        </div>
+        {#if standingsRow !== null}
+          <Badge tone="neutral" class="shrink-0">{confLabel} #{standingsRow.seed}</Badge>
+        {/if}
       </div>
-      {#if standingsRow !== null}
-        <Badge tone="neutral" class="shrink-0">{confLabel} #{standingsRow.seed}</Badge>
-      {/if}
-    </div>
 
-    <p class="hs-stakes-desc">{run.header.ownerMandate.description}</p>
+      <p class="hs-stakes-desc">{run.header.ownerMandate.description}</p>
 
-    <div class="hs-stakes-progress">
-      <div class="hs-stakes-progress-head">
-        <span>{progress.label}</span>
-        <strong class="hs-score-lg text-[var(--hs-ink)]">
-          {progress.current}<small> / {progress.target} {progress.unit}</small>
-        </strong>
+      <div class="hs-stakes-progress">
+        <div class="hs-stakes-progress-head">
+          <span>{progress.label}</span>
+          <strong class="hs-score-lg text-[var(--hs-ink)]">
+            {progress.current}<small> / {progress.target} {progress.unit}</small>
+          </strong>
+        </div>
+        <Meter
+          value={progress.current}
+          min={0}
+          max={Math.max(1, progress.target)}
+          tone={progress.current >= progress.target ? 'positive' : 'primary'}
+          size="md"
+          ariaLabel={progress.label}
+        />
       </div>
-      <Meter
-        value={progress.current}
-        min={0}
-        max={Math.max(1, progress.target)}
-        tone={progress.current >= progress.target ? 'positive' : 'primary'}
-        size="md"
-        ariaLabel={progress.label}
+
+      <HotSeatSeatGauge
+        status={outlook?.seatStatus ?? 'safe'}
+        ungraded={run.status === 'continued'}
+        expectation={outlook?.expectationLabel ?? null}
+        variant="panel"
       />
-    </div>
 
-    <HotSeatSeatGauge
-      status={outlook?.seatStatus ?? 'safe'}
-      ungraded={run.status === 'continued'}
-      expectation={outlook?.expectationLabel ?? null}
-      variant="panel"
-    />
-
-    {#if openRequirement !== null}
-      <div class="hs-stakes-callout" role="note">
-        <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
-        <div class="min-w-0">
-          <strong>{openRequirement.label}</strong>
-          <span>{openRequirement.detail}</span>
+      {#if openRequirement !== null}
+        <div class="hs-stakes-callout" role="note">
+          <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          <div class="min-w-0">
+            <strong>{openRequirement.label}</strong>
+            <span>{openRequirement.detail}</span>
+          </div>
         </div>
-      </div>
-    {:else if requirements.length > 0}
-      <div class="hs-stakes-callout" data-met="true" role="note">
-        <CheckCircle2 size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
-        <div class="min-w-0">
-          <strong>Seat checklist clear</strong>
-          <span>Every annual ownership requirement is met.</span>
+      {:else if requirements.length > 0}
+        <div class="hs-stakes-callout" data-met="true" role="note">
+          <CheckCircle2 size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+          <div class="min-w-0">
+            <strong>Seat checklist clear</strong>
+            <span>Every annual ownership requirement is met.</span>
+          </div>
         </div>
-      </div>
-    {/if}
+      {/if}
 
-    {#if requirements.length > 0}
-      <Disclosure
-        summary="Annual seat checklist"
-        meta={`${metCount}/${requirements.length} met`}
-        class="hs-stakes-disclosure"
-      >
-        <ul class="m-0 grid list-none gap-2 p-0">
-          {#each requirements as req (req.id)}
-            <li class="flex items-start gap-2 text-[0.78rem] leading-snug">
-              {#if req.met}
-                <CheckCircle2
-                  size={14}
-                  class="mt-0.5 shrink-0 text-[var(--hs-good)]"
-                  aria-hidden="true"
-                />
-              {:else}
-                <AlertTriangle
-                  size={14}
-                  class="mt-0.5 shrink-0 text-[var(--hs-warn)]"
-                  aria-hidden="true"
-                />
-              {/if}
-              <div class="min-w-0">
-                <strong class="text-[var(--hs-ink)]">{req.label}:</strong>
-                <span class="text-[var(--hs-muted)]"> {req.detail}</span>
-              </div>
-            </li>
-          {/each}
-        </ul>
-      </Disclosure>
-    {/if}
+      {#if requirements.length > 0}
+        <Disclosure
+          summary="Annual seat checklist"
+          meta={`${metCount}/${requirements.length} met`}
+          class="hs-stakes-disclosure"
+        >
+          <ul class="m-0 grid list-none gap-2 p-0">
+            {#each requirements as req (req.id)}
+              <li class="flex items-start gap-2 text-[0.78rem] leading-snug">
+                {#if req.met}
+                  <CheckCircle2
+                    size={14}
+                    class="mt-0.5 shrink-0 text-[var(--hs-good)]"
+                    aria-hidden="true"
+                  />
+                {:else}
+                  <AlertTriangle
+                    size={14}
+                    class="mt-0.5 shrink-0 text-[var(--hs-warn)]"
+                    aria-hidden="true"
+                  />
+                {/if}
+                <div class="min-w-0">
+                  <strong class="text-[var(--hs-ink)]">{req.label}:</strong>
+                  <span class="text-[var(--hs-muted)]"> {req.detail}</span>
+                </div>
+              </li>
+            {/each}
+          </ul>
+        </Disclosure>
+      {/if}
     </section>
   {:else}
     <section class="hs-stakes-section hs-stakes-mandate" aria-label={briefing.title}>

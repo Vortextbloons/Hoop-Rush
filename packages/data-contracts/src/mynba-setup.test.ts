@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { myNbaSetupSchema } from './mynba-setup.ts';
 
 describe('myNbaSetupSchema', () => {
@@ -9,7 +10,11 @@ describe('myNbaSetupSchema', () => {
         seasonKey: '2012-13',
         userTeamId: 'kings',
       }),
-    ).toEqual({ kind: 'franchise', seasonKey: '2012-13', userTeamId: 'kings' });
+    ).toEqual({
+      kind: 'franchise',
+      seasonKey: seasonKeySchema.parse('2012-13'),
+      userTeamId: franchiseIdSchema.parse('kings'),
+    });
     expect(myNbaSetupSchema.parse({ kind: 'hot-seat', scenarioId: 'okc-2012' })).toEqual({
       kind: 'hot-seat',
       scenarioId: 'okc-2012',
@@ -27,9 +32,9 @@ describe('myNbaSetupSchema', () => {
       }),
     ).toEqual({
       kind: 'fantasy-draft',
-      seasonKey: '2012-13',
-      userTeamId: 'thunder',
-      playerIds: ['p-one', 'p-two'],
+      seasonKey: seasonKeySchema.parse('2012-13'),
+      userTeamId: franchiseIdSchema.parse('thunder'),
+      playerIds: [playerIdSchema.parse('p-one'), playerIdSchema.parse('p-two')],
     });
   });
 

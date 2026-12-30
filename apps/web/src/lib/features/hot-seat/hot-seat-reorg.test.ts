@@ -72,7 +72,6 @@ function makeController(initial: HotSeatState) {
     session: {
       loadActive: () => Promise.resolve({ state, record: null }),
       listScenarioRecords: () => Promise.resolve([]),
-      startScenario: () => Promise.resolve(state),
       dispatch: (draft: HotSeatCommandDraft) => {
         dispatched.push(draft);
         if (draft.type === 'advance-hot-seat-regular') {

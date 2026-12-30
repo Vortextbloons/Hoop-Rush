@@ -21,7 +21,6 @@ import {
   HotSeatSession,
   type HotSeatCommandDraft,
   type HotSeatCreateMyNbaRunRequest,
-  type HotSeatCreateRunRequest,
   type HotSeatDispatchRequest,
   type HotSeatRepositoryPort,
   type HotSeatScenarioRecord,
@@ -155,9 +154,7 @@ class MemoryRepository implements HotSeatRepositoryPort {
       updatedAtIso: state.updatedAtIso,
       seasonKey: state.seasonKey,
       userTeamId: state.userTeamId,
-      ...(state.header.scenarioId === undefined
-        ? {}
-        : { scenarioId: state.header.scenarioId }),
+      ...(state.header.scenarioId === undefined ? {} : { scenarioId: state.header.scenarioId }),
       kind: state.variant ?? 'hot-seat',
       isActive: this.active?.runId === runId,
     };
@@ -199,13 +196,6 @@ class MemoryRepository implements HotSeatRepositoryPort {
     return this.active === null ? null : structuredClone(this.active);
   }
 
-  async saveNewRun(state: HotSeatState): Promise<void> {
-    if (this.active !== null) throw new Error('active exists');
-    this.active = structuredClone(state);
-    this.registerSlot(state);
-    this.capture(state);
-  }
-
   async saveRun(state: HotSeatState, expectedRevision: number): Promise<void> {
     this.saveRunCalls.push({ revision: state.revision, expectedRevision });
     if (this.failNextSaveRun) {
@@ -217,16 +207,6 @@ class MemoryRepository implements HotSeatRepositoryPort {
     this.active = structuredClone(state);
     this.registerSlot(state);
     this.capture(state);
-  }
-
-  async replaceActiveRun(state: HotSeatState): Promise<void> {
-    this.active = structuredClone(state);
-    this.registerSlot(state);
-    this.capture(state);
-  }
-
-  async clearActiveRun(): Promise<void> {
-    this.active = null;
   }
 
   async createSlot(state: HotSeatState, name: string): Promise<void> {
@@ -272,7 +252,6 @@ class MemoryRepository implements HotSeatRepositoryPort {
 }
 
 class FakeWorker implements HotSeatWorkerPort {
-  readonly createRequests: HotSeatCreateRunRequest[] = [];
   readonly createMyNbaRequests: HotSeatCreateMyNbaRunRequest[] = [];
   readonly dispatchRequests: HotSeatDispatchRequest[] = [];
   failCreate = false;
@@ -284,16 +263,6 @@ class FakeWorker implements HotSeatWorkerPort {
   onDispatch: ((state: HotSeatState, command: HotSeatCommand) => void) | null = null;
   private activeDispatches = 0;
   maxConcurrentDispatches = 0;
-
-  async createRun(request: HotSeatCreateRunRequest): Promise<HotSeatState> {
-    this.createRequests.push(request);
-    if (this.failCreate) throw new Error('simulated worker create failure');
-    return buildState({
-      runId: request.runId,
-      scenarioId: request.scenarioId,
-      nowIso: request.nowIso,
-    });
-  }
 
   async createMyNbaRun(request: HotSeatCreateMyNbaRunRequest): Promise<HotSeatState> {
     this.createMyNbaRequests.push(request);
@@ -480,36 +449,43 @@ function makeSession(repository = new MemoryRepository(), worker = new FakeWorke
 
 const ADVANCE: HotSeatCommandDraft = { type: 'advance-hot-seat-regular', slots: 10 };
 
+function startHotSeat(
+  session: HotSeatSession,
+  scenarioId: HotSeatScenarioId,
+): Promise<HotSeatState> {
+  return session.startMyNba({ kind: 'hot-seat', scenarioId }, `Save ${scenarioId}`);
+}
+
 describe('HotSeatSession', () => {
-  test('creates a scenario only through the worker port and refuses a silent replace', async () => {
+  test('creates a scenario only through the worker port, as an independent slot', async () => {
     const { session, repository, worker } = makeSession();
 
-    const state = await session.startScenario('okc-2012');
-    expect(worker.createRequests).toHaveLength(1);
-    expect(worker.createRequests[0]).toMatchObject({
-      scenarioId: 'okc-2012',
+    const state = await startHotSeat(session, 'okc-2012');
+    expect(worker.createMyNbaRequests).toHaveLength(1);
+    expect(worker.createMyNbaRequests[0]).toMatchObject({
+      setup: { kind: 'hot-seat', scenarioId: 'okc-2012' },
       runId: 'run-1',
       nowIso: NOW,
     });
-    expect(worker.createRequests[0]?.runSeed).toMatch(/^[0-9a-f]{32}$/);
+    expect(worker.createMyNbaRequests[0]?.runSeed).toMatch(/^[0-9a-f]{32}$/);
     expect(state.header.scenarioId).toBe('okc-2012');
+    expect(state.variant).toBe('hot-seat');
     expect(state.revision).toBe(0);
     expect(repository.active?.runId === 'run-1').toBe(true);
     expect(session.getSnapshot().state?.runId === 'run-1').toBe(true);
 
-    const refused = await session.startScenario('phi-2013').catch((error: unknown) => error);
-    expect(refused).toBeInstanceOf(HotSeatServiceError);
-    expect((refused as HotSeatServiceError).code).toBe('active-exists');
-    expect(worker.createRequests).toHaveLength(1);
-
-    const replaced = await session.startScenario('phi-2013', { replace: true });
-    expect(replaced.header.scenarioId).toBe('phi-2013');
-    expect(repository.active?.runId).toBe(replaced.runId);
+    // A second start creates a new independent slot rather than refusing or
+    // replacing: both saves survive and the newest becomes active.
+    const second = await startHotSeat(session, 'phi-2013');
+    expect(second.header.scenarioId).toBe('phi-2013');
+    expect(repository.active?.runId).toBe(second.runId);
+    expect(repository.slots.size).toBe(2);
+    expect(repository.slots.get(state.runId)?.state.header.scenarioId).toBe('okc-2012');
   });
 
   test('stamps command identity, autosaves accepted commands, and rejects invalid drafts locally', async () => {
     const { session, repository, worker, clock } = makeSession();
-    await session.startScenario('sas-2023');
+    await startHotSeat(session, 'sas-2023');
     clock.value = LATER;
 
     const outcome = await session.dispatch(ADVANCE);
@@ -534,7 +510,7 @@ describe('HotSeatSession', () => {
 
   test('rejected commands and worker failures change neither the snapshot nor storage', async () => {
     const { session, repository, worker } = makeSession();
-    await session.startScenario('bkn-2013');
+    await startHotSeat(session, 'bkn-2013');
 
     worker.rejectNext = true;
     const rejected = await session.dispatch(ADVANCE);
@@ -556,7 +532,7 @@ describe('HotSeatSession', () => {
 
   test('a save failure keeps the last durable revision and a reload loses nothing', async () => {
     const { session, repository } = makeSession();
-    const started = await session.startScenario('okc-2012');
+    const started = await startHotSeat(session, 'okc-2012');
 
     repository.failNextSaveRun = true;
     const failed = await session.dispatch(ADVANCE).catch((error: unknown) => error);
@@ -576,7 +552,7 @@ describe('HotSeatSession', () => {
 
   test('serializes concurrent dispatches so revisions never race', async () => {
     const { session, repository, worker } = makeSession();
-    await session.startScenario('phi-2013');
+    await startHotSeat(session, 'phi-2013');
     worker.dispatchDelayMs = 25;
 
     const [first, second] = await Promise.all([
@@ -596,7 +572,7 @@ describe('HotSeatSession', () => {
   test('supports every scenario through the same API and preserves manual draft/free-agency state on resume', async () => {
     const { session, repository, worker } = makeSession();
     for (const scenarioId of ['okc-2012', 'phi-2013', 'bkn-2013', 'sas-2023'] as const) {
-      const state = await session.startScenario(scenarioId, { replace: true });
+      const state = await startHotSeat(session, scenarioId);
       expect(state.header.scenarioId).toBe(scenarioId);
     }
 
@@ -708,7 +684,7 @@ describe('HotSeatSession', () => {
 
   test('surfaces frozen final and best per scenario, unchanged by ungraded continuation', async () => {
     const { session, worker } = makeSession();
-    await session.startScenario('okc-2012');
+    await startHotSeat(session, 'okc-2012');
 
     worker.onDispatch = (state, command) => {
       if (command.type === 'continue-hot-seat-run') {
@@ -812,10 +788,7 @@ describe('HotSeatSession', () => {
     const { session, repository, worker } = makeSession();
 
     const badSeason = await session
-      .startMyNba(
-        { kind: 'franchise', seasonKey: 'nope' as never, userTeamId: TEAM_A },
-        'Ok',
-      )
+      .startMyNba({ kind: 'franchise', seasonKey: 'nope' as never, userTeamId: TEAM_A }, 'Ok')
       .catch((error: unknown) => error);
     expect((badSeason as HotSeatServiceError).code).toBe('invalid-command');
 
@@ -848,10 +821,7 @@ describe('HotSeatSession', () => {
       { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A },
       'First',
     );
-    const second = await session.startMyNba(
-      { kind: 'hot-seat', scenarioId: 'sas-2023' },
-      'Second',
-    );
+    const second = await session.startMyNba({ kind: 'hot-seat', scenarioId: 'sas-2023' }, 'Second');
 
     const switched = await session.selectSlot(first.runId);
     expect(switched.runId).toBe(first.runId);
@@ -922,14 +892,15 @@ describe('HotSeatSession', () => {
     const scenarios = await session.listHistoricalScenarios();
     expect(scenarios[0]?.scenarioId).toBe('1995-96-bulls');
 
-    const blankSeason = await session
-      .listDraftPlayers('  ')
-      .catch((error: unknown) => error);
+    const blankSeason = await session.listDraftPlayers('  ').catch((error: unknown) => error);
     expect((blankSeason as HotSeatServiceError).code).toBe('invalid-command');
 
     worker.failCreateMyNba = true;
     const failed = await session
-      .startMyNba({ kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A }, 'Nope')
+      .startMyNba(
+        { kind: 'franchise', seasonKey: seasonKeySchema.parse('2012-13'), userTeamId: TEAM_A },
+        'Nope',
+      )
       .catch((error: unknown) => error);
     expect((failed as HotSeatServiceError).code).toBe('worker');
     expect(session.getSnapshot().state).toBeNull();

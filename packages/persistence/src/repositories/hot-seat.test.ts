@@ -5,6 +5,7 @@ import {
   hotSeatStateSchema,
   playerIdSchema,
   playerVersionId,
+  seasonKeySchema,
   seedFromString,
   seedSchema,
   type HotSeatFrozenOutcome,
@@ -549,7 +550,7 @@ test('creates independent named slots, switches active pointer, and reloads ever
       runId: 'run-a',
       name: 'Thunder Rebuild',
       updatedAtIso: NOW,
-      seasonKey: '2012-13',
+      seasonKey: seasonKeySchema.parse('2012-13'),
       userTeamId: TEAM_A,
       scenarioId: 'okc-2012',
       kind: 'hot-seat',
@@ -559,7 +560,7 @@ test('creates independent named slots, switches active pointer, and reloads ever
       runId: 'run-b',
       name: 'Knicks Era',
       updatedAtIso: NOW,
-      seasonKey: '2013-14',
+      seasonKey: seasonKeySchema.parse('2013-14'),
       userTeamId: TEAM_A,
       scenarioId: 'phi-2013',
       kind: 'hot-seat',
@@ -577,9 +578,9 @@ test('creates independent named slots, switches active pointer, and reloads ever
     await repository.selectSlot('run-a');
     expect(await repository.loadActiveRun()).toEqual(runA);
     // A save for the previously active slot cannot write while another slot is active.
-    await expect(
-      repository.saveRun(advanced(b1, 2, EVEN_LATER), 1),
-    ).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(repository.saveRun(advanced(b1, 2, EVEN_LATER), 1)).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
     expect(await repository.loadRun('run-b')).toEqual(b1);
 
     const a1 = advanced(runA, 1, EVEN_LATER);
@@ -690,9 +691,9 @@ test('cross-tab stale saves and slot switches reject without overwriting storage
     const runB = buildState({ runId: 'run-b', scenarioId: 'bkn-2013', seasonYear: 2013 });
     await first.createSlot(runB, 'Slot B');
     // The second tab still holds run-a at revision 1, but run-b is now active.
-    await expect(
-      second.saveRun(advanced(fresh, 2, EVEN_LATER), 1),
-    ).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(second.saveRun(advanced(fresh, 2, EVEN_LATER), 1)).rejects.toBeInstanceOf(
+      SaveConflictError,
+    );
     expect(await first.loadRun('run-a')).toEqual(fresh);
     expect(await first.loadActiveRun()).toEqual(runB);
 
@@ -769,15 +770,13 @@ test('replaceActiveRun replaces only the active slot and rejects inactive collis
     await repository.replaceActiveRun(replacement);
     expect(await repository.loadRun('run-a')).toBeNull();
     expect(await repository.loadActiveRun()).toEqual(replacement);
-    expect((await repository.listSlots()).map((slot) => [slot.runId, slot.name, slot.isActive])).toEqual([
-      ['run-replacement', 'My Custom Name', true],
-    ]);
+    expect(
+      (await repository.listSlots()).map((slot) => [slot.runId, slot.name, slot.isActive]),
+    ).toEqual([['run-replacement', 'My Custom Name', true]]);
 
     await repository.createSlot(inactive, 'Inactive Slot');
     await repository.selectSlot('run-replacement');
-    await expect(repository.replaceActiveRun(inactive)).rejects.toBeInstanceOf(
-      SaveConflictError,
-    );
+    await expect(repository.replaceActiveRun(inactive)).rejects.toBeInstanceOf(SaveConflictError);
     expect(String((await repository.loadActiveRun())?.runId)).toBe('run-replacement');
     expect(await repository.loadRun('run-inactive')).toEqual(inactive);
     expect((await repository.listSlots()).map((slot) => slot.runId).sort()).toEqual([
@@ -870,7 +869,10 @@ test('corrupt summary metadata or pointer is isolated in listSlots and healthy s
     await repository.createSlot(runB, 'Damaged B');
     const summaryB = await db.hotSeatSlotSummaries.get('run-b');
     if (summaryB === undefined) throw new Error('expected stored summary');
-    await db.hotSeatSlotSummaries.put({ ...summaryB, saveSchemaVersion: 99 } as unknown as typeof summaryB);
+    await db.hotSeatSlotSummaries.put({
+      ...summaryB,
+      saveSchemaVersion: 99,
+    } as unknown as typeof summaryB);
 
     let slots = await repository.listSlots();
     expect(slots.map((slot) => [slot.runId, slot.name])).toEqual([['run-a', 'Healthy A']]);

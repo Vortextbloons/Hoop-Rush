@@ -25,10 +25,7 @@ import type {
   TradeOffer,
   TradeProposal,
 } from '@hoop-rush/data-contracts';
-import {
-  NBA_PLAYOFF_SERIES_WINS,
-  hotSeatScenarioIdSchema,
-} from '@hoop-rush/data-contracts';
+import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
 import {
   defaultFrontOfficeSectionFor,
   regularSeasonPacingOf,
@@ -293,11 +290,6 @@ export class HotSeatController {
     return players;
   }
 
-  /** Alias matching the setup shelf's `listSeasonPlayers` name. */
-  async listSeasonPlayers(seasonKey: string): Promise<MyNbaDraftPlayer[]> {
-    return this.listDraftPlayers(seasonKey);
-  }
-
   /** Historical (Rewrite) season choices for the setup shelf (cached). */
   async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
     if (this.historicalScenariosLoaded || this.isDisposed()) {
@@ -312,46 +304,6 @@ export class HotSeatController {
 
   selectScenario(scenarioId: HotSeatScenarioId): void {
     this.selectedScenarioId = scenarioId;
-  }
-
-  async startScenario(scenarioId: HotSeatScenarioId, replace = false): Promise<boolean> {
-    if (this.isDisposed() || this.busy || this.batchActive) return false;
-    this.abortAllQueries();
-    this.busy = true;
-    const meta = scenarioMetaOf(scenarioId);
-    this.busyLabel = `Starting ${meta.shortName} ${meta.startYear}…`;
-    this.saveStatus = 'saving';
-    this.error = null;
-    this.notice = null;
-    try {
-      const state = await this.browserSession.session.startScenario(scenarioId, { replace });
-      if (this.isDisposed()) return false;
-      this.clearCaches();
-      this.run = state;
-      this.selectedScenarioId = scenarioId;
-      this.viewMode = 'hub';
-      this.activeTab = 'home';
-      this.teamSection = 'roster';
-      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
-      this.saveStatus = 'saved';
-      this.notice = {
-        tone: 'positive',
-        text: `Started ${meta.teamName} (${meta.seasonKey}). Save created locally.`,
-      };
-      void this.refreshSlots();
-      void this.loadVisibleQueries();
-      return true;
-    } catch (cause) {
-      if (this.isDisposed()) return false;
-      this.saveStatus = 'error';
-      this.error = friendlyErrorMessage(cause);
-      return false;
-    } finally {
-      if (!this.isDisposed()) {
-        this.busy = false;
-        this.busyLabel = null;
-      }
-    }
   }
 
   /**
@@ -381,8 +333,7 @@ export class HotSeatController {
       this.clearCaches();
       this.run = state;
       if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
-      this.viewMode =
-        state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.viewMode = state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
@@ -426,8 +377,7 @@ export class HotSeatController {
       this.clearCaches();
       this.run = state;
       this.adoptScenarioSelection(state);
-      this.viewMode =
-        state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
+      this.viewMode = state.status === 'completed' || state.status === 'fired' ? 'report' : 'hub';
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);

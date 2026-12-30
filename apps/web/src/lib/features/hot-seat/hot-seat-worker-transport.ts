@@ -10,7 +10,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import type {
   HotSeatCreateMyNbaRunRequest,
-  HotSeatCreateRunRequest,
   HotSeatDispatchRequest,
   HotSeatWorkerOutcome,
   HotSeatWorkerPort,
@@ -104,7 +103,7 @@ function absolutizeWithLocation(url: string): string {
 /**
  * Typed main-thread transport for the Hot Seat worker.
  *
- * Implements the application's `HotSeatWorkerPort` (`createRun` /
+ * Implements the application's `HotSeatWorkerPort` (`createMyNbaRun` /
  * `dispatchCommand`) and adds read-only heavy queries (`draftBoard`,
  * `shopTrade`, `evaluateTrade`, `tradeCounters`, …) that run the same
  * engine rules in the worker against a caller-supplied state snapshot, so
@@ -179,27 +178,6 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     if (message.type !== 'hot-seat-warmed') {
       throw new Error('hot seat worker returned an unexpected warm response');
     }
-  }
-
-  async createRun(
-    request: HotSeatCreateRunRequest,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatState> {
-    const message = await this.call(
-      {
-        type: 'hot-seat-create-run',
-        scenarioId: request.scenarioId,
-        runId: request.runId,
-        runSeed: request.runSeed,
-        nowIso: request.nowIso,
-      },
-      options,
-    );
-    if (message.type !== 'hot-seat-created') {
-      throw new Error('hot seat worker returned an unexpected create response');
-    }
-    this.registerState(message.state, message.stateToken);
-    return message.state;
   }
 
   async createMyNbaRun(

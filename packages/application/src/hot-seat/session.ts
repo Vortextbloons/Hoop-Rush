@@ -154,11 +154,6 @@ function parseState(value: unknown): HotSeatState {
   return hotSeatStateSchema.parse(value);
 }
 
-function scenarioIdOf(state: HotSeatState): HotSeatScenarioId | null {
-  const parsed = hotSeatScenarioIdSchema.safeParse(state.header.scenarioId);
-  return parsed.success ? parsed.data : null;
-}
-
 /**
  * Browser-facing Hot Seat session: one active save, all simulation behind
  * the injected worker port, and durable-before-visible state transitions.
@@ -171,8 +166,8 @@ function scenarioIdOf(state: HotSeatState): HotSeatScenarioId | null {
  *   the in-memory snapshot adopts it. A worker failure, a rejected command,
  *   or a save failure leaves both the snapshot and the stored save at the
  *   last durable revision, so the caller can retry or reload without loss.
- * - Starting a scenario refuses to overwrite an active save unless the
- *   caller explicitly passes `{ replace: true }`.
+ * - Starting a MyNBA run always creates a new independent slot; it never
+ *   overwrites or deletes an existing save.
  */
 export class HotSeatSession {
   private readonly repository: HotSeatRepositoryPort;
@@ -215,84 +210,6 @@ export class HotSeatSession {
     });
   }
 
-  async startScenario(
-    scenarioId: HotSeatScenarioId,
-    options: { readonly replace?: boolean } = {},
-  ): Promise<HotSeatState> {
-    return this.enqueue(async () => {
-      const requested = hotSeatScenarioIdSchema.safeParse(scenarioId);
-      if (!requested.success) {
-        throw new HotSeatServiceError('invalid-command', `unknown hot seat scenario ${scenarioId}`);
-      }
-      let existing: HotSeatState | null;
-      try {
-        existing = await this.repository.loadActiveRun();
-      } catch (error) {
-        throw storageError(error, 'unknown hot seat storage failure');
-      }
-      if (existing !== null) {
-        try {
-          existing = parseState(existing);
-        } catch {
-          throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-        }
-        // Adopt the peeked save so a refused or failed replace cannot strand
-        // the session with an empty snapshot while a save still exists.
-        this.state = existing;
-        if (options.replace !== true) {
-          throw new HotSeatServiceError(
-            'active-exists',
-            'a hot seat run is already in progress; discard it or start over explicitly to replace it',
-          );
-        }
-      }
-
-      const runId = this.newRunId();
-      const runSeed = this.seedFromRng();
-      const nowIso = this.nowIso();
-      let created: unknown;
-      try {
-        created = await this.worker.createRun({
-          scenarioId: requested.data,
-          runId,
-          runSeed,
-          nowIso,
-        });
-      } catch (error) {
-        throw workerError(error, 'hot seat worker failed to create the scenario');
-      }
-      let state: HotSeatState;
-      try {
-        if (typeof created !== 'object' || created === null) {
-          throw new Error('hot seat worker returned a non-object state');
-        }
-        state = created as HotSeatState;
-      } catch (error) {
-        throw workerError(error, 'hot seat worker returned an invalid state');
-      }
-      if (
-        state.runId !== runId ||
-        scenarioIdOf(state) !== requested.data ||
-        state.revision !== 0 ||
-        state.status !== 'active' ||
-        state.frozenOutcome !== null
-      ) {
-        throw new HotSeatServiceError(
-          'worker',
-          'hot seat worker returned a state that does not match the requested scenario',
-        );
-      }
-      try {
-        if (existing !== null) await this.repository.replaceActiveRun(state);
-        else await this.repository.saveNewRun(state);
-      } catch (error) {
-        throw storageError(error, 'unknown hot seat storage failure');
-      }
-      this.state = state;
-      return state;
-    });
-  }
-
   /**
    * Starts a brand-new MyNBA slot from `setup` under `name`, makes it the
    * active run, and adopts its state. Independent of every other slot:
@@ -310,18 +227,6 @@ export class HotSeatSession {
         );
       }
       const label = slotName(name);
-      if (typeof this.worker.createMyNbaRun !== 'function') {
-        throw new HotSeatServiceError(
-          'worker',
-          'this hot seat worker cannot start MyNBA runs yet',
-        );
-      }
-      if (typeof this.repository.createSlot !== 'function') {
-        throw new HotSeatServiceError(
-          'storage',
-          'this save storage does not support MyNBA save slots yet',
-        );
-      }
       const runId = this.newRunId();
       const runSeed = this.seedFromRng();
       const nowIso = this.nowIso();
@@ -352,12 +257,6 @@ export class HotSeatSession {
   }
 
   async listSlots(): Promise<MyNbaSaveSummary[]> {
-    if (typeof this.repository.listSlots !== 'function') {
-      throw new HotSeatServiceError(
-        'storage',
-        'this save storage does not support MyNBA save slots yet',
-      );
-    }
     let raw: MyNbaSaveSummary[];
     try {
       raw = await this.repository.listSlots();
@@ -405,28 +304,14 @@ export class HotSeatSession {
       const requestedId = slotRunId(runId);
       const current = this.state;
       if (current !== null && current.runId === requestedId) return current;
-      if (
-        typeof this.repository.selectSlot !== 'function' &&
-        typeof this.repository.loadRun !== 'function'
-      ) {
-        throw new HotSeatServiceError(
-          'storage',
-          'this save storage does not support MyNBA save slots yet',
-        );
-      }
       try {
-        if (typeof this.repository.selectSlot === 'function') {
-          await this.repository.selectSlot(requestedId);
-        }
+        await this.repository.selectSlot(requestedId);
       } catch (error) {
         throw slotStorageError(error, 'that save slot could not be opened');
       }
-      let loaded: HotSeatState | null = null;
+      let loaded: HotSeatState | null;
       try {
-        if (typeof this.repository.loadRun === 'function') {
-          loaded = await this.repository.loadRun(requestedId);
-        }
-        if (loaded === null) loaded = await this.repository.loadActiveRun();
+        loaded = await this.repository.loadRun(requestedId);
       } catch (error) {
         throw slotStorageError(error, 'that save slot could not be loaded');
       }
@@ -450,12 +335,6 @@ export class HotSeatSession {
   async deleteSlot(runId: string): Promise<void> {
     return this.enqueue(async () => {
       const requestedId = slotRunId(runId);
-      if (typeof this.repository.deleteSlot !== 'function') {
-        throw new HotSeatServiceError(
-          'storage',
-          'this save storage does not support MyNBA save slots yet',
-        );
-      }
       const wasActive = this.state?.runId === requestedId;
       try {
         await this.repository.deleteSlot(requestedId);
@@ -478,12 +357,6 @@ export class HotSeatSession {
     return this.enqueue(async () => {
       const requestedId = slotRunId(runId);
       const label = slotName(name);
-      if (typeof this.repository.renameSlot !== 'function') {
-        throw new HotSeatServiceError(
-          'storage',
-          'this save storage does not support MyNBA save slots yet',
-        );
-      }
       try {
         await this.repository.renameSlot(requestedId, label);
       } catch (error) {
@@ -493,12 +366,6 @@ export class HotSeatSession {
   }
 
   async listStartingSeasons(): Promise<MyNbaStartingSeason[]> {
-    if (typeof this.worker.listStartingSeasons !== 'function') {
-      throw new HotSeatServiceError(
-        'worker',
-        'this hot seat worker cannot list starting seasons yet',
-      );
-    }
     try {
       const seasons = await this.worker.listStartingSeasons();
       if (!Array.isArray(seasons)) throw new Error('worker returned a non-list season catalog');
@@ -512,12 +379,6 @@ export class HotSeatSession {
     if (typeof seasonKey !== 'string' || seasonKey.trim().length === 0) {
       throw new HotSeatServiceError('invalid-command', 'pick a season to list its players');
     }
-    if (typeof this.worker.listDraftPlayers !== 'function') {
-      throw new HotSeatServiceError(
-        'worker',
-        'this hot seat worker cannot list draft players yet',
-      );
-    }
     try {
       const players = await this.worker.listDraftPlayers(seasonKey.trim());
       if (!Array.isArray(players)) throw new Error('worker returned a non-list player pool');
@@ -528,12 +389,6 @@ export class HotSeatSession {
   }
 
   async listHistoricalScenarios(): Promise<MyNbaHistoricalScenario[]> {
-    if (typeof this.worker.listHistoricalScenarios !== 'function') {
-      throw new HotSeatServiceError(
-        'worker',
-        'this hot seat worker cannot list historical seasons yet',
-      );
-    }
     try {
       const scenarios = await this.worker.listHistoricalScenarios();
       if (!Array.isArray(scenarios)) throw new Error('worker returned a non-list scenario shelf');
@@ -629,17 +484,6 @@ export class HotSeatSession {
       }
       this.state = nextState;
       return { state: nextState, result };
-    });
-  }
-
-  async discardActive(): Promise<void> {
-    return this.enqueue(async () => {
-      try {
-        await this.repository.clearActiveRun();
-      } catch (error) {
-        throw storageError(error, 'unknown hot seat storage failure');
-      }
-      this.state = null;
     });
   }
 

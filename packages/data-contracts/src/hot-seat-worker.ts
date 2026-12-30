@@ -1,11 +1,5 @@
 import { z } from 'zod';
-import {
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  seasonKeySchema,
-  seedSchema,
-} from './ids.ts';
+import { franchiseIdSchema, idSchema, playerIdSchema, seasonKeySchema, seedSchema } from './ids.ts';
 import { myNbaSetupSchema } from './mynba-setup.ts';
 import { positionSchema } from './positions.ts';
 import { hotSeatCommandResultSchema, hotSeatCommandSchema } from './hot-seat-commands.ts';
@@ -14,7 +8,6 @@ import {
   hotSeatDraftOrderSlotSchema,
   hotSeatDraftPickResultSchema,
   hotSeatRoleExpectationSchema,
-  hotSeatScenarioIdSchema,
   hotSeatScoutReportSchema,
   hotSeatStateSchema,
   hotSeatSummerLeagueLineSchema,
@@ -70,15 +63,6 @@ const workerBase = z.object({
   rewriteCatalogUrl: assetUrl.optional(),
 });
 
-export const hotSeatCreateRunRequestSchema = workerBase.extend({
-  type: z.literal('hot-seat-create-run'),
-  scenarioId: hotSeatScenarioIdSchema,
-  runId: idSchema,
-  runSeed: seedSchema,
-  nowIso: isoDateTime,
-});
-export type HotSeatCreateRunWorkerRequest = z.infer<typeof hotSeatCreateRunRequestSchema>;
-
 export const hotSeatCreateMyNbaRunRequestSchema = workerBase.extend({
   type: z.literal('hot-seat-create-my-nba-run'),
   setup: myNbaSetupSchema,
@@ -86,9 +70,7 @@ export const hotSeatCreateMyNbaRunRequestSchema = workerBase.extend({
   runSeed: seedSchema,
   nowIso: isoDateTime,
 });
-export type HotSeatCreateMyNbaRunWorkerRequest = z.infer<
-  typeof hotSeatCreateMyNbaRunRequestSchema
->;
+export type HotSeatCreateMyNbaRunWorkerRequest = z.infer<typeof hotSeatCreateMyNbaRunRequestSchema>;
 
 /** Stateless catalog lists for the MyNBA setup pickers (worker-loaded). */
 export const hotSeatStartingSeasonsRequestSchema = workerBase.extend({
@@ -207,7 +189,6 @@ export const hotSeatWireFeedQuerySchema = queryRequest('hot-seat-wire-feed-query
 });
 
 export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
-  hotSeatCreateRunRequestSchema,
   hotSeatCreateMyNbaRunRequestSchema,
   hotSeatStartingSeasonsRequestSchema,
   hotSeatDraftPlayersRequestSchema,
