@@ -61,6 +61,7 @@ function makeRun(
     frozenOutcome: null,
     patienceEvents: [],
     leagueTransactions: [],
+    incomingTradeOffers: [],
   } as unknown as HotSeatState;
 }
 

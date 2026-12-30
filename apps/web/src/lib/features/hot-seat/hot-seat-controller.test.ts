@@ -71,6 +71,7 @@ function makeRun(overrides: {
     frozenOutcome: null,
     patienceEvents: [],
     leagueTransactions: [],
+    incomingTradeOffers: [],
   } as unknown as HotSeatState;
 }
 

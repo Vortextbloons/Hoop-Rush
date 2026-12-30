@@ -405,6 +405,38 @@ describe('hot seat audit corrections', () => {
       expect(closed.state.gmLedger).toHaveLength(beforeClose.gmLedger.length);
       expect(closed.state.leagueTransactions).toHaveLength(beforeClose.leagueTransactions.length);
       expect(closed.state.incomingTradeOffers).toHaveLength(beforeClose.incomingTradeOffers.length);
+      // The step and free-agency-day advances must close that same
+      // completed offseason from the same declined state, without
+      // re-running free agency or AI trades into duplicate signings
+      // or trades. applyHotSeatCommand clones its input, so each
+      // variant starts from the identical saved (declined) state.
+      for (const closeType of [
+        'advance-hot-seat-offseason-step',
+        'advance-hot-seat-free-agency-day',
+      ] as const) {
+        const alternateClosed = apply(beforeClose, { type: closeType });
+        expect(alternateClosed.result.status).toBe('accepted');
+        expect(alternateClosed.state.phase).toBe('progression-and-retirements');
+        expect(alternateClosed.state.offseason).toEqual(beforeClose.offseason);
+        expect(alternateClosed.state.offseason?.signings).toEqual(beforeClose.offseason?.signings);
+        expect(alternateClosed.state.offseason?.signings).toHaveLength(
+          beforeClose.offseason?.signings.length ?? 0,
+        );
+        expect(rosterFingerprint(alternateClosed.state)).toEqual(rosterFingerprint(beforeClose));
+        expect(alternateClosed.state.gmLedger).toHaveLength(beforeClose.gmLedger.length);
+        expect(
+          alternateClosed.state.gmLedger.filter((entry) => entry.kind === 'trade'),
+        ).toHaveLength(beforeClose.gmLedger.filter((entry) => entry.kind === 'trade').length);
+        expect(alternateClosed.state.leagueTransactions).toEqual(beforeClose.leagueTransactions);
+        expect(alternateClosed.state.incomingTradeOffers).toHaveLength(
+          beforeClose.incomingTradeOffers.length,
+        );
+        expect(
+          alternateClosed.state.incomingTradeOffers.find(
+            (offer) => offer.offerId === liveOffer.offerId,
+          )?.status,
+        ).toBe('declined');
+      }
       offseasonClosedState = closed.state;
     }
     const progressed = apply(offseasonClosedState, { type: 'advance-hot-seat-progression' });
