@@ -14,10 +14,7 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
-import {
-  assignProgressionTrajectory,
-  progressionSummaryOf,
-} from '../../progression/index.ts';
+import { assignProgressionTrajectory, progressionSummaryOf } from '../../progression/index.ts';
 import { archetypeLabelFor } from '../../draft-lab/index.ts';
 import { createRng } from '../../sim/rng.ts';
 
@@ -146,7 +143,7 @@ function buildTendencies(input: {
   const rng = createRng(`${input.seed}:tendencies:${input.primary}`);
   const next: Record<string, number> = {};
   for (const [key, value] of Object.entries(SIMULATION_TENDENCIES)) {
-    let adjusted = value as number;
+    let adjusted = value;
     if (input.primary === 'C' || input.primary === 'PF') {
       if (key === 'postUpRate') adjusted += 10;
       if (key === 'rimFrequency') adjusted += 8;
@@ -191,11 +188,7 @@ function skillsOf(ratings: SimulationRatings) {
   };
 }
 
-function buildHealthProfiles(input: {
-  overall: number;
-  primary: Position;
-  seed: Seed;
-}): {
+function buildHealthProfiles(input: { overall: number; primary: Position; seed: Seed }): {
   stamina: HotSeatPlayer['stamina'];
   durability: HotSeatPlayer['durability'];
 } {
@@ -281,12 +274,7 @@ export function createSyntheticHotSeatPlayer(input: SyntheticPlayerInput): HotSe
           : input.primaryPosition === 'SF'
             ? 78
             : 75,
-    weightLbs:
-      input.primaryPosition === 'C'
-        ? 245
-        : input.primaryPosition === 'PF'
-          ? 230
-          : 205,
+    weightLbs: input.primaryPosition === 'C' ? 245 : input.primaryPosition === 'PF' ? 230 : 205,
     summaryRatings: {
       overallRating: summary.overall,
       offenseRating: summary.offense,
@@ -314,8 +302,7 @@ export function createHotSeatProspect(input: {
 }): HotSeatProspect {
   const rng = createRng(`${input.classSeed}:prospect:${String(input.index)}`);
   const positions: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
-  const primaryPosition =
-    positions[(input.index + rng.nextInt(0, 4)) % positions.length] ?? 'SF';
+  const primaryPosition = positions[(input.index + rng.nextInt(0, 4)) % positions.length] ?? 'SF';
   const secondaryPool = (
     primaryPosition === 'C'
       ? ['PF']
@@ -363,7 +350,7 @@ export function createHotSeatProspect(input: {
     trueFloorOverall: clamp(trueOverall - floorSpread, 40, 99),
     trueCeilingOverall: clamp(trueOverall + ceilingSpread, 40, 99),
     skills,
-    compArchetype: archetypeLabelFor(primaryPosition, skills) as string,
+    compArchetype: archetypeLabelFor(primaryPosition, skills),
     detailedRatings,
     tendencies,
     summaryRatings: {
@@ -374,9 +361,14 @@ export function createHotSeatProspect(input: {
     stamina,
     durability,
     heightInches:
-      primaryPosition === 'C' ? 83 : primaryPosition === 'PF' ? 80 : primaryPosition === 'SF' ? 78 : 75,
-    weightLbs:
-      primaryPosition === 'C' ? 248 : primaryPosition === 'PF' ? 232 : 206,
+      primaryPosition === 'C'
+        ? 83
+        : primaryPosition === 'PF'
+          ? 80
+          : primaryPosition === 'SF'
+            ? 78
+            : 75,
+    weightLbs: primaryPosition === 'C' ? 248 : primaryPosition === 'PF' ? 232 : 206,
   };
 }
 

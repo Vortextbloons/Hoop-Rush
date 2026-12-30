@@ -159,6 +159,12 @@ export interface OffseasonFreeAgencyOptions {
   readonly seasonYear?: number;
   readonly rosterMaxSize?: number;
   readonly expiryProbabilities?: Readonly<Record<number, number>>;
+  /** Explicit GM identities; defaults to the lab's seeded assignment. */
+  readonly gmAssignments?: readonly TradeGmAssignment[];
+  /** Actual bracket finish per team; defaults to the lab's wins heuristic. */
+  readonly playoffResultByTeam?: Readonly<Record<string, StarPlayoffResult>>;
+  /** Carries star patience across seasons; defaults to the lab's initial 70. */
+  readonly previousPatienceByPlayerId?: Readonly<Record<string, number>>;
 }
 
 export interface OffseasonFreeAgentRecord {
@@ -203,6 +209,7 @@ export interface OffseasonFreeAgencyResult {
   readonly unsignedPlayerIds: readonly string[];
   readonly leagueStarPatience: readonly StarPatienceCheck[];
   readonly finalTeams: readonly OffseasonTeamSummary[];
+  readonly finalPlayers: readonly TradePlayer[];
 }
 
 interface FreeAgentState {
@@ -528,9 +535,9 @@ export function runOffseasonFreeAgency(
   const teamsSorted = [...snapshot.teams].sort((left, right) =>
     compareStrings(left.teamId, right.teamId),
   );
-  const assignmentList = assignTradeGmPersonalities(snapshot, seed);
+  const assignmentList = options.gmAssignments ?? assignTradeGmPersonalities(snapshot, seed);
   const personalityByTeam = new Map<string, TradeGmPersonality>();
-  for (const assignment of assignmentList as readonly TradeGmAssignment[]) {
+  for (const assignment of assignmentList) {
     personalityByTeam.set(assignment.teamId, assignment.personality);
   }
 
@@ -626,7 +633,8 @@ export function runOffseasonFreeAgency(
     }
     const originalRoster = originalRosterByTeam.get(entry.incumbentTeamId) ?? [];
     const role = projectRoleForPlayer(entry.player, originalRoster);
-    const teamPlayoffResult = inferPlayoffResult(incumbentTeam.wins);
+    const teamPlayoffResult =
+      options.playoffResultByTeam?.[incumbentTeam.teamId] ?? inferPlayoffResult(incumbentTeam.wins);
     const patienceEvaluation = evaluateStarPatienceSeason({
       seasonYear,
       player: {
@@ -645,7 +653,8 @@ export function runOffseasonFreeAgency(
         playoffResult: teamPlayoffResult,
       },
       role,
-      previousPatience: STAR_PATIENCE_INITIAL,
+      previousPatience:
+        options.previousPatienceByPlayerId?.[entry.player.playerId] ?? STAR_PATIENCE_INITIAL,
     });
     return {
       player: entry.player,
@@ -675,7 +684,8 @@ export function runOffseasonFreeAgency(
     const rosterSorted = [...team.roster].sort((left, right) =>
       compareStrings(left.playerId, right.playerId),
     );
-    const teamPlayoffResult = inferPlayoffResult(team.wins);
+    const teamPlayoffResult =
+      options.playoffResultByTeam?.[team.teamId] ?? inferPlayoffResult(team.wins);
     for (const player of rosterSorted) {
       if (player.overall < OFFSEASON_CORE_MIN_OVERALL) continue;
       const role = projectRoleForPlayer(player, team.roster);
@@ -697,7 +707,8 @@ export function runOffseasonFreeAgency(
           playoffResult: teamPlayoffResult,
         },
         role,
-        previousPatience: STAR_PATIENCE_INITIAL,
+        previousPatience:
+          options.previousPatienceByPlayerId?.[player.playerId] ?? STAR_PATIENCE_INITIAL,
       });
       leagueStarPatience.push(check);
       patienceByPlayerId.set(player.playerId, check.patience);
@@ -987,6 +998,18 @@ export function runOffseasonFreeAgency(
 
   optionDecisions.sort((left, right) => compareStrings(left.playerId, right.playerId));
   expiredPlayerIds.sort(compareStrings);
+  const finalPlayers = teamStates
+    .flatMap((team) =>
+      team.roster.map((player) => ({
+        ...player,
+        teamId: team.teamId,
+      })),
+    )
+    .sort((left, right) => {
+      const teamCompare = compareStrings(left.teamId, right.teamId);
+      if (teamCompare !== 0) return teamCompare;
+      return compareStrings(left.playerId, right.playerId);
+    });
 
   return {
     seasonYear,
@@ -1002,5 +1025,6 @@ export function runOffseasonFreeAgency(
     unsignedPlayerIds,
     leagueStarPatience,
     finalTeams,
+    finalPlayers,
   };
 }

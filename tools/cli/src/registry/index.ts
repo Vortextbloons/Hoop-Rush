@@ -48,6 +48,7 @@ bracket audit
 lab draft
 lab trade
 lab free-agency
+lab hot-seat
 benchmark
 replay
 calibrate run

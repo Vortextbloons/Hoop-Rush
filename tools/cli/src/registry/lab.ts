@@ -1,6 +1,7 @@
 import { hasOption } from '../args.ts';
 import { labDraft } from '../commands/lab-draft.ts';
 import { labFreeAgency } from '../commands/lab-free-agency.ts';
+import { labHotSeat } from '../commands/lab-hot-seat.ts';
 import { labProgression } from '../commands/lab-progression.ts';
 import { labTrade } from '../commands/lab-trade.ts';
 import { labWire } from '../commands/wire.ts';
@@ -123,6 +124,33 @@ export const labCommands: CommandSpec[] = [
       labTrade({
         season: s(args, 'season'),
         seed: s(args, 'seed'),
+      }),
+  },
+  {
+    name: 'lab hot-seat',
+    options: {
+      seed: 'string',
+      years: 'string',
+      teams: 'string',
+      team: 'string',
+      manifest: 'string',
+    },
+    help: `  lab hot-seat           Run a headless multi-year Hot Seat clock through all six
+                         phases (regular season, playoffs, lottery/draft, options/
+                         extensions/free agency, progression/retirements, next season)
+                         and print the mandate header, GM ledger, and A+..F report card.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --years <4|5>        Hot Seat clock length (default 4)
+                         --teams <even 6..30> League size for smoke/lab runs (default 30)
+                         --team <franchiseId> User franchise (default first selected team)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
+    run: (args) =>
+      labHotSeat({
+        seed: s(args, 'seed'),
+        years: s(args, 'years'),
+        teams: s(args, 'teams'),
+        team: s(args, 'team'),
+        manifest: s(args, 'manifest'),
       }),
   },
   {

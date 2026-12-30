@@ -4,9 +4,7 @@ const HOT_SEAT_SEED_ROOT = 'hoop-rush-hot-seat-v1';
 
 function hotSeatSeed(...parts: readonly (string | number)[]): Seed {
   return seedSchema.parse(
-    seasonDigestHex(
-      [HOT_SEAT_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000'),
-    ),
+    seasonDigestHex([HOT_SEAT_SEED_ROOT, ...parts.map((part) => String(part))].join('\u0000')),
   );
 }
 

@@ -1,13 +1,7 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import {
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  playerVersionIdSchema,
-  seedSchema,
-  seasonKeySchema,
-} from './ids.ts';
+import { franchiseIdSchema, idSchema, playerIdSchema, seedSchema, seasonKeySchema } from './ids.ts';
+import { playerVersionIdSchema } from './season-identity.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import {
@@ -21,7 +15,6 @@ import {
   seasonDraftCandidateStaminaSchema,
 } from './season-draft-catalog.ts';
 import {
-  draftOrderSlotSchema,
   lotteryRevealEntrySchema,
   pickConveyanceSchema,
   pickProtectionSchema,
@@ -358,6 +351,15 @@ export const hotSeatLotteryResultSchema = z.object({
 });
 export type HotSeatLotteryResult = z.infer<typeof hotSeatLotteryResultSchema>;
 
+export const hotSeatDraftOrderSlotSchema = z.object({
+  pickNumber: z.number().int().min(1).max(60),
+  round: z.union([z.literal(1), z.literal(2)]),
+  pickId: assetIdSchema,
+  originalTeamId: franchiseIdSchema,
+  teamId: franchiseIdSchema,
+});
+export type HotSeatDraftOrderSlot = z.infer<typeof hotSeatDraftOrderSlotSchema>;
+
 export const hotSeatDraftPickResultSchema = z.object({
   pickId: assetIdSchema,
   pickNumber: z.number().int().min(1).max(60),
@@ -378,7 +380,7 @@ export const hotSeatDraftStateSchema = z.object({
   classSeed: seedSchema,
   scoutingLevel: scoutingLevelSchema,
   lottery: hotSeatLotteryResultSchema,
-  order: z.array(draftOrderSlotSchema).min(2).max(60),
+  order: z.array(hotSeatDraftOrderSlotSchema).min(2).max(60),
   picks: z.array(hotSeatDraftPickResultSchema),
   completed: z.boolean(),
 });
