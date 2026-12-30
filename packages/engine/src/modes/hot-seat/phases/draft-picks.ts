@@ -12,6 +12,7 @@ import type {
   PlayerId,
 } from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory } from '../../../progression/index.ts';
+import { progressionTrajectoryForArc } from '../../../prospect-gen/adapters.ts';
 import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../../offseason/index.ts';
 import { hotSeatLedgerEntryId, hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncSecondApronPickFreezes } from '../hard-cap.ts';
@@ -122,7 +123,10 @@ function graduateProspect(
     durability: prospect.durability,
     isRookie: true,
     draftYear: draft.draftYear,
-    trajectory: assignProgressionTrajectory(careerSeed, playerId),
+    trajectory:
+      prospect.hiddenArc === undefined
+        ? assignProgressionTrajectory(careerSeed, playerId)
+        : progressionTrajectoryForArc(prospect.hiddenArc),
     peakOverall: prospect.trueOverall,
     potentialOverall: clamp(Math.max(prospect.trueCeilingOverall, prospect.trueOverall), 0, 99),
     starPatience:
@@ -135,6 +139,9 @@ function graduateProspect(
             ? 58
             : 70,
     ...(prospect.identity === undefined ? {} : { identity: prospect.identity }),
+    ...(prospect.hometown === undefined ? {} : { hometown: prospect.hometown }),
+    ...(prospect.country === undefined ? {} : { country: prospect.country }),
+    ...(prospect.nickname === undefined ? {} : { nickname: prospect.nickname }),
     ...(prospect.portrait === undefined ? {} : { portrait: prospect.portrait }),
     rosterSlot: 'standard',
     contract: {

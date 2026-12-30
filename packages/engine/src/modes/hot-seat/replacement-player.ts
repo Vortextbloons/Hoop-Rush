@@ -11,6 +11,11 @@ import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from './player-factory.ts';
 import {
+  COLLEGE_PROGRAMS,
+  OVERSEAS_CLUBS,
+  PREP_PROGRAMS,
+} from '../../prospect-gen/backgrounds.ts';
+import {
   hotSeatProgressionCareerSeed,
   hotSeatReplacementNameSeed,
   hotSeatReplacementSeed,
@@ -75,6 +80,19 @@ export function createHotSeatReplacementPlayer(input: {
   const primary = REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
   const age = 24 + rng.nextInt(0, 6);
   const overall = 64 + rng.nextInt(0, 8);
+  // Veteran origin label (drawn after the established draws above so the
+  // seeded position/age/overall sequence is unchanged). Depth players get
+  // a full identity — archetype, traits, combine, work ethic — instead of
+  // the bare synthetic profile non-draft players used to carry.
+  const originRoll = rng.next();
+  const originDetail =
+    originRoll < 0.45
+      ? `Veteran · College · ${rng.pick(COLLEGE_PROGRAMS)}`
+      : originRoll < 0.75
+        ? `Veteran · International · ${rng.pick(OVERSEAS_CLUBS)}`
+        : originRoll < 0.9
+          ? 'Veteran · G League'
+          : `Veteran · Prep Academy · ${rng.pick(PREP_PROGRAMS)}`;
   const displayName = syntheticNameForSeed({
     seed: hotSeatReplacementNameSeed(input.runSeed, input.seasonYear, input.teamId, input.index),
     takenNames: input.takenNames,
@@ -104,5 +122,6 @@ export function createHotSeatReplacementPlayer(input: {
     },
     isRookie: false,
     draftYear: null,
+    originDetail,
   });
 }

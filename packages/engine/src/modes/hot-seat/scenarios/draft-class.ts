@@ -6,7 +6,13 @@ import {
 } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor } from '../../../draft-lab/index.ts';
 import { createRng } from '../../../sim/rng.ts';
-import { createHotSeatProspect, hotSeatProspectCount } from '../player-factory.ts';
+import {
+  createHotSeatProspect,
+  hotSeatProspectCount,
+  newProspectClassBuildState,
+  type ProspectClassBuildState,
+} from '../player-factory.ts';
+import { normalizeNameKey } from '../../../prospect-gen/names.ts';
 import { buildProspectIdentity } from '../prospect-identity.ts';
 import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';
@@ -337,43 +343,74 @@ export function buildHistoricalDraftClass(
         draftYear: input.draftYear,
         age,
         seed: `${classSeed}:historical:${player.playerId}` as Seed,
+        compArchetype: archetypeLabelFor(player.positions.primary, skills),
       }),
     });
   }
   const realCount = prospects.length;
 
+  // Fill every remaining slot with a generated prospect. This is the path
+  // for draft years the catalog covers only partially (e.g. a 2012 class
+  // missing its late picks, or a year between catalog snapshots with no
+  // real members at all): the board always carries a full classSize, with
+  // generated players continuing the slot curve below the real picks.
+  // Names are drawn from the rich region pools and kept clear of every
+  // real catalog identity, excluded players, and already-placed prospects
+  // by threading the class build state; retries change only the name
+  // (nameAttempt), never the player's ratings/body/profile seed.
+  const buildState = newProspectClassBuildState(catalogNames);
+  const cloneBuildState = (state: ProspectClassBuildState): ProspectClassBuildState => ({
+    usedNameKeys: new Set(state.usedNameKeys),
+    classSurnames: new Map(state.classSurnames),
+    usedNicknames: new Set(state.usedNicknames),
+  });
   for (let index = realCount; index < classSize; index += 1) {
-    const synthetic = createHotSeatProspect({
+    const profileSeed = hotSeatProspectProfileSeed(
+      input.runSeed,
+      input.draftYear,
+      String(index),
+    );
+    let attemptState = cloneBuildState(buildState);
+    let candidate = createHotSeatProspect({
       draftYear: input.draftYear,
       index,
       classSeed,
-      profileSeed: hotSeatProspectProfileSeed(input.runSeed, input.draftYear, String(index)),
+      profileSeed,
+      buildState: attemptState,
     });
-    // Synthetic names come from a small fixed pool. Retry with stepped
-    // indices until the name clears every real catalog identity, excluded
-    // players, and already-placed prospects; fall back to a slot name
-    // that cannot collide with any real identity.
-    let candidate = synthetic;
     let guard = 0;
-    while (usedNames.has(candidate.displayName) && guard < 40) {
+    while (
+      (usedNames.has(candidate.displayName) ||
+        buildState.usedNameKeys.has(normalizeNameKey(candidate.displayName))) &&
+      guard < 32
+    ) {
       guard += 1;
+      attemptState = cloneBuildState(buildState);
       candidate = createHotSeatProspect({
         draftYear: input.draftYear,
-        index: index + guard * 61,
+        index,
         classSeed,
-        profileSeed: hotSeatProspectProfileSeed(
-          input.runSeed,
-          input.draftYear,
-          `${String(index)}:retry:${String(guard)}`,
-        ),
+        profileSeed,
+        buildState: attemptState,
+        nameAttempt: guard,
       });
     }
     if (usedNames.has(candidate.displayName)) {
-      candidate = {
-        ...candidate,
-        displayName: `Class of ${String(input.draftYear)} Prospect ${String(index + 1)}`,
-      };
+      // Practically unreachable with the region pools; guarantee uniqueness
+      // with a numeric disambiguator instead of a slot placeholder name.
+      let suffix = 2;
+      while (usedNames.has(`${candidate.displayName} ${String(suffix)}`)) suffix += 1;
+      candidate = { ...candidate, displayName: `${candidate.displayName} ${String(suffix)}` };
     }
+    buildState.usedNameKeys.clear();
+    for (const key of attemptState.usedNameKeys) buildState.usedNameKeys.add(key);
+    buildState.usedNameKeys.add(normalizeNameKey(candidate.displayName));
+    buildState.classSurnames.clear();
+    for (const [key, value] of attemptState.classSurnames) {
+      buildState.classSurnames.set(key, value);
+    }
+    buildState.usedNicknames.clear();
+    for (const key of attemptState.usedNicknames) buildState.usedNicknames.add(key);
     usedNames.add(candidate.displayName);
     prospects.push({
       ...candidate,

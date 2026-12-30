@@ -14,7 +14,9 @@ import {
   createHotSeatProspect,
   createHotSeatUdfaProspects,
   hotSeatProspectCount,
+  newProspectClassBuildState,
 } from '../player-factory.ts';
+import { normalizeNameKey } from '../../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { hotSeatVeteranMinimumDollarsForSeason } from '../roster.ts';
 import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
@@ -111,6 +113,8 @@ function buildFallbackIdentity(
     draftYear: 2024,
     age: prospect.age,
     seed: `fallback:${prospect.prospectId}:${String(prospect.trueOverall)}` as never,
+    compArchetype: prospect.compArchetype,
+    ...(prospect.originDetail === undefined ? {} : { originLabel: prospect.originDetail }),
   });
 }
 
@@ -156,36 +160,40 @@ function buildHotSeatUdfaPool(
     count: HOT_SEAT_UDFA_POOL_SIZE,
     profileSeedFor: (index) =>
       hotSeatProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
+    takenNames,
   });
+  // Belt-and-braces: the factory already avoids taken names, but a
+  // bloodline-forced surname can still collide. Retry by nameAttempt only
+  // (same ratings/body/profile, next name candidate) so a signing never
+  // reshuffles a pool prospect.
+  const guardState = newProspectClassBuildState(takenNames);
   const dealtPool = pool.map((prospect, offset) => {
-    if (!takenNames.has(prospect.displayName)) {
-      takenNames.add(prospect.displayName);
-      return prospect;
-    }
-    // Name collision with a real identity: retry stepped indices.
-    for (let guard = 1; guard <= 12; guard += 1) {
-      const retryIndex = hotSeatProspectCount() + HOT_SEAT_UDFA_POOL_SIZE + offset * 7 + guard;
-      const retry = createHotSeatProspect({
+    const index = hotSeatProspectCount() + offset;
+    let candidate = prospect;
+    let guard = 0;
+    while (
+      takenNames.has(candidate.displayName) ||
+      guardState.usedNameKeys.has(normalizeNameKey(candidate.displayName))
+    ) {
+      guard += 1;
+      if (guard > 32) break;
+      candidate = createHotSeatProspect({
         draftYear: draft.draftYear,
-        index: retryIndex,
+        index,
         classSeed: draft.classSeed,
-        profileSeed: hotSeatProspectProfileSeed(
-          state.runSeed,
-          draft.draftYear,
-          `${String(retryIndex)}:udfa-retry`,
-        ),
+        profileSeed: hotSeatProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
+        buildState: guardState,
+        nameAttempt: guard,
       });
-      if (!takenNames.has(retry.displayName)) {
-        takenNames.add(retry.displayName);
-        return { ...retry, prospectId: prospect.prospectId };
-      }
     }
-    const renamed = {
-      ...prospect,
-      displayName: `Class of ${String(draft.draftYear)} Prospect ${String(hotSeatProspectCount() + offset + 1)}`,
-    };
-    takenNames.add(renamed.displayName);
-    return renamed;
+    if (takenNames.has(candidate.displayName)) {
+      let suffix = 2;
+      while (takenNames.has(`${candidate.displayName} ${String(suffix)}`)) suffix += 1;
+      candidate = { ...candidate, displayName: `${candidate.displayName} ${String(suffix)}` };
+    }
+    takenNames.add(candidate.displayName);
+    guardState.usedNameKeys.add(normalizeNameKey(candidate.displayName));
+    return candidate;
   });
   return _withDealtPortraits(state, draft.draftYear, dealtPool, hotSeatProspectCount());
 }

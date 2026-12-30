@@ -42,7 +42,7 @@ export type ProspectCore = Omit<
   'prospectId' | 'hypeTag' | 'nickname' | 'portrait'
 >;
 
-export export const POSITION_RATING_OFFSETS: Readonly<
+export const POSITION_RATING_OFFSETS: Readonly<
   Record<Position, Readonly<Record<RatingKey, number>>>
 > = {
   PG: {
@@ -147,7 +147,7 @@ export export const POSITION_RATING_OFFSETS: Readonly<
   },
 };
 
-export export const POSITION_TENDENCY_BASE: Readonly<Record<Position, SimulationTendencies>> = {
+export const POSITION_TENDENCY_BASE: Readonly<Record<Position, SimulationTendencies>> = {
   PG: {
     usageRate: 23,
     passRate: 36,

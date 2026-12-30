@@ -28,6 +28,7 @@ import {
 import { tradeGmPersonalitySchema, tradeOfferSchema, tradeProposalSchema } from './trade.ts';
 import { scoutedProspectSchema, scoutingLevelSchema } from './draft-lab.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import { prospectHypeTagSchema } from './prospect-gen.ts';
 import { wireFeedSchema } from './story-sparks.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 
@@ -242,6 +243,19 @@ export const hotSeatDraftBoardEntrySchema = z.object({
   udfaSigned: z.boolean().optional(),
   /** Dealt deck portrait for synthetic prospects (historicals resolve photos). */
   portrait: prospectPortraitDescriptorSchema.optional(),
+  /**
+   * Generated-profile flavor for synthetic prospects (nickname, hometown,
+   * bio, flags, comps). Absent on historical prospects and older boards.
+   * Hidden career arc/intentionally-hidden fields are never included.
+   */
+  nickname: z.string().min(1).max(64).nullable().optional(),
+  hometown: z.string().min(1).max(64).optional(),
+  country: z.string().min(1).max(48).optional(),
+  hypeTag: prospectHypeTagSchema.optional(),
+  scoutingBio: z.string().min(1).max(180).optional(),
+  greenFlag: z.string().min(1).max(96).optional(),
+  redFlag: z.string().min(1).max(96).optional(),
+  shadesOf: z.array(z.string().min(1).max(64)).min(1).max(2).optional(),
 });
 export type HotSeatDraftBoardEntry = z.infer<typeof hotSeatDraftBoardEntrySchema>;
 

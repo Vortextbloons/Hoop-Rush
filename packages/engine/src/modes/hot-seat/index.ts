@@ -104,7 +104,10 @@ export {
 } from './commands.ts';
 export {
   createHotSeatProspect,
+  createHotSeatProspectClass,
   createSyntheticHotSeatPlayer,
+  newProspectClassBuildState,
+  type ProspectClassBuildState,
   type SyntheticPlayerInput,
 } from './player-factory.ts';
 export {

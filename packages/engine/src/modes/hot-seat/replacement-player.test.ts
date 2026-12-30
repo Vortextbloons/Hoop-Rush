@@ -165,4 +165,13 @@ describe('shared hot-seat replacement factory', () => {
     expect(takenNames.has(fallback)).toBe(false);
     expect(syntheticNameForSeed({ seed, takenNames })).toBe(fallback);
   });
+
+  test('depth players carry a full veteran identity', () => {
+    const player = makeReplacement({ teamId: 'celtics', index: 7 });
+    expect(player.identity).toBeDefined();
+    expect(player.identity?.originLabel).toContain('Veteran ·');
+    expect(player.identity?.archetypeDetail.length).toBeGreaterThan(0);
+    expect(player.identity?.combine).toBeDefined();
+    expect(player.identity?.strengths.length).toBeGreaterThanOrEqual(1);
+  });
 });

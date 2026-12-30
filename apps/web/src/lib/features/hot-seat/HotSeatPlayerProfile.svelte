@@ -229,7 +229,15 @@
           <span class="hs-profile-first">{name.firstName}</span>
         {/if}
         <span class="hs-profile-surname">{name.lastName}</span>
+        {#if player.nickname}
+          <span class="hs-profile-nickname">“{player.nickname}”</span>
+        {/if}
       </h2>
+      {#if player.hometown}
+        <p class="hs-profile-hometown">
+          {player.hometown}{#if player.country} · {player.country}{/if}
+        </p>
+      {/if}
 
       {#if showSummary}
         <p class="hs-profile-summary">{flavor.summary}</p>
@@ -1066,6 +1074,21 @@
     letter-spacing: -0.022em;
     line-height: 0.84;
     text-shadow: 0 12px 28px rgb(0 0 0 / 0.5);
+  }
+  .hs-profile-nickname {
+    color: color-mix(in oklab, var(--team-primary) 55%, #f3f1eb);
+    font-size: clamp(0.85rem, 1.4vw, 1.1rem);
+    font-style: italic;
+    letter-spacing: 0.02em;
+    line-height: 1.2;
+    text-transform: none;
+  }
+  .hs-profile-hometown {
+    margin: 0.3rem 0 0;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
   }
   .hs-profile-tags {
     display: flex;

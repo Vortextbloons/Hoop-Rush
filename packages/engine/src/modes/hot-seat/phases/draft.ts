@@ -24,6 +24,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { runAutoDraft } from '../../../draft-lab/index.ts';
 import { assignProgressionTrajectory } from '../../../progression/index.ts';
+import { progressionTrajectoryForArc } from '../../../prospect-gen/adapters.ts';
 import { offseasonApronPenaltyForPayroll } from '../../../offseason/index.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import {
@@ -603,11 +604,17 @@ function signUndraftedProspect(
     durability: prospect.durability,
     isRookie: true,
     draftYear: draft.draftYear,
-    trajectory: assignProgressionTrajectory(careerSeed, playerId),
+    trajectory:
+      prospect.hiddenArc === undefined
+        ? assignProgressionTrajectory(careerSeed, playerId)
+        : progressionTrajectoryForArc(prospect.hiddenArc),
     peakOverall: prospect.trueOverall,
     potentialOverall: clamp(Math.max(prospect.trueCeilingOverall, prospect.trueOverall), 0, 99),
     starPatience: 55,
     ...(prospect.identity === undefined ? {} : { identity: prospect.identity }),
+    ...(prospect.hometown === undefined ? {} : { hometown: prospect.hometown }),
+    ...(prospect.country === undefined ? {} : { country: prospect.country }),
+    ...(prospect.nickname === undefined ? {} : { nickname: prospect.nickname }),
     ...(prospect.portrait === undefined ? {} : { portrait: prospect.portrait }),
     contract:
       contractKind === 'two-way'

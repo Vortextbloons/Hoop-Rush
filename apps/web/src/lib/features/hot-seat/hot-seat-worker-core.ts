@@ -566,6 +566,9 @@ export class HotSeatWorkerCore {
     const portraitByProspectId = new Map(
       board.prospects.map((prospect) => [prospect.prospectId, prospect.portrait]),
     );
+    const prospectByProspectId = new Map(
+      board.prospects.map((prospect) => [prospect.prospectId, prospect]),
+    );
     const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
     const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
     const inviteIds = new Set(draft.summerLeagueInviteIds);
@@ -614,10 +617,19 @@ export class HotSeatWorkerCore {
               // UDFA pool sits past the 60 drafted slots (prospect suffix > 60).
               Number(scouted.prospectId.split('-p').at(-1) ?? 0) > 60,
           );
+        const prospect = prospectByProspectId.get(scouted.prospectId);
         return {
           scouted,
           ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
           ...(portrait === undefined ? {} : { portrait }),
+          ...(prospect?.nickname === undefined ? {} : { nickname: prospect.nickname }),
+          ...(prospect?.hometown === undefined ? {} : { hometown: prospect.hometown }),
+          ...(prospect?.country === undefined ? {} : { country: prospect.country }),
+          ...(prospect?.hypeTag === undefined ? {} : { hypeTag: prospect.hypeTag }),
+          ...(prospect?.scoutingBio === undefined ? {} : { scoutingBio: prospect.scoutingBio }),
+          ...(prospect?.greenFlag === undefined ? {} : { greenFlag: prospect.greenFlag }),
+          ...(prospect?.redFlag === undefined ? {} : { redFlag: prospect.redFlag }),
+          ...(prospect?.shadesOf === undefined ? {} : { shadesOf: prospect.shadesOf }),
           drafted: draftedPickNumber !== null,
           draftedPickNumber,
           ...(report === undefined ? {} : { report }),

@@ -9,7 +9,11 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
 import { hotSeatDraftClassSeed, hotSeatProspectProfileSeed } from '../seeds.ts';
-import { createHotSeatProspect, hotSeatProspectCount } from '../player-factory.ts';
+import {
+  createHotSeatProspectClass,
+  hotSeatProspectCount,
+  newProspectClassBuildState,
+} from '../player-factory.ts';
 import { createMockPortraitDeckManifest } from '../../../prospect-gen/mock-deck.ts';
 import {
   dealClassPortraits,
@@ -144,11 +148,13 @@ export function _withDealtPortraits(
         age: prospect.age,
         primaryPosition: prospect.primaryPosition,
         heightInches: prospect.heightInches ?? 78,
-        heritageBucket: heritageRng.weightedPick(
-          PORTRAIT_REGION_BUCKETS,
-          PORTRAIT_HERITAGE_WEIGHTS,
-        ),
-        isUnicorn: false,
+        // Generated prospects carry their name-region heritage bucket, so
+        // the dealt face matches the name; the weighted roll is only a
+        // fallback for prospects without a generated profile.
+        heritageBucket:
+          prospect.heritageBucket ??
+          heritageRng.weightedPick(PORTRAIT_REGION_BUCKETS, PORTRAIT_HERITAGE_WEIGHTS),
+        isUnicorn: prospect.isGenerationalUnicorn ?? false,
         division: `div-${String((rank - 1) % 6)}`,
         projectedStarter: rank <= 5,
         retireAge: 35,
@@ -206,17 +212,24 @@ export function generateHotSeatProspects(
     });
     return _withDealtPortraits(state, draftYear, prospects);
   }
+  // Names already in the league (from other classes) are taken, so a new
+  // class never drafts a duplicate of a rostered player. Graduates of this
+  // very class are excluded: counting them would reshuffle the remaining
+  // prospects' names after every signing, like the portrait dealer avoids.
+  const takenLeagueNames = [...state.players, ...state.freeAgentPlayers]
+    .filter((player) => player.draftYear !== draftYear)
+    .map((player) => player.displayName);
   return _withDealtPortraits(
     state,
     draftYear,
-    Array.from({ length: hotSeatProspectCount() }, (_, index) =>
-      createHotSeatProspect({
-        draftYear,
-        index,
-        classSeed,
-        profileSeed: hotSeatProspectProfileSeed(state.runSeed, draftYear, String(index)),
-      }),
-    ),
+    createHotSeatProspectClass({
+      draftYear,
+      classSeed,
+      profileSeedFor: (index) =>
+        hotSeatProspectProfileSeed(state.runSeed, draftYear, String(index)),
+      count: hotSeatProspectCount(),
+      buildState: newProspectClassBuildState(takenLeagueNames),
+    }),
   );
 }
 

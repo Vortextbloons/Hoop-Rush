@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   franchiseIdSchema,
+  hotSeatProspectSchema,
   hotSeatStateSchema,
   playerIdSchema,
   playerVersionId,
@@ -14,7 +15,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
-import { createHotSeatProspect } from './player-factory.ts';
+import { createHotSeatProspect, createHotSeatProspectClass } from './player-factory.ts';
+import { ORIGIN_PATH_DEFINITIONS } from '../../prospect-gen/backgrounds.ts';
 import {
   advanceHotSeatProgression,
   createSyntheticHotSeatPlayer,
@@ -151,9 +153,139 @@ describe('prospect identity generation', () => {
       }),
     );
     for (const prospect of oldClass) {
+      // Prep-to-pro / one-and-done paths (and their labels) did not exist yet.
+      expect(prospect.originPath).not.toBe('one-and-done');
+      expect(prospect.originPath).not.toBe('prep-academy');
       expect(prospect.identity?.originLabel).not.toContain('Ignite');
-      expect(prospect.identity?.originLabel).not.toContain('Prep-to-pro');
-      expect(prospect.identity?.originLabel).not.toContain('Overtime');
+      expect(prospect.identity?.originLabel).not.toContain('Overtime Elite');
+      expect(prospect.identity?.originLabel).not.toContain('Prep Academy');
+      expect(prospect.identity?.originLabel).not.toContain('One-and-Done');
+    }
+  });
+});
+
+describe('generated profile coherence', () => {
+  function generatedClasses(draftYear = 2031) {
+    return [0, 1, 2].map((classIndex) =>
+      createHotSeatProspectClass({
+        draftYear,
+        classSeed: testSeed(`coherence-class-${String(classIndex)}`),
+        profileSeedFor: (index) =>
+          testSeed(`coherence-${String(classIndex)}-${String(index)}`),
+      }),
+    );
+  }
+
+  test('origin paths, ages, identity, and flavor fields agree', () => {
+    for (const prospects of generatedClasses()) {
+      expect(new Set(prospects.map((p) => p.displayName)).size).toBe(prospects.length);
+      const nicknames = prospects
+        .map((p) => p.nickname)
+        .filter((nickname): nickname is string => nickname !== null && nickname !== undefined);
+      expect(new Set(nicknames).size).toBe(nicknames.length);
+      for (const prospect of prospects) {
+        hotSeatProspectSchema.parse(prospect);
+        const originPath = must(prospect.originPath, 'originPath');
+        const [minAge, maxAge] = ORIGIN_PATH_DEFINITIONS[originPath].ageRange;
+        expect(prospect.age).toBeGreaterThanOrEqual(minAge);
+        expect(prospect.age).toBeLessThanOrEqual(maxAge);
+        expect(prospect.identity?.originLabel).toBe(prospect.originDetail);
+        expect(prospect.hometown && prospect.hometown.length).toBeGreaterThan(0);
+        expect(prospect.country && prospect.country.length).toBeGreaterThan(0);
+        expect(prospect.scoutingBio && prospect.scoutingBio.length).toBeGreaterThan(0);
+        expect(prospect.shadesOf && prospect.shadesOf.length).toBeGreaterThanOrEqual(1);
+        expect(prospect.hypeTag).toBeDefined();
+        expect(prospect.hiddenArc).toBeDefined();
+      }
+    }
+  });
+
+  test('centers are never labeled wings/creators and do not handle PnR like guards', () => {
+    const prospects = generatedClasses().flat();
+    const centers = prospects.filter((p) => p.primaryPosition === 'C');
+    const guards = prospects.filter((p) => p.primaryPosition === 'PG');
+    expect(centers.length).toBeGreaterThanOrEqual(3);
+    expect(guards.length).toBeGreaterThanOrEqual(3);
+    for (const center of centers) {
+      expect(center.identity?.archetypeDetail).not.toContain('wing');
+      expect(center.identity?.archetypeDetail).not.toContain('creator');
+      expect(center.tendencies.pickAndRollBallHandlerRate).toBeLessThanOrEqual(20);
+    }
+    const meanPnr = (rows: typeof prospects) =>
+      rows.reduce((sum, p) => sum + p.tendencies.pickAndRollBallHandlerRate, 0) / rows.length;
+    expect(meanPnr(centers)).toBeLessThan(meanPnr(guards) - 10);
+  });
+
+  test('partial historical class fills to a full 60 with generated prospects', () => {
+    const seasonKey = seasonKeySchema.parse('2012-13');
+    const makeReal = (playerId: string, pick: number, name: string, index: number) => {
+      const base = buildSeasonDraftCandidate({
+        franchiseId: 'team-01',
+        eraId: '2010s',
+        index,
+      });
+      const id = playerIdSchema.parse(playerId);
+      return {
+        ...base,
+        playerId: id,
+        playerVersionId: playerVersionId(
+          id,
+          franchiseIdSchema.parse('team-01'),
+          '2010s',
+          seasonKey,
+        ),
+        franchiseId: franchiseIdSchema.parse('team-01'),
+        seasonKey,
+        displayName: name,
+        age: 21,
+        isRookie: false,
+        draftYear: 2012,
+        draftPick: pick,
+      };
+    };
+    const catalog: HotSeatHistoricalCatalog = {
+      schemaVersion: 1,
+      catalogVersion: 'test-2012-catalog',
+      seasons: [
+        {
+          seasonKey,
+          seasonYear: 2012,
+          teams: [
+            {
+              teamId: franchiseIdSchema.parse('team-01'),
+              displayName: 'Team 1',
+              abbreviation: 'T1',
+              conference: 'east',
+              roster: [makeReal('p-real-alpha', 1, 'Alpha Wing', 1)],
+            },
+            {
+              teamId: franchiseIdSchema.parse('team-02'),
+              displayName: 'Team 2',
+              abbreviation: 'T2',
+              conference: 'west',
+              roster: [
+                { ...makeReal('p-real-beta', 2, 'Beta Guard', 2), franchiseId: franchiseIdSchema.parse('team-02') },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const state = buildLeague(2011);
+    const prospects = generateHotSeatProspects(state, 2012, testSeed('fill-2012'), catalog);
+    expect(prospects).toHaveLength(60);
+    expect(new Set(prospects.map((p) => p.displayName)).size).toBe(60);
+    for (const prospect of prospects) {
+      expect(prospect.displayName).not.toStartWith('Class of');
+    }
+    const real = prospects.filter((p) => p.historicalPlayerId !== undefined);
+    expect(real.map((p) => p.displayName).sort()).toEqual(['Alpha Wing', 'Beta Guard']);
+    const generated = prospects.filter((p) => p.historicalPlayerId === undefined);
+    expect(generated).toHaveLength(58);
+    for (const prospect of generated) {
+      expect(prospect.originPath).toBeDefined();
+      expect(prospect.displayName).not.toBe('Alpha Wing');
+      expect(prospect.displayName).not.toBe('Beta Guard');
     }
   });
 });

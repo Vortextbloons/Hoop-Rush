@@ -478,8 +478,17 @@
               <div class="hs-prospect-card-head">
                 <div class="min-w-0">
                   <p class="hs-prospect-kicker">{s.primaryPosition} · Age {s.age} · {scouting}</p>
-                  <h3 class="hs-prospect-name">{s.displayName}</h3>
-                  <p class="hs-prospect-archetype">{s.compArchetype}</p>
+                  <h3 class="hs-prospect-name">
+                    {s.displayName}{#if selectedProspect.nickname} <span
+                        class="hs-prospect-nickname">"{selectedProspect.nickname}"</span
+                      >{/if}
+                  </h3>
+                  <p class="hs-prospect-archetype">
+                    {s.compArchetype}{#if selectedProspect.hometown} · {selectedProspect.hometown}{/if}
+                  </p>
+                  {#if selectedProspect.hypeTag}
+                    <p class="hs-prospect-hype"><span>{selectedProspect.hypeTag}</span></p>
+                  {/if}
                 </div>
                 <div class="hs-prospect-ovr">
                   <span>Scout OVR</span>
@@ -539,6 +548,25 @@
               </div>
 
               <p class="hs-prospect-blurb">{s.blurb}</p>
+
+              {#if selectedProspect.scoutingBio}
+                <p class="hs-prospect-bio">{selectedProspect.scoutingBio}</p>
+              {/if}
+              {#if selectedProspect.greenFlag || selectedProspect.redFlag}
+                <p class="hs-prospect-flags">
+                  {#if selectedProspect.greenFlag}<span data-kind="strength"
+                      >+ {selectedProspect.greenFlag}</span
+                    >{/if}
+                  {#if selectedProspect.redFlag}<span data-kind="weakness"
+                      >− {selectedProspect.redFlag}</span
+                    >{/if}
+                </p>
+              {/if}
+              {#if selectedProspect.shadesOf}
+                <p class="hs-prospect-shades">
+                  Shades of {selectedProspect.shadesOf.join(' · ')}
+                </p>
+              {/if}
 
               {#if selectedProspect.report !== undefined}
                 {@const r = selectedProspect.report}
@@ -1142,6 +1170,57 @@
     margin: 0.22rem 0 0;
     color: var(--hs-muted);
     font-size: 0.7rem;
+  }
+  .hs-prospect-nickname {
+    color: var(--hs-accent, var(--hs-muted));
+    font-size: 0.62em;
+    font-style: italic;
+    white-space: nowrap;
+  }
+  .hs-prospect-hype {
+    margin: 0.35rem 0 0;
+  }
+  .hs-prospect-hype span {
+    display: inline-block;
+    padding: 0.12rem 0.45rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 0.58rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+  .hs-prospect-bio {
+    position: relative;
+    margin: 0;
+    color: var(--hs-ink);
+    font-size: 0.72rem;
+    line-height: 1.5;
+  }
+  .hs-prospect-flags {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem 0.8rem;
+    margin: 0;
+    font-size: 0.68rem;
+  }
+  .hs-prospect-flags span[data-kind='strength'] {
+    color: var(--hs-good, #3f9e63);
+  }
+  .hs-prospect-flags span[data-kind='weakness'] {
+    color: var(--hs-warn, #c0563a);
+  }
+  .hs-prospect-shades {
+    position: relative;
+    margin: 0;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
   }
   .hs-prospect-ovr {
     display: grid;
