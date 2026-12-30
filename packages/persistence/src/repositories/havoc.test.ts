@@ -42,6 +42,7 @@ import {
   type Id,
   type Position,
 } from '@hoop-rush/data-contracts';
+import { HavocStateDigest } from '@hoop-rush/engine';
 import {
   HAVOC_FIXTURE_SEED,
   buildHavocCard,
@@ -273,7 +274,7 @@ function acceptedOutcome(
   state: HavocRunState,
   revisionBefore: number,
   commandId: string,
-  stateDigest = seasonDigestHex(`${commandId}:${String(state.revision)}`),
+  stateDigest = HavocStateDigest(state),
 ): HavocCommandOutcome {
   return {
     state,
@@ -300,7 +301,7 @@ function rejectedOutcome(state: HavocRunState, commandId: string): HavocCommandO
       status: 'rejected',
       revisionBefore: state.revision,
       revisionAfter: state.revision,
-      stateDigest: seasonDigestHex(`${commandId}:${String(state.revision)}:rejected`),
+      stateDigest: HavocStateDigest(state),
       rejection: { code: 'offer-mismatch', message: 'fixture rejection' },
     }),
   };
@@ -769,7 +770,7 @@ describe('DexieHavocRepository', () => {
     expect(active).toEqual(states.locked);
     const raw = await db.havocActiveRuns.get(HAVOC_ACTIVE_RECORD_ID);
     expect(raw?.revision).toBe(4);
-    expect(raw?.stateDigest).toBe(seasonDigestHex(`cmd-lock:${String(states.locked.revision)}`));
+    expect(raw?.stateDigest).toBe(HavocStateDigest(states.locked));
     expect(await db.havocCommands.count()).toBe(4);
     const createReceipt = await repo.loadCommandResult('cmd-create');
     expect(createReceipt?.status).toBe('accepted');
@@ -921,6 +922,17 @@ describe('DexieHavocRepository', () => {
       },
     });
     await expectHavocLoadError(repo.loadActiveRun(), 'corrupt');
+    db.close();
+  });
+
+  it('rejects an active run whose stored stateDigest was tampered with', async () => {
+    const { db, repo } = createRepository('havoc-state-digest-tamper');
+    await applyDraftChain(repo, true);
+    const raw = await db.havocActiveRuns.get(HAVOC_ACTIVE_RECORD_ID);
+    if (raw === undefined) throw new Error('expected an active row');
+    await db.havocActiveRuns.put({ ...raw, stateDigest: '0'.repeat(32) });
+    await expectHavocLoadError(repo.loadActiveRun(), 'corrupt');
+    expect(await db.havocActiveRuns.count()).toBe(1);
     db.close();
   });
 

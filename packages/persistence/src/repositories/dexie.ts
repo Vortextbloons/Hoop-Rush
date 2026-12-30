@@ -187,8 +187,17 @@ export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
 };
 
 /**
- * Version 31 drops Full Court saves for the paired-lineup score contract, and
- * version 32 removes the retired Hoop Legacy tables from the save layout.
+ * Version 31 drops Full Court saves for the paired-lineup score contract. The
+ * version 31/32 layout no longer declares the retired Hoop Legacy tables
+ * (`hoopLegacyUniverses`, `hoopLegacyGameFacts`, `hoopLegacyCommands`,
+ * `hoopLegacyDrafts`, `hoopLegacySeasons`, `hoopLegacyPlayoffGames`,
+ * `hoopLegacySeasonSummaries`, `hoopLegacySeasonEditions`, and
+ * `hoopLegacyUniverseLibrary`, formerly Dexie versions 26-30), so fresh
+ * databases never create them and no code reads them. Omitting a store does
+ * not drop it, though: a database that already carries those tables keeps
+ * them as unused stores until an explicit `null` tombstone in a future
+ * version removes them. This published v32 spec is deliberately left
+ * unchanged rather than retroactively rewritten with tombstones.
  */
 export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V25,
@@ -323,8 +332,9 @@ export class HoopRushDatabase extends Dexie {
     super(name);
     // Versions below 15 are unsupported and reset. Version 15 keeps that reset
     // behavior; version 25 drops every older game-mode save while preserving
-    // the profile stores. Version 31 drops old Full Court saves; version 32
-    // removes the retired Hoop Legacy tables.
+    // the profile stores. Version 31 drops old Full Court saves. Version 32
+    // stops declaring the retired Hoop Legacy tables (see the v32 layout note
+    // above); it does not physically drop tables a pre-v31 database carries.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>

@@ -646,16 +646,16 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     this.games.restore(rows);
   }
 
-  protected onSnapshot = (snapshot: HavocMultiplayerRoomSnapshot): void => {
-    if (snapshot.phase === 'integrity-failed') this.integrityFailed = true;
-  };
-
   protected afterResume(): boolean {
     return this.assertRoomVersions();
   }
 
   protected afterSnapshotCompatible(): boolean {
     return this.assertRoomVersions();
+  }
+
+  protected retryStaleCommands(): boolean {
+    return true;
   }
 
   protected dueDeadline(): { cursor: string } | null {
@@ -694,6 +694,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       commandId,
       actorParticipantId: participantId,
       payload,
+      ...(this.snapshot ? { expectedRevision: this.snapshot.revision } : {}),
     };
   }
 

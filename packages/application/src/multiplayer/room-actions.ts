@@ -4,6 +4,13 @@ import {
   executeMultiplayerCommand,
   type RecoveredCommandReceipt,
 } from './command-execution.ts';
+import type { SubmissionPolicy } from '../submission.ts';
+
+const STALE_RETRY_POLICY: SubmissionPolicy = {
+  intent: 'multiplayer-command',
+  conflict: 'resync-retry',
+  maxAttempts: 3,
+};
 
 export type RoomActionOutcome<T> =
   | { kind: 'succeeded'; value: T }
@@ -41,6 +48,7 @@ export class RoomActions {
     submit(command: TCommand): Promise<RecoveredCommandReceipt>;
     sync(): Promise<void>;
     rejectedLabel: string;
+    retryStale?: boolean;
   }): Promise<'accepted' | 'abandoned' | 'busy'> {
     if (!input.current()) return 'abandoned';
     const state = this.state;
@@ -50,15 +58,26 @@ export class RoomActions {
       const id = commandIdSchema.parse(
         state.recovery.id(input.payload, () => input.newCommandId()),
       );
-      const report = await executeMultiplayerCommand(input.build(id), {
-        submit: (command) => input.submit(command),
-        classify: (receipt) =>
-          receipt.accepted
-            ? 'accepted'
-            : receipt.rejectionCode === 'stale-revision'
-              ? 'stale'
-              : 'rejected',
-      });
+      const retryStale = input.retryStale === true;
+      const report = await executeMultiplayerCommand(
+        input.build(id),
+        {
+          submit: (command) => input.submit(command),
+          classify: (receipt) =>
+            receipt.accepted
+              ? 'accepted'
+              : receipt.rejectionCode === 'stale-revision'
+                ? 'stale'
+                : 'rejected',
+          ...(retryStale
+            ? {
+                resync: () => input.sync(),
+                revise: () => (input.current() ? input.build(id) : null),
+              }
+            : {}),
+        },
+        retryStale ? STALE_RETRY_POLICY : undefined,
+      );
       if (!input.current() || this.state !== state) return 'abandoned';
       if (report.receipt) state.recovery.settled(input.payload);
       if (!report.receipt?.accepted)

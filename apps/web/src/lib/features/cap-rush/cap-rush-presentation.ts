@@ -72,44 +72,11 @@ export function capRushSpinOutcomeRows(
   });
 }
 
-export function capStatusLabel(status: CapRushPayrollStatus): string {
-  switch (status) {
-    case 'under-cap':
-      return 'Under the cap';
-    case 'first-apron':
-      return 'First apron';
-    case 'second-apron':
-      return 'Second apron';
-    case 'illegal':
-      return 'Over the hard limit';
-  }
-}
-
-export function capStatusShortLabel(status: CapRushPayrollStatus): string {
-  switch (status) {
-    case 'under-cap':
-      return 'Under';
-    case 'first-apron':
-      return '1st apron';
-    case 'second-apron':
-      return '2nd apron';
-    case 'illegal':
-      return 'Over';
-  }
-}
-
-export function capStatusClass(status: CapRushPayrollStatus): string {
-  switch (status) {
-    case 'under-cap':
-      return 'border-positive/40 bg-positive/10 text-positive';
-    case 'first-apron':
-      return 'border-accent/50 bg-accent/10 text-accent';
-    case 'second-apron':
-      return 'border-primary/50 bg-primary/10 text-primary';
-    case 'illegal':
-      return 'border-negative/50 bg-negative/10 text-negative';
-  }
-}
+export {
+  capStatusClass,
+  capStatusLabel,
+  capStatusShortLabel,
+} from '#lib/players/player-apron.js';
 
 export function bucketLabel(bucket: CapRushBucket): string {
   switch (bucket) {

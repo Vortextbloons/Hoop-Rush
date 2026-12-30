@@ -477,6 +477,60 @@ describe('FixedFiveRoomSession', () => {
     expect(harness.runners).toHaveLength(0);
   });
 
+  it('restores the receiptsUnsupported verification guard', async () => {
+    const harness = createHarness({
+      guardStorage: {
+        load: () =>
+          JSON.stringify({
+            submittedPropose: null,
+            confirmedFor: null,
+            reranMismatch: false,
+            mismatchReported: false,
+            receiptsUnsupported: true,
+          }),
+        save: () => {},
+      },
+    });
+    await harness.createRoom();
+    vi.spyOn(harness.transport, 'verificationChallenge').mockRejectedValue(
+      Object.assign(new Error('missing function'), { code: 'PGRST202' }),
+    );
+    const session = harness.session();
+    try {
+      await session.start();
+      expect(session.getSnapshot().receiptsUnsupported).toBe(true);
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it('reuses a pending command id after an ambiguous failure and settles it after a receipt', async () => {
+    const harness = createHarness();
+    await harness.createRoom();
+    const session = harness.session();
+    await session.start();
+    const original = harness.transport.submitCommand.bind(harness.transport);
+    const submittedIds: string[] = [];
+    let failReady = true;
+    vi.spyOn(harness.transport, 'submitCommand').mockImplementation(async (command) => {
+      submittedIds.push(command.commandId);
+      if (failReady && command.payload.kind === 'ready') {
+        failReady = false;
+        throw new Error('connection lost');
+      }
+      return original(command);
+    });
+    const payload: FixedFiveCommandPayload = { kind: 'ready', ready: true };
+    expect(await session.sendCommand(payload)).toBe(false);
+    expect(await session.sendCommand(payload)).toBe(true);
+    expect(await session.sendCommand(payload)).toBe(true);
+    expect(submittedIds[0]).toBe(submittedIds[1]);
+    expect(submittedIds[2]).not.toBe(submittedIds[1]);
+    expect(await session.sendCommand(payload, { commandId: 'explicit-command-id' })).toBe(true);
+    expect(submittedIds.at(-1)).toBe('explicit-command-id');
+    session.dispose();
+  });
+
   it('reports a failed command save and retries it even when the server has no fresh commands', async () => {
     const harness = createHarness();
     await harness.createRoom();

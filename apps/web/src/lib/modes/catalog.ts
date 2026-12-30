@@ -193,7 +193,11 @@ export const modeCatalog: readonly ModeDefinition[] = [
       heroArtwork: 'images/heroes/full-court.png',
       highlights: ['Deep Bench', '6–12 Players', 'Four Playoff Rounds'],
     },
-    solo: { href: '/full-court', loadResume: fullCourtResumeLoader },
+    solo: {
+      href: '/full-court',
+      history: { href: 'full-court/history/' },
+      loadResume: fullCourtResumeLoader,
+    },
   },
   {
     id: 'draft-duel',

@@ -1,6 +1,9 @@
 <script lang="ts">
   import type { Snippet } from 'svelte';
-  import { formatHavocClock, havocPeriodLabel } from '#lib/features/havoc/havoc-presentation.js';
+  import {
+    formatGamecastClock,
+    gamecastPeriodLabel,
+  } from '#lib/gamecast/gamecast-broadcast-view.js';
   import type {
     GamecastBattleAbilityLine,
     GamecastBattleFeedLine,
@@ -83,8 +86,8 @@
   const abilityCount = $derived(frame?.abilityCount ?? suppliedAbilityCount ?? abilities.length);
   const recentFeed = $derived([...feed].slice(minimal ? -6 : -14).reverse());
   const lastFeed = $derived(feed.at(-1) ?? null);
-  const periodLabel = $derived(havocPeriodLabel(lastFeed?.period ?? visible.period));
-  const clockLabel = $derived(formatHavocClock(lastFeed?.clockSeconds ?? visible.clockSeconds));
+  const periodLabel = $derived(gamecastPeriodLabel(lastFeed?.period ?? visible.period));
+  const clockLabel = $derived(formatGamecastClock(lastFeed?.clockSeconds ?? visible.clockSeconds));
   const feedRows = $derived(
     recentFeed.map((line) => ({
       ...line,
@@ -123,8 +126,8 @@
     feedEmptyMessage="Waiting for the first bucket."
     feedShowTags={false}
     feedCountLabel={`${feed.length} scoring plays`}
-    feedPeriodLabel={havocPeriodLabel}
-    feedClockLabel={formatHavocClock}
+    feedPeriodLabel={gamecastPeriodLabel}
+    feedClockLabel={formatGamecastClock}
   >
     {#snippet scoreboard()}
       <GamecastScoreboardHeader
@@ -171,8 +174,8 @@
         countLabel={`${abilityCount} events`}
         emptyMessage="No ability activations yet"
         showTags={false}
-        periodLabel={havocPeriodLabel}
-        clockLabel={formatHavocClock}
+        periodLabel={gamecastPeriodLabel}
+        clockLabel={formatGamecastClock}
       >
         {#snippet item(line)}
           <div class="bc-ability-detail">

@@ -30,10 +30,16 @@ export const rewriteSimulatePlayoffRequestSchema = rewriteWorkerBase.extend({
   profile: eraSimulationProfileSchema,
 });
 
+export const rewriteCancelRequestSchema = rewriteWorkerBase.extend({
+  type: z.literal('rewrite-cancel'),
+});
+
 export const rewriteWorkerRequestSchema = z.discriminatedUnion('type', [
   rewriteSimulateRegularRequestSchema,
   rewriteSimulatePlayoffRequestSchema,
+  rewriteCancelRequestSchema,
 ]);
+export type RewriteWorkerCancelRequest = z.infer<typeof rewriteCancelRequestSchema>;
 export type RewriteWorkerRegularRequest = z.infer<typeof rewriteSimulateRegularRequestSchema>;
 
 export const rewriteWorkerLatestSchema = z.object({

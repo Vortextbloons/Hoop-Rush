@@ -50,6 +50,7 @@ import {
   type RoomLogFacts,
 } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
+import { CommandRecovery } from '../multiplayer/command-execution.ts';
 import { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
 import type { TickScheduler } from '../runtime/index.ts';
 import { ordinalTimeoutCommandId } from '../multiplayer/in-memory-transport-support.ts';
@@ -329,6 +330,7 @@ export class FixedFiveRoomSession extends RoomSession<
   private readonly verificationFlow: FixedFiveVerificationFlow;
   private readonly sessionDeps: FixedFiveRoomSessionDeps;
   private readonly roomIdValue: string;
+  private readonly commandRecovery = new CommandRecovery();
   private readonly deadlineRecovery = new DeadlineRecovery();
 
   private loading = true;
@@ -454,6 +456,7 @@ export class FixedFiveRoomSession extends RoomSession<
     this.broadcastStartPending = null;
     this.prevSnapshot = null;
     this.receiptProbeDone = false;
+    this.commandRecovery.reset();
     this.deadlineRecovery.reset();
   }
 
@@ -1014,6 +1017,7 @@ export class FixedFiveRoomSession extends RoomSession<
       this.simulation.stopSimulation();
       this.simulation.stopDuel();
       await this.sessionDeps.transport.leave(this.roomIdValue, this.selfId);
+      this.commandRecovery.reset();
       return true;
     } catch (e) {
       if (!this.isDisposed()) this.error = this.sessionDeps.friendlyError(e);
@@ -1471,7 +1475,9 @@ export class FixedFiveRoomSession extends RoomSession<
     },
   ): Promise<boolean> {
     this.error = null;
-    const commandId = this.newCommandId(options?.commandId);
+    const commandId = options?.commandId
+      ? this.newCommandId(options.commandId)
+      : commandIdSchema.parse(this.commandRecovery.id(payload, () => this.newCommandId()));
     this.submissionsInFlight += 1;
     try {
       const result = await submitFixedFiveCommand({
@@ -1492,6 +1498,7 @@ export class FixedFiveRoomSession extends RoomSession<
         retry: options?.retry,
         retryAfterResync: () => this.verificationFlow.canRetry(payload),
       });
+      this.commandRecovery.settled(payload);
       if (this.isDisposed()) return false;
       const receipt = result.receipt;
       if (this.snapshot && receipt.revision > this.snapshot.revision) {

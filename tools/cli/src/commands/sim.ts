@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import {
   checkGameResult,
   createEngineContext,
@@ -21,9 +22,7 @@ import { parseCount, requireSeed, UsageError } from '../args.ts';
 import { formatPercent, round3 } from '../stats.ts';
 import { createPackagedData, resolveEraProfile } from './data-loader.ts';
 export { UsageError };
-const FIXTURES_DIR = new URL('../fixtures/', import.meta.url).pathname
-  .replace(/^\/([A-Za-z]:)/, '$1')
-  .replace(/%20/g, ' ');
+const FIXTURES_DIR = fileURLToPath(new URL('../fixtures/', import.meta.url));
 export function loadFixture(fixtureId: string): SimFixture {
   const path = `${FIXTURES_DIR}${fixtureId}.json`;
   let raw: string;

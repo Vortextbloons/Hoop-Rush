@@ -333,6 +333,42 @@ export class DraftDuelSession extends SeriesRoomSession<
     });
   }
 
+  private assertRoomVersions(): boolean {
+    const assets = this.assets;
+    const snapshot = this.snapshot;
+    if (!assets || !snapshot) return true;
+    const locks = snapshot.settings.versions;
+    const expected = this.versionLocks();
+    const matches =
+      locks.dataVersion === expected.dataVersion &&
+      locks.ratingsVersion === expected.ratingsVersion &&
+      locks.catalogVersion === expected.catalogVersion &&
+      locks.catalogHash === expected.catalogHash &&
+      locks.playerVersionIdVersion === expected.playerVersionIdVersion &&
+      locks.positionNormalizationVersion === expected.positionNormalizationVersion &&
+      locks.engineVersion === expected.engineVersion &&
+      locks.profileVersion === expected.profileVersion &&
+      locks.seedDerivationVersion === expected.seedDerivationVersion &&
+      locks.multiplayerVersion === expected.multiplayerVersion &&
+      locks.autopickVersion === expected.autopickVersion;
+    if (!matches) {
+      this.error = 'This room was created with different engine or data versions.';
+    }
+    return matches;
+  }
+
+  protected afterResume(): boolean {
+    return this.assertRoomVersions();
+  }
+
+  protected afterSnapshotCompatible(): boolean {
+    return this.assertRoomVersions();
+  }
+
+  protected retryStaleCommands(): boolean {
+    return true;
+  }
+
   private rosters(): DraftDuelSeriesRosters | null {
     if (!this.assets || !this.draft) return null;
     if (this.draft.status !== 'complete') return null;
@@ -545,6 +581,7 @@ export class DraftDuelSession extends SeriesRoomSession<
       commandId,
       actorParticipantId: participantId,
       payload,
+      ...(this.snapshot ? { expectedRevision: this.snapshot.revision } : {}),
     } as DraftDuelCommand;
   }
 

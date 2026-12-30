@@ -61,7 +61,6 @@ export class SeriesCoordinator {
   readonly playback = new PlaybackProgress();
   readonly proposals = new Set<number>();
   readonly confirmations = new Set<number>();
-  readonly jobs = new Set<number>();
   private readonly approved = new Set<number>();
   private readonly verifiedGames = new Set<number>();
   private retryAtMs = 0;
@@ -82,7 +81,6 @@ export class SeriesCoordinator {
     this.playback.reset();
     this.proposals.clear();
     this.confirmations.clear();
-    this.jobs.clear();
     this.approved.clear();
     this.verifiedGames.clear();
     this.retryAtMs = 0;
@@ -168,22 +166,6 @@ export class SeriesCoordinator {
     if (now - this.lastAutoAttemptMs < this.retryMs) return false;
     this.lastAutoAttemptMs = now;
     return true;
-  }
-
-  async runGame<T>(
-    game: number,
-    current: () => boolean,
-    run: () => Promise<T>,
-    accept: (output: T) => Promise<void>,
-  ): Promise<void> {
-    if (!current() || this.jobs.has(game)) return;
-    this.jobs.add(game);
-    try {
-      const output = await run();
-      if (current()) await accept(output);
-    } finally {
-      if (current()) this.jobs.delete(game);
-    }
   }
 
   coordinateGame<TOutput extends { gameNumber: number; resultDigest: string }>(input: {

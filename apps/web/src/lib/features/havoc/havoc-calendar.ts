@@ -1,15 +1,13 @@
 import type { HavocGameSummary } from '@hoop-rush/data-contracts';
 import { HAVOC_GAME_COUNT } from '@hoop-rush/data-contracts';
 import {
-  buildSeasonMonths,
+  buildSeasonCalendarModel,
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
 import {
-  formatSeasonShortDateFromDate,
   seasonCalendarDateFromKey,
   seasonGameDayOffsetForSlot,
-  seasonMonthKeyFromDate,
 } from '#lib/season-calendar-dates.js';
 
 /**
@@ -42,17 +40,14 @@ export function buildHavocCalendar(input: {
   const through = input.throughGame ?? input.summaries.length;
   const nextGameNumber = through >= HAVOC_GAME_COUNT ? null : through + 1;
 
-  const games: HavocCalendarGame[] = [];
+  const entries = [];
   for (let slot = 1; slot <= HAVOC_GAME_COUNT; slot += 1) {
-    const date = seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot));
     const summary = byNumber.get(slot) ?? null;
     const isNext = slot === nextGameNumber;
-    games.push({
+    entries.push({
+      date: seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot)),
       key: `havoc-${String(slot)}`,
       gameNumber: slot,
-      day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDateFromDate(date),
-      monthKey: seasonMonthKeyFromDate(date),
       opponentDisplayName:
         isNext && input.nextOpponentDisplayName != null
           ? input.nextOpponentDisplayName
@@ -73,9 +68,11 @@ export function buildHavocCalendar(input: {
     });
   }
 
-  const months = buildSeasonMonths(
-    games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
-  );
-  const nextGame = nextGameNumber === null ? null : (games[nextGameNumber - 1] ?? null);
+  const { months, games, nextGame } = buildSeasonCalendarModel({
+    entries,
+    // Accepted-but-unloaded games (slot <= through) have no result yet, so the
+    // next game is `through + 1`, not the first result-less slot.
+    nextGameOf: (built) => (nextGameNumber === null ? null : (built[nextGameNumber - 1] ?? null)),
+  });
   return { months, games, nextGame };
 }

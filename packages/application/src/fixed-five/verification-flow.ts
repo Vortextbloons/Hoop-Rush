@@ -561,6 +561,7 @@ export class FixedFiveVerificationFlow extends FixedFiveFlowBase<
       if (result.data.confirmedFor) this.confirmedFor = result.data.confirmedFor;
       if (result.data.reranMismatch === true) this.reranMismatch = true;
       if (result.data.mismatchReported === true) this.mismatchReported = true;
+      if (result.data.receiptsUnsupported === true) this.receiptsUnsupported = true;
     } catch {}
   }
 }

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, expect, it, vi } from 'bun:test';
 import { DeadlineRecovery } from './deadline-recovery.ts';
 import { RoomActions } from './room-actions.ts';
 import { RoomSynchronization } from './room-synchronization.ts';
@@ -119,6 +119,61 @@ describe('room state owners', () => {
       },
     });
     expect(ids).toEqual(['cmd-1', 'cmd-1', 'cmd-2']);
+  });
+
+  it('resyncs and rebuilds a command before retrying a stale revision when opted in', async () => {
+    const actions = new RoomActions();
+    let revision = 1;
+    let syncs = 0;
+    let attempts = 0;
+    const revises: number[] = [];
+    const ids: string[] = [];
+    const outcome = await actions.submit({
+      payload: { kind: 'ready' },
+      current: () => true,
+      newCommandId: () => 'cmd-stale',
+      build: (commandId) => ({ commandId, expectedRevision: revision }),
+      submit: (command) => {
+        attempts += 1;
+        ids.push(command.commandId);
+        revises.push(command.expectedRevision);
+        return Promise.resolve(
+          attempts === 1
+            ? { accepted: false, rejectionCode: 'stale-revision' }
+            : { accepted: true, rejectionCode: null },
+        );
+      },
+      sync: () => {
+        syncs += 1;
+        revision += 1;
+        return Promise.resolve();
+      },
+      rejectedLabel: 'rejected',
+      retryStale: true,
+    });
+    expect(outcome).toBe('accepted');
+    expect(ids).toEqual(['cmd-stale', 'cmd-stale']);
+    expect(revises).toEqual([1, 2]);
+    expect(syncs).toBe(2);
+  });
+
+  it('does not retry a stale revision without stale retry opt-in', async () => {
+    const actions = new RoomActions();
+    const submit = vi.fn(() =>
+      Promise.resolve({ accepted: false, rejectionCode: 'stale-revision' }),
+    );
+    await expect(
+      actions.submit({
+        payload: { kind: 'ready' },
+        current: () => true,
+        newCommandId: () => 'cmd-stale',
+        build: (commandId) => ({ commandId }),
+        submit,
+        sync: () => Promise.resolve(),
+        rejectedLabel: 'rejected',
+      }),
+    ).rejects.toThrow('rejected: stale-revision');
+    expect(submit).toHaveBeenCalledTimes(1);
   });
 
   it('retries failed log persistence without moving the durable cursor', async () => {

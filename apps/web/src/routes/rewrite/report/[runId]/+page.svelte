@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import { onMount } from 'svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
@@ -24,7 +23,10 @@
   let run = $state.raw<RewriteRunState | null>(null);
   let scenario = $state.raw<RewriteScenario | null>(null);
 
+  let loadGeneration = 0;
+
   async function loadReport(id: string): Promise<void> {
+    const generation = ++loadGeneration;
     loading = true;
     error = null;
     missing = false;
@@ -35,6 +37,7 @@
         getPersistence().rewriteRepository.loadRun(id),
         getPersistence().rewriteRepository.loadActiveRunId(),
       ]);
+      if (generation !== loadGeneration) return;
       if (savedRun === null) {
         missing = true;
         return;
@@ -51,9 +54,10 @@
       run = savedRun;
       scenario = found;
     } catch (cause) {
+      if (generation !== loadGeneration) return;
       error = errorMessageOf(cause);
     } finally {
-      loading = false;
+      if (generation === loadGeneration) loading = false;
     }
   }
 
@@ -62,13 +66,10 @@
     await goto(resolve('/rewrite'));
   }
 
-  onMount(() => {
-    let active = true;
-    void loadReport(runId).then(() => {
-      if (!active) return;
-    });
+  $effect(() => {
+    void loadReport(runId);
     return () => {
-      active = false;
+      loadGeneration += 1;
     };
   });
 </script>

@@ -1,5 +1,7 @@
 import type { TeamIdentity } from '#lib/assets/shared-art.js';
 import {
+  formatSeasonShortDateFromDate,
+  seasonMonthKeyFromDate,
   seasonMonthYearForMonthKey,
   seasonShortMonthForMonthKey,
 } from '#lib/season-calendar-dates.js';
@@ -161,6 +163,94 @@ export function buildSeasonMonths(
     ...month,
     meta: wins + losses > 0 ? `${String(wins)}–${String(losses)}` : `${String(count)}G`,
   }));
+}
+
+/**
+ * One schedule entry before calendar geometry is applied: the mode owner
+ * supplies the display `date` plus every mode-neutral game field it can, and
+ * any extra mode-specific fields ride along untouched (they are carried onto
+ * the built game verbatim). `day`/`dateLabel`/`monthKey` are derived here so
+ * they cannot drift between modes.
+ */
+export interface SeasonCalendarEntryDraft {
+  readonly date: Date;
+  readonly key: string;
+  readonly opponentDisplayName: string;
+  readonly opponentTeam?: TeamIdentity | null;
+  readonly seasonKey?: string | null;
+  readonly isHome?: boolean | null;
+  readonly slotLabel?: string | null;
+  readonly scoreLabel?: string | null;
+  readonly result?: 'win' | 'loss' | null;
+  readonly isNext?: boolean;
+  readonly selected?: boolean;
+  readonly inPreview?: boolean;
+  readonly justPlayed?: boolean;
+  readonly disabled?: boolean;
+  readonly detailLabel?: string | null;
+}
+
+/** A built calendar game: its entry fields plus the derived calendar geometry. */
+export type SeasonCalendarBuiltGame<TEntry extends SeasonCalendarEntryDraft> = Omit<
+  TEntry,
+  'date'
+> & {
+  readonly day: number;
+  readonly dateLabel: string;
+  readonly monthKey: string;
+};
+
+export interface SeasonCalendarModel<TGame extends SeasonCalendarGame = SeasonCalendarGame> {
+  readonly months: SeasonCalendarMonth[];
+  readonly games: readonly TGame[];
+  /** First unplayed game unless `nextGameOf` overrides it. */
+  readonly nextGame: TGame | null;
+  /** Last played game unless `latestGameOf` overrides it. */
+  readonly latestGame: TGame | null;
+}
+
+/**
+ * Shared tail of every mode's season-calendar mapper: derives each game's
+ * `day`/`dateLabel`/`monthKey` from its date, buckets months via
+ * {@link buildSeasonMonths}, and resolves the next/latest games. Owners only
+ * supply per-game facts (opponent, score, result, venue, mode extras); pass
+ * `nextGameOf`/`latestGameOf` only when the default (first unplayed / last
+ * played) does not match the mode's rule.
+ */
+export function buildSeasonCalendarModel<TEntry extends SeasonCalendarEntryDraft>(input: {
+  readonly entries: readonly TEntry[];
+  readonly nextGameOf?: (
+    games: readonly SeasonCalendarBuiltGame<TEntry>[],
+  ) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
+  readonly latestGameOf?: (
+    games: readonly SeasonCalendarBuiltGame<TEntry>[],
+  ) => SeasonCalendarBuiltGame<TEntry> | null | undefined;
+}): SeasonCalendarModel<SeasonCalendarBuiltGame<TEntry>> {
+  const games: SeasonCalendarBuiltGame<TEntry>[] = input.entries.map((entry) => {
+    const { date, ...rest } = entry;
+    return {
+      ...rest,
+      day: date.getUTCDate(),
+      dateLabel: formatSeasonShortDateFromDate(date),
+      monthKey: seasonMonthKeyFromDate(date),
+    };
+  });
+  const months = buildSeasonMonths(
+    games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
+  );
+  const resolvedNext = input.nextGameOf?.(games);
+  const nextGame =
+    resolvedNext === undefined
+      ? (games.find((game) => game.result === null || game.result === undefined) ?? null)
+      : resolvedNext;
+  const resolvedLatest = input.latestGameOf?.(games);
+  const latestGame =
+    resolvedLatest === undefined
+      ? ([...games]
+          .reverse()
+          .find((game) => game.result !== null && game.result !== undefined) ?? null)
+      : resolvedLatest;
+  return { months, games, nextGame, latestGame };
 }
 
 /** One header metric on the season sim surface (record, seed, date…). */

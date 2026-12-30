@@ -1,7 +1,11 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
-import { runCommandCreateIdentityShape, runCommandIdentityShape } from './command-envelope.ts';
+import {
+  refineCommandResultStatus,
+  runCommandCreateIdentityShape,
+  runCommandIdentityShape,
+} from './command-envelope.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import {
   CAP_RUSH_OFFER_SIZE,
@@ -598,19 +602,21 @@ export const fullCourtCommandRejectionCodeSchema = z.enum([
   'perk-not-offered',
   'swap-unavailable',
 ]);
-export const fullCourtCommandResultSchema = z.object({
-  schemaVersion: z.literal(FULL_COURT_DRAFT_SCHEMA_VERSION),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  status: z.enum(['accepted', 'rejected']),
-  revisionBefore: z.number().int().nonnegative(),
-  revisionAfter: z.number().int().nonnegative(),
-  stateDigest: fullCourtDigestSchema,
-  rejection: z
-    .object({
-      code: fullCourtCommandRejectionCodeSchema,
-      message: z.string().min(1).max(320),
-    })
-    .nullable(),
-});
+export const fullCourtCommandResultSchema = z
+  .object({
+    schemaVersion: z.literal(FULL_COURT_DRAFT_SCHEMA_VERSION),
+    commandId: commandIdSchema,
+    runId: idSchema,
+    status: z.enum(['accepted', 'rejected']),
+    revisionBefore: z.number().int().nonnegative(),
+    revisionAfter: z.number().int().nonnegative(),
+    stateDigest: fullCourtDigestSchema,
+    rejection: z
+      .object({
+        code: fullCourtCommandRejectionCodeSchema,
+        message: z.string().min(1).max(320),
+      })
+      .nullable(),
+  })
+  .superRefine((result, ctx) => refineCommandResultStatus(result, ctx));
 export type FullCourtCommandResult = z.infer<typeof fullCourtCommandResultSchema>;

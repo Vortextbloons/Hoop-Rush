@@ -20,10 +20,9 @@ export { HavocSimulationExhaustedError } from './battle-error.ts';
 
 /**
  * Unaudited production entrypoints. These never import the semantic replay
- * audit (`battle-audit-semantic.ts`); the audited variants live in
- * `battle-game-audited.ts` and are re-exported alongside these via
- * `game.ts`, so the public `@hoop-rush/engine` surface is unchanged while
- * solo workers can tree-shake the audit code away.
+ * audit (`battle-audit-semantic.ts`); the audited battle variant lives in
+ * `battle-game-audited.ts` and is imported directly where needed, while solo
+ * workers can tree-shake the audit code away.
  */
 
 export interface HavocCoverageAssignment {
@@ -86,9 +85,8 @@ export function simulateValidatedHavocBattleGame(
 }
 
 /**
- * Production bulk path: same seeded result as `simulateAuditedHavocBattleSummary`
- * without the semantic audit replay. The audited variant stays available for
- * tests and parity tooling.
+ * Production bulk path: same seeded result as the recorded simulation without
+ * decoding a playback tape or running the semantic audit replay.
  */
 export function simulateHavocBattleSummary(
   input: HavocBattleInput,

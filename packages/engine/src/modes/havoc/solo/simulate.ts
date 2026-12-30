@@ -16,10 +16,7 @@ import {
   simulateHavocBattleSummary,
   simulateValidatedHavocBattleGame,
 } from '../core/battle-game.ts';
-import {
-  simulateAuditedHavocBattleGame,
-  simulateAuditedHavocBattleSummary,
-} from '../core/battle-game-audited.ts';
+import { simulateAuditedHavocBattleGame } from '../core/battle-game-audited.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 /**
@@ -42,12 +39,6 @@ function simulateSoloBattle(rawInput: HavocGameInput, context: EngineContext) {
 function simulateAuditedSoloBattle(rawInput: HavocGameInput, context: EngineContext) {
   const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
   const simulation = simulateAuditedHavocBattleGame(battleInput, context);
-  return { input, simulation, soloInputDigest };
-}
-
-function simulateAuditedSoloBattleSummary(rawInput: HavocGameInput, context: EngineContext) {
-  const { input, battleInput, soloInputDigest } = soloInputsOf(rawInput);
-  const simulation = simulateAuditedHavocBattleSummary(battleInput, context);
   return { input, simulation, soloInputDigest };
 }
 
@@ -107,8 +98,8 @@ export function simulateHavocGame(
 }
 
 /**
- * Production bulk path: same seeded result as {@link simulateAuditedHavocSummaryGame}
- * without the semantic audit replay.
+ * Production bulk path: same seeded result as the recorded simulation without
+ * decoding a playback tape or running the semantic audit replay.
  */
 export function simulateHavocSummaryGame(
   rawInput: HavocGameInput,
@@ -125,21 +116,4 @@ export function simulateAuditedHavocGame(
   const solo = soloSimulationOf(battle);
   const findings = auditedFindings(battle, solo.result);
   return { ...solo, audit: { ok: findings.length === 0, findings } };
-}
-
-/**
- * Same seeded result and audits as {@link simulateAuditedHavocGame} without the
- * solo tape relabel or typed event decoding. Bulk season simulation does not
- * deliver a tape, so this audits the kernel's compact ledger instead and keeps
- * every accounting guarantee. Replayable tapes come from the recorded path,
- * which replays the same seed.
- */
-export function simulateAuditedHavocSummaryGame(
-  rawInput: HavocGameInput,
-  context: EngineContext,
-): { result: HavocGameResult; audit: HavocGameAudit } {
-  const battle = simulateAuditedSoloBattleSummary(rawInput, context);
-  const result = soloResultOf(battle);
-  const findings = auditedFindings(battle, result);
-  return { result, audit: { ok: findings.length === 0, findings } };
 }

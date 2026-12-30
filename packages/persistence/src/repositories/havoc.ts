@@ -32,7 +32,11 @@ import {
   type HavocVariant,
   type Id,
 } from '@hoop-rush/data-contracts';
-import { evaluateHavocAchievements, havocAchievementFactsFromRun } from '@hoop-rush/engine';
+import {
+  HavocStateDigest,
+  evaluateHavocAchievements,
+  havocAchievementFactsFromRun,
+} from '@hoop-rush/engine';
 import {
   HAVOC_ACTIVE_RECORD_ID,
   havocDigestTextSchema,
@@ -476,7 +480,14 @@ export class DexieHavocRepository {
     const stored = await getParsedRecord(this.db.havocActiveRuns, HAVOC_ACTIVE_RECORD_ID, (row) =>
       parseStored(storedHavocActiveRunSchema, row, 'active run'),
     );
-    return stored === null ? null : this.hydrateState(stored.state);
+    if (stored === null) return null;
+    const hydrated = await this.hydrateState(stored.state);
+    if (HavocStateDigest(hydrated) !== stored.stateDigest) {
+      throw new HavocPersistenceLoadError('corrupt', [
+        'active run state digest does not match its state',
+      ]);
+    }
+    return hydrated;
   }
 
   async clearActiveRun(): Promise<void> {

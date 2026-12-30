@@ -3,13 +3,13 @@ import type {
   HavocBattleResult,
   HavocBattleScoringEntry,
   HavocBattleTape,
+  HavocEvent,
   HavocHomeAway,
+  HavocMutationId,
+  HavocSide,
 } from '@hoop-rush/data-contracts';
-import {
-  havocEventMutationIdOf,
-  havocEventTextOf,
-  mutationNameOf,
-} from '#lib/features/havoc/havoc-presentation.js';
+import { havocMutationDefinitionOf } from '@hoop-rush/engine';
+import { gamecastPeriodLabel } from './gamecast-broadcast-view';
 import { clampedCursorCount, gamecastRevealedCount } from './gamecast-playback';
 
 export interface GamecastBattleAbilityLine {
@@ -42,15 +42,198 @@ export function gamecastBattleAbilityNames(
   return { names, sides, homeName: result.home.displayName, awayName: result.away.displayName };
 }
 
+export function gamecastBattleMutationNameOf(mutationId: HavocMutationId): string {
+  return havocMutationDefinitionOf(mutationId).name;
+}
+
+export interface GamecastBattleEventNameContext {
+  playerName: (instanceId: string) => string;
+  homeName: string;
+  awayName: string;
+  humanSide: HavocHomeAway;
+}
+
+function sideTeamNameOf(context: GamecastBattleEventNameContext, side: HavocSide | HavocHomeAway): string {
+  if (side === 'home') return context.homeName;
+  if (side === 'away') return context.awayName;
+  if (side === 'human') {
+    return context.humanSide === 'home' ? context.homeName : context.awayName;
+  }
+  return context.humanSide === 'home' ? context.awayName : context.homeName;
+}
+
+export function gamecastBattleEventMutationIdOf(
+  event: HavocEvent | HavocBattleEvent,
+): HavocMutationId | null {
+  switch (event.kind) {
+    case 'four-point-dunk':
+      return 'four-point-dunk';
+    case 'golden-assist':
+      return 'golden-assist';
+    case 'heat-check':
+      return 'heat-check';
+    case 'putback':
+      return 'second-chance-jackpot';
+    case 'and-one-bonus':
+      return 'and-one-machine';
+    case 'double-or-nothing-foul':
+      return 'double-or-nothing';
+    case 'turnover-cancelled':
+      return 'possession-refund';
+    case 'possession-refund':
+      return 'possession-refund';
+    case 'rebound-loop':
+      return 'rebound-loop';
+    case 'bounty':
+      return 'the-bounty';
+    case 'foul-relief':
+      return 'foul-thief';
+    case 'roulette':
+      return 'basketball-roulette';
+    case 'clone':
+      return 'clone-army';
+    case 'time-lord':
+      return 'time-lord';
+    case 'body-snatcher':
+      return 'body-snatcher';
+    case 'great-equalizer':
+      return 'the-great-equalizer';
+    case 'buzzer-bandit':
+      return 'buzzer-bandit';
+    case 'charity-casino':
+      return 'charity-casino';
+    case 'fusion-dance':
+      return 'fusion-dance';
+    case 'darwinism':
+      return 'basketball-darwinism';
+    case 'cold-blooded':
+      return 'cold-blooded';
+    case 'triple-threat':
+      return 'triple-threat';
+    case 'oops-all-centers':
+      return 'oops-all-centers';
+    case 'hostile-takeover':
+      return 'hostile-takeover';
+    default:
+      return null;
+  }
+}
+
+export function gamecastBattleEventTextOf(
+  event: HavocEvent | HavocBattleEvent,
+  context: GamecastBattleEventNameContext,
+): string {
+  const name = (instanceId: string): string => context.playerName(instanceId);
+  switch (event.kind) {
+    case 'period-start':
+      return `Start of ${gamecastPeriodLabel(event.period)}`;
+    case 'period-end':
+      return `End of ${gamecastPeriodLabel(event.period)}: ${context.homeName} ${String(event.homeScore)}, ${context.awayName} ${String(event.awayScore)}`;
+    case 'possession-start':
+      return `${sideTeamNameOf(context, event.offenseSide)} possession ${String(event.possessionId)}`;
+    case 'shot-attempt':
+      return `${name(event.shooterInstanceId)} ${event.made ? 'makes' : 'misses'} a ${event.shotKind} (${String(event.nominalPoints)} pts)`;
+    case 'free-throw-attempt':
+      return `${name(event.shooterInstanceId)} ${event.made ? 'makes' : 'misses'} a free throw${event.bonus ? ' (bonus)' : ''}`;
+    case 'rebound':
+      return `${name(event.playerInstanceId)} ${event.offensive ? 'offensive' : 'defensive'} rebound`;
+    case 'assist':
+      return `${name(event.assisterInstanceId)} assists ${name(event.scorerInstanceId)}`;
+    case 'steal':
+      return `${name(event.stealerInstanceId)} steal`;
+    case 'block':
+      return `${name(event.blockerInstanceId)} blocks ${name(event.shooterInstanceId)}`;
+    case 'turnover':
+      return `${name(event.playerInstanceId)} turnover`;
+    case 'turnover-cancelled':
+      return `${name(event.playerInstanceId)} turnover cancelled (Possession Refund)`;
+    case 'foul': {
+      const shooter =
+        event.shooterInstanceId === null ? '' : ` on ${name(event.shooterInstanceId)}`;
+      const bonus =
+        event.freeThrowsAwarded > 0 ? `, ${String(event.freeThrowsAwarded)} free throws` : '';
+      const technical = event.technicalFreeThrows > 0 ? ', technical free throw' : '';
+      return `${name(event.foulerInstanceId)} foul${shooter}${bonus}${technical}`;
+    }
+    case 'substitution':
+      return `${name(event.outInstanceId)} leaves (${event.reason}). ${name(event.inInstanceId)} enters`;
+    case 'shot-clock-violation':
+      return `${sideTeamNameOf(context, event.offenseSide)} shot-clock violation (${String(event.limitSeconds)}s)`;
+    case 'extra-possession':
+      return `Extra possession ${event.outcome} for ${name(event.ownerInstanceId)}`;
+    case 'clone':
+      return `Clone ${event.outcome}: ${name(event.cloneInstanceId)}${event.reason === null ? '' : ` (${event.reason})`}`;
+    case 'time-lord':
+      return `Time Lord: ${sideTeamNameOf(context, event.side)} full clock ${String(event.fullSeconds)}s, rebound clock ${String(event.reboundSeconds)}s (${event.source})`;
+    case 'body-snatcher':
+      return `Body Snatcher ${event.outcome}: ${name(event.ownerInstanceId)} takes ${name(event.targetInstanceId)}`;
+    case 'great-equalizer':
+      return `The Great Equalizer ${event.outcome}: ${String(event.cappedInstanceIds.length)} opponent${event.cappedInstanceIds.length === 1 ? '' : 's'} capped`;
+    case 'four-point-dunk':
+      return `${name(event.shooterInstanceId)} four-point dunk (+1)`;
+    case 'golden-assist':
+      return `${name(event.assisterInstanceId)} golden assist (+1)`;
+    case 'heat-check':
+      return `Heat Check ${event.outcome}`;
+    case 'putback':
+      return `Second Chance Jackpot ${event.outcome}`;
+    case 'and-one-bonus':
+      return `${name(event.shooterInstanceId)} and-one: +${String(event.bonusFreeThrows)} bonus free throw${event.bonusFreeThrows === 1 ? '' : 's'}`;
+    case 'double-or-nothing-foul':
+      return `${name(event.ownerInstanceId)} Double or Nothing: opponent granted ${String(event.freeThrowsGranted)} free throw${event.freeThrowsGranted === 1 ? '' : 's'} on the foul`;
+    case 'possession-refund':
+      return `${name(event.ownerInstanceId)} possession refund. Turnover cancelled`;
+    case 'rebound-loop':
+      return `${name(event.ownerInstanceId)} Rebound Loop #${String(event.reboundOrdinal)}: +${String(event.granted)} extra possession`;
+    case 'bounty': {
+      const blocked =
+        event.blockedInstanceId === null ? '' : ` on ${name(event.blockedInstanceId)}`;
+      return `The Bounty ${event.outcome}${blocked}`;
+    }
+    case 'foul-relief':
+      return `${name(event.ownerInstanceId)} foul relief. Charged fouls now ${String(event.chargedFoulsAfter)}`;
+    case 'roulette':
+      return `${name(event.ownerInstanceId)} Basketball Roulette #${String(event.attemptOrdinal)}: rolled ${String(event.rolled)} on a ${String(event.nominal)}-point attempt`;
+    case 'buzzer-bandit':
+      return `Buzzer Bandit ${event.outcome}: ${name(event.ownerInstanceId)} with ${String(event.shotClockTenths / 10)}s on the clock`;
+    case 'charity-casino':
+      return event.outcome === 'made'
+        ? `Charity Casino: ${name(event.ownerInstanceId)} made free throw worth 3`
+        : `Charity Casino: ${name(event.ownerInstanceId)} missed free throw gifts the opponent 2 points`;
+    case 'fusion-dance':
+      return `Fusion Dance ${event.outcome}: ${name(event.ownerInstanceId)} fuses with ${name(event.donorInstanceId)}`;
+    case 'darwinism':
+      return `Basketball Darwinism: ${name(event.shooterInstanceId)} scoring ratings decay (−${String(event.shooterDecayAfter)})`;
+    case 'cold-blooded':
+      return event.outcome === 'consumed'
+        ? `Cold Blooded payout: ${name(event.ownerInstanceId)} cashes a ${String(event.missStreak)}-miss streak`
+        : event.outcome === 'penalty'
+          ? `Cold Blooded: ${name(event.ownerInstanceId)} cold streak gifts the opponent a point`
+          : `Cold Blooded: ${name(event.ownerInstanceId)} miss streak ${String(event.missStreak)}`;
+    case 'triple-threat':
+      return event.outcome === 'earned'
+        ? `Triple Threat: ${name(event.ownerInstanceId)} completes the quarter trifecta (+6)`
+        : event.outcome === 'reset'
+          ? `Triple Threat: ${name(event.ownerInstanceId)} progress reset by a miss`
+          : `Triple Threat: ${name(event.ownerInstanceId)} hits the ${event.shotClass ?? 'shot'}`;
+    case 'oops-all-centers':
+      return `Oops, All Centers!: ${name(event.ownerInstanceId)} turns five starters into 7'3" centers`;
+    case 'hostile-takeover':
+      return `Hostile Takeover ${event.outcome}: ${name(event.fromInstanceId)} trades ratings with ${name(event.toInstanceId)}`;
+    case 'game-end':
+      return `Final: ${context.homeName} ${String(event.homeScore)}, ${context.awayName} ${String(event.awayScore)}`;
+  }
+}
+
 export function gamecastBattleAbilityLineOf(
   event: HavocBattleEvent,
   source: GamecastBattleAbilityNames,
 ): GamecastBattleAbilityLine | null {
-  const mutationId = havocEventMutationIdOf(event);
+  const mutationId = gamecastBattleEventMutationIdOf(event);
   if (mutationId === null || event.kind === 'turnover-cancelled') return null;
   const owner = 'ownerInstanceId' in event ? event.ownerInstanceId : null;
   const side = 'side' in event ? event.side : owner ? source.sides.get(owner) : undefined;
-  const summary = havocEventTextOf(event, {
+  const summary = gamecastBattleEventTextOf(event, {
     playerName: (id) => source.names.get(id) ?? 'Unknown player',
     homeName: source.homeName,
     awayName: source.awayName,
@@ -62,7 +245,7 @@ export function gamecastBattleAbilityLineOf(
     period: event.period,
     clockSeconds: event.clockSeconds,
     side: side ?? null,
-    ability: mutationNameOf(mutationId),
+    ability: gamecastBattleMutationNameOf(mutationId),
     summary: ownerName && !summary.includes(ownerName) ? `${ownerName}: ${summary}` : summary,
   };
 }

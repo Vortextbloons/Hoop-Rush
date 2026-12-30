@@ -557,7 +557,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
       list.push(line);
       statsByTeam.set(line.teamExternalId, list);
     }
-    const candidateByExternalId = new Map<string, JsonRecord>();
     const teams = teamExternalIds.map((externalId) => {
       const franchiseId = franchiseByExternalId.get(externalId);
       if (franchiseId === undefined) {
@@ -595,7 +594,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
           draftCatalogByVersion,
           priorRosterIds,
         });
-        candidateByExternalId.set(player.externalId, candidate);
         playerCount += 1;
         return candidate;
       });
@@ -646,7 +644,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
     if (starRaw === undefined) {
       throw new Error(`Rewrite: real star ${seed.characterName} missing for ${seed.id}`);
     }
-    const starCandidate = candidateByExternalId.get(starRaw.externalId);
     const realStar = {
       playerId: `p-${starRaw.externalId}`,
       displayName: `${starRaw.firstName} ${starRaw.lastName}`.trim(),
@@ -654,7 +651,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
       rpg: round1(numberOf(starRaw.anchors.reboundsPerGame)),
       apg: round1(numberOf(starRaw.anchors.assistsPerGame)),
     };
-    void starCandidate;
     return {
       id: seed.id,
       seasonKey: seed.seasonKey,
@@ -688,8 +684,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
     };
   });
 
-  const statsRaw = asArray(readJson(join(PUBLIC_DATA, 'manifest.json')));
-  void statsRaw;
   const catalogVersion = 'rewrite-catalog-v1';
   const dataVersion = stringOf(manifest.dataVersion, 'rewrite-local');
   const content = {

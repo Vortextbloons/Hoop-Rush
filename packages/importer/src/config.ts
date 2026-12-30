@@ -8,7 +8,6 @@ export const PUBLIC_DATA =
   process.env.HOOP_RUSH_PUBLIC_DATA ?? join(REPO_ROOT, 'apps', 'web', 'static', 'data');
 export const NBA_ROOT = process.env.HOOP_RUSH_NBA_ROOT ?? join(REPO_ROOT, 'raw-data', 'nba');
 export const RAW_CACHE = join(REPO_ROOT, '.raw_nba_cache');
-mkdirSync(RAW_CACHE, { recursive: true });
 export const DEFAULT_SEASONS = [
   '2026-27',
   '2025-26',

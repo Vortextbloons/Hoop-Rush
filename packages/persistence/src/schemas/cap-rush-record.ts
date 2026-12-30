@@ -88,31 +88,44 @@ export const storedCapRushDraftProgressStateSchema = z.object({
   locked: capRushStoredLockedInputsRefSchema.nullable(),
 });
 
+const storedCapRushDraftProgressRowShape = {
+  saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),
+  recordId: z.literal(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID),
+  runId: idSchema,
+  revision: z.number().int().nonnegative(),
+  stateDigest: capRushDigestSchema,
+  createdAtIso: isoDateSchema,
+  updatedAtIso: isoDateSchema,
+};
+
+function refineStoredCapRushDraftProgressRow(
+  row: {
+    runId: string;
+    revision: number;
+    draft: { runId: string; revision: number; locked: { runId: string } | null };
+  },
+  ctx: z.core.$RefinementCtx,
+): void {
+  if (row.draft.runId !== row.runId) {
+    ctx.addIssue({ code: 'custom', message: 'stored draft run id does not match its row' });
+  }
+  if (row.draft.revision !== row.revision) {
+    ctx.addIssue({ code: 'custom', message: 'stored draft revision does not match its row' });
+  }
+  if (row.draft.locked !== null && row.draft.locked.runId !== row.runId) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'stored locked inputs reference belongs to another run',
+    });
+  }
+}
+
 export const storedCapRushDraftProgressRowSchema = z
   .object({
-    saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),
-    recordId: z.literal(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID),
-    runId: idSchema,
-    revision: z.number().int().nonnegative(),
-    stateDigest: capRushDigestSchema,
+    ...storedCapRushDraftProgressRowShape,
     draft: storedCapRushDraftProgressStateSchema,
-    createdAtIso: isoDateSchema,
-    updatedAtIso: isoDateSchema,
   })
-  .superRefine((row, ctx) => {
-    if (row.draft.runId !== row.runId) {
-      ctx.addIssue({ code: 'custom', message: 'stored draft run id does not match its row' });
-    }
-    if (row.draft.revision !== row.revision) {
-      ctx.addIssue({ code: 'custom', message: 'stored draft revision does not match its row' });
-    }
-    if (row.draft.locked !== null && row.draft.locked.runId !== row.runId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored locked inputs reference belongs to another run',
-      });
-    }
-  });
+  .superRefine(refineStoredCapRushDraftProgressRow);
 export type StoredCapRushDraftProgressRow = z.infer<typeof storedCapRushDraftProgressRowSchema>;
 
 /**
@@ -123,33 +136,14 @@ export type StoredCapRushDraftProgressRow = z.infer<typeof storedCapRushDraftPro
  */
 export const storedCapRushDraftProgressEnvelopeRowSchema = z
   .object({
-    saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),
-    recordId: z.literal(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID),
-    runId: idSchema,
-    revision: z.number().int().nonnegative(),
-    stateDigest: capRushDigestSchema,
+    ...storedCapRushDraftProgressRowShape,
     draft: z.object({
       runId: idSchema,
       revision: z.number().int().nonnegative(),
       locked: capRushStoredLockedInputsRefSchema.nullable(),
     }),
-    createdAtIso: isoDateSchema,
-    updatedAtIso: isoDateSchema,
   })
-  .superRefine((row, ctx) => {
-    if (row.draft.runId !== row.runId) {
-      ctx.addIssue({ code: 'custom', message: 'stored draft run id does not match its row' });
-    }
-    if (row.draft.revision !== row.revision) {
-      ctx.addIssue({ code: 'custom', message: 'stored draft revision does not match its row' });
-    }
-    if (row.draft.locked !== null && row.draft.locked.runId !== row.runId) {
-      ctx.addIssue({
-        code: 'custom',
-        message: 'stored locked inputs reference belongs to another run',
-      });
-    }
-  });
+  .superRefine(refineStoredCapRushDraftProgressRow);
 
 export const storedCapRushLockedInputsRowSchema = z
   .object({

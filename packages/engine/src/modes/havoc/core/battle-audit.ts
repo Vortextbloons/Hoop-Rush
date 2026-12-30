@@ -12,11 +12,7 @@ import { havocBattleResultSchema } from '@hoop-rush/data-contracts';
 import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS } from '../../../sim/clock.ts';
 import type { SideIndex } from '../../../sim/recorder.ts';
 import { havocBattleGameInputDigest } from './battle-digests.ts';
-import { createLedgerAuditReader } from './battle-audit-ledger-reader.ts';
-import type { AuditParticipantRecord } from './battle-audit-reader.ts';
-import { auditBattleSemanticStream } from './battle-audit-semantic.ts';
-import { createTapeAuditReader } from './battle-audit-tape-reader.ts';
-import type { HavocBattleLedger } from './battle-ledger.ts';
+import { auditBattleSemanticStream, type AuditParticipantRecord } from './battle-audit-semantic.ts';
 
 const REGULATION_SECONDS = 4 * REGULATION_PERIOD_SECONDS;
 
@@ -67,9 +63,8 @@ export interface HavocBattleAuditFacts {
 }
 
 /**
- * Shared identity, result-ledger, court-time, and rollup checks. Both the full
- * tape audit and the playback-free compact ledger audit use these unchanged.
- * Returns `null` when the result fails its schema, which stops the audit.
+ * Shared identity, result-ledger, court-time, and rollup checks. Returns `null`
+ * when the result fails its schema, which stops the audit.
  */
 function auditBattleIdentity(
   input: HavocBattleInput,
@@ -194,37 +189,8 @@ export function auditHavocBattleGame(
       fail('tape-identity', 'tape game number differs from input');
     if (tape.variant !== input.variant) fail('tape-identity', 'tape variant differs from input');
     if (tape.seed !== input.seed) fail('tape-identity', 'tape seed differs from input');
-    auditBattleSemanticStream(
-      createTapeAuditReader(input, tape, result, participants),
-      result,
-      input,
-      fail,
-    );
+    auditBattleSemanticStream(input, result, tape, participants, fail);
   }
-
-  return { ok: findings.length === 0, findings };
-}
-
-/**
- * Audits the kernel's compact numeric ledger directly. It performs exactly the
- * checks the full tape audit performs, but without materializing typed event or
- * scoring objects. Used only by callers that never deliver a playback tape.
- */
-export function auditHavocBattleLedger(
-  input: HavocBattleInput,
-  result: HavocBattleResult,
-  ledger: HavocBattleLedger,
-  facts: HavocBattleAuditFacts = {},
-): HavocGameAudit {
-  const findings: HavocAuditFinding[] = [];
-  const fail = (code: string, message: string): void => {
-    if (findings.length < 200) findings.push({ code, message: message.slice(0, 512) });
-  };
-
-  const participants = auditBattleIdentity(input, result, facts, fail);
-  if (participants === null) return { ok: false, findings };
-
-  auditBattleSemanticStream(createLedgerAuditReader(ledger, result), result, input, fail);
 
   return { ok: findings.length === 0, findings };
 }

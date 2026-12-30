@@ -1,4 +1,5 @@
 import { GAME_TAPE_STAT_FIELDS, type GameTapeTrip } from '@hoop-rush/data-contracts';
+import { formatClock } from '#lib/format.js';
 import { clampedCursorCount } from './gamecast-playback';
 import type { GamecastParticipantId, GamecastRecordedGame } from './gamecast-types';
 
@@ -89,6 +90,11 @@ function summarizeTrip(output: GamecastRecordedGame, trip: GameTapeTrip): string
 export function gamecastPeriodLabel(period: number): string {
   if (period <= 4) return `Q${String(period)}`;
   return `OT${String(period - 4)}`;
+}
+
+/** "11:23" for a tape clock in seconds, clamped/floored like the feed default. */
+export function formatGamecastClock(totalSeconds: number): string {
+  return formatClock(Math.max(0, Math.floor(totalSeconds)));
 }
 
 export function gamecastTeamOf(

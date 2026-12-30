@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
-import { runCommandCreateIdentityShape, runCommandIdentityShape } from './command-envelope.ts';
+import {
+  refineCommandResultStatus,
+  runCommandCreateIdentityShape,
+  runCommandIdentityShape,
+} from './command-envelope.ts';
 import { positionSchema } from './positions.ts';
 import {
   CAP_RUSH_DRAFT_ROUNDS,
@@ -182,19 +186,21 @@ export const capRushCommandRejectionCodeSchema = z.enum([
   'postseason-complete',
   'abandoned',
 ]);
-export const capRushCommandResultSchema = z.object({
-  schemaVersion: z.literal(CAP_RUSH_SCHEMA_VERSION),
-  commandId: commandIdSchema,
-  runId: idSchema,
-  status: z.enum(['accepted', 'rejected']),
-  revisionBefore: z.number().int().nonnegative(),
-  revisionAfter: z.number().int().nonnegative(),
-  stateDigest: capRushDigestSchema,
-  rejection: z
-    .object({
-      code: capRushCommandRejectionCodeSchema,
-      message: z.string().min(1).max(320),
-    })
-    .nullable(),
-});
+export const capRushCommandResultSchema = z
+  .object({
+    schemaVersion: z.literal(CAP_RUSH_SCHEMA_VERSION),
+    commandId: commandIdSchema,
+    runId: idSchema,
+    status: z.enum(['accepted', 'rejected']),
+    revisionBefore: z.number().int().nonnegative(),
+    revisionAfter: z.number().int().nonnegative(),
+    stateDigest: capRushDigestSchema,
+    rejection: z
+      .object({
+        code: capRushCommandRejectionCodeSchema,
+        message: z.string().min(1).max(320),
+      })
+      .nullable(),
+  })
+  .superRefine((result, ctx) => refineCommandResultStatus(result, ctx));
 export type CapRushCommandResult = z.infer<typeof capRushCommandResultSchema>;

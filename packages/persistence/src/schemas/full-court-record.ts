@@ -43,6 +43,15 @@ export type StoredFullCourtDraft = z.infer<typeof fullCourtDraftRecordSchema>;
 
 export const FULL_COURT_ACTIVE_RECORD_ID = 'active';
 
+/**
+ * Durable active-run pointer. Unlike the other Full Court records it carries
+ * no `saveSchemaVersion`: the row is only a `{ recordId, runId }` pointer and
+ * every row already stored by `DexieFullCourtDraftRepository` lacks the
+ * field, so making it required would reject existing saves as corrupt. An
+ * optional field would add nothing today (no writer emits one and there is
+ * no pointer-specific version constant in data-contracts); versioning stays
+ * on the referenced draft/season records, which are validated on load.
+ */
 export const fullCourtActiveRunRecordSchema = z.object({
   recordId: z.literal(FULL_COURT_ACTIVE_RECORD_ID),
   runId: idSchema,

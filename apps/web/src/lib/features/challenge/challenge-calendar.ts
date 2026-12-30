@@ -1,14 +1,12 @@
 import type { ChallengeRun } from '@hoop-rush/data-contracts';
 import {
-  buildSeasonMonths,
+  buildSeasonCalendarModel,
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
 import {
-  formatSeasonShortDate,
   seasonCalendarDate,
   seasonGameDayOffsetForSlot,
-  seasonMonthKey,
 } from '#lib/season-calendar-dates.js';
 
 /** Synthetic season anchor for Challenge calendar display (2024-25). */
@@ -41,19 +39,18 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
   const byGameNumber = new Map(run.games.map((game) => [game.gameNumber, game]));
   const nextGameNumber = run.games.length >= 82 ? null : run.games.length + 1;
 
-  const games: ChallengeCalendarGame[] = [];
+  const entries = [];
   for (let slot = 1; slot <= 82; slot += 1) {
     const entry = run.bracket.schedule[slot - 1];
     const opponent = entry === undefined ? undefined : opponents.get(entry.opponentId);
-    const dayOffset = seasonGameDayOffsetForSlot(slot);
-    const date = seasonCalendarDate(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset);
     const result = byGameNumber.get(slot) ?? null;
-    games.push({
+    entries.push({
+      date: seasonCalendarDate(
+        CHALLENGE_CALENDAR_SEASON_YEAR,
+        seasonGameDayOffsetForSlot(slot),
+      ),
       key: `challenge-${String(slot)}`,
       gameNumber: slot,
-      day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDate(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset),
-      monthKey: seasonMonthKey(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset),
       opponentDisplayName: opponent?.displayName ?? 'Opponent',
       seasonKey: opponent?.seasonKey ?? null,
       // Bracket fixtures are venue-neutral: no home/away tint or vs/@ prefix.
@@ -69,14 +66,6 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
     });
   }
 
-  const months = buildSeasonMonths(
-    games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
-  );
-  return {
-    months,
-    games,
-    playedCount: run.games.length,
-    nextGame: nextGameNumber === null ? null : (games[nextGameNumber - 1] ?? null),
-    latestGame: run.games.length === 0 ? null : (games[run.games.length - 1] ?? null),
-  };
+  const { months, games, nextGame, latestGame } = buildSeasonCalendarModel({ entries });
+  return { months, games, playedCount: run.games.length, nextGame, latestGame };
 }

@@ -637,6 +637,37 @@ describe('HavocMultiplayerSession lifecycle', () => {
     });
   }
 
+  it('retries a stale command after resyncing and keeps its command id', async () => {
+    const h = await createHarness({ seed: ROOM_SEED });
+    const original = h.transport.submitCommand.bind(h.transport);
+    const submitted: HavocMultiplayerCommand[] = [];
+    let injectStale = true;
+    vi.spyOn(h.transport, 'submitCommand').mockImplementation(async (command) => {
+      submitted.push(command);
+      if (injectStale && command.actorParticipantId === 'p1' && command.payload.kind === 'ready') {
+        injectStale = false;
+        const peer = await h.submit('p2', { kind: 'ready' });
+        return { ...peer, accepted: false, rejectionCode: 'stale-revision' };
+      }
+      return original(command);
+    });
+    await h.session.attach(h.roomId);
+    await h.session.setReady();
+    const p1Commands = submitted.filter((command) => command.actorParticipantId === 'p1');
+    expect(p1Commands).toHaveLength(2);
+    expect(p1Commands[0]?.commandId).toBe(p1Commands[1]?.commandId);
+    const initialRevision = p1Commands[0]?.expectedRevision;
+    expect(initialRevision).toBeNumber();
+    expect(p1Commands.map((command) => command.expectedRevision)).toEqual([
+      initialRevision,
+      (initialRevision ?? 0) + 1,
+    ]);
+    expect(
+      (await h.snapshot()).members.find((member) => member.participantId === 'p1')?.ready,
+    ).toBe(true);
+    h.session.dispose();
+  });
+
   it('passes the requested variant through room creation', async () => {
     const h = await createHarness({ seed: ROOM_SEED });
     const created = await h.session.createRoom('curated');

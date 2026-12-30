@@ -6,6 +6,7 @@ import {
 import {
   createCodedErrorPoster,
   createParsedMessagePoster,
+  createWorkerYield,
   listenForWorkerRequests,
 } from '../lib/workers/worker-protocol';
 import {
@@ -17,6 +18,8 @@ import {
 
 const engineContext = createEngineContext();
 const FAILURE_MESSAGE = 'unknown rewrite worker failure';
+const YIELD_INTERVAL_MS = 8;
+const cancelledRequests = new Set<string>();
 
 const post = createParsedMessagePoster(rewriteWorkerMessageSchema);
 const postError = createCodedErrorPoster(
@@ -26,10 +29,16 @@ const postError = createCodedErrorPoster(
   FAILURE_MESSAGE,
 );
 
-function simulateRegular(request: RewriteWorkerRegularRequest): void {
+async function simulateRegular(request: RewriteWorkerRegularRequest): Promise<void> {
   let current = request.state;
   const total = Math.min(request.count, Math.max(0, 82 - current.completedRegularSlots));
+  const yieldIfDue = createWorkerYield(YIELD_INTERVAL_MS);
   for (let completed = 1; completed <= total; completed += 1) {
+    if (cancelledRequests.has(request.requestId)) {
+      cancelledRequests.delete(request.requestId);
+      postError(request.requestId, 'cancelled', 'rewrite simulation cancelled');
+      return;
+    }
     const gamesBefore = current.games.length;
     const slot = current.completedRegularSlots + 1;
     current = advanceRewriteRegular(
@@ -71,6 +80,8 @@ function simulateRegular(request: RewriteWorkerRegularRequest): void {
             },
           }),
     });
+    const pause = yieldIfDue();
+    if (pause !== null) await pause;
   }
   post({
     schemaVersion: REWRITE_WORKER_WIRE_SCHEMA_VERSION,
@@ -83,9 +94,20 @@ function simulateRegular(request: RewriteWorkerRegularRequest): void {
 listenForWorkerRequests(
   rewriteWorkerRequestSchema,
   (request) => {
+    if (request.type === 'rewrite-cancel') {
+      cancelledRequests.add(request.requestId);
+      return;
+    }
+    if (request.type === 'rewrite-simulate-regular') {
+      void simulateRegular(request).catch((error: unknown) => {
+        postError(request.requestId, 'internal', error);
+      });
+      return;
+    }
     try {
-      if (request.type === 'rewrite-simulate-regular') {
-        simulateRegular(request);
+      if (cancelledRequests.has(request.requestId)) {
+        cancelledRequests.delete(request.requestId);
+        postError(request.requestId, 'cancelled', 'rewrite simulation cancelled');
         return;
       }
       const next = advanceRewritePlayoffs(

@@ -7,9 +7,8 @@ import type {
 import { havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { creationScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
-import { meanTripSeconds } from './clock.ts';
 import { ENGINE_CONSTANTS as C } from './constants.ts';
-import { nonShootingFoulProbability, shootingFoulProbability } from './fouls.ts';
+import { shootingFoulProbability } from './fouls.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { prepareTeam, type TeamPrep } from './prepare.ts';
 import type { GameRecorder, RecorderPlayer, RecorderSide, SideIndex } from './recorder.ts';
@@ -25,7 +24,11 @@ import {
   encodeTeamActionAndShotTables,
   encodeTeamPickTables,
 } from './possession-tables.ts';
-import { POSSESSION_WASM_BYTES } from './wasm/possession-wasm.gen.ts';
+import {
+  getPossessionWasmModule,
+  possessionProfileFields,
+  shootingFoulRatesForPair,
+} from './wasm-host.ts';
 import {
   POSSESSION_DYNAMIC_DOUBLES,
   POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET,
@@ -151,10 +154,6 @@ const playerAssistPasserCache = new WeakMap<
 >();
 const playerFinisherCache = new WeakMap<SimulationPlayer, Float64Array>();
 const playerContestCache = new WeakMap<SimulationPlayer, Map<number, Float64Array>>();
-const shootingFoulCache = new WeakMap<
-  EraSimulationProfile,
-  WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>
->();
 const staticScratch = new Float64Array(POSSESSION_INPUT_DOUBLES);
 const assistZoneFactors = new Float64Array(SHOT_ZONES.map(assistZoneFactor));
 const assistActionFactors = new Float64Array(ACTION_TYPES.map(assistActionFactor));
@@ -343,34 +342,6 @@ function contestPenaltiesForPlayer(
   return cached;
 }
 
-function shootingFoulRatesForPair(
-  shooter: SimulationPlayer,
-  defender: SimulationPlayer,
-  profile: EraSimulationProfile,
-): Float64Array {
-  let byShooter = shootingFoulCache.get(profile);
-  if (byShooter === undefined) {
-    byShooter = new WeakMap();
-    shootingFoulCache.set(profile, byShooter);
-  }
-  let byDefender = byShooter.get(shooter);
-  if (byDefender === undefined) {
-    byDefender = new WeakMap();
-    byShooter.set(shooter, byDefender);
-  }
-  let rates = byDefender.get(defender);
-  if (rates === undefined) {
-    rates = new Float64Array(SHOT_ZONES.length);
-    for (let zoneIndex = 0; zoneIndex < SHOT_ZONES.length; zoneIndex += 1) {
-      const zone = SHOT_ZONES[zoneIndex];
-      if (zone === undefined) continue;
-      rates[zoneIndex] = shootingFoulProbability(shooter, defender, zone, profile);
-    }
-    byDefender.set(defender, rates);
-  }
-  return rates;
-}
-
 class Float64Writer {
   buffer: Float64Array;
   length = 0;
@@ -436,8 +407,6 @@ interface Runtime {
   entries: StaticLayout[];
   currentOffense: SideIndex;
 }
-
-let compiled: WebAssembly.Module | undefined;
 
 function playerVersion(player: SimulationPlayer): string {
   const version = player.playerVersionId;
@@ -852,30 +821,13 @@ function buildStatic(ctx: TripContext, directToWasm: boolean): StaticLayout {
   };
   buffer[0] = 1;
   buffer[1] = 0;
-  buffer[2] = meanTripSeconds(profile);
-  buffer[3] = eraPoss;
-  buffer[4] = ctx.passingAnchorFactor;
-  buffer[5] = C.minimumStartSeconds;
-  buffer[6] = C.minimumTripSeconds;
-  buffer[7] = C.shotClockSeconds;
-  buffer[8] = C.inboundConsumption;
-  buffer[9] = C.continuationConsumption;
-  buffer[10] = nonShootingFoulProbability(profile);
-  buffer[11] = C.offensiveFoulShare;
-  buffer[12] = C.foulTroubleStart;
-  buffer[13] = C.foulAvoidancePerFoulSquared;
-  buffer[14] = C.foulAvoidanceFloor;
-  buffer[15] = C.bonusFoulsRegulation;
-  buffer[16] = C.bonusFoulsOvertime;
-  buffer[17] = C.fouledShotMakeScale;
   buffer[18] = ctx.havoc !== undefined ? 1 : 0;
   buffer[19] = ctx.effects !== undefined ? 1 : 0;
   buffer[20] = ctx.apron !== undefined ? 1 : 0;
-  buffer[21] = profile.parameters.offensiveReboundRate;
-  buffer[22] = C.offensiveReboundScale;
-  buffer[23] = C.offensiveReboundRange;
-  buffer[24] = C.offensiveReboundRimBonus;
-  buffer[25] = C.offensiveReboundPerimeterPenalty;
+  const profileFields = possessionProfileFields(profile, ctx.passingAnchorFactor);
+  for (let index = 0; index < profileFields.length; index += 1) {
+    buffer[index < 16 ? index + 2 : index + 5] = profileFields[index] ?? 0;
+  }
   buffer[26] = ctx.disqualificationLimit ?? 0;
   buffer[27] = counts[0];
   buffer[28] = counts[1];
@@ -1140,7 +1092,6 @@ function dynamicView(pointer: number, length: number): Float64Array {
 
 function wasmRuntime(): PossessionWasm {
   if (sharedWasm !== null) return sharedWasm;
-  compiled ??= new WebAssembly.Module(POSSESSION_WASM_BYTES);
   const kernel = (): PossessionWasm => {
     if (sharedWasm === null) throw new Error('possession: kernel is not initialized');
     return sharedWasm;
@@ -1151,7 +1102,7 @@ function wasmRuntime(): PossessionWasm {
     if (activeRuntime === null) throw new Error('possession: no active trip runtime');
     return activeRuntime;
   };
-  const instance = new WebAssembly.Instance(compiled, {
+  const instance = new WebAssembly.Instance(getPossessionWasmModule(), {
     env: {
       derived_create: () => {
         throw new Error('possession: derived RNG requires battle context');

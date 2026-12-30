@@ -1,14 +1,12 @@
 import type { FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
 import {
-  buildSeasonMonths,
+  buildSeasonCalendarModel,
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
 import {
-  formatSeasonShortDateFromDate,
   seasonCalendarDateFromKey,
   seasonGameDayOffsetForSlot,
-  seasonMonthKeyFromDate,
 } from '#lib/season-calendar-dates.js';
 
 /**
@@ -52,10 +50,9 @@ export function buildFixedFiveCalendar(input: {
     }
   }
 
-  const games: FixedFiveCalendarGame[] = [];
+  const entries = [];
   for (let slot = 1; slot <= totalGames; slot += 1) {
     const entry = byGameNumber.get(slot) ?? null;
-    const date = seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot));
     let opponentDisplayName = 'Opponent';
     let isHome: boolean | undefined;
     let scoreLabel: string | null = null;
@@ -76,12 +73,10 @@ export function buildFixedFiveCalendar(input: {
         ? `${String(game.home.box.points)}–${String(game.away.box.points)}`
         : `${String(game.away.box.points)}–${String(game.home.box.points)}`;
     }
-    games.push({
+    entries.push({
+      date: seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot)),
       key: `fixed-five-${String(slot)}`,
       gameNumber: slot,
-      day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDateFromDate(date),
-      monthKey: seasonMonthKeyFromDate(date),
       opponentDisplayName,
       isHome,
       slotLabel: `G${String(slot)}`,
@@ -91,17 +86,11 @@ export function buildFixedFiveCalendar(input: {
     });
   }
 
-  const latestGameNumber = Math.max(0, ...byGameNumber.keys());
-  const revealed = games.filter((game) => game.result !== null);
-  const latestGame = latestGameNumber > 0 ? (games[latestGameNumber - 1] ?? null) : null;
-  const nextGame = games.find((game) => game.result === null) ?? null;
-
+  const { months, games, nextGame, latestGame } = buildSeasonCalendarModel({ entries });
   return {
-    months: buildSeasonMonths(
-      games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
-    ),
+    months,
     games,
-    revealedCount: revealed.length,
+    revealedCount: games.filter((game) => game.result !== null).length,
     nextGame,
     latestGame,
   };

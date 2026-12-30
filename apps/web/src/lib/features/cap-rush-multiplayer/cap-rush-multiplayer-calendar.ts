@@ -1,13 +1,11 @@
 import {
-  buildSeasonMonths,
+  buildSeasonCalendarModel,
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
 import {
-  formatSeasonShortDateFromDate,
   seasonCalendarDateFromKey,
   seasonGameDayOffsetForSlot,
-  seasonMonthKeyFromDate,
 } from '#lib/season-calendar-dates.js';
 import type { CapRushSeatScheduleCell } from './cap-rush-multiplayer-presentation.js';
 
@@ -33,16 +31,13 @@ export function buildCapRushMultiplayerCalendar(input: {
 }): CapRushMultiplayerCalendarModel {
   const seasonKey = input.seasonKey ?? '2024-25';
   const nextSlot = input.cells.find((cell) => cell.won === null)?.slot ?? null;
-  const games: CapRushMultiplayerCalendarGame[] = input.cells.map((cell) => {
-    const date = seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(cell.slot));
-    return {
+  return buildSeasonCalendarModel({
+    entries: input.cells.map((cell) => ({
+      date: seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(cell.slot)),
       key: cell.gameId,
       gameId: cell.gameId,
       slot: cell.slot,
       h2h: cell.h2h,
-      day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDateFromDate(date),
-      monthKey: seasonMonthKeyFromDate(date),
       opponentDisplayName: input.opponentNameOf(cell.opponentId),
       isHome: cell.humanHome,
       slotLabel: cell.h2h ? `G${String(cell.slot)} · H2H` : `G${String(cell.slot)}`,
@@ -52,16 +47,6 @@ export function buildCapRushMultiplayerCalendar(input: {
           : `${String(cell.pointsFor)}–${String(cell.pointsAgainst)}`,
       result: cell.won === null ? null : cell.won ? 'win' : 'loss',
       isNext: cell.slot === nextSlot,
-    };
+    })),
   });
-  const nextGame = games.find((game) => game.result === null) ?? null;
-  const latestGame = [...games].reverse().find((game) => game.result !== null) ?? null;
-  return {
-    months: buildSeasonMonths(
-      games.map((game) => ({ monthKey: game.monthKey, result: game.result })),
-    ),
-    games,
-    nextGame,
-    latestGame,
-  };
 }

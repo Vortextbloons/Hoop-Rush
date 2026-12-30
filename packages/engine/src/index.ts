@@ -48,7 +48,6 @@ export {
   type FranchiseCandidates,
 } from './bracket/generator.ts';
 export { toSimulationPlayer } from './modes/sandbox/adapters.ts';
-export { simulateChallengeAttempts } from './modes/sandbox/selection.ts';
 import {
   classicRollSeed,
   sortClassicCatalog,

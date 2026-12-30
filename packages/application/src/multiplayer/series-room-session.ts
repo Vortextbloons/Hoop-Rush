@@ -140,6 +140,10 @@ export abstract class SeriesRoomSession<
   protected abstract confirmPayload(output: TMode['output'], verified: boolean): TMode['payload'];
   protected abstract proposeWinner(output: TMode['output']): SeriesParticipantId;
 
+  protected retryStaleCommands(): boolean {
+    return false;
+  }
+
   /**
    * Produce one game's output for a game number.
    *
@@ -154,6 +158,11 @@ export abstract class SeriesRoomSession<
 
   /** Persist a freshly simulated output before it may be published. */
   protected abstract persistOutput(output: TMode['output']): Promise<void>;
+
+  protected override applySnapshot(snapshot: TMode['snapshot'], publish = true): void {
+    super.applySnapshot(snapshot, publish);
+    if (this.snapshot?.phase === 'integrity-failed') this.integrityFailed = true;
+  }
 
   protected override restoreStoredState(stored: TMode['storedVerification']): void {
     this.setVerification(stored);
@@ -567,6 +576,7 @@ export abstract class SeriesRoomSession<
         submit: (command) => this.deps.transport.submitCommand(command),
         sync: () => this.syncFromServer(),
         rejectedLabel: this.rejectedLabel,
+        retryStale: this.retryStaleCommands(),
       });
       this.publish();
       return (await pending) === 'accepted';

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   buildSeasonCalendarBoard,
+  buildSeasonCalendarModel,
   buildSeasonMonths,
   formatSeasonSimStatus,
   seasonGameAriaLabel,
@@ -214,6 +215,57 @@ describe('season calendar dates', () => {
     expect(seasonGameDayOffsetForSlot(11)).toBe(31);
     expect(seasonGameDayOffsetForSlot(22)).toBe(64);
     expect(seasonGameDayOffsetForSlot(82)).toBe(246);
+  });
+});
+
+describe('buildSeasonCalendarModel', () => {
+  test('derives day/dateLabel/monthKey, buckets months, and resolves next/latest', () => {
+    const model = buildSeasonCalendarModel({
+      entries: [
+        {
+          date: seasonCalendarDate(2024, seasonGameDayOffsetForSlot(1)),
+          key: 'g1',
+          gameNumber: 1,
+          opponentDisplayName: 'Boston Celtics',
+          result: 'win',
+          scoreLabel: '112–108',
+        },
+        {
+          date: seasonCalendarDate(2024, seasonGameDayOffsetForSlot(2)),
+          key: 'g2',
+          gameNumber: 2,
+          opponentDisplayName: 'Miami Heat',
+          result: null,
+        },
+      ],
+    });
+    expect(model.games[0]).toMatchObject({
+      gameNumber: 1,
+      day: 27,
+      dateLabel: 'Oct 27',
+      monthKey: '2024-10',
+    });
+    expect(model.months).toEqual([
+      { key: '2024-10', label: 'October 2024', shortLabel: 'Oct', meta: '1–0' },
+    ]);
+    expect(model.nextGame?.gameNumber).toBe(2);
+    expect(model.latestGame?.gameNumber).toBe(1);
+  });
+
+  test('honours an explicit null next game instead of the first unplayed slot', () => {
+    const model = buildSeasonCalendarModel({
+      entries: [
+        {
+          date: seasonCalendarDate(2024, 0),
+          key: 'g1',
+          opponentDisplayName: 'Boston Celtics',
+          result: null,
+        },
+      ],
+      nextGameOf: () => null,
+    });
+    expect(model.nextGame).toBeNull();
+    expect(model.latestGame).toBeNull();
   });
 });
 

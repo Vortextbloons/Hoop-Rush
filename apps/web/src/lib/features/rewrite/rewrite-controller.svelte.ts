@@ -504,7 +504,9 @@ export class RewriteController {
       if (current !== before) {
         await this.#persist(current).catch(() => undefined);
       }
-      if (!this.#disposed) this.error = errorMessageOf(error);
+      // A cancelled worker job (stop/dispose) is expected, not a failure to report.
+      const message = errorMessageOf(error);
+      if (!this.#disposed && !message.startsWith('cancelled:')) this.error = message;
     } finally {
       this.simulating = false;
       this.stopRequested = false;

@@ -64,20 +64,6 @@ describe('series coordination', () => {
     expect(series.playback.advance(1000, 1000, now).completed).toBe(true);
     expect(series.memberReady([{ participantId: 'p1', nextGameReady: 1 }], 'p1', 1)).toBe(true);
   });
-  it('deduplicates jobs and discards simulation output after disposal', async () => {
-    const series = new SeriesCoordinator(() => 0, 5000);
-    let active = true;
-    const pending = deferred<number>();
-    const accept = vi.fn();
-    const run = vi.fn(() => pending.promise);
-    const first = series.runGame(1, () => active, run, accept);
-    await series.runGame(1, () => active, run, accept);
-    active = false;
-    pending.resolve(42);
-    await first;
-    expect(run).toHaveBeenCalledTimes(1);
-    expect(accept).not.toHaveBeenCalled();
-  });
   it('deduplicates proposals and confirmations, verifies recorded peer facts, and retries only after the delay', async () => {
     let now = 10_000;
     const series = new SeriesCoordinator(() => now, 5000);

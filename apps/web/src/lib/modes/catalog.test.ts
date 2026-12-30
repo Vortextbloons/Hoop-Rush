@@ -42,7 +42,7 @@ describe('mode catalog', () => {
     expect(byId.get('cap-rush')?.solo?.history?.href).toBe('cap-rush/history/');
     expect(byId.get('havoc')?.solo?.history?.href).toBe('havoc/history/');
     expect(byId.get('rewrite')?.solo?.history).toBeUndefined();
-    expect(byId.get('full-court')?.solo?.history).toBeUndefined();
+    expect(byId.get('full-court')?.solo?.history?.href).toBe('full-court/history/');
   });
 
   it.each(multiplayerGameKindSchema.options)(

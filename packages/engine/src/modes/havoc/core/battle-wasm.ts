@@ -19,10 +19,8 @@ import {
   REQUIRED_RATING_KEYS,
   havocAuthoritativeChannelSchema,
 } from '@hoop-rush/data-contracts';
-import { ENGINE_CONSTANTS as C } from '../../../sim/constants.ts';
-import { meanTripSeconds, MAX_PERIODS_HARD_CAP } from '../../../sim/clock.ts';
+import { MAX_PERIODS_HARD_CAP } from '../../../sim/clock.ts';
 import { HavocSimulationExhaustedError } from './battle-error.ts';
-import { nonShootingFoulProbability } from '../../../sim/fouls.ts';
 import { prepareTeam, type TeamPrep } from '../../../sim/prepare.ts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import type { HavocEvidence } from '../../../sim/havoc-runtime.ts';
@@ -49,7 +47,11 @@ import {
   buildBlockVariants,
   buildShotVariants,
 } from '../../../sim/possession-wasm.ts';
-import { POSSESSION_WASM_BYTES } from '../../../sim/wasm/possession-wasm.gen.ts';
+import {
+  getPossessionWasmModule,
+  possessionProfileFields,
+  shootingFoulRatesForPair,
+} from '../../../sim/wasm-host.ts';
 import {
   BATTLE_EVENT_FIELDS,
   BATTLE_SCORING_FIELDS,
@@ -229,7 +231,6 @@ export interface BattleKernel {
   apron_fact_ordinal(handle: number, index: number): number;
 }
 
-let compiled: WebAssembly.Module | undefined;
 let kernel: BattleKernel | null = null;
 let activeExternalRng: Rng | null = null;
 let derivedFactory: EngineContext['rngFactory'] | null = null;
@@ -259,8 +260,7 @@ function currentKernel(): BattleKernel {
 
 export function battleKernel(): BattleKernel {
   if (kernel !== null) return kernel;
-  compiled ??= new WebAssembly.Module(POSSESSION_WASM_BYTES);
-  const instance = new WebAssembly.Instance(compiled, {
+  const instance = new WebAssembly.Instance(getPossessionWasmModule(), {
     env: {
       derived_create: (pointer: number, length: number) => {
         if (derivedFactory === null) throw new Error('battle: missing derived RNG factory');
@@ -532,30 +532,10 @@ const constantFieldsCache = new WeakMap<EraSimulationProfile, readonly number[]>
 function battleConstantFields(profile: EraSimulationProfile): readonly number[] {
   const cached = constantFieldsCache.get(profile);
   if (cached !== undefined) return cached;
-  const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
-  const fields = [
-    meanTripSeconds(profile),
-    eraPoss,
+  const fields = possessionProfileFields(
+    profile,
     0.5 + (profile.parameters.assistAnchorRating - 50) / 100,
-    C.minimumStartSeconds,
-    C.minimumTripSeconds,
-    C.shotClockSeconds,
-    C.inboundConsumption,
-    C.continuationConsumption,
-    nonShootingFoulProbability(profile),
-    C.offensiveFoulShare,
-    C.foulTroubleStart,
-    C.foulAvoidancePerFoulSquared,
-    C.foulAvoidanceFloor,
-    C.bonusFoulsRegulation,
-    C.bonusFoulsOvertime,
-    C.fouledShotMakeScale,
-    profile.parameters.offensiveReboundRate,
-    C.offensiveReboundScale,
-    C.offensiveReboundRange,
-    C.offensiveReboundRimBonus,
-    C.offensiveReboundPerimeterPenalty,
-  ];
+  );
   constantFieldsCache.set(profile, fields);
   return fields;
 }
@@ -583,38 +563,6 @@ interface TeamBlockTemplate {
   readonly data: Float64Array;
   readonly turnoverStart: number;
   readonly foulStart: number;
-}
-
-const battleFoulCache = new WeakMap<
-  EraSimulationProfile,
-  WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>
->();
-
-function battleShootingFoulRates(
-  shooter: SimulationPlayer,
-  defender: SimulationPlayer,
-  profile: EraSimulationProfile,
-): Float64Array {
-  let byShooter = battleFoulCache.get(profile);
-  if (byShooter === undefined) {
-    byShooter = new WeakMap();
-    battleFoulCache.set(profile, byShooter);
-  }
-  let byDefender = byShooter.get(shooter);
-  if (byDefender === undefined) {
-    byDefender = new WeakMap();
-    byShooter.set(shooter, byDefender);
-  }
-  let rates = byDefender.get(defender);
-  if (rates === undefined) {
-    rates = new Float64Array(SHOT_ZONES.length);
-    for (let z = 0; z < SHOT_ZONES.length; z += 1) {
-      const zone = SHOT_ZONES[z];
-      if (zone !== undefined) rates[z] = shootingFoulProbability(shooter, defender, zone, profile);
-    }
-    byDefender.set(defender, rates);
-  }
-  return rates;
 }
 
 /**
@@ -1053,7 +1001,7 @@ function applyTeamBlockTemplateToWasm(
     for (let defenderSlot = 0; defenderSlot < shooters; defenderSlot += 1) {
       const defender = defenders[defenderSlot];
       if (defender === undefined) continue;
-      const rates = battleShootingFoulRates(shooter, defender, profile);
+      const rates = shootingFoulRatesForPair(shooter, defender, profile);
       data.set(rates, template.foulStart + (shooterIndex * shooters + defenderSlot) * 5);
     }
   }
@@ -2107,8 +2055,8 @@ export class HavocBattleWasmSimulation {
 
   /**
    * Runs the same battle and returns the kernel's compact event/scoring ledger
-   * instead of decoding thousands of typed tape objects. Callers without
-   * playback audit that ledger directly; the full path above is unchanged.
+   * instead of decoding thousands of typed tape objects. The full path above is
+   * unchanged.
    */
   runWithLedger(): BattleLedgerOutput {
     return this.execute(decodeLedgerOutput);
