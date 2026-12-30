@@ -28,7 +28,7 @@ raw-data / .raw_nba_cache
 - `json.ts` owns file I/O helpers (`readJsonLoose`, `writeJsonRetry`, hashes).
 - `reconstruction/` fits and validates the historical-stat reconstruction model.
 
-Ratings v6.9 reads optional per-season `shot-zones.json` snapshots alongside
+Ratings v7.1 reads optional per-season `shot-zones.json` snapshots alongside
 `evidence.json`. The snapshots contain cached `rating_splits` zone rows for
 1996-97 through 2025-26. Calibration and import both check two-point makes
 and attempts against season totals within 5% or three shots, whichever is

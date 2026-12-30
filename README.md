@@ -45,6 +45,14 @@ Progress **saves in your browser** (IndexedDB). No account required for solo mod
 <td><strong>Cap Rush</strong></td>
 <td>Salary-cap draft: five historical seasons at fixed positions, apron pressure, optional mutation spins. Then an 82-game season (and postseason) built from that payroll puzzle. Still chasing 82-0 when the build allows it.</td>
 </tr>
+<tr>
+<td><strong>Full Court</strong></td>
+<td>Draft 6–12 players under a War Chest budget, manage 48-minute rotations, fatigue, injuries, and coaching through 82 games and four playoff rounds.</td>
+</tr>
+<tr>
+<td><strong>Rewrite</strong></td>
+<td>Take over a real team in a historical scenario and coach its actual 82-game season and playoffs — graded against what really happened.</td>
+</tr>
 </table>
 
 **Draft Duel** is **online only**: five rounds of simultaneous picks, then a best-of-seven broadcast. It's registered in the lobby, not on the solo home screen.
@@ -76,7 +84,7 @@ Classic, Sandbox, and Havoc share a **fixed opponent set** and **82-game road**,
 | **Hoop Havoc** | Mutated five-man drafts, then a **best-of-seven** broadcast. |
 | **Cap Rush** | Cap Clash / Cap Roulette: salary-cap auction drafts and shared season progression (see lobby formats). |
 
-Solo **Classic, Sandbox, Havoc, and Cap Rush** work offline in the browser. Multiplayer formats need the hosted coordination service.
+Solo **Classic, Sandbox, Havoc, Cap Rush, Full Court, and Rewrite** work offline in the browser. Multiplayer formats need the hosted coordination service.
 
 ---
 
@@ -106,7 +114,7 @@ Open **http://localhost:5173**, choose a mode, and draft.
 
 <br />
 
-**Stack:** SvelteKit client · TypeScript mode rules with Rust/Wasm game kernels · IndexedDB saves · Web Workers for long sims · Bun workspaces and test runner.
+**Stack:** SvelteKit client · TypeScript mode rules with one Rust/Wasm possession kernel · IndexedDB saves · Web Workers for long sims · Bun workspaces and test runner.
 
 ```
 apps/web                  → game UI (mode code under src/lib/features/<mode>)
@@ -122,15 +130,15 @@ tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 | --- | --- |
 | `bun run dev` | Run the web app |
 | `bun run check` / `bun run lint` | Typecheck & lint (all workspaces) |
-| `bun run test:quick` | Fast per-workspace test gate |
-| `bun run verify:quick` | Lint + typecheck + quick tests (typical pre-push) |
-| `bun run verify` | Full static checks, all tests, and production build |
+| `bun run test:quick` | Full per-workspace test gate (alias of `test:run`) |
+| `bun run verify:quick` | Lint + typecheck + all tests (typical pre-push) |
+| `bun run verify` | Changed-package scoped check + lint + tests (agent gate; `--all` for everything) |
 | `bun run verify:changed` | Checks for workspaces touched vs `HEAD` |
 | `bun run hoop-rush` | CLI: sim, audit, and data tools (`bun run hoop-rush help`) |
 
 See the root **AGENTS.md** (agent defaults), checked-in scoped guides
-(`apps/web/AGENTS.md`, `packages/engine/AGENTS.md`, `packages/persistence/AGENTS.md`, …),
-and local **Docs/** for contribution expectations. [Adding a game mode](ADDING_MODES.md) covers mode registration and
+(`apps/web/AGENTS.md`, `packages/persistence/AGENTS.md`), and the per-package
+guides below for contribution expectations. [Adding a game mode](ADDING_MODES.md) covers mode registration and
 shared multiplayer composition; [multiplayer operations](supabase/README.md)
 covers compatible migration and release checks. Per-package architecture guides:
 

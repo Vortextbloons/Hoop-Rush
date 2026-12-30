@@ -12,7 +12,8 @@ routes/ and lib/features/<mode>/  ->  @hoop-rush/application sessions  ->  engin
 ```
 
 - Mode code lives under `src/lib/features/<mode>/` (challenge, cap-rush,
-  cap-rush-multiplayer, havoc, draft-duel, fixed-five, havoc-multiplayer).
+  cap-rush-multiplayer, full-court, rewrite, havoc, draft-duel, fixed-five,
+  havoc-multiplayer, profile).
   Shared room entry and presentation infrastructure lives in
   `src/lib/features/multiplayer/`.
 - `src/lib/modes/catalog.ts` registers discovery, formats, preserved routes,

@@ -1,8 +1,8 @@
 # @hoop-rush/engine
 
-TypeScript mode rules with Rust/Wasm kernels for every game loop. This package owns possession
+TypeScript mode rules with one shared Rust/Wasm possession kernel. This package owns possession
 simulation, ratings effects, challenge and league aggregates, havoc, cap-rush,
-draft-duel, fixed-five, and classic draft flows.
+full-court, rewrite, draft-duel, fixed-five, and classic draft flows.
 
 ## Boundary rules
 
@@ -21,13 +21,14 @@ draft-duel, fixed-five, and classic draft flows.
 
 - `src/sim/`: possession engine with `possession.ts` (trip entry points over the
   Rust kernel), `possession-wasm.ts`, `rng.ts`, `constants.ts`, `facts.ts`,
-  `invariants.ts`, `game.ts`, `tape.ts`.
-- `src/sim/wasm/possession.rs`: single shared Rust/Wasm trip and battle kernel,
+  `invariants.ts`, `game.ts` (TypeScript period loop), `tape.ts`.
+- `src/sim/wasm/possession.rs`: the single shared Rust/Wasm trip and battle kernel,
   bundled by `wasm/possession-wasm.gen.ts`. Standard fixed-five games run a
   TypeScript period loop in `src/sim/game.ts` over `resolveTrip`.
-- `src/modes/`: `havoc/`, `cap-rush/`, `draft-duel/`, `fixed-five/`,
-  `classic/`, `sandbox/`.
+- `src/modes/`: `havoc/`, `cap-rush/`, `full-court/`, `rewrite/`, `draft-duel/`,
+  `fixed-five/`, `classic/`, `sandbox/`, plus shared `shared/` helpers.
 - `src/challenge/`: challenge aggregate, league simulation, seeds.
+- `src/league/`: shared 30-team schedule, standings, playoffs, player stats.
 - `src/projection/`, `src/bracket/`: projection model and bracket generation.
 - `src/game/`: shared simulation hooks (`effects.ts`).
 - `src/index.ts`: package export surface.
@@ -57,7 +58,9 @@ tapes from game observers. TypeScript validates inputs, prepares tables, owns
 mode rules through the hook interfaces, and decodes results. Games that never
 deliver a playback tape (the Cap Rush AI league and bulk Havoc summaries) run
 the non-audited fast path in production; semantic auditing stays in tests.
-Typed game verification
+Canonical JSON/digests for game verification are pure TypeScript
+(`packages/data-contracts/src/season-hash.ts`) — there is no canonical Wasm
+kernel. Typed game verification
 uses the data-contracts canonical serializer and digest kernel. Worker
 envelopes, digest prefixes, seeded results, and network coordination are
 unchanged.

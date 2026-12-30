@@ -23,6 +23,7 @@ gathers intent, the engine owns basketball rules, adapters own I/O.
 @hoop-rush/application/cap-rush        cap rush solo session (draft/season/postseason)
 @hoop-rush/application/cap-rush-multiplayer cap rush room session and ports
 @hoop-rush/application/challenge  challenge run session (classic/sandbox job lifecycle)
+@hoop-rush/application/full-court full-court session (draft/coaching/season/playoffs)
 @hoop-rush/application/draft-duel draft duel room session (transport/repository ports)
 @hoop-rush/application/fixed-five fixed-five room session + command policy/retry helpers
 @hoop-rush/application/havoc    havoc session + run/history view contract
@@ -103,8 +104,7 @@ helpers no longer exist in this package; treat any `season/`,
 - The importer manifest schema and IO moved to a leaf module, removing the
   pools <-> manifest cycle.
 - Unreferenced runtime exports and retired paths were deleted across every
-  package; web test doubles live under `testing/` directories; the quick test
-  gate has a checked-in exclusion manifest with a staleness guard.
+  package; web test doubles live under `testing/` directories.
 - Per-package READMEs are tracked (this file, engine, data-contracts,
   persistence, importer, test-fixtures, web, cli) and are the architecture
   reference. Local `Docs/` remains the long-form working documentation.
