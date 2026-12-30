@@ -532,7 +532,11 @@
 
 <div class="hs-gd grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3">
   {#if recordLines.length > 0}
-    <p class="m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[var(--hs-muted)]" aria-label="Season record-book lines">
+    <p
+      class="m-0 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-[var(--hs-muted)]"
+      role="group"
+      aria-label="Season record-book lines"
+    >
       {#each recordLines as line (line.label)}
         <span>
           <strong class="text-[var(--hs-ink)]">{line.label}:</strong>
@@ -1230,86 +1234,6 @@
     border-radius: 0.12rem;
     background: var(--hs-surface-3);
   }
-  .hs-gd-key i[data-kind='win'] {
-    background: rgb(46 201 113 / 0.65);
-  }
-  .hs-gd-key i[data-kind='loss'] {
-    background: rgb(239 77 77 / 0.65);
-  }
-  .hs-gd-key i[data-kind='user'] {
-    box-shadow: 0 0 0 2px var(--hs-select);
-  }
-  .hs-gd-bar {
-    display: grid;
-    gap: 0.35rem;
-  }
-  .hs-gd-bar-group {
-    display: grid;
-    grid-template-columns: 3.2rem minmax(0, 1fr);
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .hs-gd-bar-label {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-    font-weight: 700;
-  }
-  .hs-gd-box-btn {
-    display: grid;
-    place-items: center;
-    min-width: 1.4rem;
-    min-height: 1.6rem;
-    padding: 0.18rem 0.22rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.2rem;
-    background: rgb(243 241 235 / 0.035);
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.55rem;
-    cursor: pointer;
-  }
-  .hs-gd-box-btn:hover {
-    border-color: var(--hs-line-strong);
-    color: var(--hs-ink);
-  }
-  .hs-gd-box-btn:focus-visible {
-    outline: 2px solid var(--hs-select);
-    outline-offset: 1px;
-  }
-  .hs-gd-form-pill {
-    display: inline-grid;
-    place-items: center;
-    width: 1.3rem;
-    height: 1.3rem;
-    border-radius: 999px;
-    font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-  }
-  .hs-gd-form-pill[data-won='true'] {
-    background: rgb(46 201 113 / 0.16);
-    color: #86efac;
-  }
-  .hs-gd-form-pill[data-won='false'] {
-    background: rgb(239 77 77 / 0.14);
-    color: #fca5a5;
-  }
-  .hs-gd-stat-pair {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 0.25rem;
-    color: var(--hs-muted);
-    font-size: 0.6rem;
-  }
-  .hs-gd-stat-pair strong {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-  }
-  .hs-gd-stat-pair strong[data-hot='true'] {
-    color: var(--hs-select);
-  }
   .hs-gd-last-wl {
     display: inline-grid;
     place-items: center;
@@ -1356,13 +1280,6 @@
     outline: 2px solid var(--hs-select);
     outline-offset: 1px;
   }
-  .hs-gd-last-score {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.45rem;
-    font-weight: 800;
-    font-variant-numeric: tabular-nums;
-  }
   .hs-gd-advances {
     display: flex;
     flex-wrap: wrap;
@@ -1406,9 +1323,6 @@
     background: var(--hs-muted);
   }
   @media (max-width: 640px) {
-    .hs-gd-bar-group {
-      grid-template-columns: 2.6rem minmax(0, 1fr);
-    }
     .hs-gd-inspector {
       padding: 0.5rem;
     }

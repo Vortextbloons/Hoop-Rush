@@ -437,7 +437,7 @@
     line-height: 1.45;
   }
 
-  .hs-trade-partner-select {
+  :global(.hs-trade-partner-select) {
     min-width: 11rem;
     max-width: 13rem;
   }
@@ -519,7 +519,7 @@
       max-height: 12rem;
     }
 
-    .hs-trade-partner-select {
+    :global(.hs-trade-partner-select) {
       max-width: 11rem;
     }
   }

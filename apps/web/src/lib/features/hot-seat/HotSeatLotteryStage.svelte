@@ -987,7 +987,7 @@
     border-radius: 999px;
     background: var(--hs-line-strong);
   }
-  .hs-lottery-notes {
+  :global(.hs-lottery-notes) {
     min-width: 0;
   }
   @media (max-width: 960px) {

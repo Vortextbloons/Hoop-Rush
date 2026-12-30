@@ -1,5 +1,9 @@
 import type { HotSeatSeatStatus, HotSeatState } from '@hoop-rush/data-contracts';
-import { frozenPickAssetIdsForState, hotSeatDisplayDollars, hotSeatSimulationDollars } from '@hoop-rush/engine';
+import {
+  frozenPickAssetIdsForState,
+  hotSeatDisplayDollars,
+  hotSeatSimulationDollars,
+} from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
 import { economicsYearLabelForRun } from '../mynba/my-nba-shell.js';
 import { scenarioMetaForId } from './hot-seat-presentation-theme.ts';

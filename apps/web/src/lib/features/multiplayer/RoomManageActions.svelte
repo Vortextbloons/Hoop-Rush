@@ -28,13 +28,13 @@
 {:else}
   <div class={['room-manage', className]}>
     {#if showRemove}
-      <button type="button" disabled={busy} onclick={onremove}>
+      <Button tone="default" disabled={busy} onclick={onremove}>
         <UserMinus size={14} aria-hidden="true" /> Remove opponent
-      </button>
+      </Button>
     {/if}
-    <button type="button" disabled={busy} onclick={onleave}>
+    <Button tone="default" disabled={busy} onclick={onleave}>
       <LogOut size={14} aria-hidden="true" /> Leave room
-    </button>
+    </Button>
   </div>
 {/if}
 

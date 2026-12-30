@@ -4,13 +4,26 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
-import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
+import {
+  seasonDraftCandidateDurabilitySchema,
+  seasonDraftCandidateStaminaSchema,
+} from './season-draft-catalog.ts';
 import { pickProtectionSchema, prospectSkillRatingsSchema } from './draft-lab.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
-import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import {
+  portraitHeritageBucketSchema,
+  prospectPortraitDescriptorSchema,
+} from './prospect-portrait.ts';
+import {
+  prospectBloodlineSchema,
+  prospectHiddenArcSchema,
+  prospectHypeTagSchema,
+  prospectOriginPathSchema,
+  prospectRegionSchema,
+} from './prospect-gen.ts';
+import { offseasonMotivationSchema } from './offseason.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
 import { hotSeatPlayerIdentitySchema } from './hot-seat-player.ts';
-
 
 /** Dead money left behind when a team waives or buys out a rostered player. */
 export const hotSeatBuyoutSchema = z.object({
@@ -87,6 +100,27 @@ export const hotSeatProspectSchema = z
     identity: hotSeatPlayerIdentitySchema.optional(),
     /** Dealt portrait for synthetic prospects; historical prospects use photos. */
     portrait: prospectPortraitDescriptorSchema.optional(),
+    /**
+     * Rich generated-profile flavor (prospect-gen). Present on prospects from
+     * the enhanced synthetic factory; absent on historical prospects and on
+     * prospects persisted by older saves.
+     */
+    region: prospectRegionSchema.optional(),
+    hometown: z.string().min(1).max(64).optional(),
+    country: z.string().min(1).max(48).optional(),
+    nickname: z.string().min(1).max(64).nullable().optional(),
+    originPath: prospectOriginPathSchema.optional(),
+    originDetail: z.string().min(1).max(96).optional(),
+    scoutingBio: z.string().min(1).max(180).optional(),
+    hypeTag: prospectHypeTagSchema.optional(),
+    hiddenArc: prospectHiddenArcSchema.optional(),
+    motivation: offseasonMotivationSchema.optional(),
+    greenFlag: z.string().min(1).max(96).optional(),
+    redFlag: z.string().min(1).max(96).optional(),
+    shadesOf: z.array(z.string().min(1).max(64)).min(1).max(2).optional(),
+    bloodline: prospectBloodlineSchema.nullable().optional(),
+    heritageBucket: portraitHeritageBucketSchema.optional(),
+    isGenerationalUnicorn: z.boolean().optional(),
   })
   .superRefine((prospect, ctx) => {
     if (prospect.trueFloorOverall > prospect.trueOverall) {

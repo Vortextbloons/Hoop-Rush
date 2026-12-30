@@ -1,12 +1,24 @@
 import { HOT_SEAT_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
-import type { HotSeatState, HotSeatTradeShopTarget, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatState,
+  HotSeatTradeShopTarget,
+  PlayerId,
+  TradeOffer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../../trade/gm.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../../trade/finder.ts';
 import { playerTradeValue } from '../../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
-import { HOT_SEAT_TRADE_GAIN_RATIO_LIMIT, HOT_SEAT_YOUNG_CORE_MAX_AGE, HOT_SEAT_YOUNG_CORE_MIN_OVERALL, HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO, hotSeatTradeRosterBoundsForPhase } from './trade-tools.ts';
+import {
+  HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
+  HOT_SEAT_YOUNG_CORE_MAX_AGE,
+  HOT_SEAT_YOUNG_CORE_MIN_OVERALL,
+  HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO,
+  hotSeatTradeRosterBoundsForPhase,
+} from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
 import { _hardCapViolationsForProposal, _hotSeatTradePhaseRejection } from './trade-verdict.ts';

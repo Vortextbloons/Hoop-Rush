@@ -244,7 +244,7 @@
     color: var(--hs-ink);
   }
 
-  .hs-draft-best svg {
+  .hs-draft-best :global(svg) {
     color: var(--hs-gold-bright);
   }
 

@@ -1,6 +1,11 @@
-import type { FranchiseId, HotSeatState, HotSeatTradeRumorKind, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  HotSeatState,
+  HotSeatTradeRumorKind,
+  PlayerId,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
-import { shopTradePlayer } from '../../trade/finder.ts';
 import { validateTrade } from '../../trade/legality.ts';
 import type { TradeLeagueIndex } from '../../trade/valuation.ts';
 import { patienceBandFor } from '../../offseason/patience.ts';
@@ -141,7 +146,10 @@ export function _marketCandidates(state: HotSeatState, rng: Rng): _MarketCandida
   });
 }
 
-export function _proposalPassesSafeguards(index: TradeLeagueIndex, proposal: TradeProposal): boolean {
+export function _proposalPassesSafeguards(
+  index: TradeLeagueIndex,
+  proposal: TradeProposal,
+): boolean {
   if (_proposalTotalPlayers(proposal) === 0) return false;
   if (!validateTrade(index.snapshot, proposal).legal) return false;
   for (const side of proposal.sides) {

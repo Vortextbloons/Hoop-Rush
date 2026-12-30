@@ -685,17 +685,17 @@ describe('FixedFiveRoomSession', () => {
   });
 
   it('recovers room state on focus after a missed realtime notification', async () => {
-    const handlers = new Map<string, () => void>();
-    const originalWindow = (globalThis as { window?: unknown }).window;
-    (globalThis as { window?: unknown }).window = {
-      addEventListener: (type: string, handler: () => void) => {
-        handlers.set(type, handler);
+    const wakeCapture: { handler: (() => void) | null } = { handler: null };
+    const harness = createHarness({
+      wake: {
+        onWake: (handler) => {
+          wakeCapture.handler = handler;
+          return () => {
+            wakeCapture.handler = null;
+          };
+        },
       },
-      removeEventListener: (type: string) => {
-        handlers.delete(type);
-      },
-    };
-    const harness = createHarness();
+    });
     const created = await harness.createRoom({ mode: 'duel', sourceMode: 'classic' });
     await harness.transport.join(created.code);
     await fillDuelDraft(harness);
@@ -709,7 +709,7 @@ describe('FixedFiveRoomSession', () => {
         ready: true,
       });
 
-      handlers.get('focus')?.();
+      wakeCapture.handler?.();
 
       await waitFor(() =>
         session.getSnapshot().commands.some((command) => command.commandId === 'wake-ready'),
@@ -718,7 +718,6 @@ describe('FixedFiveRoomSession', () => {
       await waitFor(() => !session.getSnapshot().reconnecting);
     } finally {
       session.dispose();
-      (globalThis as { window?: unknown }).window = originalWindow;
     }
   });
 

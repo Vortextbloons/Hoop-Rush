@@ -1,13 +1,55 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, OFFSEASON_ROOKIE_SCALE_MAX_AGE, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS } from '@hoop-rush/data-contracts';
-import type { HotSeatOffseasonFreeAgent, HotSeatOffseasonState, HotSeatRolePromise, HotSeatState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonWave, TradeGmPersonality, TradePlayer } from '@hoop-rush/data-contracts';
+import {
+  HOT_SEAT_MAX_ROSTER_SIZE,
+  OFFSEASON_ROOKIE_SCALE_MAX_AGE,
+  OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
+} from '@hoop-rush/data-contracts';
+import type {
+  HotSeatOffseasonFreeAgent,
+  HotSeatOffseasonState,
+  HotSeatRolePromise,
+  HotSeatState,
+  OffseasonContractOffer,
+  OffseasonContractOption,
+  OffseasonContractType,
+  OffseasonWave,
+  TradeGmPersonality,
+  TradePlayer,
+} from '@hoop-rush/data-contracts';
 import { createRng, fnv1a32 } from '../../sim/rng.ts';
-import { CONTENT_BIRD_INCUMBENT_POLICY, ROLE_PROMISE_TEMPLATES, buildContractOffer, evaluateOfferLegality, isNoTradeClauseEligible, maxRaisePercentForContractType, maxSalaryDollarsForPlayer, offseasonCapRulesFor, projectRoleForPlayer, roundToHundredThousands, yearsOfServiceForPlayer } from '../../offseason/index.ts';
-import type { FreeAgentOfferCandidate, FreeAgentPitch, ProjectedRole } from '../../offseason/index.ts';
+import {
+  CONTENT_BIRD_INCUMBENT_POLICY,
+  ROLE_PROMISE_TEMPLATES,
+  buildContractOffer,
+  evaluateOfferLegality,
+  isNoTradeClauseEligible,
+  maxRaisePercentForContractType,
+  maxSalaryDollarsForPlayer,
+  offseasonCapRulesFor,
+  projectRoleForPlayer,
+  roundToHundredThousands,
+  yearsOfServiceForPlayer,
+} from '../../offseason/index.ts';
+import type {
+  FreeAgentOfferCandidate,
+  FreeAgentPitch,
+  ProjectedRole,
+} from '../../offseason/index.ts';
 import { rosterNeedFor } from '../../offseason/market.ts';
 import { hotSeatOffseasonSessionSeed } from './seeds.ts';
 import { hotSeatHardCapViolationMessage } from './hard-cap.ts';
 import { clamp } from './util.ts';
-import { _betterOffer, _freeAgentPlayerOf, _offerIdFor, _payscaleForTeam, _rosterRolePlayers, _standardSlotCountFor, _standingsRecord, _teamNameOf, _teamOf, _toTradePlayer } from './offseason-session-support.ts';
+import {
+  _betterOffer,
+  _freeAgentPlayerOf,
+  _offerIdFor,
+  _payscaleForTeam,
+  _rosterRolePlayers,
+  _standardSlotCountFor,
+  _standingsRecord,
+  _teamNameOf,
+  _teamOf,
+  _toTradePlayer,
+} from './offseason-session-support.ts';
 
 export function _generateOfferForTeam(input: {
   state: HotSeatState;

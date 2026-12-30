@@ -1,5 +1,10 @@
 import type { HotSeatScenarioId, HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-import { BKN_2013_SCENARIO, OKC_2012_SCENARIO, PHI_2013_SCENARIO, SAS_2023_SCENARIO } from '@hoop-rush/engine';
+import {
+  BKN_2013_SCENARIO,
+  OKC_2012_SCENARIO,
+  PHI_2013_SCENARIO,
+  SAS_2023_SCENARIO,
+} from '@hoop-rush/engine';
 import { themeVarsForTeamColors } from '../mynba/my-nba-shell.js';
 
 export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';

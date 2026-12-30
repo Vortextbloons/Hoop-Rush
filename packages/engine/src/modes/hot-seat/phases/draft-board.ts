@@ -1,14 +1,29 @@
 import { HOT_SEAT_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
-import type { HotSeatDraftState, HotSeatProspect, HotSeatScoutReport, HotSeatState, HotSeatSummerLeagueLine, ScoutedProspect } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatDraftState,
+  HotSeatProspect,
+  HotSeatScoutReport,
+  HotSeatState,
+  HotSeatSummerLeagueLine,
+  ScoutedProspect,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
 import { scoutProspect } from '../../../draft-lab/index.ts';
 import { hotSeatProspectProfileSeed, hotSeatScoutingSeed } from '../seeds.ts';
-import { createHotSeatProspect, createHotSeatUdfaProspects, hotSeatProspectCount } from '../player-factory.ts';
+import {
+  createHotSeatProspect,
+  createHotSeatUdfaProspects,
+  hotSeatProspectCount,
+} from '../player-factory.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { hotSeatVeteranMinimumDollarsForSeason } from '../roster.ts';
 import type { HotSeatHistoricalCatalog } from '../scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
-import { _prospectToDraftProspect, _withDealtPortraits, generateHotSeatProspects } from './draft-prospects.ts';
+import {
+  _prospectToDraftProspect,
+  _withDealtPortraits,
+  generateHotSeatProspects,
+} from './draft-prospects.ts';
 
 export function _scoutingBoardOf(
   state: HotSeatState,

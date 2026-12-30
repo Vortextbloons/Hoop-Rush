@@ -3,7 +3,11 @@ import { createRng } from '../../sim/rng.ts';
 import { expireHotSeatIncomingOffers } from './trade-tools.ts';
 import { hotSeatOffseasonTradeSeed, hotSeatTradeMarketSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
-import { _executeAiTrade, _proposalTotalPlayers, hotSeatTradeWindowForSlot } from './ai-gm-support.ts';
+import {
+  _executeAiTrade,
+  _proposalTotalPlayers,
+  hotSeatTradeWindowForSlot,
+} from './ai-gm-support.ts';
 import { _marketCandidates } from './ai-gm-market.ts';
 import type { _MarketCandidate } from './ai-gm-market.ts';
 import { _findProposalForCandidate } from './ai-gm-search.ts';

@@ -37,9 +37,7 @@ export function createMyNbaState(input: CreateMyNbaStateInput): HotSeatState {
         catalog: input.catalog,
         runSeed: input.runSeed,
         nowIso: input.nowIso,
-        ...(setup.injuryFrequency === undefined
-          ? {}
-          : { injuryFrequency: setup.injuryFrequency }),
+        ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
       });
       return hotSeatStateSchema.parse({ ...state, variant: 'hot-seat' });
     }

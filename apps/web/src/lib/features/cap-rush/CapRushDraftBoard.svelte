@@ -533,14 +533,14 @@
       <Alert tone="danger">
         <p>{error}</p>
         {#if unsupported || error !== null}
-          <button
-            type="button"
-            class="mt-3 inline-flex min-h-10 items-center rounded-lg border border-negative/50 px-3 text-xs font-bold uppercase"
+          <Button
+            tone="ghost"
+            class="mt-3 min-h-10 border border-negative/50 px-3 text-xs font-bold text-negative uppercase"
             disabled={busy}
             onclick={onDiscard}
           >
             Discard draft and start fresh
-          </button>
+          </Button>
         {/if}
       </Alert>
     {/if}
@@ -554,31 +554,32 @@
               Every pick, salary and reroll in this run is lost.
             </p>
             <div class="mt-2 flex flex-wrap gap-2">
-              <button
-                type="button"
-                class="inline-flex min-h-11 items-center rounded-lg bg-negative px-3 text-xs font-bold text-white outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              <Button
+                tone="danger"
+                class="min-h-11 px-3 text-xs font-bold disabled:opacity-50"
                 disabled={busy}
                 onclick={onDiscard}
               >
                 Discard draft
-              </button>
-              <button
-                type="button"
-                class="inline-flex min-h-11 items-center rounded-lg border border-line-strong px-3 text-xs font-semibold text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+              </Button>
+              <Button
+                tone="secondary"
+                class="min-h-11 px-3 text-xs font-semibold"
                 onclick={() => (confirmAbandon = false)}
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         {:else}
-          <button
-            type="button"
-            class="text-[11px] text-muted-foreground underline underline-offset-4 outline-none hover:text-negative focus-visible:ring-2 focus-visible:ring-ring"
+          <Button
+            tone="ghost"
+            size="sm"
+            class="text-[11px] text-muted-foreground underline underline-offset-4 hover:text-negative"
             onclick={() => (confirmAbandon = true)}
           >
             Abandon draft
-          </button>
+          </Button>
         {/if}
       </div>
     {/if}

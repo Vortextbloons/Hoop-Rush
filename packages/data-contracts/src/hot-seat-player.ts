@@ -4,14 +4,21 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
-import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
-import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
+import {
+  reconstructedThreePointProfileSchema,
+  simulationAnchorsSchema,
+  simulationRatingsSchema,
+  simulationTendenciesSchema,
+} from './simulation.ts';
+import {
+  seasonDraftCandidateDurabilitySchema,
+  seasonDraftCandidateStaminaSchema,
+} from './season-draft-catalog.ts';
 import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
 import { prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
-
 
 export const hotSeatContractOptionTypeSchema = z.enum([
   'none',
@@ -239,6 +246,10 @@ export const hotSeatPlayerSchema = z.object({
   starPatience: z.number().int().min(0).max(100),
   contract: hotSeatContractSchema,
   identity: hotSeatPlayerIdentitySchema.optional(),
+  /** Generated-profile flavor carried from a synthetic prospect, when known. */
+  hometown: z.string().min(1).max(64).optional(),
+  country: z.string().min(1).max(48).optional(),
+  nickname: z.string().min(1).max(64).nullable().optional(),
   /**
    * Dealt portrait-deck descriptor for generated (non-historical) players.
    * Absent on historical sorts and pre-portrait saves; rendering falls back

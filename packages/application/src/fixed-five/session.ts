@@ -737,16 +737,15 @@ export class FixedFiveRoomSession extends RoomSession<
     return canRematchFacts(this.facts, this.snapshot?.phase ?? null);
   }
 
+  private wakeUnsubscribe: (() => void) | null = null;
+
   private attachWakeHandlers(): void {
-    if (typeof window === 'undefined') return;
-    window.addEventListener('focus', this.wakeHandler);
-    window.addEventListener('online', this.wakeHandler);
+    this.wakeUnsubscribe ??= this.sessionDeps.wake?.onWake(this.wakeHandler) ?? null;
   }
 
   private detachWakeHandlers(): void {
-    if (typeof window === 'undefined') return;
-    window.removeEventListener('focus', this.wakeHandler);
-    window.removeEventListener('online', this.wakeHandler);
+    this.wakeUnsubscribe?.();
+    this.wakeUnsubscribe = null;
   }
 
   private wake(): void {

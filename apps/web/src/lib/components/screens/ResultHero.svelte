@@ -32,7 +32,7 @@
   {#if logo !== null}
     <div class="ui-result-hero-logo">{@render logo()}</div>
   {/if}
-  <p class="ui-result-hero-score" aria-label={scoreLabel ?? undefined}>{score}</p>
+  <p class="ui-result-hero-score" role="group" aria-label={scoreLabel ?? undefined}>{score}</p>
   {#if caption !== null}
     <p class="ui-result-hero-caption">{caption}</p>
   {/if}

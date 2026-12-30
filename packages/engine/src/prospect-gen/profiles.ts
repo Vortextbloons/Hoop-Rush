@@ -42,7 +42,9 @@ export type ProspectCore = Omit<
   'prospectId' | 'hypeTag' | 'nickname' | 'portrait'
 >;
 
-const POSITION_RATING_OFFSETS: Readonly<Record<Position, Readonly<Record<RatingKey, number>>>> = {
+export export const POSITION_RATING_OFFSETS: Readonly<
+  Record<Position, Readonly<Record<RatingKey, number>>>
+> = {
   PG: {
     insideScoring: -4,
     closeShot: -2,
@@ -145,7 +147,7 @@ const POSITION_RATING_OFFSETS: Readonly<Record<Position, Readonly<Record<RatingK
   },
 };
 
-const POSITION_TENDENCY_BASE: Readonly<Record<Position, SimulationTendencies>> = {
+export export const POSITION_TENDENCY_BASE: Readonly<Record<Position, SimulationTendencies>> = {
   PG: {
     usageRate: 23,
     passRate: 36,
@@ -273,14 +275,14 @@ const POSITION_TENDENCY_BASE: Readonly<Record<Position, SimulationTendencies>> =
   },
 };
 
-interface EmphasisPackage {
+export interface EmphasisPackage {
   readonly id: string;
   readonly ratingDelta: Readonly<Partial<Record<RatingKey, number>>>;
   readonly tendencyDelta: Readonly<Partial<Record<TendencyKey, number>>>;
   readonly positionWeights: Readonly<Record<Position, number>>;
 }
 
-const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
+export const EMPHASIS_PACKAGES: readonly EmphasisPackage[] = [
   {
     id: 'shooting',
     ratingDelta: { threePoint: 7, midrange: 6, freeThrow: 5 },
@@ -378,7 +380,7 @@ const BODY_RANGES: Readonly<Record<Position, { readonly height: readonly [number
   C: { height: [81, 88] },
 };
 
-const WEIGHT_FACTORS: Readonly<Record<Position, number>> = {
+export const WEIGHT_FACTORS: Readonly<Record<Position, number>> = {
   PG: 2.35,
   SG: 2.45,
   SF: 2.6,
@@ -386,7 +388,7 @@ const WEIGHT_FACTORS: Readonly<Record<Position, number>> = {
   C: 3.0,
 };
 
-const ADJACENT_POSITIONS: Readonly<Record<Position, readonly Position[]>> = {
+export const ADJACENT_POSITIONS: Readonly<Record<Position, readonly Position[]>> = {
   PG: ['SG'],
   SG: ['PG', 'SF'],
   SF: ['SG', 'PF'],
@@ -394,7 +396,10 @@ const ADJACENT_POSITIONS: Readonly<Record<Position, readonly Position[]>> = {
   C: ['PF'],
 };
 
-function pickEmphasis(rng: ReturnType<typeof createRng>, position: Position): EmphasisPackage {
+export function pickEmphasis(
+  rng: ReturnType<typeof createRng>,
+  position: Position,
+): EmphasisPackage {
   const weights = EMPHASIS_PACKAGES.map((entry) => entry.positionWeights[position]);
   return rng.weightedPick(EMPHASIS_PACKAGES, weights);
 }

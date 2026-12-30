@@ -1,5 +1,9 @@
 import { HOT_SEAT_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
-import type { HotSeatCommandRejection, HotSeatState, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatCommandRejection,
+  HotSeatState,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';

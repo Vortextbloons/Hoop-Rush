@@ -158,18 +158,22 @@ function scoutedNbaCompFor(
 
 export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
   if (primaryPosition === 'C') {
-    if (skills.rebounding >= 78 || skills.defense >= 78) return 'Post Anchor';
-    if (skills.athleticism >= 75) return 'Rim Runner';
+    // Order matters: check the rarer specializations before the default
+    // big-man buckets, or Post Anchor/Interior Big swallow nearly every C.
     if (skills.shooting >= 72) return 'Stretch Five';
+    if (skills.athleticism >= 76) return 'Rim Runner';
+    if (skills.rebounding >= 76 || skills.defense >= 76) return 'Post Anchor';
     return 'Interior Big';
   }
   if (skills.creation >= 76) return 'Primary Creator';
-  if (skills.shooting >= 74 && skills.defense >= 68) return '3-and-D Wing';
-  if (skills.defense >= 76) return 'Defensive Wing';
+  if (skills.shooting >= 74 && skills.defense >= 66) return '3-and-D Wing';
+  if (skills.defense >= 74) return 'Defensive Wing';
   if (skills.shooting >= 74) return 'Floor Spacer';
+  // Transition/athleticism before Secondary Creator, or the creation>=68
+  // bucket captures every athletic guard before the check is reached.
+  if (skills.athleticism >= 76) return 'Transition Athlete';
   if (skills.creation >= 68) return 'Secondary Creator';
   if (skills.rebounding >= 74) return 'Glass Cleaner';
-  if (skills.athleticism >= 78) return 'Transition Athlete';
   return 'Rotation Swingman';
 }
 

@@ -11,11 +11,7 @@
   } from '#lib/ui/player-view.js';
   import { formatMillions } from '#lib/format.js';
   import type { PlayerPerGame } from './hot-seat-league.ts';
-  import {
-    playerProfileProductionOf,
-    playerProfileTagsOf,
-    playerSpotlightAttributesOf,
-  } from './hot-seat-player-profile.ts';
+  import { playerProfileProductionOf, playerProfileTagsOf } from './hot-seat-player-profile.ts';
   import { optionTypeLabel } from './hot-seat-presentation.js';
   import { playerNameParts, rosterSlotLabelOf } from './hot-seat-roster-presenter.js';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
@@ -70,7 +66,6 @@
   );
   const name = $derived(playerNameParts(player.displayName));
   const tags = $derived(playerProfileTagsOf(player));
-  const attributes = $derived(playerSpotlightAttributesOf(player));
   const peak = $derived(Math.round(player.peakOverall));
   const moneyOf = $derived(formatDollars ?? ((sim: number) => formatMillions(sim)));
   const contractFacts = $derived.by(() => {
@@ -217,7 +212,6 @@
   {badges}
   {statusCells}
   {production}
-  {attributes}
   {cycleLabel}
   {onCycle}
 >
@@ -244,12 +238,18 @@
   {/snippet}
 
   {#snippet actions()}
-    <Button tone="secondary" size="sm" onclick={onOpenProfile}>
-      <IdCard size={14} aria-hidden="true" /> Full profile
+    <Button
+      tone="primary"
+      size="sm"
+      class="hs-spot-action hs-spot-action-profile"
+      onclick={onOpenProfile}
+    >
+      <IdCard size={15} aria-hidden="true" /> Full profile
     </Button>
     <Button
-      tone="ghost"
+      tone="secondary"
       size="sm"
+      class="hs-spot-action hs-spot-action-shop"
       disabled={!canShop}
       title={shopLockReason ?? `Shop ${player.displayName} in Trade Room`}
       aria-label={canShop
@@ -257,7 +257,7 @@
         : `Shop ${player.displayName} disabled: ${shopLockReason ?? 'shopping unavailable'}`}
       onclick={onShop}
     >
-      <ArrowLeftRight size={14} aria-hidden="true" /> Shop player
+      <ArrowLeftRight size={15} aria-hidden="true" /> Shop player
     </Button>
   {/snippet}
 
@@ -423,6 +423,55 @@
     }
     .hs-spot-meta {
       font-size: 0.7rem;
+    }
+  }
+  .hs-spot-action {
+    min-height: 2.6rem;
+    padding-inline: 1.05rem;
+    border-radius: 0.45rem;
+    font-size: 0.82rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    transition:
+      transform 160ms ease,
+      background-color 160ms ease,
+      border-color 160ms ease,
+      box-shadow 160ms ease,
+      color 160ms ease,
+      filter 160ms ease;
+  }
+  .hs-spot-action:hover:not(:disabled) {
+    transform: translateY(-1px);
+  }
+  .hs-spot-action:active:not(:disabled) {
+    transform: translateY(0);
+  }
+  .hs-spot-action:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+  .hs-spot-action-profile {
+    box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.55);
+  }
+  .hs-spot-action-profile:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow: 0 14px 26px -12px rgb(0 0 0 / 0.6);
+  }
+  .hs-spot-action-shop {
+    border-color: var(--hs-line-strong);
+    background: color-mix(in oklab, var(--hs-surface-2) 72%, transparent);
+  }
+  .hs-spot-action-shop:hover:not(:disabled) {
+    border-color: var(--hs-select);
+    background: color-mix(in oklab, var(--hs-select) 14%, var(--hs-surface-2));
+    color: var(--hs-ink);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hs-spot-action {
+      transition: none;
+    }
+    .hs-spot-action:hover:not(:disabled) {
+      transform: none;
     }
   }
   @media (max-width: 440px) {

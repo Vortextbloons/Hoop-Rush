@@ -1,10 +1,30 @@
 import { hotSeatOffseasonBoardSchema } from '@hoop-rush/data-contracts';
-import type { HotSeatOffseasonBoard, HotSeatOffseasonExtensionCandidate, HotSeatOffseasonState, HotSeatState } from '@hoop-rush/data-contracts';
-import { agentFocusForMotivation, extensionSalaryDollars, extensionYearsRemaining, isEarlyExtensionEligible, patienceBandFor, projectRoleForPlayer, roleFromPromise, roleUtilityFor } from '../../offseason/index.ts';
+import type {
+  HotSeatOffseasonBoard,
+  HotSeatOffseasonExtensionCandidate,
+  HotSeatOffseasonState,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
+import {
+  agentFocusForMotivation,
+  extensionSalaryDollars,
+  extensionYearsRemaining,
+  isEarlyExtensionEligible,
+  patienceBandFor,
+  projectRoleForPlayer,
+  roleFromPromise,
+  roleUtilityFor,
+} from '../../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
 import { clamp, compareIds } from './util.ts';
 import { _currentWaveOf } from './offseason-session.ts';
-import { _freeAgencyDayOf, _negotiationOf, _payscaleForTeam, _rosterRolePlayers, _toTradePlayer } from './offseason-session-support.ts';
+import {
+  _freeAgencyDayOf,
+  _negotiationOf,
+  _payscaleForTeam,
+  _rosterRolePlayers,
+  _toTradePlayer,
+} from './offseason-session-support.ts';
 import { _pitchForTeam, _pitchScoresForTeam, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { _processedIdsOf, _waveCandidates } from './offseason-signing.ts';
 

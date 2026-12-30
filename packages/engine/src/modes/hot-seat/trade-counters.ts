@@ -1,5 +1,10 @@
 import { hotSeatTradeCounterSchema, tradeProposalSchema } from '@hoop-rush/data-contracts';
-import type { HotSeatState, HotSeatTradeCounter, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatState,
+  HotSeatTradeCounter,
+  TradeOffer,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide, evaluateTradeProposal } from '../../trade/gm.ts';
 import { tradeIncomingRefs } from '../../trade/legality.ts';
 import { findTradeOffers } from '../../trade/finder.ts';

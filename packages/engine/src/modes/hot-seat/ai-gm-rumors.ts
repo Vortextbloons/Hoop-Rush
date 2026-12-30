@@ -1,6 +1,17 @@
-import type { HotSeatIncomingTradeOffer, HotSeatState, HotSeatTradeRumor, HotSeatTradeRumorKind, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatIncomingTradeOffer,
+  HotSeatState,
+  HotSeatTradeRumor,
+  HotSeatTradeRumorKind,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
-import { hotSeatPendingIncomingOffers, hotSeatShopTradeAsset, hotSeatShopTradePlayer, hotSeatTeamTradeAcceptance } from './trade-tools.ts';
+import {
+  hotSeatPendingIncomingOffers,
+  hotSeatShopTradeAsset,
+  hotSeatShopTradePlayer,
+  hotSeatTeamTradeAcceptance,
+} from './trade-tools.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';

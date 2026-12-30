@@ -1,7 +1,6 @@
 ﻿<script lang="ts">
-  import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import type { RouteId } from '$app/types';
+  import { resolveDynamicPath } from '#lib/paths.js';
   import { isNavItemActive, type NavItem } from '#lib/nav-items.js';
   import { trackBottomChrome } from '#lib/actions/bottom-chrome.js';
   import { MoreHorizontal, X } from '@lucide/svelte';
@@ -38,8 +37,9 @@
     {#each items as item (item.id)}
       {@const active = isNavItemActive(item, routeId)}
       {#if item.href !== null}
+        <!-- eslint-disable svelte/no-navigation-without-resolve -- dynamic nav href, resolved by resolveDynamicPath -->
         <a
-          href={resolve(item.href as any)}
+          href={resolveDynamicPath(item.href)}
           aria-current={active ? 'page' : undefined}
           onpointerenter={() => intent(item.id)}
           onfocus={() => intent(item.id)}
@@ -83,8 +83,9 @@
         {#each overflowItems as item (item.id)}
           {@const active = isNavItemActive(item, routeId)}
           {#if item.href !== null}
+            <!-- eslint-disable svelte/no-navigation-without-resolve -- dynamic nav href, resolved by resolveDynamicPath -->
             <a
-              href={resolve(item.href as any)}
+              href={resolveDynamicPath(item.href)}
               aria-current={active ? 'page' : undefined}
               onclick={closeOverflow}
               onpointerenter={() => intent(item.id)}
@@ -96,6 +97,7 @@
               <item.icon class="h-4 w-4 shrink-0" />
               <span class="truncate">{item.label}</span>
             </a>
+            <!-- eslint-enable svelte/no-navigation-without-resolve -->
           {/if}
         {/each}
       </div>

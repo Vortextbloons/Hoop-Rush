@@ -82,10 +82,5 @@ export interface HotSeatRepositoryPort {
   deleteSlot(runId: string): Promise<void>;
   renameSlot(runId: string, name: string): Promise<void>;
   /** Copies a slot under a new run id without moving the active pointer. */
-  branchSlot(
-    sourceRunId: string,
-    branchRunId: string,
-    name: string,
-    nowIso: string,
-  ): Promise<void>;
+  branchSlot(sourceRunId: string, branchRunId: string, name: string, nowIso: string): Promise<void>;
 }

@@ -1,6 +1,28 @@
-import type { HotSeatOffseasonBoard, HotSeatNegotiation, HotSeatOffseasonOptionPrompt, HotSeatOffseasonState, HotSeatOfferInterest, HotSeatState, OffseasonExtension, OffseasonOptionDecision, OffseasonWave } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatOffseasonBoard,
+  HotSeatNegotiation,
+  HotSeatOffseasonOptionPrompt,
+  HotSeatOffseasonState,
+  HotSeatOfferInterest,
+  HotSeatState,
+  OffseasonExtension,
+  OffseasonOptionDecision,
+  OffseasonWave,
+} from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
-import { agentFocusForMotivation, buildExtensionRecord, decideOption, evaluateEarlyExtensionDecision, extensionSalaryDollars, extensionYearsRemaining, formatOffseasonMoneyCompact, isEarlyExtensionEligible, isExtensionRefused, patienceBandFor, roundToHundredThousands } from '../../offseason/index.ts';
+import {
+  agentFocusForMotivation,
+  buildExtensionRecord,
+  decideOption,
+  evaluateEarlyExtensionDecision,
+  extensionSalaryDollars,
+  extensionYearsRemaining,
+  formatOffseasonMoneyCompact,
+  isEarlyExtensionEligible,
+  isExtensionRefused,
+  patienceBandFor,
+  roundToHundredThousands,
+} from '../../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
 import { ensureHotSeatAwardsLocks } from './awards.ts';
 import { runHotSeatOffseasonAiTrades } from './ai-gm.ts';
@@ -10,10 +32,23 @@ import { hotSeatOffseasonSeed, hotSeatOffseasonSessionSeed } from './seeds.ts';
 import { syncHotSeatCoaching } from './state.ts';
 import { pruneHardCapLocksForOffseason } from './hard-cap.ts';
 import { clamp, compareIds, seasonKeyForYear } from './util.ts';
-import { _freeAgencyDayOf, _negotiationOf, _playerOf, _promiseFromInput, _teamOf, _toTradePlayer, _upsertNegotiation } from './offseason-session-support.ts';
+import {
+  _freeAgencyDayOf,
+  _negotiationOf,
+  _playerOf,
+  _promiseFromInput,
+  _teamOf,
+  _toTradePlayer,
+  _upsertNegotiation,
+} from './offseason-session-support.ts';
 import type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _pitchScoresForTeam, _tradePlayerFromEntry } from './offseason-offers.ts';
-import { _applyExtensionRecord, _applyOptionDecisionToPlayer, _expirePlayerToFreeAgency, _resolveAiExtensions } from './offseason-extensions.ts';
+import {
+  _applyExtensionRecord,
+  _applyOptionDecisionToPlayer,
+  _expirePlayerToFreeAgency,
+  _resolveAiExtensions,
+} from './offseason-extensions.ts';
 import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
 import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-signing.ts';
@@ -566,5 +601,13 @@ export function autoCompleteHotSeatOffseason(state: HotSeatState): {
 export { HOT_SEAT_FREE_AGENCY_DAY_LIMIT } from './offseason-session-support.ts';
 export type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
 export { evaluateHotSeatFreeAgentOffer } from './offseason-user-offer.ts';
-export { evaluateHotSeatSignAndTrade, executeHotSeatSignAndTrade, hotSeatOffseasonOfferPreview, hotSeatUsedToolsForSession } from './offseason-sign-and-trade.ts';
-export type { HotSeatSignAndTradeEvaluation, HotSeatSignAndTradeInput } from './offseason-sign-and-trade.ts';
+export {
+  evaluateHotSeatSignAndTrade,
+  executeHotSeatSignAndTrade,
+  hotSeatOffseasonOfferPreview,
+  hotSeatUsedToolsForSession,
+} from './offseason-sign-and-trade.ts';
+export type {
+  HotSeatSignAndTradeEvaluation,
+  HotSeatSignAndTradeInput,
+} from './offseason-sign-and-trade.ts';

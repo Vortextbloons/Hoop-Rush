@@ -79,10 +79,13 @@ function hypeTagFor(rank: number, classSize: number, core: ProspectCore): Prospe
       ? 'Blue-Chip Phenom'
       : 'Top-Three Lock';
   }
-  if (international) return 'International Intrigue';
+  // Lottery/boom/raw checks must precede the international label, or most
+  // of every class collapses into "International Intrigue".
+  if (rank <= Math.max(5, Math.ceil(classSize * 0.25))) return 'Lottery Lock';
   if (core.trueCeilingOverall - core.trueOverall >= 12) return 'Boom-or-Bust Swing';
   if (core.originPath === 'prep-academy') return 'Raw Project';
-  if (rank <= Math.max(5, Math.ceil(classSize * 0.25))) return 'Lottery Lock';
+  if (international) return 'International Intrigue';
+  if (core.originPath === 'late-bloomer' && relative >= 0.42) return 'Hometown Hero';
   if (core.originPath === 'four-year-college' && relative < 0.75) return 'Ready-Made Rotation';
   if (relative >= 0.7 && core.trueCeilingOverall - core.trueOverall >= 7) return 'Sleeper Special';
   if (relative >= 0.85) return 'Cult Hero';

@@ -4,7 +4,12 @@ import { tradePredecessorIndex } from '../../trade/legality.ts';
 import type { TradeLeagueIndex } from '../../trade/valuation.ts';
 import { draftAssetTradeValue, playerTradeValue } from '../../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import { HOT_SEAT_TRADE_GAIN_RATIO_LIMIT, HOT_SEAT_YOUNG_CORE_MAX_AGE, HOT_SEAT_YOUNG_CORE_MIN_OVERALL, HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO } from './trade-tools.ts';
+import {
+  HOT_SEAT_TRADE_GAIN_RATIO_LIMIT,
+  HOT_SEAT_YOUNG_CORE_MAX_AGE,
+  HOT_SEAT_YOUNG_CORE_MIN_OVERALL,
+  HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO,
+} from './trade-tools.ts';
 
 export interface HotSeatTeamTradeAcceptance {
   readonly teamId: string;

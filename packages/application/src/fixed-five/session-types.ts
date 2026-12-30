@@ -29,7 +29,7 @@ import type {
   FixedFivePickRef,
   FixedFiveVerificationInput,
 } from '@hoop-rush/engine';
-import type { TickScheduler } from '../runtime/index.ts';
+import type { ModeWakePort, TickScheduler } from '../runtime/index.ts';
 import type { RoomSessionDeps } from '../multiplayer/room-session.ts';
 import type { RoomSessionRepository } from '../multiplayer/room-lifecycle.ts';
 
@@ -219,6 +219,8 @@ export interface FixedFiveRoomRepositoryPort {
 
 export interface FixedFiveRoomSessionDeps {
   scheduleTick?: TickScheduler;
+  /** Foreground/reconnect wake notifications; absent in non-browser hosts. */
+  wake?: ModeWakePort;
   roomId: string;
   transport: FixedFiveMultiplayerTransport;
   repository: FixedFiveRoomRepositoryPort;

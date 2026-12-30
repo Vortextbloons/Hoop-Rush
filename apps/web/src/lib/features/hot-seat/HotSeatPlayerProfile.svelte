@@ -1,11 +1,19 @@
 <script lang="ts">
-  import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
+  import type {
+    HotSeatGameSummary,
+    HotSeatPlayer,
+    HotSeatState,
+    HotSeatTeam,
+  } from '@hoop-rush/data-contracts';
   import {
     PROMISE_OPPORTUNITY_GAMES,
     evaluateHotSeatMorale,
     hotSeatRotationProjection,
   } from '@hoop-rush/engine';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
+  import Disclosure from '#lib/components/ui/Disclosure.svelte';
+  import Tabs from '#lib/components/ui/Tabs.svelte';
   import { ratingBarColor } from '#lib/components/basketball/player-hero.ts';
   import { formatPositions } from '#lib/player-positions.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
@@ -18,9 +26,12 @@
     playerProfileOutlookOf,
     playerProfileProductionOf,
     playerProfileRatingGroupsOf,
+    playerProfileRecentGamesOf,
     playerProfileTagsOf,
     playerProfileVitalsOf,
+    type PlayerProfileRecentGame,
   } from './hot-seat-player-profile.ts';
+  import HotSeatBoxScore from './HotSeatBoxScore.svelte';
   import {
     moodDotColor,
     moraleTone,
@@ -123,6 +134,41 @@
     ),
   );
   const showSummary = $derived(!flavor.summary.startsWith('No standout'));
+  type ProfileTab = 'overview' | 'development' | 'attributes' | 'contract';
+  let profileTab = $state<ProfileTab>('overview');
+
+  const recentGames = $derived(
+    playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId),
+  );
+  const mentorName = $derived(
+    run.players.find(
+      (entry) =>
+        entry.teamId === player.teamId &&
+        entry.playerId !== player.playerId &&
+        entry.age >= 30 &&
+        entry.summaryRatings.overallRating >= 80,
+    )?.displayName ?? null,
+  );
+  const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
+
+  function teamOf(teamId: string): HotSeatTeam {
+    return (
+      teamById.get(teamId as never) ?? {
+        teamId: teamId as HotSeatTeam['teamId'],
+        displayName: teamId,
+        abbreviation: teamId.slice(0, 3).toUpperCase(),
+        conference: 'west',
+        gmPersonality: 'balanced',
+      }
+    );
+  }
+
+  let boxGame = $state<{ readonly game: HotSeatGameSummary; readonly label: string } | null>(null);
+
+  function openRecentGame(row: PlayerProfileRecentGame): void {
+    boxGame = { game: row.game, label: `${row.label} · ${row.opponentAbbreviation}` };
+  }
+
   const patienceTone = $derived(
     resolvedPatience === null
       ? 'default'
@@ -212,6 +258,10 @@
           <dt>POT</dt>
           <dd>{outlook.potential}</dd>
         </div>
+        <div>
+          <dt>SALARY</dt>
+          <dd>{contract.salaryLabel}</dd>
+        </div>
         {#if resolvedProjectedMinutes !== null}
           <div>
             <dt>MIN</dt>
@@ -259,405 +309,582 @@
     </div>
   </header>
 
-  <div class="hs-profile-body">
-    <section class="hs-profile-panel hs-profile-ratings" aria-label="Attribute ratings">
-      <header class="hs-profile-panel-head">
-        <div>
-          <p class="hs-kicker">Attribute ratings</p>
-          <h3 class="hs-profile-panel-title">Full skill set</h3>
-        </div>
-        <span class="hs-profile-panel-meta">0–100 scale</span>
-      </header>
+  <div class="hs-profile-tabs">
+    <Tabs
+      label="Player profile sections"
+      value={profileTab}
+      onchange={(next) => (profileTab = next)}
+      variant="underline"
+      fullWidth
+      idPrefix="hs-profile"
+      options={[
+        { value: 'overview' as const, label: 'Overview' },
+        { value: 'development' as const, label: 'Development' },
+        { value: 'attributes' as const, label: 'Attributes' },
+        { value: 'contract' as const, label: 'Contract' },
+      ]}
+    />
+  </div>
 
-      <div class="hs-profile-rating-cols">
-        {#each ratingColumns as column, columnIndex (columnIndex)}
-          <div class="hs-profile-rating-col">
-            {#each column as group (group.key)}
-              <div class="hs-profile-rating-group">
-                <div class="hs-profile-group-head">
-                  <h4>{group.label}</h4>
-                  <span class="hs-profile-group-avg">{group.average}</span>
-                </div>
-                <ul class="hs-profile-rating-list">
-                  {#each group.rows as row (row.key)}
-                    <li class="hs-profile-rating-row">
-                      <span class="hs-profile-rating-label">{row.label}</span>
-                      <span
-                        class="hs-profile-rating-track"
-                        role="img"
-                        aria-label={`${row.label} ${row.value} out of 100`}
-                      >
-                        <i
-                          style:width={`${row.value}%`}
-                          style:background={ratingBarColor(row.value)}
-                        ></i>
-                      </span>
-                      <strong class="hs-profile-rating-value">{row.value}</strong>
-                    </li>
-                  {/each}
-                </ul>
+  <div class="hs-profile-body">
+    {#if profileTab === 'overview'}
+      <section class="hs-profile-panel hs-profile-production" aria-label="Season production">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Season production</p>
+            <h3 class="hs-profile-panel-title">Per-game output</h3>
+          </div>
+          <span class="hs-profile-panel-meta">
+            {#if production !== null}
+              {production.gamesPlayed} GP · {production.starts} GS
+            {:else}
+              {run.seasonKey}
+            {/if}
+          </span>
+        </header>
+
+        {#if production !== null}
+          <div class="hs-profile-prod-headline">
+            {#each production.headline as stat (stat.key)}
+              <div class="hs-profile-prod-feature" title={stat.name}>
+                <strong>{stat.value}</strong>
+                <span>{stat.label}</span>
               </div>
             {/each}
           </div>
-        {/each}
-      </div>
-    </section>
 
-    <section class="hs-profile-panel hs-profile-production" aria-label="Season production">
-      <header class="hs-profile-panel-head">
-        <div>
-          <p class="hs-kicker">Season production</p>
-          <h3 class="hs-profile-panel-title">Per-game output</h3>
-        </div>
-        <span class="hs-profile-panel-meta">
-          {#if production !== null}
-            {production.gamesPlayed} GP · {production.starts} GS
-          {:else}
-            {run.seasonKey}
+          <div class="hs-profile-prod-secondary">
+            {#each production.secondary as stat (stat.key)}
+              <div title={stat.name}>
+                <span>{stat.label}</span>
+                <strong>{stat.value}</strong>
+              </div>
+            {/each}
+          </div>
+
+          <div class="hs-profile-shooting" aria-label="Shooting splits">
+            {#each production.shooting as split (split.key)}
+              <div class="hs-profile-shooting-row">
+                <span class="hs-profile-shooting-label">{split.label}</span>
+                <span
+                  class="hs-profile-shooting-track"
+                  role="img"
+                  aria-label={`${split.name} ${split.value}`}
+                >
+                  <i style:width={`${split.barWidth}%`}></i>
+                </span>
+                <strong>{split.value}</strong>
+              </div>
+            {/each}
+          </div>
+
+          {#if recentGames.length > 0}
+            <Disclosure
+              summary="Recent games"
+              meta={`Last ${String(recentGames.length)}`}
+              class="hs-profile-recent-disclosure"
+            >
+              <ul class="hs-profile-recent" aria-label="Recent games">
+                {#each recentGames as game (game.key)}
+                  <li>
+                    <button
+                      type="button"
+                      class="hs-profile-recent-row"
+                      aria-label={`${game.label} vs ${game.opponentAbbreviation}, ${game.won ? 'win' : 'loss'} ${game.scoreLabel}. Open box score`}
+                      onclick={() => openRecentGame(game)}
+                    >
+                      <span
+                        class="hs-profile-recent-wl"
+                        data-won={game.won ? 'true' : 'false'}
+                        aria-hidden="true"
+                      >
+                        {game.won ? 'W' : 'L'}
+                      </span>
+                      <span class="hs-profile-recent-main">
+                        <strong>{game.label} · {game.opponentAbbreviation}</strong>
+                        <span>{game.scoreLabel}</span>
+                      </span>
+                      <span class="hs-profile-recent-line">
+                        {game.points} PTS · {game.rebounds} REB · {game.assists} AST · {game.minutes}
+                        MIN
+                      </span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            </Disclosure>
           {/if}
-        </span>
-      </header>
-
-      {#if production !== null}
-        <div class="hs-profile-prod-headline">
-          {#each production.headline as stat (stat.key)}
-            <div class="hs-profile-prod-feature" title={stat.name}>
-              <strong>{stat.value}</strong>
-              <span>{stat.label}</span>
-            </div>
-          {/each}
-        </div>
-
-        <div class="hs-profile-prod-secondary">
-          {#each production.secondary as stat (stat.key)}
-            <div title={stat.name}>
-              <span>{stat.label}</span>
-              <strong>{stat.value}</strong>
-            </div>
-          {/each}
-        </div>
-
-        <div class="hs-profile-shooting" aria-label="Shooting splits">
-          {#each production.shooting as split (split.key)}
-            <div class="hs-profile-shooting-row">
-              <span class="hs-profile-shooting-label">{split.label}</span>
-              <span
-                class="hs-profile-shooting-track"
-                role="img"
-                aria-label={`${split.name} ${split.value}`}
-              >
-                <i style:width={`${split.barWidth}%`}></i>
-              </span>
-              <strong>{split.value}</strong>
-            </div>
-          {/each}
-        </div>
-      {:else}
-        <div class="hs-profile-prod-empty">
-          <strong>No games played yet</strong>
-          <p>Season averages appear after tip-off.</p>
-        </div>
-      {/if}
-    </section>
-
-    <section class="hs-profile-panel hs-profile-outlook" aria-label="Career outlook">
-      <header class="hs-profile-panel-head">
-        <div>
-          <p class="hs-kicker">Career outlook</p>
-          <h3 class="hs-profile-panel-title">Development &amp; ceiling</h3>
-        </div>
-        {#if outlook.potentialGap > 0}
-          <span class="hs-profile-panel-meta" data-tone="positive">
-            +{outlook.potentialGap} growth
-          </span>
         {:else}
-          <span class="hs-profile-panel-meta">At ceiling</span>
+          <div class="hs-profile-prod-empty">
+            <strong>No games played yet</strong>
+            <p>Season averages appear after tip-off.</p>
+          </div>
         {/if}
-      </header>
+      </section>
 
-      <div class="hs-profile-potential">
-        <div class="hs-profile-potential-head">
-          <span>Overall → Potential</span>
-          <strong>{outlook.overall} <i aria-hidden="true">→</i> {outlook.potential}</strong>
-        </div>
-        <span
-          class="hs-profile-potential-track"
-          role="img"
-          aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}
-        >
-          <i style:width={`${outlook.overall}%`}></i>
-          <b style:left={`${Math.min(100, Math.max(0, outlook.potential))}%`}></b>
-        </span>
-      </div>
+      <section class="hs-profile-panel hs-profile-outlook" aria-label="Career outlook">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Career outlook</p>
+            <h3 class="hs-profile-panel-title">Development &amp; ceiling</h3>
+          </div>
+          {#if outlook.potentialGap > 0}
+            <span class="hs-profile-panel-meta" data-tone="positive">
+              +{outlook.potentialGap} growth
+            </span>
+          {:else}
+            <span class="hs-profile-panel-meta">At ceiling</span>
+          {/if}
+        </header>
 
-      <dl class="hs-profile-facts">
-        <div>
-          <dt>Age</dt>
-          <dd>{player.age}</dd>
-        </div>
-        <div>
-          <dt>Peak</dt>
-          <dd>{outlook.peak}</dd>
-        </div>
-        <div>
-          <dt>Trajectory</dt>
-          <dd>{outlook.trajectory}</dd>
-        </div>
-        <div>
-          <dt>Durability</dt>
-          <dd>{outlook.durability}</dd>
-        </div>
-        <div>
-          <dt>Stamina</dt>
-          <dd>{outlook.stamina}</dd>
-        </div>
-        {#if outlook.draftYear !== null}
-          <div>
-            <dt>Draft</dt>
-            <dd>{outlook.draftYear}</dd>
+        <div class="hs-profile-potential">
+          <div class="hs-profile-potential-head">
+            <span>Overall → Potential</span>
+            <strong>{outlook.overall} <i aria-hidden="true">→</i> {outlook.potential}</strong>
           </div>
-        {/if}
-        {#if flavor.physicalTell !== null}
+          <span
+            class="hs-profile-potential-track"
+            role="img"
+            aria-label={`Overall ${outlook.overall}, potential ${outlook.potential}`}
+          >
+            <i style:width={`${outlook.overall}%`}></i>
+            <b style:left={`${Math.min(100, Math.max(0, outlook.potential))}%`}></b>
+          </span>
+        </div>
+
+        <dl class="hs-profile-facts">
           <div>
-            <dt>Frame</dt>
-            <dd>{flavor.physicalTell}</dd>
-          </div>
-        {/if}
-        {#if flavor.historicalMpgTell !== null}
-          <div>
-            <dt>Source season</dt>
-            <dd>{flavor.historicalMpgTell}</dd>
-          </div>
-        {/if}
-        {#if isUserPlayer && flavor.identity !== null}
-          <div>
-            <dt>Origin</dt>
-            <dd>{flavor.identity.originLabel}</dd>
+            <dt>Age</dt>
+            <dd>{player.age}</dd>
           </div>
           <div>
-            <dt>Build</dt>
-            <dd>{flavor.identity.bodyTypeLabel}</dd>
+            <dt>Peak</dt>
+            <dd>{outlook.peak}</dd>
           </div>
-          {#if flavor.identity.traits.length > 0}
+          <div>
+            <dt>Trajectory</dt>
+            <dd>{outlook.trajectory}</dd>
+          </div>
+          <div>
+            <dt>Durability</dt>
+            <dd>{outlook.durability}</dd>
+          </div>
+          <div>
+            <dt>Stamina</dt>
+            <dd>{outlook.stamina}</dd>
+          </div>
+          {#if outlook.draftYear !== null}
             <div>
-              <dt>Persona</dt>
-              <dd>{flavor.identity.traits.join(' · ')}</dd>
+              <dt>Draft</dt>
+              <dd>{outlook.draftYear}</dd>
             </div>
           {/if}
-          <div>
-            <dt>Swing skill</dt>
-            <dd>{flavor.identity.swingSkill}</dd>
-          </div>
-          <div>
-            <dt>Work ethic</dt>
-            <dd>{flavor.identity.workEthicTier}</dd>
-          </div>
-          <div>
-            <dt>Character</dt>
-            <dd>{flavor.identity.characterTier}</dd>
-          </div>
-          <div>
-            <dt>Medicals</dt>
-            <dd>{flavor.identity.injuryHistoryNote}</dd>
-          </div>
-        {/if}
-        {#if flavor.motivationTell !== null}
-          <div>
-            <dt>Motivation</dt>
-            <dd>{flavor.motivationTell}</dd>
-          </div>
-        {/if}
-        {#if flavor.latestInjuryTell !== null}
-          <div>
-            <dt>Last injury</dt>
-            <dd>{flavor.latestInjuryTell}</dd>
-          </div>
-        {/if}
-      </dl>
-
-      {#if resolvedPatience !== null}
-        <div class="hs-profile-patience">
-          <div class="hs-profile-patience-head">
-            <span>Star patience</span>
-            <strong data-tone={patienceTone}>{Math.round(resolvedPatience)}</strong>
-          </div>
-          <span class="hs-profile-patience-track">
-            <i
-              style:width={`${Math.min(100, Math.max(0, Math.round(resolvedPatience)))}%`}
-              style:background={moodDotColor(resolvedPatience)}
-            ></i>
-          </span>
-        </div>
-      {/if}
-
-      {#if moraleAssessment !== null}
-        <div class="hs-profile-patience">
-          <div class="hs-profile-patience-head">
-            <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
-            <strong data-tone={moraleTone(moraleAssessment.morale)}
-              >{moraleAssessment.morale}</strong
-            >
-          </div>
-          <span class="hs-profile-patience-track">
-            <i
-              style:width={`${Math.min(100, Math.max(0, moraleAssessment.morale))}%`}
-              style:background={moodDotColor(moraleAssessment.morale)}
-            ></i>
-          </span>
-          <p class="hs-profile-morale-line">
-            {Math.round(moraleAssessment.actualMinutes)} min{#if moraleAssessment.minutesSource === 'projected'}
-              (projected){/if} vs {Math.round(moraleAssessment.expectedMinutes)} expected · Team chem
-            {moraleAssessment.teammateChemistry} · Coach chem {moraleAssessment.coachChemistry}
-          </p>
-          {#if moraleAssessment.promiseStatus === 'kept'}
-            <p class="hs-profile-morale-line" data-tone="positive">
-              Promise kept: {roleExpectationLabel(
-                moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
-              )}{moraleAssessment.promisedMinutes !== null
-                ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
-                : ''}
-            </p>
-          {:else if moraleAssessment.promiseStatus === 'pending'}
-            <p class="hs-profile-morale-line" data-tone="warning">
-              Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity
-              games — no verdict until he has had a real chance to play.
-            </p>
-          {:else if moraleAssessment.brokenPromise}
-            <p class="hs-profile-morale-line" data-tone="negative">
-              Broken promise: expected {roleExpectationLabel(
-                moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
-              )}{moraleAssessment.promisedMinutes !== null
-                ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
-                : ''}, getting {Math.round(moraleAssessment.actualMinutes)}.
-            </p>
-          {/if}
-          {#if moraleAssessment.publicDemand}
-            <p class="hs-profile-morale-line" data-tone="negative">
-              Public demand — wants a {roleExpectationLabel(
-                moraleAssessment.preferredRole,
-              ).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
-                out; {moraleAssessment.demandDestinationTeamName} is the rumored fit{/if}.
-            </p>
-          {/if}
-          {#if moraleAssessment.developmentTension}
-            <p class="hs-profile-morale-line" data-tone="warning">
-              Development focus without development minutes — tension in the room.
-            </p>
-          {/if}
-        </div>
-      {/if}
-    </section>
-
-    <section class="hs-profile-panel hs-profile-development" aria-label="Development history">
-      <header class="hs-profile-panel-head">
-        <div>
-          <p class="hs-kicker">Development history</p>
-          <h3 class="hs-profile-panel-title">Season by season</h3>
-        </div>
-        <span
-          class="hs-profile-panel-meta"
-          data-tone={development.totalDelta !== null && development.totalDelta < 0
-            ? 'negative'
-            : development.totalDelta !== null && development.totalDelta > 0
-              ? 'positive'
-              : undefined}
-        >
-          {#if development.totalDelta !== null}
-            {playerProfileDeltaLabel(development.totalDelta)} since
-            {development.firstSeasonKey}
-          {:else}
-            Current OVR
-          {/if}
-        </span>
-      </header>
-
-      <ul class="hs-profile-dev-list">
-        {#each developmentRows as row (row.key)}
-          <li
-            class="hs-profile-dev-row"
-            data-current={row.isCurrent ? 'true' : undefined}
-            aria-label={`${row.seasonKey}, age ${String(row.age)}, ${String(row.overall)} overall${row.overallDelta !== null ? `, ${playerProfileDeltaLabel(row.overallDelta)} from previous season` : ''}${row.isCurrent ? ', current season' : ''}`}
-          >
-            <span class="hs-profile-dev-season">
-              <strong>{row.seasonKey}</strong>
-              <span>Age {row.age}</span>
-            </span>
-            <span class="hs-profile-dev-ovr">
-              <span class="hs-profile-dev-track" aria-hidden="true">
-                <i style:width={`${row.overall}%`} style:background={ratingBarColor(row.overall)}
-                ></i>
-              </span>
-              <strong>{row.overall}</strong>
-              <span class="hs-profile-dev-ovr-label">OVR</span>
-            </span>
-            <span
-              class="hs-profile-dev-delta"
-              data-delta={row.overallDelta === null
-                ? 'none'
-                : row.overallDelta > 0
-                  ? 'up'
-                  : row.overallDelta < 0
-                    ? 'down'
-                    : 'flat'}
-            >
-              {playerProfileDeltaLabel(row.overallDelta)}
-            </span>
-            <span class="hs-profile-dev-splits">
-              OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
-              <strong>{row.potentialOverall}</strong>
-            </span>
-            {#if row.isCurrent}
-              <span class="hs-profile-dev-now">Now</span>
+          {#if healthEntry !== null}
+            <div>
+              <dt>Status</dt>
+              <dd>
+                {#if healthEntry.careerEnding === true}
+                  Career-ending injury
+                {:else if injuryGamesRemaining > 0}
+                  Out {injuryGamesRemaining}G{#if healthEntry.injuryLabel !== null}
+                    — {healthEntry.injuryLabel}{/if}
+                {:else}
+                  Available
+                {/if}
+              </dd>
+            </div>
+            <div>
+              <dt>Fatigue</dt>
+              <dd>{Math.round(healthEntry.fatigue)}/100</dd>
+            </div>
+            <div>
+              <dt>Season load</dt>
+              <dd>{Math.round(healthEntry.totalMinutes)} min · {healthEntry.gamesPlayed} GP</dd>
+            </div>
+            {#if healthEntry.minutesLimit != null}
+              <div>
+                <dt>Minutes limit</dt>
+                <dd>{healthEntry.minutesLimit} min</dd>
+              </div>
             {/if}
-          </li>
-        {/each}
-      </ul>
+          {/if}
+          {#if flavor.physicalTell !== null}
+            <div>
+              <dt>Frame</dt>
+              <dd>{flavor.physicalTell}</dd>
+            </div>
+          {/if}
+          {#if flavor.historicalMpgTell !== null}
+            <div>
+              <dt>Source season</dt>
+              <dd>{flavor.historicalMpgTell}</dd>
+            </div>
+          {/if}
+          {#if isUserPlayer && flavor.identity !== null}
+            <div>
+              <dt>Origin</dt>
+              <dd>{flavor.identity.originLabel}</dd>
+            </div>
+            <div>
+              <dt>Build</dt>
+              <dd>{flavor.identity.bodyTypeLabel}</dd>
+            </div>
+            {#if flavor.identity.traits.length > 0}
+              <div>
+                <dt>Persona</dt>
+                <dd>{flavor.identity.traits.join(' · ')}</dd>
+              </div>
+            {/if}
+            <div>
+              <dt>Swing skill</dt>
+              <dd>{flavor.identity.swingSkill}</dd>
+            </div>
+            <div>
+              <dt>Work ethic</dt>
+              <dd>{flavor.identity.workEthicTier}</dd>
+            </div>
+            <div>
+              <dt>Character</dt>
+              <dd>{flavor.identity.characterTier}</dd>
+            </div>
+            <div>
+              <dt>Medicals</dt>
+              <dd>{flavor.identity.injuryHistoryNote}</dd>
+            </div>
+          {/if}
+          {#if flavor.motivationTell !== null}
+            <div>
+              <dt>Motivation</dt>
+              <dd>{flavor.motivationTell}</dd>
+            </div>
+          {/if}
+          {#if flavor.latestInjuryTell !== null}
+            <div>
+              <dt>Last injury</dt>
+              <dd>{flavor.latestInjuryTell}</dd>
+            </div>
+          {/if}
+        </dl>
 
-      {#if developmentRows.length === 1}
-        <p class="hs-profile-dev-note">
-          Development is tracked from this save onward — after the next offseason, this timeline
-          shows exactly what training, minutes, and aging did to his overall.
-        </p>
-      {/if}
-    </section>
+        {#if resolvedPatience !== null}
+          <div class="hs-profile-patience">
+            <div class="hs-profile-patience-head">
+              <span>Star patience</span>
+              <strong data-tone={patienceTone}>{Math.round(resolvedPatience)}</strong>
+            </div>
+            <span class="hs-profile-patience-track">
+              <i
+                style:width={`${Math.min(100, Math.max(0, Math.round(resolvedPatience)))}%`}
+                style:background={moodDotColor(resolvedPatience)}
+              ></i>
+            </span>
+          </div>
+        {/if}
 
-    <section class="hs-profile-panel hs-profile-contract" aria-label="Contract">
-      <header class="hs-profile-panel-head">
-        <div>
-          <p class="hs-kicker">Contract</p>
-          <h3 class="hs-profile-panel-title">Deal &amp; rights</h3>
+        {#if moraleAssessment !== null}
+          <div class="hs-profile-patience">
+            <div class="hs-profile-patience-head">
+              <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
+              <strong data-tone={moraleTone(moraleAssessment.morale)}>
+                {moraleAssessment.morale}
+              </strong>
+            </div>
+            <span class="hs-profile-patience-track">
+              <i
+                style:width={`${Math.min(100, Math.max(0, moraleAssessment.morale))}%`}
+                style:background={moodDotColor(moraleAssessment.morale)}
+              ></i>
+            </span>
+            <p class="hs-profile-morale-line">
+              {Math.round(moraleAssessment.actualMinutes)} min{#if moraleAssessment.minutesSource === 'projected'}
+                (projected){/if} vs {Math.round(moraleAssessment.expectedMinutes)} expected · Team chem
+              {moraleAssessment.teammateChemistry} · Coach chem {moraleAssessment.coachChemistry}
+            </p>
+            {#if moraleAssessment.promiseStatus === 'kept'}
+              <p class="hs-profile-morale-line" data-tone="positive">
+                Promise kept: {roleExpectationLabel(
+                  moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
+                )}{moraleAssessment.promisedMinutes !== null
+                  ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
+                  : ''}
+              </p>
+            {:else if moraleAssessment.promiseStatus === 'pending'}
+              <p class="hs-profile-morale-line" data-tone="warning">
+                Promise pending: {moraleAssessment.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES} opportunity
+                games — no verdict until he has had a real chance to play.
+              </p>
+            {:else if moraleAssessment.brokenPromise}
+              <p class="hs-profile-morale-line" data-tone="negative">
+                Broken promise: expected {roleExpectationLabel(
+                  moraleAssessment.promise?.role ?? moraleAssessment.expectedRole,
+                )}{moraleAssessment.promisedMinutes !== null
+                  ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
+                  : ''}, getting {Math.round(moraleAssessment.actualMinutes)}.
+              </p>
+            {/if}
+            {#if moraleAssessment.publicDemand}
+              <p class="hs-profile-morale-line" data-tone="negative">
+                Public demand — wants a {roleExpectationLabel(
+                  moraleAssessment.preferredRole,
+                ).toLowerCase()} role{#if moraleAssessment.demandDestinationTeamName !== null}
+                  out; {moraleAssessment.demandDestinationTeamName} is the rumored fit{/if}.
+              </p>
+            {/if}
+            {#if moraleAssessment.developmentTension}
+              <p class="hs-profile-morale-line" data-tone="warning">
+                Development focus without development minutes — tension in the room.
+              </p>
+            {/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
+
+    {#if profileTab === 'development'}
+      <section class="hs-profile-panel hs-profile-drivers" aria-label="Development drivers">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Development drivers</p>
+            <h3 class="hs-profile-panel-title">What shapes growth</h3>
+          </div>
+        </header>
+        <dl class="hs-profile-facts">
+          <div>
+            <dt>Mentor on roster</dt>
+            <dd>{mentorName ?? 'None'}</dd>
+          </div>
+          <div>
+            <dt>Development focus</dt>
+            <dd>
+              {developmentFocus ? 'Yes' : 'No'}{#if moraleAssessment?.developmentTension}
+                — needs minutes{/if}
+            </dd>
+          </div>
+          {#if player.identity !== undefined}
+            <div>
+              <dt>Strengths</dt>
+              <dd>{player.identity.strengths.join(' · ')}</dd>
+            </div>
+            <div>
+              <dt>Weaknesses</dt>
+              <dd>{player.identity.weaknesses.join(' · ')}</dd>
+            </div>
+          {/if}
+        </dl>
+      </section>
+
+      <section class="hs-profile-panel hs-profile-development" aria-label="Development history">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Development history</p>
+            <h3 class="hs-profile-panel-title">Season by season</h3>
+          </div>
+          <span
+            class="hs-profile-panel-meta"
+            data-tone={development.totalDelta !== null && development.totalDelta < 0
+              ? 'negative'
+              : development.totalDelta !== null && development.totalDelta > 0
+                ? 'positive'
+                : undefined}
+          >
+            {#if development.totalDelta !== null}
+              {playerProfileDeltaLabel(development.totalDelta)} since
+              {development.firstSeasonKey}
+            {:else}
+              Current OVR
+            {/if}
+          </span>
+        </header>
+
+        <ul class="hs-profile-dev-list">
+          {#each developmentRows as row (row.key)}
+            <li
+              class="hs-profile-dev-row"
+              data-current={row.isCurrent ? 'true' : undefined}
+              aria-label={`${row.seasonKey}, age ${String(row.age)}, ${String(row.overall)} overall${row.overallDelta !== null ? `, ${playerProfileDeltaLabel(row.overallDelta)} from previous season` : ''}${row.isCurrent ? ', current season' : ''}`}
+            >
+              <span class="hs-profile-dev-season">
+                <strong>{row.seasonKey}</strong>
+                <span>Age {row.age}</span>
+              </span>
+              <span class="hs-profile-dev-ovr">
+                <span class="hs-profile-dev-track" aria-hidden="true">
+                  <i style:width={`${row.overall}%`} style:background={ratingBarColor(row.overall)}
+                  ></i>
+                </span>
+                <strong>{row.overall}</strong>
+                <span class="hs-profile-dev-ovr-label">OVR</span>
+              </span>
+              <span
+                class="hs-profile-dev-delta"
+                data-delta={row.overallDelta === null
+                  ? 'none'
+                  : row.overallDelta > 0
+                    ? 'up'
+                    : row.overallDelta < 0
+                      ? 'down'
+                      : 'flat'}
+              >
+                {playerProfileDeltaLabel(row.overallDelta)}
+              </span>
+              <span class="hs-profile-dev-splits">
+                OFF <strong>{row.offense}</strong> · DEF <strong>{row.defense}</strong> · POT
+                <strong>{row.potentialOverall}</strong>
+              </span>
+              {#if row.isCurrent}
+                <span class="hs-profile-dev-now">Now</span>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+
+        {#if developmentRows.length === 1}
+          <p class="hs-profile-dev-note">
+            Development is tracked from this save onward — after the next offseason, this timeline
+            shows exactly what training, minutes, and aging did to his overall.
+          </p>
+        {/if}
+      </section>
+    {/if}
+
+    {#if profileTab === 'contract'}
+      <section class="hs-profile-panel hs-profile-contract" aria-label="Contract">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Contract</p>
+            <h3 class="hs-profile-panel-title">Deal &amp; rights</h3>
+          </div>
+        </header>
+
+        <div class="hs-profile-contract-hero">
+          <div>
+            <span>Salary</span>
+            <strong>{contract.salaryLabel}</strong>
+          </div>
+          <div>
+            <span>Term</span>
+            <strong class="hs-profile-contract-years">{contract.yearsLabel}</strong>
+          </div>
         </div>
-      </header>
 
-      <div class="hs-profile-contract-hero">
-        <div>
-          <span>Salary</span>
-          <strong>{contract.salaryLabel}</strong>
-        </div>
-        <div>
-          <span>Term</span>
-          <strong class="hs-profile-contract-years">{contract.yearsLabel}</strong>
-        </div>
-      </div>
+        {#if flavor.contractTells.length > 0}
+          <div class="hs-profile-contract-tells" aria-label="Contract notes">
+            {#each flavor.contractTells as tell (tell)}
+              <span class="hs-profile-tag">{tell}</span>
+            {/each}
+          </div>
+        {/if}
 
-      {#if flavor.contractTells.length > 0}
-        <div class="hs-profile-contract-tells" aria-label="Contract notes">
-          {#each flavor.contractTells as tell (tell)}
-            <span class="hs-profile-tag">{tell}</span>
+        <dl class="hs-profile-facts hs-profile-facts-compact">
+          {#each contract.rows as row (row.key)}
+            <div>
+              <dt>{row.label}</dt>
+              <dd>{row.value}</dd>
+            </div>
+          {/each}
+        </dl>
+
+        {#if contract.schedule.length > 0}
+          <div class="hs-profile-schedule" aria-label="Salary by year">
+            <span class="hs-profile-schedule-label">Salary by year</span>
+            {#each contract.schedule as chip (chip.key)}
+              <span
+                class="hs-profile-schedule-chip"
+                data-current={chip.isCurrent ? 'true' : undefined}
+              >
+                <span class="hs-profile-schedule-year">{chip.label}</span>
+                {chip.value}
+              </span>
+            {/each}
+            {#if contract.raiseLabel !== null}
+              <span class="hs-profile-schedule-chip" data-raise="true">{contract.raiseLabel}</span>
+            {/if}
+          </div>
+        {/if}
+      </section>
+    {/if}
+
+    {#if profileTab === 'attributes'}
+      <section class="hs-profile-panel hs-profile-ratings" aria-label="Attribute ratings">
+        <header class="hs-profile-panel-head">
+          <div>
+            <p class="hs-kicker">Attribute ratings</p>
+            <h3 class="hs-profile-panel-title">Full skill set</h3>
+          </div>
+          <span class="hs-profile-panel-meta">0–100 scale</span>
+        </header>
+
+        <div class="hs-profile-rating-cols">
+          {#each ratingColumns as column, columnIndex (columnIndex)}
+            <div class="hs-profile-rating-col">
+              {#each column as group (group.key)}
+                <div class="hs-profile-rating-group">
+                  <div class="hs-profile-group-head">
+                    <h4>{group.label}</h4>
+                    <span class="hs-profile-group-avg">{group.average}</span>
+                  </div>
+                  <ul class="hs-profile-rating-list">
+                    {#each group.rows as row (row.key)}
+                      <li class="hs-profile-rating-row">
+                        <span class="hs-profile-rating-label">{row.label}</span>
+                        <span
+                          class="hs-profile-rating-track"
+                          role="img"
+                          aria-label={`${row.label} ${row.value} out of 100`}
+                        >
+                          <i
+                            style:width={`${row.value}%`}
+                            style:background={ratingBarColor(row.value)}
+                          ></i>
+                        </span>
+                        <strong class="hs-profile-rating-value">{row.value}</strong>
+                      </li>
+                    {/each}
+                  </ul>
+                </div>
+              {/each}
+            </div>
           {/each}
         </div>
-      {/if}
-
-      <dl class="hs-profile-facts hs-profile-facts-compact">
-        {#each contract.rows as row (row.key)}
-          <div>
-            <dt>{row.label}</dt>
-            <dd>{row.value}</dd>
-          </div>
-        {/each}
-      </dl>
-    </section>
+      </section>
+    {/if}
   </div>
+
+  {#if boxGame !== null}
+    {@const activeBox = boxGame}
+    <DialogShell
+      open={true}
+      onOpenChange={(open) => {
+        if (!open) boxGame = null;
+      }}
+      layout="center"
+      size="xl"
+      contentClass="hs-dialog hs-theme"
+      overlayClass="hs-dialog-overlay"
+      closeLabel="Close box score"
+    >
+      {#snippet header()}
+        <div>
+          <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">{activeBox.label}</p>
+          <h3 class="m-0 font-display text-xl leading-tight font-extrabold uppercase sm:text-2xl">
+            {teamOf(activeBox.game.awayTeamId).displayName} @ {teamOf(activeBox.game.homeTeamId)
+              .displayName}
+          </h3>
+        </div>
+      {/snippet}
+      <HotSeatBoxScore
+        awayTeam={teamOf(activeBox.game.awayTeamId)}
+        homeTeam={teamOf(activeBox.game.homeTeamId)}
+        awayPoints={activeBox.game.awayPoints}
+        homePoints={activeBox.game.homePoints}
+        overtimePeriods={activeBox.game.overtimePeriods}
+        userTeamId={run.userTeamId}
+        seasonKey={run.seasonKey}
+        gameLabel={activeBox.label}
+        boxScore={activeBox.game.boxScore ?? null}
+      />
+    </DialogShell>
+  {/if}
 </section>
 
 <style>
@@ -1006,7 +1233,8 @@
   }
   .hs-profile-ratings,
   .hs-profile-development,
-  .hs-profile-contract {
+  .hs-profile-contract,
+  .hs-profile-drivers {
     grid-column: 1 / -1;
   }
   .hs-profile-dev-chip {
@@ -1484,13 +1712,146 @@
     font-size: 1.3rem;
     font-weight: 800;
   }
+  .hs-profile-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    padding: 0.4rem 0.85rem 0;
+    border-bottom: 1px solid var(--hs-line-soft);
+    background: #090c11;
+  }
+  .hs-profile-tabs :global(.ui-tab) {
+    white-space: nowrap;
+  }
+  .hs-profile-recent-disclosure {
+    margin-top: 0.65rem;
+  }
+  .hs-profile-recent {
+    display: grid;
+    gap: 0.35rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hs-profile-recent-row {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+    color: var(--hs-ink);
+    text-align: left;
+    cursor: pointer;
+  }
+  .hs-profile-recent-row:hover {
+    border-color: var(--hs-line-strong);
+  }
+  .hs-profile-recent-row:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+  .hs-profile-recent-wl {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.5rem;
+    height: 1.5rem;
+    border-radius: 999px;
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: var(--hs-muted);
+    border: 1px solid var(--hs-line);
+  }
+  .hs-profile-recent-wl[data-won='true'] {
+    border-color: rgb(46 201 113 / 0.5);
+    background: rgb(46 201 113 / 0.14);
+    color: #86efac;
+  }
+  .hs-profile-recent-wl[data-won='false'] {
+    border-color: rgb(239 77 77 / 0.5);
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
+  }
+  .hs-profile-recent-main {
+    display: grid;
+    flex: 1;
+    min-width: 0;
+    gap: 0.05rem;
+  }
+  .hs-profile-recent-main strong {
+    overflow: hidden;
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .hs-profile-recent-main > span {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+  }
+  .hs-profile-recent-line {
+    flex: none;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.66rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hs-profile-schedule {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    margin-top: 0.65rem;
+  }
+  .hs-profile-schedule-label {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+  }
+  .hs-profile-schedule-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    padding: 0.12rem 0.5rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--hs-surface-well) 70%, transparent);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.6875rem;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .hs-profile-schedule-chip[data-current='true'] {
+    border-color: var(--hs-rim-border, var(--hs-line-strong));
+    color: var(--hs-ink);
+  }
+  .hs-profile-schedule-chip[data-raise='true'] {
+    border-style: dashed;
+    color: var(--hs-rim-text, var(--hs-muted));
+  }
+  .hs-profile-schedule-year {
+    color: var(--hs-dim);
+    font-size: 0.5625rem;
+    font-weight: 700;
+  }
   @media (max-width: 900px) {
     .hs-profile-body {
       grid-template-columns: minmax(0, 1fr);
     }
     .hs-profile-ratings,
     .hs-profile-development,
-    .hs-profile-contract {
+    .hs-profile-contract,
+    .hs-profile-drivers {
       grid-column: auto;
     }
   }

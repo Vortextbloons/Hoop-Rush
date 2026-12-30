@@ -4,7 +4,6 @@ import { tradeProposalSchema } from './trade.ts';
 import { _assetIdSchema, _shortName } from './hot-seat-core.ts';
 import { _ledgerEntryBase } from './hot-seat-coaching.ts';
 
-
 export const hotSeatTradeLedgerEntrySchema = z.object({
   ..._ledgerEntryBase,
   kind: z.literal('trade'),

@@ -1,5 +1,4 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { economicsYearLabelForRun, themeVarsForTeamColors } from '../mynba/my-nba-shell.js';
 
 export {
   capPresentationForState,
@@ -53,16 +52,87 @@ export function canOpenFrozenReport(
   run: Pick<HotSeatState, 'phase' | 'status' | 'frozenOutcome'>,
 ): boolean {
   return (
-    run.frozenOutcome !== null &&
-    (run.phase === 'next-season-setup' || run.status === 'continued')
+    run.frozenOutcome !== null && (run.phase === 'next-season-setup' || run.status === 'continued')
   );
 }
 
-export { HOT_SEAT_SCENARIO_UI_LIST, HOT_SEAT_TEAM_COLORS, scenarioMetaForId, scenarioMetaOf, teamColorsOf, teamIdentityOf, themeVarsForRun, themeVarsForScenario } from './hot-seat-presentation-theme.ts';
-export type { HotSeatFrontOfficeSection, HotSeatHubTab, HotSeatScenarioUiMeta, HotSeatTeamSection } from './hot-seat-presentation-theme.ts';
-export { capTierLabel, capTierTone, defaultFrontOfficeSectionFor, displayDollarYearLabel, displayDollarYearLabelForRun, displayDollarsOf, formatMoneyForScenario, formatSignedMoneyForScenario, frozenAssetIdsOf, phaseLabel, seasonLoopSteps, seasonTransitionSteps, seatStatusLabel, seatStatusTone, simulationDollarsFromDisplay } from './hot-seat-presentation-money.ts';
-export { gmPersonalityLabel, gmPersonalityTone, isGoldGrade, moodDotColor, patienceBandLabel, patienceBandTone, playoffFinishLabel, roleExpectationLabel, trainingIntensityHint, trainingIntensityLabel, userRosterOf } from './hot-seat-presentation-labels.ts';
-export { contractTypeLabel, moraleTone, negotiationStatusLabel, offseasonProgramHint, offseasonProgramLabel, optionTypeLabel, trainingFocusHint, trainingFocusLabel } from './hot-seat-presentation-training.ts';
-export { PITCH_DIMENSIONS, cleanWireText, motivationLabel, waveLabel, wirePersonaMeta } from './hot-seat-presentation-wire.ts';
+export {
+  HOT_SEAT_SCENARIO_UI_LIST,
+  HOT_SEAT_TEAM_COLORS,
+  scenarioMetaForId,
+  scenarioMetaOf,
+  teamColorsOf,
+  teamIdentityOf,
+  themeVarsForRun,
+  themeVarsForScenario,
+} from './hot-seat-presentation-theme.ts';
+export type {
+  HotSeatFrontOfficeSection,
+  HotSeatHubTab,
+  HotSeatScenarioUiMeta,
+  HotSeatTeamSection,
+} from './hot-seat-presentation-theme.ts';
+export {
+  capTierLabel,
+  capTierTone,
+  defaultFrontOfficeSectionFor,
+  displayDollarYearLabel,
+  displayDollarYearLabelForRun,
+  displayDollarsOf,
+  formatMoneyForScenario,
+  formatSignedMoneyForScenario,
+  frozenAssetIdsOf,
+  phaseLabel,
+  seasonLoopSteps,
+  seasonTransitionSteps,
+  seatStatusLabel,
+  seatStatusTone,
+  simulationDollarsFromDisplay,
+} from './hot-seat-presentation-money.ts';
+export {
+  gmPersonalityLabel,
+  gmPersonalityTone,
+  isGoldGrade,
+  moodDotColor,
+  patienceBandLabel,
+  patienceBandTone,
+  playoffFinishLabel,
+  roleExpectationLabel,
+  trainingIntensityHint,
+  trainingIntensityLabel,
+  userRosterOf,
+} from './hot-seat-presentation-labels.ts';
+export {
+  contractTypeLabel,
+  moraleTone,
+  negotiationStatusLabel,
+  offseasonProgramHint,
+  offseasonProgramLabel,
+  optionTypeLabel,
+  trainingFocusHint,
+  trainingFocusLabel,
+} from './hot-seat-presentation-training.ts';
+export {
+  PITCH_DIMENSIONS,
+  cleanWireText,
+  motivationLabel,
+  waveLabel,
+  wirePersonaMeta,
+} from './hot-seat-presentation-wire.ts';
 export type { PitchDimensionKey } from './hot-seat-presentation-wire.ts';
-export { assetShortLabel, finalsMadeByUser, formatPlayerStatsShort, friendlyErrorMessage, isDarkLogoTeam, mandateProgressOf, prospectInitials, scenarioCoreCards, seasonIndexOf, seatHeatMeta, seriesWinsByUser, titlesWonByUser, userRecordOf, userTeamOf } from './hot-seat-presentation-state.ts';
+export {
+  assetShortLabel,
+  finalsMadeByUser,
+  formatPlayerStatsShort,
+  friendlyErrorMessage,
+  isDarkLogoTeam,
+  mandateProgressOf,
+  prospectInitials,
+  scenarioCoreCards,
+  seasonIndexOf,
+  seatHeatMeta,
+  seriesWinsByUser,
+  titlesWonByUser,
+  userRecordOf,
+  userTeamOf,
+} from './hot-seat-presentation-state.ts';

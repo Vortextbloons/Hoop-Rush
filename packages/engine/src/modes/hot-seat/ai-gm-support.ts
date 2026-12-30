@@ -1,4 +1,10 @@
-import type { FranchiseId, HotSeatDraftAsset, HotSeatState, HotSeatTradeMarketWindow, TradeProposal } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  HotSeatDraftAsset,
+  HotSeatState,
+  HotSeatTradeMarketWindow,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../../trade/gm.ts';
 import type { TeamTradeEvaluation } from '../../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
@@ -85,7 +91,10 @@ function applyAiTradeMutation(state: HotSeatState, proposal: TradeProposal): voi
   });
 }
 
-export function _rosterCountsAfter(state: HotSeatState, proposal: TradeProposal): Map<string, number> {
+export function _rosterCountsAfter(
+  state: HotSeatState,
+  proposal: TradeProposal,
+): Map<string, number> {
   const slotByPlayer = new Map(
     state.players.map((player) => [player.playerId as string, player.rosterSlot ?? 'standard']),
   );

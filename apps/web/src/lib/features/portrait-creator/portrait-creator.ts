@@ -5,19 +5,23 @@ import {
   PORTRAIT_ERA_FILTERS,
   PORTRAIT_LIGHTING_MOODS,
   prospectPortraitDescriptorSchema,
+  type PortraitAppearance,
   type PortraitBuildVibe,
   type PortraitDeckManifest,
   type PortraitDeckSlot,
   type PortraitFaceGear,
+  type PortraitHairColor,
+  type PortraitNoseShape,
   type PortraitRecipe,
   type PortraitRegionBucket,
+  type PortraitSkinTone,
   type PortraitStyleTag,
   type PortraitTier,
   type ProspectPortraitDescriptor,
 } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { staticAsset } from '#lib/asset-url.js';
-import { deckPhotoSourceFor } from './deck-photo-sources.js';
+import { fictionalFaceSourceFor } from './fictional-face-sources.js';
 
 /**
  * Photo Creator v1: pick a base face from the portrait deck and tune the
@@ -26,12 +30,13 @@ import { deckPhotoSourceFor } from './deck-photo-sources.js';
  * stamps onto generated rookies — so a creator look can later be attached
  * to a user-created player with no format change.
  *
- * Every deck slot resolves to a real headshot via `deckPortraitUrls`:
- * the slot's catalog source player (see `deck-photo-sources.ts`, one
- * player per slot, matched by birthplace region and height build vibe)
- * on the NBA CDN, falling back to their Basketball-Reference portrait,
- * then to a locally imported pack at `/portraits/{portraitId}.webp`.
- * Slots without a source render as a monogram well.
+ * Every deck slot is a fictional synthetic face (SFHQ dataset; see
+ * `fictional-face-sources.ts` and `static/portraits/README.md`) served
+ * from the local pack at `/portraits/{portraitId}.webp` — no real
+ * players. Each face carries derived appearance traits (skin tone,
+ * hair color, nose shape) used for creator filters and customization;
+ * the traits chosen for a look persist on the descriptor's optional
+ * `appearance`. Slots without an imported face render as a monogram well.
  */
 
 export const CREATOR_STORAGE_KEY = 'hoop-rush:photo-creator:v1' as const;
@@ -64,6 +69,10 @@ export interface CreatorFilters {
   readonly buildVibe: 'any' | PortraitBuildVibe;
   readonly regionBucket: 'any' | PortraitRegionBucket;
   readonly styleTag: 'any' | PortraitStyleTag;
+  readonly skinTone: 'any' | PortraitSkinTone;
+  /** 'none' matches faces with no visible hair color (bald/thin). */
+  readonly hairColor: 'any' | PortraitHairColor | 'none';
+  readonly noseShape: 'any' | PortraitNoseShape;
   readonly faceGearReady: boolean;
 }
 
@@ -72,6 +81,9 @@ export const EMPTY_CREATOR_FILTERS: CreatorFilters = {
   buildVibe: 'any',
   regionBucket: 'any',
   styleTag: 'any',
+  skinTone: 'any',
+  hairColor: 'any',
+  noseShape: 'any',
   faceGearReady: false,
 };
 
@@ -89,6 +101,16 @@ export function filterDeckSlots(
     if (filters.regionBucket !== 'any' && slot.regionBucket !== filters.regionBucket) return false;
     if (filters.styleTag !== 'any' && slot.styleTag !== filters.styleTag) return false;
     if (filters.faceGearReady && !slot.supportsFaceGear) return false;
+    if (filters.skinTone !== 'any' || filters.hairColor !== 'any' || filters.noseShape !== 'any') {
+      const source = fictionalFaceSourceFor(slot.portraitId);
+      if (source === null) return false;
+      if (filters.skinTone !== 'any' && source.skinTone !== filters.skinTone) return false;
+      if (filters.hairColor !== 'any') {
+        const wanted = filters.hairColor === 'none' ? null : filters.hairColor;
+        if (source.hairColor !== wanted) return false;
+      }
+      if (filters.noseShape !== 'any' && source.noseShape !== filters.noseShape) return false;
+    }
     return true;
   });
 }
@@ -122,11 +144,67 @@ export function sanitizeRecipeForSlot(
   };
 }
 
+/** Derived appearance traits for a slot's fictional face, if imported. */
+export function appearanceForSlot(portraitId: string): PortraitAppearance | undefined {
+  const source = fictionalFaceSourceFor(portraitId);
+  if (source === null) return undefined;
+  return {
+    skinTone: source.skinTone,
+    hairColor: source.hairColor,
+    noseShape: source.noseShape,
+  };
+}
+
+/** True when a deck slot has an imported fictional face. */
+export function hasFictionalFace(portraitId: string): boolean {
+  return fictionalFaceSourceFor(portraitId) !== null;
+}
+
+/**
+ * Find the deck slot whose fictional face best matches the desired
+ * appearance traits, preferring the current slot's tier/region/build/
+ * age/hair so a trait tweak swaps in the closest matching face instead
+ * of restarting from scratch. Returns null when no face matches every
+ * specified trait (`hairColor: null` means no visible hair).
+ */
+export function findSlotForAppearance(
+  manifest: PortraitDeckManifest,
+  currentSlot: PortraitDeckSlot,
+  desired: Partial<PortraitAppearance>,
+): PortraitDeckSlot | null {
+  let best: PortraitDeckSlot | null = null;
+  let bestScore = -1;
+  for (const slot of manifest.slots) {
+    const appearance = appearanceForSlot(slot.portraitId);
+    if (appearance === undefined) continue;
+    if (desired.skinTone !== undefined && appearance.skinTone !== desired.skinTone) continue;
+    if (desired.hairColor !== undefined && appearance.hairColor !== desired.hairColor) continue;
+    if (desired.noseShape !== undefined && appearance.noseShape !== desired.noseShape) continue;
+    let score = 0;
+    if (slot.tier === currentSlot.tier) score += 32;
+    if (slot.regionBucket === currentSlot.regionBucket) score += 16;
+    if (slot.buildVibe === currentSlot.buildVibe) score += 8;
+    if (slot.ageLook === currentSlot.ageLook) score += 4;
+    if (slot.styleTag !== null && slot.styleTag === currentSlot.styleTag) score += 2;
+    if (slot.portraitId === currentSlot.portraitId) score += 1;
+    if (
+      score > bestScore ||
+      (score === bestScore && best !== null && slot.portraitId < best.portraitId)
+    ) {
+      best = slot;
+      bestScore = score;
+    }
+  }
+  return best;
+}
+
 export function slotToDescriptor(
   slot: PortraitDeckSlot,
   recipePatch: Partial<PortraitRecipe> = {},
+  appearanceOverride?: PortraitAppearance,
 ): ProspectPortraitDescriptor {
   const recipe = sanitizeRecipeForSlot(slot, { ...DEFAULT_CREATOR_RECIPE, ...recipePatch });
+  const appearance = appearanceOverride ?? appearanceForSlot(slot.portraitId);
   return prospectPortraitDescriptorSchema.parse({
     portraitId: slot.portraitId,
     tier: slot.tier,
@@ -138,6 +216,7 @@ export function slotToDescriptor(
     styleTag: slot.styleTag,
     familyPoolTag: slot.familyPoolTag,
     recipe,
+    ...(appearance === undefined ? {} : { appearance }),
     bloodlinePoolTag: null,
     source: slot.source,
   });
@@ -149,6 +228,7 @@ export function slotToDescriptor(
  * `slotToDescriptor` for schema validation.
  */
 export function slotPreviewDescriptor(slot: PortraitDeckSlot): ProspectPortraitDescriptor {
+  const appearance = appearanceForSlot(slot.portraitId);
   return {
     portraitId: slot.portraitId,
     tier: slot.tier,
@@ -160,6 +240,7 @@ export function slotPreviewDescriptor(slot: PortraitDeckSlot): ProspectPortraitD
     styleTag: slot.styleTag,
     familyPoolTag: slot.familyPoolTag,
     recipe: DEFAULT_CREATOR_RECIPE,
+    ...(appearance === undefined ? {} : { appearance }),
     bloodlinePoolTag: null,
     source: slot.source,
   };
@@ -170,7 +251,7 @@ export function withRecipePatch(
   descriptor: ProspectPortraitDescriptor,
   patch: Partial<PortraitRecipe>,
 ): ProspectPortraitDescriptor {
-  return slotToDescriptor(slot, { ...descriptor.recipe, ...patch });
+  return slotToDescriptor(slot, { ...descriptor.recipe, ...patch }, descriptor.appearance);
 }
 
 export function randomCreatorLook(
@@ -201,35 +282,7 @@ export function portraitImageSrc(portraitId: string): string {
   return staticAsset(`/portraits/${portraitId}.webp`);
 }
 
-export { deckPhotoSourceFor };
-
-/** True when a deck slot has a real-player headshot source. */
-export function hasDeckPhoto(portraitId: string): boolean {
-  return deckPhotoSourceFor(portraitId) !== null;
-}
-
-/**
- * Headshot fallback chain for one deck slot: the source player's NBA CDN
- * headshot (small, then large), their Basketball-Reference portrait,
- * and finally a locally imported pack image. Players without an NBA
- * CDN headshot (the CDN serves a silhouette placeholder for them) go
- * straight to Basketball-Reference.
- */
-export function deckPortraitUrls(portraitId: string): string[] {
-  const source = deckPhotoSourceFor(portraitId);
-  const urls: string[] = [];
-  if (source !== null && source.nbaHeadshotAvailable && source.playerExternalId !== null) {
-    urls.push(`https://cdn.nba.com/headshots/nba/latest/260x190/${source.playerExternalId}.png`);
-    urls.push(`https://cdn.nba.com/headshots/nba/latest/1040x760/${source.playerExternalId}.png`);
-  }
-  if (source !== null && source.bbref !== null) {
-    urls.push(
-      `https://www.basketball-reference.com/req/20200617/images/headshots/${source.bbref}.jpg`,
-    );
-  }
-  urls.push(portraitImageSrc(portraitId));
-  return urls;
-}
+export { fictionalFaceSourceFor };
 
 export function gearOverlaySrc(faceGear: Exclude<PortraitFaceGear, 'none'>): string {
   return staticAsset(`/portraits/gear/${faceGear}.png`);

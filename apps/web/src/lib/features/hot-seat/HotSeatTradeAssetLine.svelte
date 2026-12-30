@@ -68,23 +68,19 @@
   }
 
   .trade-asset-copy strong {
-    overflow: hidden;
     color: var(--hs-ink, #f3f1eb);
-    font-size: 0.82rem;
+    font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: break-word;
   }
 
   .trade-asset-copy span {
-    overflow: hidden;
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.65rem;
+    font-size: 0.68rem;
     font-variant-numeric: tabular-nums;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    line-height: 1.3;
+    overflow-wrap: break-word;
   }
 
   .trade-asset-ovr {

@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test';
 import {
   creatorDeckManifest,
-  deckPhotoSourceFor,
-  deckPortraitUrls,
+  fictionalFaceSourceFor,
   filterDeckSlots,
   findDeckSlot,
-  hasDeckPhoto,
+  findSlotForAppearance,
+  hasFictionalFace,
   parseStoredCreatorLook,
   randomCreatorLook,
   serializeCreatorLook,
@@ -14,7 +14,12 @@ import {
   EMPTY_CREATOR_FILTERS,
   type CreatorFilters,
 } from './portrait-creator.ts';
-import { prospectPortraitDescriptorSchema } from '@hoop-rush/data-contracts';
+import {
+  PORTRAIT_HAIR_COLORS,
+  PORTRAIT_NOSE_SHAPES,
+  PORTRAIT_SKIN_TONES,
+  prospectPortraitDescriptorSchema,
+} from '@hoop-rush/data-contracts';
 
 const manifest = creatorDeckManifest();
 
@@ -115,62 +120,75 @@ describe('randomCreatorLook', () => {
   });
 });
 
-describe('deck photo sources', () => {
-  test('every slot has one distinct real-player headshot source', () => {
-    const sourceIds = new Set<string>();
+describe('fictional face sources', () => {
+  test('every slot has one distinct fictional SFHQ face with valid traits', () => {
+    const sourceFiles = new Set<string>();
     for (const slot of manifest.slots) {
-      expect(hasDeckPhoto(slot.portraitId)).toBe(true);
-      const source = deckPhotoSourceFor(slot.portraitId);
+      expect(hasFictionalFace(slot.portraitId)).toBe(true);
+      const source = fictionalFaceSourceFor(slot.portraitId);
       if (source === null) throw new Error(`missing source for ${slot.portraitId}`);
-      expect(source.displayName.length).toBeGreaterThan(0);
-      const identity = source.playerExternalId ?? source.bbref ?? source.displayName;
-      expect(sourceIds.has(identity)).toBe(false);
-      sourceIds.add(identity);
+      expect(source.sourceFile).toMatch(/^SFHQ_.+\.jpg$/);
+      expect(PORTRAIT_SKIN_TONES).toContain(source.skinTone);
+      if (source.hairColor !== null) expect(PORTRAIT_HAIR_COLORS).toContain(source.hairColor);
+      expect(PORTRAIT_NOSE_SHAPES).toContain(source.noseShape);
+      expect(source.predictedAge).toBeGreaterThanOrEqual(18);
+      expect(sourceFiles.has(source.sourceFile)).toBe(false);
+      sourceFiles.add(source.sourceFile);
     }
-    expect(sourceIds.size).toBe(manifest.slots.length);
+    expect(sourceFiles.size).toBe(manifest.slots.length);
   });
 
-  test('plentiful-region sources match their slot region bucket', () => {
-    const plentiful = new Set(['north-american', 'european', 'mediterranean', 'latino']);
-    for (const slot of manifest.slots) {
-      if (!plentiful.has(slot.regionBucket)) continue;
-      const source = deckPhotoSourceFor(slot.portraitId);
-      expect(source?.regionBucket).toBe(slot.regionBucket);
-    }
-    // Scarce-region pools (african / east-asian / pacific-islander birthplaces
-    // in the catalog) are smaller than the deck, so a bounded number of
-    // slots legitimately fall back to other regions — never the plentiful ones.
-    let regionMismatches = 0;
-    for (const slot of manifest.slots) {
-      if (deckPhotoSourceFor(slot.portraitId)?.regionBucket !== slot.regionBucket) {
-        regionMismatches += 1;
-      }
-    }
-    expect(regionMismatches).toBeLessThanOrEqual(30);
+  test('slot descriptors carry the face appearance traits', () => {
+    const slot = mustSlot((entry) => entry.tier === 'standard');
+    const descriptor = slotToDescriptor(slot);
+    const source = fictionalFaceSourceFor(slot.portraitId);
+    if (source === null) throw new Error('expected a fictional face source');
+    expect(descriptor.appearance).toEqual({
+      skinTone: source.skinTone,
+      hairColor: source.hairColor,
+      noseShape: source.noseShape,
+    });
   });
 
-  test('deckPortraitUrls chains NBA CDN, Basketball-Reference, then local pack', () => {
-    const nbaSlot = manifest.slots.find((slot) => {
-      const source = deckPhotoSourceFor(slot.portraitId);
-      return source?.nbaHeadshotAvailable === true && source.playerExternalId !== null;
-    });
-    if (nbaSlot === undefined) throw new Error('expected an NBA-headshot slot');
-    const nbaUrls = deckPortraitUrls(nbaSlot.portraitId);
-    expect(nbaUrls[0]).toContain('cdn.nba.com/headshots/nba/latest/260x190/');
-    expect(nbaUrls[1]).toContain('cdn.nba.com/headshots/nba/latest/1040x760/');
-    expect(nbaUrls[nbaUrls.length - 1]).toContain(`portraits/${nbaSlot.portraitId}.webp`);
+  test('legacy descriptors without appearance still parse', () => {
+    const slot = mustSlot((entry) => entry.tier === 'hero');
+    const legacy = { ...slotToDescriptor(slot) };
+    delete legacy.appearance;
+    expect(prospectPortraitDescriptorSchema.safeParse(legacy).success).toBe(true);
+    const look = { displayName: 'Legacy Look', descriptor: legacy };
+    expect(parseStoredCreatorLook(JSON.stringify(look))).not.toBeNull();
+  });
 
-    const bbrefSlot = manifest.slots.find((slot) => {
-      const source = deckPhotoSourceFor(slot.portraitId);
-      return source !== null && !source.nbaHeadshotAvailable && source.bbref !== null;
-    });
-    // Basketball-Reference-only sources skip the NBA CDN (which would serve
-    // a silhouette placeholder) and go straight to the portrait JPG.
-    if (bbrefSlot !== undefined) {
-      const bbrefUrls = deckPortraitUrls(bbrefSlot.portraitId);
-      expect(bbrefUrls[0]).toContain('basketball-reference.com/req/20200617/images/headshots/');
-      expect(bbrefUrls.some((url) => url.includes('cdn.nba.com'))).toBe(false);
+  test('trait filters narrow the deck to matching faces only', () => {
+    for (const skinTone of PORTRAIT_SKIN_TONES) {
+      const filtered = filterDeckSlots(manifest, { ...EMPTY_CREATOR_FILTERS, skinTone });
+      expect(filtered.length).toBeGreaterThan(0);
+      expect(
+        filtered.every((slot) => fictionalFaceSourceFor(slot.portraitId)?.skinTone === skinTone),
+      ).toBe(true);
     }
+    for (const noseShape of PORTRAIT_NOSE_SHAPES) {
+      const filtered = filterDeckSlots(manifest, { ...EMPTY_CREATOR_FILTERS, noseShape });
+      expect(filtered.length).toBeGreaterThan(0);
+      expect(
+        filtered.every((slot) => fictionalFaceSourceFor(slot.portraitId)?.noseShape === noseShape),
+      ).toBe(true);
+    }
+  });
+
+  test('findSlotForAppearance returns the closest slot matching every desired trait', () => {
+    const slot = mustSlot((entry) => entry.tier === 'standard');
+    const otherTone = PORTRAIT_SKIN_TONES.find((tone) => tone !== 'light') ?? 'deep';
+    const target = findSlotForAppearance(manifest, slot, { skinTone: otherTone });
+    if (target === null) throw new Error('expected a matching slot');
+    expect(fictionalFaceSourceFor(target.portraitId)?.skinTone).toBe(otherTone);
+    const descriptor = slotToDescriptor(target, slotToDescriptor(slot).recipe, {
+      skinTone: otherTone,
+      hairColor: fictionalFaceSourceFor(target.portraitId)?.hairColor ?? null,
+      noseShape: fictionalFaceSourceFor(target.portraitId)?.noseShape ?? 'straight',
+    });
+    expect(prospectPortraitDescriptorSchema.safeParse(descriptor).success).toBe(true);
+    expect(descriptor.appearance?.skinTone).toBe(otherTone);
   });
 });
 

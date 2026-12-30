@@ -63,9 +63,7 @@ export interface CreateHotSeatStateInput {
  * Health settings seeded from a setup's optional injury-frequency preset;
  * league defaults when the player did not choose one.
  */
-export function hotSeatHealthSettingsForSetup(
-  injuryFrequency?: number,
-): HotSeatHealthSettings {
+export function hotSeatHealthSettingsForSetup(injuryFrequency?: number): HotSeatHealthSettings {
   return {
     ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS,
     ...(injuryFrequency === undefined ? {} : { injuryFrequency }),

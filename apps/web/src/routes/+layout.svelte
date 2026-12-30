@@ -2,6 +2,7 @@
   import { browser } from '$app/env';
   import { asset, resolve } from '$app/paths';
   import { page } from '$app/state';
+  import { resolveDynamicPath } from '#lib/paths.js';
   import { ArrowLeft, Camera, Home, Users, Swords, CircleUserRound } from '@lucide/svelte';
   import '../app.css';
   import BottomNav from '#lib/components/BottomNav.svelte';
@@ -128,8 +129,9 @@
           <nav aria-label="Main navigation" class="hidden items-center gap-1 md:flex">
             {#each navItems as item (item.id)}
               {@const active = isActive(item)}
+              <!-- eslint-disable svelte/no-navigation-without-resolve -- dynamic nav href, resolved by resolveDynamicPath -->
               <a
-                href={resolve(item.href as any)}
+                href={resolveDynamicPath(item.href ?? '/')}
                 aria-current={active ? 'page' : undefined}
                 onpointerenter={() => warmForRoster(item.id)}
                 onfocus={() => warmForRoster(item.id)}

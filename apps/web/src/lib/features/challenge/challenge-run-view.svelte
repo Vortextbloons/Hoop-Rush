@@ -3,7 +3,6 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import type { ChallengeRun, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
-  import type { RouteId } from '$app/types';
   import { clearDataLoaderCaches, getManifest } from '#lib/data.js';
   import { variantLabel } from '#lib/draft-presentation.js';
   import { loadRunPlayersById } from './sandbox-lineup';
@@ -106,9 +105,9 @@
     if (!live) return;
     live.textContent = `Game ${current.games.length} of 82: record ${record.wins}-${record.losses}.`;
   }
-  function resultHrefFor(current: ChallengeRun): RouteId {
+  function resultHrefFor(current: ChallengeRun): string {
     const runId = encodeURIComponent(current.runId);
-    return `/classic/result?runId=${runId}` as any;
+    return `/classic/result?runId=${runId}`;
   }
   const draftPath = $derived<'/classic' | '/classic?variant=sandbox'>(
     presenter.run?.mode === 'sandbox' ? '/classic?variant=sandbox' : '/classic',

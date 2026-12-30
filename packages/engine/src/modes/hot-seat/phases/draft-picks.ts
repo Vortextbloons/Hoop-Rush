@@ -1,5 +1,16 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
-import type { HotSeatDraftOrderSlot, HotSeatDraftPickResult, HotSeatDraftState, HotSeatPlayer, HotSeatProspect, HotSeatState, PlayerId } from '@hoop-rush/data-contracts';
+import {
+  HOT_SEAT_MAX_ROSTER_SIZE,
+  playerVersionId as makePlayerVersionId,
+} from '@hoop-rush/data-contracts';
+import type {
+  HotSeatDraftOrderSlot,
+  HotSeatDraftPickResult,
+  HotSeatDraftState,
+  HotSeatPlayer,
+  HotSeatProspect,
+  HotSeatState,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory } from '../../../progression/index.ts';
 import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../../offseason/index.ts';
 import { hotSeatLedgerEntryId, hotSeatProgressionCareerSeed } from '../seeds.ts';

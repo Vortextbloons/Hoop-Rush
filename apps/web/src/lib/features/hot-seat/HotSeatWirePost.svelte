@@ -109,7 +109,9 @@
     <header class="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
       <strong class="hs-wire-post-name">{account.name}</strong>
       {#if account.verified}
-        <BadgeCheck size={15} class="hs-wire-post-verified" aria-label="Verified account" />
+        <span class="hs-wire-post-verified">
+          <BadgeCheck size={15} aria-label="Verified account" />
+        </span>
       {/if}
       <span class="hs-wire-post-handle">{account.handle}</span>
       <span class="hs-wire-post-sep" aria-hidden="true">·</span>
@@ -297,6 +299,7 @@
   }
 
   .hs-wire-post-verified {
+    display: inline-flex;
     flex: none;
     color: var(--hs-rim-text);
   }
@@ -517,11 +520,6 @@
       gap: 0.854rem;
       padding: 1.098rem 1.159rem;
     }
-    .hs-wire-post-avatar {
-      width: 3.41rem;
-      height: 3.41rem;
-      font-size: 1.121rem;
-    }
     .hs-wire-post-name {
       font-size: 1.062rem;
     }
@@ -563,11 +561,6 @@
     }
     .hs-wire-reply {
       gap: 0.671rem;
-    }
-    .hs-wire-reply-avatar {
-      width: 2.356rem;
-      height: 2.356rem;
-      font-size: 0.8382rem;
     }
     .hs-wire-reply-head {
       gap: 0.183rem 0.549rem;

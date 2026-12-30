@@ -569,7 +569,7 @@
     place-items: center;
     width: 1.75rem;
     height: 1.75rem;
-    shrink: 0;
+    flex-shrink: 0;
     border: 1px solid var(--hs-line);
     border-radius: 0.35rem;
     background: var(--hs-surface-2);

@@ -160,7 +160,26 @@ export interface ProspectIdentityInput {
   readonly draftYear: number;
   readonly age: number;
   readonly seed: Seed;
+  /** Rich-profile origin detail (e.g. "One-and-Done · Kentucky"); overrides the era roll. */
+  readonly originLabel?: string;
+  /** Comp archetype label (archetypeLabelFor) used to word the archetype detail. */
+  readonly compArchetype?: string;
 }
+
+const ARCHETYPE_WORDS: Readonly<Record<string, string>> = {
+  'Primary Creator': 'creator',
+  '3-and-D Wing': '3-and-D wing',
+  'Defensive Wing': 'defensive stopper',
+  'Floor Spacer': 'floor spacer',
+  'Secondary Creator': 'secondary creator',
+  'Glass Cleaner': 'glass cleaner',
+  'Transition Athlete': 'transition athlete',
+  'Rotation Swingman': 'rotation piece',
+  'Post Anchor': 'post anchor',
+  'Rim Runner': 'rim runner',
+  'Stretch Five': 'stretch five',
+  'Interior Big': 'interior big',
+};
 
 export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlayerIdentity {
   const rng = createRng(`${input.seed}:identity`);
@@ -252,15 +271,15 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
   let injuryGamesMissed: number;
   let injuryHistoryNote: string;
   const durabilityRoll = rng.next();
-  if (durability >= 78 && durabilityRoll < 0.7) {
+  if (durability >= 74 && durabilityRoll < 0.75) {
     injuryHistoryTier = 'clean';
     injuryGamesMissed = rng.nextInt(0, 6);
     injuryHistoryNote = 'No significant injuries on record';
-  } else if (durability >= 66) {
+  } else if (durability >= 64) {
     injuryHistoryTier = 'minor';
     injuryGamesMissed = rng.nextInt(4, 22);
     injuryHistoryNote = 'Minor sprains, returned quickly';
-  } else if (durability >= 56) {
+  } else if (durability >= 55) {
     injuryHistoryTier = 'recurrent';
     injuryGamesMissed = rng.nextInt(16, 55);
     injuryHistoryNote = 'Recurrent soft-tissue issues';
@@ -287,41 +306,57 @@ export function buildProspectIdentity(input: ProspectIdentityInput): HotSeatPlay
 
   const traits: HotSeatProspectTrait[] = [];
   if (workEthicTier === 'relentless' || workEthicTier === 'driven') traits.push('gym-rat');
-  if (ratings.defensiveIq >= 74 && ratings.steal >= 68) traits.push('two-way-motor');
-  if (coachabilityScore >= 78) traits.push('coach-favorite');
+  if (ratings.defensiveIq >= 70 && ratings.steal >= 64) traits.push('two-way-motor');
+  if (coachabilityScore >= 72) traits.push('coach-favorite');
   if (characterTier === 'leader') traits.push('locker-room-glue');
-  if (competitivenessScore >= 84) traits.push('alpha-mentality');
+  if (competitivenessScore >= 80) traits.push('alpha-mentality');
   if (characterTier === 'volatile' || characterTier === 'immature') traits.push('hot-head');
   if (workEthicTier === 'inconsistent' || workEthicTier === 'low') traits.push('needs-structure');
-  if (injuryHistoryTier === 'clean' && durability >= 82) traits.push('iron-man');
+  if (injuryHistoryTier === 'clean' && durability >= 80) traits.push('iron-man');
   if (injuryHistoryTier === 'major-red-flag' || injuryHistoryTier === 'recurrent')
     traits.push('raw');
-  if (ratings.offensiveIq >= 76 && ratings.defensiveIq >= 72) traits.push('film-junkie');
+  if (ratings.offensiveIq >= 72 && ratings.defensiveIq >= 68) traits.push('film-junkie');
   if (input.age <= 19 && workEthicScore >= 66) traits.push('early-bloomer');
   if (input.age >= 21 && workEthicScore < 66) traits.push('late-bloomer');
-  if (input.skills.shooting >= 76 && input.skills.creation < 64) traits.push('polished');
+  if (input.skills.shooting >= 74 && input.skills.creation < 66) traits.push('polished');
   if (traits.length === 0 && rng.next() < 0.5) traits.push('streaky');
   const dedupedTraits = [...new Set(traits)].slice(0, 4);
 
+  // Word the archetype from the comp label when the caller computed one, so
+  // the detail line can never call a 7-foot center a "wing" or a "creator".
+  // The legacy threshold path stays position-aware for centers/big forwards.
+  const compWord =
+    input.compArchetype === undefined ? undefined : ARCHETYPE_WORDS[input.compArchetype];
   const archetypeWord =
-    input.skills.creation >= 76
-      ? 'creator'
-      : input.skills.shooting >= 74 && input.skills.defense >= 68
-        ? 'two-way wing'
-        : input.skills.defense >= 76
-          ? 'defensive stopper'
-          : input.skills.shooting >= 74
-            ? 'floor spacer'
-            : input.skills.rebounding >= 74
-              ? 'glass cleaner'
-              : input.skills.athleticism >= 78
+    compWord ??
+    (input.primaryPosition === 'C'
+      ? input.skills.shooting >= 72
+        ? 'stretch five'
+        : input.skills.athleticism >= 76
+          ? 'rim runner'
+          : input.skills.rebounding >= 74 || input.skills.defense >= 74
+            ? 'post anchor'
+            : 'interior big'
+      : input.skills.creation >= 76
+        ? 'creator'
+        : input.skills.shooting >= 74 && input.skills.defense >= 66
+          ? '3-and-D wing'
+          : input.skills.defense >= 74
+            ? 'defensive stopper'
+            : input.skills.shooting >= 74
+              ? 'floor spacer'
+              : input.skills.athleticism >= 76
                 ? 'transition athlete'
-                : 'rotation piece';
+                : input.skills.creation >= 68
+                  ? 'secondary creator'
+                  : input.skills.rebounding >= 74
+                    ? 'glass cleaner'
+                    : 'rotation piece');
   const archetypeDetail = `${bodyDescriptor(bodyType)} ${archetypeWord}`;
 
   return {
     archetypeDetail,
-    originLabel: originLabelForEra(input.draftYear, rng),
+    originLabel: input.originLabel ?? originLabelForEra(input.draftYear, rng),
     bodyType,
     wingspanInches,
     combine,

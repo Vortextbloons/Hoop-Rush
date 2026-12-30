@@ -1,4 +1,11 @@
-import type { HavocBattleInput, HavocBattleTeamInput, HavocMutationId, HavocParticipant, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  HavocBattleInput,
+  HavocBattleTeamInput,
+  HavocMutationId,
+  HavocParticipant,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { HAVOC_MUTATION_IDS, havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { MAX_PERIODS_HARD_CAP } from '../../../sim/clock.ts';
 import { HavocSimulationExhaustedError } from './battle-error.ts';
@@ -9,8 +16,22 @@ import { encodeStruckTables } from '../../../sim/possession-tables.ts';
 import { createRng } from '../../../sim/rng.ts';
 import type { Rng, WeightedPickTable } from '../../../sim/rng.ts';
 import { getPossessionWasmModule } from '../../../sim/wasm-host.ts';
-import { _applyTeamBlockTemplateToWasm, _buildBattleTeamBlock, _initializeBattle, _preparedSide, _preparedSideChangesEvidence, _preparedSideKey, _readTeamBlockTemplate, _storeTeamBlockTemplate } from './battle-wasm-prepare.ts';
-import type { _BattleInit, _PreparedSide, _PreparedSideResult, _TeamBlockTemplate } from './battle-wasm-prepare.ts';
+import {
+  _applyTeamBlockTemplateToWasm,
+  _buildBattleTeamBlock,
+  _initializeBattle,
+  _preparedSide,
+  _preparedSideChangesEvidence,
+  _preparedSideKey,
+  _readTeamBlockTemplate,
+  _storeTeamBlockTemplate,
+} from './battle-wasm-prepare.ts';
+import type {
+  _BattleInit,
+  _PreparedSide,
+  _PreparedSideResult,
+  _TeamBlockTemplate,
+} from './battle-wasm-prepare.ts';
 import { _decodeLedgerOutput, _decodeOutput } from './battle-wasm-decode.ts';
 import type { BattleLedgerOutput, _BattleRawOutput } from './battle-wasm-decode.ts';
 
@@ -162,7 +183,9 @@ export function battleKernel(): BattleKernel {
         throw new Error('havoc battle: trip hook_sync is not available in the battle _kernel');
       },
       hook_full_clock: () => {
-        throw new Error('havoc battle: trip hook_full_clock is not available in the battle _kernel');
+        throw new Error(
+          'havoc battle: trip hook_full_clock is not available in the battle _kernel',
+        );
       },
       hook_rebound_clock: () => {
         throw new Error(
@@ -192,10 +215,14 @@ export function battleKernel(): BattleKernel {
         throw new Error('havoc battle: trip hook_foul is not available in the battle _kernel');
       },
       hook_field_goal: () => {
-        throw new Error('havoc battle: trip hook_field_goal is not available in the battle _kernel');
+        throw new Error(
+          'havoc battle: trip hook_field_goal is not available in the battle _kernel',
+        );
       },
       hook_free_throw: () => {
-        throw new Error('havoc battle: trip hook_free_throw is not available in the battle _kernel');
+        throw new Error(
+          'havoc battle: trip hook_free_throw is not available in the battle _kernel',
+        );
       },
       hook_assist: () => {
         throw new Error('havoc battle: trip hook_assist is not available in the battle _kernel');
@@ -427,7 +454,10 @@ export class HavocBattleWasmSimulation {
     return installed;
   }
 
-  private installStruckLayout(side: 0 | 1, books: [_PreparedSideResult, _PreparedSideResult]): void {
+  private installStruckLayout(
+    side: 0 | 1,
+    books: [_PreparedSideResult, _PreparedSideResult],
+  ): void {
     const prepared = books[side].prepared;
     const struckIndex = this.struck[side];
     if (struckIndex < 0) return;

@@ -14,6 +14,8 @@
     "format:check": "bun fmt --check .",
     "fix": "bun fmt --write . && bun run --parallel --filter '*' lint:fix",
     "clean": "bun scripts/clean.mjs",
+    "barrels": "bun scripts/generate-barrels.mjs",
+    "barrels:check": "bun scripts/generate-barrels.mjs --check",
     "test": "bun run test:run",
     "test:run": "bun run --parallel --filter '*' test:run",
     "test:slow": "bun run --parallel --filter '*' test:slow",

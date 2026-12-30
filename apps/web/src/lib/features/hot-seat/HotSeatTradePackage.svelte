@@ -147,10 +147,38 @@
     gap: 0.38rem;
   }
 
+  .trade-package-exchange svg {
+    transform: rotate(90deg);
+  }
+
   @media (min-width: 560px) {
     .trade-package {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       gap: 0.45rem;
+    }
+    .trade-package-exchange svg {
+      transform: none;
+    }
+  }
+
+  /* Offer cards are query containers: below ~31rem of card width the two
+     sides stack (send over receive) instead of truncating asset lines. */
+  @container (min-width: 31rem) {
+    .trade-package {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+    .trade-package-exchange svg {
+      transform: none;
+    }
+  }
+
+  @container (max-width: 30.99rem) {
+    .trade-package {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trade-package-exchange svg {
+      transform: rotate(90deg);
     }
   }
 

@@ -661,11 +661,9 @@
                 <span class="hs-around-voice-name">
                   {meta.name}
                   {#if meta.verified}
-                    <BadgeCheck
-                      size={13}
-                      class="hs-around-voice-verified"
-                      aria-label="Verified account"
-                    />
+                    <span class="hs-around-voice-verified">
+                      <BadgeCheck size={13} aria-label="Verified account" />
+                    </span>
                   {/if}
                 </span>
                 <span class="hs-around-voice-meta" title={`${meta.handle} · ${meta.tagline}`}>
@@ -1120,6 +1118,7 @@
     white-space: nowrap;
   }
   .hs-around-voice-verified {
+    display: inline-flex;
     color: var(--hs-rim-text);
   }
   .hs-around-voice-meta {

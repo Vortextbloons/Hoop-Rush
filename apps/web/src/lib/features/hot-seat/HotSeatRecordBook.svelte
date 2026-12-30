@@ -406,7 +406,7 @@
 <HotSeatPlayerProfileDialog {run} player={profilePlayer} onClose={() => (profilePlayerId = null)} />
 
 <style>
-  .hs-record-wall {
+  :global(.hs-record-wall) {
     display: grid;
     gap: 0.55rem;
     min-width: 0;

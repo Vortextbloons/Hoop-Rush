@@ -115,7 +115,10 @@
     gap: 0.8rem;
     align-content: start;
     min-width: 0;
-    padding: 0.9rem;
+    /* Package layout keys off the card's own width, not the viewport, so
+       half-width offer cards stack their sides instead of crushing them. */
+    container-type: inline-size;
+    padding: 0.95rem;
     border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
     border-radius: 0.5rem;
     background:
@@ -224,9 +227,41 @@
     padding-left: 0.65rem;
     border-left: 2px solid color-mix(in oklab, var(--trade-gold, #ffda46) 55%, transparent);
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.74rem;
+    font-size: 0.82rem;
     font-style: italic;
-    line-height: 1.45;
+    line-height: 1.5;
+  }
+
+  /* Mobile: Accept is the decision — full-width primary pinned first, the
+     secondary actions share the row under it (shop offers stack solo). */
+  @media (max-width: 599px) {
+    .trade-offer-logo {
+      width: 2.65rem;
+      height: 2.65rem;
+    }
+    .trade-offer-name {
+      font-size: 1.4rem;
+      white-space: normal;
+    }
+    .trade-offer-actions {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .trade-offer[data-variant='shop'] .trade-offer-actions {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .trade-offer-actions :global(.ui-btn) {
+      flex: none;
+      width: 100%;
+      min-height: 2.9rem;
+    }
+    .trade-offer-actions :global(.ui-btn[data-tone='primary']) {
+      grid-column: 1 / -1;
+      order: -1;
+      min-height: 3.15rem;
+      font-size: 1rem;
+      font-weight: 700;
+    }
   }
 
   @media (min-width: 600px) {
@@ -249,8 +284,8 @@
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     .trade-offer {
-      gap: 0.976rem;
-      padding: 1.098rem;
+      gap: 1.05rem;
+      padding: 1.3rem;
     }
     .trade-offer-head {
       gap: 0.793rem;
@@ -259,9 +294,9 @@
       gap: 0.854rem;
     }
     .trade-offer-logo {
-      width: 3.72rem;
-      height: 3.72rem;
-      padding: 0.3416rem;
+      width: 4rem;
+      height: 4rem;
+      padding: 0.36rem;
     }
     .trade-offer-title {
       gap: 0.2196rem;
@@ -270,7 +305,7 @@
       gap: 0.366rem 0.61rem;
     }
     .trade-offer-name {
-      font-size: 1.605rem;
+      font-size: 1.9rem;
     }
     .trade-offer-tags {
       gap: 0.427rem;
@@ -279,11 +314,17 @@
       gap: 0.793rem;
     }
     .trade-offer-actions {
-      gap: 0.549rem;
+      gap: 0.6rem;
+    }
+    .trade-offer-actions :global(.ui-btn) {
+      min-height: 2.9rem;
+      padding-inline: 1.15rem;
+      font-size: 0.98rem;
     }
     .trade-offer-quote {
-      padding-left: 0.793rem;
-      font-size: 0.9398rem;
+      padding-left: 0.85rem;
+      font-size: 1rem;
+      line-height: 1.55;
     }
   }
 </style>

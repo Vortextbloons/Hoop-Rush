@@ -1521,6 +1521,12 @@
     }
   }
 
+  @media (min-width: 1760px) {
+    .trade-offer-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
   .trade-builder-hint {
     display: inline-flex;
     align-items: center;
@@ -1685,6 +1691,7 @@
     line-height: 1.45;
     display: -webkit-box;
     -webkit-line-clamp: 3;
+    line-clamp: 3;
     -webkit-box-orient: vertical;
     overflow: hidden;
   }

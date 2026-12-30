@@ -66,9 +66,12 @@ Record-level schemas live here; domain schemas live in
   parallel wrapper how to partition without the locked payload.
 - **Validate on read**: records parse with Zod at read time, and reconciliation
   audits detect drift. Do not silently accept malformed records.
-- **Shared repository helpers**: `repositories/support.ts` owns record
+- **Shared repository helpers**:   `repositories/support.ts` owns record
   envelopes, parse helpers, scoped compound-index reads and deletes, canonical
   JSON equality (`canonicalEquals`, also used for command receipts),
+  `repositories/dexie-stores.ts` owns the per-version Dexie store maps and
+  upgrade clearing, and `repositories/profile-awards.ts` owns challenge
+  profile-game recording plus achievement awarding inside save transactions,
   command-row dedupe planning, verified-preserving result upserts, and
   revision/digest guards; it also owns version-literal
   diagnostics and versioned record parsing (`parseVersionedRecord`), which

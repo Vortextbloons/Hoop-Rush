@@ -2,13 +2,27 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import { lotteryRevealEntrySchema, pickConveyanceSchema, resolvedLotteryPickSchema, scoutingLevelSchema } from './draft-lab.ts';
+import {
+  lotteryRevealEntrySchema,
+  pickConveyanceSchema,
+  resolvedLotteryPickSchema,
+  scoutingLevelSchema,
+} from './draft-lab.ts';
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
-import { HOT_SEAT_MAX_INJURY_GAMES, hotSeatInjurySeveritySchema, hotSeatRecentLoadSchema } from './hot-seat-health.ts';
+import {
+  HOT_SEAT_MAX_INJURY_GAMES,
+  hotSeatInjurySeveritySchema,
+  hotSeatRecentLoadSchema,
+} from './hot-seat-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
 import { hotSeatProspectSchema } from './hot-seat-roster.ts';
-import { hotSeatAwardWinnerSchema, hotSeatAwardsLockSchema, hotSeatGameSummarySchema, hotSeatHonorTeamSchema, hotSeatPlayerSeasonStatsSchema } from './hot-seat-game.ts';
-
+import {
+  hotSeatAwardWinnerSchema,
+  hotSeatAwardsLockSchema,
+  hotSeatGameSummarySchema,
+  hotSeatHonorTeamSchema,
+  hotSeatPlayerSeasonStatsSchema,
+} from './hot-seat-game.ts';
 
 export const hotSeatPlayerHealthSchema = z.object({
   playerId: playerIdSchema,

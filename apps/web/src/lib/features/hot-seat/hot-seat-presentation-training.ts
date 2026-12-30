@@ -1,4 +1,9 @@
-import type { HotSeatOffseasonProgram, HotSeatTrainingFocus, OffseasonContractOption, OffseasonContractType } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatOffseasonProgram,
+  HotSeatTrainingFocus,
+  OffseasonContractOption,
+  OffseasonContractType,
+} from '@hoop-rush/data-contracts';
 
 export function moraleTone(morale: number): 'positive' | 'accent' | 'negative' {
   if (morale >= 65) return 'positive';

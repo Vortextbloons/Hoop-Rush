@@ -1,4 +1,9 @@
-import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  ShotZone,
+  SimulationPlayer,
+  SimulationTeam,
+} from '@hoop-rush/data-contracts';
 import { havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { creationScore } from '../domain/archetypes.ts';
 import { SHOT_ZONES } from '../domain/zones.ts';
@@ -16,7 +21,9 @@ import { POSSESSION_INPUT_DOUBLES } from './wasm/possession-layout.gen.ts';
 
 export const _AUTHORITATIVE_CHANNELS = havocAuthoritativeChannelSchema.options;
 export const _ALL_AUTHORITATIVE: HavocEvidence = { isAuthoritative: () => true };
-export const _POSSESSION_START_INDEX = new Map(POSSESSION_STARTS.map((start, index) => [start, index]));
+export const _POSSESSION_START_INDEX = new Map(
+  POSSESSION_STARTS.map((start, index) => [start, index]),
+);
 export const _NO_STRUCK: readonly [null, null] = [null, null];
 
 export interface _PickTableEntry {

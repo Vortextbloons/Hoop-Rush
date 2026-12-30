@@ -59,7 +59,9 @@ imports engine, never the reverse.
   formats, routes, and lazy mode adapters. Settings schemas and IDs live in
   data-contracts. Keep mode-specific branches out of the shared entry and shell.
   Adding or retiring a mode follows the ordered cross-package checklist in
-  `Docs/architecture/mode-support.md`; retirement must not delete profile
+  the header of `packages/application/src/runtime/mode-kit.ts` (solo modes
+  build on its dispatch contract and ports; multiplayer modes also implement
+  `MultiplayerModeAdapter` above); retirement must not delete profile
   achievement ids, Supabase migrations, or stored history rows.
 
 ## Worker boundaries

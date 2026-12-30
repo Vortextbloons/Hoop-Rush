@@ -437,7 +437,7 @@
 {/if}
 
 <style>
-  .hs-team-stats-hero,
+  :global(.hs-team-stats-hero),
   .hs-team-stats-main {
     display: grid;
     gap: 0.65rem;
@@ -515,7 +515,7 @@
     align-items: center;
     gap: 0.4rem;
   }
-  .hs-team-stats-panel {
+  :global(.hs-team-stats-panel) {
     display: grid;
     gap: 0.55rem;
     min-width: 0;
@@ -632,7 +632,7 @@
   .hs-impact-stat--optional {
     color: var(--hs-muted);
   }
-  .hs-impact-chevron {
+  :global(.hs-impact-chevron) {
     color: var(--hs-dim);
   }
   .hs-impact-dialog-portrait {

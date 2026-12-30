@@ -13,6 +13,8 @@
     showIndex = true,
     showMinutes = true,
     actions = null,
+    disabled = false,
+    rowAriaLabel = undefined,
     class: className = '',
   }: {
     rows: readonly RosterListRow[];
@@ -23,6 +25,10 @@
     showIndex?: boolean;
     showMinutes?: boolean;
     actions?: Snippet<[RosterListRow]> | null;
+    /** Disables every row (e.g. while a save is in flight in a picker). */
+    disabled?: boolean;
+    /** Overrides the default "Inspect …" row label for picker-style lists. */
+    rowAriaLabel?: (row: RosterListRow, selected: boolean) => string;
     class?: string;
   } = $props();
 
@@ -61,7 +67,9 @@
           type="button"
           class="roster-row"
           aria-pressed={selected}
-          aria-label={`Inspect ${row.name}, ${row.overall} overall${badgeSummary ? `, ${badgeSummary}` : ''}${row.injured ? ', injured' : ''}`}
+          aria-label={rowAriaLabel?.(row, selected) ??
+            `Inspect ${row.name}, ${row.overall} overall${badgeSummary ? `, ${badgeSummary}` : ''}${row.injured ? ', injured' : ''}`}
+          {disabled}
           onclick={() => onSelect(row.id)}
         >
           <span class="roster-identity">
@@ -234,6 +242,11 @@
   .roster-row:focus-visible {
     outline: 2px solid var(--ui-select-bg, #ffda46);
     outline-offset: 2px;
+  }
+
+  .roster-row:disabled {
+    cursor: wait;
+    opacity: 0.55;
   }
 
   .roster-item[data-selected='true'] .roster-row {

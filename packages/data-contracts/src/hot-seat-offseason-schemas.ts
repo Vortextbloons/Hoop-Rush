@@ -1,10 +1,24 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import { offseasonContractOfferSchema, offseasonContractOptionSchema, offseasonExtensionSchema, offseasonMotivationSchema, offseasonOptionDecisionSchema, offseasonHardCapSchema, offseasonOptionTypeSchema, offseasonSigningSchema, offseasonWaveSchema, offseasonWaveSummarySchema } from './offseason.ts';
+import {
+  offseasonContractOfferSchema,
+  offseasonContractOptionSchema,
+  offseasonExtensionSchema,
+  offseasonMotivationSchema,
+  offseasonOptionDecisionSchema,
+  offseasonHardCapSchema,
+  offseasonOptionTypeSchema,
+  offseasonSigningSchema,
+  offseasonWaveSchema,
+  offseasonWaveSummarySchema,
+} from './offseason.ts';
 import { _shortName } from './hot-seat-core.ts';
 import { hotSeatPlayerSchema } from './hot-seat-player.ts';
-import { HOT_SEAT_MAX_PLAYER_MINUTES, hotSeatRoleExpectationSchema, hotSeatRolePromiseSchema } from './hot-seat-coaching.ts';
-
+import {
+  HOT_SEAT_MAX_PLAYER_MINUTES,
+  hotSeatRoleExpectationSchema,
+  hotSeatRolePromiseSchema,
+} from './hot-seat-coaching.ts';
 
 export const hotSeatOffseasonFreeAgentSchema = z.object({
   player: hotSeatPlayerSchema,

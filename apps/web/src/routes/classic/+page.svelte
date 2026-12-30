@@ -2,7 +2,6 @@
   import { goto } from '$app/navigation';
   import { resolve } from '$app/paths';
   import { page } from '$app/state';
-  import type { RouteId } from './$types';
   import type {
     ClassicDraftState,
     ClassicPick,
@@ -61,6 +60,7 @@
   } from '#lib/draft-setup.svelte.js';
   import DraftSlotPickerHost from '#lib/components/draft/DraftSlotPickerHost.svelte';
   import ActionLink from '#lib/components/ui/ActionLink.svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import PageHeader from '#lib/components/ui/PageHeader.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
   type IndexRow = PlayersIndexEntry;
@@ -412,10 +412,8 @@
     setClassicGuardBypass(true);
     await clearClassicDraftState();
     if (!mounted) return;
-    const raw = target ? `${target.pathname}${target.search}` : '/';
-    void goto(
-      resolve((raw.startsWith(resolve('/')) ? raw.slice(resolve('/').length) : raw) as any),
-    );
+    const href = target ? `${target.pathname}${target.search}` : resolve('/');
+    void goto(resolve(href as any));
   }
 </script>
 
@@ -687,14 +685,14 @@
             </ul>
           </div>
           <div class="flex flex-col gap-3">
-            <button
-              type="button"
+            <Button
+              tone="primary"
               onclick={() => launchRun(completeDraft)}
               disabled={starting}
-              class="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-primary px-5 py-3 font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              class="min-h-12 w-full px-5 py-3 font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
             >
               {starting ? 'Starting…' : launchError ? 'Try again' : 'Start season'}
-            </button>
+            </Button>
           </div>
         {/if}
 

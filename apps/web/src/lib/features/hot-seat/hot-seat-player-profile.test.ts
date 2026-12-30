@@ -7,8 +7,8 @@ import {
   playerProfileOutlookOf,
   playerProfileProductionOf,
   playerProfileRatingGroupsOf,
+  playerProfileRecentGamesOf,
   playerProfileTagsOf,
-  playerSpotlightAttributesOf,
   playerProfileVitalsOf,
 } from './hot-seat-player-profile.ts';
 import type { PlayerPerGame } from './hot-seat-league.ts';
@@ -124,26 +124,6 @@ describe('playerProfileVitalsOf', () => {
   });
 });
 
-describe('playerSpotlightAttributesOf', () => {
-  test('returns the highest-rated attributes first, capped at the limit', () => {
-    const attrs = playerSpotlightAttributesOf(
-      player({
-        detailedRatings: ratings({ interiorDefense: 98, block: 95, steal: 72, threePoint: 41 }),
-      }),
-    );
-    expect(attrs).toHaveLength(6);
-    expect(attrs[0]?.value).toBe(98);
-    expect(attrs[1]?.value).toBe(95);
-    const values = attrs.map((attr) => attr.value);
-    expect(values).toEqual([...values].sort((a, b) => b - a));
-    expect(attrs.every((attr) => attr.label.length > 0)).toBe(true);
-  });
-
-  test('respects a custom limit', () => {
-    expect(playerSpotlightAttributesOf(player(), 3)).toHaveLength(3);
-  });
-});
-
 describe('playerProfileRatingGroupsOf', () => {
   test('groups all 18 attributes into five categories with averages', () => {
     const groups = playerProfileRatingGroupsOf(
@@ -236,6 +216,104 @@ describe('playerProfileContractOf', () => {
       label: 'Contract type',
       value: 'Bird rights',
     });
+    expect(contract.schedule).toEqual([]);
+    expect(contract.raiseLabel).toBeNull();
+  });
+
+  test('salary schedule chips and no-trade row', () => {
+    const contract = playerProfileContractOf(
+      player({
+        contract: {
+          salaryDollars: 10_000_000,
+          yearsRemaining: 3,
+          optionType: 'none',
+          rookieScale: false,
+          birdRights: true,
+          signedSeasonKey: '2026-27',
+          salaryScheduleDollars: [10_000_000, 11_000_000, 12_100_000],
+          annualRaisePercent: 8,
+          noTradeClause: true,
+        } as HotSeatPlayer['contract'],
+      }),
+      undefined,
+    );
+    expect(contract.schedule.map((chip) => chip.label)).toEqual(['26', '27', '28']);
+    expect(contract.schedule[0]?.isCurrent).toBe(true);
+    expect(contract.schedule[1]?.isCurrent).toBe(false);
+    expect(contract.raiseLabel).toBe('+8%/yr raises');
+    expect(contract.rows).toContainEqual({
+      key: 'no-trade',
+      label: 'No-trade clause',
+      value: 'Yes',
+    });
+  });
+});
+
+describe('playerProfileRecentGamesOf', () => {
+  function gameWithLine(slot: number, dayOffset: number, points: number) {
+    return {
+      gameId: `g-${String(slot)}`,
+      phase: 'regular',
+      slot,
+      round: null,
+      seriesId: null,
+      gameOrdinal: null,
+      dayOffset,
+      homeTeamId: 'spurs',
+      awayTeamId: 'suns',
+      homePoints: 110,
+      awayPoints: 100,
+      overtimePeriods: 0,
+      boxScore: [
+        {
+          playerId: 'p1',
+          teamId: 'spurs',
+          displayName: 'Test Player',
+          seconds: 1800,
+          points,
+          rebounds: 5,
+          assists: 4,
+          steals: 1,
+          blocks: 0,
+          turnovers: 2,
+          fgm: 8,
+          fga: 15,
+          tpm: 2,
+          tpa: 6,
+          ftm: 3,
+          fta: 4,
+        },
+      ],
+    };
+  }
+
+  test('newest first, from the player team perspective, capped at the limit', () => {
+    const teams = [
+      { teamId: 'spurs', abbreviation: 'SAS' },
+      { teamId: 'suns', abbreviation: 'PHX' },
+    ] as never;
+    const rows = playerProfileRecentGamesOf(
+      [
+        gameWithLine(3, 30, 20) as never,
+        gameWithLine(1, 10, 12) as never,
+        gameWithLine(2, 20, 25) as never,
+      ],
+      teams,
+      'p1' as never,
+      2,
+    );
+    expect(rows.map((row) => row.label)).toEqual(['G3', 'G2']);
+    expect(rows[0]?.won).toBe(true);
+    expect(rows[0]?.scoreLabel).toBe('110–100');
+    expect(rows[0]?.opponentAbbreviation).toBe('PHX');
+    expect(rows[0]?.points).toBe(20);
+    expect(rows[0]?.minutes).toBe(30);
+  });
+
+  test('games without a box-score line for the player are skipped', () => {
+    expect(playerProfileRecentGamesOf([], [], 'p1' as never)).toEqual([]);
+    const noLine = { ...gameWithLine(1, 1, 9), boxScore: [] } as never;
+    expect(playerProfileRecentGamesOf([noLine], [] as never, 'p1' as never)).toEqual([]);
   });
 });
 

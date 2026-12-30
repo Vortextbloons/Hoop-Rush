@@ -1,5 +1,5 @@
 ﻿<script lang="ts">
-  import { resolve } from '$app/paths';
+  import { resolveDynamicPath } from '#lib/paths.js';
   import type { ChallengeRun, HoopRushManifest } from '@hoop-rush/data-contracts';
   import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
   import type { ChallengePhase } from '@hoop-rush/application/challenge';
@@ -118,6 +118,7 @@
       <div class="flex flex-col items-center gap-1.5">
         <p
           class="font-mono flex items-baseline justify-center gap-2 text-4xl font-extrabold tracking-tight tabular-nums sm:text-5xl"
+          role="group"
           aria-label={latest === null
             ? 'No games played yet'
             : `Latest score ${String(latest.home.box.points)} to ${String(latest.away.box.points)}`}
@@ -194,12 +195,12 @@
         {#snippet simActions()}
           {#if phase === 'paused'}
             <Button class="min-h-11" onclick={onResume}>Resume</Button>
-            <ActionLink tone="secondary" href={resolve(draftHref as any)}>
+            <ActionLink tone="secondary" href={resolveDynamicPath(draftHref)}>
               Leave the challenge
             </ActionLink>
           {:else if phase === 'error' && error}
             <Button class="min-h-11" onclick={onResume}>Retry</Button>
-            <ActionLink tone="secondary" href={resolve((resultHref ?? draftHref) as any)}>
+            <ActionLink tone="secondary" href={resolveDynamicPath(resultHref ?? draftHref)}>
               View progress so far
             </ActionLink>
           {/if}

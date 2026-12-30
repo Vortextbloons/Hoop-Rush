@@ -9,10 +9,26 @@ import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
 import { contestPenalty } from './shooting.ts';
 import { apronPlayerKeyOf } from './apron-runtime.ts';
 import type { TripContext } from './possession.ts';
-import { encodeStruckTables, encodeTeamActionAndShotTables, encodeTeamPickTables } from './possession-tables.ts';
+import {
+  encodeStruckTables,
+  encodeTeamActionAndShotTables,
+  encodeTeamPickTables,
+} from './possession-tables.ts';
 import { possessionProfileFields, shootingFoulRatesForPair } from './wasm-host.ts';
-import { POSSESSION_DYNAMIC_DOUBLES, POSSESSION_INPUT_DOUBLES, POSSESSION_STATIC_DYNAMIC_OFFSET } from './wasm/possession-layout.gen.ts';
-import { _ALL_AUTHORITATIVE, _AUTHORITATIVE_CHANNELS, _playerVersion, _staticScratch, buildAssistVariants, buildBlockVariants, buildShotVariants } from './possession-player-tables.ts';
+import {
+  POSSESSION_DYNAMIC_DOUBLES,
+  POSSESSION_INPUT_DOUBLES,
+  POSSESSION_STATIC_DYNAMIC_OFFSET,
+} from './wasm/possession-layout.gen.ts';
+import {
+  _ALL_AUTHORITATIVE,
+  _AUTHORITATIVE_CHANNELS,
+  _playerVersion,
+  _staticScratch,
+  buildAssistVariants,
+  buildBlockVariants,
+  buildShotVariants,
+} from './possession-player-tables.ts';
 import type { _PickTableEntry, _Runtime, _StaticLayout } from './possession-player-tables.ts';
 import { _buildCachedTeamTables, _wasmRuntime } from './possession-wasm.ts';
 import type { _PossessionWasm } from './possession-wasm.ts';

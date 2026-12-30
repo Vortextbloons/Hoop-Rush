@@ -2,14 +2,13 @@
   import type { Snippet } from 'svelte';
   import { ChevronLeft, ChevronRight } from '@lucide/svelte';
   import type {
-    SpotlightAttribute,
     SpotlightBadge,
     SpotlightPlayer,
     SpotlightProduction,
     SpotlightStatusCell,
   } from '#lib/ui/player-view.js';
   import { splitPlayerName } from '#lib/ui/player-view.js';
-  import { formatHeightLabel, ratingBarColor } from './player-hero.ts';
+  import { formatHeightLabel } from './player-hero.ts';
   import Badge from '../ui/Badge.svelte';
   import PlayerPortrait from './PlayerPortrait.svelte';
   import RatingRing from './RatingRing.svelte';
@@ -25,7 +24,6 @@
     meta = null,
     actions = null,
     production = null,
-    attributes = [],
     footer = null,
     cycleLabel = null,
     onCycle = null,
@@ -41,8 +39,7 @@
     meta?: Snippet | null;
     actions?: Snippet | null;
     production?: SpotlightProduction | null;
-    attributes?: readonly SpotlightAttribute[];
-    /** Extra detail panel (e.g. contract) rendered after production/attributes. */
+    /** Extra detail panel (e.g. contract) rendered beside production on wide screens. */
     footer?: Snippet | null;
     cycleLabel?: string | null;
     onCycle?: ((delta: number) => void) | null;
@@ -75,12 +72,9 @@
   });
 
   const hasProduction = $derived(production !== null && production.headline.length > 0);
-  const showDetail = $derived(production !== null || attributes.length > 0 || footer !== null);
+  const showDetail = $derived(production !== null || footer !== null);
   /** Two-column detail layout on wide screens once a second panel exists. */
-  const splitDetail = $derived(
-    (production !== null && attributes.length > 0) ||
-      (footer !== null && (production !== null || attributes.length > 0)),
-  );
+  const splitDetail = $derived(footer !== null && production !== null);
 
   function handleKeydown(event: KeyboardEvent): void {
     if (onCycle === null) return;
@@ -272,33 +266,6 @@
               <span>{production.emptyCopy ?? ''}</span>
             </div>
           {/if}
-        </div>
-      {/if}
-
-      {#if attributes.length > 0}
-        <div class="spotlight-production" aria-label="Key attributes">
-          <div class="spotlight-detail-head">
-            <div class="spotlight-detail-titles">
-              <p class="spotlight-kicker">Scouting report</p>
-              <h4>Key attributes</h4>
-            </div>
-          </div>
-          <div class="spotlight-splits">
-            {#each attributes as attribute (attribute.label)}
-              {@const value = Math.max(0, Math.min(100, Math.round(attribute.value)))}
-              <div class="spotlight-split">
-                <span class="spotlight-split-label">{attribute.label}</span>
-                <span
-                  class="spotlight-split-track"
-                  role="img"
-                  aria-label={`${attribute.label} ${value}`}
-                >
-                  <i style:width={`${value}%`} style:background={ratingBarColor(value)}></i>
-                </span>
-                <strong>{value}</strong>
-              </div>
-            {/each}
-          </div>
         </div>
       {/if}
 
@@ -1045,8 +1012,7 @@
       font-size: clamp(1.8rem, 2.6vw, 2.4rem);
     }
 
-    /* Detail panels side by side on wide screens; a third panel (footer)
-       spans the full width underneath. */
+    /* Production and footer panels side by side on wide screens. */
     .spotlight-detail--split {
       grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
       border-top: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
@@ -1057,11 +1023,6 @@
     }
     .spotlight-detail--split > :nth-child(2) {
       border-left: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-    }
-    .spotlight-detail--split:has(> :nth-child(3)) > :nth-child(3) {
-      grid-column: 1 / -1;
-      border-top: 1px solid var(--ui-line, rgb(243 241 235 / 0.11));
-      border-left: none;
     }
   }
 </style>

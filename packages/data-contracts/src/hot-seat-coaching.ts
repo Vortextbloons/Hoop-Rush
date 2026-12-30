@@ -3,7 +3,6 @@ import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { _idString } from './hot-seat-core.ts';
 
-
 export const hotSeatTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
 export type HotSeatTrainingIntensity = z.infer<typeof hotSeatTrainingIntensitySchema>;
 

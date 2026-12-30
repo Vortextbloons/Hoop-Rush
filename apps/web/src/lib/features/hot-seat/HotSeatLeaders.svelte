@@ -927,7 +927,7 @@
     font-size: 0.66rem;
     line-height: 1.45;
   }
-  .hs-leader-footnote svg {
+  .hs-leader-footnote :global(svg) {
     flex: none;
     margin-top: 0.12rem;
   }

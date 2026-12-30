@@ -326,9 +326,12 @@ export class DexieCapRushRepository {
   }
 
   async loadCommandResult(commandId: string): Promise<CapRushCommandResult | null> {
-    const stored = await getParsedRecord(this.db.capRushCommands, commandId as CommandId, (row) =>
-      parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${commandId}`),
-    );
+    const stored = await readStoredCommand({
+      table: this.db.capRushCommands,
+      commandId: commandId as CommandId,
+      parse: (row) =>
+        parseStored(storedCapRushCommandRowSchema, row, `cap rush command ${commandId}`),
+    });
     return stored?.result ?? null;
   }
 

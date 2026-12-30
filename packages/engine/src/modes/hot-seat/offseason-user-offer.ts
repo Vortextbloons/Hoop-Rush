@@ -1,13 +1,37 @@
 import { HOT_SEAT_MAX_ROSTER_SIZE, hotSeatOfferInterestSchema } from '@hoop-rush/data-contracts';
-import type { HotSeatOffseasonFreeAgent, HotSeatOffseasonState, HotSeatOfferInterest, HotSeatRolePromise, HotSeatState, OffseasonContractOffer } from '@hoop-rush/data-contracts';
-import { buildContractOffer, counterOfferForFreeAgent, evaluateFreeAgentOffers, evaluateOfferLegality, projectRoleForPlayer, yearsOfServiceForPlayer } from '../../offseason/index.ts';
+import type {
+  HotSeatOffseasonFreeAgent,
+  HotSeatOffseasonState,
+  HotSeatOfferInterest,
+  HotSeatRolePromise,
+  HotSeatState,
+  OffseasonContractOffer,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  counterOfferForFreeAgent,
+  evaluateFreeAgentOffers,
+  evaluateOfferLegality,
+  projectRoleForPlayer,
+  yearsOfServiceForPlayer,
+} from '../../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../../offseason/index.ts';
 import { isRestrictedFreeAgent } from '../../offseason/market.ts';
 import { hotSeatHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
-import { _offerIdFor, _payscaleForTeam, _promiseFromInput, _rosterRolePlayers, _standardSlotCountFor } from './offseason-session-support.ts';
+import {
+  _offerIdFor,
+  _payscaleForTeam,
+  _promiseFromInput,
+  _rosterRolePlayers,
+  _standardSlotCountFor,
+} from './offseason-session-support.ts';
 import type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
-import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
+import {
+  _generateOfferForTeam,
+  _offerEvaluationCandidate,
+  _tradePlayerFromEntry,
+} from './offseason-offers.ts';
 
 function evaluateUserOfferDetailed(
   state: HotSeatState,
@@ -146,7 +170,11 @@ export function _legalityForUserOffer(
     ...(offerInput.raisePercent === undefined ? {} : { raisePercent: offerInput.raisePercent }),
     ...(offerInput.noTradeClause === undefined ? {} : { noTradeClause: offerInput.noTradeClause }),
   });
-  const { payrollDollars, capSheet, usedTools } = _payscaleForTeam(state, session, state.userTeamId);
+  const { payrollDollars, capSheet, usedTools } = _payscaleForTeam(
+    state,
+    session,
+    state.userTeamId,
+  );
   const player = _tradePlayerFromEntry(fa);
   const serviceYears = yearsOfServiceForPlayer(
     { age: player.age, yearsOfService: player.yearsOfService },

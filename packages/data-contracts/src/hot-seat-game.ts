@@ -5,7 +5,6 @@ import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from '
 import { HOT_SEAT_MAX_INJURY_GAMES, hotSeatInjurySeveritySchema } from './hot-seat-health.ts';
 import { _idString, _nonnegativeInt, _shortName } from './hot-seat-core.ts';
 
-
 /**
  * One played player's compact line from a single game. `displayName` and
  * `teamId` are a snapshot from tip-off so the line still reads correctly

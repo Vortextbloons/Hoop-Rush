@@ -40,13 +40,13 @@
     imagePosition?: string;
   } & Omit<HTMLAttributes<HTMLElement>, 'title' | 'onclick'> = $props();
 
-  const rootData = {
+  const rootData = $derived({
     'data-disabled': disabled ? 'true' : undefined,
     'data-selected': selected ? 'true' : undefined,
     'data-has-image': imageSrc !== null ? 'true' : undefined,
     'data-tone': tone,
     'data-featured': featured ? 'true' : undefined,
-  };
+  });
 </script>
 
 {#snippet cardMedia()}

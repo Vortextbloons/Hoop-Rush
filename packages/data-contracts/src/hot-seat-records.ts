@@ -6,7 +6,6 @@ import { hotSeatAwardWinnerSchema, hotSeatHonorTeamSchema } from './hot-seat-gam
 import { hotSeatPlayoffStateSchema } from './hot-seat-season.ts';
 import { hotSeatRetirementRecordSchema } from './hot-seat-offseason-schemas.ts';
 
-
 export const hotSeatStandingRowSchema = z.object({
   teamId: franchiseIdSchema,
   displayName: _shortName,

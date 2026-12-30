@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
-  import { Lock, LockOpen, Minus, Plus } from '@lucide/svelte';
+  import { onDestroy, type Snippet } from 'svelte';
+  import { Lock, LockOpen, Minus, Plus, RefreshCw } from '@lucide/svelte';
   import type { MinutesBoardGroup, MinutesBoardRow } from '#lib/ui/player-view.js';
-  import Meter from '../ui/Meter.svelte';
+  import Meter, { type MeterSegment } from '../ui/Meter.svelte';
   import PlayerPortrait from './PlayerPortrait.svelte';
   import RatingRing from './RatingRing.svelte';
 
@@ -22,6 +22,8 @@
     note = null,
     presets = null,
     rowExtras = null,
+    onAutoBalance = null,
+    autoBalanceLabel = 'Auto-balance',
     class: className = '',
   }: {
     groups: readonly MinutesBoardGroup[];
@@ -40,6 +42,9 @@
     note?: string | null;
     presets?: Snippet | null;
     rowExtras?: Snippet<[MinutesBoardRow]> | null;
+    /** When set, a contextual auto-balance action appears in the budget header while the total is off. */
+    onAutoBalance?: (() => void) | null;
+    autoBalanceLabel?: string;
     class?: string;
   } = $props();
 
@@ -61,13 +66,147 @@
   const unitLabel = $derived(budgetUnitLabel ?? `/ ${String(budgetTotal)} min`);
   const canLock = $derived(showLock && onToggleLock !== null);
 
+  const groupTotals = $derived(
+    groups.map((group) => ({
+      key: group.key,
+      label: group.label,
+      total: group.rows.reduce((sum, row) => sum + row.minutes, 0),
+    })),
+  );
+
+  // Segmented budget meter: one segment per group. Balanced reads green,
+  // in-progress uses the accent pair, and over-budget scales segments to the
+  // full bar in warn tones (a plain fill would cap at 100% and hide the overage).
+  const budgetSegments = $derived.by(
+    (): ReadonlyArray<{
+      label: string;
+      total: number;
+      widthPct: number;
+      tone: MeterSegment['tone'];
+    }> | null => {
+      if (groups.length < 2 || totalMinutes <= 0) return null;
+      const over = remainingMinutes < 0;
+      const balanced = remainingMinutes === 0;
+      return groupTotals.map((group, index) => {
+        const widthPct = over
+          ? (group.total / totalMinutes) * 100
+          : (group.total / budgetTotal) * 100;
+        const tone: MeterSegment['tone'] = over
+          ? index % 2 === 0
+            ? 'negative'
+            : 'warning'
+          : balanced
+            ? 'positive'
+            : index % 2 === 0
+              ? 'accent'
+              : 'primary';
+        return { label: group.label, total: group.total, widthPct, tone };
+      });
+    },
+  );
+
+  const scaleMarks = $derived([
+    ...new Set([0, 0.25, 0.5, 0.75, 1].map((fraction) => Math.round(fraction * maxPerPlayer))),
+  ]);
+  const sliderTickPcts = [0, 25, 50, 75, 100] as const;
+
+  // Debounce the polite live region so a slider drag does not queue an
+  // announcement per minute tick; the visible status text stays instant.
+  let announcedStatus = $state('');
+  $effect(() => {
+    const value = statusMessage;
+    const timer = setTimeout(() => {
+      announcedStatus = value;
+    }, 450);
+    return () => clearTimeout(timer);
+  });
+
+  // Compact sticky budget: the sentinel above the budget flips `budgetStuck`
+  // once the header pins, so the status/legend collapse while it is pinned.
+  let budgetStuck = $state(false);
+  function trackSentinel(el: HTMLDivElement): (() => void) | undefined {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        budgetStuck =
+          entry !== undefined && !entry.isIntersecting && entry.boundingClientRect.top < 0;
+      },
+      { rootMargin: '-8px 0px 0px 0px', threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }
+
   function clampValue(value: number): number {
     if (!Number.isFinite(value)) return 0;
     return Math.max(0, Math.min(maxPerPlayer, Math.round(value)));
   }
+
+  function isRowDisabled(row: MinutesBoardRow): boolean {
+    return disabled || row.disabled === true || row.locked === true;
+  }
+
+  function stepRow(playerId: string, delta: number): void {
+    const row = allRows.find((candidate) => candidate.id === playerId);
+    if (row === undefined || isRowDisabled(row)) return;
+    const next = clampValue(row.minutes + delta);
+    if (next !== row.minutes) onMinutes(row.id, next);
+  }
+
+  // Press-and-hold stepper repeat: a quick tap still lands exactly one step
+  // via the click handler; a hold repeats and suppresses that trailing click.
+  let holdTimeout: ReturnType<typeof setTimeout> | undefined = undefined;
+  let holdInterval: ReturnType<typeof setInterval> | undefined = undefined;
+  let suppressStepClick = false;
+
+  function clearHoldTimers(): void {
+    if (holdTimeout !== undefined) {
+      clearTimeout(holdTimeout);
+      holdTimeout = undefined;
+    }
+    if (holdInterval !== undefined) {
+      clearInterval(holdInterval);
+      holdInterval = undefined;
+    }
+  }
+
+  function stopHold(): void {
+    const wasRepeating = holdInterval !== undefined;
+    clearHoldTimers();
+    if (wasRepeating) {
+      suppressStepClick = true;
+      setTimeout(() => {
+        suppressStepClick = false;
+      }, 150);
+    }
+  }
+
+  function startHold(playerId: string, delta: number, event: PointerEvent): void {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    clearHoldTimers();
+    holdTimeout = setTimeout(() => {
+      stepRow(playerId, delta);
+      holdInterval = setInterval(() => stepRow(playerId, delta), 70);
+    }, 380);
+  }
+
+  function handleStepClick(playerId: string, delta: number): void {
+    if (suppressStepClick) {
+      suppressStepClick = false;
+      return;
+    }
+    stepRow(playerId, delta);
+  }
+
+  onDestroy(clearHoldTimers);
 </script>
 
-<div class={['minutes-board', className]} aria-label="Minutes plan">
+<div
+  class={['minutes-board', className]}
+  aria-label="Minutes plan"
+  data-stuck={budgetStuck ? 'true' : undefined}
+>
+  <div {@attach trackSentinel} class="min-sentinel" aria-hidden="true"></div>
   <div class="min-budget">
     <div class="min-budget-head">
       <div>
@@ -88,6 +227,17 @@
               ? `${remainingMinutes} left`
               : `${Math.abs(remainingMinutes)} over`}
         </span>
+        {#if remainingMinutes !== 0 && onAutoBalance !== null}
+          <button
+            type="button"
+            class="min-autobalance"
+            {disabled}
+            onclick={() => onAutoBalance?.()}
+          >
+            <RefreshCw size={12} aria-hidden="true" />
+            {autoBalanceLabel}
+          </button>
+        {/if}
       </div>
     </div>
     <Meter
@@ -96,10 +246,24 @@
       max={budgetTotal}
       tone={budgetTone}
       size="lg"
+      segments={budgetSegments}
+      class="min-budget-meter"
       ariaLabel={`${String(totalMinutes)} of ${String(budgetTotal)} minutes assigned`}
       valueText={budgetSummary}
     />
-    <p class="min-status" aria-live="polite">{statusMessage}</p>
+    {#if budgetSegments !== null}
+      <div class="min-legend" aria-hidden="true">
+        {#each budgetSegments as segment (segment.label)}
+          <span class="min-legend-item">
+            <i data-tone={segment.tone}></i>
+            {segment.label}
+            {segment.total} min
+          </span>
+        {/each}
+      </div>
+    {/if}
+    <p class="min-status">{statusMessage}</p>
+    <span class="sr-only" aria-live="polite">{announcedStatus}</span>
   </div>
 
   {#if presets !== null}
@@ -114,11 +278,20 @@
           <p class="min-kicker">{group.label}</p>
           <p class="min-group-total">{groupTotal} min</p>
         </header>
+        <p class="min-scale" aria-hidden="true">
+          {#each scaleMarks as mark (mark)}
+            <span>{mark}</span>
+          {/each}
+        </p>
         <ul class="min-rows">
           {#each group.rows as row (row.id)}
             {@const locked = row.locked === true}
             {@const controlsDisabled = disabled || row.disabled === true || locked}
-            <li class="min-row" data-locked={locked ? 'true' : undefined}>
+            <li
+              class="min-row"
+              data-locked={locked ? 'true' : undefined}
+              data-injured={row.injured ? 'true' : undefined}
+            >
               <div class="min-player">
                 <span class="min-avatar">
                   <PlayerPortrait
@@ -157,7 +330,12 @@
                     class="min-step"
                     disabled={controlsDisabled || row.minutes <= 0}
                     aria-label={`Decrease minutes for ${row.name}`}
-                    onclick={() => onMinutes(row.id, clampValue(row.minutes - 1))}
+                    onclick={() => handleStepClick(row.id, -1)}
+                    onpointerdown={(event) => startHold(row.id, -1, event)}
+                    onpointerup={stopHold}
+                    onpointercancel={stopHold}
+                    onpointerleave={stopHold}
+                    oncontextmenu={(event) => event.preventDefault()}
                   >
                     <Minus size={13} aria-hidden="true" />
                   </button>
@@ -172,12 +350,21 @@
                       class="min-number"
                       value={row.minutes}
                       disabled={controlsDisabled}
-                      oninput={(event) => {
-                        const raw = event.currentTarget.valueAsNumber;
-                        if (Number.isFinite(raw)) onMinutes(row.id, clampValue(raw));
+                      onfocus={(event) => event.currentTarget.select()}
+                      onkeydown={(event) => {
+                        if (event.key === 'Enter') {
+                          event.preventDefault();
+                          event.currentTarget.blur();
+                        } else if (event.key === 'Escape') {
+                          event.currentTarget.value = String(row.minutes);
+                          event.currentTarget.blur();
+                        }
                       }}
                       onblur={(event) => {
-                        if (!Number.isFinite(event.currentTarget.valueAsNumber)) {
+                        const raw = event.currentTarget.valueAsNumber;
+                        if (Number.isFinite(raw)) {
+                          onMinutes(row.id, clampValue(raw));
+                        } else {
                           event.currentTarget.value = String(row.minutes);
                         }
                       }}
@@ -189,7 +376,12 @@
                     class="min-step"
                     disabled={controlsDisabled || row.minutes >= maxPerPlayer}
                     aria-label={`Increase minutes for ${row.name}`}
-                    onclick={() => onMinutes(row.id, clampValue(row.minutes + 1))}
+                    onclick={() => handleStepClick(row.id, 1)}
+                    onpointerdown={(event) => startHold(row.id, 1, event)}
+                    onpointerup={stopHold}
+                    onpointercancel={stopHold}
+                    onpointerleave={stopHold}
+                    oncontextmenu={(event) => event.preventDefault()}
                   >
                     <Plus size={13} aria-hidden="true" />
                   </button>
@@ -214,20 +406,36 @@
                   {/if}
                 </div>
                 {#if showSlider}
-                  <input
-                    type="range"
-                    class="min-slider"
-                    min="0"
-                    max={maxPerPlayer}
-                    step="1"
-                    value={row.minutes}
-                    disabled={controlsDisabled}
-                    style={`--min-pct:${(row.minutes / maxPerPlayer) * 100}%`}
-                    aria-label={`Minutes slider for ${row.name}`}
-                    aria-valuetext={`${String(row.minutes)} minutes`}
-                    oninput={(event) =>
-                      onMinutes(row.id, clampValue(event.currentTarget.valueAsNumber))}
-                  />
+                  <div
+                    class="min-slider-wrap"
+                    data-over={remainingMinutes < 0 ? 'true' : undefined}
+                    style={`--min-pct:${(row.minutes / maxPerPlayer) * 100}`}
+                  >
+                    <span class="min-bubble" aria-hidden="true">
+                      {row.minutes}
+                      {#if remainingMinutes < 0}
+                        <span class="min-bubble-over">+{Math.abs(remainingMinutes)} over</span>
+                      {/if}
+                    </span>
+                    <input
+                      type="range"
+                      class="min-slider"
+                      min="0"
+                      max={maxPerPlayer}
+                      step="1"
+                      value={row.minutes}
+                      disabled={controlsDisabled}
+                      aria-label={`Minutes slider for ${row.name}`}
+                      aria-valuetext={`${String(row.minutes)} minutes`}
+                      oninput={(event) =>
+                        onMinutes(row.id, clampValue(event.currentTarget.valueAsNumber))}
+                    />
+                    <div class="min-ticks" aria-hidden="true">
+                      {#each sliderTickPcts as pct (pct)}
+                        <i style:left={`${String(pct)}%`}></i>
+                      {/each}
+                    </div>
+                  </div>
                 {/if}
               </div>
 
@@ -248,9 +456,18 @@
 
 <style>
   .minutes-board {
+    /* Layout breakpoints below are against the board's own width, not the
+       viewport: the board often shares a row with a preview sidebar. */
+    container-type: inline-size;
+    --min-thumb: 1.15rem;
     display: grid;
     min-width: 0;
     gap: 0.75rem;
+  }
+
+  .min-sentinel {
+    height: 1px;
+    margin-bottom: -0.7rem;
   }
 
   .min-kicker {
@@ -264,6 +481,12 @@
   }
 
   .min-budget {
+    /* Stays reachable while long minute lists scroll: pinned under the
+       viewport top (modes with shell chrome can offset via the variable). */
+    position: sticky;
+    top: var(--min-sticky-top, 0.5rem);
+    z-index: 20;
+    align-self: start;
     display: grid;
     gap: 0.4rem;
     padding: 0.65rem 0.75rem;
@@ -275,7 +498,104 @@
         color-mix(in oklab, var(--ui-accent) 14%, transparent) 0%,
         transparent 68%
       ),
-      color-mix(in oklab, var(--ui-surface-well, #080a0e) 72%, transparent);
+      color-mix(in oklab, var(--ui-surface-well, #080a0e) 88%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  .minutes-board[data-stuck='true'] .min-budget {
+    padding-block: 0.5rem;
+    box-shadow: 0 0.75rem 1.5rem rgb(0 0 0 / 0.35);
+  }
+
+  .minutes-board[data-stuck='true'] .min-status,
+  .minutes-board[data-stuck='true'] .min-legend {
+    display: none;
+  }
+
+  .minutes-board[data-stuck='true'] .min-total strong {
+    font-size: 1.45rem;
+  }
+
+  .min-autobalance {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    min-height: 1.75rem;
+    padding: 0.28rem 0.6rem;
+    border: 1px solid var(--ui-accent-border, var(--ui-accent));
+    border-radius: 0.2rem;
+    background: var(--ui-accent-soft, color-mix(in oklab, var(--ui-accent) 16%, transparent));
+    color: var(--ui-accent-text, var(--ui-accent));
+    font-family: var(--ui-font-body, var(--font-sans));
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.2;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .min-autobalance:hover:not(:disabled) {
+    filter: brightness(1.15);
+  }
+
+  .min-autobalance:focus-visible {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+  }
+
+  .min-autobalance:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .min-budget-meter :global(.ui-meter-segment + .ui-meter-segment) {
+    border-left: 2px solid var(--color-background, #0b0d10);
+  }
+
+  .min-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    margin: 0;
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.625rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+  }
+
+  .min-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+
+  .min-legend-item i {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    background: var(--ui-muted, #a8b0be);
+  }
+
+  .min-legend-item i[data-tone='accent'] {
+    background: var(--color-accent);
+  }
+
+  .min-legend-item i[data-tone='primary'] {
+    background: var(--color-primary);
+  }
+
+  .min-legend-item i[data-tone='positive'] {
+    background: var(--color-positive);
+  }
+
+  .min-legend-item i[data-tone='warning'] {
+    background: color-mix(in oklab, var(--color-accent) 72%, var(--color-negative));
+  }
+
+  .min-legend-item i[data-tone='negative'] {
+    background: var(--color-negative);
   }
 
   .min-budget-head {
@@ -373,10 +693,31 @@
     gap: 0.85rem;
   }
 
-  @media (min-width: 1320px) {
+  /* Wide board (by its own width): groups side by side, rows stacked in
+     each narrower column. Mid-width single column goes one-line per row. */
+  @container (min-width: 64rem) {
     .min-groups {
       grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
       align-items: start;
+    }
+  }
+
+  @container (min-width: 40rem) and (max-width: 63.999rem) {
+    .min-row {
+      grid-template-columns: minmax(11rem, 15rem) minmax(0, 1fr);
+      align-items: center;
+    }
+
+    .min-control {
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+    }
+
+    .min-slider-wrap {
+      order: -1;
+      flex: 1;
+      min-width: 0;
     }
   }
 
@@ -403,6 +744,27 @@
     font-weight: 600;
   }
 
+  .min-scale {
+    display: flex;
+    justify-content: space-between;
+    /* Aligns the end labels with the slider ticks (thumb-radius inset). */
+    margin: 0 calc(var(--min-thumb, 1.15rem) / 2);
+    color: var(--ui-muted, #a8b0be);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.5625rem;
+    font-weight: 600;
+    line-height: 1.2;
+    opacity: 0.75;
+  }
+
+  .min-scale span:first-child {
+    text-align: left;
+  }
+
+  .min-scale span:last-child {
+    text-align: right;
+  }
+
   .min-rows {
     display: grid;
     gap: 0.375rem;
@@ -426,6 +788,14 @@
     border-color: var(--ui-accent-border, var(--ui-accent));
     border-left-color: var(--ui-accent);
     background: color-mix(in oklab, var(--ui-accent) 8%, var(--ui-surface-1, #11141a));
+  }
+
+  .min-row:hover {
+    border-color: var(--ui-line-strong, rgb(243 241 235 / 0.22));
+  }
+
+  .min-row[data-injured='true'] .min-player {
+    opacity: 0.72;
   }
 
   .min-player {
@@ -498,6 +868,9 @@
     color: var(--ui-ink, #f3f1eb);
     cursor: pointer;
     outline: none;
+    touch-action: manipulation;
+    user-select: none;
+    -webkit-user-select: none;
   }
 
   .min-step:hover:not(:disabled) {
@@ -520,8 +893,20 @@
   }
 
   .min-lock {
-    margin-left: auto;
     border-radius: 999px;
+  }
+
+  /* Unlocked locks are minor actions: quiet until the row is engaged
+     (hover-capable pointers only — touch always sees the lock). */
+  @media (hover: hover) {
+    .min-lock:not([data-locked='true']) {
+      opacity: 0.45;
+    }
+
+    .min-row:hover .min-lock,
+    .min-row:focus-within .min-lock {
+      opacity: 1;
+    }
   }
 
   .min-lock[data-locked='true'] {
@@ -531,10 +916,13 @@
   }
 
   .min-number-wrap {
+    /* Fixed-width readout glued to the steppers: stretching it across the
+       row pinned −/+ to opposite edges and wasted the tap travel. */
     display: inline-flex;
-    min-width: 0;
-    flex: 1;
-    align-items: baseline;
+    flex: none;
+    width: 4.4rem;
+    min-height: 2.25rem;
+    align-items: center;
     justify-content: center;
     gap: 0.22rem;
     padding: 0.15rem 0.35rem;
@@ -576,16 +964,81 @@
     font-weight: 600;
   }
 
+  .min-slider-wrap {
+    --min-fill: var(--ui-accent);
+    position: relative;
+    min-width: 0;
+  }
+
+  .min-slider-wrap[data-over='true'] {
+    --min-fill: var(--ui-bad, #ef4d4d);
+  }
+
+  .min-bubble {
+    position: absolute;
+    top: 0;
+    left: clamp(
+      1.1rem,
+      calc(var(--min-thumb) / 2 + (100% - var(--min-thumb)) * var(--min-pct, 0) / 100),
+      calc(100% - 1.1rem)
+    );
+    z-index: 3;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: var(--ui-accent);
+    color: var(--ui-accent-ink, #f7f9fc);
+    font-family: var(--ui-font-mono, var(--font-mono));
+    font-size: 0.6875rem;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    pointer-events: none;
+    opacity: 0;
+    transform: translate(-50%, -130%);
+    transition:
+      opacity 120ms ease,
+      transform 120ms ease;
+  }
+
+  .min-slider-wrap[data-over='true'] .min-bubble {
+    background: var(--ui-bad, #ef4d4d);
+  }
+
+  .min-bubble-over {
+    font-size: 0.5625rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  .min-slider-wrap:focus-within .min-bubble,
+  .min-slider-wrap:has(.min-slider:active) .min-bubble {
+    opacity: 1;
+    transform: translate(-50%, -115%);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .min-bubble {
+      transition: none;
+    }
+  }
+
   .min-slider {
-    --min-pct: 50%;
     width: 100%;
-    height: 1.35rem;
+    height: 1.6rem;
     margin: 0;
     background: transparent;
-    cursor: pointer;
+    cursor: grab;
     outline: none;
     appearance: none;
     -webkit-appearance: none;
+  }
+
+  .min-slider:active {
+    cursor: grabbing;
   }
 
   .min-slider:disabled {
@@ -594,48 +1047,94 @@
   }
 
   .min-slider::-webkit-slider-runnable-track {
-    height: 0.42rem;
+    height: 0.5rem;
     border: 1px solid var(--ui-line-strong, rgb(243 241 235 / 0.22));
     border-radius: 999px;
     background: linear-gradient(
       to right,
-      var(--ui-accent) 0 var(--min-pct),
-      color-mix(in oklab, var(--ui-surface-well, #080a0e) 90%, transparent) var(--min-pct) 100%
+      var(--min-fill) 0 calc(var(--min-pct, 0) * 1%),
+      color-mix(in oklab, var(--ui-surface-well, #080a0e) 90%, transparent)
+        calc(var(--min-pct, 0) * 1%) 100%
     );
   }
 
   .min-slider::-webkit-slider-thumb {
     box-sizing: border-box;
-    width: 0.95rem;
-    height: 0.95rem;
-    margin-top: -0.33rem;
+    width: var(--min-thumb);
+    height: var(--min-thumb);
+    margin-top: calc((0.5rem - var(--min-thumb)) / 2);
     border: 2px solid var(--ui-surface-well, #0b0d10);
     border-radius: 999px;
     background: var(--ui-ink, #f3f1eb);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
     appearance: none;
     -webkit-appearance: none;
   }
 
   .min-slider::-moz-range-track {
-    height: 0.42rem;
+    height: 0.5rem;
     border: 1px solid var(--ui-line-strong, rgb(243 241 235 / 0.22));
     border-radius: 999px;
     background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 90%, transparent);
   }
 
   .min-slider::-moz-range-progress {
-    height: 0.42rem;
+    height: 0.5rem;
     border-radius: 999px;
-    background: var(--ui-accent);
+    background: var(--min-fill);
   }
 
   .min-slider::-moz-range-thumb {
     box-sizing: border-box;
-    width: 0.95rem;
-    height: 0.95rem;
+    width: var(--min-thumb);
+    height: var(--min-thumb);
     border: 2px solid var(--ui-surface-well, #0b0d10);
     border-radius: 999px;
     background: var(--ui-ink, #f3f1eb);
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.45);
+  }
+
+  .min-ticks {
+    position: relative;
+    height: 0.3rem;
+    margin: -0.2rem calc(var(--min-thumb) / 2) 0;
+  }
+
+  .min-ticks i {
+    position: absolute;
+    top: 0;
+    width: 1px;
+    height: 100%;
+    background: var(--ui-line-strong, rgb(243 241 235 / 0.22));
+    transform: translateX(-0.5px);
+  }
+
+  /* Touch: match the shared .ui-range coarse metrics (44px hit area,
+     1.4rem thumb) — a finger covers the thumb, so the bubble above it
+     (not the thumb itself) carries the value while dragging. */
+  @media (pointer: coarse) {
+    .min-step,
+    .min-lock {
+      width: 2.75rem;
+      height: 2.75rem;
+      min-width: 2.75rem;
+    }
+
+    .min-number-wrap {
+      min-height: 2.75rem;
+    }
+
+    .min-autobalance {
+      min-height: 2.75rem;
+    }
+
+    .minutes-board {
+      --min-thumb: 1.4rem;
+    }
+
+    .min-slider {
+      height: 2.75rem;
+    }
   }
 
   .min-tag {
@@ -726,13 +1225,18 @@
     .min-unit {
       font-size: 0.7937rem;
     }
-    .min-slider::-webkit-slider-thumb {
-      width: 1.178rem;
-      height: 1.178rem;
+    .minutes-board {
+      --min-thumb: 1.3rem;
     }
-    .min-slider::-moz-range-thumb {
-      width: 1.178rem;
-      height: 1.178rem;
+    .min-avatar {
+      width: 2.75rem;
+      height: 2.75rem;
+    }
+    .min-name {
+      font-size: 0.95rem;
+    }
+    .min-meta {
+      font-size: 0.75rem;
     }
     .min-tag {
       padding: 0.061rem 0.3172rem;

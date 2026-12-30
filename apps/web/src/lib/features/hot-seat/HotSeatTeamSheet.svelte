@@ -648,9 +648,6 @@
   .hs-team-table-head .num {
     text-align: right;
   }
-  .hs-team-table-head .hs-cell-ovr {
-    text-align: right;
-  }
   .hs-team-list {
     display: grid;
     gap: 0.22rem;

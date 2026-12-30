@@ -1,14 +1,51 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, hotSeatOffseasonOfferResultSchema, offseasonSigningSchema } from '@hoop-rush/data-contracts';
-import type { FranchiseId, HotSeatOffseasonOfferResult, HotSeatRoleExpectation, HotSeatState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonSigning, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
-import { buildContractOffer, evaluateFreeAgentOffers, evaluateOfferLegality, formatOffseasonMoneyCompact, maxRaisePercentForContractType, offseasonCapRulesFor, yearsOfServiceForPlayer } from '../../offseason/index.ts';
+import {
+  HOT_SEAT_MAX_ROSTER_SIZE,
+  hotSeatOffseasonOfferResultSchema,
+  offseasonSigningSchema,
+} from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  HotSeatOffseasonOfferResult,
+  HotSeatRoleExpectation,
+  HotSeatState,
+  OffseasonContractOffer,
+  OffseasonContractOption,
+  OffseasonContractType,
+  OffseasonSigning,
+  PlayerId,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  evaluateFreeAgentOffers,
+  evaluateOfferLegality,
+  formatOffseasonMoneyCompact,
+  maxRaisePercentForContractType,
+  offseasonCapRulesFor,
+  yearsOfServiceForPlayer,
+} from '../../offseason/index.ts';
 import { hotSeatTradeVerdict } from './trade-tools.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncHotSeatCoaching } from './state.ts';
-import { hotSeatTeamPayrollDollars, signAndTradeHardCapLock, upsertHardCapLock } from './hard-cap.ts';
+import {
+  hotSeatTeamPayrollDollars,
+  signAndTradeHardCapLock,
+  upsertHardCapLock,
+} from './hard-cap.ts';
 import { compareIds } from './util.ts';
 import { _ensureSession, _nextSeasonKeyOf, hotSeatOffseasonBoard } from './offseason-session.ts';
-import { _freeAgencyDayOf, _negotiationOf, _offerIdFor, _payscaleForTeam, _persistRolePromise, _promiseFromInput, _teamNameOf, _upsertNegotiation, _usedToolsForTeam } from './offseason-session-support.ts';
+import {
+  _freeAgencyDayOf,
+  _negotiationOf,
+  _offerIdFor,
+  _payscaleForTeam,
+  _persistRolePromise,
+  _promiseFromInput,
+  _teamNameOf,
+  _upsertNegotiation,
+  _usedToolsForTeam,
+} from './offseason-session-support.ts';
 import type { HotSeatFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { evaluateHotSeatFreeAgentOffer } from './offseason-user-offer.ts';

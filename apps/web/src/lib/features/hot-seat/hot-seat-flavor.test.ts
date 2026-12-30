@@ -240,9 +240,7 @@ describe('player flavor', () => {
     const { state, hero } = heroState({
       tendencies: { ...wingTendencies, usageRate: 31 },
     });
-    const projection = new Map([
-      [hero.playerId, { starter: false, projectedMinutes: 28 }],
-    ]);
+    const projection = new Map([[hero.playerId, { starter: false, projectedMinutes: 28 }]]);
     const flavor = flavorMapOf(state, projection).get(hero.playerId);
     expect(flavor?.roleTell).toBe('Key reserve · 28 projected min');
     expect(flavor?.optionTell).toBe('#1 option');
@@ -252,19 +250,49 @@ describe('player flavor', () => {
     const { state, hero } = heroState({
       overall: 80,
       developmentHistory: [
-        { seasonYear: 2024, seasonKey: '2024-25', age: 25, overall: 78, offense: 78, defense: 78, potentialOverall: 84 },
-        { seasonYear: 2025, seasonKey: '2025-26', age: 26, overall: 80, offense: 80, defense: 80, potentialOverall: 84 },
+        {
+          seasonYear: 2024,
+          seasonKey: '2024-25',
+          age: 25,
+          overall: 78,
+          offense: 78,
+          defense: 78,
+          potentialOverall: 84,
+        },
+        {
+          seasonYear: 2025,
+          seasonKey: '2025-26',
+          age: 26,
+          overall: 80,
+          offense: 80,
+          defense: 80,
+          potentialOverall: 84,
+        },
       ],
     });
-    expect(flavorMapOf(state).get(hero.playerId)?.developmentTell).toBe(
-      'Held steady last summer',
-    );
+    expect(flavorMapOf(state).get(hero.playerId)?.developmentTell).toBe('Held steady last summer');
 
     const dropped = heroState({
       overall: 77,
       developmentHistory: [
-        { seasonYear: 2024, seasonKey: '2024-25', age: 25, overall: 78, offense: 78, defense: 78, potentialOverall: 84 },
-        { seasonYear: 2025, seasonKey: '2025-26', age: 26, overall: 80, offense: 80, defense: 80, potentialOverall: 84 },
+        {
+          seasonYear: 2024,
+          seasonKey: '2024-25',
+          age: 25,
+          overall: 78,
+          offense: 78,
+          defense: 78,
+          potentialOverall: 84,
+        },
+        {
+          seasonYear: 2025,
+          seasonKey: '2025-26',
+          age: 26,
+          overall: 80,
+          offense: 80,
+          defense: 80,
+          potentialOverall: 84,
+        },
       ],
     });
     expect(flavorMapOf(dropped.state).get(dropped.hero.playerId)?.developmentTell).toBe(
@@ -315,11 +343,7 @@ describe('standings tells', () => {
     ];
     expect(standingsTellOf(eliminated, 'user')).toBe('Top-6 seed out of reach');
 
-    const chasing = [
-      row('a', 1, 50, 20),
-      row('f', 6, 40, 30),
-      row('user', 8, 38, 32),
-    ];
+    const chasing = [row('a', 1, 50, 20), row('f', 6, 40, 30), row('user', 8, 38, 32)];
     expect(standingsTellOf(chasing, 'user')).toBe('2.0 GB of the 6th seed');
 
     const pace = [row('user', 4, 25, 15)];
@@ -353,7 +377,13 @@ describe('team flavor', () => {
 
 describe('record-book lines', () => {
   test('biggest comeback and streak read from franchise games', () => {
-    const game = (id: string, dayOffset: number, homePoints: number, awayPoints: number, deficitHome = 0) => ({
+    const game = (
+      id: string,
+      dayOffset: number,
+      homePoints: number,
+      awayPoints: number,
+      deficitHome = 0,
+    ) => ({
       gameId: id,
       phase: 'regular',
       slot: dayOffset,
@@ -370,11 +400,7 @@ describe('record-book lines', () => {
     });
     const state = makeState([], {
       season: {
-        games: [
-          game('g1', 0, 110, 100, 18),
-          game('g2', 1, 105, 99),
-          game('g3', 2, 101, 90),
-        ],
+        games: [game('g1', 0, 110, 100, 18), game('g2', 1, 105, 99), game('g3', 2, 101, 90)],
         playerStats: [],
         completedRegularSlots: 3,
       },

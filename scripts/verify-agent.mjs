@@ -67,6 +67,7 @@ const globalChanges = new Set([
   'eslint.config.js',
   'eslint.base.config.js',
   'scripts/verify-agent.mjs',
+  'scripts/generate-barrels.mjs',
   'scripts/clean.mjs',
   '.husky/pre-commit',
 ]);
@@ -199,6 +200,22 @@ const fmtArgs = fix
     ? ['fmt', '--check', '.']
     : ['fmt', '--check', `--changed=${baseRef}`];
 await runAsync(fix ? 'fix:format' : 'format', ['bun', ...fmtArgs], root, 'bun run format');
+
+if (fix) {
+  await runAsync(
+    'barrels:generate',
+    ['bun', 'scripts/generate-barrels.mjs'],
+    root,
+    'bun run barrels',
+  );
+} else {
+  await runAsync(
+    'barrels',
+    ['bun', 'scripts/generate-barrels.mjs', '--check'],
+    root,
+    'bun run barrels',
+  );
+}
 
 if (fix) {
   await Promise.all(

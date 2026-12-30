@@ -1,4 +1,9 @@
-import type { HotSeatIncomingTradeOffer, HotSeatState, HotSeatTradeBlockTag, HotSeatTradeDirection } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatIncomingTradeOffer,
+  HotSeatState,
+  HotSeatTradeBlockTag,
+  HotSeatTradeDirection,
+} from '@hoop-rush/data-contracts';
 import { computeHotSeatStandings } from './projections.ts';
 import { compareIds } from './util.ts';
 

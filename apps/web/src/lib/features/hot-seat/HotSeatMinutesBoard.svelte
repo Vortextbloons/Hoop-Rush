@@ -18,6 +18,7 @@
     disabled = false,
     onMinutes,
     onToggleLock,
+    onAutoBalance = null,
   }: {
     roster: readonly HotSeatPlayer[];
     startingFive: readonly string[];
@@ -27,6 +28,7 @@
     disabled?: boolean;
     onMinutes: (playerId: string, minutes: number) => void;
     onToggleLock: (playerId: string) => void;
+    onAutoBalance?: (() => void) | null;
   } = $props();
 
   const lockedSet = $derived(new Set(lockedIds));
@@ -38,7 +40,8 @@
   );
   const gapMessage = $derived(minuteGapMessage(HOT_SEAT_MINUTE_TOTAL - totalMinutes));
 
-  function toRow(player: HotSeatPlayer): MinutesBoardRow {
+  function toRow(player: HotSeatPlayer, isStarter = false): MinutesBoardRow {
+    const minutes = minuteTargets[player.playerId] ?? 0;
     return {
       id: player.playerId,
       name: player.displayName,
@@ -46,9 +49,12 @@
       portrait: player.portrait,
       meta: formatPositions(player.positions.playable),
       overall: Math.round(player.summaryRatings.overallRating),
-      minutes: minuteTargets[player.playerId] ?? 0,
+      minutes,
       injured: injuredIds.has(player.playerId),
       locked: lockedSet.has(player.playerId),
+      // Rotation validation rejects a starter at 0; surface it on the row
+      // instead of only in the (easily scrolled-past) alert above the board.
+      badges: isStarter && minutes < 1 ? [{ label: 'Needs 1+ min', kind: 'accent' }] : undefined,
     };
   }
 
@@ -56,17 +62,22 @@
     const starterRows = startingFive
       .map((playerId) => playerById.get(playerId))
       .filter((player): player is HotSeatPlayer => player !== undefined);
+    // Stable order (best player first) — sorting by live minutes reordered
+    // rows underneath the pointer while a reserve was being dragged.
     const reserveRows = roster
       .filter((player) => !startingFive.includes(player.playerId))
       .sort(
         (left, right) =>
-          (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
           right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
           left.displayName.localeCompare(right.displayName),
       );
     return [
-      { key: 'starters', label: 'Starters', rows: starterRows.map(toRow) },
-      { key: 'reserves', label: 'Reserves', rows: reserveRows.map(toRow) },
+      {
+        key: 'starters',
+        label: 'Starters',
+        rows: starterRows.map((player) => toRow(player, true)),
+      },
+      { key: 'reserves', label: 'Reserves', rows: reserveRows.map((player) => toRow(player)) },
     ];
   });
 </script>
@@ -79,5 +90,6 @@
   {disabled}
   {onMinutes}
   {onToggleLock}
-  note={`Drag, type, or tap − / + to set minutes (0–${HOT_SEAT_MAX_PLAYER_MINUTES}). Lock a player to protect their minutes when auto-balancing. Starters and reserves both count toward the ${HOT_SEAT_MINUTE_TOTAL}-minute budget.`}
+  {onAutoBalance}
+  note={`Drag, type, or tap − / + (press and hold to repeat) to set minutes (0–${HOT_SEAT_MAX_PLAYER_MINUTES}). Lock a player to protect their minutes when auto-balancing. Starters and reserves both count toward the ${HOT_SEAT_MINUTE_TOTAL}-minute budget.`}
 />

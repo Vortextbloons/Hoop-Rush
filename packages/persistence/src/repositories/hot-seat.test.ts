@@ -665,12 +665,12 @@ test('branchSlot copies state under a new run id without activating it', async (
       losses: 0,
     });
 
-    await expect(repository.branchSlot('run-a', 'run-a-branch', 'Again', EVEN_LATER)).rejects.toBeInstanceOf(
-      SaveConflictError,
-    );
-    await expect(repository.branchSlot('missing', 'run-x', 'Nope', EVEN_LATER)).rejects.toBeInstanceOf(
-      SaveConflictError,
-    );
+    await expect(
+      repository.branchSlot('run-a', 'run-a-branch', 'Again', EVEN_LATER),
+    ).rejects.toBeInstanceOf(SaveConflictError);
+    await expect(
+      repository.branchSlot('missing', 'run-x', 'Nope', EVEN_LATER),
+    ).rejects.toBeInstanceOf(SaveConflictError);
     expect(await repository.listSlots()).toHaveLength(2);
   } finally {
     db.close();
@@ -1137,7 +1137,11 @@ test('listSlots derives current-season seed and season index at save time', asyn
     expect(slot?.wins).toBe(1);
     expect(slot?.losses).toBe(0);
 
-    const unplayed = buildState({ runId: 'run-unplayed', scenarioId: 'phi-2013', seasonYear: 2013 });
+    const unplayed = buildState({
+      runId: 'run-unplayed',
+      scenarioId: 'phi-2013',
+      seasonYear: 2013,
+    });
     await repository.createSlot(unplayed, 'Unplayed');
     const unplayedSlot = (await repository.listSlots()).find(
       (entry) => entry.runId === 'run-unplayed',

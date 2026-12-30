@@ -61,6 +61,17 @@ function defaultSessionDeps(roomId: string): FixedFiveRoomSessionDeps {
   return {
     roomId,
     scheduleTick: visibilityTickScheduler,
+    wake: {
+      onWake(handler) {
+        if (typeof window === 'undefined') return () => {};
+        window.addEventListener('focus', handler);
+        window.addEventListener('online', handler);
+        return () => {
+          window.removeEventListener('focus', handler);
+          window.removeEventListener('online', handler);
+        };
+      },
+    },
     transport: getFixedFiveTransport(),
     repository: fixedFiveRepository,
     createRunner: (onEvent) => new FixedFiveRunner(onEvent),

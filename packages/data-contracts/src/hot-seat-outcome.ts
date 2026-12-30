@@ -4,7 +4,6 @@ import { _nonnegativeInt, _shortName } from './hot-seat-core.ts';
 import { hotSeatContractOptionTypeSchema } from './hot-seat-player.ts';
 import { hotSeatMandateSchema } from './hot-seat-coaching.ts';
 
-
 export const HOT_SEAT_GRADES = [
   'A+',
   'A',

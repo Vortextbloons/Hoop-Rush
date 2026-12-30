@@ -2,65 +2,53 @@
   import type { ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
   import { initialsOf } from '#lib/branding.js';
   import {
-    deckPortraitUrls,
     gearOverlaySrc,
+    portraitImageSrc,
     prettyPortraitTag,
   } from '#lib/features/portrait-creator/portrait-creator.js';
-  import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
 
   /**
-   * Renders one portrait-deck descriptor: the slot's real headshot (NBA
-   * CDN, then Basketball-Reference, then a locally imported pack — see
-   * `deckPortraitUrls`) with the recipe's crop, mirror, and face-gear
-   * overlay applied. Photos render naturally — no era/lighting/collar
-   * styling — over a monogram well that shows until the photo loads or
-   * when the slot has no source.
+   * Renders one portrait-deck descriptor: the slot's fictional face from
+   * the local SFHQ pack at `/portraits/{portraitId}.webp` (see
+   * `static/portraits/README.md`) with the recipe's crop, mirror, and
+   * face-gear overlay applied. Faces are synthetic people — never real
+   * players — rendered naturally (no era/lighting/collar styling) over
+   * a monogram well that shows until the photo loads or if a slot has
+   * no imported face.
    */
   let {
     descriptor,
     displayName = '',
-    attemptPhoto = true,
     showPlaceholderMeta = false,
     eager = false,
     class: className = '',
   }: {
     descriptor: ProspectPortraitDescriptor;
     displayName?: string;
-    attemptPhoto?: boolean;
     showPlaceholderMeta?: boolean;
     eager?: boolean;
     class?: string;
   } = $props();
 
-  const urls = $derived(attemptPhoto ? deckPortraitUrls(descriptor.portraitId) : []);
-  const fallback = useImageFallback({
-    urls: () => urls,
-    key: () => `${descriptor.portraitId}\0${urls.join('\0')}`,
-  });
-  const src = $derived(fallback.src);
+  const src = $derived(portraitImageSrc(descriptor.portraitId));
   const recipe = $derived(descriptor.recipe);
   const initials = $derived(initialsOf(displayName.trim() === '' ? 'Prospect' : displayName));
   const gearSrc = $derived(recipe.faceGear === 'none' ? '' : gearOverlaySrc(recipe.faceGear));
 
-  let imgEl = $state<HTMLImageElement | null>(null);
-  let loadedSrc = $state('');
+  let photoLoaded = $state(false);
+  let photoFailed = $state(false);
   let gearLoaded = $state(false);
 
-  const isLoaded = $derived(src !== '' && loadedSrc === src);
-
   $effect(() => {
+    // Reset per-photo state whenever the resolved photo changes.
     void src;
     void gearSrc;
+    photoLoaded = false;
+    photoFailed = false;
     gearLoaded = false;
-    if (imgEl !== null && src !== '' && imgEl.complete && imgEl.naturalWidth > 0) {
-      loadedSrc = src;
-    }
   });
 
-  function onError(): void {
-    loadedSrc = '';
-    fallback.onError();
-  }
+  const showPhoto = $derived(!photoFailed);
 </script>
 
 <div
@@ -76,19 +64,17 @@
     <span class="deck-monogram">{initials}</span>
   </div>
 
-  {#if src !== ''}
+  {#if showPhoto}
     {#key src}
       <img
-        bind:this={imgEl}
         {src}
         alt=""
         class="deck-photo"
-        data-loaded={isLoaded ? 'true' : undefined}
+        data-loaded={photoLoaded ? 'true' : undefined}
         loading={eager ? 'eager' : 'lazy'}
         decoding="async"
-        referrerpolicy="no-referrer"
-        onload={() => (loadedSrc = src)}
-        onerror={onError}
+        onload={() => (photoLoaded = true)}
+        onerror={() => (photoFailed = true)}
       />
     {/key}
   {/if}
@@ -107,7 +93,7 @@
     {/if}
   {/if}
 
-  {#if showPlaceholderMeta && !isLoaded}
+  {#if showPlaceholderMeta && !photoLoaded}
     <span class="deck-meta">
       {descriptor.portraitId} · {prettyPortraitTag(descriptor.regionBucket)} ·
       {descriptor.styleTag === null ? 'natural hair' : prettyPortraitTag(descriptor.styleTag)}

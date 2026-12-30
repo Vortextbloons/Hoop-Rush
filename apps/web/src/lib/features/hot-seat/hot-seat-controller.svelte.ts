@@ -9,8 +9,6 @@ import type {
 import type { HotSeatQueryKey, HotSeatQueryResult } from './hot-seat-queries.js';
 import type {
   HotSeatDraftTradePreviewView,
-  HotSeatGamePlayback,
-  HotSeatIncomingTradeOffer,
   HotSeatOffseasonOfferResult,
   HotSeatRoleExpectation,
   HotSeatScenarioId,
@@ -31,115 +29,34 @@ import {
   regularSeasonPacingOf,
   seriesWinnerOf,
 } from '@hoop-rush/engine';
-import { createBrowserHotSeatSession, type BrowserHotSeatSession } from './hot-seat-session.js';
+import { createBrowserHotSeatSession } from './hot-seat-session.js';
+import type { BrowserHotSeatSession } from './hot-seat-session.js';
 import {
   canOpenFrozenReport,
   friendlyErrorMessage,
   scenarioMetaOf,
-  type HotSeatFrontOfficeSection,
-  type HotSeatHubTab,
-  type HotSeatTeamSection,
 } from './hot-seat-presentation.js';
-
-interface RevisionCache<T> {
-  readonly revision: number;
-  readonly value: T;
-}
-
-export interface HotSeatNotice {
-  readonly tone: 'positive' | 'negative' | 'neutral';
-  readonly text: string;
-}
-
-export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
-
-const SIM_PREFERENCE_KEY = 'hoop-rush.hot-seat.sim-preference';
-
-function loadSimPreference(): 'stepped' | 'quick' {
-  try {
-    if (typeof localStorage === 'undefined') return 'stepped';
-    return localStorage.getItem(SIM_PREFERENCE_KEY) === 'quick' ? 'quick' : 'stepped';
-  } catch {
-    return 'stepped';
-  }
-}
-
-function saveSimPreference(value: 'stepped' | 'quick'): void {
-  try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(SIM_PREFERENCE_KEY, value);
-  } catch {
-    // Preference persistence is best-effort.
-  }
-}
-
-const WIRE_SEEN_KEY_PREFIX = 'hoop-rush.hot-seat.wire-seen:';
-
-/** Ledger+patience total the player has already seen in the Wire drawer, per run. */
-function loadWireSeenCount(runId: string): number {
-  try {
-    if (typeof localStorage === 'undefined') return 0;
-    const raw = localStorage.getItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`);
-    const parsed = raw === null ? 0 : Number(raw);
-    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : 0;
-  } catch {
-    return 0;
-  }
-}
-
-function saveWireSeenCount(runId: string, count: number): void {
-  try {
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(`${WIRE_SEEN_KEY_PREFIX}${runId}`, String(count));
-    }
-  } catch {
-    // Seen-tracking is best-effort; the in-memory count still applies.
-  }
-}
-
-/**
- * Landing view for a freshly loaded/selected/started run: the frozen report
- * only once it is actually openable (next-season-setup); continued runs and
- * mid-offseason frozen outcomes land in the hub so the remaining phases
- * still read as playable.
- */
-function initialViewModeFor(state: HotSeatState): 'report' | 'hub' {
-  return canOpenFrozenReport(state) && state.status !== 'continued' ? 'report' : 'hub';
-}
-
-function pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
-  return new Set(
-    state.incomingTradeOffers
-      .filter((offer) => offer.status === 'pending')
-      .map((offer) => offer.offerId),
-  );
-}
-
-function newPendingOffers(
-  beforeIds: ReadonlySet<string>,
-  state: HotSeatState,
-): readonly HotSeatIncomingTradeOffer[] {
-  return state.incomingTradeOffers.filter(
-    (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
-  );
-}
-
-function newOfferPauseText(offers: readonly HotSeatIncomingTradeOffer[]): string {
-  const first = offers[0];
-  const partner = first?.partnerTeamName ?? 'A rival GM';
-  const clock =
-    first !== undefined && first.expiresSlot !== null
-      ? ` before it expires after G${String(first.expiresSlot)}`
-      : ' before it lapses';
-  return offers.length > 1
-    ? `${String(offers.length)} new live offers from rival front offices — simulation paused. Answer in the Trade Room${clock}.`
-    : `New live offer from ${partner} — simulation paused. Answer in the Trade Room${clock}.`;
-}
-
-/** A just-simmed user game recorded for read-only GameCast replay. */
-export interface HotSeatPlaybackRequest {
-  readonly game: HotSeatGamePlayback;
-  readonly label: string;
-}
+import type {
+  HotSeatFrontOfficeSection,
+  HotSeatHubTab,
+  HotSeatTeamSection,
+} from './hot-seat-presentation.js';
+import {
+  _initialViewModeFor,
+  _loadSimPreference,
+  _loadWireSeenCount,
+  _newOfferPauseText,
+  _newPendingOffers,
+  _pendingOfferIdsOf,
+  _saveSimPreference,
+  _saveWireSeenCount,
+} from './hot-seat-controller-storage.ts';
+import type {
+  HotSeatNotice,
+  HotSeatPlaybackRequest,
+  SaveIndicator,
+  _RevisionCache,
+} from './hot-seat-controller-storage.ts';
 
 export class HotSeatController {
   private readonly browserSession: BrowserHotSeatSession;
@@ -167,7 +84,7 @@ export class HotSeatController {
   activeTab = $state<HotSeatHubTab>('home');
   teamSection = $state<HotSeatTeamSection>('roster');
   frontOfficeSection = $state<HotSeatFrontOfficeSection>('trade');
-  simPreference = $state<'stepped' | 'quick'>(loadSimPreference());
+  simPreference = $state<'stepped' | 'quick'>(_loadSimPreference());
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
   /** Wire ledger/patience total already seen for the active run (see setWireOpen). */
@@ -189,7 +106,7 @@ export class HotSeatController {
   private historicalScenariosLoaded = false;
   private readonly draftPlayersCache = new Map<string, readonly MyNbaDraftPlayer[]>();
 
-  queryCache = $state.raw<Partial<Record<HotSeatQueryKey, RevisionCache<unknown>>>>({});
+  queryCache = $state.raw<Partial<Record<HotSeatQueryKey, _RevisionCache<unknown>>>>({});
 
   queryLoading = $state<Readonly<Record<string, boolean>>>({});
   queryErrors = $state<Readonly<Record<string, string | null>>>({});
@@ -210,7 +127,7 @@ export class HotSeatController {
    */
   /** Adopts the persisted Wire seen-count for a newly active run (0 for none/new runs). */
   private syncWireSeenForRun(runId: string | null): void {
-    this.wireSeenCount = runId === null ? 0 : loadWireSeenCount(runId);
+    this.wireSeenCount = runId === null ? 0 : _loadWireSeenCount(runId);
   }
 
   private markWireSeen(): void {
@@ -218,7 +135,7 @@ export class HotSeatController {
     if (state === null) return;
     const total = state.gmLedger.length + state.patienceEvents.length;
     this.wireSeenCount = total;
-    saveWireSeenCount(state.runId, total);
+    _saveWireSeenCount(state.runId, total);
   }
 
   private adoptScenarioSelection(state: HotSeatState): void {
@@ -230,7 +147,7 @@ export class HotSeatController {
 
   private currentQuery<K extends HotSeatQueryKey>(key: K): HotSeatQueryResult<K> | null {
     const state = this.run;
-    const cache = this.queryCache[key] as RevisionCache<HotSeatQueryResult<K>> | undefined;
+    const cache = this.queryCache[key] as _RevisionCache<HotSeatQueryResult<K>> | undefined;
     if (state === null || cache === undefined || cache.revision !== state.revision) return null;
     return cache.value;
   }
@@ -282,7 +199,7 @@ export class HotSeatController {
       if (snapshot.state !== null) {
         this.adoptScenarioSelection(snapshot.state);
         this.frontOfficeSection = defaultFrontOfficeSectionFor(snapshot.state);
-        if (initialViewModeFor(snapshot.state) === 'report') {
+        if (_initialViewModeFor(snapshot.state) === 'report') {
           this.viewMode = 'report';
           void this.ensureOutcome();
           this.prewarmWorker(snapshot.state.seasonYear);
@@ -395,7 +312,7 @@ export class HotSeatController {
       this.run = state;
       this.syncWireSeenForRun(state.runId);
       if (setup.kind === 'hot-seat') this.selectedScenarioId = setup.scenarioId;
-      this.viewMode = initialViewModeFor(state);
+      this.viewMode = _initialViewModeFor(state);
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
@@ -440,7 +357,7 @@ export class HotSeatController {
       this.run = state;
       this.syncWireSeenForRun(state.runId);
       this.adoptScenarioSelection(state);
-      this.viewMode = initialViewModeFor(state);
+      this.viewMode = _initialViewModeFor(state);
       this.activeTab = 'home';
       this.teamSection = 'roster';
       this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
@@ -594,7 +511,7 @@ export class HotSeatController {
 
   setSimPreference(next: 'stepped' | 'quick'): void {
     this.simPreference = next;
-    saveSimPreference(next);
+    _saveSimPreference(next);
   }
 
   openFrontOffice(section?: HotSeatFrontOfficeSection): void {
@@ -752,7 +669,7 @@ export class HotSeatController {
         const ceiling = pacing.beforeDeadline ? pacing.lastOpenTradeGame : pacing.totalGames;
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
         if (effectiveTarget - pacing.gamesPlayed <= 0) break;
-        const offersBefore = pendingOfferIdsOf(current);
+        const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
           { type: 'advance-hot-seat-regular', slots: 1 },
           { busyLabel: `Simming G${String(pacing.gamesPlayed + 1)}…`, fromBatch: true },
@@ -767,9 +684,9 @@ export class HotSeatController {
         // spaced slots apart by the engine, so this cannot spam.
         const after = this.currentRegularState();
         if (after !== null && pacing.beforeDeadline) {
-          const freshOffers = newPendingOffers(offersBefore, after);
+          const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
-            this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
+            this.notice = { tone: 'positive', text: _newOfferPauseText(freshOffers) };
             break;
           }
         }
@@ -812,7 +729,7 @@ export class HotSeatController {
         // omit the opt-in and run every chunk to completion.
         const pauseForOffers = options.pauseForNewOffers === true && pacing.beforeDeadline;
         const step = Math.min(10, remaining);
-        const offersBefore = pendingOfferIdsOf(current);
+        const offersBefore = _pendingOfferIdsOf(current);
         const ok = await this.dispatch(
           {
             type: 'advance-hot-seat-regular',
@@ -830,9 +747,9 @@ export class HotSeatController {
         if (after.season.completedRegularSlots <= pacing.gamesPlayed) break;
         advancedAny = true;
         if (pauseForOffers) {
-          const freshOffers = newPendingOffers(offersBefore, after);
+          const freshOffers = _newPendingOffers(offersBefore, after);
           if (freshOffers.length > 0) {
-            this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
+            this.notice = { tone: 'positive', text: _newOfferPauseText(freshOffers) };
             break;
           }
         }
@@ -1366,3 +1283,9 @@ export class HotSeatController {
     this.browserSession.dispose();
   }
 }
+
+export type {
+  HotSeatNotice,
+  HotSeatPlaybackRequest,
+  SaveIndicator,
+} from './hot-seat-controller-storage.ts';

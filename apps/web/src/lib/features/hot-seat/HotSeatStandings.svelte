@@ -313,7 +313,7 @@
     min-height: 2.75rem;
   }
 
-  .hs-standings-panel {
+  :global(.hs-standings-panel) {
     min-width: 0;
   }
 
@@ -452,15 +452,15 @@
     color: var(--hs-muted);
   }
 
-  .hs-row-chevron {
+  :global(.hs-row-chevron) {
     color: var(--hs-dim);
     transition:
       transform 120ms ease,
       color 120ms ease;
   }
 
-  .hs-standing-row:hover .hs-row-chevron,
-  .hs-picture-strip:hover .hs-row-chevron {
+  .hs-standing-row:hover :global(.hs-row-chevron),
+  .hs-picture-strip:hover :global(.hs-row-chevron) {
     color: var(--hs-ink);
     transform: translateX(2px);
   }
@@ -523,7 +523,7 @@
 
   @media (prefers-reduced-motion: reduce) {
     .hs-standing-row,
-    .hs-row-chevron {
+    :global(.hs-row-chevron) {
       transition: none;
     }
   }

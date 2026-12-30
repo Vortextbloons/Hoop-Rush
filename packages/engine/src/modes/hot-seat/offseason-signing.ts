@@ -1,6 +1,24 @@
 import { HOT_SEAT_MAX_ROSTER_SIZE, offseasonSigningSchema } from '@hoop-rush/data-contracts';
-import type { FranchiseId, HotSeatOffseasonFreeAgent, HotSeatOffseasonState, HotSeatPlayer, HotSeatState, OffseasonContractOffer, OffseasonContractType, OffseasonSigning, OffseasonWave, OffseasonWaveSummary, PlayerId } from '@hoop-rush/data-contracts';
-import { buildContractOffer, contractYearlySalariesFor, evaluateFreeAgentOffers, maxRaisePercentForContractType, offseasonCapRulesFor } from '../../offseason/index.ts';
+import type {
+  FranchiseId,
+  HotSeatOffseasonFreeAgent,
+  HotSeatOffseasonState,
+  HotSeatPlayer,
+  HotSeatState,
+  OffseasonContractOffer,
+  OffseasonContractType,
+  OffseasonSigning,
+  OffseasonWave,
+  OffseasonWaveSummary,
+  PlayerId,
+} from '@hoop-rush/data-contracts';
+import {
+  buildContractOffer,
+  contractYearlySalariesFor,
+  evaluateFreeAgentOffers,
+  maxRaisePercentForContractType,
+  offseasonCapRulesFor,
+} from '../../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../../offseason/market.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
@@ -8,8 +26,25 @@ import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncHotSeatCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
-import { HOT_SEAT_FREE_AGENCY_DAY_LIMIT, _RFA_MIN_MATCH_PATIENCE, _freeAgencyDayOf, _freeAgentPlayerOf, _negotiationOf, _offerIdFor, _payscaleForTeam, _persistRolePromise, _standardSlotCountFor, _teamNameOf, _teamOf, _upsertNegotiation } from './offseason-session-support.ts';
-import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
+import {
+  HOT_SEAT_FREE_AGENCY_DAY_LIMIT,
+  _RFA_MIN_MATCH_PATIENCE,
+  _freeAgencyDayOf,
+  _freeAgentPlayerOf,
+  _negotiationOf,
+  _offerIdFor,
+  _payscaleForTeam,
+  _persistRolePromise,
+  _standardSlotCountFor,
+  _teamNameOf,
+  _teamOf,
+  _upsertNegotiation,
+} from './offseason-session-support.ts';
+import {
+  _generateOfferForTeam,
+  _offerEvaluationCandidate,
+  _tradePlayerFromEntry,
+} from './offseason-offers.ts';
 import { _legalityForUserOffer, _userOfferResult } from './offseason-user-offer.ts';
 
 export function _computeSignedPlayer(

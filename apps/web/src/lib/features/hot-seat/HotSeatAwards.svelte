@@ -1042,7 +1042,7 @@
     line-height: 1.25;
   }
 
-  .hs-legacy-note {
+  :global(.hs-legacy-note) {
     border-style: dashed;
     background: rgb(12 15 20 / 0.6);
   }

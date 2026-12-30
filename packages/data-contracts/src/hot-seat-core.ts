@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { HOT_SEAT_MAX_HISTORY_SEASONS, HOT_SEAT_STATE_SCHEMA_VERSION } from './hot-seat-versions.ts';
 
 export {
   HOT_SEAT_DRAFT_CLASS_VERSION,

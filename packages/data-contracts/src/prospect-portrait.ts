@@ -115,6 +115,41 @@ export const PORTRAIT_STYLE_TAGS = [
 export const portraitStyleTagSchema = z.enum(PORTRAIT_STYLE_TAGS);
 export type PortraitStyleTag = z.infer<typeof portraitStyleTagSchema>;
 
+/**
+ * Derived appearance traits of a fictional deck face, used by Photo
+ * Creator to filter/customize skin tone, hair color, and nose shape.
+ * Optional on the descriptor so older saves and engine-dealt portraits
+ * without it remain valid; renderers derive defaults from the portrait
+ * when it is absent.
+ */
+export const PORTRAIT_SKIN_TONES = ['light', 'medium', 'tan', 'brown', 'deep'] as const;
+export const portraitSkinToneSchema = z.enum(PORTRAIT_SKIN_TONES);
+export type PortraitSkinTone = z.infer<typeof portraitSkinToneSchema>;
+
+export const PORTRAIT_HAIR_COLORS = [
+  'black',
+  'dark-brown',
+  'brown',
+  'blonde',
+  'red',
+  'gray',
+] as const;
+export const portraitHairColorSchema = z.enum(PORTRAIT_HAIR_COLORS);
+export type PortraitHairColor = z.infer<typeof portraitHairColorSchema>;
+
+export const PORTRAIT_NOSE_SHAPES = ['small', 'button', 'straight', 'wide', 'long'] as const;
+export const portraitNoseShapeSchema = z.enum(PORTRAIT_NOSE_SHAPES);
+export type PortraitNoseShape = z.infer<typeof portraitNoseShapeSchema>;
+
+export const portraitAppearanceSchema = z
+  .object({
+    skinTone: portraitSkinToneSchema,
+    hairColor: portraitHairColorSchema.nullable(),
+    noseShape: portraitNoseShapeSchema,
+  })
+  .strict();
+export type PortraitAppearance = z.infer<typeof portraitAppearanceSchema>;
+
 export const PORTRAIT_SOURCE_KINDS = [
   'deck',
   'local-upload',
@@ -266,6 +301,7 @@ export const prospectPortraitDescriptorSchema = z
     styleTag: portraitStyleTagSchema.nullable(),
     familyPoolTag: z.string().regex(familyPoolTagPattern).max(48),
     recipe: portraitRecipeSchema,
+    appearance: portraitAppearanceSchema.optional(),
     bloodlinePoolTag: z.string().min(1).max(64).nullable(),
     source: portraitSourceSchema,
   })

@@ -1,5 +1,14 @@
-import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE, HOT_SEAT_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
-import type { FranchiseId, HotSeatDraftState, HotSeatState, TradeProposal } from '@hoop-rush/data-contracts';
+import {
+  HOT_SEAT_MAX_ROSTER_SIZE,
+  HOT_SEAT_MIN_ROSTER_SIZE,
+  HOT_SEAT_TWO_WAY_MAX,
+} from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  HotSeatDraftState,
+  HotSeatState,
+  TradeProposal,
+} from '@hoop-rush/data-contracts';
 import { toTradeLeagueIndex } from '../projections.ts';
 import { evaluateTradeProposal } from '../../../trade/gm.ts';
 import { validateTrade } from '../../../trade/legality.ts';

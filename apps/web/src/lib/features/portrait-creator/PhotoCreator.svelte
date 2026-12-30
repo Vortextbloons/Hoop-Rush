@@ -4,13 +4,20 @@
     PORTRAIT_COLLAR_VIBES,
     PORTRAIT_CROP_VARIANTS,
     PORTRAIT_ERA_FILTERS,
+    PORTRAIT_HAIR_COLORS,
     PORTRAIT_LIGHTING_MOODS,
+    PORTRAIT_NOSE_SHAPES,
     PORTRAIT_REGION_BUCKETS,
+    PORTRAIT_SKIN_TONES,
     PORTRAIT_STYLE_TAGS,
     PORTRAIT_TIERS,
+    type PortraitAppearance,
     type PortraitDeckSlot,
     type PortraitFaceGear,
+    type PortraitHairColor,
+    type PortraitNoseShape,
     type PortraitRecipe,
+    type PortraitSkinTone,
   } from '@hoop-rush/data-contracts';
   import { Copy, Dices, RotateCcw, Save } from '@lucide/svelte';
   import DeckPortrait from '#lib/components/basketball/DeckPortrait.svelte';
@@ -27,10 +34,12 @@
   import {
     CREATOR_STORAGE_KEY,
     EMPTY_CREATOR_FILTERS,
+    appearanceForSlot,
     creatorDeckManifest,
     filterDeckSlots,
     findDeckSlot,
-    hasDeckPhoto,
+    findSlotForAppearance,
+    hasFictionalFace,
     parseStoredCreatorLook,
     prettyPortraitTag,
     randomCreatorLook,
@@ -68,8 +77,8 @@
   const currentSlot = $derived(findDeckSlot(manifest, descriptor.portraitId) ?? initialSlot);
   const filteredSlots = $derived(filterDeckSlots(manifest, filters));
   const recipe = $derived(descriptor.recipe);
-  const hasPhotoSource = $derived(hasDeckPhoto(descriptor.portraitId));
-  const deckHasPhotos = manifest.slots.some((slot) => hasDeckPhoto(slot.portraitId));
+  const appearance = $derived(descriptor.appearance ?? appearanceForSlot(descriptor.portraitId));
+  const hasPhotoSource = $derived(hasFictionalFace(descriptor.portraitId));
 
   function showMessage(text: string, tone: 'success' | 'danger' = 'success'): void {
     message = text;
@@ -84,6 +93,22 @@
 
   function patchRecipe(patch: Partial<PortraitRecipe>): void {
     descriptor = withRecipePatch(currentSlot, descriptor, patch);
+    copied = false;
+  }
+
+  function patchAppearance(patch: Partial<PortraitAppearance>): void {
+    const current = descriptor.appearance ?? appearanceForSlot(descriptor.portraitId);
+    if (current === undefined) return;
+    const desired = { ...current, ...patch };
+    const target = findSlotForAppearance(manifest, currentSlot, desired);
+    if (target === null) {
+      showMessage(
+        'No face in the deck matches that combination — try loosening another trait.',
+        'danger',
+      );
+      return;
+    }
+    descriptor = slotToDescriptor(target, descriptor.recipe, desired);
     copied = false;
   }
 
@@ -114,7 +139,10 @@
       return null;
     }
     try {
-      return { displayName: name, descriptor: slotToDescriptor(currentSlot, descriptor.recipe) };
+      return {
+        displayName: name,
+        descriptor: slotToDescriptor(currentSlot, descriptor.recipe, descriptor.appearance),
+      };
     } catch {
       showMessage('This look does not pass validation — try a different face or gear.', 'danger');
       return null;
@@ -189,6 +217,15 @@
           {#if descriptor.styleTag !== null}
             <Badge>{prettyPortraitTag(descriptor.styleTag)}</Badge>
           {/if}
+          {#if appearance !== undefined}
+            <Badge>{prettyPortraitTag(appearance.skinTone)} skin</Badge>
+            <Badge>
+              {appearance.hairColor === null
+                ? 'No hair'
+                : `${prettyPortraitTag(appearance.hairColor)} hair`}
+            </Badge>
+            <Badge>{prettyPortraitTag(appearance.noseShape)} nose</Badge>
+          {/if}
           {#if recipe.faceGear !== 'none'}
             <Badge tone="accent">{prettyPortraitTag(recipe.faceGear)}</Badge>
           {/if}
@@ -204,8 +241,8 @@
           <Alert tone={messageTone} class="mt-4">{message}</Alert>
         {:else if !hasPhotoSource}
           <Alert tone="info" class="mt-4">
-            No headshot source for this face yet — it renders as a deck placeholder. Drop portraits
-            at <code>/portraits/&#123;portraitId&#125;.webp</code> and they appear here with no code change.
+            No fictional face imported for this slot yet — it renders as a deck placeholder. Run
+            <code>bun scripts/import-fictional-faces.py</code> to rebuild the face pack.
           </Alert>
         {/if}
         <div class="creator-actions">
@@ -254,6 +291,25 @@
               <option value={style}>{prettyPortraitTag(style)}</option>
             {/each}
           </Select>
+          <Select label="Skin tone" bind:value={filters.skinTone} size="sm">
+            <option value="any">Any tone</option>
+            {#each PORTRAIT_SKIN_TONES as tone (tone)}
+              <option value={tone}>{prettyPortraitTag(tone)}</option>
+            {/each}
+          </Select>
+          <Select label="Hair color" bind:value={filters.hairColor} size="sm">
+            <option value="any">Any color</option>
+            <option value="none">No hair</option>
+            {#each PORTRAIT_HAIR_COLORS as color (color)}
+              <option value={color}>{prettyPortraitTag(color)}</option>
+            {/each}
+          </Select>
+          <Select label="Nose shape" bind:value={filters.noseShape} size="sm">
+            <option value="any">Any nose</option>
+            {#each PORTRAIT_NOSE_SHAPES as nose (nose)}
+              <option value={nose}>{prettyPortraitTag(nose)}</option>
+            {/each}
+          </Select>
         </div>
         <label class="creator-gear-filter">
           <input type="checkbox" bind:checked={filters.faceGearReady} />
@@ -286,10 +342,7 @@
                 data-selected={slot.portraitId === descriptor.portraitId ? 'true' : undefined}
                 onclick={() => pickSlot(slot)}
               >
-                <DeckPortrait
-                  descriptor={slotPreviewDescriptor(slot)}
-                  attemptPhoto={deckHasPhotos}
-                />
+                <DeckPortrait descriptor={slotPreviewDescriptor(slot)} />
                 <span class="creator-tile-id">{slot.portraitId}</span>
                 <span class="creator-tile-meta">
                   {prettyPortraitTag(slot.buildVibe)} · {slot.styleTag === null
@@ -300,6 +353,73 @@
             {/each}
           </div>
         {/if}
+      </Panel>
+
+      <Panel padding="md" aria-label="Face traits">
+        <p class="ui-label" data-tone="muted">Face traits</p>
+        <p class="ui-micro creator-trait-hint">
+          Basic traits — changing one jumps to the closest matching face in the deck, keeping your
+          build, region, and recipe.
+        </p>
+        <div class="creator-recipe">
+          <Select
+            label="Skin tone"
+            value={appearance?.skinTone}
+            size="sm"
+            disabled={appearance === undefined}
+            onchange={(event) => {
+              const target = event.currentTarget;
+              if (target instanceof HTMLSelectElement) {
+                patchAppearance({ skinTone: target.value as PortraitSkinTone });
+              }
+            }}
+          >
+            {#each PORTRAIT_SKIN_TONES as tone (tone)}
+              <option value={tone} selected={appearance?.skinTone === tone}>
+                {prettyPortraitTag(tone)}
+              </option>
+            {/each}
+          </Select>
+          <Select
+            label="Hair color"
+            value={appearance?.hairColor ?? 'none'}
+            size="sm"
+            disabled={appearance === undefined}
+            onchange={(event) => {
+              const target = event.currentTarget;
+              if (target instanceof HTMLSelectElement) {
+                patchAppearance({
+                  hairColor: target.value === 'none' ? null : (target.value as PortraitHairColor),
+                });
+              }
+            }}
+          >
+            <option value="none" selected={appearance?.hairColor == null}>No hair / bald</option>
+            {#each PORTRAIT_HAIR_COLORS as color (color)}
+              <option value={color} selected={appearance?.hairColor === color}>
+                {prettyPortraitTag(color)}
+              </option>
+            {/each}
+          </Select>
+          <Select
+            label="Nose shape"
+            value={appearance?.noseShape}
+            size="sm"
+            disabled={appearance === undefined}
+            onchange={(event) => {
+              const target = event.currentTarget;
+              if (target instanceof HTMLSelectElement) {
+                patchAppearance({ noseShape: target.value as PortraitNoseShape });
+              }
+            }}
+          >
+            {#each PORTRAIT_NOSE_SHAPES as nose (nose)}
+              <option value={nose} selected={appearance?.noseShape === nose}>
+                {prettyPortraitTag(nose)}
+              </option>
+            {/each}
+          </Select>
+        </div>
       </Panel>
 
       <Panel padding="md" aria-label="Portrait recipe">
@@ -520,5 +640,13 @@
 
   .creator-hint {
     margin-top: -0.375rem;
+  }
+
+  .creator-trait-hint {
+    margin-top: 0.375rem;
+  }
+
+  .creator-trait-hint {
+    margin-top: 0.375rem;
   }
 </style>

@@ -1,4 +1,9 @@
-import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatGameSummary,
+  HotSeatPlayer,
+  HotSeatTeam,
+  SimulationRatings,
+} from '@hoop-rush/data-contracts';
 import type { PlayerHeroTag, PlayerHeroVital } from '#lib/components/basketball/player-hero.ts';
 import { clampRating, formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
 import {
@@ -99,27 +104,6 @@ export function playerProfileRatingGroupsOf(
     );
     return { key: group.key, label: group.label, average, rows };
   });
-}
-
-export interface PlayerSpotlightAttribute {
-  readonly label: string;
-  readonly value: number;
-}
-
-/**
- * The player's highest-rated attributes across all rating groups — the
- * roster spotlight's "Key attributes" strip. Ties break alphabetically so
- * the list is stable for a given player.
- */
-export function playerSpotlightAttributesOf(
-  player: Pick<HotSeatPlayer, 'detailedRatings'>,
-  limit = 6,
-): PlayerSpotlightAttribute[] {
-  return playerProfileRatingGroupsOf(player)
-    .flatMap((group) => group.rows)
-    .sort((left, right) => right.value - left.value || left.label.localeCompare(right.label))
-    .slice(0, limit)
-    .map((row) => ({ label: row.label, value: row.value }));
 }
 
 export interface PlayerProfileStat {
@@ -235,10 +219,20 @@ export interface PlayerProfileDetailRow {
   readonly value: string;
 }
 
+export interface PlayerProfileScheduleChip {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+  readonly isCurrent: boolean;
+}
+
 export interface PlayerProfileContract {
   readonly salaryLabel: string;
   readonly yearsLabel: string;
   readonly rows: readonly PlayerProfileDetailRow[];
+  /** Per-year salary schedule chips (empty when the deal carries no schedule). */
+  readonly schedule: readonly PlayerProfileScheduleChip[];
+  readonly raiseLabel: string | null;
 }
 
 export function playerProfileContractOf(
@@ -264,11 +258,89 @@ export function playerProfileContractOf(
   if (contract.signedSeasonKey !== undefined) {
     rows.push({ key: 'signed', label: 'Signed', value: contract.signedSeasonKey });
   }
+  if (contract.noTradeClause === true) {
+    rows.push({ key: 'no-trade', label: 'No-trade clause', value: 'Yes' });
+  }
+  const signedStartYear =
+    contract.signedSeasonKey !== undefined ? Number(contract.signedSeasonKey.slice(0, 4)) : null;
+  const schedule: PlayerProfileScheduleChip[] = (contract.salaryScheduleDollars ?? []).map(
+    (dollars, index) => ({
+      key: `${String(index)}-${String(dollars)}`,
+      label:
+        signedStartYear !== null && Number.isFinite(signedStartYear)
+          ? String((signedStartYear + index) % 100).padStart(2, '0')
+          : `Yr ${String(index + 1)}`,
+      value: formatMoneyForScenario(dollars, scenarioId),
+      isCurrent: index === 0,
+    }),
+  );
   return {
     salaryLabel: formatMoneyForScenario(contract.salaryDollars, scenarioId),
     yearsLabel: `${String(years)} ${years === 1 ? 'yr' : 'yrs'} remaining`,
     rows,
+    schedule,
+    raiseLabel:
+      contract.annualRaisePercent !== undefined && contract.annualRaisePercent > 0
+        ? `+${String(contract.annualRaisePercent)}%/yr raises`
+        : null,
   };
+}
+
+export interface PlayerProfileRecentGame {
+  readonly key: string;
+  readonly game: HotSeatGameSummary;
+  readonly label: string;
+  readonly opponentAbbreviation: string;
+  readonly won: boolean;
+  readonly scoreLabel: string;
+  readonly points: number;
+  readonly rebounds: number;
+  readonly assists: number;
+  readonly minutes: number;
+}
+
+/**
+ * The player's most recent recorded games (box-score lines only exist on
+ * recorded user-team games), newest first — the profile's recent-form log.
+ */
+export function playerProfileRecentGamesOf(
+  games: readonly HotSeatGameSummary[],
+  teams: readonly Pick<HotSeatTeam, 'teamId' | 'abbreviation'>[],
+  playerId: HotSeatPlayer['playerId'],
+  limit = 5,
+): PlayerProfileRecentGame[] {
+  const abbreviationOf = (teamId: string): string =>
+    teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId.slice(0, 3).toUpperCase();
+  const rows: PlayerProfileRecentGame[] = [];
+  for (const game of games) {
+    const line = game.boxScore?.find((entry) => entry.playerId === playerId);
+    if (line === undefined) continue;
+    const isHome = line.teamId === game.homeTeamId;
+    const teamPoints = isHome ? game.homePoints : game.awayPoints;
+    const opponentPoints = isHome ? game.awayPoints : game.homePoints;
+    const overtime = game.overtimePeriods > 0 ? ` · ${game.overtimePeriods}OT` : '';
+    rows.push({
+      key: game.gameId,
+      game,
+      label:
+        game.phase === 'playoff'
+          ? `R${String(game.round ?? '–')} G${String(game.gameOrdinal ?? game.slot)}`
+          : `G${String(game.slot)}`,
+      opponentAbbreviation: abbreviationOf(isHome ? game.awayTeamId : game.homeTeamId),
+      won: teamPoints > opponentPoints,
+      scoreLabel: `${String(teamPoints)}–${String(opponentPoints)}${overtime}`,
+      points: line.points,
+      rebounds: line.rebounds,
+      assists: line.assists,
+      minutes: Math.round(line.seconds / 60),
+    });
+  }
+  return rows
+    .sort(
+      (left, right) =>
+        right.game.dayOffset - left.game.dayOffset || right.game.slot - left.game.slot,
+    )
+    .slice(0, limit);
 }
 
 export interface PlayerProfileOutlook {

@@ -1,12 +1,36 @@
-import type { FranchiseId, HotSeatOffseasonFreeAgent, HotSeatNegotiation, HotSeatOffseasonState, HotSeatPlayer, HotSeatRoleExpectation, HotSeatRolePromise, HotSeatState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonWave, TradePlayer } from '@hoop-rush/data-contracts';
+import type {
+  FranchiseId,
+  HotSeatOffseasonFreeAgent,
+  HotSeatNegotiation,
+  HotSeatOffseasonState,
+  HotSeatPlayer,
+  HotSeatRoleExpectation,
+  HotSeatRolePromise,
+  HotSeatState,
+  OffseasonContractOffer,
+  OffseasonContractOption,
+  OffseasonContractType,
+  OffseasonWave,
+  TradePlayer,
+} from '@hoop-rush/data-contracts';
 import { fnv1a32, hex32 } from '../../sim/rng.ts';
-import { ROLE_PROMISE_TEMPLATES, buildOffseasonCapSheet, expectedMarketSalaryDollars, isOneTimeOffseasonTool, motivationForPlayer } from '../../offseason/index.ts';
+import {
+  ROLE_PROMISE_TEMPLATES,
+  buildOffseasonCapSheet,
+  expectedMarketSalaryDollars,
+  isOneTimeOffseasonTool,
+  motivationForPlayer,
+} from '../../offseason/index.ts';
 import type { RoleRosterPlayer } from '../../offseason/index.ts';
 import { birdRightsCapHoldDollarsFor, waveForOverall } from '../../offseason/market.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { hotSeatOffseasonSeed } from './seeds.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
-import { activeHardCapLockForTeam, applyActiveFrozenPickToCapSheet, applyHardCapLockToCapSheet } from './hard-cap.ts';
+import {
+  activeHardCapLockForTeam,
+  applyActiveFrozenPickToCapSheet,
+  applyHardCapLockToCapSheet,
+} from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function _standardSlotCountFor(state: HotSeatState, teamId: string): number {
@@ -158,7 +182,10 @@ export function _createFreeAgentEntry(
   };
 }
 
-export function _usedToolsForTeam(session: HotSeatOffseasonState, teamId: string): OffseasonContractType[] {
+export function _usedToolsForTeam(
+  session: HotSeatOffseasonState,
+  teamId: string,
+): OffseasonContractType[] {
   const tools = new Set<OffseasonContractType>();
   for (const signing of session.signings) {
     if (signing.teamId !== teamId) continue;
@@ -169,7 +196,11 @@ export function _usedToolsForTeam(session: HotSeatOffseasonState, teamId: string
   return [...tools].sort(compareIds);
 }
 
-export function _payscaleForTeam(state: HotSeatState, session: HotSeatOffseasonState, teamId: string) {
+export function _payscaleForTeam(
+  state: HotSeatState,
+  session: HotSeatOffseasonState,
+  teamId: string,
+) {
   const roster = state.players.filter((player) => player.teamId === teamId);
   const payrollDollars =
     roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
@@ -209,7 +240,10 @@ export function _payscaleForTeam(state: HotSeatState, session: HotSeatOffseasonS
   return { roster, payrollDollars, capSheet, usedTools };
 }
 
-export function _standingsRecord(state: HotSeatState, teamId: string): { wins: number; losses: number } {
+export function _standingsRecord(
+  state: HotSeatState,
+  teamId: string,
+): { wins: number; losses: number } {
   const standings = computeHotSeatStandings(state);
   const row = [...standings.east, ...standings.west].find((entry) => entry.teamId === teamId);
   if (row !== undefined && row.gamesPlayed > 0) {
