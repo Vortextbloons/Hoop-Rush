@@ -40,6 +40,7 @@ export interface RetirementProbabilityInput {
 export function retirementProbability(input: RetirementProbabilityInput): number {
   const { age, overall, previousOverall, peakOverall, role } = input;
   if (age < 30) return 0;
+  if (age <= 33 && overall >= 78 && previousOverall - overall <= 4) return 0;
   if (age >= 45) return 1;
   const effectiveAge = age - (input.longevityYears ?? 0);
   const ageProbability = interpolateKeyframes(RETIREMENT_AGE_KEYFRAMES, effectiveAge);

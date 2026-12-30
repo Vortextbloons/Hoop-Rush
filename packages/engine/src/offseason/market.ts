@@ -27,7 +27,6 @@ import {
   OFFSEASON_ROOKIE_SCALE_MAX_AGE,
   OFFSEASON_VETERAN_MINIMUM_DOLLARS,
   OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
-  STAR_PATIENCE_CONTENT_MIN,
   STAR_PATIENCE_INITIAL,
   offseasonSigningSchema,
 } from '@hoop-rush/data-contracts';
@@ -225,16 +224,49 @@ interface TeamState {
   readonly personality: TradeGmPersonality;
   readonly roster: TradePlayer[];
   payrollDollars: number;
+  birdRightsCapHoldDollars: number;
+  readonly birdRightsCapHoldByPlayer: Map<string, number>;
   lockedTier: OffseasonPayrollTier;
   readonly usedTools: Set<OffseasonContractType>;
   birdRightsFreeAgentIds: string[];
   capSheet: OffseasonCapSheet;
 }
 
+const BIRD_RIGHTS_CAP_HOLD_FACTOR = 1.25;
+const RFA_MAX_AGE = 23;
+const RFA_MIN_MATCH_PATIENCE = 35;
+
+export function birdRightsCapHoldDollarsFor(player: TradePlayer): number {
+  return roundToHundredThousands(
+    clampDollars(
+      player.contract.salaryDollars * BIRD_RIGHTS_CAP_HOLD_FACTOR,
+      OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+      OFFSEASON_MAX_SALARY_DOLLARS,
+    ),
+  );
+}
+
+export function isRestrictedFreeAgent(fa: {
+  readonly player: TradePlayer;
+  readonly birdRights: boolean;
+}): boolean {
+  return fa.player.age <= RFA_MAX_AGE && (fa.player.contract.rookieScale || fa.birdRights);
+}
+
+function releaseBirdRightsCapHold(team: TeamState, playerId: string): void {
+  const hold = team.birdRightsCapHoldByPlayer.get(playerId);
+  if (hold !== undefined) {
+    team.birdRightsCapHoldByPlayer.delete(playerId);
+    team.birdRightsCapHoldDollars = Math.max(0, team.birdRightsCapHoldDollars - hold);
+  }
+  team.birdRightsFreeAgentIds = team.birdRightsFreeAgentIds.filter((id) => id !== playerId);
+}
+
 function refreshTeamCapSheet(team: TeamState): void {
   team.capSheet = buildOffseasonCapSheet({
     teamId: team.teamId,
     payrollDollars: team.payrollDollars,
+    capHoldDollars: team.birdRightsCapHoldDollars,
     birdRightsFreeAgentIds: [...team.birdRightsFreeAgentIds].sort(compareStrings),
     usedTools: [...team.usedTools].sort(compareStrings),
     tier: team.lockedTier,
@@ -379,12 +411,13 @@ function generateOfferFromTeam(input: {
   }
 
   salaryMultiplier *= 0.92 + 0.16 * need;
-  if (
+  const isContentIncumbent =
     fa.incumbentTeamId === team.teamId &&
-    fa.motivation === 'loyalist' &&
-    fa.franchisePatience >= STAR_PATIENCE_CONTENT_MIN
-  ) {
-    salaryMultiplier *= 0.88;
+    fa.birdRights &&
+    fa.franchisePatience >= 55 &&
+    team.personality !== 'tank-commander';
+  if (isContentIncumbent && fa.player.overall >= OFFSEASON_CORE_MIN_OVERALL) {
+    salaryMultiplier = Math.max(salaryMultiplier, fa.player.overall >= 85 ? 1.16 : 1.06);
   }
   const targetSalary = roundToHundredThousands(
     clampDollars(
@@ -500,6 +533,8 @@ export function runOffseasonFreeAgency(
     personality: personalityByTeam.get(team.teamId) ?? 'balanced',
     roster: [],
     payrollDollars: 0,
+    birdRightsCapHoldDollars: 0,
+    birdRightsCapHoldByPlayer: new Map<string, number>(),
     lockedTier: 'under-cap',
     usedTools: new Set<OffseasonContractType>(),
     birdRightsFreeAgentIds: [],
@@ -694,22 +729,32 @@ export function runOffseasonFreeAgency(
     return compareStrings(left.playerId, right.playerId);
   });
 
-  // Pre-free-agency cap sheets (initial tier locks each team's exception set).
+  // Pre-free-agency cap sheets with Bird Rights cap holds (initial tier locks each team's exception set).
   const capSheets: OffseasonCapSheet[] = [];
   for (const team of teamStates) {
-    const birdRightsFreeAgentIds = freeAgents
+    const birdRightsFas = freeAgents
       .filter((fa) => fa.incumbentTeamId === team.teamId && fa.birdRights)
-      .map((fa) => fa.player.playerId)
-      .sort(compareStrings);
+      .sort((a, b) => compareStrings(a.player.playerId, b.player.playerId));
+    const birdRightsFreeAgentIds = birdRightsFas.map((fa) => fa.player.playerId);
     team.birdRightsFreeAgentIds = birdRightsFreeAgentIds;
+    team.birdRightsCapHoldByPlayer.clear();
+    let totalHolds = 0;
+    for (const fa of birdRightsFas) {
+      const hold = birdRightsCapHoldDollarsFor(fa.player);
+      team.birdRightsCapHoldByPlayer.set(fa.player.playerId, hold);
+      totalHolds += hold;
+    }
+    team.birdRightsCapHoldDollars = totalHolds;
     const initialPayroll = team.payrollDollars;
     team.lockedTier = buildOffseasonCapSheet({
       teamId: team.teamId,
       payrollDollars: initialPayroll,
+      capHoldDollars: totalHolds,
     }).tier;
     team.capSheet = buildOffseasonCapSheet({
       teamId: team.teamId,
       payrollDollars: initialPayroll,
+      capHoldDollars: totalHolds,
       birdRightsFreeAgentIds,
       tier: team.lockedTier,
     });
@@ -789,13 +834,62 @@ export function runOffseasonFreeAgency(
         },
         offers: offerCandidates,
       });
-      const winningOffer = evaluation.winningOffer;
-      const winningTeamId = evaluation.winningTeamId;
-      if (winningOffer === null || winningTeamId === null) continue;
-      const winnerTeam = teamById.get(winningTeamId);
+      const evaluationWinningOffer = evaluation.winningOffer;
+      const evaluationWinningTeamId = evaluation.winningTeamId;
+      if (evaluationWinningOffer === null || evaluationWinningTeamId === null) continue;
+      let winningOffer = evaluationWinningOffer;
+      let winnerTeam = teamById.get(evaluationWinningTeamId);
       if (winnerTeam === undefined) {
-        throw new Error(`winning offer references unknown team ${winningTeamId}`);
+        throw new Error(`winning offer references unknown team ${evaluationWinningTeamId}`);
       }
+      let runnerUpTeamId = evaluation.runnerUpTeamId;
+      let runnerUpTeamName = evaluation.runnerUpTeamName;
+      let runnerUpContract = evaluation.runnerUpOffer;
+      let signingReason = evaluation.reason;
+
+      // Restricted Free Agency: incumbents match reasonable offer sheets for young core players.
+      const incumbentTeam = teamById.get(fa.incumbentTeamId);
+      if (
+        incumbentTeam !== undefined &&
+        winnerTeam.teamId !== incumbentTeam.teamId &&
+        isRestrictedFreeAgent(fa) &&
+        incumbentTeam.roster.length < rosterMaxSize &&
+        fa.franchisePatience >= RFA_MIN_MATCH_PATIENCE
+      ) {
+        const poisonPillLimit =
+          fa.player.overall >= 82
+            ? OFFSEASON_MAX_SALARY_DOLLARS
+            : Math.round(fa.expectedSalaryDollars * 1.28);
+        const canMatchTool =
+          fa.player.contract.rookieScale ||
+          (fa.birdRights && incumbentTeam.birdRightsFreeAgentIds.includes(fa.player.playerId));
+        const underCapRoom =
+          incumbentTeam.capSheet.tier === 'under-cap' &&
+          winningOffer.firstYearSalaryDollars <= incumbentTeam.capSheet.capSpaceDollars;
+        const matchTool: OffseasonContractType | null = canMatchTool
+          ? 'bird-rights'
+          : underCapRoom
+            ? 'cap-space'
+            : null;
+        if (matchTool !== null && winningOffer.firstYearSalaryDollars <= poisonPillLimit) {
+          const matchedOffer = buildContractOffer({
+            offerId: offerIdFor(wave, incumbentTeam.teamId, fa.player.playerId, matchTool),
+            teamId: incumbentTeam.teamId,
+            playerId: fa.player.playerId,
+            contractType: matchTool,
+            firstYearSalaryDollars: winningOffer.firstYearSalaryDollars,
+            years: winningOffer.years,
+            option: winningOffer.option,
+          });
+          runnerUpTeamId = winnerTeam.teamId;
+          runnerUpTeamName = winnerTeam.displayName;
+          runnerUpContract = winningOffer;
+          winningOffer = matchedOffer;
+          winnerTeam = incumbentTeam;
+          signingReason = `Restricted Free Agent: ${incumbentTeam.displayName} matched ${runnerUpTeamName}'s $${(runnerUpContract.guaranteedDollars / 1_000_000).toFixed(1)}M offer sheet to retain ${fa.player.displayName}.`;
+        }
+      }
+
       const signing = offseasonSigningSchema.parse({
         playerId: fa.player.playerId,
         displayName: fa.player.displayName,
@@ -808,12 +902,12 @@ export function runOffseasonFreeAgency(
         teamId: winnerTeam.teamId,
         teamName: winnerTeam.displayName,
         contract: winningOffer,
-        runnerUpTeamId: evaluation.runnerUpTeamId,
-        runnerUpTeamName: evaluation.runnerUpTeamName,
-        runnerUpContract: evaluation.runnerUpOffer,
+        runnerUpTeamId,
+        runnerUpTeamName,
+        runnerUpContract,
         playerScore: evaluation.winningScore?.totalScore ?? 0,
         runnerUpScore: evaluation.runnerUpScore?.totalScore ?? null,
-        reason: evaluation.reason,
+        reason: signingReason,
         offersConsidered: offerCandidates.length,
       });
       signings.push(signing);
@@ -837,11 +931,8 @@ export function runOffseasonFreeAgency(
       if (isOneTimeOffseasonTool(winningOffer.contractType)) {
         winnerTeam.usedTools.add(winningOffer.contractType);
       }
-      const incumbentTeam = teamById.get(fa.incumbentTeamId);
       if (incumbentTeam !== undefined) {
-        incumbentTeam.birdRightsFreeAgentIds = incumbentTeam.birdRightsFreeAgentIds.filter(
-          (playerId) => playerId !== fa.player.playerId,
-        );
+        releaseBirdRightsCapHold(incumbentTeam, fa.player.playerId);
       }
       refreshTeamCapSheet(winnerTeam);
       if (incumbentTeam !== undefined && incumbentTeam.teamId !== winnerTeam.teamId) {

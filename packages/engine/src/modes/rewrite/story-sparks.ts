@@ -428,7 +428,7 @@ function runStorySparkDetection(
             kind: 'bench-heater',
             dramaScore: 55 + (avgPoints - baseline) * 2 + Math.max(0, 83 - info.overall) * 0.5,
             title: `${info.displayName} averaging ${String(round1(avgPoints))} PTS over 3 games`,
-            summary: `${info.displayName} (${String(info.overall)} OVR) caught fire off the ${info.teamName} bench, averaging ${String(round1(avgPoints))} points over three games after sitting at ${String(round1(baseline))} a game. Role player, suddenly the story.`,
+            summary: `${info.displayName} caught fire off the ${info.teamName} bench, averaging ${String(round1(avgPoints))} points over three games after sitting at ${String(round1(baseline))} a game. Role player, suddenly the story.`,
             player: info,
             teamId: info.teamId,
             teamName: info.teamName,
@@ -467,7 +467,7 @@ function runStorySparkDetection(
             kind: 'slump',
             dramaScore: 55 + Math.max(0, 0.42 - fgPct) * 100 + (4 - wins) * 3,
             title: `${info.displayName} shooting ${String(made)}-for-${String(attempted)} over 4 games`,
-            summary: `${info.displayName} is cold: ${String(made)}-for-${String(attempted)} from the field over his last four games, averaging ${String(round1(avgPoints))} points while ${info.teamName} won just ${String(wins)} of them. The timeline has noticed.`,
+            summary: `${info.displayName} is cold: ${String(made)}-for-${String(attempted)} from the field over his last four games, averaging ${String(round1(avgPoints))} points while ${info.teamName} ${wins === 0 ? 'went winless over the stretch' : `won just ${String(wins)} of them`}. The timeline has noticed.`,
             player: info,
             teamId: info.teamId,
             teamName: info.teamName,
@@ -598,7 +598,7 @@ function runStorySparkDetection(
 
   // --- Chaos deck: one seeded flavor hook tied to a real scorer in the sim.
   if (options.includeChaosDeck !== false && appearances.length > 0 && state.games.length > 0) {
-    const chance = Math.max(0, Math.min(1, options.chaosChance ?? 0.55));
+    const chance = Math.max(0, Math.min(1, options.chaosChance ?? 1));
     const rng = createRng(
       `${state.runSeed}:story-sparks-chaos:v1:${String(state.games.length)}:${String(appearances.length)}`,
     );
@@ -677,7 +677,15 @@ function runStorySparkDetection(
   const perKind = new Map<string, number>();
   const selected: StorySpark[] = [];
   const maxSparks = Math.max(1, Math.min(5, Math.floor(options.maxSparks ?? 5) || 5));
+  // Reserve 1 dedicated Rumor/Chaos slot when a chaos-deck spark fired so
+  // off-court drama isn't crowded out by 45-point box scores.
+  const reservedChaos =
+    options.includeChaosDeck !== false && maxSparks >= 2
+      ? (ranked.find((spark) => spark.kind === 'chaos-deck') ?? null)
+      : null;
+  const nonChaosCap = reservedChaos === null ? maxSparks : maxSparks - 1;
   for (const spark of ranked) {
+    if (reservedChaos !== null && spark.sparkId === reservedChaos.sparkId) continue;
     const key = `${spark.kind}:${String(spark.playerId ?? spark.teamId)}:${spark.gameIds[0] ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -698,7 +706,16 @@ function runStorySparkDetection(
     if (kindCount >= 2) continue;
     perKind.set(spark.kind, kindCount + 1);
     selected.push(spark);
-    if (selected.length >= maxSparks) break;
+    if (selected.length >= nonChaosCap) break;
+  }
+  if (reservedChaos !== null) {
+    selected.push(reservedChaos);
+    selected.sort(
+      (left, right) =>
+        right.dramaScore - left.dramaScore ||
+        (left.kind < right.kind ? -1 : left.kind > right.kind ? 1 : 0) ||
+        (left.sparkId < right.sparkId ? -1 : left.sparkId > right.sparkId ? 1 : 0),
+    );
   }
   return selected;
 }

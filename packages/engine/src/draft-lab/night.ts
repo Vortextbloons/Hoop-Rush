@@ -125,7 +125,7 @@ export function simulateDraftNight(input: DraftNightInput): DraftNightResult {
     return 0;
   });
 
-  const draftPicks = runAutoDraft({ order, board: scouted, teams: input.teams });
+  const draftPicks = runAutoDraft({ order, board: scouted, teams: input.teams, seed: input.seed });
 
   return {
     version: DRAFT_LAB_VERSION,

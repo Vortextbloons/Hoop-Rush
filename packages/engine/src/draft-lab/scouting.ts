@@ -17,31 +17,43 @@ interface FogProfile {
   trueSpreadFactor: number;
   minHalfWidth: number;
   skillNoise: number;
+  missChance: number;
+  missMin: number;
+  missMax: number;
 }
 
-// Higher scouting effort narrows the fog, but every level keeps a minimum
-// half-width so a full workout never turns a forecast into a pinpoint.
+// Higher scouting effort narrows the fog, and a small scout-miss chance lets
+// genuine sleepers beat their ceiling or hyped prospects bust below their floor.
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 6,
-    extraHalfWidth: 6,
-    trueSpreadFactor: 1.0,
-    minHalfWidth: 6,
+    extraHalfWidth: 4,
+    trueSpreadFactor: 0.65,
+    minHalfWidth: 5,
     skillNoise: 9,
+    missChance: 0.16,
+    missMin: 4,
+    missMax: 7,
   },
   basic: {
     centreNoise: 3,
-    extraHalfWidth: 3,
-    trueSpreadFactor: 0.7,
+    extraHalfWidth: 2,
+    trueSpreadFactor: 0.48,
     minHalfWidth: 3,
     skillNoise: 5,
+    missChance: 0.12,
+    missMin: 3,
+    missMax: 6,
   },
   'full-workout': {
     centreNoise: 1,
     extraHalfWidth: 1,
-    trueSpreadFactor: 0.45,
+    trueSpreadFactor: 0.35,
     minHalfWidth: 2,
     skillNoise: 2,
+    missChance: 0.04,
+    missMin: 2,
+    missMax: 4,
   },
 };
 
@@ -130,7 +142,21 @@ export function scoutProspect(
     throw new Error(`scoutProspect: prospect ${prospect.prospectId} has inconsistent true ratings`);
   }
   const fog = FOG_BY_LEVEL[scoutingLevel];
-  const scoutedOverall = clampOverall(noisyValue(prospect.trueOverall, fog.centreNoise, rng));
+  const trueHalfWidth = (prospect.trueCeilingOverall - prospect.trueFloorOverall) / 2;
+  const halfWidth = Math.max(
+    fog.minHalfWidth,
+    Math.round(trueHalfWidth * fog.trueSpreadFactor + fog.extraHalfWidth),
+  );
+  const missRoll = rng.next();
+  let scoutedOverall: number;
+  if (missRoll < fog.missChance) {
+    // Sleeper (missed low) or bust (missed high) outside the normal floor-ceiling band.
+    const direction = rng.next() < 0.5 ? -1 : 1;
+    const extraMiss = fog.missMin + Math.floor(rng.next() * (fog.missMax - fog.missMin + 1));
+    scoutedOverall = clampOverall(prospect.trueOverall + direction * (halfWidth + extraMiss));
+  } else {
+    scoutedOverall = clampOverall(noisyValue(prospect.trueOverall, fog.centreNoise, rng));
+  }
   const scoutedSkills: ProspectSkillRatings = {
     shooting: Math.max(0, Math.min(100, noisyValue(prospect.skills.shooting, fog.skillNoise, rng))),
     creation: Math.max(0, Math.min(100, noisyValue(prospect.skills.creation, fog.skillNoise, rng))),
@@ -145,11 +171,6 @@ export function scoutProspect(
     ),
   };
 
-  const trueHalfWidth = (prospect.trueCeilingOverall - prospect.trueFloorOverall) / 2;
-  const halfWidth = Math.max(
-    fog.minHalfWidth,
-    Math.round(trueHalfWidth * fog.trueSpreadFactor + fog.extraHalfWidth),
-  );
   let floorOverall = clampOverall(scoutedOverall - halfWidth);
   let ceilingOverall = clampOverall(scoutedOverall + halfWidth);
   floorOverall = Math.min(floorOverall, scoutedOverall);

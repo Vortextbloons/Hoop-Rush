@@ -29,6 +29,7 @@ const GM_LABELS: Record<GmPersonality, string> = {
   'win-now': 'Win Now',
   'youth-movement': 'Youth Movement',
   balanced: 'Balanced',
+  chaos: 'Chaos GM',
 };
 
 export function classSeasonKey(classYear: number): string {
@@ -163,7 +164,7 @@ const ROSTER_PATTERNS: readonly Position[][] = [
   ['SG', 'SF', 'C'],
 ];
 
-const GM_CYCLE: readonly GmPersonality[] = ['youth-movement', 'win-now', 'balanced'];
+const GM_CYCLE: readonly GmPersonality[] = ['youth-movement', 'win-now', 'balanced', 'chaos'];
 
 /**
  * Deterministic lab scenario over the 30 modern franchises: the first 14

@@ -348,6 +348,26 @@ describe('scouting fog of war', () => {
       ),
     ).toThrow('inconsistent true ratings');
   });
+
+  test('produces occasional scout misses outside floor-ceiling on basic and unscouted reports', () => {
+    const prospects = Array.from({ length: 120 }, (_, index) =>
+      makeProspect({
+        prospectId: `miss-${String(index)}`,
+        displayName: `Miss ${String(index)}`,
+        trueOverall: 75,
+        trueFloorOverall: 69,
+        trueCeilingOverall: 81,
+      }),
+    );
+    const unscouted = scoutProspects(prospects, 'unscouted', 'miss-seed');
+    const basic = scoutProspects(prospects, 'basic', 'miss-seed');
+    const unscoutedMisses = unscouted.filter((p) => 75 < p.floorOverall || 75 > p.ceilingOverall);
+    const basicMisses = basic.filter((p) => 75 < p.floorOverall || 75 > p.ceilingOverall);
+    expect(unscoutedMisses.length).toBeGreaterThan(0);
+    expect(basicMisses.length).toBeGreaterThan(0);
+    expect(unscoutedMisses.length).toBeLessThan(40);
+    expect(basicMisses.length).toBeLessThan(35);
+  });
 });
 
 describe('rotation-aware auto-draft', () => {
@@ -516,6 +536,40 @@ describe('rotation-aware auto-draft', () => {
       teams: [makeTeam({ rosterPositions: ['PG', 'SG', 'PF', 'C', 'SF', 'PG', 'SG'] })],
     });
     expect(picks[0]?.prospectId).toBe('high-scouted');
+  });
+
+  test('chaos GM can fall in love with a raw upside prospect and reach early when seeded', () => {
+    const board = Array.from({ length: 16 }, (_, index) =>
+      makeScouted({
+        prospectId: `chaos-p-${String(index + 1)}`,
+        displayName: `ChaosP${String(index + 1)}`,
+        primaryPosition: index === 0 ? 'SF' : 'SG',
+        age: index >= 5 ? 19 : 22,
+        scoutedOverall: 88 - index,
+        floorOverall: 74 - index,
+        ceilingOverall: index >= 5 ? 92 : 89 - index,
+      }),
+    );
+    let reached = false;
+    for (let i = 0; i < 40; i += 1) {
+      const picks = runAutoDraft({
+        order: [{ pickNumber: 1, round: 1, teamId: tid('team-chaos') }],
+        board,
+        teams: [
+          makeTeam({
+            teamId: tid('team-chaos'),
+            gmPersonality: 'chaos',
+            rosterPositions: ['PG', 'SG', 'SF', 'PF', 'C'],
+          }),
+        ],
+        seed: `chaos-reach-test-${String(i)}`,
+      });
+      if (picks[0]?.reasoning.toLowerCase().includes('chaos gm fell in love')) {
+        reached = true;
+        break;
+      }
+    }
+    expect(reached).toBe(true);
   });
 });
 

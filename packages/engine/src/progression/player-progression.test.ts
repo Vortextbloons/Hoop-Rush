@@ -98,9 +98,10 @@ describe('progression skill-family curves', () => {
     expect(new Set(allRatings).size).toBe(18);
   });
 
-  it('peaks athletics early, shooting late, and IQ latest with graceful decline', () => {
+  it('peaks athletics around 27-28, shooting late, and IQ latest with graceful decline', () => {
     expect(progressionBaseDelta('athleticism', 22)).toBeGreaterThan(0);
-    expect(progressionBaseDelta('athleticism', 26)).toBeLessThan(0);
+    expect(progressionBaseDelta('athleticism', 25)).toBeGreaterThan(0);
+    expect(progressionBaseDelta('athleticism', 28)).toBeLessThan(0);
     expect(progressionBaseDelta('shooting', 29)).toBeGreaterThan(0);
     expect(progressionBaseDelta('shooting', 33)).toBeGreaterThan(-0.2);
     expect(progressionBaseDelta('iq', 33)).toBeGreaterThanOrEqual(0);
@@ -142,6 +143,9 @@ describe('progression skill-family curves', () => {
       veteran.rows[0]?.familyScores.athleticism ?? 0,
     );
     expect(last?.familyDeltas.athleticism ?? 0).toBeLessThan(0);
+    const strengthLoss = (veteran.rows[0]?.ratings.strength ?? 0) - (last?.ratings.strength ?? 0);
+    const speedLoss = (veteran.rows[0]?.ratings.speed ?? 0) - (last?.ratings.speed ?? 0);
+    expect(strengthLoss).toBeLessThan(speedLoss);
   });
 });
 
@@ -360,6 +364,7 @@ describe('offseason retirement and determinism', () => {
       role: 'starter' as const,
     };
     expect(retirementProbability({ ...base, age: 29 })).toBe(0);
+    expect(retirementProbability({ ...base, age: 32, overall: 89, previousOverall: 89 })).toBe(0);
     expect(retirementProbability({ ...base, age: 31 })).toBeLessThan(
       retirementProbability({ ...base, age: 38 }),
     );

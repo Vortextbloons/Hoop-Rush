@@ -139,6 +139,7 @@ describe('template wire feed', () => {
     };
     expect(heroDetailFor(benchSpark)).toContain('was at 14.1');
     expect(heroDetailFor(benchSpark)).not.toContain('baseline');
+    expect(heroDetailFor(benchSpark)).not.toMatch(/\bOVR\b/i);
   });
 
   test('validator salvages posts with baseline, spelled numbers, or repeated headlines', () => {
@@ -152,6 +153,10 @@ describe('template wire feed', () => {
     const baselineFeed = parse(withInsider('Player One is up from a 9 baseline.'));
     expect(baselineFeed.source).toBe('mixed');
     expect(baselineFeed.posts[0]?.headline).toStartWith('BREAKING:');
+
+    const ovrFeed = parse(withInsider('Player One (73 OVR) caught fire.'));
+    expect(ovrFeed.source).toBe('mixed');
+    expect(ovrFeed.posts[0]?.headline).toStartWith('BREAKING:');
 
     const spelledFeed = parse(withInsider('Player One scored thirty points.'));
     expect(spelledFeed.source).toBe('mixed');

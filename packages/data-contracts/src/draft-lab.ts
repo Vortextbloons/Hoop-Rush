@@ -13,7 +13,7 @@ export const DRAFT_LAB_VERSION = 'draft-lab-v1' as const;
 export const scoutingLevelSchema = z.enum(['unscouted', 'basic', 'full-workout']);
 export type ScoutingLevel = z.infer<typeof scoutingLevelSchema>;
 
-export const gmPersonalitySchema = z.enum(['win-now', 'youth-movement', 'balanced']);
+export const gmPersonalitySchema = z.enum(['win-now', 'youth-movement', 'balanced', 'chaos']);
 export type GmPersonality = z.infer<typeof gmPersonalitySchema>;
 
 export const pickProtectionSchema = z.enum(['unprotected', 'top-3', 'lottery']);

@@ -353,6 +353,7 @@ describe('story spark detector', () => {
     expect(heater?.facts.games).toBe(3);
     expect(heater?.facts.pointsPerGame).toBeGreaterThan(16);
     expect(heater?.summary.toLowerCase()).not.toContain('baseline');
+    expect(heater?.summary).not.toMatch(/\bOVR\b/i);
     expect(heater?.slotRange).toEqual({ first: 1, last: 3 });
     expectValidSparks(scenario, state);
   });
@@ -495,6 +496,61 @@ describe('story spark detector', () => {
         (spark) => spark.kind === 'chaos-deck',
       ),
     ).toBe(false);
+  });
+
+  test('reserves a dedicated chaos-deck slot even when 5 higher-scoring sparks compete', () => {
+    const scenario = fixtureScenario();
+    const state = freshState(scenario);
+    const p0 = userPlayer(scenario, 0);
+    const p1 = userPlayer(scenario, 1);
+    const p2 = userPlayer(scenario, 2);
+    const p3 = userPlayer(scenario, 3);
+    const p4 = userPlayer(scenario, 4);
+    state.games.push(
+      makeGame({
+        slot: 1,
+        homeTeamId: 'team-00',
+        awayTeamId: 'team-01',
+        homeHeroes: [line(p0, { points: 55, fgm: 22, fga: 30 })],
+        homePoints: 135,
+        awayPoints: 100,
+      }),
+      makeGame({
+        slot: 2,
+        homeTeamId: 'team-00',
+        awayTeamId: 'team-01',
+        homeHeroes: [line(p1, { points: 55, fgm: 22, fga: 30 })],
+        homePoints: 135,
+        awayPoints: 100,
+      }),
+      makeGame({
+        slot: 3,
+        homeTeamId: 'team-00',
+        awayTeamId: 'team-01',
+        homeHeroes: [line(p2, { points: 45, rebounds: 14, assists: 14, fgm: 18, fga: 26 })],
+        homePoints: 135,
+        awayPoints: 100,
+      }),
+      makeGame({
+        slot: 4,
+        homeTeamId: 'team-00',
+        awayTeamId: 'team-01',
+        homeHeroes: [line(p3, { points: 45, rebounds: 14, assists: 14, fgm: 18, fga: 26 })],
+        homePoints: 135,
+        awayPoints: 100,
+      }),
+      makeGame({
+        slot: 5,
+        homeTeamId: 'team-00',
+        awayTeamId: 'team-01',
+        homeHeroes: [line(p4, { points: 42, rebounds: 12, assists: 12, fgm: 15, fga: 30 })],
+        homePoints: 100,
+        awayPoints: 130,
+      }),
+    );
+    const sparks = detectStorySparks(state, scenario, { maxSparks: 5, chaosChance: 1 });
+    expect(sparks).toHaveLength(5);
+    expect(sparks.some((spark) => spark.kind === 'chaos-deck')).toBe(true);
   });
 
   test('caps at five, ranks by drama, limits per player, and ignores DNP lines', () => {

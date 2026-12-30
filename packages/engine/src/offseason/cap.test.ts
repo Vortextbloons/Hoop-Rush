@@ -524,6 +524,17 @@ describe('offseason offer legality', () => {
     const alreadyUsedSheet = capSheet(135_000_000, { usedTools: ['full-mle'] });
     expect(toolFor(alreadyUsedSheet, 'full-mle').available).toBe(false);
 
+    const heldSheet = buildOffseasonCapSheet({
+      teamId: 'alpha',
+      payrollDollars: 100_000_000,
+      capHoldDollars: 35_000_000,
+      birdRightsFreeAgentIds: ['p-1'],
+    });
+    expect(heldSheet.tier).toBe('over-cap-below-first-apron');
+    expect(heldSheet.capSpaceDollars).toBe(0);
+    expect(toolFor(heldSheet, 'bird-rights').available).toBe(true);
+    expect(toolFor(heldSheet, 'cap-space').available).toBe(false);
+
     const fullRoster = legality(
       sheet,
       offerFor({

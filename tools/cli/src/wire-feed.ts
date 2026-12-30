@@ -114,7 +114,7 @@ export function heroDetailFor(spark: StorySpark): string {
     case 'revenge-game':
       return `${String(points)} points after averaging ${String(num('priorPointsPerGameVsOpponent'))} against ${spark.opponentTeamName ?? 'them'}`;
     case 'bench-heater':
-      return `${String(num('pointsPerGame'))} a game over ${String(num('games'))} games off the bench (was at ${String(num('baselinePointsPerGame'))} a game before, ${String(num('overallRating'))} OVR)`;
+      return `${String(num('pointsPerGame'))} a game over ${String(num('games'))} games off the bench (was at ${String(num('baselinePointsPerGame'))} a game before)`;
     case 'slump':
       return `${String(num('fieldGoalsMade'))}-for-${String(num('fieldGoalsAttempted'))} over ${String(num('games'))} games`;
     case 'minutes-drama':
@@ -532,6 +532,9 @@ export function parseWireFeedResponse(
       throw new WireFeedValidationError(
         `model feed uses the word baseline (persona: ${post.persona})`,
       );
+    }
+    if (/\bOVR\b/i.test(combined)) {
+      throw new WireFeedValidationError(`model feed uses the word OVR (persona: ${post.persona})`);
     }
     if (SPELLED_NUMBER_PATTERN.test(combined)) {
       throw new WireFeedValidationError(`model feed spells out numbers (persona: ${post.persona})`);

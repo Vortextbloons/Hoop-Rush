@@ -260,7 +260,10 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       delta += familyNoise(rng) * varianceMultiplier;
       if (family === 'iq') delta += iqBonus;
       for (const key of SKILL_FAMILY_RATINGS[family]) {
-        nextRatings[key] = clamp(nextRatings[key] + delta, 0, 100);
+        // Strength holds up much longer than pure burst (speed/vertical).
+        const ratingDelta =
+          key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
+        nextRatings[key] = clamp(nextRatings[key] + ratingDelta, 0, 100);
       }
     }
     ratings = nextRatings;

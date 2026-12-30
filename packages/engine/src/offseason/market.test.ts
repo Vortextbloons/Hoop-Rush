@@ -404,6 +404,57 @@ describe('three-wave offseason free agency market', () => {
     expect(coreExtension?.newSalaryDollars).toBeGreaterThan(0);
     expect(coreExtension?.reason).toContain('Accepted early extension');
   });
+
+  it('matches competing offer sheets for young restricted free agents with Bird Rights', () => {
+    const snapshot = makeTradeSnapshot({
+      seasonYear: SEASON_YEAR,
+      teams: [
+        { teamId: 'alpha', displayName: 'Alpha', wins: 52 },
+        { teamId: 'beta', displayName: 'Beta', wins: 55 },
+      ],
+      players: [
+        {
+          id: 'young-star',
+          teamId: 'alpha',
+          overall: 89,
+          age: 22,
+          salaryDollars: 12_000_000,
+          yearsRemaining: 1,
+          rookieScale: true,
+          birdRights: true,
+          positions: ['SF'],
+        },
+        {
+          id: 'alpha-anchor',
+          teamId: 'alpha',
+          overall: 85,
+          age: 27,
+          salaryDollars: 25_000_000,
+          yearsRemaining: 3,
+          positions: ['PG'],
+        },
+        {
+          id: 'beta-role',
+          teamId: 'beta',
+          overall: 75,
+          age: 26,
+          salaryDollars: 8_000_000,
+          yearsRemaining: 2,
+          positions: ['SG'],
+        },
+      ],
+    });
+    const result = runOffseasonFreeAgency(snapshot, {
+      seed: SEED,
+      seasonYear: SEASON_YEAR,
+      rosterMaxSize: 5,
+      expiryProbabilities: { 1: 1 },
+    });
+    const signing = result.signings.find((entry) => entry.playerId === 'young-star');
+    expect(signing).toBeDefined();
+    expect(String(signing?.teamId)).toBe('alpha');
+    expect(String(signing?.incumbentTeamId)).toBe('alpha');
+  });
 });
 
 describe('option decisions and early extensions', () => {

@@ -8,10 +8,13 @@ import {
   type ScoutedProspect,
 } from '@hoop-rush/data-contracts';
 
+import { createRng } from '../sim/rng.ts';
+
 export interface AutoDraftInput {
   order: readonly DraftOrderSlot[];
   board: readonly ScoutedProspect[];
   teams: readonly DraftTeam[];
+  seed?: string;
 }
 
 interface TeamState {
@@ -28,6 +31,7 @@ interface CandidateScore {
   personality: number;
   centerAdjustment: number;
   hardSkip: boolean;
+  chaosCrush: boolean;
 }
 
 function round2(value: number): number {
@@ -96,6 +100,13 @@ function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect)
       10,
     );
   }
+  if (personality === 'chaos') {
+    return clamp(
+      (21 - prospect.age) * 0.65 + (prospect.ceilingOverall - prospect.scoutedOverall) * 0.35,
+      -4,
+      9,
+    );
+  }
   return clamp(
     (21 - prospect.age) * 0.3 + (prospect.ceilingOverall - prospect.floorOverall) * 0.05,
     -3,
@@ -103,7 +114,12 @@ function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect)
   );
 }
 
-function scoreCandidate(state: TeamState, prospect: ScoutedProspect): CandidateScore {
+function scoreCandidate(
+  state: TeamState,
+  prospect: ScoutedProspect,
+  jitter = 0,
+  chaosCrush = false,
+): CandidateScore {
   const positionalNeed = positionalNeedBonus(state, prospect);
   const personality = personalityBonus(state.team.gmPersonality, prospect);
   let centerAdjustment = 0;
@@ -122,7 +138,9 @@ function scoreCandidate(state: TeamState, prospect: ScoutedProspect): CandidateS
       hardSkip = true;
     }
   }
-  const score = prospect.scoutedOverall + positionalNeed + personality + centerAdjustment;
+  const crushBonus = chaosCrush ? 9.5 : 0;
+  const score =
+    prospect.scoutedOverall + positionalNeed + personality + centerAdjustment + jitter + crushBonus;
   return {
     prospect,
     score,
@@ -131,6 +149,7 @@ function scoreCandidate(state: TeamState, prospect: ScoutedProspect): CandidateS
     personality,
     centerAdjustment,
     hardSkip,
+    chaosCrush,
   };
 }
 
@@ -163,6 +182,12 @@ function reasoningFor(
     needDrivers.push({
       text: `win-now swing on a ready-made ${String(prospect.age)}-year-old (${String(prospect.floorOverall)} floor)`,
       weight: 3,
+    });
+  }
+  if (picked.chaosCrush) {
+    needDrivers.push({
+      text: `Chaos GM fell in love with raw upside and reached early (ceiling ${String(prospect.ceilingOverall)})`,
+      weight: 4,
     });
   }
   if (
@@ -229,7 +254,42 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
     if (remaining.size === 0) {
       throw new Error(`runAutoDraft: prospect pool exhausted at pick ${String(slot.pickNumber)}`);
     }
-    const scored = [...remaining.values()].map((prospect) => scoreCandidate(state, prospect));
+    // Chaos GMs occasionally fall in love with a raw high-upside prospect 5-12 spots down.
+    let crushProspectId: string | null = null;
+    if (input.seed !== undefined && state.team.gmPersonality === 'chaos') {
+      const chaosRng = createRng(
+        `${input.seed}:autodraft:chaos-reach:${String(slot.pickNumber)}:${state.team.teamId}`,
+      );
+      if (slot.round === 1 && chaosRng.chance(0.15)) {
+        const sortedByScouted = [...remaining.values()].sort(
+          (a, b) =>
+            b.scoutedOverall - a.scoutedOverall ||
+            b.ceilingOverall - a.ceilingOverall ||
+            (a.prospectId < b.prospectId ? -1 : 1),
+        );
+        const reachBand = sortedByScouted
+          .slice(4, 14)
+          .filter(
+            (prospect) =>
+              prospect.age <= 21 && prospect.ceilingOverall - prospect.scoutedOverall >= 5,
+          );
+        if (reachBand.length > 0) {
+          crushProspectId = chaosRng.pick(reachBand).prospectId;
+        }
+      }
+    }
+    const scored = [...remaining.values()].map((prospect) => {
+      const jitter =
+        input.seed === undefined
+          ? 0
+          : (createRng(
+              `${input.seed}:autodraft:jitter:${String(slot.pickNumber)}:${state.team.teamId}:${prospect.prospectId}`,
+            ).next() *
+              2 -
+              1) *
+            1.4;
+      return scoreCandidate(state, prospect, jitter, prospect.prospectId === crushProspectId);
+    });
     const eligible = scored.filter((candidate) => !candidate.hardSkip);
     const pool = eligible.length > 0 ? eligible : scored;
     pool.sort(compareCandidates);

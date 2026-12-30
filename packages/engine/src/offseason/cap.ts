@@ -250,6 +250,8 @@ export interface OffseasonCapSheetInput {
   readonly usedTools?: readonly OffseasonContractType[];
   /** Locks the team's exception tier for the offseason while payroll moves. */
   readonly tier?: OffseasonPayrollTier;
+  /** Active cap holds for expiring Bird Rights free agents. */
+  readonly capHoldDollars?: number;
 }
 
 export function buildOffseasonCapSheet(input: OffseasonCapSheetInput): OffseasonCapSheet {
@@ -258,8 +260,15 @@ export function buildOffseasonCapSheet(input: OffseasonCapSheetInput): Offseason
       `offseason cap sheet payroll must be a nonnegative integer (got ${String(input.payrollDollars)})`,
     );
   }
-  const tier = input.tier ?? offseasonPayrollTierFor(input.payrollDollars);
-  const capSpaceDollars = Math.max(0, OFFSEASON_CAP_LINE_DOLLARS - input.payrollDollars);
+  const capHoldDollars = input.capHoldDollars ?? 0;
+  if (!Number.isInteger(capHoldDollars) || capHoldDollars < 0) {
+    throw new Error(
+      `offseason cap hold must be a nonnegative integer (got ${String(capHoldDollars)})`,
+    );
+  }
+  const committedDollars = input.payrollDollars + capHoldDollars;
+  const tier = input.tier ?? offseasonPayrollTierFor(committedDollars);
+  const capSpaceDollars = Math.max(0, OFFSEASON_CAP_LINE_DOLLARS - committedDollars);
   const birdRightsFreeAgentIds = [...(input.birdRightsFreeAgentIds ?? [])];
   const tools = buildOffseasonSigningTools({
     tier,
