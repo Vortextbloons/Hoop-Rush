@@ -17,6 +17,9 @@ export interface PlaystyleReinventionInput {
   positions: readonly string[];
   age: number;
   athleticDelta: number;
+  /** Year-over-year skill-family growth; drives pre-30 development drift. */
+  shootingDelta?: number;
+  iqDelta?: number;
   reinventionMultiplier: number;
 }
 
@@ -88,7 +91,14 @@ export function applyPlaystyleReinvention(
 ): PlaystyleReinventionResult {
   const { tendencies, ratings, positions, age, athleticDelta, reinventionMultiplier } = input;
   const unchanged: TendencyRecord = { ...tendencies };
-  if (age < 30 || athleticDelta > -0.05) {
+  if (age < 30) {
+    const developmentChanges = developmentTendencyChanges(input);
+    if (developmentChanges === null) {
+      return { tendencies: unchanged, topShift: null, style: null };
+    }
+    return applyTendencyChanges(tendencies, developmentChanges, null);
+  }
+  if (athleticDelta > -0.05) {
     return { tendencies: unchanged, topShift: null, style: null };
   }
   const ageRamp = clamp((age - 28) / 8, 0, 1);
@@ -174,6 +184,14 @@ export function applyPlaystyleReinvention(
     add('passRate', 0.8 * i);
   }
 
+  return applyTendencyChanges(tendencies, changes, style);
+}
+
+function applyTendencyChanges(
+  tendencies: TendencyRecord,
+  changes: Partial<Record<ProgressionTendencyKey, number>>,
+  style: ReinventionStyle | null,
+): PlaystyleReinventionResult {
   const next = { ...tendencies };
   let topShift: ProgressionTendencyShift | null = null;
   let topMagnitude = 0;
@@ -206,4 +224,44 @@ export function applyPlaystyleReinvention(
     }
   }
   return { tendencies: next, topShift, style };
+}
+
+/**
+ * Young-player development drift: growing shooting expands the perimeter game,
+ * growing athleticism leans into rim pressure, growing IQ shifts toward
+ * playmaking. Small per-year nudges that compound into a visibly different
+ * player by their mid-20s (e.g. a slasher who developed a three-point shot).
+ */
+function developmentTendencyChanges(
+  input: PlaystyleReinventionInput,
+): Partial<Record<ProgressionTendencyKey, number>> | null {
+  const { athleticDelta, shootingDelta = 0, iqDelta = 0 } = input;
+  const changes: Partial<Record<ProgressionTendencyKey, number>> = {};
+  const add = (key: ProgressionTendencyKey, amount: number): void => {
+    changes[key] = (changes[key] ?? 0) + amount;
+  };
+
+  if (shootingDelta > 0.25) {
+    const s = clamp(shootingDelta / 1.5, 0, 1);
+    add('spotUpRate', 0.9 * s);
+    add('threePointRate', 0.75 * s);
+    add('cornerThreeFrequency', 0.35 * s);
+    add('aboveBreakThreeFrequency', 0.45 * s);
+    add('longMidFrequency', 0.3 * s);
+    add('driveRate', -0.2 * s);
+  }
+  if (athleticDelta > 0.3) {
+    const a = clamp(athleticDelta / 1.5, 0, 1);
+    add('driveRate', 0.5 * a);
+    add('rimFrequency', 0.4 * a);
+    add('transitionRate', 0.3 * a);
+  }
+  if (iqDelta > 0.25) {
+    const q = clamp(iqDelta / 1.2, 0, 1);
+    add('passRate', 0.5 * q);
+    add('pickAndRollBallHandlerRate', 0.3 * q);
+    add('turnoverRate', -0.2 * q);
+  }
+
+  return Object.keys(changes).length > 0 ? changes : null;
 }

@@ -1,5 +1,5 @@
 import type { StorySpark, WireEra, WireFeed } from '@hoop-rush/data-contracts';
-import { buildWirePrompt, parseWireFeedResponse } from './wire-feed.ts';
+import { buildWirePrompt, parseWireFeedResponse } from '@hoop-rush/engine';
 
 /**
  * Optional AI generation for Hoop Wire, kept entirely in the CLI.

@@ -46,6 +46,13 @@ export interface TradeFinderOptions {
 
 export const TRADE_FINDER_DEFAULT_MAX_OFFERS = 5;
 export const TRADE_FINDER_MIN_REALISM_RETURN_RATIO = 0.5;
+/**
+ * Ceiling on the shop team's return ratio (return value ÷ outgoing value, in
+ * the shop team's own valuation). Cross-personality valuation asymmetries are
+ * real trade fuel, but uncapped the finder systematically surfaces the most
+ * exploitable package (2x+ returns on picks) and Shop Player feels rigged.
+ */
+export const TRADE_FINDER_MAX_REALISM_RETURN_RATIO = 1.15;
 
 interface ShopVariant {
   readonly playerIds: readonly string[];
@@ -420,11 +427,22 @@ function considerVariant(
     assetIds: variant.assetIds,
   });
   const minReturn = Math.max(0, outgoingShopValue * TRADE_FINDER_MIN_REALISM_RETURN_RATIO);
+  const maxReturn =
+    outgoingShopValue > 0
+      ? outgoingShopValue * TRADE_FINDER_MAX_REALISM_RETURN_RATIO
+      : Number.POSITIVE_INFINITY;
   const shopAssetCount = variant.playerIds.length + variant.assetIds.length;
+
+  // Tank Commanders hoard picks and teenagers: they never bid on prime win-now
+  // stars (26+ and 86+ OVR), though they happily stockpile draft assets.
+  const targetPlayer = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
+  const primeStarTarget =
+    targetPlayer !== undefined && targetPlayer.age >= 26 && targetPlayer.overall >= 86;
 
   for (const partner of index.teams) {
     const partnerTeamId = partner.teamId;
     if (partnerTeamId === shopTeamId) continue;
+    if (primeStarTarget && index.gmByTeam.get(partnerTeamId) === 'tank-commander') continue;
     const combos = partnerData.get(partnerTeamId) ?? [];
     const incomingToPartner: TradeAssetRefs = {
       playerIds: variant.playerIds,
@@ -440,6 +458,7 @@ function considerVariant(
     for (const combo of combos) {
       if (combo.valueToPartner > maxAffordable) continue;
       if (combo.valueToShop + 1e-6 < minReturn) continue;
+      if (combo.valueToShop > maxReturn) continue;
       const outgoingFromPartner: TradeAssetRefs = {
         playerIds: combo.playerIds,
         assetIds: combo.assetIds,

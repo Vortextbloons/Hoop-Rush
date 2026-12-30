@@ -369,6 +369,21 @@ describe('scouting fog of war', () => {
     expect(unscoutedMisses.length).toBeLessThan(40);
     expect(basicMisses.length).toBeLessThan(35);
   });
+
+  test('elite true talent rarely falls far on basic reports', () => {
+    const prospects = Array.from({ length: 120 }, (_, index) =>
+      makeProspect({
+        prospectId: `elite-${String(index)}`,
+        displayName: `Elite ${String(index)}`,
+        trueOverall: 92,
+        trueFloorOverall: 85,
+        trueCeilingOverall: 99,
+      }),
+    );
+    const basic = scoutProspects(prospects, 'basic', 'elite-miss-seed');
+    const deepFalls = basic.filter((p) => p.scoutedOverall <= 85);
+    expect(deepFalls.length).toBeLessThanOrEqual(4);
+  });
 });
 
 describe('rotation-aware auto-draft', () => {

@@ -142,17 +142,17 @@ export function careerPotentialOverall(
 }
 
 const MINUTES_GROWTH_KEYFRAMES: readonly (readonly [minutes: number, multiplier: number])[] = [
-  [0, 0.2],
-  [6, 0.35],
-  [12, 0.55],
+  [0, 0.15],
+  [6, 0.28],
+  [12, 0.45],
   [18, 0.75],
   [22, 0.9],
   [24, 1],
-  [28, 1.12],
-  [32, 1.25],
-  [36, 1.32],
-  [40, 1.35],
-  [48, 1.35],
+  [28, 1.18],
+  [32, 1.38],
+  [36, 1.5],
+  [40, 1.55],
+  [48, 1.55],
 ];
 
 export function minutesGrowthMultiplier(targetAge: number, minutesPerGame: number): number {

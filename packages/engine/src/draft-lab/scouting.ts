@@ -24,6 +24,9 @@ interface FogProfile {
 
 // Higher scouting effort narrows the fog, and a small scout-miss chance lets
 // genuine sleepers beat their ceiling or hyped prospects bust below their floor.
+// Misses are rarer and shallower for elite true talent (see scoutProspect): a
+// true top-5 prospect tumbling out of the lottery should be a legendary
+// once-in-several-drafts story, not a per-seed slot-machine outcome.
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 6,
@@ -31,7 +34,7 @@ const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
     trueSpreadFactor: 0.65,
     minHalfWidth: 5,
     skillNoise: 9,
-    missChance: 0.16,
+    missChance: 0.12,
     missMin: 4,
     missMax: 7,
   },
@@ -41,9 +44,9 @@ const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
     trueSpreadFactor: 0.48,
     minHalfWidth: 3,
     skillNoise: 5,
-    missChance: 0.12,
+    missChance: 0.06,
     missMin: 3,
-    missMax: 6,
+    missMax: 5,
   },
   'full-workout': {
     centreNoise: 1,
@@ -227,10 +230,17 @@ export function scoutProspect(
   const missRoll = rng.next();
   let scoutedOverall: number;
   let skillBias = 0;
-  if (missRoll < fog.missChance) {
+  // Elite true talent is scouted more reliably: misses are rarer and shallower,
+  // so a true top-5 prospect only falls out of the lottery in rare drafts.
+  const eliteMissFactor = prospect.trueOverall >= 90 ? 0.35 : prospect.trueOverall >= 86 ? 0.6 : 1;
+  if (missRoll < fog.missChance * eliteMissFactor) {
     // Sleeper (missed low) or bust (missed high) outside the normal floor-ceiling band.
     const direction = rng.next() < 0.5 ? -1 : 1;
-    const extraMiss = fog.missMin + Math.floor(rng.next() * (fog.missMax - fog.missMin + 1));
+    const missMax =
+      prospect.trueOverall >= 90
+        ? Math.max(fog.missMin, Math.min(fog.missMax, fog.missMin + 1))
+        : fog.missMax;
+    const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
     const overallDelta = direction * (halfWidth + extraMiss);
     scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
     // Shift scouted skill grades alongside major misses so reports stay internally believable.

@@ -1,10 +1,10 @@
-import { z } from 'zod';
 import {
   WIRE_PERSONAS,
+  wireAiFeedResponseSchema,
   wireEraSchema,
   wireFeedSchema,
-  wirePersonaSchema,
   type StorySpark,
+  type WireAiFeedResponse,
   type WireEra,
   type WireFeed,
   type WireFeedPost,
@@ -404,22 +404,6 @@ export function buildWirePrompt(
   };
 }
 
-const aiFeedResponseSchema = z.object({
-  posts: z
-    .array(
-      z.object({
-        persona: wirePersonaSchema,
-        sparkId: z.string().min(1).max(128).nullable(),
-        playerName: z.string().min(1).max(96).nullable(),
-        teamName: z.string().min(1).max(96).nullable(),
-        headline: z.string().min(1).max(160),
-        body: z.string().min(1).max(360),
-      }),
-    )
-    .min(1)
-    .max(12),
-});
-
 // Stat-size numbers spelled out ("forty-nine", "sixteen-for-26") read
 // wrong on NBA Twitter. Small counts in plain prose ("three games",
 // "won two") stay legal, so the pattern starts at fifteen.
@@ -494,7 +478,7 @@ function extractJsonObject(text: string): unknown {
   }
 }
 
-type AiFeedPostInput = z.infer<typeof aiFeedResponseSchema>['posts'][number];
+type AiFeedPostInput = WireAiFeedResponse['posts'][number];
 
 /**
  * Validate an AI response post by post against the sparks: known spark
@@ -511,7 +495,7 @@ export function parseWireFeedResponse(
   era: WireEra,
   model: string,
 ): WireFeed {
-  const parsed = aiFeedResponseSchema.safeParse(extractJsonObject(text));
+  const parsed = wireAiFeedResponseSchema.safeParse(extractJsonObject(text));
   if (!parsed.success) {
     throw new WireFeedValidationError(
       `model feed fails schema: ${parsed.error.issues[0]?.message ?? 'unknown'}`,

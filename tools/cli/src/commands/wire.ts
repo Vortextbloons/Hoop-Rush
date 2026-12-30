@@ -1,10 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  WireFeedValidationError,
   advanceRewriteRegular,
   buildStorySparkReport,
+  buildTemplateFeed,
   createEngineContext,
   createRewriteRun,
+  formatWireFeed,
 } from '@hoop-rush/engine';
 import {
   parseRewriteCatalog,
@@ -30,7 +33,6 @@ import {
   generateWireFeedWithAi,
   type WireFetchFn,
 } from '../wire-ai.ts';
-import { WireFeedValidationError, buildTemplateFeed, formatWireFeed } from '../wire-feed.ts';
 import { REPO_ROOT, createPackagedData, resolveEraProfile } from './data-loader.ts';
 
 export { UsageError };

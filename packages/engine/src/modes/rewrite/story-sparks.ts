@@ -263,7 +263,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'empty-stats',
-          dramaScore: 68 + Math.min(20, Math.abs(appearance.margin) / 2) + line.points * 0.2,
+          dramaScore: 70 + Math.min(20, Math.abs(appearance.margin) / 2) + line.points * 0.2,
           title: `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST in a ${String(Math.abs(appearance.margin))}-point loss`,
           summary: `${player.displayName} stuffed the sheet with ${String(line.points)} points, ${String(line.rebounds)} rebounds and ${String(line.assists)} assists, but ${player.teamName} lost to ${appearance.opponentName} by ${String(Math.abs(appearance.margin))}. Empty stats or not, that line will start an argument.`,
           player,
@@ -285,7 +285,8 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'empty-stats',
-          dramaScore: 66 + Math.min(18, Math.abs(appearance.margin) / 2),
+          dramaScore:
+            70 + Math.min(18, Math.abs(appearance.margin) / 2) + Math.max(0, 0.42 - fgPct) * 24,
           title: `${String(line.points)} PTS on ${String(line.fgm)}-for-${String(line.fga)} in a ${String(Math.abs(appearance.margin))}-point loss`,
           summary: `${player.displayName} scored ${String(line.points)} on ${String(line.fgm)}-for-${String(line.fga)} shooting as ${player.teamName} fell ${String(Math.abs(appearance.margin))} points short against ${appearance.opponentName}. Big number, rough night, loud debate.`,
           player,
@@ -301,7 +302,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'triple-double',
-          dramaScore: 58 + line.points * 0.3 + Math.max(0, line.rebounds + line.assists - 20) * 0.6,
+          dramaScore: 68 + line.points * 0.3 + Math.max(0, line.rebounds + line.assists - 20) * 0.8,
           title: `${String(line.points)} PTS · ${String(line.rebounds)} REB · ${String(line.assists)} AST vs ${appearance.opponentName}`,
           summary: `${player.displayName} recorded a triple-double of ${String(line.points)} points, ${String(line.rebounds)} rebounds and ${String(line.assists)} assists for ${player.teamName} against ${appearance.opponentName}.`,
           player,
@@ -331,7 +332,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'revenge-game',
-          dramaScore: 72 + (line.points - priorAvg) * 0.5,
+          dramaScore: 74 + (line.points - priorAvg) * 0.5,
           title: `${String(line.points)} PTS vs ${appearance.opponentName} after averaging ${String(Math.round(priorAvg * 10) / 10)} against them`,
           summary: `${player.displayName} torched ${appearance.opponentName} for ${String(line.points)} points after averaging just ${String(Math.round(priorAvg * 10) / 10)} against them earlier in the sim. Rematch bounce-back by the numbers, not a homecoming.`,
           player,
@@ -353,7 +354,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'monster-night',
-          dramaScore: 70 + (line.points - 40) * 1.5 + (fgPct >= 0.55 ? 6 : 0),
+          dramaScore: 66 + (line.points - 40) * 1.1 + (fgPct >= 0.55 ? 5 : 0),
           title: `${String(line.points)} PTS vs ${appearance.opponentName}`,
           summary: `${player.displayName} went for ${String(line.points)} points on ${String(line.fgm)}-for-${String(line.fga)} shooting against ${appearance.opponentName}. Monster night, full stop.`,
           player,
@@ -369,7 +370,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'monster-night',
-          dramaScore: 64 + line.points * 0.3,
+          dramaScore: 62 + line.points * 0.45,
           title: `${String(line.points)} PTS on ${String(line.fgm)}-for-${String(line.fga)} vs ${appearance.opponentName}`,
           summary: `${player.displayName} erupted for ${String(line.points)} points on ${String(line.fgm)}-for-${String(line.fga)} shooting against ${appearance.opponentName}. Efficient and unavoidable.`,
           player,
@@ -388,7 +389,7 @@ function runStorySparkDetection(
       candidates.push(
         makeSpark({
           kind: 'monster-night',
-          dramaScore: 60 + stocks * 2 + line.points * 0.2,
+          dramaScore: 64 + stocks * 2 + line.points * 0.3,
           title: `${String(line.steals)} STL · ${String(line.blocks)} BLK vs ${appearance.opponentName}`,
           summary: `${player.displayName} wrecked ${appearance.opponentName} defensively with ${String(line.steals)} steals and ${String(line.blocks)} blocks to go with ${String(line.points)} points for ${player.teamName}.`,
           player,
@@ -427,7 +428,7 @@ function runStorySparkDetection(
         candidates.push(
           makeSpark({
             kind: 'bench-heater',
-            dramaScore: 55 + (avgPoints - baseline) * 2 + Math.max(0, 83 - info.overall) * 0.5,
+            dramaScore: 53 + (avgPoints - baseline) * 1.6 + Math.max(0, 83 - info.overall) * 0.35,
             title: `${info.displayName} averaging ${String(round1(avgPoints))} PTS over 3 games`,
             summary: `${info.displayName} caught fire off the ${info.teamName} bench, averaging ${String(round1(avgPoints))} points over three games after sitting at ${String(round1(baseline))} a game. Role player, suddenly the story.`,
             player: info,
@@ -466,7 +467,7 @@ function runStorySparkDetection(
         candidates.push(
           makeSpark({
             kind: 'slump',
-            dramaScore: 55 + Math.max(0, 0.42 - fgPct) * 100 + (4 - wins) * 3,
+            dramaScore: 62 + Math.max(0, 0.42 - fgPct) * 120 + (4 - wins) * 3.5,
             title: `${info.displayName} shooting ${String(made)}-for-${String(attempted)} over 4 games`,
             summary: `${info.displayName} is cold: ${String(made)}-for-${String(attempted)} from the field over his last four games, averaging ${String(round1(avgPoints))} points while ${info.teamName} ${wins === 0 ? 'went winless over the stretch' : `won just ${String(wins)} of them`}. The timeline has noticed.`,
             player: info,
@@ -531,7 +532,7 @@ function runStorySparkDetection(
         candidates.push(
           makeSpark({
             kind: 'minutes-drama',
-            dramaScore: 58 + Math.max(0, info.anchorMpg - avgMinutes) * 1.2 + (3 - wins) * 3,
+            dramaScore: 64 + Math.max(0, info.anchorMpg - avgMinutes) * 1.1 + (3 - wins) * 4,
             title: `${info.displayName} averaging ${String(round1(avgMinutes))} MPG over 3 games`,
             summary: `${info.displayName} averaged just ${String(round1(avgMinutes))} minutes over three games for ${teamNameOf(teamId)}, far below his ${String(round1(info.anchorMpg))} real workload, and the team won ${String(wins)} of them. Rotation questions are now unavoidable.`,
             player: info,
@@ -599,7 +600,7 @@ function runStorySparkDetection(
 
   // --- Chaos deck: one seeded flavor hook tied to a real scorer in the sim.
   if (options.includeChaosDeck !== false && appearances.length > 0 && state.games.length > 0) {
-    const chance = Math.max(0, Math.min(1, options.chaosChance ?? 1));
+    const chance = Math.max(0, Math.min(1, options.chaosChance ?? 0.55));
     const rng = createRng(
       `${state.runSeed}:story-sparks-chaos:v1:${String(state.games.length)}:${String(appearances.length)}`,
     );

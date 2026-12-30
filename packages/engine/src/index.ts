@@ -124,6 +124,7 @@ export {
 export { ENGINE_VERSION } from './sim/constants.ts';
 export { simulateRecordedGame } from './sim/tape.ts';
 export * from './progression/index.ts';
+export * from './wire/index.ts';
 export * from './modes/havoc/index.ts';
 export * from './modes/cap-rush/index.ts';
 export * from './modes/rewrite/index.ts';

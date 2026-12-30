@@ -268,6 +268,45 @@ describe('motivation-driven offer selection', () => {
     expect(first.winningScore?.totalScore).toBe(second.winningScore?.totalScore);
   });
 
+  it('stops prime stars from taking a minimum to chase a ring, while veterans still can', () => {
+    const offers = [
+      candidate('contender', 64, STAR_OPTION, {
+        salaryDollars: 2_500_000,
+        years: 2,
+        contractType: 'veteran-minimum',
+      }),
+      candidate('mediocre-rich', 45, STAR_OPTION, {
+        salaryDollars: 50_000_000,
+        years: 4,
+      }),
+    ];
+    const prime = evaluateFreeAgentOffers({
+      player: player('ring-chaser', {
+        age: 26,
+        overall: 96,
+        expectedAnnualSalaryDollars: 50_000_000,
+      }),
+      offers,
+    });
+    expect(prime.winningTeamId).toBe('mediocre-rich');
+    expect(prime.runnerUpScore?.moneyFloorPenalty ?? 0).toBeGreaterThan(0);
+
+    const veteran = evaluateFreeAgentOffers({
+      player: player('ring-chaser', {
+        age: 34,
+        overall: 96,
+        expectedAnnualSalaryDollars: 50_000_000,
+      }),
+      offers,
+    });
+    expect(veteran.winningTeamId).toBe('contender');
+    expect(veteran.runnerUpScore?.moneyFloorPenalty).toBe(0);
+
+    expect(
+      motivationWeightsFor({ age: 26, overall: 96, birdRights: true })['ring-chaser'],
+    ).toBeLessThan(motivationWeightsFor({ age: 34, overall: 96, birdRights: true })['ring-chaser']);
+  });
+
   it('keeps young players off ring-chaser and stops older vets from taking 50% cuts for usage', () => {
     expect(motivationWeightsFor({ age: 20, overall: 89, birdRights: false })['ring-chaser']).toBe(
       0,

@@ -49,6 +49,8 @@ export interface PlayerProgressionInput {
   years: number;
   player: ProgressionPlayerInput;
   minutesByYear?: readonly number[];
+  /** Shifts the internal year-indexed seed streams for multi-season callers. */
+  yearOffset?: number;
 }
 
 function ratingRecordOf(ratings: SimulationRatings): RatingRecord {
@@ -144,6 +146,12 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   if (!Number.isInteger(input.years) || input.years < 1 || input.years > 30) {
     throw new Error(`progression years must be an integer in 1..30 (got ${String(input.years)})`);
   }
+  const yearOffset = input.yearOffset ?? 0;
+  if (!Number.isInteger(yearOffset) || yearOffset < 0 || yearOffset > 1000) {
+    throw new Error(
+      `progression yearOffset must be an integer in 0..1000 (got ${String(input.yearOffset)})`,
+    );
+  }
   if (input.minutesByYear !== undefined) {
     if (input.minutesByYear.length === 0 || input.minutesByYear.length > 30) {
       throw new Error('minutesByYear must contain between 1 and 30 entries');
@@ -194,12 +202,13 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
   });
   const initialSummary = anchorSummary(rawInitialSummary);
   const potentialOverall = roundTo(
-    careerPotentialOverall(
-      initialSummary.overall,
-      startingAge,
-      profile,
-      createRng(`${seed}/progression/${player.playerId}/potential`),
-    ),
+    player.potentialOverall ??
+      careerPotentialOverall(
+        initialSummary.overall,
+        startingAge,
+        profile,
+        createRng(`${seed}/progression/${player.playerId}/potential`),
+      ),
     2,
   );
   const initialFamilyScores = roundFamilyScores(skillFamilyScores(ratings));
@@ -248,7 +257,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
     const nextRatings = { ...ratings };
     for (const family of PROGRESSION_SKILL_FAMILIES) {
       const rng = createRng(
-        `${seed}/progression/${player.playerId}/year/${String(year)}/family/${family}`,
+        `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/family/${family}`,
       );
       const baseDelta = progressionBaseDelta(family, targetAge);
       let delta: number;
@@ -256,7 +265,8 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
         delta = baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth;
       } else if (baseDelta >= 0) {
         // Bust regression path: bypass headroom gating so busts can genuinely stall or slide.
-        delta = baseDelta * growthMultiplier * (1 / Math.max(0.75, mentorGrowth));
+        delta =
+          baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));
       } else {
         delta = baseDelta * profile.declineMultiplier * declineWear;
       }
@@ -278,6 +288,8 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       positions: player.positions,
       age: targetAge,
       athleticDelta,
+      shootingDelta: afterFamilies.shooting - beforeFamilies.shooting,
+      iqDelta: afterFamilies.iq - beforeFamilies.iq,
       reinventionMultiplier: profile.reinventionMultiplier,
     });
     tendencies = reinvention.tendencies;
@@ -304,7 +316,7 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       longevityYears: profile.longevityYears,
     });
     const retired = createRng(
-      `${seed}/progression/${player.playerId}/year/${String(year)}/retirement`,
+      `${seed}/progression/${player.playerId}/year/${String(year + yearOffset)}/retirement`,
     ).chance(probability);
 
     rows.push({

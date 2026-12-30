@@ -8,7 +8,6 @@ import {
   type RewriteRunState,
   type RewriteScenario,
   type Seed,
-  type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../../game/effects.ts';
 import {
@@ -17,10 +16,14 @@ import {
   openingSeries,
   playoffSeriesFields,
 } from '../../league/playoffs.ts';
+import {
+  simulateLeagueGame,
+  toSimulationPlayer,
+  type LeagueGameDescriptor,
+} from '../../league/season.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
-import { checkFullCourtGameResult, runFullCourtGame } from '../full-court/game.ts';
-import type { FullCourtGameInput, FullCourtTeamGameInput } from '../full-court/game.ts';
+import type { FullCourtTeamGameInput } from '../full-court/game.ts';
 import { rewriteRotationForPlayers } from './coaching.ts';
 import {
   clamp,
@@ -78,20 +81,8 @@ const INJURY_LABELS = [
   'calf strain',
 ] as const;
 
-function toSimulationPlayer(player: RewritePlayer): SimulationPlayer {
-  return {
-    playerId: player.playerId,
-    playerVersionId: player.playerVersionId,
-    displayName: player.displayName,
-    positions: player.positions.playable,
-    heightInches: player.heightInches,
-    weightLbs: player.weightLbs,
-    ratings: player.detailedRatings,
-    tendencies: player.tendencies,
-    anchors: player.anchors,
-    reconstructedThreePoint: player.reconstructedThreePoint,
-    overall: player.summaryRatings.overallRating,
-  };
+function rewriteSimulationPlayer(player: RewritePlayer) {
+  return toSimulationPlayer(player);
 }
 
 function ensureHealth(state: RewriteRunState, scenario: RewriteScenario): void {
@@ -214,7 +205,7 @@ function teamInput(state: RewriteRunState, side: SelectedSide): FullCourtTeamGam
   return {
     teamId: side.team.teamId,
     displayName: side.team.displayName,
-    roster: side.selected.map(toSimulationPlayer),
+    roster: side.selected.map(rewriteSimulationPlayer),
     rotation: {
       startingFive: side.starters,
       minuteTargets: side.minuteTargets,
@@ -268,17 +259,7 @@ function buildUserHook(userSideIndex: 0 | 1, effects: RewriteUserEffects): Effec
   };
 }
 
-interface GameDescriptor {
-  gameId: string;
-  phase: 'regular' | 'playoff';
-  slot: number;
-  round: number | null;
-  seriesId: string | null;
-  gameOrdinal: number | null;
-  dayOffset: number;
-  homeTeamId: string;
-  awayTeamId: string;
-}
+type GameDescriptor = LeagueGameDescriptor;
 
 interface SimulatedGameOutcome {
   result: RewriteGameResult;
@@ -402,69 +383,23 @@ function simulateOneGame(
   }
 
   const seed: Seed = havocInstanceSeed(state.runSeed, 'rewrite-game-v1', descriptor.gameId);
-  const input: FullCourtGameInput = {
-    schemaVersion: 1,
+  const simulated = simulateLeagueGame({
+    descriptor,
     seed,
     gameNumber:
       descriptor.phase === 'regular'
         ? descriptor.slot
         : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1),
-    dataVersion: profile.dataVersion,
     profile,
     home: homeInput,
     away: awayInput,
-  };
-  const run = runFullCourtGame(input, context, effects === undefined ? {} : { effects });
-  const failures = checkFullCourtGameResult(run.result);
-  if (failures.length > 0) {
-    throw new Error(`rewrite game ${descriptor.gameId} failed accounting: ${failures.join(', ')}`);
-  }
-  const makeBox = (sideResult: typeof run.result.home): RewriteGameResult['home'] => ({
-    teamId: sideResult.teamId,
-    displayName: sideResult.displayName,
-    points: sideResult.box.points,
-    quarters: [],
-    players: sideResult.players.map((line) => ({
-      playerId: line.playerId,
-      started: line.startedGame,
-      seconds: line.seconds,
-      points: line.points,
-      rebounds: line.rebounds.total,
-      offRebounds: line.rebounds.offensive,
-      assists: line.assists,
-      steals: line.steals,
-      blocks: line.blocks,
-      turnovers: line.turnovers,
-      fouls: line.fouls,
-      fgm: line.fieldGoals.made,
-      fga: line.fieldGoals.attempted,
-      tpm: line.threes.made,
-      tpa: line.threes.attempted,
-      ftm: line.freeThrows.made,
-      fta: line.freeThrows.attempted,
-    })),
+    context,
+    ...(effects === undefined ? {} : { effects }),
+    label: 'rewrite',
   });
-  const homeBox = makeBox(run.result.home);
-  const awayBox = makeBox(run.result.away);
-  homeBox.quarters = [...run.result.periodScores.home];
-  awayBox.quarters = [...run.result.periodScores.away];
-  const result: RewriteGameResult = {
-    gameId: descriptor.gameId,
-    phase: descriptor.phase,
-    slot: descriptor.slot,
-    round: descriptor.round,
-    seriesId: descriptor.seriesId,
-    gameOrdinal: descriptor.gameOrdinal,
-    dayOffset: descriptor.dayOffset,
-    homeTeamId: descriptor.homeTeamId,
-    awayTeamId: descriptor.awayTeamId,
-    homePoints: run.result.home.box.points,
-    awayPoints: run.result.away.box.points,
-    overtimePeriods: run.result.overtimePeriods,
-    largestDeficit: run.result.largestDeficit ?? { home: 0, away: 0 },
-    home: homeBox,
-    away: awayBox,
-  };
+  const result: RewriteGameResult = simulated.result;
+  const homeBox = result.home;
+  const awayBox = result.away;
 
   const userInjuredPlayerIds = applyPostGameHealth(
     state,

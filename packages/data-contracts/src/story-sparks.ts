@@ -111,3 +111,20 @@ export const wireFeedSchema = z.object({
   posts: z.array(wireFeedPostSchema).min(1).max(12),
 });
 export type WireFeed = z.infer<typeof wireFeedSchema>;
+
+export const wireAiFeedResponseSchema = z.object({
+  posts: z
+    .array(
+      z.object({
+        persona: wirePersonaSchema,
+        sparkId: z.string().min(1).max(128).nullable(),
+        playerName: nullableName,
+        teamName: nullableName,
+        headline: z.string().min(1).max(160),
+        body: z.string().min(1).max(360),
+      }),
+    )
+    .min(1)
+    .max(12),
+});
+export type WireAiFeedResponse = z.infer<typeof wireAiFeedResponseSchema>;

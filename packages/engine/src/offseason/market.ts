@@ -366,6 +366,17 @@ function generateOfferFromTeam(input: {
   };
 
   if (wave === 'wave-3-roster-fill') {
+    // An incumbent with Bird rights always puts a real offer on the table for its own
+    // free agent, even in roster-fill: the market salary via Bird rights when legal.
+    if (fa.incumbentTeamId === team.teamId && fa.birdRights) {
+      const birdOffer = makeOffer(
+        'bird-rights',
+        fa.expectedSalaryDollars,
+        fa.player.age <= 28 ? 4 : fa.player.age <= 31 ? 3 : 2,
+        'none',
+      );
+      if (birdOffer !== null) return birdOffer;
+    }
     const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear);
     if (
       fa.player.age <= OFFSEASON_ROOKIE_SCALE_MAX_AGE &&
@@ -379,9 +390,15 @@ function generateOfferFromTeam(input: {
     return makeOffer('veteran-minimum', OFFSEASON_VETERAN_MINIMUM_DOLLARS, minYears, 'none');
   }
 
-  if (personality === 'tank-commander' && fa.player.age >= 29) return null;
-  if (personality === 'analytics-lab' && fa.player.age >= 34) return null;
-  if (personality !== 'win-now-desperate' && need < 0.2) return null;
+  // Incumbents with Bird rights always make an offer for their own free agent:
+  // age/need roster-building filters must not silently strand a franchise player
+  // (notably Loyalists) with no home offer to accept or decline.
+  const isIncumbentBirdRights = fa.incumbentTeamId === team.teamId && fa.birdRights;
+  if (!isIncumbentBirdRights) {
+    if (personality === 'tank-commander' && fa.player.age >= 29) return null;
+    if (personality === 'analytics-lab' && fa.player.age >= 34) return null;
+    if (personality !== 'win-now-desperate' && need < 0.2) return null;
+  }
 
   let salaryMultiplier = 1;
   let targetYears = 4;
@@ -831,6 +848,7 @@ export function runOffseasonFreeAgency(
           motivation: fa.motivation,
           incumbentTeamId: fa.incumbentTeamId,
           franchisePatience: fa.franchisePatience,
+          expectedAnnualSalaryDollars: fa.expectedSalaryDollars,
         },
         offers: offerCandidates,
       });

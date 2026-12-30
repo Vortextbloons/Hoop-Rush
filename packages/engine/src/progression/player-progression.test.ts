@@ -342,6 +342,24 @@ describe('organic playstyle reinvention', () => {
     expect(young.topShift).toBeNull();
   });
 
+  it('develops tendencies before age 30 when shooting and IQ grow', () => {
+    const dev = applyPlaystyleReinvention({
+      tendencies: SLASHER_TENDENCIES,
+      ratings: SLASHER_RATINGS,
+      positions: ['SG', 'SF'],
+      age: 21,
+      athleticDelta: 0.8,
+      shootingDelta: 1.4,
+      iqDelta: 1.0,
+      reinventionMultiplier: 1,
+    });
+    expect(dev.style).toBeNull();
+    expect(dev.tendencies.spotUpRate).toBeGreaterThan(SLASHER_TENDENCIES.spotUpRate);
+    expect(dev.tendencies.threePointRate).toBeGreaterThan(SLASHER_TENDENCIES.threePointRate);
+    expect(dev.tendencies.passRate).toBeGreaterThan(SLASHER_TENDENCIES.passRate);
+    expect(dev.topShift).not.toBeNull();
+  });
+
   it('records a top tendency shift in simulated veteran seasons', () => {
     const result = simulatePlayerProgression({
       seed: SEED_A,

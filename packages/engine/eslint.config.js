@@ -83,6 +83,7 @@ export default tseslint.config(
       'src/bracket/**',
       'src/challenge/**',
       'src/offseason/**',
+      'src/wire/**',
     ],
     rules: restrictImports(...domainImports),
   },

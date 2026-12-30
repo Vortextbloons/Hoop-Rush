@@ -117,3 +117,5 @@ export * from './story-sparks.ts';
 export * from './rewrite.ts';
 export * from './rewrite-achievements.ts';
 export * from './loaders/rewrite-catalog.ts';
+export * from './hot-seat.ts';
+export * from './hot-seat-commands.ts';

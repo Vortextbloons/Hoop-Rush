@@ -10,20 +10,9 @@ import {
   type RewriteTier,
   type Seed,
 } from '@hoop-rush/data-contracts';
-import {
-  allocateMinutes,
-  clamp,
-  ensurePositiveMinutes,
-  overallOf,
-  pickStarters,
-  playerById,
-  realMinutesPerGame,
-  rewriteTeamOf,
-} from './internal.ts';
+import { rotationForPlayers } from '../../league/rotation.ts';
+import { clamp, overallOf, playerById, realMinutesPerGame, rewriteTeamOf } from './internal.ts';
 import { REWRITE_SYSTEM_GAMEPLAN_PRESETS, rewriteTacticsFor } from './tactics.ts';
-
-const TIER_RANK: Readonly<Record<RewriteTier, number>> = { star: 0, rotation: 1, bench: 2 };
-const TIER_FACTOR: Readonly<Record<RewriteTier, number>> = { star: 1.22, rotation: 1, bench: 0.62 };
 
 export function defaultRewriteTiers(team: RewriteLeagueTeam): Record<string, RewriteTier> {
   const ranked = [...team.roster].sort(
@@ -110,100 +99,24 @@ export function createRewriteRun(input: {
   };
 }
 
-function minuteWeight(player: RewritePlayer, coaching: RewriteCoaching): number {
-  const tier = coaching.tiers[player.playerId] ?? 'bench';
-  const developmentBoost = coaching.developmentPlayerId === player.playerId ? 1.18 : 1;
-  return realMinutesPerGame(player) * TIER_FACTOR[tier] * developmentBoost;
-}
-
 export interface RewriteRotationSelection {
   starters: string[];
   minuteTargets: Record<string, number>;
 }
 
 /**
- * Rotation for a specific available player pool: the top twelve by tier and
- * real workload share 240 minutes proportionally to real workload (capped),
- * starters are picked positionally from the highest-minute players. The
- * twelve-man base keeps real rotation players (11th/12th men) on the floor
- * instead of zeroing them out whenever nobody is injured.
+ * Rotation for a specific available player pool, delegated to the shared
+ * league rotation planner so Rewrite and other league modes stay aligned.
  */
 export function rewriteRotationForPlayers(
   players: readonly RewritePlayer[],
   coaching: RewriteCoaching,
 ): RewriteRotationSelection {
-  const overrides = coaching.minuteTargets;
-  const hasOverrides = overrides !== undefined && Object.keys(overrides).length > 0;
-  const prioritized = [...players].sort(
-    (left, right) =>
-      Number(
-        hasOverrides &&
-          overrides[right.playerId] !== undefined &&
-          (overrides[right.playerId] ?? 0) > 0,
-      ) -
-        Number(
-          hasOverrides &&
-            overrides[left.playerId] !== undefined &&
-            (overrides[left.playerId] ?? 0) > 0,
-        ) ||
-      TIER_RANK[coaching.tiers[left.playerId] ?? 'bench'] -
-        TIER_RANK[coaching.tiers[right.playerId] ?? 'bench'] ||
-      realMinutesPerGame(right) - realMinutesPerGame(left) ||
-      overallOf(right) - overallOf(left) ||
-      (left.playerId < right.playerId ? -1 : 1),
-  );
-  const active = prioritized.slice(0, 12);
-  let allocation: number[];
-  if (hasOverrides) {
-    // Honor manually pinned minute targets (clamped 0..40), then distribute remaining
-    // minutes proportionally among unpinned active players so the team always totals 240.
-    const pinned: Array<number | null> = active.map((player) => {
-      const value = overrides[player.playerId];
-      if (value === undefined || !Number.isFinite(value)) return null;
-      return Math.round(clamp(value, 0, 40));
-    });
-    const pinnedSum = pinned.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-    const unlockedIndices = active
-      .map((_, index) => index)
-      .filter((index) => pinned[index] === null);
-    if (pinnedSum >= 240 || unlockedIndices.length === 0) {
-      // Normalize proportionally so team minutes stay exact at 240.
-      const targetWeights = active.map((player, index) => {
-        const pin = pinned[index] ?? null;
-        if (pin !== null) return pin;
-        return minuteWeight(player, coaching);
-      });
-      allocation = allocateMinutes(targetWeights, 240, 40);
-    } else {
-      const remaining = 240 - pinnedSum;
-      const unlockedWeights = unlockedIndices.map((index) => {
-        const player = active[index];
-        return player ? minuteWeight(player, coaching) : 1;
-      });
-      const unlockedAlloc = allocateMinutes(unlockedWeights, remaining, 38);
-      allocation = pinned.map((value) => value ?? 0);
-      unlockedIndices.forEach((slotIndex, allocIndex) => {
-        allocation[slotIndex] = unlockedAlloc[allocIndex] ?? 0;
-      });
-    }
-  } else {
-    const weights = active.map((player) => minuteWeight(player, coaching));
-    allocation = allocateMinutes(weights, 240, 38);
-    // Every active player must project for at least one minute.
-    ensurePositiveMinutes(allocation);
-  }
-  const minuteTargets: Record<string, number> = {};
-  for (const player of players) minuteTargets[player.playerId] = 0;
-  active.forEach((player, index) => {
-    minuteTargets[player.playerId] = allocation[index] ?? 0;
+  return rotationForPlayers(players, {
+    tiers: coaching.tiers,
+    minuteTargets: coaching.minuteTargets,
+    developmentPlayerId: coaching.developmentPlayerId,
   });
-  const rankedByMinutes = [...active].sort(
-    (left, right) =>
-      (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
-      overallOf(right) - overallOf(left) ||
-      (left.playerId < right.playerId ? -1 : 1),
-  );
-  return { starters: pickStarters(rankedByMinutes), minuteTargets };
 }
 
 export interface RewriteMinutePlanWarning {

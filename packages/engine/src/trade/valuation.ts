@@ -313,6 +313,9 @@ function personalityOnCourtMultiplier(
   if (personality === 'tank-commander') {
     if (player.age <= 23) multiplier *= 1.35;
     else if (player.age <= 26) multiplier *= 1.1;
+    // A Tank Commander hoards picks and teenagers: prime win-now stars do not
+    // fit the timeline even before the aging-star discount below kicks in.
+    if (player.age >= 26 && player.overall >= 86) multiplier *= 0.7;
     if (player.age >= 30) multiplier *= 0.68;
     if (player.age >= 33) multiplier *= 0.8;
   } else if (personality === 'win-now-desperate') {

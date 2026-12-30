@@ -8,7 +8,7 @@ import {
   resolveWireAiConfig,
   type WireFetchFn,
 } from './wire-ai.ts';
-import { buildTemplateFeed } from './wire-feed.ts';
+import { buildTemplateFeed } from '@hoop-rush/engine';
 
 const SPARK: StorySpark = {
   schemaVersion: 1,

@@ -1,0 +1,18 @@
+export {
+  WIRE_PERSONA_LABELS,
+  WIRE_PERSONAS,
+  WireFeedValidationError,
+  allowedNumbersForSpark,
+  assignWirePersonas,
+  buildTemplateFeed,
+  buildWirePrompt,
+  extractNumbers,
+  formatWireFeed,
+  heroDetailFor,
+  parseWireFeedResponse,
+  type WireEra,
+  type WireFeed,
+  type WireFeedPost,
+  type WirePersona,
+  type WirePersonaAssignment,
+} from './wire-feed.ts';

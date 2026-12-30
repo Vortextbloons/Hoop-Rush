@@ -80,6 +80,7 @@ export const progressionPlayerInputSchema = z
     trajectory: progressionTrajectorySchema.optional(),
     role: progressionRoleSchema.optional(),
     peakOverall: z.number().min(0).max(100).optional(),
+    potentialOverall: z.number().min(0).max(100).optional(),
     baselineSummary: summaryRatingsSchema.optional(),
   })
   .strict();

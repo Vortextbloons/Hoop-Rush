@@ -113,10 +113,13 @@ export function motivationWeightsFor(
 ): Record<OffseasonMotivation, number> {
   const age = player.age;
   const overall = player.overall;
+  // Ring-chasing is a veteran story: prime stars (85+ under 32) rarely roll it, and the
+  // money floor in scoreOffer stops the rare roll from becoming a minimum-salary contract.
+  const ringBase = round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0));
+  const ringChaser = age < 24 ? 0 : overall >= 85 && age < 32 ? round2(ringBase * 0.3) : ringBase;
   return {
     // Young players chase money/role/loyalty first; ring chasing starts once entering prime vet years.
-    'ring-chaser':
-      age < 24 ? 0 : round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0)),
+    'ring-chaser': ringChaser,
     'bag-chaser': round2(
       2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0),
     ),
@@ -231,6 +234,8 @@ export interface FreeAgentEvaluationPlayer {
   readonly incumbentTeamId: string | null;
   /** Incumbent-team patience; below Content (65) breaks the Loyalist discount. */
   readonly franchisePatience?: number;
+  /** Market-expected first-year salary; primes the money floor for prime stars (see scoreOffer). */
+  readonly expectedAnnualSalaryDollars?: number;
 }
 
 export interface FreeAgentOfferCandidate {
@@ -244,6 +249,8 @@ export interface OfferScoreBreakdown {
   readonly titleScore: number;
   readonly roleScore: number;
   readonly loyaltyScore: number;
+  /** Prime-star money-floor penalty subtracted from the total (0 when no floor applies). */
+  readonly moneyFloorPenalty: number;
   readonly totalScore: number;
   readonly titleOdds: number;
   readonly roleUtility: number;
@@ -276,6 +283,48 @@ function teamNameOf(team: FreeAgentOfferTeam): string {
   return team.displayName ?? team.teamId;
 }
 
+/**
+ * Fraction of expected annual salary a player insists on before non-financial
+ * motives (title, role, loyalty) can outweigh money. Prime stars demand real
+ * money; veterans 34+ may chase a ring for a minimum.
+ */
+export function discountToleranceForAge(age: number): number {
+  if (age >= 34) return 0;
+  if (age >= 32) return 0.3;
+  if (age >= 30) return 0.5;
+  return 0.6;
+}
+
+/**
+ * Score penalty (in guaranteed-million equivalents) for offers below the
+ * prime-star money floor. Only applies to 82+ OVR players when the market
+ * expected salary is known; the penalty scales with the guaranteed-dollar
+ * shortfall so a veteran-minimum cannot outscore a market offer on title
+ * odds alone, while a 55%-of-market contender deal still can.
+ */
+export function primeStarMoneyFloorPenalty(
+  player: {
+    readonly age: number;
+    readonly overall: number;
+    readonly expectedAnnualSalaryDollars?: number;
+  },
+  offer: {
+    readonly firstYearSalaryDollars: number;
+    readonly years: number;
+  },
+  moneyWeight: number,
+): number {
+  const expected = player.expectedAnnualSalaryDollars;
+  if (expected === undefined || expected <= 0 || player.overall < 82) return 0;
+  const tolerance = discountToleranceForAge(player.age);
+  if (tolerance <= 0) return 0;
+  const floorAnnualDollars = tolerance * expected;
+  if (offer.firstYearSalaryDollars >= floorAnnualDollars) return 0;
+  const shortfallGuaranteedMillions =
+    ((floorAnnualDollars - offer.firstYearSalaryDollars) * offer.years) / 1_000_000;
+  return round2(shortfallGuaranteedMillions * Math.max(moneyWeight, 0.4) * 3);
+}
+
 function scoreOffer(
   player: FreeAgentEvaluationPlayer,
   candidate: FreeAgentOfferCandidate,
@@ -295,13 +344,21 @@ function scoreOffer(
   const ageRoleScale = player.age <= 30 ? 1 : player.age <= 32 ? 0.55 : 0.22;
   const roleScore = round2((roleUtility / 100) * weights.roleWeightMillions * ageRoleScale);
   const loyaltyScore = loyaltyApplied ? weights.loyaltyBonusMillions : 0;
+  const moneyFloorPenalty = primeStarMoneyFloorPenalty(
+    player,
+    candidate.offer,
+    weights.moneyWeight,
+  );
   return {
     moneyScore,
     yearsScore,
     titleScore,
     roleScore,
     loyaltyScore,
-    totalScore: round2(moneyScore + yearsScore + titleScore + roleScore + loyaltyScore),
+    moneyFloorPenalty,
+    totalScore: round2(
+      moneyScore + yearsScore + titleScore + roleScore + loyaltyScore - moneyFloorPenalty,
+    ),
     titleOdds,
     roleUtility,
     loyaltyApplied,

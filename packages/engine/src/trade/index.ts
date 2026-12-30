@@ -47,6 +47,7 @@ export {
 } from './gm.ts';
 export {
   TRADE_FINDER_DEFAULT_MAX_OFFERS,
+  TRADE_FINDER_MAX_REALISM_RETURN_RATIO,
   TRADE_FINDER_MIN_REALISM_RETURN_RATIO,
   findTradeOffers,
   shopTradeDraftAsset,
