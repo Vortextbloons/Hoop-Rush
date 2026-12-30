@@ -82,12 +82,12 @@
         {#if asset.protection !== 'unprotected'}
           <Shield size={10} strokeWidth={2.4} aria-hidden="true" />
         {/if}
-        {protectionLabel}
+        <span class="pick-stamp-label">{protectionLabel}</span>
       </span>
       {#if frozen}
         <span class="pick-stamp pick-stamp-frozen">
           <Lock size={10} strokeWidth={2.4} aria-hidden="true" />
-          Frozen · 2nd apron
+          <span class="pick-stamp-label">Frozen · 2nd apron</span>
         </span>
       {/if}
     </div>
@@ -118,6 +118,7 @@
 <style>
   .pick-card {
     position: relative;
+    container-type: inline-size;
     display: flex;
     align-items: stretch;
     min-width: 0;
@@ -233,6 +234,7 @@
     flex: 1 1 auto;
     gap: 0.1rem;
     min-width: 0;
+    overflow: hidden;
   }
 
   .pick-headline {
@@ -262,6 +264,8 @@
     align-items: center;
     gap: 0.28rem;
     justify-self: start;
+    min-width: 0;
+    max-width: 100%;
     margin-top: 0.24rem;
     padding: 0.14rem 0.42rem;
     border: 1px solid color-mix(in oklab, var(--hs-warn, #f0a83a) 55%, transparent);
@@ -273,6 +277,17 @@
     letter-spacing: 0.05em;
     line-height: 1.2;
     text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .pick-stamp :global(svg) {
+    flex: none;
+  }
+
+  .pick-stamp-label {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
     white-space: nowrap;
   }
 
@@ -391,6 +406,131 @@
       gap: 0.366rem;
       padding: 0.8784rem 0.366rem;
       font-size: 0.8382rem;
+    }
+  }
+
+  /* Narrow-card containment: the cupboard grid can hand this card as little
+     as 19.5rem, where the desktop-scale type above leaves the protection
+     stamp wider than its column — it then spilled across the stub and
+     overprinted SHOP. Shrink the fixed blocks (year, tile, stub) and the
+     stamp itself as the card narrows so every label fits whole; the stamp's
+     max-width/ellipsis above is only the safety net. These rules come last
+     so they win over the viewport-based desktop scale at equal specificity. */
+  @container (max-width: 26rem) {
+    .pick-year-block {
+      gap: 0.18rem;
+      min-width: 5rem;
+      padding: 0.55rem 0.45rem 0.55rem 0.7rem;
+    }
+    .pick-year {
+      font-size: 1.8rem;
+    }
+    .pick-round {
+      font-size: 0.57rem;
+    }
+    .pick-body {
+      gap: 0.55rem;
+      padding: 0.55rem 0.65rem;
+    }
+    .pick-club-tile {
+      width: 2.9rem;
+      height: 2.9rem;
+    }
+    .pick-club-tile-abbr {
+      font-size: 0.88rem;
+    }
+    .pick-headline {
+      font-size: 1.12rem;
+    }
+    .pick-subline {
+      font-size: 0.62rem;
+    }
+    .pick-stamp {
+      gap: 0.24rem;
+      margin-top: 0.2rem;
+      padding: 0.12rem 0.38rem;
+      font-size: 0.62rem;
+      letter-spacing: 0.04em;
+    }
+    .pick-stub :global(.pick-shop) {
+      width: 3.5rem;
+      gap: 0.26rem;
+      padding: 0.6rem 0.25rem;
+      font-size: 0.62rem;
+    }
+  }
+
+  @container (max-width: 21.5rem) {
+    .pick-year-block {
+      min-width: 4.25rem;
+      padding: 0.5rem 0.4rem 0.5rem 0.6rem;
+    }
+    .pick-year {
+      font-size: 1.5rem;
+    }
+    .pick-round {
+      font-size: 0.52rem;
+      letter-spacing: 0.07em;
+    }
+    .pick-body {
+      gap: 0.42rem;
+      padding: 0.5rem;
+    }
+    .pick-club-tile {
+      width: 2rem;
+      height: 2rem;
+    }
+    .pick-club-tile :global(.team-logo) {
+      width: 1.5rem;
+      height: 1.5rem;
+    }
+    .pick-club-tile-abbr {
+      font-size: 0.72rem;
+    }
+    .pick-headline {
+      font-size: 0.98rem;
+    }
+    .pick-subline {
+      font-size: 0.56rem;
+    }
+    .pick-stamp {
+      gap: 0.2rem;
+      padding: 0.1rem 0.3rem;
+      font-size: 0.52rem;
+      letter-spacing: 0.03em;
+    }
+    .pick-stub :global(.pick-shop) {
+      width: 2.85rem;
+      gap: 0.22rem;
+      padding: 0.5rem 0.2rem;
+      font-size: 0.56rem;
+    }
+  }
+
+  @container (max-width: 17.5rem) {
+    .pick-year-block {
+      min-width: 3.6rem;
+      padding-right: 0.3rem;
+      padding-left: 0.5rem;
+    }
+    .pick-year {
+      font-size: 1.28rem;
+    }
+    .pick-body {
+      gap: 0.35rem;
+      padding-right: 0.42rem;
+      padding-left: 0.42rem;
+    }
+    .pick-club-tile :global(.team-logo) {
+      width: 1.3rem;
+      height: 1.3rem;
+    }
+    .pick-stamp {
+      padding: 0.08rem 0.26rem;
+      font-size: 0.48rem;
+    }
+    .pick-stub :global(.pick-shop) {
+      width: 2.45rem;
     }
   }
 </style>

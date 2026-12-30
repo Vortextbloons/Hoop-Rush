@@ -41,6 +41,7 @@
   } from './hot-seat-presentation.js';
   import {
     incomingOfferExpiryLabel,
+    liveHotSeatIncomingOffers,
     offerValueDelta,
     sortOffersByValue,
     tradeMarketWindowOf,
@@ -58,7 +59,29 @@
   } = $props();
 
   type RoomView = 'shop' | 'builder' | 'incoming';
-  let view = $state<RoomView>('builder');
+
+  // External live-offer alerts route straight here via
+  // `controller.openTradeOffers()`. Consume each request once — at mount
+  // (covers SSR and a request made before this room mounts) and whenever
+  // `tradeViewRequest` increments while mounted — so returning to the
+  // room later keeps the user's chosen view.
+  function takeTradeViewRequest(): boolean {
+    if (typeof controller.consumeTradeViewRequest === 'function') {
+      return controller.consumeTradeViewRequest();
+    }
+    const request = controller.tradeViewRequest ?? 0;
+    if (request > consumedTradeViewRequest) {
+      consumedTradeViewRequest = request;
+      return true;
+    }
+    return false;
+  }
+  let consumedTradeViewRequest = 0;
+  let view = $state<RoomView>(takeTradeViewRequest() ? 'incoming' : 'builder');
+  $effect(() => {
+    void controller.tradeViewRequest;
+    if (takeTradeViewRequest()) view = 'incoming';
+  });
 
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const deadline = $derived(deadlineStatusOf(run));
@@ -96,12 +119,14 @@
     }),
   );
   const direction = $derived(tradeBlock?.direction ?? null);
+  // Real inbox offers, straight from the run state through the engine's
+  // expiry/ownership rules — available immediately on (re)load, before
+  // the trade-block query resolves. Derived market pitches below carry
+  // no clock and are never counted here.
   const pendingOffers = $derived<readonly HotSeatIncomingTradeOffer[]>(
-    tradeBlock?.pendingOffers ?? [],
+    liveHotSeatIncomingOffers(run),
   );
-  const incomingOfferCount = $derived(
-    pendingOffers.length + (tradeBlock?.incomingOffers.length ?? 0),
-  );
+  const incomingOfferCount = $derived(pendingOffers.length);
   const openRumors = $derived(
     [...(run.tradeRumors ?? [])]
       .filter((rumor) => rumor.status === 'open' && rumor.seasonKey === run.seasonKey)
@@ -1330,9 +1355,13 @@
               </div>
             {/if}
             {#if sortedIncomingOffers.length > 0}
-              {#if pendingOffers.length > 0}
+              <div class="flex flex-wrap items-center gap-2">
                 <p class="hs-kicker">Fresh market pitches</p>
-              {/if}
+                <span class="trade-results-note">
+                  Derived from your trade block — no clock on these. Open one in the builder to
+                  pursue it; only live offers above can be accepted as pitched.
+                </span>
+              </div>
               {#key `${sortedIncomingOffers[0]?.offerId ?? 'incoming'}:${sortedIncomingOffers.length}`}
                 <div class="trade-offer-grid hs-enter-fast">
                   {#each sortedIncomingOffers as offer, index (offer.offerId)}

@@ -10,6 +10,7 @@
   import HotSeatFrontOffice from './HotSeatFrontOffice.svelte';
   import HotSeatLeague from './HotSeatLeague.svelte';
   import HotSeatLegacy from './HotSeatLegacy.svelte';
+  import HotSeatLiveOfferAlert from './HotSeatLiveOfferAlert.svelte';
   import HotSeatOverview from './HotSeatOverview.svelte';
   import HotSeatShellHeader from './HotSeatShellHeader.svelte';
   import HotSeatTeam from './HotSeatTeam.svelte';
@@ -17,6 +18,7 @@
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import { revealTabPanel } from './hot-seat-motion.js';
   import { regularSeasonPacingOf, themeVarsForScenario } from './hot-seat-presentation.js';
+  import { liveHotSeatIncomingOffers, offseasonPrimaryActionOf } from './hot-seat-trade.js';
 
   let {
     controller,
@@ -28,6 +30,7 @@
 
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const pacing = $derived(regularSeasonPacingOf(run));
+  const liveOffers = $derived(liveHotSeatIncomingOffers(run));
   const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
 
   let lastTab = controller.activeTab;
@@ -109,31 +112,57 @@
               { busyLabel: 'Completing draft…' },
             ),
         };
-      case 'options-extensions-fa':
-        if (controller.activeTab !== 'office' || controller.frontOfficeSection !== 'transition') {
-          return {
-            label: 'Open Offseason',
-            run: () => controller.openFrontOffice('transition'),
-          };
+      case 'options-extensions-fa': {
+        const action = offseasonPrimaryActionOf({
+          offseasonCompleted: run.offseason?.completed === true,
+          offseasonStarted: run.offseason !== null,
+          liveOfferCount: liveOffers.length,
+          inOffseasonView:
+            controller.activeTab === 'office' && controller.frontOfficeSection === 'transition',
+        });
+        switch (action.kind) {
+          case 'review-live-offers':
+            return {
+              label:
+                action.count === 1
+                  ? 'Review live offer'
+                  : `Review ${String(action.count)} live offers`,
+              run: () => controller.openTradeOffers(),
+            };
+          case 'continue-to-progression':
+            return {
+              label: 'Continue to progression',
+              run: () =>
+                void controller.dispatch(
+                  { type: 'advance-hot-seat-offseason' },
+                  { busyLabel: 'Opening progression…' },
+                ),
+            };
+          case 'open-offseason':
+            return {
+              label: 'Open Offseason',
+              run: () => controller.openFrontOffice('transition'),
+            };
+          case 'start-offseason':
+            return {
+              label: 'Start offseason',
+              run: () =>
+                void controller.dispatch(
+                  { type: 'start-hot-seat-offseason' },
+                  { busyLabel: 'Opening offseason…' },
+                ),
+            };
+          case 'auto-complete':
+            return {
+              label: 'Auto-complete',
+              run: () =>
+                void controller.dispatch(
+                  { type: 'advance-hot-seat-offseason' },
+                  { busyLabel: 'Completing offseason…' },
+                ),
+            };
         }
-        if (run.offseason === null) {
-          return {
-            label: 'Start offseason',
-            run: () =>
-              void controller.dispatch(
-                { type: 'start-hot-seat-offseason' },
-                { busyLabel: 'Opening offseason…' },
-              ),
-          };
-        }
-        return {
-          label: 'Auto-complete',
-          run: () =>
-            void controller.dispatch(
-              { type: 'advance-hot-seat-offseason' },
-              { busyLabel: 'Completing offseason…' },
-            ),
-        };
+      }
       case 'progression-and-retirements':
         return {
           label: 'Run progression',
@@ -195,6 +224,8 @@
       </button>
     </div>
   {/if}
+
+  <HotSeatLiveOfferAlert {controller} {run} />
 
   <div
     id={`hs-hub-panel-${controller.activeTab}`}

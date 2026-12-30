@@ -18,6 +18,7 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
   import {
     deadlineStatusOf,
     isDarkLogoTeam,
@@ -55,12 +56,14 @@
       (player) => player.injuryGamesRemaining > 0,
     ).length,
   );
+  const liveOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
   const officeNeedsAction = $derived(
     (run.phase === 'lottery-and-draft' && run.draft?.completed !== true) ||
       (run.phase === 'options-extensions-fa' && run.offseason?.completed !== true) ||
       run.phase === 'progression-and-retirements' ||
       run.phase === 'next-season-setup' ||
-      (run.phase === 'regular-season' && deadline.lastChance),
+      (run.phase === 'regular-season' && deadline.lastChance) ||
+      liveOfferCount > 0,
   );
   const tabOptions = $derived([
     { value: 'home' as const, label: 'Home', badge: null },
@@ -72,7 +75,7 @@
     {
       value: 'office' as const,
       label: 'Office',
-      badge: officeNeedsAction ? '!' : null,
+      badge: liveOfferCount > 0 ? String(liveOfferCount) : officeNeedsAction ? '!' : null,
     },
     { value: 'around' as const, label: 'Around', badge: null },
     { value: 'league' as const, label: 'League', badge: null },

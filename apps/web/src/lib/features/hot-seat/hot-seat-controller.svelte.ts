@@ -111,6 +111,7 @@ export class HotSeatController {
   private disposed = false;
   private batchActive = false;
   private pendingShopTarget: HotSeatTradeShopTarget | null = null;
+  private consumedTradeViewRequest = 0;
 
   private isDisposed(): boolean {
     return this.disposed;
@@ -372,6 +373,19 @@ export class HotSeatController {
     this.frontOfficeSection = 'trade';
     this.error = null;
     void this.loadVisibleQueries();
+  }
+
+  /**
+   * True exactly once per `openTradeOffers()` request, whoever asks first
+   * (mount-time check or the reactive effect), so remounting the Trade
+   * Room never re-opens the Offers view unprompted.
+   */
+  consumeTradeViewRequest(): boolean {
+    if (this.tradeViewRequest > this.consumedTradeViewRequest) {
+      this.consumedTradeViewRequest = this.tradeViewRequest;
+      return true;
+    }
+    return false;
   }
 
   openShopTarget(target: HotSeatTradeShopTarget): void {
