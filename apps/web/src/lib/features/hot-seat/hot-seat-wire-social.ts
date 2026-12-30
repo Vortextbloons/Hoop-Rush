@@ -32,13 +32,33 @@ export interface WireTopic {
 
 const PERSONA_RANGES: Record<
   WirePersona,
-  { likes: [number, number]; reposts: [number, number]; replies: [number, number]; views: [number, number] }
+  {
+    likes: [number, number];
+    reposts: [number, number];
+    replies: [number, number];
+    views: [number, number];
+  }
 > = {
   insider: { likes: [220, 1900], reposts: [35, 320], replies: [24, 260], views: [9000, 64000] },
-  'hot-take': { likes: [650, 9400], reposts: [130, 1450], replies: [190, 2200], views: [16000, 185000] },
+  'hot-take': {
+    likes: [650, 9400],
+    reposts: [130, 1450],
+    replies: [190, 2200],
+    views: [16000, 185000],
+  },
   'stat-nerd': { likes: [90, 1500], reposts: [18, 280], replies: [12, 190], views: [6500, 51000] },
-  'petty-fan': { likes: [160, 3300], reposts: [45, 540], replies: [95, 1050], views: [5500, 42000] },
-  'player-quote': { likes: [320, 2700], reposts: [55, 440], replies: [65, 680], views: [11000, 79000] },
+  'petty-fan': {
+    likes: [160, 3300],
+    reposts: [45, 540],
+    replies: [95, 1050],
+    views: [5500, 42000],
+  },
+  'player-quote': {
+    likes: [320, 2700],
+    reposts: [55, 440],
+    replies: [65, 680],
+    views: [11000, 79000],
+  },
   'captain-obvious': { likes: [24, 520], reposts: [6, 95], replies: [5, 78], views: [2200, 19000] },
 };
 
@@ -83,9 +103,9 @@ export function formatSocialCount(value: number): string {
   const count = Math.max(0, Math.round(value));
   if (count < 1000) return String(count);
   if (count < 10000) return `${(count / 1000).toFixed(1).replace(/\.0$/, '')}K`;
-  if (count < 1_000_000) return `${Math.round(count / 1000)}K`;
+  if (count < 1_000_000) return `${String(Math.round(count / 1000))}K`;
   if (count < 10_000_000) return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
-  return `${Math.round(count / 1_000_000)}M`;
+  return `${String(Math.round(count / 1_000_000))}M`;
 }
 
 export function wireHeatLabel(engagement: WireEngagement): string {
@@ -163,10 +183,16 @@ export function wireRepliesForPost(post: WireFeedPost): WireReply[] {
   if (secondIndex === firstIndex) secondIndex = (secondIndex + 3) % pool.length;
   const authorOffset = Math.floor(random() * REPLY_AUTHORS.length);
   return [firstIndex, secondIndex].map((poolIndex, position) => {
-    const author = REPLY_AUTHORS[(authorOffset + position) % REPLY_AUTHORS.length]!;
+    const author = REPLY_AUTHORS[(authorOffset + position) % REPLY_AUTHORS.length] ??
+      REPLY_AUTHORS[0] ?? {
+        authorName: 'League Desk',
+        handle: '@LeagueDesk',
+        initials: 'LD',
+        color: '#94a3b8',
+      };
     return {
       ...author,
-      text: pool[poolIndex]!,
+      text: pool[poolIndex] ?? 'The timeline is undefeated today.',
       likes: 12 + Math.floor(random() * 420),
     };
   });

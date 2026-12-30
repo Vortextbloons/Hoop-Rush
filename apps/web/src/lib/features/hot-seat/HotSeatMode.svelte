@@ -119,6 +119,7 @@
               size="xl"
               contentClass="hs-dialog hs-theme hs-gamecast-dialog"
               overlayClass="hs-dialog-overlay hs-gamecast-overlay"
+              headerClass="hs-gamecast-dialog-head"
               closeLabel="Close gamecast"
             >
               {#snippet header()}
@@ -176,6 +177,20 @@
 
   :global(.ui-dialog-center.hs-gamecast-dialog[data-state='open']) {
     animation: hs-gamecast-in 240ms var(--hs-ease-out, ease-out) both;
+  }
+
+  /* The playback content is taller than the dialog, so the whole panel
+     scrolls — pin the title/close row so it never scrolls out of reach. */
+  :global(.hs-gamecast-dialog-head) {
+    position: sticky;
+    top: -1rem;
+    z-index: 6;
+    margin: -1rem -1rem 0.85rem;
+    padding: 1rem 1rem 0.8rem;
+    border-bottom: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border-top-left-radius: inherit;
+    border-top-right-radius: inherit;
+    background: inherit;
   }
 
   :global(.ui-dialog-center.hs-dialog.hs-gamecast-dialog[data-state='closed']) {

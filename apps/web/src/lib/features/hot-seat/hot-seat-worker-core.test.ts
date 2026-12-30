@@ -356,9 +356,89 @@ describe('HotSeatWorkerCore', () => {
     await createSasRun(core, 'req-create-cached');
     expect(fetch.state.catalogFetches).toBe(2);
   });
+
+  test('warm preloads catalog, manifest, and era profile before creating a run', async () => {
+    const fetch = createFixtureFetch();
+    const core = new HotSeatWorkerCore({ fetchBytes: fetch.fetchBytes });
+    const transport = new HotSeatWorkerTransport({
+      createWorker: () => createInProcessWorker(core),
+      catalogUrl: TEST_CATALOG_URL,
+      manifestUrl: TEST_MANIFEST_URL,
+    });
+    try {
+      await transport.warm({ seasonYear: 2023, loadCatalog: true });
+      expect(fetch.state.catalogFetches).toBe(1);
+      expect(fetch.state.manifestFetches).toBe(1);
+      expect(fetch.state.profileFetches).toBe(1);
+      const created = await transport.createRun({
+        scenarioId: 'sas-2023',
+        runId: idSchema.parse('run-warmed'),
+        runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+        nowIso: NOW,
+      });
+      expect(created.header.scenarioId).toBe('sas-2023');
+      expect(fetch.state.catalogFetches).toBe(1);
+      expect(fetch.state.manifestFetches).toBe(1);
+      expect(fetch.state.profileFetches).toBe(1);
+    } finally {
+      transport.dispose();
+    }
+  });
 });
 
 describe('HotSeatWorkerTransport queries', () => {
+  test('reuses worker state tokens after create and dispatch instead of resending the full state', async () => {
+    const fetch = createFixtureFetch();
+    const core = new HotSeatWorkerCore({ fetchBytes: fetch.fetchBytes });
+    const posted: Record<string, unknown>[] = [];
+    const transport = new HotSeatWorkerTransport({
+      createWorker: () =>
+        createInProcessWorker(core, (message) => {
+          if (typeof message === 'object' && message !== null) {
+            posted.push(message as Record<string, unknown>);
+          }
+        }),
+      catalogUrl: TEST_CATALOG_URL,
+      manifestUrl: TEST_MANIFEST_URL,
+    });
+    try {
+      const state = await transport.createRun({
+        scenarioId: 'sas-2023',
+        runId: idSchema.parse('run-token'),
+        runSeed: seedSchema.parse('0123456789abcdef0123456789abcdef'),
+        nowIso: NOW,
+      });
+      const outcome = await transport.dispatchCommand({
+        state,
+        command: {
+          commandId: commandIdSchema.parse('cmd-token'),
+          runId: state.runId,
+          expectedRevision: state.revision,
+          type: 'set-hot-seat-coaching',
+          trainingIntensity: 'heavy',
+        } as never,
+        nowIso: LATER,
+      });
+      expect(outcome.result.status).toBe('accepted');
+      await transport.rotation(outcome.state, { expectedRevision: outcome.state.revision });
+      const followUps = posted
+        .slice(1)
+        .filter((request) => request.type !== 'hot-seat-cancel') as Array<{
+        type?: unknown;
+        state?: unknown;
+        stateToken?: unknown;
+      }>;
+      expect(followUps.map((request) => request.type)).toEqual([
+        'hot-seat-dispatch',
+        'hot-seat-rotation-query',
+      ]);
+      expect(followUps.every((request) => request.state === undefined)).toBe(true);
+      expect(followUps.every((request) => typeof request.stateToken === 'string')).toBe(true);
+    } finally {
+      transport.dispose();
+    }
+  });
+
   test('runs heavy read queries through the worker and refuses stale revisions locally', async () => {
     const fetch = createFixtureFetch();
     const core = new HotSeatWorkerCore({ fetchBytes: fetch.fetchBytes });

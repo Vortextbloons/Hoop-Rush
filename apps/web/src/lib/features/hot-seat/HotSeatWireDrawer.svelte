@@ -7,14 +7,10 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import HotSeatWirePost from './HotSeatWirePost.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
-  import {
-    cleanWireText,
-    moodDotColor,
-    patienceBandLabel,
-    patienceBandTone,
-    wirePersonaMeta,
-  } from './hot-seat-presentation.js';
+  import { moodDotColor, patienceBandLabel, patienceBandTone } from './hot-seat-presentation.js';
+  import { findWireTeam } from './hot-seat-wire-social.js';
 
   let {
     controller,
@@ -110,39 +106,12 @@
               />
             {:else}
               {#each feed.posts as post, idx (`${post.sparkId ?? 'p'}-${idx}`)}
-                {@const persona = wirePersonaMeta(post.persona)}
-                <article class="hs-glass grid gap-2 px-3.5 py-3">
-                  <div class="flex items-center gap-2.5">
-                    <span
-                      class="grid h-8 w-8 shrink-0 place-items-center rounded-full font-display text-xs font-extrabold text-[#0b0c10]"
-                      style:background={persona.color}
-                      aria-hidden="true"
-                    >
-                      {persona.initials}
-                    </span>
-                    <div class="min-w-0 flex-1 leading-tight">
-                      <div class="flex flex-wrap items-center gap-x-1.5">
-                        <strong class="text-xs font-bold text-[var(--hs-ink)]"
-                          >{persona.label}</strong
-                        >
-                        <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-                          {persona.handle}
-                        </span>
-                      </div>
-                      {#if post.teamName}
-                        <span class="block truncate font-mono text-[0.625rem] text-[var(--hs-dim)]">
-                          {post.teamName}
-                        </span>
-                      {/if}
-                    </div>
-                  </div>
-                  <h3 class="m-0 font-display text-lg leading-tight font-extrabold uppercase">
-                    {cleanWireText(post.headline)}
-                  </h3>
-                  <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
-                    {cleanWireText(post.body)}
-                  </p>
-                </article>
+                <HotSeatWirePost
+                  {post}
+                  team={run === null ? null : findWireTeam(run.teams, post.teamName)}
+                  seasonKey={run?.seasonKey}
+                  threaded={idx < feed.posts.length - 1}
+                />
               {/each}
             {/if}
           </section>

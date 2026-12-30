@@ -194,11 +194,15 @@ export function createFixtureFetch(): FixtureFetch {
   return fixture;
 }
 
-export function createInProcessWorker(core: HotSeatWorkerCore): HotSeatWorkerLike {
+export function createInProcessWorker(
+  core: HotSeatWorkerCore,
+  onPostMessage?: (message: unknown) => void,
+): HotSeatWorkerLike {
   const worker: HotSeatWorkerLike = {
     onmessage: null,
     onerror: null,
     postMessage(message: unknown) {
+      onPostMessage?.(message);
       void core
         .handle(message as Parameters<HotSeatWorkerCore['handle']>[0])
         .then((response) => {

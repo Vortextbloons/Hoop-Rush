@@ -464,6 +464,7 @@ function hotSeatCandidateFilter(
   readonly partnerEvaluation: ReturnType<typeof evaluateTeamTradeSide>;
 }) => boolean {
   const bounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const phaseLocked = hotSeatTradePhaseRejection(state) !== null;
   const baseCounts = new Map<string, number>();
   const invalidBaseline = new Set<string>();
   for (const team of state.teams) {
@@ -475,6 +476,7 @@ function hotSeatCandidateFilter(
   const minRatio = 1 / ratioLimit;
   const youngReturnRatio = HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
+    if (phaseLocked) return false;
     if (options.partnerTeamId !== undefined && partnerTeamId !== options.partnerTeamId) {
       return false;
     }

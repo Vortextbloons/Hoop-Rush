@@ -420,9 +420,7 @@ function validateTarget(index: TradeLeagueIndex, target: TradeShopTarget): void 
 interface VariantSearchState {
   readonly bestByPartner: Map<string, CandidateOffer>;
   readonly filterOffer?: ((offer: TradeOffer) => boolean) | undefined;
-  readonly filterCandidate?:
-    | ((input: TradeCandidateFilterInput) => boolean)
-    | undefined;
+  readonly filterCandidate?: ((input: TradeCandidateFilterInput) => boolean) | undefined;
 }
 
 function considerVariant(

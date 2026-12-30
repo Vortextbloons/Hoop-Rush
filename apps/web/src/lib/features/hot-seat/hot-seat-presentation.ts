@@ -556,23 +556,74 @@ export function waveLabel(wave: OffseasonWave | null): string {
 
 export function wirePersonaMeta(persona: WirePersona): {
   readonly label: string;
+  readonly name: string;
   readonly handle: string;
   readonly initials: string;
   readonly color: string;
+  readonly verified: boolean;
+  readonly tagline: string;
 } {
   switch (persona) {
     case 'insider':
-      return { label: 'Insider', handle: '@FrontOfficeWire', initials: 'FO', color: '#38bdf8' };
+      return {
+        label: 'Insider',
+        name: 'Front Office Wire',
+        handle: '@FrontOfficeWire',
+        initials: 'FO',
+        color: '#38bdf8',
+        verified: true,
+        tagline: 'Insider intel & front-office buzz',
+      };
     case 'hot-take':
-      return { label: 'Debate Desk', handle: '@PrimeTimeTakes', initials: 'DT', color: '#ef4444' };
+      return {
+        label: 'Debate Desk',
+        name: 'Prime Time Takes',
+        handle: '@PrimeTimeTakes',
+        initials: 'DT',
+        color: '#ef4444',
+        verified: true,
+        tagline: 'League debate, loud edition',
+      };
     case 'stat-nerd':
-      return { label: 'Analytics', handle: '@NumbersDontLie', initials: 'AN', color: '#a78bfa' };
+      return {
+        label: 'Analytics',
+        name: 'Numbers Don’t Lie',
+        handle: '@NumbersDontLie',
+        initials: 'AN',
+        color: '#a78bfa',
+        verified: false,
+        tagline: 'Analytics lab & surplus grades',
+      };
     case 'petty-fan':
-      return { label: 'Fan Pulse', handle: '@UpperDeckVoice', initials: 'FP', color: '#f59e0b' };
+      return {
+        label: 'Fan Pulse',
+        name: 'Upper Deck Voice',
+        handle: '@UpperDeckVoice',
+        initials: 'FP',
+        color: '#f59e0b',
+        verified: false,
+        tagline: 'Fan pulse from the cheap seats',
+      };
     case 'player-quote':
-      return { label: 'Locker Room', handle: '@InsideTheTunnel', initials: 'LR', color: '#22c55e' };
+      return {
+        label: 'Locker Room',
+        name: 'Inside the Tunnel',
+        handle: '@InsideTheTunnel',
+        initials: 'LR',
+        color: '#22c55e',
+        verified: true,
+        tagline: 'Locker-room quotes, first',
+      };
     case 'captain-obvious':
-      return { label: 'Headline', handle: '@LeagueDesk', initials: 'LD', color: '#94a3b8' };
+      return {
+        label: 'Headline',
+        name: 'League Desk',
+        handle: '@LeagueDesk',
+        initials: 'LD',
+        color: '#94a3b8',
+        verified: true,
+        tagline: 'Headlines & league notices',
+      };
   }
 }
 

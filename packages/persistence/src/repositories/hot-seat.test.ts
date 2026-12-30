@@ -301,7 +301,7 @@ test('legacy saves with tier coaching and partial minute pins still load and adv
       recordId: 'active',
       runId: base.runId,
       updatedAtIso: base.updatedAtIso,
-      state: legacyState,
+      state: legacyState as unknown as HotSeatState,
     });
 
     const loaded = await repository.loadActiveRun();

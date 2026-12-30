@@ -46,7 +46,7 @@ function requireStateRef<T extends z.ZodObject<z.ZodRawShape>>(schema: T): T {
         message: 'state or stateToken is required',
       });
     }
-  }) as unknown as T;
+  });
 }
 
 const workerBase = z.object({

@@ -27,10 +27,19 @@ function installTestEnvironment(): void {
   Dexie.dependencies.IDBKeyRange = globalThis.IDBKeyRange;
 }
 
-function makeFactory(db: HoopRushDatabase, fetchBytes: (url: string) => Promise<ArrayBuffer>) {
+function makeFactory(
+  db: HoopRushDatabase,
+  fetchBytes: (url: string) => Promise<ArrayBuffer>,
+  posted?: Record<string, unknown>[],
+) {
   const core = new HotSeatWorkerCore({ fetchBytes });
   const transport = new HotSeatWorkerTransport({
-    createWorker: () => createInProcessWorker(core),
+    createWorker: () =>
+      createInProcessWorker(core, (message) => {
+        if (posted !== undefined && typeof message === 'object' && message !== null) {
+          posted.push(message as Record<string, unknown>);
+        }
+      }),
     catalogUrl: TEST_CATALOG_URL,
     manifestUrl: TEST_MANIFEST_URL,
   });
@@ -97,6 +106,40 @@ describe('browser hot seat session', () => {
       const reloaded = createHotSeatRepository(db);
       expect(await reloaded.loadActiveRun()).toEqual(resumed.state);
       second.factory.dispose();
+    } finally {
+      db.close();
+    }
+  });
+
+  test('reuses worker state tokens across start, dispatch, and follow-up queries', async () => {
+    installTestEnvironment();
+    const db = new HoopRushDatabase(testDatabaseName('hot-seat-session-tokens'));
+    const fetch = createFixtureFetch();
+    const posted: Record<string, unknown>[] = [];
+    try {
+      const created = makeFactory(db, fetch.fetchBytes, posted);
+      const started = await created.factory.session.startScenario('sas-2023');
+      const dispatched = await created.factory.session.dispatch({
+        type: 'set-hot-seat-coaching',
+        trainingIntensity: 'heavy',
+      });
+      expect(dispatched.result.status).toBe('accepted');
+      await created.factory.transport.rotation(dispatched.state, {
+        expectedRevision: dispatched.state.revision,
+      });
+      expect(started.header.scenarioId).toBe('sas-2023');
+      const followUps = posted.slice(1) as Array<{
+        type?: unknown;
+        state?: unknown;
+        stateToken?: unknown;
+      }>;
+      expect(followUps.map((request) => request.type)).toEqual([
+        'hot-seat-dispatch',
+        'hot-seat-rotation-query',
+      ]);
+      expect(followUps.every((request) => request.state === undefined)).toBe(true);
+      expect(followUps.every((request) => typeof request.stateToken === 'string')).toBe(true);
+      created.factory.dispose();
     } finally {
       db.close();
     }

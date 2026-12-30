@@ -171,9 +171,11 @@ export class HotSeatController {
       warm?: (input: { seasonYear?: number; loadCatalog?: boolean }) => Promise<void>;
     };
     if (typeof transport.warm !== 'function') return;
-    void transport.warm(loadCatalog ? { seasonYear, loadCatalog: true } : { seasonYear }).catch(() => {
-      // Warm-up is best-effort; normal requests retry cached assets on failure.
-    });
+    void transport
+      .warm(loadCatalog ? { seasonYear, loadCatalog: true } : { seasonYear })
+      .catch(() => {
+        // Warm-up is best-effort; normal requests retry cached assets on failure.
+      });
   }
 
   async load(): Promise<void> {
