@@ -51,7 +51,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.test.ts'],
+    files: ['src/**/*.test.ts', 'src/**/*.slow-test.ts'],
     rules: {
       'no-restricted-globals': 'off',
       'no-restricted-properties': [
@@ -71,7 +71,7 @@ export default tseslint.config(
   },
   {
     files: ['src/**'],
-    ignores: ['src/**/*.test.ts'],
+    ignores: ['src/**/*.test.ts', 'src/**/*.slow-test.ts'],
     rules: restrictImports(testSupport),
   },
   {
@@ -93,7 +93,10 @@ export default tseslint.config(
     rules: restrictImports(...domainImports, leagueBoundary, testSupport),
   },
   {
-    files: ['src/modes/{full-court,shared}/**/*.test.ts'],
+    files: [
+      'src/modes/{full-court,shared}/**/*.test.ts',
+      'src/modes/{full-court,shared}/**/*.slow-test.ts',
+    ],
     rules: restrictImports(...domainImports, leagueBoundary),
   },
 );

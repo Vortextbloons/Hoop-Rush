@@ -1,25 +1,34 @@
-import { existsSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const packages = [
-  '',
-  'apps/web',
-  'packages/application',
-  'packages/data-contracts',
-  'packages/engine',
-  'packages/importer',
-  'packages/persistence',
-  'packages/test-fixtures',
-  'tools/cli',
-];
+
+function workspaceDirs() {
+  const rootPackage = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+  const patterns = rootPackage.workspaces?.packages ?? rootPackage.workspaces ?? [];
+  const dirs = [''];
+  for (const pattern of patterns) {
+    const [parent, childPattern] = pattern.split('/');
+    if (childPattern !== '*') continue;
+    const parentPath = join(root, parent);
+    if (!existsSync(parentPath)) continue;
+    for (const entry of readdirSync(parentPath, { withFileTypes: true })) {
+      if (entry.isDirectory()) dirs.push(join(parent, entry.name));
+    }
+  }
+  return dirs;
+}
+
+const packages = workspaceDirs();
 
 const dirs = [
   'node_modules/.vite',
   'node_modules/.cache',
   '.svelte-kit/cache',
   '.eslintcache',
+  '.eslintcache.typecheck',
+  '.bun-test-timings.json',
   '.prettiercache',
   'apps/web/.vite',
   'apps/web/node_modules/.vite',

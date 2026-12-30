@@ -130,10 +130,10 @@ tools/cli                 → `hoop-rush` CLI (sim, audit, data, calibration)
 | --- | --- |
 | `bun run dev` | Run the web app |
 | `bun run check` / `bun run lint` | Typecheck & lint (all workspaces) |
-| `bun run test:quick` | Full per-workspace test gate (alias of `test:run`) |
-| `bun run verify:quick` | Lint + typecheck + all tests (typical pre-push) |
+| `bun run test` / `bun run test:run` | Full per-workspace test gate (one-shot; `bun run test:watch` for watch mode) |
+| `bun run test:coverage` | Full test gate with coverage report |
+| `bun run verify:ci` | Lint + typecheck + all tests (typical pre-push; what CI runs) |
 | `bun run verify` | Changed-package scoped check + lint + tests (agent gate; `--all` for everything) |
-| `bun run verify:changed` | Checks for workspaces touched vs `HEAD` |
 | `bun run hoop-rush` | CLI: sim, audit, and data tools (`bun run hoop-rush help`) |
 
 See the root **AGENTS.md** (agent defaults), checked-in scoped guides

@@ -15,13 +15,51 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .eslintcache
+            apps/web/.eslintcache
+            packages/*/.eslintcache
+            tools/*/.eslintcache
+            apps/web/.bun-test-timings.json
+            packages/*/.bun-test-timings.json
+            tools/*/.bun-test-timings.json
+            apps/web/*.tsbuildinfo
+            packages/*/*.tsbuildinfo
+            tools/*/*.tsbuildinfo
+          key: verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
+          restore-keys: |
+            verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-
+            verify-cache-${{ runner.os }}-
       - run: bun run verify:ci
+
+  verify-deep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-repo
+      - uses: actions/cache@v6
+        with:
+          path: |
+            apps/web/.eslintcache.typecheck
+            packages/*/.eslintcache.typecheck
+            tools/*/.eslintcache.typecheck
+          key: type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-${{ github.sha }}
+          restore-keys: |
+            type-lint-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-
+            type-lint-cache-${{ runner.os }}-
+      - run: bun run lint:type
+      - run: bun run test:slow
 
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo

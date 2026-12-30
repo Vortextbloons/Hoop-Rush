@@ -54,7 +54,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['src/**/*.test.ts'],
+    files: ['src/**/*.test.ts', 'src/**/*.slow-test.ts'],
     rules: {
       '@typescript-eslint/require-await': 'off',
     },

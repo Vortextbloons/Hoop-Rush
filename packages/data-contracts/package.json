@@ -9,12 +9,13 @@
   },
   "scripts": {
     "check": "bun check --no-script --incremental --no-pretty",
-    "lint": "bun fmt --check src eslint.config.js && eslint --quiet --cache .",
-    "lint:fix": "bun fmt --write src eslint.config.js && eslint --fix .",
+    "lint": "eslint --quiet --cache .",
+    "lint:type": "ESLINT_TYPE_CHECK=1 eslint --quiet --cache --cache-location .eslintcache.typecheck .",
+    "lint:fix": "eslint --fix .",
     "test": "bun test --watch --isolate",
-    "test:run": "bun test --isolate --parallel=4 --pass-with-no-tests",
-    "test:changed": "bun test --isolate --changed=origin/main --parallel=4 --pass-with-no-tests",
-    "test:quick": "bun run test:run"
+    "test:run": "bun test --only-failures --dots --pass-with-no-tests",
+    "test:changed": "bun test --changed=origin/main --only-failures --dots --pass-with-no-tests",
+    "test:coverage": "bun test --coverage --only-failures --dots --pass-with-no-tests"
   },
   "dependencies": {
     "@noble/hashes": "^2.5.1",

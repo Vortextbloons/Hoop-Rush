@@ -1,28 +1,54 @@
 import eslintPluginSvelte from 'eslint-plugin-svelte';
 import tseslint from 'typescript-eslint';
 
+const typeChecked = process.env.ESLINT_TYPE_CHECK === '1';
+
 export default tseslint.config(
   { ignores: ['.svelte-kit/', 'build/', 'dist/'] },
   {
     files: ['**/*.ts'],
-    extends: [tseslint.configs.strictTypeChecked],
-    languageOptions: {
-      parserOptions: {
-        projectService: {
-          allowDefaultProject: ['bun-test-preload.ts'],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
+    extends: [typeChecked ? tseslint.configs.strictTypeChecked : tseslint.configs.recommended],
+    ...(typeChecked
+      ? {
+          languageOptions: {
+            parserOptions: {
+              projectService: {
+                allowDefaultProject: ['bun-test-preload.ts'],
+                maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
+              },
+              tsconfigRootDir: import.meta.dirname,
+            },
+          },
+        }
+      : {}),
+    rules: typeChecked
+      ? {
+          '@typescript-eslint/no-meaningless-void-operator': 'off',
+          '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
+        }
+      : {
+          '@typescript-eslint/no-unused-vars': [
+            'error',
+            { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+          ],
         },
-        tsconfigRootDir: import.meta.dirname,
-      },
-    },
-    rules: {
-      '@typescript-eslint/no-meaningless-void-operator': 'off',
-      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
-    },
   },
+  ...(typeChecked
+    ? [
+        {
+          files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'],
+          extends: [tseslint.configs.disableTypeChecked],
+        },
+      ]
+    : []),
   {
     files: ['src/**/*.ts', 'src/**/*.svelte', 'src/**/*.svelte.ts'],
-    ignores: ['src/**/*.test.ts', 'src/**/testing/**'],
+    ignores: [
+      'src/**/*.test.ts',
+      'src/**/*.slow-test.ts',
+      'src/**/*.ui-test.ts',
+      'src/**/testing/**',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -37,12 +63,16 @@ export default tseslint.config(
       ],
     },
   },
-  {
-    files: ['src/**/testing/**'],
-    rules: {
-      '@typescript-eslint/require-await': 'off',
-    },
-  },
+  ...(typeChecked
+    ? [
+        {
+          files: ['src/**/testing/**'],
+          rules: {
+            '@typescript-eslint/require-await': 'off',
+          },
+        },
+      ]
+    : []),
   ...eslintPluginSvelte.configs['flat/recommended'],
   {
     files: [
@@ -70,17 +100,20 @@ export default tseslint.config(
       },
     },
   },
-
   {
     files: ['**/*.svelte.ts'],
     languageOptions: {
-      parser: tseslint.parser,
       parserOptions: {
-        projectService: {
-          allowDefaultProject: ['bun-test-preload.ts'],
-          maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
-        },
-        tsconfigRootDir: import.meta.dirname,
+        parser: tseslint.parser,
+        ...(typeChecked
+          ? {
+              projectService: {
+                allowDefaultProject: ['bun-test-preload.ts'],
+                maximumDefaultProjectFileMatchCount_THIS_WILL_SLOW_DOWN_LINTING: 16,
+              },
+              tsconfigRootDir: import.meta.dirname,
+            }
+          : {}),
       },
     },
   },

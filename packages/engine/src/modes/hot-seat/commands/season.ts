@@ -1,0 +1,153 @@
+import { archiveHotSeatSeason } from '../history.ts';
+import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../seat.ts';
+import { advanceHotSeatPlayoffs } from '../phases/playoffs.ts';
+import { advanceHotSeatRegular } from '../phases/regular-season.ts';
+import { advanceHotSeatProgression } from '../phases/progression.ts';
+import { advanceHotSeatNextSeason, continueHotSeatRunState } from '../phases/next-season.ts';
+import {
+  counted,
+  ok,
+  reject,
+  requirePhase,
+  type CommandContext,
+  type CommandHandlerResult,
+} from './command-support.ts';
+
+export function handleAdvanceRegular(
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-regular' }>>,
+): CommandHandlerResult {
+  const blocked = requirePhase(ctx, 'regular-season');
+  if (blocked !== null) return blocked;
+  const { next, command, env } = ctx;
+  const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context, {
+    record: command.record === true,
+    pauseForNewOffers: command.pauseForNewOffers === true,
+  });
+  return ok(
+    `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
+    [`Phase is now ${next.phase}.`],
+    simulated.playback,
+  );
+}
+
+export function handleAdvancePlayoffs(
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-playoffs' }>>,
+): CommandHandlerResult {
+  const blocked = requirePhase(ctx, 'playoffs');
+  if (blocked !== null) return blocked;
+  const { next, command, env } = ctx;
+  const advanced = advanceHotSeatPlayoffs(next, env.profile, env.context, {
+    ...(command.maxGames === undefined ? {} : { maxGames: command.maxGames }),
+    ...(command.finish === undefined ? {} : { finish: command.finish }),
+    record: command.record === true,
+  });
+  const playback = advanced.playback;
+  const playoffNote =
+    advanced.userGamesSimulated > 0
+      ? `Your team played ${counted(advanced.userGamesSimulated, 'playoff game', 'playoff games')}.`
+      : `Simulated ${counted(advanced.gamesSimulated, 'playoff game', 'playoff games')}.`;
+  if (!advanced.championReached) {
+    return ok(
+      advanced.userGamesSimulated > 0
+        ? `Advanced the playoffs — your team played ${counted(advanced.userGamesSimulated, 'game')}.`
+        : `Advanced the playoffs (${counted(advanced.gamesSimulated, 'game')}).`,
+      [],
+      playback,
+    );
+  }
+  next.phase = 'lottery-and-draft';
+  const champion = next.playoffs?.championTeamId ?? 'unknown';
+  if (next.status === 'continued') {
+    return ok(
+      `Playoffs complete; champion ${champion} (ungraded).`,
+      [playoffNote, 'Scored outcome remains frozen; no owner review in continued play.'],
+      playback,
+    );
+  }
+  const assessed = applyHotSeatPostseasonAssessment(next);
+  const reviewNote = `Seat review: ${assessed.assessment.expectationLabel} — ${assessed.assessment.summary}`;
+  if (assessed.fired) {
+    return ok(
+      `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.headline} — fired.`,
+      [
+        playoffNote,
+        reviewNote,
+        'Scored outcome frozen; continue ungraded from this offseason if desired.',
+      ],
+      playback,
+    );
+  }
+  if (
+    next.header.scenarioId !== undefined &&
+    assessed.assessment.seasonIndex >= next.header.clockYears
+  ) {
+    if (!next.history.some((entry) => entry.seasonKey === next.seasonKey)) {
+      archiveHotSeatSeason(next);
+    }
+    freezeCompletedHotSeatOutcome(next, assessed.assessment);
+    return ok(
+      `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}). Final season archived; scored outcome frozen.`,
+      [
+        playoffNote,
+        reviewNote,
+        `Final ${next.seasonKey} roster, mandate, financials, and grade frozen before the offseason.`,
+      ],
+      playback,
+    );
+  }
+  return ok(
+    `Playoffs complete; champion ${champion}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}).`,
+    [playoffNote, reviewNote],
+    playback,
+  );
+}
+
+export function handleAdvanceProgression(
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-progression' }>>,
+): CommandHandlerResult {
+  const blocked = requirePhase(ctx, 'progression-and-retirements');
+  if (blocked !== null) return blocked;
+  const { next } = ctx;
+  const result = advanceHotSeatProgression(next);
+  next.phase = 'next-season-setup';
+  return ok(
+    `Progressed ${counted(result.progressed, 'player')}; ${counted(result.retirements.length, 'retirement')}.`,
+    ['Phase is now next-season-setup.'],
+  );
+}
+
+export function handleAdvanceNextSeason(
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-next-season' }>>,
+): CommandHandlerResult {
+  const blocked = requirePhase(ctx, 'next-season-setup');
+  if (blocked !== null) return blocked;
+  const { next } = ctx;
+  const result = advanceHotSeatNextSeason(next);
+  return ok(
+    result.completed
+      ? `Clock expired after ${result.archive.seasonKey}; scored outcome frozen.`
+      : `Rolled into ${next.seasonKey}.`,
+    [
+      result.archive.championTeamId === null
+        ? `${result.archive.seasonKey}: champion none`
+        : `${result.archive.seasonKey}: champion ${result.archive.championTeamName ?? result.archive.championTeamId}`,
+      ...(result.completed ? ['Continue ungraded with continue-hot-seat-run if desired.'] : []),
+    ],
+  );
+}
+
+export function handleContinueRun(
+  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'continue-hot-seat-run' }>>,
+): CommandHandlerResult {
+  const { next } = ctx;
+  if (next.status === 'active' || next.status === 'continued') {
+    return reject('run-not-finished', 'Continue is only available after a run is completed or fired.');
+  }
+  const continued = continueHotSeatRunState(next);
+  return ok(
+    continued.rolledSeason
+      ? `Continuing ungraded in ${next.seasonKey}.`
+      : `Continuing ungraded from the ${next.seasonKey} offseason.`,
+    ['The scored outcome stays frozen; continued seasons are ungraded.'],
+  );
+}

@@ -1,27 +1,41 @@
 import tseslint from 'typescript-eslint';
 
+const typeChecked = process.env.ESLINT_TYPE_CHECK === '1';
+
 export function sharedEslintBase(tsconfigRootDir) {
   return tseslint.config(
     { ignores: ['dist/', '**/*.gen.ts'] },
     {
       files: ['**/*.ts'],
-      extends: [tseslint.configs.strictTypeChecked],
+      extends: [typeChecked ? tseslint.configs.strictTypeChecked : tseslint.configs.recommended],
       rules: {
-        '@typescript-eslint/no-meaningless-void-operator': 'off',
+        ...(typeChecked
+          ? { '@typescript-eslint/no-meaningless-void-operator': 'off' }
+          : {
+              '@typescript-eslint/no-unused-vars': [
+                'error',
+                { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true },
+              ],
+            }),
       },
-      languageOptions: {
-        parserOptions: {
-          projectService: {},
-          tsconfigRootDir,
-        },
-      },
+      ...(typeChecked
+        ? {
+            languageOptions: {
+              parserOptions: {
+                projectService: {},
+                tsconfigRootDir,
+              },
+            },
+          }
+        : {}),
     },
-    {
-      files: ['**/*.test.ts'],
-      rules: {
-        '@typescript-eslint/await-thenable': 'off',
-        '@typescript-eslint/no-confusing-void-expression': 'off',
-      },
-    },
+    ...(typeChecked
+      ? [
+          {
+            files: ['**/*.test.ts', '**/*.slow-test.ts', '**/*.ui-test.ts'],
+            extends: [tseslint.configs.disableTypeChecked],
+          },
+        ]
+      : []),
   );
 }

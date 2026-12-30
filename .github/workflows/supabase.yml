@@ -11,9 +11,14 @@ on:
       - 'supabase/**'
   workflow_dispatch:
 
+concurrency:
+  group: supabase-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   supabase-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
