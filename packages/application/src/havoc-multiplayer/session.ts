@@ -238,6 +238,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
   private assets: HavocMultiplayerSessionAssets | null = null;
   private environment: HavocCommandEnvironment | null = null;
   private draft: HavocMultiplayerDraftState | null = null;
+  private draftReplayCache: { key: string; replayed: HavocMultiplayerDraftState } | null = null;
   private mvpFacts: HavocMultiplayerSeriesFacts | null = null;
   private mvpValue: HavocMultiplayerSeriesMvp | null = null;
   private challenge: string | null = null;
@@ -402,6 +403,47 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     return matches;
   }
 
+  /**
+   * Identifies one exact replay input: the seed and settings plus the
+   * command log's size, boundary command ids, and every draft-affecting
+   * payload in order. Replay ignores non-draft commands, so those are
+   * excluded from the fingerprint without changing what a key covers.
+   */
+  private draftReplayKey(serverDraft: HavocMultiplayerDraftState): string {
+    const snapshot = this.snapshot;
+    const draftCommands: string[] = [];
+    for (const command of this.commands) {
+      const payload = command.payload;
+      if (payload.kind === 'pick') {
+        draftCommands.push(
+          [
+            'pick',
+            payload.turnOrdinal,
+            payload.offerId,
+            payload.cardId,
+            payload.claimKey.playerId,
+            payload.claimKey.seasonKey,
+          ].join(':'),
+        );
+      } else if (payload.kind === 'reroll') {
+        draftCommands.push(['reroll', payload.turnOrdinal, payload.offerId].join(':'));
+      } else if (payload.kind === 'timeout-pick') {
+        draftCommands.push(
+          ['timeout-pick', payload.turnOrdinal, payload.offerId, payload.cardId].join(':'),
+        );
+      }
+    }
+    return JSON.stringify([
+      serverDraft.rootSeed,
+      snapshot?.settings.variant ?? '',
+      snapshot?.settings.versions.rulesVersion ?? '',
+      this.commands.length,
+      this.commands[0]?.commandId ?? '',
+      this.commands[this.commands.length - 1]?.commandId ?? '',
+      draftCommands,
+    ]);
+  }
+
   protected rebuildDraft(): void {
     const snapshot = this.snapshot;
     const assets = this.assets;
@@ -413,21 +455,29 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
       this.publish();
       return;
     }
-    let replayed: HavocMultiplayerDraftState | null = null;
-    try {
-      replayed = replayHavocMultiplayerDraft({
-        rootSeed: serverDraft.rootSeed,
-        catalog: assets.catalog,
-        environment,
-        commands: this.commands.map((command) => command.payload),
-        settings: {
-          variant: snapshot.settings.variant,
-          rulesVersion: snapshot.settings.versions.rulesVersion,
-        },
-      });
-    } catch {
-      replayed = null;
+    const cacheKey = this.draftReplayKey(serverDraft);
+    let replayed: HavocMultiplayerDraftState | null =
+      this.draftReplayCache?.key === cacheKey ? this.draftReplayCache.replayed : null;
+    if (replayed === null) {
+      try {
+        replayed = replayHavocMultiplayerDraft({
+          rootSeed: serverDraft.rootSeed,
+          catalog: assets.catalog,
+          environment,
+          commands: this.commands.map((command) => command.payload),
+          settings: {
+            variant: snapshot.settings.variant,
+            rulesVersion: snapshot.settings.versions.rulesVersion,
+          },
+        });
+        this.draftReplayCache = { key: cacheKey, replayed };
+      } catch {
+        replayed = null;
+      }
     }
+    // The agreement check runs against the cached or fresh replay either
+    // way, so a tampered or mismatched server draft still falls back to
+    // the snapshot draft exactly as an uncached replay would.
     this.draft =
       replayed !== null && havocMultiplayerDraftsAgree(replayed, serverDraft)
         ? replayed
@@ -634,6 +684,7 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
 
   protected resetModeState(): void {
     this.draft = null;
+    this.draftReplayCache = null;
     this.challenge = null;
   }
 

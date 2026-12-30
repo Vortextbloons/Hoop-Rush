@@ -477,6 +477,71 @@ describe('FixedFiveRoomSession', () => {
     expect(harness.runners).toHaveLength(0);
   });
 
+  it('does not mirror the snapshot on idle lobby ticks', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    const created = await harness.createRoom();
+    await harness.transport.join(created.code);
+    vi.spyOn(harness.transport, 'subscribe').mockReturnValue({ unsubscribe: () => {} });
+    const session = harness.session();
+    try {
+      await session.start();
+      expect(session.getSnapshot().phase).toBe('lobby');
+
+      const updates: FixedFiveRoomSessionSnapshot[] = [];
+      session.subscribe((next) => updates.push(next));
+      vi.advanceTimersByTime(240 * 10);
+      await flush();
+
+      expect(updates).toHaveLength(0);
+      expect(session.getSnapshot().phase).toBe('lobby');
+    } finally {
+      session.dispose();
+    }
+  });
+
+  it('resyncs a stale command through sync without a separate snapshot fetch', async () => {
+    vi.useFakeTimers();
+    const harness = createHarness();
+    const created = await harness.createRoom();
+    await harness.transport.join(created.code);
+    vi.spyOn(harness.transport, 'subscribe').mockReturnValue({ unsubscribe: () => {} });
+    const session = harness.session();
+    try {
+      await session.start();
+      const snapshotFetch = vi.spyOn(harness.transport, 'snapshot');
+      const originalSubmit = harness.transport.submitCommand.bind(harness.transport);
+      let staleOnce = true;
+      vi.spyOn(harness.transport, 'submitCommand').mockImplementation(async (command) => {
+        if (staleOnce && command.payload.kind === 'ready' && command.actorParticipantId === 'p1') {
+          staleOnce = false;
+          await submitAccepted(harness, 'resync-peer-ready', 'p2', {
+            kind: 'ready',
+            ready: true,
+          });
+          return {
+            roomId: command.roomId,
+            commandId: command.commandId,
+            ordinal: 0,
+            accepted: false,
+            rejectionCode: 'stale-revision' as const,
+            revision: 0,
+          };
+        }
+        return originalSubmit(command);
+      });
+
+      expect(await session.sendCommand({ kind: 'ready', ready: true })).toBe(true);
+
+      expect(snapshotFetch).not.toHaveBeenCalled();
+      expect(
+        session.getSnapshot().commands.some((command) => command.commandId === 'resync-peer-ready'),
+      ).toBe(true);
+    } finally {
+      session.dispose();
+    }
+  });
+
   it('restores the receiptsUnsupported verification guard', async () => {
     const harness = createHarness({
       guardStorage: {

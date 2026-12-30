@@ -448,13 +448,16 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
       expect(harness.channels).toHaveLength(1);
     });
     const channel = harness.channels[0];
-    expect(channel?.topic).toBe(`havoc-multiplayer-room-${ROOM_ID}`);
-    expect(channel?.postgresHandlers.map((handler) => handler.table)).toEqual([
-      'havoc_multiplayer_rooms',
-      'havoc_multiplayer_room_commands',
-    ]);
+    expect(channel?.topic).toBe(`havoc-multiplayer:${ROOM_ID}`);
+    expect(channel?.options).toEqual({
+      config: { private: true, broadcast: { self: false, ack: false } },
+    });
+    expect(harness.authCalls).toContain('setAuth');
+    expect(channel?.postgresHandlers).toEqual([]);
+    expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
+    expect(invalidations).toHaveLength(0);
 
-    channel?.triggerPostgresChange();
+    channel?.triggerBroadcast({ revision: 3 });
     await waitFor(() => {
       expect(invalidations.length).toBeGreaterThan(0);
     });
@@ -462,8 +465,56 @@ describe('havoc multiplayer supabase transport protocol pins', () => {
     subscription.unsubscribe();
     await waitFor(() => {
       expect(channel?.unsubscribed).toBe(true);
-      expect(harness.removedChannels).toContain(`havoc-multiplayer-room-${ROOM_ID}`);
+      expect(harness.removedChannels).toContain(`havoc-multiplayer:${ROOM_ID}`);
     });
+  });
+
+  it('broadcasts a room-changed hint only after accepted mutations', async () => {
+    const { harness, transport } = setupTransport();
+    const subscription = transport.subscribe(ROOM_ID, () => {});
+    await waitFor(() => {
+      expect(harness.channels).toHaveLength(1);
+    });
+
+    harness.setRpc('havoc_multiplayer_command_submit', () => ({
+      accepted: true,
+      ordinal: 4,
+      revision: 5,
+      commandId: 'cmd-hint-1',
+    }));
+    await transport.submitCommand({
+      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+      roomId,
+      commandId: commandIdSchema.parse('cmd-hint-1'),
+      actorParticipantId: 'p1',
+      payload: { kind: 'ready' },
+      expectedRevision: 4,
+    });
+    expect(harness.broadcastSends).toEqual([
+      {
+        topic: `havoc-multiplayer:${ROOM_ID}`,
+        message: {
+          type: 'broadcast',
+          event: 'room-changed',
+          payload: { revision: 5, ordinal: 4 },
+        },
+      },
+    ]);
+
+    harness.setRpc('havoc_multiplayer_command_submit', () => ({
+      accepted: false,
+      rejectionCode: 'stale-revision',
+      revision: 6,
+    }));
+    await transport.submitCommand({
+      schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+      roomId,
+      commandId: commandIdSchema.parse('cmd-hint-2'),
+      actorParticipantId: 'p2',
+      payload: { kind: 'ready' },
+    });
+    expect(harness.broadcastSends).toHaveLength(1);
+    subscription.unsubscribe();
   });
 
   it('verification, fallback, and timeout keep their RPC shapes', async () => {

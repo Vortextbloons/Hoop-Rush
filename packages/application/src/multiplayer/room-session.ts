@@ -1,4 +1,4 @@
-import { canonicalJson, idSchema, type Id } from '@hoop-rush/data-contracts';
+import { idSchema, type Id } from '@hoop-rush/data-contracts';
 import {
   CoalescedTask,
   SessionEvents,
@@ -178,7 +178,7 @@ export abstract class RoomSession<
       config.tickMs ?? 250,
       () => {
         this.now = this.deps.now();
-        this.publish();
+        if (this.shouldPublishTick()) this.publish();
         this.tick();
       },
     );
@@ -257,6 +257,16 @@ export abstract class RoomSession<
 
   protected tick(): void {}
 
+  /**
+   * Whether a tick should mirror the full snapshot before `tick()` runs.
+   * Defaults to publishing on every tick because series modes derive visible
+   * countdowns and progress from `now`; modes whose tick duties publish only
+   * on real changes override this to skip idle mirrors.
+   */
+  protected shouldPublishTick(): boolean {
+    return true;
+  }
+
   /** Fired by the pending-ready coordinator; series and duel modes override. */
   readyForNextGame(): Promise<void> {
     return Promise.resolve();
@@ -297,16 +307,22 @@ export abstract class RoomSession<
     const transport = this.deps.transport;
     const repository = this.deps.repository;
     try {
-      await this.loadAssets();
-      if (!attachment.current()) return;
-      const membership = this.deps.loadMembership(roomId);
-      if (!membership && this.membershipRequired()) {
+      if (this.membershipRequired() && !this.deps.loadMembership(roomId)) {
         this.error = this.missingMembershipMessage;
         this.publish();
         return;
       }
-      const resumed = await transport.resume(roomId);
+      // Assets and resume are independent reads; run them together and keep
+      // the historical error precedence (assets before resume) by surfacing
+      // settled rejections in that order.
+      const [assetsResult, resumeResult] = await Promise.allSettled([
+        (async () => this.loadAssets())(),
+        (async () => transport.resume(roomId))(),
+      ]);
       if (!attachment.current()) return;
+      if (assetsResult.status === 'rejected') throw assetsResult.reason;
+      if (resumeResult.status === 'rejected') throw resumeResult.reason;
+      const resumed = resumeResult.value;
       this.participantId = resumed.membership.participantId;
       this.deps.saveMembership(resumed.membership);
       this.applySnapshot(resumed.snapshot);
@@ -314,14 +330,14 @@ export abstract class RoomSession<
         this.publish();
         return;
       }
-      const restored = await repository.loadActive(roomId);
+      const [restored, completed, rows] = await Promise.all([
+        (async () => repository.loadActive(roomId))(),
+        (async () => repository.loadCompleted(roomId))(),
+        (async () => repository.loadResults(roomId))(),
+      ]);
       if (!attachment.current()) return;
       if (restored) this.restoreStoredState(restored);
-      const completed = await repository.loadCompleted(roomId);
-      if (!attachment.current()) return;
       if (completed) this.onCompletedRestored(completed);
-      const rows = await repository.loadResults(roomId);
-      if (!attachment.current()) return;
       if (rows.length > 0) this.mergeOutputs(rows);
       this.lifecycle.track(
         attachment,
@@ -404,9 +420,17 @@ export abstract class RoomSession<
       return;
     }
     const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
+    const previous = this.snapshot;
+    // Keep the previous series object while the server version is unchanged
+    // so downstream reference-keyed memos survive identical re-reads without
+    // serializing the series on every snapshot.
     this.snapshot =
-      this.snapshot && canonicalJson(this.snapshot.series) === canonicalJson(snapshot.series)
-        ? { ...snapshot, series: this.snapshot.series }
+      previous !== null &&
+      previous.series !== undefined &&
+      previous.series !== snapshot.series &&
+      snapshot.revision === previous.revision &&
+      snapshot.commandCount === previous.commandCount
+        ? { ...snapshot, series: previous.series }
         : snapshot;
     if (this.seriesFlow.observe(snapshot.phase, broadcastGame)) {
       this.progress = 0;

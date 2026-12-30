@@ -213,6 +213,7 @@ class FakeHavocRunner {
 type SessionInternals = {
   syncFromServer: () => Promise<void>;
   applySnapshot: (snapshot: HavocMultiplayerRoomSnapshot) => void;
+  rebuildDraft: () => void;
   startTimers: () => void;
   progress: number;
 };
@@ -683,6 +684,37 @@ describe('HavocMultiplayerSession draft and series', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     commandCounter = 0;
+  });
+
+  it('reuses the replayed draft for an unchanged log and still rejects a mismatched server draft', async () => {
+    const h = await createHarness({ rng: () => 0 });
+    await attachDrafting(h);
+    const internals = h.internals();
+    const firstDraft = h.session.getSnapshot().draft;
+    expect(firstDraft).not.toBeNull();
+    if (firstDraft === null) return;
+
+    internals.rebuildDraft();
+    expect(h.session.getSnapshot().draft).toBe(firstDraft);
+
+    const snapshot = must(h.session.getSnapshot().snapshot, 'room snapshot');
+    const serverDraft = must(snapshot.draft, 'server draft');
+    const offer = must(serverDraft.offer, 'draft offer');
+    const tamperedOfferId = offer.offerId.replace(/.$/, offer.offerId.endsWith('a') ? 'b' : 'a');
+    internals.applySnapshot({
+      ...snapshot,
+      draft: {
+        ...serverDraft,
+        offer: { ...offer, offerId: tamperedOfferId },
+      },
+    });
+    internals.rebuildDraft();
+    expect(h.session.getSnapshot().draft?.offer?.offerId).toBe(tamperedOfferId);
+
+    internals.applySnapshot(snapshot);
+    internals.rebuildDraft();
+    expect(h.session.getSnapshot().draft).toBe(firstDraft);
+    h.session.dispose();
   });
 
   it('drafts ten picks and completes the series with a persisted recap', async () => {

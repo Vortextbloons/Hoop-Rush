@@ -62,6 +62,9 @@ class SyncOnlySession extends RoomSession<
   rebuiltWith: readonly TestCommand[] | null = null;
   persistActiveCalls = 0;
   afterSynchronizedCalls = 0;
+  assetGate: Promise<void> | null = null;
+  assetCalls = 0;
+  publishTicks = true;
 
   constructor(deps: TestDeps) {
     super(deps, { retryMs: 1000, readyWindowMs: 1000 });
@@ -70,7 +73,20 @@ class SyncOnlySession extends RoomSession<
   protected readonly missingMembershipMessage = 'no membership';
 
   protected loadAssets(): Promise<void> {
-    return Promise.resolve();
+    this.assetCalls += 1;
+    return this.assetGate ?? Promise.resolve();
+  }
+
+  protected shouldPublishTick(): boolean {
+    return this.publishTicks;
+  }
+
+  peekSnapshot(): TestSnapshot | null {
+    return this.snapshot;
+  }
+
+  apply(next: TestSnapshot): void {
+    this.applySnapshot(next);
   }
 
   protected resetModeState(): void {}
@@ -126,6 +142,20 @@ function createHarness(stored: { seed: number } | null = null) {
   return { deps, session: new SyncOnlySession(deps) };
 }
 
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  let reject!: (error: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+async function flushMicrotasks(): Promise<void> {
+  for (let turn = 0; turn < 20; turn += 1) await Promise.resolve();
+}
+
 describe('RoomSession synchronization base', () => {
   it('syncs, persists, and runs after-sync flows without series execution hooks', async () => {
     const { session } = createHarness();
@@ -138,6 +168,132 @@ describe('RoomSession synchronization base', () => {
     const appendedBefore = session.appended.length;
     await session.refresh();
     expect(session.appended.length).toBe(appendedBefore);
+  });
+
+  it('loads assets and resumes in parallel, then reads durable state in parallel', async () => {
+    const { deps, session } = createHarness({ seed: 3 });
+    const assets = deferred<undefined>();
+    const resumed = deferred<Awaited<ReturnType<TestDeps['transport']['resume']>>>();
+    const active = deferred<{ seed: number } | null>();
+    let resumeCalls = 0;
+    const repositoryCalls: string[] = [];
+    session.assetGate = assets.promise;
+    deps.transport.resume = () => {
+      resumeCalls += 1;
+      return resumed.promise;
+    };
+    deps.repository.loadActive = () => {
+      repositoryCalls.push('active');
+      return active.promise;
+    };
+    deps.repository.loadCompleted = () => {
+      repositoryCalls.push('completed');
+      return Promise.resolve(null);
+    };
+    deps.repository.loadResults = () => {
+      repositoryCalls.push('results');
+      return Promise.resolve([]);
+    };
+
+    const attaching = session.attach('room-1');
+    await flushMicrotasks();
+    expect(session.assetCalls).toBe(1);
+    expect(resumeCalls).toBe(1);
+    expect(repositoryCalls).toEqual([]);
+
+    resumed.resolve({
+      snapshot,
+      membership: { participantId: 'p1' as const, roomId: 'room-1', code: '0000' },
+    });
+    await flushMicrotasks();
+    // Resume alone does not unlock the durable reads: assets must settle too.
+    expect(repositoryCalls).toEqual([]);
+
+    assets.resolve(undefined);
+    await flushMicrotasks();
+    expect(repositoryCalls).toEqual(['active', 'completed', 'results']);
+
+    active.resolve({ seed: 3 });
+    await attaching;
+    expect(session.restored).toEqual([{ seed: 3 }]);
+    session.dispose();
+  });
+
+  it('refuses a required missing membership before loading assets or resuming', async () => {
+    const { deps, session } = createHarness();
+    let resumeCalls = 0;
+    deps.loadMembership = () => null;
+    deps.transport.resume = () => {
+      resumeCalls += 1;
+      return Promise.resolve({
+        snapshot,
+        membership: { participantId: 'p1' as const, roomId: 'room-1', code: '0000' },
+      });
+    };
+
+    await session.attach('room-1');
+
+    expect(session.assetCalls).toBe(0);
+    expect(resumeCalls).toBe(0);
+    session.dispose();
+  });
+
+  it('surfaces an asset failure ahead of a resume failure', async () => {
+    const { deps, session } = createHarness();
+    let savedMemberships = 0;
+    session.assetGate = Promise.reject(new Error('assets unavailable'));
+    deps.transport.resume = () => Promise.reject(new Error('resume unavailable'));
+    deps.saveMembership = () => {
+      savedMemberships += 1;
+    };
+
+    await session.attach('room-1');
+
+    expect(session.peekSnapshot()).toBeNull();
+    expect(savedMemberships).toBe(0);
+    session.dispose();
+  });
+
+  it('preserves the series object only while revision and command count are unchanged', async () => {
+    const { session } = createHarness();
+    await session.attach('room-1');
+    const seriesA = { games: [] };
+    const seriesB = { games: [] };
+
+    session.apply({ ...snapshot, series: seriesA });
+    expect(session.peekSnapshot()?.series).toBe(seriesA);
+    session.apply({ ...snapshot, series: seriesB });
+    expect(session.peekSnapshot()?.series).toBe(seriesA);
+    session.apply({ ...snapshot, revision: 2, commandCount: 2, series: seriesB });
+    expect(session.peekSnapshot()?.series).toBe(seriesB);
+    session.dispose();
+  });
+
+  it('skips tick publishes when shouldPublishTick is false but still runs ticks', async () => {
+    const tickSlot: { callback: (() => void) | null } = { callback: null };
+    const scheduleTick: TickScheduler = (tick) => {
+      tickSlot.callback = tick;
+      return () => {};
+    };
+    const { deps } = createHarness();
+    deps.scheduleTick = scheduleTick;
+    const session = new SyncOnlySession(deps);
+    session.publishTicks = false;
+    await session.attach('room-1');
+    expect(tickSlot.callback).not.toBeNull();
+
+    let publishes = 0;
+    session.subscribe(() => {
+      publishes += 1;
+    });
+    tickSlot.callback?.();
+    tickSlot.callback?.();
+    expect(publishes).toBe(0);
+
+    session.publishTicks = true;
+    tickSlot.callback?.();
+    expect(publishes).toBe(1);
+    session.dispose();
   });
 
   it('restores stored state before the first sync and stops after dispose', async () => {

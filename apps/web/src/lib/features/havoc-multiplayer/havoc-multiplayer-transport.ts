@@ -388,10 +388,33 @@ export function createHavocMultiplayerTransport(
   const loadDraftAssets = options?.loadDraftAssets ?? loadHavocMultiplayerDraftAssets;
   let replayedDraft: {
     settingsKey: string;
-    commandsKey: string;
     rows: HavocMultiplayerCommandRow[];
     draft: HavocMultiplayerDraftState;
   } | null = null;
+  // Append-only log rows are immutable per command_id, so identity of the
+  // (ordinal, command_id, actor) sequence proves the payloads are unchanged
+  // without serializing the whole log on every sync.
+  function sameCommandLog(
+    previous: readonly HavocMultiplayerCommandRow[],
+    next: readonly HavocMultiplayerCommandRow[],
+  ): boolean {
+    if (previous === next) return true;
+    if (previous.length !== next.length) return false;
+    for (let index = 0; index < previous.length; index += 1) {
+      const before = previous[index];
+      const current = next[index];
+      if (
+        before === undefined ||
+        current === undefined ||
+        before.ordinal !== current.ordinal ||
+        before.command_id !== current.command_id ||
+        before.actor_participant_id !== current.actor_participant_id
+      ) {
+        return false;
+      }
+    }
+    return true;
+  }
   let acceptedLog: { roomId: string; rows: HavocMultiplayerCommandRow[] } | null = null;
   async function draftFromRow(
     row: HavocMultiplayerRoomRow,
@@ -418,15 +441,13 @@ export function createHavocMultiplayerTransport(
     const variant = havocMultiplayerVariantSchema.parse(row.variant);
     const settingsKey = JSON.stringify([row.id, rootSeed, variant, versions]);
     const cached = replayedDraft?.settingsKey === settingsKey ? replayedDraft : null;
-    if (cached?.rows === commandRows) return cached.draft;
-    const commands = commandRows.map((command) =>
-      havocMultiplayerCommandPayloadSchema.parse(command.payload),
-    );
-    const commandsKey = JSON.stringify(commands);
-    if (cached?.commandsKey === commandsKey) {
+    if (cached && sameCommandLog(cached.rows, commandRows)) {
       cached.rows = commandRows;
       return cached.draft;
     }
+    const commands = commandRows.map((command) =>
+      havocMultiplayerCommandPayloadSchema.parse(command.payload),
+    );
     const assets = await loadDraftAssets();
     const draft = replayHavocMultiplayerDraft({
       rootSeed,
@@ -438,7 +459,7 @@ export function createHavocMultiplayerTransport(
         rulesVersion: versions.rulesVersion,
       },
     });
-    replayedDraft = { settingsKey, commandsKey, rows: commandRows, draft };
+    replayedDraft = { settingsKey, rows: commandRows, draft };
     return draft;
   }
   return createRoomTransport(
@@ -452,7 +473,7 @@ export function createHavocMultiplayerTransport(
       memberColumns: MEMBER_COLUMNS,
       commandColumns: COMMAND_COLUMNS,
       syncMode: 'havoc',
-      topic: (roomId) => `havoc-multiplayer-room-${roomId}`,
+      topic: (roomId) => `havoc-multiplayer:${roomId}`,
       codeSchema: havocMultiplayerRoomCodeSchema,
       commandSchema: havocMultiplayerCommandSchema,
       commandSchemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,

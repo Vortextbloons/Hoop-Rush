@@ -238,6 +238,17 @@ export class FixedFiveRoomSession extends RoomSession<
     this.runAutoFlows();
   }
 
+  // Idle ticks still run every duty in `tick()`, but mirroring the full
+  // snapshot four-plus times a second is wasted work: the simulation,
+  // verification, reveal, and notice flows publish themselves when they
+  // change state, and the pick clock runs on the web controller's own clock.
+  // Only time-derived mirrors that nothing else publishes — an active
+  // broadcast window and the duel ready countdown — need tick publishes.
+  protected shouldPublishTick(): boolean {
+    if (this.snapshot?.broadcast) return true;
+    return this.duelReadyCountdownMs() !== null;
+  }
+
   protected tick(): void {
     if (this.disposed) return;
     // The series-tick duties that apply to Fixed Five (propose/confirm,
@@ -1037,10 +1048,6 @@ export class FixedFiveRoomSession extends RoomSession<
         payload,
         expectedRevision: this.snapshot?.revision,
         resync: async () => {
-          try {
-            const fresh = await this.sessionDeps.transport.snapshot(this.roomIdValue);
-            if (!this.isDisposed()) this.applySnapshot(fresh);
-          } catch {}
           await this.sync();
           return this.snapshot?.revision;
         },

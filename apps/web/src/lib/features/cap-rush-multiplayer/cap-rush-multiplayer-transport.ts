@@ -44,6 +44,9 @@ interface CommandRow {
 
 const roomMetadataSchema = capRushMultiplayerRoomSnapshotSchema.omit({ state: true });
 
+/** How long a measured server-clock offset stays trusted between bids. */
+const CLOCK_OFFSET_TTL_MS = 60_000;
+
 function freshGames(
   next: CapRushMultiplayerState | null | undefined,
   previous: CapRushMultiplayerState | null | undefined,
@@ -75,11 +78,12 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     null;
   private readonly rooms = createRealtimeRoomRegistry({
     label: 'Cap Rush',
-    roomsTable: 'cap_rush_multiplayer_rooms',
-    commandsTable: 'cap_rush_multiplayer_room_commands',
     topic: (roomId) => `cap-rush-multiplayer:${roomId}`,
     getClient: getMultiplayerClient,
   });
+  private clockOffsetMs: number | null = null;
+  private clockOffsetMeasuredAtMs = 0;
+  private clockFetch: Promise<string> | null = null;
 
   async create(input: CapRushMultiplayerCreateInput): Promise<CapRushMultiplayerRoomMembership> {
     const data = await getCapRushMultiplayerData();
@@ -335,11 +339,41 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     return this.submitWithSnapshot(input, snapshot, acceptedAtIso);
   }
 
+  private serverNowIso(): string | null {
+    if (this.clockOffsetMs === null) return null;
+    if (Date.now() - this.clockOffsetMeasuredAtMs > CLOCK_OFFSET_TTL_MS) return null;
+    return new Date(Date.now() + this.clockOffsetMs).toISOString();
+  }
+
+  private invalidateClockOffset(): void {
+    this.clockOffsetMs = null;
+    this.clockOffsetMeasuredAtMs = 0;
+  }
+
   private async clockNow(): Promise<string> {
-    const client = await getMultiplayerClient();
-    const clock = await client.rpc('cap_rush_multiplayer_clock');
-    if (clock.error) throw new Error(clock.error.message);
-    return capRushMultiplayerAcceptedAt(clock.data);
+    const cached = this.serverNowIso();
+    if (cached !== null) return cached;
+    if (this.clockFetch !== null) return this.clockFetch;
+    const fetchClock = (async (): Promise<string> => {
+      const client = await getMultiplayerClient();
+      const localBeforeMs = Date.now();
+      const clock = await client.rpc('cap_rush_multiplayer_clock');
+      const localAfterMs = Date.now();
+      if (clock.error) throw new Error(clock.error.message);
+      const iso = capRushMultiplayerAcceptedAt(clock.data);
+      const serverMs = Date.parse(iso);
+      if (Number.isFinite(serverMs)) {
+        this.clockOffsetMs = serverMs - (localBeforeMs + localAfterMs) / 2;
+        this.clockOffsetMeasuredAtMs = localAfterMs;
+      }
+      return iso;
+    })();
+    this.clockFetch = fetchClock;
+    try {
+      return await fetchClock;
+    } finally {
+      if (this.clockFetch === fetchClock) this.clockFetch = null;
+    }
   }
 
   private async submitWithSnapshot(
@@ -400,6 +434,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
     });
     if (result.error) throw new Error(result.error.message);
     const receipt = recordOf(result.data);
+    if (receipt['rejectionCode'] === 'stale-revision') this.invalidateClockOffset();
     if (
       receipt.accepted === true &&
       typeof receipt.revision === 'number' &&
@@ -423,6 +458,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
         games: freshGames(projected.state, state),
         updatedAtIso: new Date().toISOString(),
       });
+      this.rooms.notify(input.roomId, { revision: receipt.revision, ordinal: receipt.ordinal });
     }
     return {
       roomId: snapshot.roomId,
@@ -463,12 +499,14 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
       p_target: targetParticipantId,
     });
     if (result.error) throw new Error(result.error.message);
+    this.rooms.notify(roomId);
   }
 
   async leave(roomId: string): Promise<void> {
     const client = await getMultiplayerClient();
     const result = await client.rpc('cap_rush_multiplayer_room_leave', { p_room_id: roomId });
     if (result.error) throw new Error(result.error.message);
+    this.rooms.notify(roomId);
   }
 
   async verificationChallenge(roomId: string): Promise<string> {
@@ -492,6 +530,7 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
       p_receipt: receipt,
     });
     if (result.error) throw new Error(result.error.message);
+    this.rooms.notify(roomId);
   }
 
   async complete(roomId: string, resultDigest: string): Promise<void> {
@@ -501,12 +540,14 @@ export class CapRushMultiplayerSupabaseTransport implements CapRushMultiplayerTr
       p_result_digest: resultDigest,
     });
     if (result.error) throw new Error(result.error.message);
+    this.rooms.notify(roomId);
   }
 
   async fail(roomId: string): Promise<void> {
     const client = await getMultiplayerClient();
     const result = await client.rpc('cap_rush_multiplayer_room_fail', { p_room_id: roomId });
     if (result.error) throw new Error(result.error.message);
+    this.rooms.notify(roomId);
   }
 }
 

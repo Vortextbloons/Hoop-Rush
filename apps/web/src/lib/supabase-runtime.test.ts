@@ -4,7 +4,9 @@ import {
   createFakeSupabaseHarness,
   type FakeSupabaseHarness,
 } from '#lib/testing/fake-supabase-client.js';
+import { waitFor } from '#lib/testing/wait-for.js';
 import {
+  createRealtimeRoomRegistry,
   fetchRoomRows,
   readRoomParticipant,
   resolveRoomTimeout,
@@ -225,5 +227,69 @@ describe('supabase runtime RPC decoders', () => {
     await expect(
       resolveRoomTimeout({ client, rpc: 'demo_timeout_resolve', roomId: ROOM_ID }),
     ).rejects.toThrow();
+  });
+});
+
+describe('realtime room registry (authorized private broadcast)', () => {
+  it('syncs auth, opens a private room-changed channel, and hints subscribers', async () => {
+    const { harness, client } = setup();
+    const registry = createRealtimeRoomRegistry({
+      label: 'Demo',
+      topic: (roomId) => `demo:${roomId}`,
+      getClient: () => Promise.resolve(client),
+    });
+
+    // A hint with no subscribed channel is a silent no-op, never an error.
+    registry.notify(ROOM_ID, { revision: 1 });
+    expect(harness.broadcastSends).toEqual([]);
+
+    let changes = 0;
+    const errors: Error[] = [];
+    const subscription = registry.subscribe(
+      ROOM_ID,
+      () => {
+        changes += 1;
+      },
+      (error) => errors.push(error),
+    );
+    await waitFor(() => {
+      expect(harness.channels).toHaveLength(1);
+    });
+    const channel = harness.channels[0];
+    expect(channel?.topic).toBe(`demo:${ROOM_ID}`);
+    expect(channel?.options).toEqual({
+      config: { private: true, broadcast: { self: false, ack: false } },
+    });
+    expect(harness.authCalls.indexOf('setAuth')).toBeGreaterThan(
+      harness.authCalls.indexOf('getSession'),
+    );
+    expect(channel?.postgresHandlers).toEqual([]);
+    expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
+    // The initial SUBSCRIBED must not double-fire: attach already syncs.
+    expect(changes).toBe(0);
+
+    channel?.triggerBroadcast({ revision: 2 });
+    expect(changes).toBe(1);
+
+    registry.notify(ROOM_ID, { revision: 3 });
+    expect(harness.broadcastSends).toEqual([
+      {
+        topic: `demo:${ROOM_ID}`,
+        message: { type: 'broadcast', event: 'room-changed', payload: { revision: 3 } },
+      },
+    ]);
+    registry.notify(OTHER_ROOM_ID, { revision: 9 });
+    expect(harness.broadcastSends).toHaveLength(1);
+
+    channel?.triggerStatus('CHANNEL_ERROR');
+    expect(errors).toHaveLength(1);
+    channel?.triggerStatus('SUBSCRIBED');
+    expect(changes).toBe(2);
+
+    subscription.unsubscribe();
+    await waitFor(() => {
+      expect(channel?.unsubscribed).toBe(true);
+      expect(harness.removedChannels).toContain(`demo:${ROOM_ID}`);
+    });
   });
 });

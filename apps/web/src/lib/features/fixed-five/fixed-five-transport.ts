@@ -205,6 +205,7 @@ export function createFixedFiveTransport(
       roomColumns: ROOM_COLUMNS,
       memberColumns: MEMBER_COLUMNS,
       syncMode: 'fixed-five',
+      topic: (roomId) => `fixed-five:${roomId}`,
       codeSchema: fixedFiveRoomCodeSchema,
       commandSchema: fixedFiveCommandSchema,
       memberFallback,

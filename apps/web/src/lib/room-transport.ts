@@ -341,11 +341,21 @@ export function createRoomTransport<
 
   const registry = createRealtimeRoomRegistry({
     label: descriptor.label,
-    roomsTable: descriptor.roomsTable,
-    commandsTable: descriptor.commandsTable,
     topic,
     getClient,
   });
+
+  // A broadcast is only a wake-up hint for the other seat; it must never
+  // delay or fail the RPC that already committed.
+  function notifyRoom(
+    roomId: string,
+    hint?: { revision?: number | undefined; ordinal?: number | undefined },
+  ): void {
+    registry.notify(roomId, {
+      ...(hint?.revision !== undefined ? { revision: hint.revision } : {}),
+      ...(hint?.ordinal !== undefined ? { ordinal: hint.ordinal } : {}),
+    });
+  }
 
   return {
     async create(settingsInput: SettingsInput) {
@@ -475,6 +485,7 @@ export function createRoomTransport<
       );
       if (response.error) throw new Error(`command failed: ${response.error.message}`);
       const result = rpcCommandResult(response.data);
+      if (result.accepted) notifyRoom(command.roomId, result);
       return descriptor.receipt(command, result, commandId);
     },
     async verificationChallenge(roomId: string) {
@@ -508,7 +519,7 @@ export function createRoomTransport<
     ) {
       const client = await getClient();
       await ensureAnonymous(client);
-      return commitRoomFallback({
+      const committed = await commitRoomFallback({
         client,
         rpc: rpc('commit_fallback'),
         roomId,
@@ -516,6 +527,8 @@ export function createRoomTransport<
         payload,
         expectedRevision,
       });
+      if (committed.stored) notifyRoom(roomId, committed);
+      return committed;
     },
     async resolveTimeout(roomId: string) {
       const client = await getClient();
@@ -525,6 +538,7 @@ export function createRoomTransport<
         rpc: rpc('timeout_resolve'),
         roomId,
       });
+      if (timeout !== null) notifyRoom(roomId, timeout);
       return timeout === null ? null : timeoutReceipt(timeout);
     },
     async removeGuest(roomId: string, targetParticipantId: RoomParticipantId) {
@@ -536,6 +550,7 @@ export function createRoomTransport<
           p_target: targetParticipantId,
         });
         if (response.error) throw new Error(`remove-guest failed: ${response.error.message}`);
+        notifyRoom(roomId);
         return fetchSnapshot(roomId);
       }
       const commandId = commandIdSchema.parse(randomUUID());
@@ -550,6 +565,7 @@ export function createRoomTransport<
       if (!result.accepted) {
         throw new Error(`remove-guest failed: ${result.rejectionCode ?? 'rejected'}`);
       }
+      notifyRoom(roomId, result);
       return fetchSnapshot(roomId);
     },
     async leave(roomId: string) {
@@ -557,6 +573,7 @@ export function createRoomTransport<
       await ensureAnonymous(client);
       const response = await client.rpc(rpc('leave'), { p_room_id: roomId });
       if (response.error) throw new Error(`leave failed: ${response.error.message}`);
+      notifyRoom(roomId);
     },
     async rematch(roomId: string) {
       const client = await getClient();
@@ -567,6 +584,7 @@ export function createRoomTransport<
       const payload = rpcRoomPayload(response.data, descriptor.codeSchema);
       const snapshot = await fetchSnapshot(payload.room_id);
       if (!payload.code) throw new Error('rematch failed: room code missing');
+      notifyRoom(roomId);
       return { snapshot, code: payload.code };
     },
     async complete(roomId: string, receiptId: string) {
@@ -581,6 +599,7 @@ export function createRoomTransport<
       const record = response.data as unknown as Record<string, unknown>;
       const phase = record['phase'];
       if (typeof phase !== 'string') throw new Error('complete failed: missing phase');
+      notifyRoom(roomId);
       return {
         completed: record['completed'] === true,
         phase: descriptor.parsePhase(phase),
@@ -595,6 +614,7 @@ export function createRoomTransport<
       const record = response.data as unknown as Record<string, unknown>;
       const phase = record['phase'];
       if (typeof phase !== 'string') throw new Error('fail failed: missing phase');
+      notifyRoom(roomId);
       return {
         failed: record['failed'] === true,
         phase: descriptor.parsePhase(phase),

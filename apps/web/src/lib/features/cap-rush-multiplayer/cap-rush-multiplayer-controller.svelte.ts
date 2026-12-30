@@ -34,12 +34,17 @@ import {
 } from './cap-rush-multiplayer-achievements.js';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler.js';
 
-const POLL_MS = 1_000;
+/**
+ * Fallback network poll only: private broadcast handles real-time peer wake-ups, so
+ * this stays slow (aligned closer to RoomSession's 15 s fallback) instead of
+ * hammering Supabase every second while healthy. The 1 s UI clock below is local.
+ */
+const POLL_MS = 10_000;
 /** Background tabs poll less often; returning to the tab refreshes immediately. */
-const HIDDEN_POLL_MS = 5_000;
+const HIDDEN_POLL_MS = 30_000;
 const CLOCK_MS = 1_000;
 /** Skip fallback network work while a realtime signal already advanced the room. */
-const RECOVERY_POLL_MS = 2_000;
+const RECOVERY_POLL_MS = 10_000;
 
 type Scheduler = (tick: () => void, intervalMs: number) => () => void;
 
@@ -89,6 +94,7 @@ export class CapRushMultiplayerController {
   private suppressedError: string | null = null;
   private lastSignalAt = 0;
   private pendingSignal = false;
+  private lastFollowUpSignalKey: string | null = null;
 
   constructor(roomId: string, deps: CapRushMultiplayerControllerDeps = {}) {
     this.roomId = roomId;
@@ -179,10 +185,17 @@ export class CapRushMultiplayerController {
     // while the network fallback is slowed in a background tab.
     this.clockTimer = setInterval(() => {
       this.nowMs = Date.now();
+      // Local deadline check: widening POLL_MS must never delay closing due auctions,
+      // so a due recruiting deadline is closed from the 1 s clock, not the network poll.
+      if (!this.disposed && !this.busy && this.state?.phase === 'recruiting') {
+        const deadlineAt = this.deadlineAtIso();
+        if (deadlineAt !== null && Date.parse(deadlineAt) <= this.nowMs) {
+          void this.tick(false);
+        }
+      }
     }, CLOCK_MS);
     this.stopNetworkTick = this.scheduleTick(() => {
-      this.nowMs = Date.now();
-      if (Date.now() - this.lastSignalAt >= RECOVERY_POLL_MS) void this.tick();
+      if (Date.now() - this.lastSignalAt >= RECOVERY_POLL_MS) void this.tick(true);
     }, POLL_MS);
   }
 
@@ -499,21 +512,48 @@ export class CapRushMultiplayerController {
     await this.run(() => this.session?.completeLeague());
   }
 
-  private async tick(): Promise<void> {
+  /**
+   * `allowRefresh` is the safety-net split: reactive ticks (after a publish, a
+   * progressed local action, or a clock deadline) run only actionable local steps
+   * and must not echo a redundant room sync when nothing is actionable, while
+   * fallback/load ticks may refresh the room when nothing else applies.
+   */
+  private async tick(allowRefresh = true): Promise<void> {
     if (this.disposed || this.busy || this.session === null) return;
-    const progressed = await this.advance();
+    const progressed = await this.advance(allowRefresh);
     if (progressed && !this.isDisposed()) this.scheduleFollowUp();
   }
 
-  private scheduleFollowUp(): void {
+  private scheduleFollowUp(options: { readonly force?: boolean } = {}): void {
     if (this.disposed || this.followUpTimer !== null) return;
+    const key = this.signalKey();
+    // A redundant publish (no-op sync, presence-only publish, or the echo of a
+    // local action that just ran) carries the same (revision, phase, deadline)
+    // as the last queued follow-up, so queuing another tick would be pointless.
+    if (!options.force && key === this.lastFollowUpSignalKey) return;
+    this.lastFollowUpSignalKey = key;
     this.followUpTimer = setTimeout(() => {
       this.followUpTimer = null;
-      void this.tick();
+      void this.tick(false);
     }, 0);
   }
 
-  private async advance(): Promise<boolean> {
+  private signalKey(): string {
+    const phase = this.view?.state.phase ?? this.state?.phase ?? '';
+    return `${String(this.revision())}|${phase}|${this.deadlineAtIso() ?? ''}`;
+  }
+
+  private deadlineAtIso(): string | null {
+    try {
+      const deadline =
+        typeof this.session?.deadline === 'function' ? this.session.deadline() : null;
+      return deadline?.atIso ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  private async advance(allowRefresh: boolean): Promise<boolean> {
     const state = this.state;
     if (state?.phase === 'postseason' && state.locked != null && state.postseason !== null) {
       const finals = capRushMultiplayerHumanFinals(state.locked, state.postseason);
@@ -522,7 +562,7 @@ export class CapRushMultiplayerController {
           (game) => !capRushPlaybackResolved(state.season, game.gameId, this.seat),
         );
         if (pending !== undefined) {
-          await this.refreshRoom();
+          if (allowRefresh) await this.refreshRoom();
           return false;
         }
         const waiting = finals.games.some((game) =>
@@ -531,7 +571,7 @@ export class CapRushMultiplayerController {
           ),
         );
         if (waiting) {
-          await this.refreshRoom();
+          if (allowRefresh) await this.refreshRoom();
           return false;
         }
         if (
@@ -545,8 +585,8 @@ export class CapRushMultiplayerController {
       }
     }
     if (state?.phase === 'recruiting') {
-      const deadline = this.session?.deadline() ?? null;
-      if (deadline !== null && Date.parse(deadline.atIso) <= this.nowMs) {
+      const deadlineAt = this.deadlineAtIso();
+      if (deadlineAt !== null && Date.parse(deadlineAt) <= this.nowMs) {
         const before = this.revision();
         await this.run(() => this.session?.closeDueAuctions());
         return this.revision() > before;
@@ -560,7 +600,7 @@ export class CapRushMultiplayerController {
       const pending = this.session?.pendingH2H() ?? null;
       if (pending !== null) {
         // Both seats must open and confirm the head-to-head broadcast before the slot advances.
-        await this.refreshRoom();
+        if (allowRefresh) await this.refreshRoom();
         return false;
       }
       const accepted = season.games.reduce((highest, game) => Math.max(highest, game.slot), 0);
@@ -581,7 +621,9 @@ export class CapRushMultiplayerController {
     ) {
       return this.progressed(() => this.simulatePlayoffStep());
     }
-    await this.refreshRoom();
+    // Nothing actionable locally: only the fallback/load path refreshes the room
+    // as a safety net. A reactive tick must not echo a sync right after a sync.
+    if (allowRefresh) await this.refreshRoom();
     return false;
   }
 
@@ -622,7 +664,9 @@ export class CapRushMultiplayerController {
         this.sync();
         if (this.pendingSignal) {
           this.pendingSignal = false;
-          this.scheduleFollowUp();
+          // The signal was folded into this action while busy; always re-check
+          // actionable local steps once, even if its key matched an earlier one.
+          this.scheduleFollowUp({ force: true });
         }
       }
     }

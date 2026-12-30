@@ -394,15 +394,18 @@ describe('fixed-five supabase transport protocol pins', () => {
       expect(harness.channels).toHaveLength(1);
     });
     const channel = harness.channels[0];
-    expect(channel?.topic).toBe(`fixed-five-room-${ROOM_ID}`);
+    expect(channel?.topic).toBe(`fixed-five:${ROOM_ID}`);
+    expect(channel?.options).toEqual({
+      config: { private: true, broadcast: { self: false, ack: false } },
+    });
+    expect(harness.authCalls).toContain('setAuth');
     expect(channel?.subscribed).toBe(true);
-    expect(channel?.postgresHandlers.map((handler) => handler.table)).toEqual([
-      'fixed_five_rooms',
-      'fixed_five_room_commands',
-    ]);
-    expect(channel?.postgresHandlers[0]?.filter).toBe(`id=eq.${ROOM_ID}`);
+    expect(channel?.postgresHandlers).toEqual([]);
+    expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
+    // The initial SUBSCRIBED must not double-fire: attach already syncs.
+    expect(invalidations).toHaveLength(0);
 
-    channel?.triggerPostgresChange();
+    channel?.triggerBroadcast({ revision: 4 });
     await waitFor(() => {
       expect(invalidations.length).toBeGreaterThan(0);
     });
@@ -410,8 +413,63 @@ describe('fixed-five supabase transport protocol pins', () => {
     subscription.unsubscribe();
     await waitFor(() => {
       expect(channel?.unsubscribed).toBe(true);
-      expect(harness.removedChannels).toContain(`fixed-five-room-${ROOM_ID}`);
+      expect(harness.removedChannels).toContain(`fixed-five:${ROOM_ID}`);
     });
+  });
+
+  it('broadcasts a room-changed hint only after accepted mutations', async () => {
+    const { harness, transport } = setupTransport();
+    const subscription = transport.subscribe(ROOM_ID, () => {});
+    await waitFor(() => {
+      expect(harness.channels).toHaveLength(1);
+    });
+
+    harness.setRpc('fixed_five_command_submit', () => ({
+      accepted: true,
+      ordinal: 5,
+      revision: 6,
+    }));
+    await transport.submitCommand({
+      schemaVersion: 1,
+      roomId,
+      commandId: commandIdSchema.parse('cmd-hint-1'),
+      actorParticipantId: 'p1',
+      payload: { kind: 'ready', ready: true },
+      expectedRevision: 5,
+    });
+    expect(harness.broadcastSends).toEqual([
+      {
+        topic: `fixed-five:${ROOM_ID}`,
+        message: {
+          type: 'broadcast',
+          event: 'room-changed',
+          payload: { revision: 6, ordinal: 5 },
+        },
+      },
+    ]);
+
+    harness.setRpc('fixed_five_command_submit', () => ({
+      accepted: false,
+      rejection_code: 'stale-revision',
+      revision: 7,
+    }));
+    await transport.submitCommand({
+      schemaVersion: 1,
+      roomId,
+      commandId: commandIdSchema.parse('cmd-hint-2'),
+      actorParticipantId: 'p2',
+      payload: { kind: 'ready', ready: false },
+    });
+    expect(harness.broadcastSends).toHaveLength(1);
+
+    harness.setRpc('fixed_five_leave', () => true);
+    await transport.leave(ROOM_ID, 'p1');
+    expect(harness.broadcastSends).toHaveLength(2);
+    expect(harness.broadcastSends[1]).toEqual({
+      topic: `fixed-five:${ROOM_ID}`,
+      message: { type: 'broadcast', event: 'room-changed', payload: {} },
+    });
+    subscription.unsubscribe();
   });
 
   it('reports realtime failures and refreshes after a successful rejoin', async () => {
@@ -435,8 +493,8 @@ describe('fixed-five supabase transport protocol pins', () => {
     const invalidated = mock(() => {});
     const subscription = transport.subscribe(ROOM_ID, invalidated);
     await waitFor(() => expect(harness.channels).toHaveLength(1));
-    harness.channels[0]?.triggerPostgresChange();
-    harness.channels[0]?.triggerPostgresChange();
+    harness.channels[0]?.triggerBroadcast({});
+    harness.channels[0]?.triggerBroadcast({});
     expect(invalidated.mock.calls.length).toBeGreaterThanOrEqual(2);
     expect(harness.selectQueries).toHaveLength(0);
     subscription.unsubscribe();

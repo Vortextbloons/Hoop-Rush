@@ -498,8 +498,6 @@ export function roomProtocolError(error: { message: string; details?: string | n
 
 export interface RealtimeRoomRegistryOptions {
   label: string;
-  roomsTable: string;
-  commandsTable?: string;
   topic: (roomId: string) => string;
   getClient: () => Promise<SupabaseClient>;
 }
@@ -510,6 +508,7 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
     {
       handlers: Map<() => void, ((error: Error) => void) | undefined>;
       channel: RealtimeChannel | null;
+      subscribed: boolean;
     }
   >();
 
@@ -522,10 +521,24 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
   }
 
   return {
+    notify(roomId: string, payload?: Record<string, unknown>): void {
+      const record = rooms.get(roomId);
+      const channel = record?.channel;
+      // Broadcast is only a wake-up hint: with no live subscribed channel the
+      // authoritative RPC + sync path still converges, so fail silently.
+      if (!record?.subscribed || !channel) return;
+      try {
+        Promise.resolve(
+          channel.send({ type: 'broadcast', event: 'room-changed', payload: payload ?? {} }),
+        ).catch(() => {});
+      } catch {
+        // Never let a hint break or delay the mutation that produced it.
+      }
+    },
     subscribe(roomId: string, handler: () => void, onError?: (error: Error) => void) {
       let record = rooms.get(roomId);
       if (!record) {
-        record = { handlers: new Map(), channel: null };
+        record = { handlers: new Map(), channel: null, subscribed: false };
         rooms.set(roomId, record);
       }
       record.handlers.set(handler, onError);
@@ -535,39 +548,33 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
           .getClient()
           .then(async (client) => {
             await ensureAnonymous(client);
+            // Private channels are authorized against the synced auth token.
+            await client.realtime.setAuth();
             const { REALTIME_SUBSCRIBE_STATES } = await loadSupabaseModule();
             const current = rooms.get(roomId);
             if (!current || current !== target || current.channel || current.handlers.size === 0)
               return;
-            const channel = client.channel(options.topic(roomId)).on(
-              'postgres_changes',
-              {
-                event: '*',
-                schema: 'public',
-                table: options.roomsTable,
-                filter: `id=eq.${roomId}`,
-              },
-              () => {
+            const channel = client
+              .channel(options.topic(roomId), {
+                config: { private: true, broadcast: { self: false, ack: false } },
+              })
+              .on('broadcast', { event: 'room-changed' }, () => {
                 invalidate(roomId);
-              },
-            );
-            if (options.commandsTable)
-              channel.on(
-                'postgres_changes',
-                {
-                  event: 'INSERT',
-                  schema: 'public',
-                  table: options.commandsTable,
-                  filter: `room_id=eq.${roomId}`,
-                },
-                () => {
-                  invalidate(roomId);
-                },
-              );
+              });
+            // The initial SUBSCRIBED must not invalidate: the session syncs
+            // right after subscribing. Only a SUBSCRIBED that follows a
+            // non-subscribed state (a reconnect) means changes may have
+            // landed while the channel was down.
+            let disconnected = false;
             current.channel = channel.subscribe((status) => {
               if (rooms.get(roomId) !== target) return;
-              if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) invalidate(roomId);
-              else {
+              if (status === REALTIME_SUBSCRIBE_STATES.SUBSCRIBED) {
+                target.subscribed = true;
+                if (disconnected) invalidate(roomId);
+                disconnected = false;
+              } else {
+                target.subscribed = false;
+                disconnected = true;
                 failed(
                   roomId,
                   new Error(`${options.label} realtime connection ${status.toLowerCase()}`),
