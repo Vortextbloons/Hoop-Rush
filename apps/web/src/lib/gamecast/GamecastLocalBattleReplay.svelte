@@ -59,7 +59,6 @@
 >
   {#snippet children(actions)}
     <GamecastBattleBroadcast
-      {result}
       {gameNumber}
       {frame}
       progress={playback.progress}

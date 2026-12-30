@@ -15,6 +15,7 @@
     buildFullCourtSeasonStats,
     fullCourtStandings,
     type FullCourtCatalogIndex,
+    type FullCourtPerkHealth,
     type FullCourtSeasonLock,
   } from '@hoop-rush/engine';
   import { recordLabel } from '#lib/format.js';
@@ -67,6 +68,7 @@
     onAdvance,
     onStartPlayoffs,
     health = null,
+    perkHealth = undefined,
     restingPlayerIds = [],
     onRestingChange,
     section = 'home',
@@ -93,6 +95,7 @@
     onAdvance: (count: number, acceptForfeit?: boolean, options?: FullCourtAdvanceOptions) => void;
     onStartPlayoffs: () => void;
     health?: FullCourtTeamHealth | null;
+    perkHealth?: FullCourtPerkHealth;
     restingPlayerIds?: readonly string[];
     onRestingChange?: (playerIds: readonly string[]) => void;
     section?: FullCourtSeasonSection;
@@ -135,6 +138,7 @@
       roster: userTeam?.roster ?? [],
       availability: userTeam?.availability ?? [],
       health,
+      perkHealth,
       fixture: nextUserFixture,
       restingPlayerIds,
     }),

@@ -136,3 +136,175 @@ describe('RewriteController minutes', () => {
     }
   });
 });
+
+describe('RewriteController.simulatePlayoffSeries', () => {
+  const USER = 'bulls';
+  const OPPONENT = 'celtics';
+
+  function seriesGame(winnerTeamId: string, ordinal: number) {
+    const homeTeamId = USER;
+    const awayTeamId = OPPONENT;
+    return {
+      gameId: `rw-r1-e0-g${String(ordinal)}`,
+      gameOrdinal: ordinal,
+      homeTeamId,
+      awayTeamId,
+      dayOffset: 0,
+      homePoints: winnerTeamId === homeTeamId ? 110 : 100,
+      awayPoints: winnerTeamId === awayTeamId ? 110 : 100,
+      winnerTeamId,
+    };
+  }
+
+  function userPlayoffGame(ordinal: number) {
+    return {
+      gameId: `rw-user-g${String(ordinal)}`,
+      phase: 'playoff',
+      round: 1,
+      seriesId: 'r1-e0',
+      slot: 0,
+      homeTeamId: USER,
+      awayTeamId: OPPONENT,
+      homePoints: 110,
+      awayPoints: 100,
+    } as never;
+  }
+
+  function seriesWithWinners(round: number, winners: readonly string[]) {
+    return {
+      seriesId: round === 1 ? 'r1-e0' : 'r2-e0',
+      round,
+      seriesSlot: 0,
+      highSeed: 1,
+      lowSeed: 8,
+      highTeamId: USER,
+      lowTeamId: OPPONENT,
+      games: winners.map((winner, index) => seriesGame(winner, index + 1)),
+    };
+  }
+
+  function playoffState(
+    series: ReturnType<typeof seriesWithWinners>[],
+    games: RewriteRunState['games'] = [],
+  ): RewriteRunState {
+    return minimalState({
+      completedRegularSlots: 82,
+      games,
+      playoffs: { series, championTeamId: null, userFinish: null },
+    });
+  }
+
+  function controllerWithScriptedWorker(firstRoundBestOf: 5 | 7, steps: RewriteRunState[]) {
+    const scenario = {
+      id: '1995-96-bulls',
+      teamId: USER,
+      eraId: '1990s',
+      nativeSystem: 'triangle',
+      firstRoundBestOf,
+      realPlayoffFinish: 'champion',
+      realChampion: true,
+      realWins: 72,
+      realLosses: 10,
+      realPlayoffWins: 15,
+      realPlayoffLosses: 3,
+      realPlayoffPointDifferential: 100,
+      fidelityMarginWins: 5,
+      teams: [
+        { teamId: USER, displayName: 'Chicago Bulls', abbreviation: 'CHI', roster: [] },
+        { teamId: OPPONENT, displayName: 'Boston Celtics', abbreviation: 'BOS', roster: [] },
+      ],
+    } as never;
+    const progressTotals: (number | undefined)[] = [];
+    let calls = 0;
+    const controller = new RewriteController({
+      repositories: {
+        rewriteRepository: { saveRun: () => Promise.resolve() },
+      } as never,
+      createWorker: (() => ({
+        simulatePlayoff: () => {
+          progressTotals.push(controller.progress?.total);
+          const next = steps[calls];
+          calls += 1;
+          if (next === undefined) throw new Error('unexpected extra playoff step');
+          return Promise.resolve(next);
+        },
+        dispose: () => undefined,
+      })) as never,
+      loadManifest: () => Promise.resolve({ eraSimulationProfiles: [{ eraId: '1990s' }] } as never),
+      loadEraProfile: () => Promise.resolve({} as never),
+    });
+    controller.catalog = { scenarios: [scenario] } as never;
+    controller.setSimSpeed('fast');
+    return { controller, calls: () => calls, progressTotals };
+  }
+
+  test('stops on the clinching win of a best-of-five first round (3 wins)', async () => {
+    const clinched = playoffState(
+      [seriesWithWinners(1, [USER, USER, OPPONENT, USER])],
+      [userPlayoffGame(4)],
+    );
+    const { controller, calls, progressTotals } = controllerWithScriptedWorker(5, [clinched]);
+    try {
+      controller.activeRun = playoffState([seriesWithWinners(1, [USER, USER, OPPONENT])]);
+      controller.activeRunId = controller.activeRun.runId;
+
+      await controller.simulatePlayoffSeries();
+
+      // Engine wins-needed is 3 in a bo5 opener: one worker step clinches and
+      // the loop stops instead of playing toward a 4th win.
+      expect(calls()).toBe(1);
+      expect(progressTotals).toEqual([2]);
+      expect(controller.error).toBeNull();
+      expect(controller.activeRun.playoffs.series[0]?.games).toHaveLength(4);
+    } finally {
+      controller.dispose();
+    }
+  });
+
+  test('later rounds stay best-of-seven even in a best-of-five scenario', async () => {
+    const stillTiedAhead = playoffState([seriesWithWinners(2, [USER, USER, USER, OPPONENT])]);
+    const clinched = playoffState(
+      [seriesWithWinners(2, [USER, USER, USER, OPPONENT, USER])],
+      [userPlayoffGame(5)],
+    );
+    const { controller, calls, progressTotals } = controllerWithScriptedWorker(5, [
+      stillTiedAhead,
+      clinched,
+    ]);
+    try {
+      controller.activeRun = playoffState([seriesWithWinners(2, [USER, USER, USER, OPPONENT])]);
+      controller.activeRunId = controller.activeRun.runId;
+
+      await controller.simulatePlayoffSeries();
+
+      // 3 wins do not close a round-2 series; the loop advances the sibling
+      // step and stops only once the 4th win lands.
+      expect(calls()).toBe(2);
+      expect(progressTotals).toEqual([3, 3]);
+      expect(controller.error).toBeNull();
+    } finally {
+      controller.dispose();
+    }
+  });
+
+  test('stops catching up once the next round series exists', async () => {
+    const nextRoundReady = playoffState([
+      seriesWithWinners(1, [USER, USER, USER]),
+      seriesWithWinners(2, []),
+    ]);
+    const { controller, calls, progressTotals } = controllerWithScriptedWorker(5, [nextRoundReady]);
+    try {
+      controller.activeRun = playoffState([seriesWithWinners(1, [USER, USER, USER])]);
+      controller.activeRunId = controller.activeRun.runId;
+
+      await controller.simulatePlayoffSeries();
+
+      expect(calls()).toBe(1);
+      expect(progressTotals).toEqual([7]);
+      expect(controller.error).toBeNull();
+      expect(controller.activeRun.playoffs.series).toHaveLength(2);
+    } finally {
+      controller.dispose();
+    }
+  });
+});

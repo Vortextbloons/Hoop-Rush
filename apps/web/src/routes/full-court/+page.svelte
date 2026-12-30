@@ -131,6 +131,11 @@
   const nextUserFixture = $derived(
     season ? fullCourtNextUserFixture(season.lock, season.checkpoint, playoff) : null,
   );
+  const perkHealth = $derived.by(() =>
+    current === null || nextUserFixture === null
+      ? undefined
+      : current.perkHealthForFixture(nextUserFixture),
+  );
   const filmRuntime = $derived(
     current?.playoffs?.checkpoint.perkRuntime ?? season?.checkpoint.perkRuntime,
   );
@@ -189,7 +194,8 @@
       : shares.reduce((sum, share) => sum + share, 0) / shares.length;
   });
   const defaultRotation = $derived(
-    userTeam && fullCourtStaffRotation(userTeam, health, nextUserFixture?.dayOffset ?? null),
+    userTeam &&
+      fullCourtStaffRotation(userTeam, health, nextUserFixture?.dayOffset ?? null, perkHealth),
   );
   const playback = $derived(current?.playback ?? null);
   /** The draft owns its full-width shell; every other branch uses the lg shell below. */
@@ -443,6 +449,7 @@
               {leagueThreePointShare}
               readOnly={playoff !== null && playoff.userOutcome.status !== 'pending'}
               health={health ?? null}
+              {perkHealth}
               dayOffset={nextUserFixture?.dayOffset ?? null}
               {art}
               busy={current.busy}
@@ -537,6 +544,7 @@
             draft={draft ?? null}
             index={current.index ?? null}
             health={health ?? null}
+            {perkHealth}
             restingPlayerIds={current.restingPlayerIds}
             busy={current.busy}
             simulating={current.simulating}

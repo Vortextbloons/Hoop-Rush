@@ -1,3 +1,6 @@
+import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
+import { seriesWinnerOf } from '@hoop-rush/engine';
+
 /** Shared shape for the conference bracket rendered by Cap Rush and Full Court. */
 export interface BracketSeries {
   readonly seriesId: string;
@@ -22,19 +25,13 @@ export interface BracketPlacement {
   readonly order: number;
 }
 
-export function bracketSeriesWins(series: Pick<BracketSeries, 'games'>, teamId: string): number {
-  return series.games.filter((game) => game.winnerTeamId === teamId).length;
-}
+export { seriesWinsOf as bracketSeriesWins } from '@hoop-rush/engine';
 
-/** Winner once a side reaches `neededWinsOf(series)` wins (best-of-seven by default). */
 export function bracketSeriesWinner(
-  series: Pick<BracketSeries, 'round' | 'highTeamId' | 'lowTeamId' | 'games'>,
-  neededWinsOf: (series: BracketSeries) => number = () => 4,
+  series: BracketSeries,
+  neededWinsOf?: (series: BracketSeries) => number,
 ): string | null {
-  const needed = neededWinsOf(series as BracketSeries);
-  if (bracketSeriesWins(series, series.highTeamId) >= needed) return series.highTeamId;
-  if (bracketSeriesWins(series, series.lowTeamId) >= needed) return series.lowTeamId;
-  return null;
+  return seriesWinnerOf(series, neededWinsOf?.(series) ?? NBA_PLAYOFF_SERIES_WINS);
 }
 
 /**

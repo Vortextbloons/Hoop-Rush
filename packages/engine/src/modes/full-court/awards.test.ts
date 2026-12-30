@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
+  fullCourtHistoryAwardsSchema,
   playerIdSchema,
   type FullCourtPlayerGameStats,
   type FullCourtPlayoffScore,
@@ -7,7 +8,11 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import { buildSimulationPlayer } from '@hoop-rush/test-fixtures';
-import { buildFullCourtAwards, buildFullCourtPlayerSeasonStats } from './awards.ts';
+import {
+  buildFullCourtAwards,
+  buildFullCourtPlayerSeasonStats,
+  restoreFullCourtAwards,
+} from './awards.ts';
 import type { FullCourtStandings } from './standings.ts';
 
 function makePlayer(
@@ -247,6 +252,20 @@ describe('full-court awards and player stats', () => {
     expect(awards.finalsMvp.winner?.player.playerId).toBe('p-star');
     expect(awards.leaders.scoring[0]?.playerId).toBe('p-star');
     expect(awards.leaders.blocks[0]?.playerId).toBe('p-def');
+
+    const archived = fullCourtHistoryAwardsSchema.parse(awards);
+    expect(archived.allLeagueFirst).toHaveLength(awards.allLeagueFirst.length);
+    const facts = { teams, standings, awards: archived };
+    const restored = restoreFullCourtAwards(facts, regularScores);
+    expect(restored).toEqual(awards);
+    expect(restored.mvp).toBe(archived.mvp);
+    expect(restored.allLeagueFirst === archived.allLeagueFirst).toBe(true);
+
+    delete archived.allLeagueFirst;
+    delete archived.allLeagueSecond;
+    const legacy = restoreFullCourtAwards(facts, regularScores);
+    expect(legacy.allLeagueFirst).toEqual(awards.allLeagueFirst);
+    expect(legacy.finalsMvp).toBe(archived.finalsMvp);
   });
 
   test('keeps a team-leading workload out of the Sixth Man race even when starts are missing', () => {

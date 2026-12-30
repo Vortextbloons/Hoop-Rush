@@ -43,6 +43,7 @@ import {
   buildFullCourtRegularSeason,
   assertFullCourtCoachingRoster,
   fullCourtDraftIndexOf,
+  fullCourtPerkHealth,
   fullCourtPlayoffView,
   fullCourtTrainingCampSeed,
   fullCourtUserNextPlayoffMatchup,
@@ -50,6 +51,7 @@ import {
   type FullCourtCatalogIndex,
   type FullCourtGameHealthOutcome,
   type FullCourtPerkEffects,
+  type FullCourtPerkHealth,
   type FullCourtPlayoffLock,
   type FullCourtPlayoffOpponentPreview,
   type FullCourtSeasonLock,
@@ -430,6 +432,7 @@ export class FullCourtController {
       health: this.#userTeamHealth(),
       fixture,
       restingPlayerIds,
+      perkHealth: this.perkHealthForFixture(fixture),
     });
   }
 
@@ -597,6 +600,11 @@ export class FullCourtController {
       insurance: reports.some((report) => report.kind === 'insurance-policy'),
       ...(filmExploit === undefined ? {} : { filmExploit }),
     };
+  }
+
+  /** Engine recovery modifiers for a user fixture, home perks included. */
+  perkHealthForFixture(fixture: FullCourtUserFixture): FullCourtPerkHealth | undefined {
+    return fullCourtPerkHealth(this.perkEffects(), 'user', fixture.userSide === 'home');
   }
 
   runPractice(requestedOpponentId?: string): Promise<void> {

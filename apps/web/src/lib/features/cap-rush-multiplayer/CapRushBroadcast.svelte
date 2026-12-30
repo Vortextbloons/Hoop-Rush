@@ -173,6 +173,6 @@
       </GamecastPlaybackControls>
     </header>
 
-    <GamecastBattleBroadcast {teamIdentity} theme="duel" {result} {frame} {progress} {localSide} />
+    <GamecastBattleBroadcast {teamIdentity} theme="duel" {frame} {progress} {localSide} />
   </Panel>
 {/if}

@@ -528,7 +528,7 @@ describe('Full Court team minutes', () => {
     expect(view.starters.some((row) => row.projection?.capped === true)).toBe(true);
   });
 
-  test('reads health into an availability label for the fixture day', () => {
+  test('projects health to the fixture day for availability labels', () => {
     const draft = customDraft();
     const health = {
       version: 'full-court-health-v1' as const,
@@ -541,11 +541,39 @@ describe('Full Court team minutes', () => {
     };
     const view = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN, health, 11);
 
-    expect(view.starters[0]?.health).toEqual({ tone: 'fatigued', label: 'Heavy load 90%' });
+    // One recovery day at the engine rate brings 90% load to 55% and sheds
+    // one day of cumulative load (6750 -> 6510) before the fixture.
+    expect(view.starters[0]?.health).toEqual({ tone: 'available', label: 'Load 55%' });
     expect(view.starters[1]?.health).toEqual({ tone: 'unavailable', label: 'Out to day 14' });
     expect(view.starters[2]?.health).toBeNull();
-    expect(view.starters.map((row) => row.cumulativeLoad)).toEqual([68, 0, 0, 0, 0]);
+    expect(view.starters.map((row) => row.cumulativeLoad)).toEqual([65, 0, 0, 0, 0]);
     expect(view.starters.every((row) => row.projection !== null)).toBe(true);
+  });
+
+  test('keeps a heavy projected load fatigued and recovers it with perks', () => {
+    const draft = customDraft();
+    const health = {
+      version: 'full-court-health-v1' as const,
+      teamId: 'team',
+      throughDay: 10,
+      players: {
+        p1: { loadBasisPoints: 10_000, availableFromDay: null, cumulativeLoadBasisPoints: 6_750 },
+      },
+    };
+    const plain = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN, health, 11);
+    expect(plain.starters[0]?.health).toEqual({ tone: 'fatigued', label: 'Heavy load 65%' });
+
+    const perked = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN, health, 11, {
+      recoveryScale: 1.5,
+      workloadScale: 1,
+      recoveryDaysBonus: 1,
+      injuryShield: false,
+    });
+    expect(perked.starters[0]?.health).toEqual({ tone: 'available', label: 'Load 0%' });
+    expect(perked.starters[0]?.cumulativeLoad).toBe(60);
+    const recovered = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN, health, 40);
+    expect(recovered.starters[0]?.health).toBeNull();
+    expect(recovered.starters[0]?.cumulativeLoad).toBe(0);
   });
 
   test('treats a return day on the fixture day as available', () => {
@@ -557,6 +585,12 @@ describe('Full Court team minutes', () => {
       tone: 'unavailable',
       label: 'Out to day 12',
     });
+    expect(
+      fullCourtPlayerHealthView({ loadBasisPoints: 6_000, availableFromDay: null }, 11),
+    ).toEqual({ tone: 'fatigued', label: 'Heavy load 60%' });
+    expect(
+      fullCourtPlayerHealthView({ loadBasisPoints: 5_999, availableFromDay: null }, 11),
+    ).toEqual({ tone: 'available', label: 'Load 60%' });
   });
 });
 

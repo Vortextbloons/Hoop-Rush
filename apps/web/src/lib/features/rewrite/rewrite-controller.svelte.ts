@@ -15,6 +15,8 @@ import {
   rewriteAwards,
   rewriteNextUserFixture,
   rewriteRunSummary,
+  rewriteSeriesNeededWins,
+  rewriteSeriesWinner,
 } from '@hoop-rush/engine';
 import type { RewriteProgress } from './rewrite-worker-protocol.js';
 import { createRewriteWorkerRunner } from './rewrite-worker-runner.js';
@@ -662,19 +664,18 @@ export class RewriteController {
     const findActiveUserSeries = (state: RewriteRunState) => {
       for (const s of state.playoffs.series) {
         if (s.highTeamId !== scenario.teamId && s.lowTeamId !== scenario.teamId) continue;
-        const needed = s.round === 1 && scenario.firstRoundBestOf === 5 ? 3 : 4;
-        const highWins = s.games.filter((g) => g.winnerTeamId === s.highTeamId).length;
-        const lowWins = s.games.filter((g) => g.winnerTeamId === s.lowTeamId).length;
-        if (highWins < needed && lowWins < needed) return s;
+        if (rewriteSeriesWinner(scenario, s) === null) return s;
       }
       return null;
     };
 
     const startingSeries = findActiveUserSeries(run);
     const targetSeriesId = startingSeries?.seriesId ?? null;
+    // Series length derives from the engine wins-needed rule (best-of-5 -> 3 wins, best-of-7 -> 4).
     const maxGames =
       startingSeries !== null
-        ? (startingSeries.round === 1 && scenario.firstRoundBestOf === 5 ? 5 : 7) -
+        ? 2 * rewriteSeriesNeededWins(scenario, startingSeries.round) -
+          1 -
           startingSeries.games.length
         : 7;
     const total = Math.max(1, maxGames);
@@ -751,16 +752,7 @@ export class RewriteController {
         if (current.status !== 'active') break;
         if (targetSeriesId !== null) {
           const tracked = current.playoffs.series.find((s) => s.seriesId === targetSeriesId);
-          if (tracked !== undefined) {
-            const needed = tracked.round === 1 && scenario.firstRoundBestOf === 5 ? 3 : 4;
-            const highWins = tracked.games.filter(
-              (g) => g.winnerTeamId === tracked.highTeamId,
-            ).length;
-            const lowWins = tracked.games.filter(
-              (g) => g.winnerTeamId === tracked.lowTeamId,
-            ).length;
-            if (highWins >= needed || lowWins >= needed) break;
-          }
+          if (tracked !== undefined && rewriteSeriesWinner(scenario, tracked) !== null) break;
         } else if (findActiveUserSeries(current) !== null) {
           // Was catching up between rounds; stop once the next series is ready.
           break;

@@ -1,6 +1,7 @@
 import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
   NBA_PLAYOFF_ROUNDS,
+  type FullCourtHistorySeasonFacts,
   type FullCourtPlayerGameStats,
   type FullCourtPlayoffScore,
   type FullCourtSeasonScore,
@@ -241,15 +242,13 @@ function topLeaders(
     .slice(0, limit);
 }
 
-export function buildFullCourtAwards(input: {
+interface SeasonAwardInput {
   readonly teams: readonly FullCourtAwardsTeamInput[];
   readonly regularScores: readonly FullCourtSeasonScore[];
   readonly standings: FullCourtStandings;
-  readonly completedSlots: number;
-  readonly playoffGames?: readonly FullCourtPlayoffScore[];
-  readonly championTeamId?: string | null;
-}): FullCourtAwardsBoard {
-  const regularComplete = input.completedSlots >= NBA_REGULAR_SEASON_GAMES_PER_TEAM;
+}
+
+function seasonAwardStats(input: SeasonAwardInput) {
   const rows = buildFullCourtPlayerSeasonStats({
     teams: input.teams,
     scores: input.regularScores,
@@ -260,17 +259,73 @@ export function buildFullCourtAwards(input: {
   const standingsByTeam = new Map(
     [...input.standings.west, ...input.standings.east].map((row) => [row.teamId, row]),
   );
+  const maxGames = Math.max(1, ...activeRows.map((row) => row.games));
+  const minQualifiedGames = Math.max(1, Math.floor(maxGames * 0.55));
+  const qualified = activeRows.filter((row) => row.games >= minQualifiedGames && row.mpg >= 14);
+  const pool = qualified.length > 0 ? qualified : activeRows;
+
+  const stats = {
+    hasPlayerStats,
+    playerRows: rows,
+    leaders: {
+      scoring: topLeaders(pool, (row) => row.ppg),
+      rebounding: topLeaders(pool, (row) => row.rpg),
+      assists: topLeaders(pool, (row) => row.apg),
+      steals: topLeaders(pool, (row) => row.spg),
+      blocks: topLeaders(pool, (row) => row.bpg),
+      threes: topLeaders(pool, (row) => row.tpmPg),
+    },
+  };
+  return { stats, pool, activeRows, standingsByTeam };
+}
+
+function allLeagueTeams({ pool, standingsByTeam }: ReturnType<typeof seasonAwardStats>) {
+  const allLeagueRanked = rankCandidates(
+    pool,
+    (row) => {
+      const team = standingsByTeam.get(row.teamId);
+      const winPct = team === undefined ? 0.5 : team.wins / Math.max(1, team.wins + team.losses);
+      return row.gameScorePg * 1.4 + winPct * 12;
+    },
+    (row) => `${row.ppg.toFixed(1)} PPG`,
+    10,
+  ).map((candidate) => candidate.player);
+  return {
+    allLeagueFirst: allLeagueRanked.slice(0, 5),
+    allLeagueSecond: allLeagueRanked.slice(5, 10),
+  };
+}
+
+export function restoreFullCourtAwards(
+  { teams, standings, awards }: Pick<FullCourtHistorySeasonFacts, 'teams' | 'standings' | 'awards'>,
+  regularScores: readonly FullCourtSeasonScore[],
+): FullCourtAwardsBoard {
+  const season = seasonAwardStats({ teams, standings, regularScores });
+  const { allLeagueFirst, allLeagueSecond } = awards;
+  // Earlier archives saved the five individual ballots only.
+  const selections =
+    allLeagueFirst === undefined || allLeagueSecond === undefined
+      ? allLeagueTeams(season)
+      : { allLeagueFirst, allLeagueSecond };
+  return { ...season.stats, ...awards, ...selections, regularComplete: true };
+}
+
+export function buildFullCourtAwards(
+  input: SeasonAwardInput & {
+    readonly completedSlots: number;
+    readonly playoffGames?: readonly FullCourtPlayoffScore[];
+    readonly championTeamId?: string | null;
+  },
+): FullCourtAwardsBoard {
+  const regularComplete = input.completedSlots >= NBA_REGULAR_SEASON_GAMES_PER_TEAM;
+  const season = seasonAwardStats(input);
+  const { pool, activeRows, standingsByTeam } = season;
   const playerByTeamAndId = new Map<string, SimulationPlayer>();
   for (const team of input.teams) {
     for (const player of team.roster) {
       playerByTeamAndId.set(keyOf(team.teamId, player.playerId), player);
     }
   }
-
-  const maxGames = Math.max(1, ...activeRows.map((row) => row.games));
-  const minQualifiedGames = Math.max(1, Math.floor(maxGames * 0.55));
-  const qualified = activeRows.filter((row) => row.games >= minQualifiedGames && row.mpg >= 14);
-  const pool = qualified.length > 0 ? qualified : activeRows;
 
   const mvpCandidates = rankCandidates(
     pool,
@@ -340,17 +395,6 @@ export function buildFullCourtAwards(input: {
     (row) => `${row.ppg.toFixed(1)} PPG (${row.tsPct?.toFixed(1) ?? '—'}% TS)`,
   );
 
-  const allLeagueRanked = rankCandidates(
-    pool,
-    (row) => {
-      const team = standingsByTeam.get(row.teamId);
-      const winPct = team === undefined ? 0.5 : team.wins / Math.max(1, team.wins + team.losses);
-      return row.gameScorePg * 1.4 + winPct * 12;
-    },
-    (row) => `${row.ppg.toFixed(1)} PPG`,
-    10,
-  ).map((candidate) => candidate.player);
-
   let finalsMvpCandidates: FullCourtAwardCandidate[] = [];
   if (input.championTeamId && input.playoffGames && input.playoffGames.length > 0) {
     const finalsPrefix = `fcp-${String(NBA_PLAYOFF_ROUNDS)}-`;
@@ -372,8 +416,7 @@ export function buildFullCourtAwards(input: {
 
   return {
     regularComplete,
-    hasPlayerStats,
-    playerRows: rows,
+    ...season.stats,
     mvp: {
       id: 'mvp',
       title: 'Most Valuable Player',
@@ -409,15 +452,6 @@ export function buildFullCourtAwards(input: {
       winner: finalsMvpCandidates[0] ?? null,
       finalists: finalsMvpCandidates,
     },
-    allLeagueFirst: allLeagueRanked.slice(0, 5),
-    allLeagueSecond: allLeagueRanked.slice(5, 10),
-    leaders: {
-      scoring: topLeaders(pool, (row) => row.ppg),
-      rebounding: topLeaders(pool, (row) => row.rpg),
-      assists: topLeaders(pool, (row) => row.apg),
-      steals: topLeaders(pool, (row) => row.spg),
-      blocks: topLeaders(pool, (row) => row.bpg),
-      threes: topLeaders(pool, (row) => row.tpmPg),
-    },
+    ...allLeagueTeams(season),
   };
 }

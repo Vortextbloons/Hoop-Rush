@@ -15,7 +15,8 @@ import {
   fullCourtTestRoster,
 } from './game-test-support.ts';
 import {
-  fullCourtAvailabilityForGame,
+  FULL_COURT_HEAVY_LOAD_BASIS_POINTS,
+  fullCourtHealthProjection,
   fullCourtRecentLoadRiskMultiplier,
   runFullCourtGameWithHealth,
   workloadIntensityOf,
@@ -61,14 +62,80 @@ test('the next-game preview uses the same injury availability as the game', () =
     },
   });
   const team = { teamId: 'home', displayName: 'Home', roster };
-  const out = fullCourtAvailabilityForGame(team, 3, health);
+  const out = fullCourtHealthProjection(team, 3, health).availability;
   const entry = out.find((value) => value.playerId === injured.playerId);
   expect(entry?.available).toBe(false);
   expect(entry?.reason).toBe('injury');
   expect(entry?.energy ?? 1).toBeLessThan(1);
 
-  const cleared = fullCourtAvailabilityForGame(team, 5, health);
+  const cleared = fullCourtHealthProjection(team, 5, health).availability;
   expect(cleared.find((value) => value.playerId === injured.playerId)?.available).toBe(true);
+});
+
+test('health projection recovers load and cumulative load with perk bonuses', () => {
+  const roster = fullCourtTestRoster('projection-perk', 6);
+  const player = roster[0];
+  if (player === undefined) throw new Error('Missing fixture player');
+  const health = fullCourtTeamHealthSchema.parse({
+    version: FULL_COURT_HEALTH_VERSION,
+    teamId: 'home',
+    throughDay: 0,
+    players: {
+      [player.playerId]: {
+        loadBasisPoints: 10_000,
+        cumulativeLoadBasisPoints: 9_000,
+        availableFromDay: null,
+      },
+    },
+  });
+  const team = { teamId: 'home', displayName: 'Home', roster };
+
+  const plain = fullCourtHealthProjection(team, 1, health);
+  expect(plain.health.throughDay).toBe(1);
+  expect(plain.health.players[player.playerId]?.loadBasisPoints).toBe(6_500);
+  expect(plain.health.players[player.playerId]?.cumulativeLoadBasisPoints).toBe(8_760);
+
+  const perked = fullCourtHealthProjection(team, 1, health, {
+    recoveryScale: 1.5,
+    workloadScale: 1,
+    recoveryDaysBonus: 1,
+    injuryShield: false,
+  });
+  // Two effective recovery days at 1.5x clear the acute load entirely.
+  expect(perked.health.players[player.playerId]?.loadBasisPoints).toBe(0);
+  expect(perked.health.players[player.playerId]?.cumulativeLoadBasisPoints).toBe(8_280);
+  expect(
+    perked.availability.find((entry) => entry.playerId === player.playerId)?.energy,
+  ).toBeGreaterThan(
+    plain.availability.find((entry) => entry.playerId === player.playerId)?.energy ?? 0,
+  );
+  // The saved snapshot is a preview input, never mutated.
+  expect(health.players[player.playerId]?.loadBasisPoints).toBe(10_000);
+  expect(FULL_COURT_HEAVY_LOAD_BASIS_POINTS).toBe(6_000);
+});
+
+test('health projection allows the snapshot day but not an earlier day', () => {
+  const roster = fullCourtTestRoster('projection-same-day', 6);
+  const player = roster[0];
+  if (player === undefined) throw new Error('Missing fixture player');
+  const health = fullCourtTeamHealthSchema.parse({
+    version: FULL_COURT_HEALTH_VERSION,
+    teamId: 'home',
+    throughDay: 2,
+    players: {
+      [player.playerId]: { loadBasisPoints: 6_000, availableFromDay: 2 },
+    },
+  });
+  const team = { teamId: 'home', displayName: 'Home', roster };
+  const sameDay = fullCourtHealthProjection(team, 2, health);
+  expect(sameDay.health.players[player.playerId]).toEqual({
+    loadBasisPoints: 6_000,
+    availableFromDay: null,
+  });
+  expect(sameDay.availability.find((entry) => entry.playerId === player.playerId)?.available).toBe(
+    true,
+  );
+  expect(() => fullCourtHealthProjection(team, 1, health)).toThrow('does not precede');
 });
 
 test('actual minutes carry workload into a back-to-back and days off clear it', () => {
@@ -346,7 +413,7 @@ test('season wear lowers the next game energy', () => {
   const player = roster[0];
   if (player === undefined) throw new Error('Missing fixture player');
   const team = { teamId: 'home', displayName: 'Home', roster };
-  const fresh = fullCourtAvailabilityForGame(team, 3, undefined);
+  const fresh = fullCourtHealthProjection(team, 3, undefined).availability;
   const wornHealth = fullCourtTeamHealthSchema.parse({
     version: FULL_COURT_HEALTH_VERSION,
     teamId: 'home',
@@ -359,7 +426,7 @@ test('season wear lowers the next game energy', () => {
       },
     },
   });
-  const worn = fullCourtAvailabilityForGame(team, 3, wornHealth);
+  const worn = fullCourtHealthProjection(team, 3, wornHealth).availability;
   expect(worn.find((entry) => entry.playerId === player.playerId)?.energy ?? 1).toBeLessThan(
     fresh.find((entry) => entry.playerId === player.playerId)?.energy ?? 1,
   );

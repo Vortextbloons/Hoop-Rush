@@ -6,6 +6,7 @@
     FullCourtTeamHealth,
     SimulationPlayer,
   } from '@hoop-rush/data-contracts';
+  import type { FullCourtPerkHealth } from '@hoop-rush/engine';
   import { untrack } from 'svelte';
   import FullCourtCoachingHeader from './FullCourtCoachingHeader.svelte';
   import FullCourtCoachingPlanPanel from './FullCourtCoachingPlanPanel.svelte';
@@ -48,6 +49,7 @@
     opponent = null,
     leagueThreePointShare = null,
     health = null,
+    perkHealth = undefined,
     dayOffset = null,
     art = null,
   }: {
@@ -64,6 +66,7 @@
     leagueThreePointShare?: number | null;
     opponent?: { displayName: string; roster: readonly SimulationPlayer[] } | null;
     health?: FullCourtTeamHealth | null;
+    perkHealth?: FullCourtPerkHealth;
     dayOffset?: number | null;
     art?: FullCourtArt | null;
   } = $props();
@@ -107,6 +110,7 @@
       plan,
       health,
       dayOffset,
+      perkHealth,
     ),
   );
   const displayedMinutes = $derived(minutes.starterMinutes + minutes.benchMinutes);

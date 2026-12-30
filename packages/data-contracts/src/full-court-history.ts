@@ -150,6 +150,8 @@ export const fullCourtHistoryAwardsSchema = z
     sixthMan: fullCourtHistoryAwardSchema,
     scoringChamp: fullCourtHistoryAwardSchema,
     finalsMvp: fullCourtHistoryAwardSchema,
+    allLeagueFirst: z.array(fullCourtHistoryPlayerSeasonRowSchema).max(5).optional(),
+    allLeagueSecond: z.array(fullCourtHistoryPlayerSeasonRowSchema).max(5).optional(),
   })
   .superRefine((awards, context) => {
     for (const key of awardKeys) {

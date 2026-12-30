@@ -1,4 +1,5 @@
 export { canPlay } from './domain/positions.ts';
+export { seriesWinnerOf, seriesWinsOf } from './league/playoffs.ts';
 export { slotRequirement, validateLineup } from './domain/lineup.ts';
 export {
   planLineupReposition,
@@ -141,7 +142,9 @@ export {
 export {
   fullCourtInsuranceAvailable,
   fullCourtInsuranceAvailablePlayoffs,
+  fullCourtPerkHealth,
   type FullCourtPerkEffects,
+  type FullCourtPerkHealth,
 } from './modes/full-court/perks.ts';
 export {
   fullCourtAbsenceTolerance,
@@ -186,8 +189,10 @@ export {
   type FullCourtTrainingCampOptions,
 } from './modes/full-court/preparation.ts';
 export {
-  fullCourtAvailabilityForGame,
+  FULL_COURT_HEAVY_LOAD_BASIS_POINTS,
+  fullCourtHealthProjection,
   type FullCourtGameHealthOutcome,
+  type FullCourtHealthProjection,
 } from './modes/full-court/health.ts';
 export {
   createFullCourtSeasonCheckpoint,
@@ -220,6 +225,7 @@ export {
 export {
   buildFullCourtAwards,
   buildFullCourtPlayerSeasonStats,
+  restoreFullCourtAwards,
   type FullCourtAwardCandidate,
   type FullCourtAwardResult,
   type FullCourtAwardsBoard,

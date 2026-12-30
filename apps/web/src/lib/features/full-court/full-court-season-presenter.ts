@@ -4,6 +4,7 @@ import {
   NBA_PLAYOFF_SERIES_MAX_GAMES,
   capRushConferenceRoundName,
   franchiseAbbreviation,
+  type FullCourtAvailabilityReason,
   type FullCourtSeasonCheckpoint,
   type FullCourtSeasonScore,
   type FullCourtSeasonTeam,
@@ -11,7 +12,9 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  FULL_COURT_HEAVY_LOAD_BASIS_POINTS,
   fullCourtUserGameView,
+  type FullCourtPerkHealth,
   type FullCourtPlayoffSeries,
   type FullCourtSeasonLock,
   type FullCourtStandings,
@@ -25,6 +28,7 @@ import {
   type FullCourtSimulationStop,
   type FullCourtUserFixture,
 } from '@hoop-rush/application/full-court';
+import { projectFullCourtHealth } from './full-court-coaching-presenter.ts';
 
 export {
   FULL_COURT_REVIEW_SLOTS,
@@ -255,21 +259,20 @@ export interface FullCourtGameDayReadiness {
 export interface FullCourtGameDayAvailabilityEntry {
   readonly playerId: string;
   readonly available: boolean;
-  readonly reason?: string;
+  readonly reason?: FullCourtAvailabilityReason;
 }
 
 const FULL_COURT_GAME_DAY_MIN_PLAYERS = 5;
-const FULL_COURT_GAME_DAY_HEAVY_LOAD = 6_000;
-const FULL_COURT_GAME_DAY_RECOVERY_PER_DAY = 3_500;
 
 function fullCourtGameDayLoad(loadBasisPoints: number): number {
   return Math.round((loadBasisPoints / 100) * 10) / 10;
 }
 
 /**
- * Reads the saved health row at the next user fixture's day. Injury returns on
- * that day are available, and workload recovers by the calendar days between
- * the last committed game and the fixture.
+ * Reads the engine health projection at the next user fixture's day. Recovery,
+ * injury returns, and availability thresholds come from the engine (including
+ * perk recovery bonuses/scales); this presenter only layers voluntary rest
+ * and display labels on top.
  */
 export function fullCourtGameDayReadiness(input: {
   readonly roster: readonly SimulationPlayer[];
@@ -277,35 +280,45 @@ export function fullCourtGameDayReadiness(input: {
   readonly health: FullCourtTeamHealth | null;
   readonly fixture: FullCourtUserFixture | null;
   readonly restingPlayerIds: readonly string[];
+  readonly perkHealth?: FullCourtPerkHealth;
 }): FullCourtGameDayReadiness {
-  const { roster, availability = [], health, fixture, restingPlayerIds } = input;
-  const availabilityById = new Map(availability.map((entry) => [entry.playerId, entry]));
+  const { roster, availability = [], health, fixture, restingPlayerIds, perkHealth } = input;
   const resting = new Set(restingPlayerIds);
-  const fixtureDay = fixture?.dayOffset ?? null;
-  const recoveryDays =
-    fixtureDay === null || health === null ? 0 : Math.max(0, fixtureDay - health.throughDay);
+  const fixtureDay = fixture?.dayOffset ?? health?.throughDay ?? 0;
+  const projection =
+    roster.length === 0
+      ? null
+      : projectFullCourtHealth(
+          {
+            teamId: health?.teamId ?? 'projection',
+            displayName: 'Projection',
+            roster,
+            availability,
+          },
+          fixtureDay,
+          health ?? undefined,
+          fixture === null ? undefined : perkHealth,
+        );
+  const projectedAvailability = new Map(
+    (projection?.availability ?? availability).map((entry) => [entry.playerId, entry]),
+  );
 
   const baseRows = roster.map((player) => {
-    const playerHealth = health?.players[player.playerId];
-    const base = availabilityById.get(player.playerId);
-    const baseAvailable = base?.available ?? true;
+    const playerHealth = (projection?.health ?? health)?.players[player.playerId];
+    const projected = projectedAvailability.get(player.playerId);
     const returnDay = playerHealth?.availableFromDay ?? null;
-    const injured = returnDay !== null && (fixtureDay === null || returnDay > fixtureDay);
-    const restingThisGame = resting.has(player.playerId) && baseAvailable && !injured;
-    const projectedLoad = Math.max(
-      0,
-      (playerHealth?.loadBasisPoints ?? 0) - recoveryDays * FULL_COURT_GAME_DAY_RECOVERY_PER_DAY,
-    );
-    const loadPercent = fullCourtGameDayLoad(projectedLoad);
+    const injured = returnDay !== null;
+    const eligible = !injured && (projected?.available ?? true);
+    const loadBasisPoints = playerHealth?.loadBasisPoints ?? 0;
     return {
       player,
-      base,
-      baseAvailable,
+      baseReason: projected?.reason ?? null,
       returnDay,
       injured,
-      resting: restingThisGame,
-      loadPercent,
-      eligible: baseAvailable && !injured,
+      resting: resting.has(player.playerId) && eligible,
+      loadBasisPoints,
+      loadPercent: fullCourtGameDayLoad(loadBasisPoints),
+      eligible,
     };
   });
 
@@ -337,12 +350,12 @@ export function fullCourtGameDayReadiness(input: {
         detail: row.returnDay === null ? null : `Back on day ${String(row.returnDay)}`,
       };
     }
-    if (!row.baseAvailable) {
+    if (!row.eligible) {
       return {
         ...common,
         status: 'unavailable',
         statusLabel: 'Unavailable',
-        detail: row.base?.reason ?? null,
+        detail: row.baseReason,
       };
     }
     if (row.resting) {
@@ -353,7 +366,7 @@ export function fullCourtGameDayReadiness(input: {
         detail: 'Clears after this game',
       };
     }
-    if (row.loadPercent >= FULL_COURT_GAME_DAY_HEAVY_LOAD / 100) {
+    if (row.loadBasisPoints >= FULL_COURT_HEAVY_LOAD_BASIS_POINTS) {
       return {
         ...common,
         status: 'fatigued',
@@ -370,6 +383,9 @@ export function fullCourtGameDayReadiness(input: {
   });
 
   const warnings: string[] = [];
+  if (projection === null && roster.length > 0) {
+    warnings.push('Health preview unavailable. Showing the last saved workload and injuries.');
+  }
   if (fixture === null) {
     warnings.push(
       'No upcoming Full Court game. Availability appears when your next fixture is set.',

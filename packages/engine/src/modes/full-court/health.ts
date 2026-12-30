@@ -37,6 +37,8 @@ import {
 const FULL_LOAD = 10_000;
 const RECOVERY_PER_DAY = 3_500;
 const REGULATION_LOAD = 6_000;
+/** Projected load at or above one full regulation game reads as heavy. */
+export const FULL_COURT_HEAVY_LOAD_BASIS_POINTS = REGULATION_LOAD;
 const MAX_ENERGY_LOSS = 0.3;
 const CUMULATIVE_RECOVERY_PER_DAY = 240;
 const CUMULATIVE_GAME_CAP = 1_500;
@@ -326,23 +328,24 @@ export type FullCourtGameHealthOutcome =
       readonly availability?: Readonly<Record<Side, readonly FullCourtAvailabilityEntry[]>>;
     } & FullCourtGameRun);
 
-export function fullCourtPrepareTeamHealth(
+function fullCourtPrepareTeamHealth(
   team: FullCourtTeamGameInput,
   dayOffset: number,
   previous: FullCourtTeamHealth | undefined,
   restIds: readonly string[] | undefined,
   perk?: FullCourtPerkHealth,
-  healthValidated = false,
+  mode: 'game' | 'validated-game' | 'preview' = 'game',
 ) {
   const snapshot =
     previous === undefined
       ? undefined
-      : healthValidated
+      : mode === 'validated-game'
         ? previous
         : fullCourtTeamHealthSchema.parse(previous);
   if (
     snapshot !== undefined &&
-    (snapshot.teamId !== team.teamId || snapshot.throughDay >= dayOffset)
+    (snapshot.teamId !== team.teamId ||
+      (mode === 'preview' ? snapshot.throughDay > dayOffset : snapshot.throughDay >= dayOffset))
   ) {
     throw new Error(`Full Court health snapshot does not precede the fixture for ${team.teamId}`);
   }
@@ -415,17 +418,37 @@ export function fullCourtPrepareTeamHealth(
   return { team: { ...team, availability }, health, eligible, playing };
 }
 
+export interface FullCourtHealthProjection {
+  /** Health recovered to the fixture day, including perk bonuses and scales. */
+  readonly health: FullCourtTeamHealth;
+  /** Season-worn availability for that fixture, before voluntary rest. */
+  readonly availability: readonly FullCourtAvailabilityEntry[];
+}
+
 /**
- * The availability a scheduled game will actually use, so editors can preview the
- * same rotation the simulation resolves instead of the stale all-available team.
+ * Projects a saved health snapshot onto a fixture day without mutating it:
+ * between-game and cumulative recovery (with any perk bonus day or scale),
+ * injury return days, and season-worn energy. Unlike game preparation, a
+ * preview may use the snapshot day when there is no upcoming fixture.
  */
-export function fullCourtAvailabilityForGame(
+export function fullCourtHealthProjection(
   team: FullCourtTeamGameInput,
   dayOffset: number,
-  health: FullCourtTeamHealth | undefined,
-): readonly FullCourtAvailabilityEntry[] {
-  return seasonWornTeam(fullCourtPrepareTeamHealth(team, dayOffset, health, undefined, undefined))
-    .team.availability;
+  previous: FullCourtTeamHealth | undefined,
+  perk?: FullCourtPerkHealth,
+): FullCourtHealthProjection {
+  const prepared = fullCourtPrepareTeamHealth(
+    team,
+    dayOffset,
+    previous,
+    undefined,
+    perk,
+    'preview',
+  );
+  return {
+    health: prepared.health,
+    availability: seasonWornTeam(prepared).team.availability,
+  };
 }
 
 export function staminaStrainScale(rating: number | undefined): number {
@@ -546,7 +569,7 @@ export function runFullCourtGameWithHealth(
     options.health?.home,
     options.restingPlayerIds?.home,
     options.perkHealth?.home,
-    options.healthValidated === true,
+    options.healthValidated === true ? 'validated-game' : 'game',
   );
   const away = fullCourtPrepareTeamHealth(
     game.away,
@@ -554,7 +577,7 @@ export function runFullCourtGameWithHealth(
     options.health?.away,
     options.restingPlayerIds?.away,
     options.perkHealth?.away,
-    options.healthValidated === true,
+    options.healthValidated === true ? 'validated-game' : 'game',
   );
   const prepared = { home: seasonWornTeam(home), away: seasonWornTeam(away) };
   const sides = ['home', 'away'] as const;

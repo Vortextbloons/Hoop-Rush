@@ -6,7 +6,7 @@ import {
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import {
-  buildFullCourtAwards,
+  restoreFullCourtAwards,
   type FullCourtAwardsBoard,
   type FullCourtPlayerSeasonRow,
   type FullCourtStandings,
@@ -47,14 +47,7 @@ export async function loadFullCourtReport(
 
   const { seasonFacts } = record;
   const { standings, playoffs } = seasonFacts;
-  const awards = buildFullCourtAwards({
-    teams: seasonFacts.teams,
-    regularScores,
-    standings,
-    completedSlots: NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-    playoffGames: playoffs.series.flatMap((series) => series.games),
-    championTeamId: playoffs.championTeamId,
-  });
+  const awards = restoreFullCourtAwards(seasonFacts, regularScores);
 
   return {
     record,

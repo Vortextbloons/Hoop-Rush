@@ -286,6 +286,23 @@ describe('full court game-day readiness', () => {
     throw new Error('Full Court readiness test needs two players');
   }
 
+  test('shows saved health with a warning if the fixture predates the snapshot', () => {
+    const ready = fullCourtGameDayReadiness({
+      roster: userTeam.roster,
+      availability: userTeam.availability,
+      health: {
+        version: FULL_COURT_HEALTH_VERSION,
+        teamId: userTeamId,
+        throughDay: fixture.dayOffset + 1,
+        players: { [firstId]: { loadBasisPoints: 7000, availableFromDay: fixture.dayOffset + 3 } },
+      },
+      fixture,
+      restingPlayerIds: [],
+    });
+    expect(ready.players[0]).toMatchObject({ status: 'injured', loadPercent: 70 });
+    expect(ready.warnings[0]).toContain('Health preview unavailable');
+  });
+
   test('reads availability at the next fixture day so a return-day player can play', () => {
     const health = fullCourtTeamHealthSchema.parse({
       version: FULL_COURT_HEALTH_VERSION,
@@ -355,6 +372,49 @@ describe('full court game-day readiness', () => {
     expect(readiness.players[0]).toMatchObject({
       status: 'ready',
       detail: '30% carried into this game',
+    });
+  });
+
+  test('projects recovery with perk bonuses and scales instead of the base rate', () => {
+    const health = fullCourtTeamHealthSchema.parse({
+      version: FULL_COURT_HEALTH_VERSION,
+      teamId: userTeamId,
+      throughDay: fixture.dayOffset - 1,
+      players: {
+        [firstId]: { loadBasisPoints: 10_000, availableFromDay: null },
+      },
+    });
+    const plain = fullCourtGameDayReadiness({
+      roster: userTeam.roster,
+      availability: userTeam.availability,
+      health,
+      fixture,
+      restingPlayerIds: [],
+    });
+    expect(plain.players[0]).toMatchObject({
+      status: 'fatigued',
+      statusLabel: 'Heavy load',
+      detail: '65% carried into this game',
+    });
+
+    const perked = fullCourtGameDayReadiness({
+      roster: userTeam.roster,
+      availability: userTeam.availability,
+      health,
+      fixture,
+      restingPlayerIds: [],
+      perkHealth: {
+        recoveryScale: 1.5,
+        workloadScale: 1,
+        recoveryDaysBonus: 1,
+        injuryShield: false,
+      },
+    });
+    expect(perked.players[0]).toMatchObject({
+      status: 'ready',
+      statusLabel: 'Ready',
+      loadPercent: 0,
+      detail: null,
     });
   });
 

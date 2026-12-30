@@ -4,45 +4,26 @@
     formatGamecastClock,
     gamecastPeriodLabel,
   } from '#lib/gamecast/gamecast-broadcast-view.js';
-  import type {
-    GamecastBattleAbilityLine,
-    GamecastBattleFeedLine,
-    GamecastBattleVisibleState,
-  } from '#lib/gamecast/gamecast-battle-playback.js';
-  import { gamecastBattleLiveBoxFold } from '#lib/gamecast/gamecast-battle-view.js';
   import GamecastBattleBox from '#lib/gamecast/GamecastBattleBox.svelte';
-  import { gamecastBattleAbilityLines } from '#lib/gamecast/gamecast-battle-playback.js';
   import type { GamecastBattlePlaybackFrame } from '#lib/gamecast/gamecast-battle-stream.js';
   import GamecastLiveLayout from './GamecastLiveLayout.svelte';
   import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
   import GamecastFeed, { type BroadcastFeedRow } from './GamecastFeed.svelte';
 
   let {
-    result,
     gameNumber = undefined,
     localSide,
-    frame = null,
-    visible: suppliedVisible = null,
-    feed: suppliedFeed = [],
-    abilities: suppliedAbilities = undefined,
-    abilityCount: suppliedAbilityCount = undefined,
+    frame,
     progress,
     minimal = false,
     theme = 'havoc',
     teamIdentity: teamIdentitySnippet,
     actions = null,
   }: {
-    result: import('@hoop-rush/data-contracts').HavocBattleResult;
     gameNumber?: number;
     localSide: 'home' | 'away';
-    /** Precomputed append-only playback frame. When absent the shared component folds `visible`. */
-    frame?: GamecastBattlePlaybackFrame | null;
-    visible?: GamecastBattleVisibleState | null;
-    feed?: readonly GamecastBattleFeedLine[];
-    /** Precomputed ability feed. When absent the shared component derives it from `visible.events`. */
-    abilities?: readonly GamecastBattleAbilityLine[] | undefined;
-    /** Total activations shown for a supplied ability feed. */
-    abilityCount?: number | undefined;
+    /** Canonical append-only playback frame from `GamecastBattlePlaybackStream`. */
+    frame: GamecastBattlePlaybackFrame;
     progress: number;
     minimal?: boolean;
     theme?: 'havoc' | 'duel';
@@ -51,28 +32,9 @@
     actions?: Snippet | null;
   } = $props();
 
-  const emptyVisible: GamecastBattleVisibleState = {
-    homeScore: 0,
-    awayScore: 0,
-    period: 1,
-    clockSeconds: 720,
-    events: [],
-    scoring: [],
-  };
-  const visible = $derived(frame?.visible ?? suppliedVisible ?? emptyVisible);
-  const feed = $derived(frame?.feed ?? suppliedFeed);
-  // The stream hands over precomputed boxes; otherwise fold the revealed window
-  // incrementally so each frame only processes newly revealed items.
-  let boxResult: import('@hoop-rush/data-contracts').HavocBattleResult | null = null;
-  let boxFold: ReturnType<typeof gamecastBattleLiveBoxFold> | null = null;
-  const foldedBoxes = $derived.by(() => {
-    if (boxResult !== result || boxFold === null) {
-      boxResult = result;
-      boxFold = gamecastBattleLiveBoxFold(result);
-    }
-    return boxFold.boxesAt(visible);
-  });
-  const boxes = $derived(frame?.boxes ?? foldedBoxes);
+  const visible = $derived(frame.visible);
+  const feed = $derived(frame.feed);
+  const boxes = $derived(frame.boxes);
   const localBox = $derived(boxes.find((box) => box.side === localSide));
   const opponentBox = $derived(boxes.find((box) => box.side !== localSide));
   const complete = $derived(progress >= 1);
@@ -83,10 +45,8 @@
         ? 'local'
         : 'opponent',
   );
-  const abilities = $derived(
-    frame?.abilities ?? suppliedAbilities ?? gamecastBattleAbilityLines(result, visible.events),
-  );
-  const abilityCount = $derived(frame?.abilityCount ?? suppliedAbilityCount ?? abilities.length);
+  const abilities = $derived(frame.abilities);
+  const abilityCount = $derived(frame.abilityCount);
   const recentFeed = $derived([...feed].slice(minimal ? -6 : -14).reverse());
   const lastFeed = $derived(feed.at(-1) ?? null);
   const periodLabel = $derived(gamecastPeriodLabel(lastFeed?.period ?? visible.period));

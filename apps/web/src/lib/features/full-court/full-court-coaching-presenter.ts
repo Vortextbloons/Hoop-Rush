@@ -11,14 +11,16 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import {
+  FULL_COURT_HEAVY_LOAD_BASIS_POINTS,
   defaultFullCourtCoachingRotation,
-  fullCourtAvailabilityForGame,
+  fullCourtHealthProjection,
   fullCourtIsRosterFive,
   fullCourtPlayerIdsOnRoster,
   fullCourtPressureEnergyScale,
   fullCourtScoringOptionsConflict,
   projectFullCourtRotation,
   type FullCourtGameInput,
+  type FullCourtPerkHealth,
   type FullCourtRotationPlanInput,
   type FullCourtRotationProjection,
 } from '@hoop-rush/engine';
@@ -187,9 +189,12 @@ export function fullCourtStaffRotation(
   team: FullCourtGameInput['home'],
   health: FullCourtTeamHealth | null | undefined,
   dayOffset: number | null,
+  perkHealth?: FullCourtPerkHealth,
 ): CoachingRotation {
   if (health == null || dayOffset == null) return defaultFullCourtCoachingRotation(team);
-  const availability = fullCourtAvailabilityForGame(team, dayOffset, health);
+  const preview = projectFullCourtHealth(team, dayOffset, health, perkHealth);
+  if (preview === null) return defaultFullCourtCoachingRotation(team);
+  const { availability } = preview;
   return availability.filter((entry) => entry.available).length < FULL_COURT_STARTER_SLOTS
     ? defaultFullCourtCoachingRotation(team)
     : defaultFullCourtCoachingRotation({ ...team, availability });
@@ -381,12 +386,10 @@ export interface FullCourtPlayerHealthView {
   readonly label: string;
 }
 
-/** Heavy accumulated load starts where one full regulation game lands. */
-const FULL_COURT_HEAVY_LOAD = 6_000;
-
 /**
- * Turns a checkpoint health row into a short label. `dayOffset` is the fixture
- * day the reader is looking at; a return day after it means the player is out.
+ * Turns a health row into a short label. Callers pass the engine-projected row
+ * for the fixture day; `dayOffset` is that fixture day, and a return day after
+ * it means the player is out.
  */
 export function fullCourtPlayerHealthView(
   health: FullCourtPlayerHealth | undefined,
@@ -401,7 +404,7 @@ export function fullCourtPlayerHealthView(
     };
   }
   const load = Math.round((health.loadBasisPoints / 100) * 10) / 10;
-  return health.loadBasisPoints >= FULL_COURT_HEAVY_LOAD
+  return health.loadBasisPoints >= FULL_COURT_HEAVY_LOAD_BASIS_POINTS
     ? { tone: 'fatigued', label: `Heavy load ${String(load)}%` }
     : { tone: 'available', label: `Load ${String(load)}%` };
 }
@@ -437,8 +440,7 @@ export interface FullCourtTeamMinutesView {
 function fullCourtRotationProjection(
   draft: FullCourtCoachingDraft,
   roster: readonly SimulationPlayer[],
-  health: FullCourtTeamHealth | null,
-  dayOffset: number | null,
+  availability: readonly { playerId: string; available: boolean }[],
 ): FullCourtRotationProjection | null {
   try {
     const rotation: FullCourtRotationPlanInput = {
@@ -447,14 +449,6 @@ function fullCourtRotationProjection(
       ...(draft.closingFive === null ? {} : { closingFive: draft.closingFive }),
       staggerStars: draft.staggerStars,
     };
-    const availability =
-      health === null
-        ? []
-        : fullCourtAvailabilityForGame(
-            { teamId: health.teamId, displayName: 'Projection', roster },
-            dayOffset ?? 0,
-            health,
-          );
     const scorers = [draft.hierarchy.primaryPlayerId, draft.hierarchy.secondaryPlayerId].filter(
       (playerId): playerId is string => playerId !== null,
     );
@@ -462,6 +456,20 @@ function fullCourtRotationProjection(
       exertionScale: fullCourtPressureEnergyScale(draft.tactics),
       ...(scorers.length === 0 ? {} : { staggering: { scorerPlayerIds: scorers } }),
     });
+  } catch {
+    return null;
+  }
+}
+
+/** Engine health recovered to the fixture day; a stale snapshot leaves rows raw. */
+export function projectFullCourtHealth(
+  team: FullCourtGameInput['home'],
+  dayOffset: number,
+  health: FullCourtTeamHealth | undefined,
+  perkHealth: FullCourtPerkHealth | undefined,
+) {
+  try {
+    return fullCourtHealthProjection(team, dayOffset, health, perkHealth);
   } catch {
     return null;
   }
@@ -478,10 +486,23 @@ export function fullCourtTeamMinutes(
   savedPlan: FullCourtCoachingPlan,
   health: FullCourtTeamHealth | null = null,
   dayOffset: number | null = null,
+  perkHealth?: FullCourtPerkHealth,
 ): FullCourtTeamMinutesView {
   const savedMinutes = savedPlan.rotation?.minuteTargets ?? null;
   const closers = new Set(draft.closingFive ?? []);
-  const projection = fullCourtRotationProjection(draft, roster, health, dayOffset);
+  const healthProjection =
+    health === null || dayOffset === null
+      ? null
+      : projectFullCourtHealth(
+          { teamId: health.teamId, displayName: 'Projection', roster },
+          dayOffset,
+          health,
+          perkHealth,
+        );
+  const projection =
+    health !== null && healthProjection === null
+      ? null
+      : fullCourtRotationProjection(draft, roster, healthProjection?.availability ?? []);
   const rows = roster.map((player, index): FullCourtTeamMinutesRow => {
     const starterSlot = draft.startingFive.indexOf(player.playerId);
     const target = draft.minuteTargets[player.playerId] ?? 0;
@@ -489,7 +510,7 @@ export function fullCourtTeamMinutes(
     const projectedEnergy = projection?.energy[index] ?? null;
     const projectedMinutes =
       projectedSeconds === null ? null : Math.round((projectedSeconds / 60) * 10) / 10;
-    const playerHealth = health?.players[player.playerId];
+    const playerHealth = (healthProjection?.health ?? health)?.players[player.playerId];
     return {
       player,
       starterSlot: starterSlot === -1 ? null : starterSlot,
