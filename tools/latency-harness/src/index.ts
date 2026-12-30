@@ -304,13 +304,9 @@ async function runPair(
           config.eventTimeoutMs,
         )
       : transport === 'room-broadcast'
-        ? await subscribeChannel(
-            clientA,
-            `fixed-five:${roomId}`,
-            (c) => c,
-            config.eventTimeoutMs,
-            { config: { private: true, broadcast: { self: false, ack: false } } },
-          )
+        ? await subscribeChannel(clientA, `fixed-five:${roomId}`, (c) => c, config.eventTimeoutMs, {
+            config: { private: true, broadcast: { self: false, ack: false } },
+          })
         : null;
 
   const probe = config.payloadBytes > 0 ? 'x'.repeat(config.payloadBytes) : undefined;

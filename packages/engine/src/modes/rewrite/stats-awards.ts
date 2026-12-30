@@ -239,7 +239,7 @@ export function rewriteAwards(
   const improvedCandidates = [...qualified]
     .flatMap((agg) => {
       const known = playerKnown(agg);
-      if (known?.anchors === undefined || known.isRookie === true) return [];
+      if (known?.anchors === undefined || known.isRookie) return [];
       if (known.anchors.gamesPlayed < 20 || agg.playerId === mvpWinnerId) return [];
       const realPpg = realPointsPerGame(known);
       const simPpg = perGame(agg, 'points');
