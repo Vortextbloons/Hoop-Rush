@@ -15,6 +15,7 @@ import {
   headlineAssetFor,
   offerValueDelta,
   packageCountLabel,
+  sortOffersByValue,
   tradeProposalLines,
   tradeSalaryImpact,
   tradeVerdictOf,
@@ -213,6 +214,16 @@ describe('hot-seat trade helpers', () => {
     expect(offerValueDelta({ returnValueToShopTeam: 12.5, outgoingValueFromShopTeam: 9.25 })).toBe(
       3.25,
     );
+  });
+
+  test('offers sort by value delta without mutating the source list', () => {
+    const offers = [
+      { id: 'low', returnValueToShopTeam: 10, outgoingValueFromShopTeam: 12 },
+      { id: 'best', returnValueToShopTeam: 20, outgoingValueFromShopTeam: 14 },
+      { id: 'even', returnValueToShopTeam: 15, outgoingValueFromShopTeam: 15 },
+    ];
+    expect(sortOffersByValue(offers).map((offer) => offer.id)).toEqual(['best', 'even', 'low']);
+    expect(offers.map((offer) => offer.id)).toEqual(['low', 'best', 'even']);
   });
 
   test('verdict covers incomplete, pending, illegal, declined, locked, error, and approved states', () => {

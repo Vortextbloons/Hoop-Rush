@@ -210,11 +210,14 @@
         abbreviation: item.abbreviation,
         colors: { primary: item.rim, secondary: item.rimSecondary },
       }}
-      <div
-        class="hs-hero-photo pointer-events-none absolute inset-0 bg-cover bg-center"
-        style:background-image={`url("${heroArtUrl}")`}
-        aria-hidden="true"
-      ></div>
+      {#key item.id}
+        <div
+          class="hs-hero-photo hs-fade-enter pointer-events-none absolute inset-0 bg-cover bg-center"
+          style:background-image={`url("${heroArtUrl}")`}
+          style:animation-duration="350ms"
+          aria-hidden="true"
+        ></div>
+      {/key}
       <div
         class="pointer-events-none absolute inset-0"
         style="background: linear-gradient(96deg, rgb(8 10 14 / 0.94) 0%, rgb(8 10 14 / 0.78) 48%, rgb(8 10 14 / 0.32) 100%);"
@@ -226,9 +229,10 @@
         aria-hidden="true"
       ></div>
 
-      <div
-        class="relative z-[1] grid gap-7 p-[clamp(1.25rem,3.4vw,2.75rem)] min-[900px]:min-h-[28.5rem] min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.92fr)] min-[900px]:items-center"
-      >
+      {#key item.id}
+        <div
+          class="hs-enter relative z-[1] grid gap-7 p-[clamp(1.25rem,3.4vw,2.75rem)] min-[900px]:min-h-[28.5rem] min-[900px]:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.92fr)] min-[900px]:items-center"
+        >
         <div class="grid min-w-0 content-center gap-5">
           <div class="flex flex-wrap items-center gap-2.5">
             <Badge tone={difficultyTone(item.difficulty)}>{item.difficulty} pressure</Badge>
@@ -363,7 +367,8 @@
             </div>
           </div>
         </div>
-      </div>
+        </div>
+      {/key}
     {/snippet}
 
     {#snippet card(item)}

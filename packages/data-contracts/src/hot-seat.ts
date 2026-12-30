@@ -38,6 +38,7 @@ import {
 import { progressionTrajectorySchema } from './player-progression.ts';
 import { rewritePlayoffFinishSchema, rewritePlayoffSeriesSchema } from './rewrite.ts';
 import { HOT_SEAT_STATE_SCHEMA_VERSION } from './hot-seat-versions.ts';
+import { LINEUP_PAIR_MAX, lineupPairFactSchema, lineupPairOmittedSchema } from './lineup-facts.ts';
 
 export {
   HOT_SEAT_DRAFT_CLASS_VERSION,
@@ -356,6 +357,27 @@ export const hotSeatGameBoxScoreLineSchema = z.object({
 });
 export type HotSeatGameBoxScoreLine = z.infer<typeof hotSeatGameBoxScoreLineSchema>;
 
+export const hotSeatGameLineupsSchema = z
+  .object({
+    side: z.enum(['home', 'away']),
+    pairs: z.array(lineupPairFactSchema).max(LINEUP_PAIR_MAX),
+    omittedPairs: lineupPairOmittedSchema,
+  })
+  .superRefine((lineups, context) => {
+    const pairKeys = new Set<string>();
+    for (const pair of lineups.pairs) {
+      const key = `${pair.homePlayerIds.join('|')}~${pair.awayPlayerIds.join('|')}`;
+      if (pairKeys.has(key)) {
+        addIssue(context, ['pairs'], `Lineup pair ${key} appears twice`);
+      }
+      pairKeys.add(key);
+    }
+    if (lineups.pairs.length === 0 && lineups.omittedPairs.pairs === 0) {
+      addIssue(context, ['pairs'], 'Recorded lineup pairs require at least one pair');
+    }
+  });
+export type HotSeatGameLineups = z.infer<typeof hotSeatGameLineupsSchema>;
+
 export const hotSeatGameSummarySchema = z
   .object({
     gameId: z.string().min(1).max(80),
@@ -371,50 +393,66 @@ export const hotSeatGameSummarySchema = z
     awayPoints: nonnegativeInt,
     overtimePeriods: nonnegativeInt,
     boxScore: z.array(hotSeatGameBoxScoreLineSchema).min(1).max(30).optional(),
+    lineups: hotSeatGameLineupsSchema.optional(),
   })
   .superRefine((game, ctx) => {
-    if (game.boxScore === undefined) return;
-    const seenPlayerIds = new Set<string>();
-    const pointsByTeam = new Map<string, number>([
-      [game.homeTeamId, 0],
-      [game.awayTeamId, 0],
-    ]);
-    for (const [index, line] of game.boxScore.entries()) {
-      if (seenPlayerIds.has(line.playerId)) {
-        addIssue(ctx, ['boxScore', index, 'playerId'], 'box score player lines must be unique');
+    if (game.boxScore !== undefined) {
+      const seenPlayerIds = new Set<string>();
+      const pointsByTeam = new Map<string, number>([
+        [game.homeTeamId, 0],
+        [game.awayTeamId, 0],
+      ]);
+      for (const [index, line] of game.boxScore.entries()) {
+        if (seenPlayerIds.has(line.playerId)) {
+          addIssue(ctx, ['boxScore', index, 'playerId'], 'box score player lines must be unique');
+        }
+        seenPlayerIds.add(line.playerId);
+        if (!pointsByTeam.has(line.teamId)) {
+          addIssue(ctx, ['boxScore', index, 'teamId'], 'box score team must be a game team');
+        } else {
+          pointsByTeam.set(line.teamId, (pointsByTeam.get(line.teamId) ?? 0) + line.points);
+        }
+        if (line.seconds <= 0) {
+          addIssue(
+            ctx,
+            ['boxScore', index, 'seconds'],
+            'box score lines only include played players',
+          );
+        }
+        if (line.fgm > line.fga) {
+          addIssue(ctx, ['boxScore', index, 'fgm'], 'field goals made cannot exceed attempts');
+        }
+        if (line.tpm > line.tpa || line.tpm > line.fgm) {
+          addIssue(
+            ctx,
+            ['boxScore', index, 'tpm'],
+            'threes made cannot exceed attempts or field goals',
+          );
+        }
+        if (line.ftm > line.fta) {
+          addIssue(ctx, ['boxScore', index, 'ftm'], 'free throws made cannot exceed attempts');
+        }
       }
-      seenPlayerIds.add(line.playerId);
-      if (!pointsByTeam.has(line.teamId)) {
-        addIssue(ctx, ['boxScore', index, 'teamId'], 'box score team must be a game team');
-      } else {
-        pointsByTeam.set(line.teamId, (pointsByTeam.get(line.teamId) ?? 0) + line.points);
+      if ((pointsByTeam.get(game.homeTeamId) ?? 0) !== game.homePoints) {
+        addIssue(ctx, ['boxScore'], 'home player points must sum to home points');
       }
-      if (line.seconds <= 0) {
-        addIssue(
-          ctx,
-          ['boxScore', index, 'seconds'],
-          'box score lines only include played players',
-        );
-      }
-      if (line.fgm > line.fga) {
-        addIssue(ctx, ['boxScore', index, 'fgm'], 'field goals made cannot exceed attempts');
-      }
-      if (line.tpm > line.tpa || line.tpm > line.fgm) {
-        addIssue(
-          ctx,
-          ['boxScore', index, 'tpm'],
-          'threes made cannot exceed attempts or field goals',
-        );
-      }
-      if (line.ftm > line.fta) {
-        addIssue(ctx, ['boxScore', index, 'ftm'], 'free throws made cannot exceed attempts');
+      if ((pointsByTeam.get(game.awayTeamId) ?? 0) !== game.awayPoints) {
+        addIssue(ctx, ['boxScore'], 'away player points must sum to away points');
       }
     }
-    if ((pointsByTeam.get(game.homeTeamId) ?? 0) !== game.homePoints) {
-      addIssue(ctx, ['boxScore'], 'home player points must sum to home points');
-    }
-    if ((pointsByTeam.get(game.awayTeamId) ?? 0) !== game.awayPoints) {
-      addIssue(ctx, ['boxScore'], 'away player points must sum to away points');
+    if (game.lineups !== undefined) {
+      const homePoints =
+        game.lineups.pairs.reduce((total, pair) => total + pair.homePoints, 0) +
+        game.lineups.omittedPairs.homePoints;
+      const awayPoints =
+        game.lineups.pairs.reduce((total, pair) => total + pair.awayPoints, 0) +
+        game.lineups.omittedPairs.awayPoints;
+      if (homePoints !== game.homePoints) {
+        addIssue(ctx, ['lineups'], 'lineup pair home points must match the home score');
+      }
+      if (awayPoints !== game.awayPoints) {
+        addIssue(ctx, ['lineups'], 'lineup pair away points must match the away score');
+      }
     }
   });
 export type HotSeatGameSummary = z.infer<typeof hotSeatGameSummarySchema>;

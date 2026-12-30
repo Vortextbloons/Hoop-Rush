@@ -69,7 +69,15 @@
   >
     <HotSeatArenaBackdrop mode={backdropMode} />
 
-    {#if startupError !== null}
+    {#key startupError !== null
+      ? 'startup-error'
+      : controller === null || !controller.loaded
+        ? 'loading'
+        : controller.error !== null && activeRun === null && controller.viewMode !== 'shelf'
+          ? 'load-error'
+          : `${controller.viewMode}:${activeRun?.runId ?? 'none'}`}
+      <div class="hs-enter">
+        {#if startupError !== null}
       <Alert tone="danger" title="Hot Seat could not start">
         {startupError}
       </Alert>
@@ -114,6 +122,7 @@
           layout="center"
           size="xl"
           contentClass="hs-dialog hs-theme hs-gamecast-dialog"
+          overlayClass="hs-dialog-overlay"
           closeLabel="Close gamecast"
         >
           {#snippet header()}
@@ -150,7 +159,9 @@
         onResume={() => controller?.openActiveRun()}
         onOpenFrozenReport={() => controller?.openFrozenReport()}
       />
-    {/if}
+        {/if}
+      </div>
+    {/key}
   </div>
 </PageShell>
 

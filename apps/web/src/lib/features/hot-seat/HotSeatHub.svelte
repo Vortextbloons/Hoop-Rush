@@ -166,7 +166,7 @@
     <div
       role="status"
       class={[
-        'hs-hub-notice flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
+        'hs-hub-notice hs-enter-fast flex items-center justify-between gap-3 rounded-[0.3rem] border px-3 py-2 text-[0.78rem] leading-snug',
         controller.notice.tone === 'negative'
           ? 'border-[rgb(239_77_77/0.45)] bg-[rgb(239_77_77/0.1)] text-[#fca5a5]'
           : 'border-[var(--hs-line)] bg-[var(--hs-surface-1)] text-[var(--hs-ink)]',
@@ -189,17 +189,21 @@
     aria-labelledby={`hs-hub-tab-${controller.activeTab}`}
     class="min-w-0"
   >
-    {#if controller.activeTab === 'overview'}
-      <HotSeatOverview {controller} {run} />
-    {:else if controller.activeTab === 'roster'}
-      <HotSeatRoster {controller} {run} />
-    {:else if controller.activeTab === 'coaching'}
-      <HotSeatCoaching {controller} {run} />
-    {:else if controller.activeTab === 'front-office'}
-      <HotSeatFrontOffice {controller} {run} />
-    {:else}
-      <HotSeatLeague {controller} {run} />
-    {/if}
+    {#key controller.activeTab}
+      <div class="hs-enter min-w-0">
+        {#if controller.activeTab === 'overview'}
+          <HotSeatOverview {controller} {run} />
+        {:else if controller.activeTab === 'roster'}
+          <HotSeatRoster {controller} {run} />
+        {:else if controller.activeTab === 'coaching'}
+          <HotSeatCoaching {controller} {run} />
+        {:else if controller.activeTab === 'front-office'}
+          <HotSeatFrontOffice {controller} {run} />
+        {:else}
+          <HotSeatLeague {controller} {run} />
+        {/if}
+      </div>
+    {/key}
   </div>
 </div>
 

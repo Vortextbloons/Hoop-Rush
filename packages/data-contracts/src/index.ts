@@ -95,6 +95,7 @@ export * from './full-court-achievements.ts';
 export * from './full-court-history.ts';
 export * from './full-court-preparation.ts';
 export * from './full-court-tape.ts';
+export * from './lineup-facts.ts';
 export * from './full-court-season.ts';
 export * from './full-court-playoffs.ts';
 export * from './mode-catalog.ts';

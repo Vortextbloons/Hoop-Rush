@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, onMount } from 'svelte';
+  import { onDestroy, onMount, tick } from 'svelte';
   import type {
     FranchiseId,
     HotSeatState,
@@ -10,7 +10,7 @@
     TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, Lock, RefreshCw, Search, Sparkles, Ticket } from '@lucide/svelte';
+  import { ArrowLeftRight, Lock, RefreshCw, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -20,25 +20,25 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
-  import Select from '#lib/components/ui/Select.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
   import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
+  import HotSeatTradePackage from './HotSeatTradePackage.svelte';
+  import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
   import HotSeatTradeReview from './HotSeatTradeReview.svelte';
-  import HotSeatTradeValueRing from './HotSeatTradeValueRing.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
     assetShortLabel,
     capThresholdsForScenario,
     deadlineStatusOf,
     formatMoneyForScenario,
-    gmPersonalityLabel,
     teamColorsOf,
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
   import {
     offerValueDelta,
+    sortOffersByValue,
     tradeProposalLines,
     tradeSalaryImpact,
     tradeVerdictOf,
@@ -94,6 +94,7 @@
   let shopBusy = $state(false);
   let shopError = $state<string | null>(null);
   let shoppedLabel = $state('');
+  let shopResultsEl = $state<HTMLDivElement | null>(null);
 
   // Builder state
   let partnerId = $state<string>('');
@@ -143,17 +144,6 @@
     }
     return userAssets[0]?.pickId ?? '';
   });
-  const shopTargetPlayer = $derived(
-    shopKind === 'player'
-      ? (userRoster.find((player) => player.playerId === effectiveShopTargetId) ?? null)
-      : null,
-  );
-  const shopTargetAsset = $derived(
-    shopKind === 'draft-asset'
-      ? (userAssets.find((asset) => asset.pickId === effectiveShopTargetId) ?? null)
-      : null,
-  );
-
   const currentPayrollSim = $derived(
     userRoster.reduce((sum, p) => sum + p.contract.salaryDollars, 0),
   );
@@ -231,6 +221,18 @@
   const currentShopOffers = $derived(
     shopOffers !== null && shopOffersRevision === run.revision ? shopOffers : null,
   );
+  const sortedShopOffers = $derived(
+    currentShopOffers === null ? null : sortOffersByValue(currentShopOffers),
+  );
+  const sortedIncomingOffers = $derived(sortOffersByValue(tradeBlock?.incomingOffers ?? []));
+  const shopDisabledReason = $derived(
+    lockReason ??
+      (controller.busy
+        ? 'Save in progress'
+        : effectiveShopTargetId === ''
+          ? 'Pick a piece to shop'
+          : null),
+  );
   const verdict = $derived(
     tradeVerdictOf({
       hasUserSide,
@@ -259,6 +261,21 @@
 
   function toggleId(list: string[], id: string): string[] {
     return list.includes(id) ? list.filter((entry) => entry !== id) : [...list, id];
+  }
+
+  function signedValue(value: number): string {
+    return `${value >= 0 ? '+' : ''}${value.toFixed(1)}`;
+  }
+
+  function changeShopKind(next: 'player' | 'draft-asset'): void {
+    shopKind = next;
+    shopTargetId = '';
+    resetShopResults();
+  }
+
+  function selectShopTarget(nextId: string): void {
+    shopTargetId = nextId;
+    resetShopResults();
   }
 
   function cancelAutoEvaluate(): void {
@@ -378,12 +395,22 @@
     }
   }
 
+  function revealShopResults(): void {
+    const el = shopResultsEl;
+    if (el === null || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    if (rect.top <= window.innerHeight * 0.72) return;
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
   async function runShop(): Promise<void> {
     if (!deadline.open || effectiveShopTargetId === '') return;
     const target: HotSeatTradeShopTarget =
       shopKind === 'player'
         ? { kind: 'player', playerId: effectiveShopTargetId as PlayerId }
         : { kind: 'draft-asset', assetId: effectiveShopTargetId };
+    revealShopResults();
     await runShopForTarget(target);
   }
 
@@ -398,7 +425,11 @@
     shoppedLabel =
       target.kind === 'player' ? nameOfPlayer(target.playerId) : labelOfAsset(target.assetId);
     if (deadline.open) {
-      void runShopForTarget(target);
+      void (async () => {
+        await tick();
+        revealShopResults();
+        await runShopForTarget(target);
+      })();
     }
   });
 
@@ -565,435 +596,398 @@
     {/if}
   </Panel>
 
-  {#if view === 'shop'}
-    <Panel as="section" padding="md" class="hs-glass trade-shop-panel grid min-w-0 gap-4">
-      <div
-        class="trade-shop-grid grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(15rem,0.8fr)] lg:items-stretch"
-      >
-        <div class="trade-shop-controls grid min-w-0 content-start gap-3">
-          <div>
-            <p class="hs-kicker">Shop the market</p>
-            <h3 class="trade-section-title">Put a piece on the block</h3>
-            <p class="trade-section-copy">
-              Pick one player or draft asset and let rival front offices build their best legal
-              offers.
-            </p>
-          </div>
-
-          <div
-            class="trade-shop-form grid min-w-0 gap-2 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-end"
+  {#key view}
+    <div class="hs-enter min-w-0">
+      {#if view === 'shop'}
+        <div class="hs-grid-safe grid min-w-0 gap-4">
+          <Panel
+            as="section"
+            padding="md"
+            class="hs-glass hs-glass-rim trade-shop-panel grid min-w-0 gap-4"
           >
-            <SegmentedControl
-              label="Target type"
-              value={shopKind}
-              onchange={(next) => {
-                shopKind = next;
-                shopTargetId = '';
-                resetShopResults();
-              }}
-              options={[
-                { value: 'player', label: 'Player' },
-                { value: 'draft-asset', label: 'Pick' },
-              ]}
+            <div class="trade-shop-head">
+              <div class="min-w-0">
+                <p class="hs-kicker">Shop the market</p>
+                <h3 class="trade-section-title">Put a piece on the block</h3>
+                <p class="trade-section-copy">
+                  Pick one player or draft asset and let rival front offices build their best legal
+                  offers.
+                </p>
+              </div>
+              <div class="trade-shop-summary" aria-label="Shop pool summary">
+                <span><strong>{userRoster.length}</strong> players</span>
+                <span><strong>{userAssets.length}</strong> picks</span>
+                <span>
+                  <strong>{formatMoneyForScenario(currentPayrollSim, scenarioId)}</strong> payroll
+                </span>
+              </div>
+            </div>
+
+            <HotSeatTradeAssetPicker
+              kind={shopKind}
+              players={userRoster}
+              assets={userAssets}
+              selectedPlayerId={shopKind === 'player' ? effectiveShopTargetId : ''}
+              selectedAssetId={shopKind === 'draft-asset' ? effectiveShopTargetId : ''}
+              {scenarioId}
+              team={userTeam}
+              teamColors={userTeamColors}
+              {abbrOf}
+              busy={shopBusy}
+              disabled={!deadline.open || controller.busy || effectiveShopTargetId === ''}
+              disabledReason={shopDisabledReason}
+              onChangeKind={changeShopKind}
+              onSelectPlayer={selectShopTarget}
+              onSelectAsset={selectShopTarget}
+              onShop={() => void runShop()}
             />
+          </Panel>
 
-            {#if shopKind === 'player'}
-              <Select
-                label="Shop player"
-                size="sm"
-                value={effectiveShopTargetId}
-                disabled={userRoster.length === 0}
-                onchange={(event) => {
-                  shopTargetId = (event.currentTarget as HTMLSelectElement).value;
-                  resetShopResults();
-                }}
-              >
-                {#each userRoster as player (player.playerId)}
-                  <option value={player.playerId}>
-                    {player.displayName} ({Math.round(player.summaryRatings.overallRating)} OVR · {formatMoneyForScenario(
-                      player.contract.salaryDollars,
-                      scenarioId,
-                    )})
-                  </option>
-                {/each}
-              </Select>
-            {:else}
-              <Select
-                label="Shop draft pick or swap"
-                size="sm"
-                value={effectiveShopTargetId}
-                disabled={userAssets.length === 0}
-                onchange={(event) => {
-                  shopTargetId = (event.currentTarget as HTMLSelectElement).value;
-                  resetShopResults();
-                }}
-              >
-                {#each userAssets as asset (asset.pickId)}
-                  <option value={asset.pickId}>
-                    {assetShortLabel(asset, abbrOf)} · {asset.protection}
-                  </option>
-                {/each}
-              </Select>
-            {/if}
-
-            <Button
-              tone="primary"
-              size="sm"
-              class="trade-shop-submit"
-              loading={shopBusy}
-              disabled={!deadline.open || effectiveShopTargetId === '' || controller.busy}
-              onclick={() => void runShop()}
+          <div bind:this={shopResultsEl} class="trade-results-anchor min-w-0">
+            <Panel
+              as="section"
+              padding="md"
+              class="hs-glass trade-results-panel grid min-w-0 gap-3"
+              aria-label="Shop offers"
             >
-              <Search size={14} aria-hidden="true" /> Shop target
-            </Button>
-          </div>
-
-          {#if shopKind === 'player' && userRoster.length === 0}
-            <p class="trade-inline-note">No players on your roster are available to shop.</p>
-          {:else if shopKind === 'draft-asset' && userAssets.length === 0}
-            <p class="trade-inline-note">No owned picks or swaps are available to shop yet.</p>
-          {/if}
-        </div>
-
-        <div class="trade-target-card" aria-label="Shop target preview">
-          {#if shopTargetPlayer !== null}
-            <span class="trade-target-avatar" aria-hidden="true">
-              <HotSeatPortrait
-                playerId={shopTargetPlayer.playerId}
-                displayName={shopTargetPlayer.displayName}
-                variant="circle"
-              />
-            </span>
-            <div class="trade-target-copy">
-              <span class="hs-kicker">Selected target</span>
-              <strong>{shopTargetPlayer.displayName}</strong>
-              <span>
-                {shopTargetPlayer.positions.primary} · {shopTargetPlayer.contract.yearsRemaining}y ·
-                {formatMoneyForScenario(shopTargetPlayer.contract.salaryDollars, scenarioId)}
-              </span>
-            </div>
-            <HotSeatTradeValueRing
-              overall={Math.round(shopTargetPlayer.summaryRatings.overallRating)}
-              size="md"
-              accent={userTeamColors.primary}
-              selected
-            />
-          {:else if shopTargetAsset !== null}
-            <span class="trade-target-avatar trade-target-avatar-pick" aria-hidden="true">
-              <Ticket size={24} />
-            </span>
-            <div class="trade-target-copy">
-              <span class="hs-kicker">Selected target</span>
-              <strong>{assetShortLabel(shopTargetAsset, abbrOf)}</strong>
-              <span>
-                {shopTargetAsset.draftYear} · {shopTargetAsset.round === 1 ? '1st' : '2nd'} round ·
-                {shopTargetAsset.kind === 'swap' ? 'swap' : 'pick'} · {shopTargetAsset.protection}
-              </span>
-            </div>
-          {:else}
-            <span class="trade-target-avatar trade-target-avatar-empty" aria-hidden="true">
-              <ArrowLeftRight size={22} />
-            </span>
-            <div class="trade-target-copy">
-              <span class="hs-kicker">Selected target</span>
-              <strong>Pick a piece to shop</strong>
-              <span>Rival GMs will return legal offers that fit their timeline and cap sheet.</span>
-            </div>
-          {/if}
-        </div>
-      </div>
-
-      {#if shopError !== null}
-        <Alert tone="danger" title="Shop search failed">{shopError}</Alert>
-      {:else if shopBusy}
-        <LoadingState variant="skeleton" lines={4} title="Calling rival front offices…" />
-      {:else if currentShopOffers === null}
-        <EmptyState
-          surface="none"
-          title="Pick a player or pick to shop"
-          message="The worker scans rival GMs against their personalities and cap rules to return viable offers."
-        />
-      {:else if currentShopOffers.length === 0}
-        <EmptyState
-          surface="none"
-          title={`No takers for ${shoppedLabel}`}
-          message="Rivals wouldn't meet legality and value rules for this solo piece. Try pairing it with a pick or player in the Builder."
-        />
-      {:else}
-        <div class="grid min-w-0 gap-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <p class="hs-kicker">
-              {currentShopOffers.length} offer{currentShopOffers.length === 1 ? '' : 's'} for
-              {shoppedLabel}
-            </p>
-            <span class="text-[0.68rem] text-[var(--hs-muted)]">
-              Open in Builder to tweak the package before accepting
-            </span>
-          </div>
-          {#each currentShopOffers as offer (offer.offerId)}
-            {@const lines = tradeProposalLines(
-              offer.proposal,
-              run.userTeamId,
-              playerById,
-              assetById,
-              abbrOf,
-              scenarioId,
-            )}
-            <HotSeatTradeOfferCard
-              partner={teamById.get(offer.partnerTeamId) ?? null}
-              seasonKey={run.seasonKey}
-              sent={lines.sent}
-              received={lines.received}
-              reason={offer.reason}
-              partnerPersonality={offer.partnerPersonality}
-              valueDelta={offerValueDelta(offer)}
-              variant="shop"
-              acceptDisabled={!deadline.open || controller.busy}
-              acceptTitle={lockReason}
-              onEdit={() => loadProposalIntoBuilder(offer.proposal)}
-              onAccept={() => requestExecuteOffer(offer)}
-            />
-          {/each}
-        </div>
-      {/if}
-    </Panel>
-  {:else if view === 'builder'}
-    <div class="hs-grid-safe grid min-w-0 gap-4">
-      <Panel as="section" padding="md" class="hs-glass trade-builder-bar grid min-w-0 gap-3">
-        <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div class="min-w-0 flex-1 basis-64">
-            <p class="hs-kicker">Two-sided builder</p>
-            <h3 class="trade-section-title">Build the blockbuster</h3>
-            <p class="trade-section-copy">
-              Select slots on both boards. Legality and rival value update automatically as soon as
-              each side has a piece.
-            </p>
-          </div>
-          <div class="flex flex-wrap gap-2">
-            <Button size="sm" tone="ghost" onclick={clearBuilder}>
-              <ArrowLeftRight size={13} aria-hidden="true" /> Clear
-            </Button>
-            <Button
-              size="sm"
-              tone="ghost"
-              loading={evalBusy}
-              disabled={!hasCompleteSides || controller.busy}
-              onclick={() => void runEvaluate(true)}
-            >
-              <RefreshCw size={13} aria-hidden="true" /> Re-check
-            </Button>
-            <Button
-              size="sm"
-              tone="secondary"
-              loading={countersBusy}
-              disabled={!hasCompleteSides || !deadline.open || controller.busy}
-              onclick={() => void runCounters()}
-            >
-              <Sparkles size={14} aria-hidden="true" /> Ask counters
-            </Button>
-          </div>
-        </div>
-
-        <div
-          class="trade-builder-controls grid min-w-0 gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end"
-        >
-          <Select
-            label="Trade partner"
-            size="sm"
-            value={effectivePartnerId}
-            disabled={partnerTeams.length === 0}
-            onchange={(event) => {
-              changePartner((event.currentTarget as HTMLSelectElement).value);
-            }}
-            hint="Switching teams clears the incoming package."
-          >
-            {#each partnerTeams as team (team.teamId)}
-              <option value={team.teamId}>
-                {team.displayName} ({gmPersonalityLabel(team.gmPersonality)})
-              </option>
-            {/each}
-          </Select>
-          <div class="trade-builder-hint">
-            <span class="trade-builder-hint-dot" aria-hidden="true"></span>
-            <span>Gold slots are in the deal · both sides must clear review</span>
-          </div>
-        </div>
-      </Panel>
-
-      <HotSeatTradeBoard
-        {userTeam}
-        {partnerTeam}
-        seasonKey={run.seasonKey}
-        {scenarioId}
-        {userRoster}
-        {partnerRoster}
-        {userAssets}
-        {partnerAssets}
-        userPlayerIds={sendPlayerIds}
-        userAssetIds={sendAssetIds}
-        partnerPlayerIds={recvPlayerIds}
-        partnerAssetIds={recvAssetIds}
-        userPayrollSim={currentPayrollSim}
-        {partnerPayrollSim}
-        userProjectedPayrollSim={userSalaryImpact.projectedSim}
-        partnerProjectedPayrollSim={partnerSalaryImpact.projectedSim}
-        userDeltaSim={userSalaryImpact.deltaSim}
-        partnerDeltaSim={partnerSalaryImpact.deltaSim}
-        {abbrOf}
-        onTogglePlayer={toggleBuilderPlayer}
-        onToggleAsset={toggleBuilderAsset}
-      />
-
-      <HotSeatTradeReview
-        evaluation={currentEval}
-        {verdict}
-        {evalBusy}
-        {evalError}
-        busy={controller.busy}
-        {scenarioId}
-        payrollSim={currentPayrollSim}
-        projectedPayrollSim={userSalaryImpact.projectedSim}
-        payrollDeltaSim={userSalaryImpact.deltaSim}
-        {thresholds}
-        onRetry={() => void runEvaluate(true)}
-        onExecute={requestExecuteBuilder}
-      />
-
-      {#if countersError !== null}
-        <Alert tone="danger" title="Counter search failed">
-          {countersError}
-          {#snippet actions()}
-            <Button
-              size="sm"
-              tone="secondary"
-              loading={countersBusy}
-              disabled={!hasCompleteSides || !deadline.open || controller.busy}
-              onclick={() => void runCounters()}
-            >
-              Retry
-            </Button>
-          {/snippet}
-        </Alert>
-      {/if}
-
-      {#if counters !== null}
-        <Panel as="section" padding="md" class="hs-glass trade-counters grid min-w-0 gap-2.5">
-          <div class="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p class="hs-kicker">Counter-offers ({counters.length})</p>
-              <h3 class="trade-section-title trade-section-title-sm">
-                Rival GMs counter the package
-              </h3>
-            </div>
-            {#if counters.length > 0}
-              <Badge tone="accent">Load one to keep negotiating</Badge>
-            {/if}
-          </div>
-          {#if counters.length === 0}
-            <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
-              No automatic legal counter-offers found for this package. Adjust the pieces or ask
-              again after changing the return.
-            </p>
-          {:else}
-            {#each counters as c (c.counterId)}
-              <article class="trade-counter">
-                <div class="min-w-0 flex-1">
-                  <strong class="trade-counter-summary">{c.summary}</strong>
-                  <p class="trade-counter-reason">“{c.reason}”</p>
-                  <div class="trade-counter-meta">
-                    <span>{c.kind === 'add-sweetener' ? 'Add sweetener' : 'Partner package'}</span>
-                    <span>
-                      You {c.userNetGain >= 0 ? '+' : ''}{c.userNetGain.toFixed(1)} · Them
-                      {c.partnerNetGain >= 0 ? '+' : ''}{c.partnerNetGain.toFixed(1)}
-                    </span>
-                  </div>
+              <div class="flex min-w-0 flex-wrap items-end justify-between gap-2">
+                <div class="min-w-0">
+                  <p class="hs-kicker">Market response</p>
+                  <h3 class="trade-section-title trade-section-title-sm">
+                    {#if shopError !== null}
+                      Shop search failed
+                    {:else if shopBusy}
+                      Calling rival front offices…
+                    {:else if sortedShopOffers === null}
+                      Offers land here
+                    {:else if sortedShopOffers.length === 0}
+                      No takers for {shoppedLabel}
+                    {:else}
+                      {sortedShopOffers.length} offer{sortedShopOffers.length === 1 ? '' : 's'} for
+                      {shoppedLabel}
+                    {/if}
+                  </h3>
                 </div>
+                {#if sortedShopOffers !== null && sortedShopOffers.length > 0}
+                  <span class="trade-results-note">
+                    {#if sortedShopOffers.length > 1}Best value first ·{/if}
+                    Open in Builder to tweak any package
+                  </span>
+                {/if}
+              </div>
+
+              {#if shopError !== null}
+                <Alert tone="danger" title="Shop search failed">{shopError}</Alert>
+              {:else if shopBusy}
+                <LoadingState variant="skeleton" lines={4} title="Calling rival front offices…" />
+              {:else if sortedShopOffers === null}
+                <EmptyState
+                  surface="none"
+                  title="Pick a piece, then shop the market"
+                  message="Rival GMs answer with legal offers shaped by their timeline, personality, and cap sheet."
+                />
+              {:else if sortedShopOffers.length === 0}
+                <EmptyState
+                  surface="none"
+                  title={`No takers for ${shoppedLabel}`}
+                  message="Rivals wouldn't meet legality and value rules for this solo piece. Try pairing it with a pick or player in the Builder."
+                />
+              {:else}
+                {#key sortedShopOffers[0]?.offerId ?? 'shop-offers'}
+                  <div class="trade-offer-grid hs-enter-fast">
+                    {#each sortedShopOffers as offer, index (offer.offerId)}
+                      {@const lines = tradeProposalLines(
+                        offer.proposal,
+                        run.userTeamId,
+                        playerById,
+                        assetById,
+                        abbrOf,
+                        scenarioId,
+                      )}
+                      <HotSeatTradeOfferCard
+                        partner={teamById.get(offer.partnerTeamId) ?? null}
+                        seasonKey={run.seasonKey}
+                        sent={lines.sent}
+                        received={lines.received}
+                        reason={offer.reason}
+                        partnerPersonality={offer.partnerPersonality}
+                        valueDelta={offerValueDelta(offer)}
+                        variant="shop"
+                        best={index === 0 && sortedShopOffers.length > 1}
+                        acceptDisabled={!deadline.open || controller.busy}
+                        acceptTitle={lockReason}
+                        onEdit={() => loadProposalIntoBuilder(offer.proposal)}
+                        onAccept={() => requestExecuteOffer(offer)}
+                      />
+                    {/each}
+                  </div>
+                {/key}
+              {/if}
+            </Panel>
+          </div>
+        </div>
+      {:else if view === 'builder'}
+        <div class="hs-grid-safe grid min-w-0 gap-4">
+          <Panel as="section" padding="md" class="hs-glass trade-builder-bar grid min-w-0 gap-3">
+            <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0 flex-1 basis-64">
+                <p class="hs-kicker">Two-sided builder</p>
+                <h3 class="trade-section-title">Build the blockbuster</h3>
+                <p class="trade-section-copy">
+                  Select slots on both boards. Legality and rival value update automatically as soon
+                  as each side has a piece.
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <Button size="sm" tone="ghost" onclick={clearBuilder}>
+                  <ArrowLeftRight size={13} aria-hidden="true" /> Clear
+                </Button>
+                <Button
+                  size="sm"
+                  tone="ghost"
+                  loading={evalBusy}
+                  disabled={!hasCompleteSides || controller.busy}
+                  onclick={() => void runEvaluate(true)}
+                >
+                  <RefreshCw size={13} aria-hidden="true" /> Re-check
+                </Button>
                 <Button
                   size="sm"
                   tone="secondary"
-                  onclick={() => loadProposalIntoBuilder(c.proposal)}
+                  loading={countersBusy}
+                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                  onclick={() => void runCounters()}
                 >
-                  Load
+                  <Sparkles size={14} aria-hidden="true" /> Ask counters
                 </Button>
-              </article>
-            {/each}
+              </div>
+            </div>
+
+            <div class="trade-builder-controls grid min-w-0 gap-3">
+              <HotSeatTradePartnerPicker
+                teams={partnerTeams}
+                selectedTeamId={effectivePartnerId}
+                seasonKey={run.seasonKey}
+                onSelect={changePartner}
+              />
+              <div class="trade-builder-hint">
+                <span class="trade-builder-hint-dot" aria-hidden="true"></span>
+                <span>Gold slots are in the deal · both sides must clear review</span>
+              </div>
+            </div>
+          </Panel>
+
+          <HotSeatTradeBoard
+            {userTeam}
+            {partnerTeam}
+            seasonKey={run.seasonKey}
+            {scenarioId}
+            {userRoster}
+            {partnerRoster}
+            {userAssets}
+            {partnerAssets}
+            userPlayerIds={sendPlayerIds}
+            userAssetIds={sendAssetIds}
+            partnerPlayerIds={recvPlayerIds}
+            partnerAssetIds={recvAssetIds}
+            userPayrollSim={currentPayrollSim}
+            {partnerPayrollSim}
+            userProjectedPayrollSim={userSalaryImpact.projectedSim}
+            partnerProjectedPayrollSim={partnerSalaryImpact.projectedSim}
+            userDeltaSim={userSalaryImpact.deltaSim}
+            partnerDeltaSim={partnerSalaryImpact.deltaSim}
+            {abbrOf}
+            onTogglePlayer={toggleBuilderPlayer}
+            onToggleAsset={toggleBuilderAsset}
+          />
+
+          <HotSeatTradeReview
+            evaluation={currentEval}
+            {verdict}
+            {evalBusy}
+            {evalError}
+            busy={controller.busy}
+            {scenarioId}
+            payrollSim={currentPayrollSim}
+            projectedPayrollSim={userSalaryImpact.projectedSim}
+            payrollDeltaSim={userSalaryImpact.deltaSim}
+            {thresholds}
+            onRetry={() => void runEvaluate(true)}
+            onExecute={requestExecuteBuilder}
+          />
+
+          {#if countersError !== null}
+            <Alert tone="danger" title="Counter search failed">
+              {countersError}
+              {#snippet actions()}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  loading={countersBusy}
+                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                  onclick={() => void runCounters()}
+                >
+                  Retry
+                </Button>
+              {/snippet}
+            </Alert>
+          {/if}
+
+          {#if counters !== null}
+            <Panel
+              as="section"
+              padding="md"
+              class="hs-glass hs-enter-fast trade-counters grid min-w-0 gap-2.5"
+            >
+              <div class="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <p class="hs-kicker">Counter-offers ({counters.length})</p>
+                  <h3 class="trade-section-title trade-section-title-sm">
+                    Rival GMs counter the package
+                  </h3>
+                </div>
+                {#if counters.length > 0}
+                  <Badge tone="accent">Load one to keep negotiating</Badge>
+                {/if}
+              </div>
+              {#if counters.length === 0}
+                <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
+                  No automatic legal counter-offers found for this package. Adjust the pieces or ask
+                  again after changing the return.
+                </p>
+              {:else}
+                {#each counters as c (c.counterId)}
+                  {@const counterLines = tradeProposalLines(
+                    c.proposal,
+                    run.userTeamId,
+                    playerById,
+                    assetById,
+                    abbrOf,
+                    scenarioId,
+                  )}
+                  <article class="trade-counter">
+                    <div class="trade-counter-head">
+                      <div class="trade-counter-title">
+                        <Badge tone={c.kind === 'add-sweetener' ? 'accent' : 'neutral'}>
+                          {c.kind === 'add-sweetener' ? 'Add sweetener' : 'Partner package'}
+                        </Badge>
+                        <span
+                          class="trade-counter-net"
+                          data-tone={c.userNetGain >= 0 ? 'good' : 'bad'}
+                        >
+                          You {signedValue(c.userNetGain)}
+                        </span>
+                        <span
+                          class="trade-counter-net"
+                          data-tone={c.partnerNetGain >= 0 ? 'good' : 'bad'}
+                        >
+                          Them {signedValue(c.partnerNetGain)}
+                        </span>
+                      </div>
+                      <Button
+                        size="sm"
+                        tone="secondary"
+                        onclick={() => loadProposalIntoBuilder(c.proposal)}
+                      >
+                        Load into builder
+                      </Button>
+                    </div>
+                    <strong class="trade-counter-summary">{c.summary}</strong>
+                    <p class="trade-counter-reason">“{c.reason}”</p>
+                    <HotSeatTradePackage
+                      sent={counterLines.sent}
+                      received={counterLines.received}
+                      compact
+                    />
+                  </article>
+                {/each}
+              {/if}
+            </Panel>
+          {/if}
+        </div>
+      {:else}
+        <Panel as="section" padding="md" class="hs-glass trade-inbox grid min-w-0 gap-4">
+          <div class="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p class="hs-kicker">Incoming rival offers</p>
+              <h3 class="trade-section-title">The other line</h3>
+              <p class="trade-section-copy">
+                Rival front offices pitch packages for your top players. Open one in the builder or
+                accept it as-is.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              {#if sortedIncomingOffers.length > 1}
+                <span class="trade-results-note">Best value first</span>
+              {/if}
+              <Button
+                size="sm"
+                tone="ghost"
+                loading={blockLoading}
+                onclick={() => void controller.ensureTradeBlock(true)}
+              >
+                <RefreshCw size={13} aria-hidden="true" /> Refresh
+              </Button>
+            </div>
+          </div>
+
+          {#if blockLoading && tradeBlock === null}
+            <LoadingState variant="skeleton" lines={4} title="Checking inbox…" />
+          {:else if blockError !== null}
+            <Alert tone="danger" title="Trade block failed">
+              {blockError}
+              {#snippet actions()}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  loading={blockLoading}
+                  onclick={() => void controller.ensureTradeBlock(true)}
+                >
+                  Retry
+                </Button>
+              {/snippet}
+            </Alert>
+          {:else if tradeBlock === null || sortedIncomingOffers.length === 0}
+            <EmptyState
+              surface="none"
+              title="Quiet inbox"
+              message="No rival GMs are pitching right now. Use Shop or Builder to initiate talks."
+            />
+          {:else}
+            {#key `${sortedIncomingOffers[0]?.offerId ?? 'incoming'}:${sortedIncomingOffers.length}`}
+              <div class="trade-offer-grid hs-enter-fast">
+                {#each sortedIncomingOffers as offer, index (offer.offerId)}
+                  {@const lines = tradeProposalLines(
+                    offer.proposal,
+                    run.userTeamId,
+                    playerById,
+                    assetById,
+                    abbrOf,
+                    scenarioId,
+                  )}
+                  <HotSeatTradeOfferCard
+                    partner={teamById.get(offer.partnerTeamId) ?? null}
+                    seasonKey={run.seasonKey}
+                    sent={lines.sent}
+                    received={lines.received}
+                    reason={offer.reason}
+                    partnerPersonality={offer.partnerPersonality}
+                    valueDelta={offerValueDelta(offer)}
+                    variant="incoming"
+                    best={index === 0 && sortedIncomingOffers.length > 1}
+                    acceptDisabled={!deadline.open || controller.busy}
+                    acceptTitle={lockReason}
+                    onEdit={() => loadProposalIntoBuilder(offer.proposal)}
+                    onAccept={() => requestExecuteOffer(offer)}
+                  />
+                {/each}
+              </div>
+            {/key}
           {/if}
         </Panel>
       {/if}
     </div>
-  {:else}
-    <Panel as="section" padding="md" class="hs-glass trade-inbox grid min-w-0 gap-4">
-      <div class="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p class="hs-kicker">Incoming rival offers</p>
-          <h3 class="trade-section-title">The other line</h3>
-          <p class="trade-section-copy">
-            Rival front offices pitch packages for your top players. Open one in the builder or
-            accept it as-is.
-          </p>
-        </div>
-        <Button
-          size="sm"
-          tone="ghost"
-          loading={blockLoading}
-          onclick={() => void controller.ensureTradeBlock(true)}
-        >
-          <RefreshCw size={13} aria-hidden="true" /> Refresh
-        </Button>
-      </div>
-
-      {#if blockLoading && tradeBlock === null}
-        <LoadingState variant="skeleton" lines={4} title="Checking inbox…" />
-      {:else if blockError !== null}
-        <Alert tone="danger" title="Trade block failed">
-          {blockError}
-          {#snippet actions()}
-            <Button
-              size="sm"
-              tone="secondary"
-              loading={blockLoading}
-              onclick={() => void controller.ensureTradeBlock(true)}
-            >
-              Retry
-            </Button>
-          {/snippet}
-        </Alert>
-      {:else if tradeBlock === null || tradeBlock.incomingOffers.length === 0}
-        <EmptyState
-          surface="none"
-          title="Quiet inbox"
-          message="No rival GMs are pitching right now. Use Shop or Builder to initiate talks."
-        />
-      {:else}
-        <div class="grid min-w-0 gap-3">
-          {#each tradeBlock.incomingOffers as offer (offer.offerId)}
-            {@const lines = tradeProposalLines(
-              offer.proposal,
-              run.userTeamId,
-              playerById,
-              assetById,
-              abbrOf,
-              scenarioId,
-            )}
-            <HotSeatTradeOfferCard
-              partner={teamById.get(offer.partnerTeamId) ?? null}
-              seasonKey={run.seasonKey}
-              sent={lines.sent}
-              received={lines.received}
-              reason={offer.reason}
-              partnerPersonality={offer.partnerPersonality}
-              valueDelta={offerValueDelta(offer)}
-              variant="incoming"
-              acceptDisabled={!deadline.open || controller.busy}
-              acceptTitle={lockReason}
-              onEdit={() => loadProposalIntoBuilder(offer.proposal)}
-              onAccept={() => requestExecuteOffer(offer)}
-            />
-          {/each}
-        </div>
-      {/if}
-    </Panel>
-  {/if}
+  {/key}
 </div>
 
 <ConfirmDialog
@@ -1054,93 +1048,77 @@
     line-height: 1.45;
   }
 
-  .trade-inline-note {
-    margin: 0;
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.73rem;
-    line-height: 1.4;
+  .trade-results-anchor {
+    scroll-margin-top: calc(var(--ui-header-height, 3.5rem) + 0.75rem);
   }
 
-  .trade-shop-controls {
-    padding: 0.85rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.45rem;
-    background: linear-gradient(180deg, rgb(19 23 30 / 0.82), rgb(9 12 16 / 0.68));
+  @media (min-width: 1080px) {
+    .trade-results-anchor {
+      scroll-margin-top: calc(var(--ui-header-height-desktop, 4rem) + 7.25rem);
+    }
   }
 
-  :global(.trade-shop-submit) {
-    width: 100%;
-  }
-
-  .trade-target-card {
+  .trade-shop-head {
     display: flex;
-    align-items: center;
-    gap: 0.8rem;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.75rem 1rem;
     min-width: 0;
-    padding: 0.9rem;
-    border: 1px solid color-mix(in oklab, var(--trade-gold) 26%, var(--hs-line, #fff));
-    border-radius: 0.45rem;
-    background:
-      radial-gradient(100% 100% at 0% 0%, rgb(255 218 70 / 0.11), transparent 58%),
-      linear-gradient(180deg, rgb(26 29 32 / 0.9), rgb(11 13 16 / 0.8));
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
   }
 
-  .trade-target-avatar {
-    display: grid;
-    flex: none;
-    place-items: center;
-    width: 3.6rem;
-    height: 3.6rem;
-    overflow: hidden;
-    border: 1px solid rgb(243 241 235 / 0.16);
-    border-radius: 999px;
-    background: #161b24;
-    color: var(--trade-gold);
+  .trade-shop-summary {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
   }
 
-  .trade-target-avatar-pick {
-    border-radius: 0.4rem;
-    border-style: dashed;
-    border-color: rgb(255 218 70 / 0.45);
-    background: rgb(255 218 70 / 0.08);
-  }
-
-  .trade-target-avatar-empty {
-    border-style: dashed;
+  .trade-shop-summary span {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.32rem;
+    padding: 0.34rem 0.6rem;
+    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.11));
+    border-radius: 0.32rem;
+    background: rgb(10 13 18 / 0.5);
     color: var(--hs-muted, #a8b0be);
+    font-size: 0.66rem;
+    font-weight: 600;
+    line-height: 1.2;
   }
 
-  .trade-target-copy {
-    display: grid;
-    flex: 1 1 auto;
-    gap: 0.12rem;
-    min-width: 0;
-  }
-
-  .trade-target-copy strong {
-    overflow: hidden;
+  .trade-shop-summary strong {
+    color: var(--hs-ink, #f3f1eb);
     font-family: var(--hs-font-display, 'Barlow Condensed', system-ui, sans-serif);
-    font-size: 1.45rem;
+    font-size: 1rem;
+    font-variant-numeric: tabular-nums;
     font-weight: 800;
-    line-height: 0.98;
-    text-overflow: ellipsis;
-    text-transform: uppercase;
-    white-space: nowrap;
+    letter-spacing: 0.01em;
   }
 
-  .trade-target-copy > span:last-child {
+  .trade-results-note {
     color: var(--hs-muted, #a8b0be);
-    font-size: 0.7rem;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.68rem;
     line-height: 1.35;
+  }
+
+  .trade-offer-grid {
+    display: grid;
+    gap: 0.75rem;
+    min-width: 0;
+    align-items: start;
+  }
+
+  @media (min-width: 1280px) {
+    .trade-offer-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   .trade-builder-hint {
     display: inline-flex;
     align-items: center;
     gap: 0.45rem;
-    padding-bottom: 0.55rem;
     color: var(--hs-muted, #a8b0be);
     font-size: 0.7rem;
     line-height: 1.35;
@@ -1157,42 +1135,67 @@
   }
 
   .trade-counter {
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
+    padding: 0.8rem 0.85rem;
+    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
+    border-left: 2px solid var(--trade-gold);
+    border-radius: 0.4rem;
+    background: linear-gradient(180deg, rgb(14 17 23 / 0.72), rgb(9 11 15 / 0.55));
+  }
+
+  .trade-counter-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.7rem;
+    gap: 0.5rem 0.75rem;
     min-width: 0;
-    padding: 0.72rem 0.78rem;
+  }
+
+  .trade-counter-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .trade-counter-net {
+    padding: 0.16rem 0.42rem;
     border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
-    border-left: 2px solid var(--trade-gold);
-    border-radius: 0.35rem;
-    background: rgb(10 13 18 / 0.5);
+    border-radius: 0.22rem;
+    background: rgb(8 11 15 / 0.5);
+    font-size: 0.64rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    line-height: 1.2;
+  }
+
+  .trade-counter-net[data-tone='good'] {
+    border-color: color-mix(in oklab, var(--hs-good) 36%, transparent);
+    color: #8ee6b2;
+  }
+
+  .trade-counter-net[data-tone='bad'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 36%, transparent);
+    color: #fca5a5;
   }
 
   .trade-counter-summary {
     display: block;
-    font-size: 0.8rem;
+    font-size: 0.84rem;
     font-weight: 700;
     line-height: 1.35;
   }
 
   .trade-counter-reason {
-    margin: 0.18rem 0 0;
+    margin: 0;
     color: var(--hs-muted, #a8b0be);
     font-size: 0.73rem;
     font-style: italic;
     line-height: 1.4;
-  }
-
-  .trade-counter-meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem 0.75rem;
-    margin-top: 0.32rem;
-    color: var(--hs-muted, #a8b0be);
-    font-size: 0.65rem;
-    font-variant-numeric: tabular-nums;
   }
 
   @media (max-width: 639px) {
@@ -1202,10 +1205,6 @@
 
     :global(.trade-view-switch button) {
       flex: 1 1 auto;
-    }
-
-    :global(.trade-shop-submit) {
-      width: 100%;
     }
   }
 </style>

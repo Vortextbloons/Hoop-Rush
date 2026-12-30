@@ -75,7 +75,7 @@
           <h1 class="hs-shell-team">{team.displayName}</h1>
           {#if titles > 0}
             <span
-              class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 text-[0.72rem] font-bold"
+              class="hs-gold-seal hs-enter-fast inline-flex items-center gap-1 rounded-[0.25rem] px-2 py-0.5 text-[0.72rem] font-bold"
             >
               <Trophy size={12} class="hs-gold-text" aria-hidden="true" />
               {titles} title{titles === 1 ? '' : 's'}
@@ -90,7 +90,11 @@
         class="hs-shell-record"
         aria-label={`Record ${record.wins} wins, ${record.losses} losses`}
       >
-        <strong class="hs-shell-record-value">{record.wins}–{record.losses}</strong>
+        <strong class="hs-shell-record-value">
+          {#key `${record.wins}-${record.losses}`}
+            <span class="hs-value-pop">{record.wins}–{record.losses}</span>
+          {/key}
+        </strong>
         <span class="hs-shell-record-label">
           {#if run.phase === 'regular-season'}
             Game {pacing.gamesPlayed}/{pacing.totalGames}
@@ -121,13 +125,17 @@
 
     <div class="hs-shell-actions">
       <span class="hs-shell-save" aria-live="polite">
-        {#if controller.saveStatus === 'saving'}
-          <LoaderCircle size={13} class="animate-spin" aria-hidden="true" /> Saving
-        {:else if controller.saveStatus === 'saved'}
-          <CheckCircle2 size={13} class="text-[var(--hs-good)]" aria-hidden="true" /> Saved
-        {:else if controller.saveStatus === 'error'}
-          <TriangleAlert size={13} class="text-[var(--hs-bad)]" aria-hidden="true" /> Save error
-        {/if}
+        {#key controller.saveStatus}
+          <span class="hs-enter-fast inline-flex items-center gap-1.5">
+            {#if controller.saveStatus === 'saving'}
+              <LoaderCircle size={13} class="animate-spin" aria-hidden="true" /> Saving
+            {:else if controller.saveStatus === 'saved'}
+              <CheckCircle2 size={13} class="text-[var(--hs-good)]" aria-hidden="true" /> Saved
+            {:else if controller.saveStatus === 'error'}
+              <TriangleAlert size={13} class="text-[var(--hs-bad)]" aria-hidden="true" /> Save error
+            {/if}
+          </span>
+        {/key}
       </span>
 
       <Button
@@ -148,7 +156,9 @@
         <Newspaper size={14} aria-hidden="true" />
         <span>Wire</span>
         {#if wireBadgeCount > 0}
-          <span class="hs-wire-count">{wireBadgeCount}</span>
+          {#key wireBadgeCount}
+            <span class="hs-wire-count hs-value-pop">{wireBadgeCount}</span>
+          {/key}
         {/if}
       </Button>
 
@@ -160,7 +170,15 @@
           loading={controller.busy}
           onclick={() => primaryAction?.run()}
         >
-          {controller.busy && controller.busyLabel ? controller.busyLabel : primaryAction.label}
+          {#key controller.busy && controller.busyLabel
+            ? controller.busyLabel
+            : primaryAction.label}
+            <span class="hs-enter-fast">
+              {controller.busy && controller.busyLabel
+                ? controller.busyLabel
+                : primaryAction.label}
+            </span>
+          {/key}
         </Button>
       {/if}
     </div>
@@ -400,6 +418,9 @@
     font-weight: 600;
     line-height: 1.15;
     text-align: right;
+    transition:
+      color 250ms ease,
+      opacity 250ms ease;
   }
 
   .hs-shell-deadline[data-urgent='true'] {

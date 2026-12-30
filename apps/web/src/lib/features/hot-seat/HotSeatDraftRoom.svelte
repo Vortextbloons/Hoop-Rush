@@ -248,10 +248,12 @@
       />
 
       {#if showDraftBoard && draftBoard !== null}
-        <div class="hs-draft-room-bridge" aria-hidden="true">
+        <div class="hs-draft-room-bridge hs-enter" aria-hidden="true">
           <span>Draft board unlocked</span>
         </div>
-        <HotSeatDraftBoard {controller} {run} {draftBoard} />
+        <div class="hs-enter min-w-0">
+          <HotSeatDraftBoard {controller} {run} {draftBoard} />
+        </div>
       {/if}
     </div>
   {/if}

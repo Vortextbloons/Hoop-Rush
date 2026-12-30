@@ -9,7 +9,9 @@ import type {
   PlayerId,
 } from '@hoop-rush/data-contracts';
 import { render } from 'svelte/server';
+import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
 import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
+import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
 import HotSeatTradeReview from './HotSeatTradeReview.svelte';
 import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
 import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
@@ -44,9 +46,23 @@ function player(
     playerId: playerId as PlayerId,
     displayName,
     teamId: teamId as FranchiseId,
+    age: 26,
     positions: { primary: 'SG', secondary: ['PG'], playable: ['PG', 'SG'] },
-    contract: { salaryDollars, yearsRemaining: 2 },
-    summaryRatings: { overallRating: overall },
+    contract: {
+      salaryDollars,
+      yearsRemaining: 2,
+      optionType: 'none',
+      rookieScale: false,
+      birdRights: false,
+      signedSeasonKey: '2012-13',
+    },
+    summaryRatings: {
+      overallRating: overall,
+      offenseRating: Math.min(100, overall + 1),
+      defenseRating: Math.max(0, overall - 3),
+    },
+    potentialOverall: overall,
+    isRookie: false,
   } as unknown as HotSeatPlayer;
 }
 
@@ -214,6 +230,7 @@ describe('HotSeatTradeOfferCard', () => {
         partnerPersonality: 'analytics-lab',
         valueDelta: 4.2,
         variant: 'shop',
+        best: true,
         acceptDisabled: false,
         onEdit: () => undefined,
         onAccept: () => undefined,
@@ -222,6 +239,7 @@ describe('HotSeatTradeOfferCard', () => {
 
     expect(body).toContain('Shop offer');
     expect(body).toContain('Boston Celtics');
+    expect(body).toContain('Best offer');
     expect(body).toContain('Value +4.2');
     expect(body).toContain('You send');
     expect(body).toContain('You receive');
@@ -397,9 +415,93 @@ describe('HotSeatTradeRoom', () => {
     expect(body).toContain('Build the blockbuster');
     expect(body).toContain('Oklahoma City Thunder');
     expect(body).toContain('Boston Celtics');
+    expect(body).toContain('Trade partner');
+    expect(body).toContain('Trade with Boston Celtics, Analytics GM');
     expect(body).toContain('Build a two-sided deal');
     expect(body).toContain('League review');
     expect(body).toContain('Execute trade');
     expect(body).not.toContain('Put a piece on the block');
+  });
+});
+
+describe('HotSeatTradeAssetPicker', () => {
+  const baseProps = {
+    players: [
+      player('p1', 'Shai Gilgeous-Alexander', 'thunder', 93, 15_000_000),
+      player('p2', 'Chet Holmgren', 'thunder', 86, 8_000_000),
+    ],
+    assets: [pick('thunder')],
+    scenarioId: 'okc-2012',
+    team: THUNDER,
+    teamColors: { primary: '#007ac1', secondary: '#ef3b24' },
+    abbrOf: (id: string) => (id === 'celtics' ? 'BOS' : id.toUpperCase()),
+    busy: false,
+    disabled: false,
+    disabledReason: null,
+    onChangeKind: () => undefined,
+    onSelectPlayer: () => undefined,
+    onSelectAsset: () => undefined,
+    onShop: () => undefined,
+  };
+
+  test('renders headshot player cards and the selected target spotlight', () => {
+    const { body } = render(HotSeatTradeAssetPicker, {
+      props: {
+        ...baseProps,
+        kind: 'player',
+        selectedPlayerId: 'p1',
+        selectedAssetId: '',
+      },
+    });
+
+    expect(body).toContain('Search players');
+    expect(body).toContain('2 of 2 players');
+    expect(body).toContain('Select Shai Gilgeous-Alexander, SG, 93 overall');
+    expect(body).toContain('Chet Holmgren');
+    expect(body).toMatch(/class="shop-player-card[^"]*"[^>]*data-selected="true"/);
+    expect(body).toContain('Selected target');
+    expect(body).toContain('Salary');
+    expect(body).toContain('Offense');
+    expect(body).toContain('Defense');
+    expect(body).toContain('Shop target');
+  });
+
+  test('renders draft pick cards and pick target spotlight', () => {
+    const { body } = render(HotSeatTradeAssetPicker, {
+      props: {
+        ...baseProps,
+        kind: 'draft-asset',
+        selectedPlayerId: '',
+        selectedAssetId: 'pick-2026-1',
+      },
+    });
+
+    expect(body).toContain('Search draft picks');
+    expect(body).toContain('1 of 1 pick');
+    expect(body).toContain('2026 1st (BOS)');
+    expect(body).toContain('Draft pick');
+    expect(body).toContain('unprotected');
+    expect(body).toContain('Selected target');
+    expect(body).toContain('Shop target');
+  });
+});
+
+describe('HotSeatTradePartnerPicker', () => {
+  test('renders team logo tiles with GM personality and selected state', () => {
+    const { body } = render(HotSeatTradePartnerPicker, {
+      props: {
+        teams: [CELTICS, THUNDER],
+        selectedTeamId: 'celtics',
+        seasonKey: '2012-13',
+        onSelect: () => undefined,
+      },
+    });
+
+    expect(body).toContain('Boston Celtics');
+    expect(body).toContain('Analytics GM');
+    expect(body).toContain('Oklahoma City Thunder');
+    expect(body).toContain('Balanced GM');
+    expect(body).toContain('Trade with Boston Celtics, Analytics GM');
+    expect(body.match(/aria-pressed="true"/g)?.length).toBe(1);
   });
 });

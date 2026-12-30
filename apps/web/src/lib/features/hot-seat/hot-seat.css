@@ -65,6 +65,12 @@
   --hs-shadow-panel: 0 20px 48px -30px rgb(0 0 0 / 0.92);
   --hs-shadow-stage: 0 32px 72px -30px rgb(0 0 0 / 0.96);
 
+  /* Motion tokens: one house ease/duration set for every Hot Seat swap */
+  --hs-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --hs-dur-fast: 150ms;
+  --hs-dur-base: 220ms;
+  --hs-dur-panel: 280ms;
+
   /* Shared Tailwind / primitive token bridge */
   --color-background: var(--hs-bg);
   --color-foreground: var(--hs-ink);
@@ -873,6 +879,290 @@
 
   .hs-root .ui-stat-value[data-size='lg'] {
     font-size: 1.25rem;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Motion smoothing: entrances, value pops, dialog exits, disclosure height.
+ * Registered custom properties let team-color washes (award cards, marquee,
+ * OVR ring) crossfade instead of snapping when the leader/prospect changes.
+ * Browsers without @property support simply keep the old instant swap.
+ * ------------------------------------------------------------------------ */
+
+@property --aw-color {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --aw-color-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --hs-away {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --hs-away-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --hs-home {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --hs-home-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --hs-ovr-pct {
+  syntax: '<percentage>';
+  inherits: false;
+  initial-value: 0%;
+}
+
+@property --hs-ovr-color {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@keyframes hs-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hs-enter-fast {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes hs-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes hs-pop {
+  from {
+    opacity: 0.3;
+    transform: scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Mount entrances. Svelte only mounts these nodes when content swaps in, so
+   the animation runs exactly on tab/filter/season/data changes. Fill backwards
+   (not both) so the end state never leaves a permanent transform on ancestors
+   of sticky/fixed Hot Seat chrome. */
+.hs-enter {
+  animation: hs-enter var(--hs-dur-panel) var(--hs-ease-out) backwards;
+}
+
+.hs-enter-fast {
+  animation: hs-enter-fast var(--hs-dur-base) var(--hs-ease-out) backwards;
+}
+
+.hs-fade-enter {
+  animation: hs-fade-in var(--hs-dur-base) ease backwards;
+}
+
+/* Keyed score/record readouts that change after every sim batch. */
+.hs-value-pop {
+  display: inline-block;
+  transform-origin: center;
+  animation: hs-pop 200ms var(--hs-ease-out) backwards;
+}
+
+/* Shared primitives inside Hot Seat: fill the gaps the base components miss.
+   Each list repeats the shared component's own properties where overridden. */
+.hs-root .ui-btn,
+.hs-theme .ui-btn {
+  transition:
+    transform 150ms ease,
+    filter 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    opacity 150ms ease;
+}
+
+.hs-root .ui-badge,
+.hs-theme .ui-badge {
+  transition:
+    background-color var(--hs-dur-base) ease,
+    border-color var(--hs-dur-base) ease,
+    color var(--hs-dur-base) ease;
+}
+
+.hs-root .ui-segmented button,
+.hs-theme .ui-segmented button {
+  transition:
+    background-color var(--hs-dur-fast) ease,
+    border-color var(--hs-dur-fast) ease,
+    color var(--hs-dur-fast) ease,
+    opacity var(--hs-dur-fast) ease;
+}
+
+.hs-root .ui-tabs .ui-tab {
+  transition:
+    color var(--hs-dur-fast) ease,
+    background-color var(--hs-dur-fast) ease,
+    border-color var(--hs-dur-fast) ease;
+}
+
+.hs-root .ui-step {
+  transition:
+    background-color var(--hs-dur-base) ease,
+    border-color var(--hs-dur-base) ease,
+    color var(--hs-dur-base) ease;
+}
+
+.hs-root .ui-disclosure-summary {
+  transition: background-color var(--hs-dur-fast) ease;
+}
+
+/* Alerts mount on appear and unmount on dismiss: fade the entrance. */
+.hs-root .ui-alert {
+  animation: hs-enter-fast var(--hs-dur-base) var(--hs-ease-out) backwards;
+}
+
+/* Mood dots recolor as patience moves after each game. */
+.hs-mood-dot {
+  transition: background-color 300ms ease;
+}
+
+/* Draft range bars: band width and pin sweep between prospects. */
+.hs-range-band {
+  transition:
+    left 300ms var(--hs-ease-out),
+    width 300ms var(--hs-ease-out);
+}
+
+.hs-range-pin {
+  transition: left 300ms var(--hs-ease-out);
+}
+
+/* Scenario shelf stage recolors with the selected era. */
+.hs-quad-shelf .scenario-stage {
+  transition: border-color 300ms ease;
+}
+
+/* Native <details> disclosures: animate height where the browser supports
+   keyword interpolation; elsewhere they keep the instant toggle. */
+.hs-root {
+  interpolate-size: allow-keywords;
+}
+
+.hs-root .ui-disclosure::details-content {
+  height: 0;
+  overflow: hidden;
+  interpolate-size: allow-keywords;
+  transition:
+    height var(--hs-dur-panel) var(--hs-ease-out),
+    content-visibility var(--hs-dur-panel) allow-discrete;
+}
+
+.hs-root .ui-disclosure[open]::details-content {
+  height: auto;
+}
+
+/* Dialog exits. Shared shells only animate entry; Hot Seat dialogs get a
+   matching fade/rise out (bits-ui keeps content mounted for the exit run).
+   Overlay exit is scoped via the hs-dialog-overlay class passed by callers. */
+@keyframes hs-dialog-center-out {
+  from {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 8px)) scale(0.985);
+  }
+}
+
+@keyframes hs-dialog-rise-out {
+  from {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@keyframes hs-wire-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(28px);
+  }
+}
+
+.ui-dialog-center.hs-dialog[data-state='closed'] {
+  animation: hs-dialog-center-out 180ms ease-in both;
+}
+
+.ui-dialog-sheet.hs-dialog[data-state='closed'] {
+  animation: hs-dialog-rise-out 180ms ease-in both;
+}
+
+.ui-dialog-sheet.hs-wire-drawer[data-state='closed'] {
+  animation: hs-dialog-rise-out 180ms ease-in both;
+}
+
+.ui-dialog-overlay.hs-dialog-overlay[data-state='closed'] {
+  animation: hs-fade-in 180ms ease-in reverse both;
+}
+
+@media (min-width: 768px) {
+  .ui-dialog-sheet.hs-wire-drawer[data-state='closed'] {
+    animation-name: hs-wire-out;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-dialog-center.hs-dialog,
+  .ui-dialog-sheet.hs-dialog,
+  .ui-dialog-sheet.hs-wire-drawer,
+  .ui-dialog-overlay.hs-dialog-overlay {
+    animation: none !important;
+  }
+
+  .hs-root .ui-disclosure::details-content {
+    transition: none;
   }
 }
 

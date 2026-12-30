@@ -15,8 +15,10 @@ import {
 } from '@hoop-rush/engine';
 import { render } from 'svelte/server';
 import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
+import HotSeatPlayerProfile from './HotSeatPlayerProfile.svelte';
 import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
 import HotSeatStartingFive from './HotSeatStartingFive.svelte';
+import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
 import { createHotSeatRotationDraft } from './hot-seat-rotation-draft.js';
 import { userRosterOf } from './hot-seat-presentation.js';
 
@@ -85,7 +87,7 @@ function buildState(): HotSeatState {
 }
 
 describe('hot seat roster and rotation components', () => {
-  test('spotlight renders surname, OVR ring, attribute comparison, and actions', () => {
+  test('spotlight renders surname, OVR ring, season production, and actions', () => {
     const state = buildState();
     const roster = userRosterOf(state);
     const player = roster[0];
@@ -94,7 +96,6 @@ describe('hot seat roster and rotation components', () => {
     const { body } = render(HotSeatRosterSpotlight, {
       props: {
         player,
-        roster,
         teamAbbreviation: 'USR',
         starter: draft.startingFive.includes(player.playerId),
         projectedMinutes: draft.minuteTargets[player.playerId] ?? 0,
@@ -102,7 +103,7 @@ describe('hot seat roster and rotation components', () => {
         injuryGamesRemaining: 0,
         patienceValue: 70,
         salaryLabel: '$4.0M',
-        statsShort: '12.0 / 5.0 / 3.0',
+        perGame: null,
         positionLabel: 'PG',
         cycleLabel: '1 / 8',
         canShop: true,
@@ -113,7 +114,9 @@ describe('hot seat roster and rotation components', () => {
     });
     expect(body).toContain('Johnson');
     expect(body).toContain('OVR');
-    expect(body).toContain('Team avg');
+    expect(body).toContain('Season production');
+    expect(body).toContain('No games played yet');
+    expect(body).not.toContain('Team avg');
     expect(body).toContain('Full profile');
     expect(body).toContain('Shop player');
   });
@@ -150,5 +153,38 @@ describe('hot seat roster and rotation components', () => {
     expect(board.body).toContain('240');
     expect(board.body).toContain('Lock minutes for');
     expect(board.body).toContain('Minutes slider for');
+  });
+
+  test('full player profile renders ratings, production, outlook, and contract', () => {
+    const state = buildState();
+    const player = userRosterOf(state)[0];
+    if (player === undefined) throw new Error('missing player');
+    const { body } = render(HotSeatPlayerProfile, {
+      props: { run: state, player, starter: true, patienceValue: 70 },
+    });
+    expect(body).toContain('Jalen');
+    expect(body).toContain('Johnson');
+    expect(body).toContain('Full skill set');
+    expect(body).toContain('Inside Scoring');
+    expect(body).toContain('Perimeter Defense');
+    expect(body).toContain('Per-game output');
+    expect(body).toContain('No games played yet');
+    expect(body).toContain('Development &amp; ceiling');
+    expect(body).toContain('Deal &amp; rights');
+  });
+
+  test('team sheet renders compact roster table columns and player rows', () => {
+    const state = buildState();
+    const team = state.teams.find((entry) => entry.teamId === state.userTeamId);
+    if (team === undefined) throw new Error('missing team');
+    const { body } = render(HotSeatTeamSheet, {
+      props: { run: state, team },
+    });
+    expect(body).toContain('Roster');
+    expect(body).toContain('PPG');
+    expect(body).toContain('RPG');
+    expect(body).toContain('APG');
+    expect(body).toContain('Payroll');
+    expect(body).toContain('Jalen Johnson');
   });
 });

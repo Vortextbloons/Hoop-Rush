@@ -8,20 +8,13 @@
     OffseasonContractType,
     PlayerId,
   } from '@hoop-rush/data-contracts';
-  import {
-    ArrowLeftRight,
-    ArrowRight,
-    CheckCircle2,
-    Lock,
-    Sparkles,
-    UserCheck,
-    XCircle,
-  } from '@lucide/svelte';
+  import { ArrowRight, CheckCircle2, Lock, Sparkles, UserCheck, XCircle } from '@lucide/svelte';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
+  import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
@@ -30,11 +23,13 @@
   import Select from '#lib/components/ui/Select.svelte';
   import TextField from '#lib/components/ui/TextField.svelte';
   import { formatMillions } from '#lib/format.js';
+  import HotSeatDraftPickCard from './HotSeatDraftPickCard.svelte';
   import HotSeatDraftRoom from './HotSeatDraftRoom.svelte';
+  import HotSeatOverallRing from './HotSeatOverallRing.svelte';
+  import HotSeatPortrait from './HotSeatPortrait.svelte';
   import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
-    assetShortLabel,
     capThresholdsForScenario,
     capTierLabel,
     capTierTone,
@@ -80,6 +75,16 @@
       .filter((asset) => asset.ownerTeamId === run.userTeamId)
       .sort((a, b) => a.draftYear - b.draftYear || a.round - b.round),
   );
+  const firstRoundCount = $derived(userAssets.filter((asset) => asset.round === 1).length);
+  const swapCount = $derived(userAssets.filter((asset) => asset.kind === 'swap').length);
+  const protectedCount = $derived(
+    userAssets.filter((asset) => asset.protection !== 'unprotected').length,
+  );
+
+  function originTeamOf(asset: (typeof userAssets)[number]) {
+    const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;
+    return teamById.get(clubId) ?? null;
+  }
 
   // Offseason state
   const offseason = $derived(controller.offseasonBoard);
@@ -265,572 +270,693 @@
     />
   </div>
 
-  {#if section === 'trade'}
-    <HotSeatTradeRoom {controller} {run} />
-  {:else if section === 'draft'}
-    {#if run.phase !== 'lottery-and-draft'}
-      <Panel as="section" padding="md" class="hs-glass grid gap-2">
-        <p class="hs-kicker">Draft room</p>
-        <h2 class="m-0 font-display text-2xl font-extrabold uppercase">Opens after the playoffs</h2>
-        <p class="m-0 text-xs text-[var(--hs-muted)]">
-          Finish the current season and playoffs to enter the lottery reveal and prospect board.
-        </p>
-      </Panel>
-    {:else}
-      <HotSeatDraftRoom {controller} {run} />
-    {/if}
-  {:else if section === 'offseason'}
-    {#if run.phase !== 'options-extensions-fa'}
-      <Panel as="section" padding="md" class="hs-glass grid gap-2">
-        <p class="hs-kicker">Offseason pitch room</p>
-        <h2 class="m-0 font-display text-2xl font-extrabold uppercase">Opens after the draft</h2>
-        <p class="m-0 text-xs text-[var(--hs-muted)]">
-          Finish the season, playoffs, and draft to open options, extensions, and free agency waves.
-        </p>
-      </Panel>
-    {:else}
-      <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid min-w-0 gap-4">
-        <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div>
-            <p class="hs-kicker">
-              Offseason pitch room Â· {offseason ? waveLabel(offseason.currentWave) : 'Not started'}
-            </p>
-            <h2 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
-              Options, extensions &amp; free agency
+  {#key section}
+    <div class="hs-enter min-w-0">
+      {#if section === 'trade'}
+        <HotSeatTradeRoom {controller} {run} />
+      {:else if section === 'draft'}
+        {#if run.phase !== 'lottery-and-draft'}
+          <Panel as="section" padding="md" class="hs-glass grid gap-2">
+            <p class="hs-kicker">Draft room</p>
+            <h2 class="m-0 font-display text-2xl font-extrabold uppercase">
+              Opens after the playoffs
             </h2>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            {#if offseason !== null && !offseason.completed}
-              <Button
-                size="sm"
-                tone={offseason.delegated ? 'primary' : 'secondary'}
-                disabled={controller.busy}
-                onclick={() =>
-                  void controller.dispatch(
-                    {
-                      type: 'set-hot-seat-offseason-delegation',
-                      delegated: !offseason.delegated,
-                    },
-                    { busyLabel: 'Updating delegationâ€¦' },
-                  )}
-              >
-                <UserCheck size={14} aria-hidden="true" />
-                {offseason.delegated ? 'Delegated ON' : 'Auto delegate'}
-              </Button>
-              <Button
-                size="sm"
-                tone="ghost"
-                disabled={controller.busy}
-                onclick={() =>
-                  void controller.dispatch(
-                    { type: 'advance-hot-seat-offseason' },
-                    { busyLabel: 'Auto-completing offseasonâ€¦' },
-                  )}
-              >
-                Auto-complete
-              </Button>
-            {/if}
-          </div>
-        </div>
-
-        {#if offseasonLoading && offseason === null}
-          <LoadingState variant="skeleton" lines={5} title="Loading offseason desk" />
-        {:else if offseasonError !== null}
-          <Alert tone="danger" title="Offseason desk failed to load">
-            {offseasonError}
-            {#snippet actions()}
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => void controller.ensureOffseasonBoard(true)}
-              >
-                Retry
-              </Button>
-            {/snippet}
-          </Alert>
-        {:else if offseason === null}
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="m-0 text-sm text-[var(--hs-muted)]">
-              Open the offseason desk to decide team options, pitch early extensions, and bid in
-              free agency waves.
+            <p class="m-0 text-xs text-[var(--hs-muted)]">
+              Finish the current season and playoffs to enter the lottery reveal and prospect board.
             </p>
-            <Button
-              tone="primary"
-              disabled={controller.busy}
-              onclick={() =>
-                void controller.dispatch(
-                  { type: 'start-hot-seat-offseason' },
-                  { busyLabel: 'Opening offseason deskâ€¦' },
-                )}
-            >
-              Start offseason <ArrowRight size={15} aria-hidden="true" />
-            </Button>
-          </div>
+          </Panel>
         {:else}
-          <div
-            class="grid min-w-0 gap-3 rounded-[0.4rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3.5"
-          >
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex flex-wrap items-center gap-2">
-                <strong class="hs-num text-2xl font-extrabold">
-                  {formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)}
-                </strong>
-                <Badge tone={capTierTone(offseason.capSheet.tier)}>
-                  {capTierLabel(offseason.capSheet.tier)}
-                </Badge>
-              </div>
-              <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
-                Cap space: {formatMoneyForScenario(offseason.capSheet.capSpaceDollars, scenarioId)}
-              </span>
-            </div>
-            <CapBar
-              payrollDollars={displayDollarsOf(offseason.capSheet.payrollDollars, scenarioId)}
-              hardLimitDollars={thresholds.secondApronDisplay}
-              capLineDollars={thresholds.capLineDisplay}
-              firstApronDollars={thresholds.firstApronDisplay}
-              ariaLabel="Offseason payroll"
-              size="md"
-            />
-            <div class="flex flex-wrap gap-1.5">
-              {#each offseason.capSheet.tools as tool (tool.tool)}
-                <Badge tone={tool.available ? 'positive' : 'neutral'}>
-                  {contractTypeLabel(tool.tool)}
-                  {#if tool.available}
-                    Â· {formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}
-                  {/if}
-                </Badge>
-              {/each}
-            </div>
-          </div>
-
-          {#if offseason.stage === 'options-and-extensions'}
-            <section class="grid gap-2.5" aria-label="Team options">
-              <p class="hs-kicker">Team options ({offseason.pendingOptions.length} pending)</p>
-              {#if offseason.pendingOptions.length === 0}
-                <p class="m-0 text-xs text-[var(--hs-muted)]">All team options resolved.</p>
-              {:else}
-                <div class="grid gap-2 sm:grid-cols-2">
-                  {#each offseason.pendingOptions as opt (opt.playerId)}
-                    <div
-                      class="rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3"
-                    >
-                      <strong class="font-display text-xl font-extrabold uppercase">
-                        {opt.displayName}
-                      </strong>
-                      <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
-                        {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
-                      </p>
-                      <p class="mt-2 mb-3 text-xs text-[var(--hs-muted)]">{opt.recommendation}</p>
-                      <div class="flex gap-2">
-                        <Button
-                          size="sm"
-                          tone="primary"
-                          disabled={controller.busy}
-                          onclick={() =>
-                            void controller.dispatch(
-                              {
-                                type: 'decide-hot-seat-option',
-                                playerId: opt.playerId,
-                                exercise: true,
-                              },
-                              { busyLabel: `Exercising ${opt.displayName}â€¦` },
-                            )}
-                        >
-                          <CheckCircle2 size={14} aria-hidden="true" /> Exercise
-                        </Button>
-                        <Button
-                          size="sm"
-                          tone="secondary"
-                          disabled={controller.busy}
-                          onclick={() =>
-                            void controller.dispatch(
-                              {
-                                type: 'decide-hot-seat-option',
-                                playerId: opt.playerId,
-                                exercise: false,
-                              },
-                              { busyLabel: `Declining ${opt.displayName}â€¦` },
-                            )}
-                        >
-                          <XCircle size={14} aria-hidden="true" /> Decline
-                        </Button>
-                      </div>
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </section>
-
-            <section class="grid gap-2.5" aria-label="Early extensions">
-              <p class="hs-kicker">Early extensions ({offseason.extensionCandidates.length})</p>
-              {#if offseason.extensionCandidates.length === 0}
-                <p class="m-0 text-xs text-[var(--hs-muted)]">No eligible extensions right now.</p>
-              {:else}
-                <div class="grid gap-2 sm:grid-cols-2">
-                  {#each offseason.extensionCandidates as cand (cand.playerId)}
-                    <div
-                      class="grid gap-2 rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3"
-                    >
-                      <div class="flex items-start justify-between gap-2">
-                        <div>
-                          <strong class="font-display text-xl font-extrabold uppercase">
-                            {cand.displayName}
-                          </strong>
-                          <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
-                            {cand.overall} OVR Â· Age {cand.age} Â· Ask {formatMoneyForScenario(
-                              cand.expectedSalaryDollars,
-                              scenarioId,
-                            )} / {cand.offeredYearsRemaining}y
-                          </p>
-                        </div>
-                        <Badge tone={patienceBandTone(cand.band)}>
-                          <span
-                            class="hs-mood-dot mr-1"
-                            style:background={moodDotColor(cand.patience)}
-                            aria-hidden="true"
-                          ></span>
-                          {patienceBandLabel(cand.band)} Â· {cand.patience}
-                        </Badge>
-                      </div>
-
-                      {#if cand.offered}
-                        <p class="m-0 text-xs text-[var(--hs-muted)]">
-                          <strong
-                            class={cand.accepted ? 'text-[var(--hs-good)]' : 'text-[var(--hs-bad)]'}
-                          >
-                            {cand.accepted ? 'Accepted' : 'Declined'}:
-                          </strong>
-                          {cand.reason}
-                        </p>
-                      {:else}
-                        <div class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
-                          <TextField
-                            label="$/yr (M)"
-                            size="sm"
-                            type="number"
-                            step="0.5"
-                            min="1"
-                            value={extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
-                            oninput={(event) => {
-                              extSalaryDraft = {
-                                ...extSalaryDraft,
-                                [cand.playerId]: (event.currentTarget as HTMLInputElement).value,
-                              };
-                            }}
-                          />
-                          <TextField
-                            label="Yrs"
-                            size="sm"
-                            type="number"
-                            min="1"
-                            max="5"
-                            value={extYearsOf(cand.playerId, cand.offeredYearsRemaining)}
-                            oninput={(event) => {
-                              extYearsDraft = {
-                                ...extYearsDraft,
-                                [cand.playerId]: (event.currentTarget as HTMLInputElement).value,
-                              };
-                            }}
-                          />
-                          <Button
-                            size="sm"
-                            tone="secondary"
-                            disabled={controller.busy}
-                            onclick={() =>
-                              void sendExtension(
-                                cand.playerId,
-                                cand.expectedSalaryDollars,
-                                cand.offeredYearsRemaining,
-                              )}
-                          >
-                            Offer
-                          </Button>
-                        </div>
-                      {/if}
-                    </div>
-                  {/each}
-                </div>
-              {/if}
-            </section>
-
-            <div
-              class="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hs-line-soft)] pt-3"
-            >
-              <Button
-                tone="primary"
-                disabled={controller.busy || offseason.pendingOptions.length > 0}
-                onclick={() =>
-                  void controller.dispatch(
-                    { type: 'advance-hot-seat-offseason-step' },
-                    { busyLabel: 'Opening Free Agencyâ€¦' },
-                  )}
-              >
-                Open Free Agency <ArrowRight size={15} aria-hidden="true" />
-              </Button>
-            </div>
-          {:else if offseason.stage === 'free-agency'}
-            <div class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.85fr)]">
-              <div class="grid min-w-0 content-start gap-2.5">
-                <FilterBar
-                  bind:search={faSearch}
-                  searchLabel="Search free agents"
-                  searchPlaceholder="Search free agentâ€¦"
-                  options={[
-                    { value: 'current', label: 'Current wave' },
-                    { value: 'all', label: 'All waves' },
-                  ]}
-                  value={faWaveFilter}
-                  onchange={(next) => (faWaveFilter = next)}
-                  countLabel={`${visibleFreeAgents.length} shown`}
-                />
-                <div class="grid max-h-[26rem] gap-1.5 overflow-y-auto pr-1">
-                  {#each visibleFreeAgents as fa (fa.playerId)}
-                    <button
-                      type="button"
-                      onclick={() => selectFreeAgent(fa)}
-                      class={[
-                        'flex cursor-pointer items-center justify-between gap-3 rounded-[0.35rem] border px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-[var(--hs-rim)]',
-                        activeFaId === fa.playerId
-                          ? 'border-[#f4f5f8] bg-[rgb(244_245_248/0.1)]'
-                          : 'border-[var(--hs-line-soft)] bg-[rgb(10_12_16/0.5)] hover:border-[var(--hs-line-strong)]',
-                      ]}
-                    >
-                      <div class="min-w-0">
-                        <div class="flex flex-wrap items-center gap-1.5">
-                          <strong class="truncate text-sm font-semibold">{fa.displayName}</strong>
-                          <Badge tone="neutral">{fa.positions[0]}</Badge>
-                          {#if fa.userOffer !== null}
-                            <Badge tone="positive">Bid live</Badge>
-                          {/if}
-                        </div>
-                        <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
-                          Age {fa.age} Â· {motivationLabel(fa.motivation)} Â· Ask {formatMoneyForScenario(
-                            fa.expectedSalaryDollars,
-                            scenarioId,
-                          )}
-                        </p>
-                      </div>
-                      <span class="hs-num text-2xl font-extrabold">{fa.overall}</span>
-                    </button>
-                  {/each}
-                </div>
+          <HotSeatDraftRoom {controller} {run} />
+        {/if}
+      {:else if section === 'offseason'}
+        {#if run.phase !== 'options-extensions-fa'}
+          <Panel as="section" padding="md" class="hs-glass grid gap-2">
+            <p class="hs-kicker">Offseason pitch room</p>
+            <h2 class="m-0 font-display text-2xl font-extrabold uppercase">
+              Opens after the draft
+            </h2>
+            <p class="m-0 text-xs text-[var(--hs-muted)]">
+              Finish the season, playoffs, and draft to open options, extensions, and free agency
+              waves.
+            </p>
+          </Panel>
+        {:else}
+          <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid min-w-0 gap-4">
+            <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
+              <div>
+                <p class="hs-kicker">
+                  Offseason pitch room Â· {offseason
+                    ? waveLabel(offseason.currentWave)
+                    : 'Not started'}
+                </p>
+                <h2 class="m-0 font-display text-3xl leading-none font-extrabold uppercase">
+                  Options, extensions &amp; free agency
+                </h2>
               </div>
 
-              <aside class="grid min-w-0 content-start gap-3">
-                {#if activeFa !== null}
-                  <Panel as="section" padding="md" class="hs-glass grid gap-3">
-                    <div>
-                      <p class="hs-kicker">
-                        {waveLabel(activeFa.wave)} Â· {motivationLabel(activeFa.motivation)}
-                      </p>
-                      <h3 class="m-0 font-display text-2xl font-extrabold uppercase">
-                        {activeFa.displayName}
-                      </h3>
-                      <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
-                        {activeFa.overall} OVR Â· Ask {formatMoneyForScenario(
-                          activeFa.expectedSalaryDollars,
-                          scenarioId,
-                        )}
-                        {#if activeFa.birdRights && activeFa.incumbentTeamId === run.userTeamId}
-                          Â· Bird rights
-                        {/if}
-                      </p>
-                    </div>
-
-                    <Select
-                      label="Cap tool"
-                      size="sm"
-                      value={bidTool}
-                      onchange={(event) => {
-                        bidTool = (event.currentTarget as HTMLSelectElement)
-                          .value as OffseasonContractType;
-                        offerPreview = null;
-                      }}
-                    >
-                      {#each offseason.capSheet.tools as tool (tool.tool)}
-                        <option value={tool.tool} disabled={!tool.available}>
-                          {contractTypeLabel(tool.tool)} ({tool.available
-                            ? `max ${formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}`
-                            : 'unavailable'})
-                        </option>
-                      {/each}
-                    </Select>
-
-                    <div class="grid grid-cols-3 gap-2">
-                      <TextField
-                        label="$/yr (M)"
-                        size="sm"
-                        type="number"
-                        step="0.5"
-                        min="0.5"
-                        bind:value={bidSalaryM}
-                      />
-                      <Select label="Years" size="sm" bind:value={bidYears}>
-                        <option value="1">1 yr</option>
-                        <option value="2">2 yrs</option>
-                        <option value="3">3 yrs</option>
-                        <option value="4">4 yrs</option>
-                      </Select>
-                      <Select label="Option" size="sm" bind:value={bidOption}>
-                        <option value="none">None</option>
-                        <option value="team">Team</option>
-                        <option value="player">Player</option>
-                      </Select>
-                    </div>
-
-                    {#if previewError !== null}
-                      <p class="m-0 text-xs font-semibold text-[var(--hs-bad)]">{previewError}</p>
-                    {/if}
-
-                    {#if offerPreview !== null}
-                      <div
-                        class="grid gap-1.5 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.6)] p-2.5 text-xs"
-                      >
-                        <div class="flex items-center justify-between gap-2">
-                          <strong class="uppercase">
-                            Interest: {offerPreview.interest.interestLabel}
-                          </strong>
-                          <Badge tone={offerPreview.interest.legal ? 'positive' : 'negative'}>
-                            {offerPreview.interest.legal ? 'Legal' : 'Illegal'}
-                          </Badge>
-                        </div>
-                        <Meter
-                          value={interestPct(offerPreview.interest.interestLabel)}
-                          min={0}
-                          max={100}
-                          size="sm"
-                          tone={interestTone(offerPreview.interest.interestLabel)}
-                          ariaLabel="Player interest"
-                        />
-                        <p class="m-0 text-[var(--hs-muted)]">{offerPreview.interest.summary}</p>
-                        {#if offerPreview.interest.rivalTeamName}
-                          <p class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-                            Top rival: {offerPreview.interest.rivalTeamName}
-                          </p>
-                        {/if}
-                        {#each offerPreview.interest.violations as v (v.code)}
-                          <p class="m-0 font-semibold text-[var(--hs-bad)]">{v.message}</p>
-                        {/each}
-                      </div>
-                    {/if}
-
-                    <div class="flex flex-wrap gap-2">
-                      <Button
-                        size="sm"
-                        tone="secondary"
-                        loading={previewBusy}
-                        disabled={controller.busy}
-                        onclick={() => void runOfferPreview()}
-                      >
-                        <Sparkles size={14} aria-hidden="true" /> Preview
-                      </Button>
-                      <Button
-                        size="sm"
-                        tone="primary"
-                        disabled={controller.busy}
-                        onclick={() => void submitBid()}
-                      >
-                        Submit bid
-                      </Button>
-                      {#if activeFa.userOffer !== null}
-                        <Button
-                          size="sm"
-                          tone="ghost"
-                          disabled={controller.busy}
-                          onclick={() =>
-                            void controller.dispatch(
-                              {
-                                type: 'withdraw-hot-seat-free-agent-bid',
-                                playerId: activeFa.playerId,
-                              },
-                              { busyLabel: 'Withdrawing bidâ€¦' },
-                            )}
-                        >
-                          Withdraw
-                        </Button>
-                      {/if}
-                    </div>
-                  </Panel>
-                {:else}
-                  <Panel as="section" padding="md" class="hs-glass">
-                    <p class="m-0 text-xs text-[var(--hs-muted)]">
-                      Select any free agent to choose a cap tool, preview interest, and submit a
-                      real offer.
-                    </p>
-                  </Panel>
+              <div class="flex flex-wrap gap-2">
+                {#if offseason !== null && !offseason.completed}
+                  <Button
+                    size="sm"
+                    tone={offseason.delegated ? 'primary' : 'secondary'}
+                    disabled={controller.busy}
+                    onclick={() =>
+                      void controller.dispatch(
+                        {
+                          type: 'set-hot-seat-offseason-delegation',
+                          delegated: !offseason.delegated,
+                        },
+                        { busyLabel: 'Updating delegationâ€¦' },
+                      )}
+                  >
+                    <UserCheck size={14} aria-hidden="true" />
+                    {offseason.delegated ? 'Delegated ON' : 'Auto delegate'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    tone="ghost"
+                    disabled={controller.busy}
+                    onclick={() =>
+                      void controller.dispatch(
+                        { type: 'advance-hot-seat-offseason' },
+                        { busyLabel: 'Auto-completing offseasonâ€¦' },
+                      )}
+                  >
+                    Auto-complete
+                  </Button>
                 {/if}
+              </div>
+            </div>
 
+            {#if offseasonLoading && offseason === null}
+              <LoadingState variant="skeleton" lines={5} title="Loading offseason desk" />
+            {:else if offseasonError !== null}
+              <Alert tone="danger" title="Offseason desk failed to load">
+                {offseasonError}
+                {#snippet actions()}
+                  <Button
+                    size="sm"
+                    tone="secondary"
+                    onclick={() => void controller.ensureOffseasonBoard(true)}
+                  >
+                    Retry
+                  </Button>
+                {/snippet}
+              </Alert>
+            {:else if offseason === null}
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="m-0 text-sm text-[var(--hs-muted)]">
+                  Open the offseason desk to decide team options, pitch early extensions, and bid in
+                  free agency waves.
+                </p>
                 <Button
                   tone="primary"
                   disabled={controller.busy}
                   onclick={() =>
                     void controller.dispatch(
-                      { type: 'advance-hot-seat-offseason-step' },
-                      { busyLabel: 'Resolving free agency waveâ€¦' },
+                      { type: 'start-hot-seat-offseason' },
+                      { busyLabel: 'Opening offseason deskâ€¦' },
                     )}
                 >
-                  Resolve {waveLabel(offseason.currentWave)}
-                  <ArrowRight size={15} aria-hidden="true" />
+                  Start offseason <ArrowRight size={15} aria-hidden="true" />
                 </Button>
-              </aside>
+              </div>
+            {:else}
+              <div
+                class="grid min-w-0 gap-3 rounded-[0.4rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3.5"
+              >
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <strong class="hs-num text-2xl font-extrabold">
+                      {formatMoneyForScenario(offseason.capSheet.payrollDollars, scenarioId)}
+                    </strong>
+                    <Badge tone={capTierTone(offseason.capSheet.tier)}>
+                      {capTierLabel(offseason.capSheet.tier)}
+                    </Badge>
+                  </div>
+                  <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
+                    Cap space: {formatMoneyForScenario(
+                      offseason.capSheet.capSpaceDollars,
+                      scenarioId,
+                    )}
+                  </span>
+                </div>
+                <CapBar
+                  payrollDollars={displayDollarsOf(offseason.capSheet.payrollDollars, scenarioId)}
+                  hardLimitDollars={thresholds.secondApronDisplay}
+                  capLineDollars={thresholds.capLineDisplay}
+                  firstApronDollars={thresholds.firstApronDisplay}
+                  ariaLabel="Offseason payroll"
+                  size="md"
+                />
+                <div class="flex flex-wrap gap-1.5">
+                  {#each offseason.capSheet.tools as tool (tool.tool)}
+                    <Badge tone={tool.available ? 'positive' : 'neutral'}>
+                      {contractTypeLabel(tool.tool)}
+                      {#if tool.available}
+                        Â· {formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}
+                      {/if}
+                    </Badge>
+                  {/each}
+                </div>
+              </div>
+
+              {#key offseason.stage}
+                <div class="hs-enter-fast grid min-w-0 gap-4">
+                  {#if offseason.stage === 'options-and-extensions'}
+                    <section class="grid gap-2.5" aria-label="Team options">
+                      <p class="hs-kicker">
+                        Team options ({offseason.pendingOptions.length} pending)
+                      </p>
+                      {#if offseason.pendingOptions.length === 0}
+                        <p class="m-0 text-xs text-[var(--hs-muted)]">All team options resolved.</p>
+                      {:else}
+                        <div class="grid gap-2 sm:grid-cols-2">
+                          {#each offseason.pendingOptions as opt (opt.playerId)}
+                            <div
+                              class="rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3"
+                            >
+                              <strong class="font-display text-xl font-extrabold uppercase">
+                                {opt.displayName}
+                              </strong>
+                              <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
+                                {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
+                              </p>
+                              <p class="mt-2 mb-3 text-xs text-[var(--hs-muted)]">
+                                {opt.recommendation}
+                              </p>
+                              <div class="flex gap-2">
+                                <Button
+                                  size="sm"
+                                  tone="primary"
+                                  disabled={controller.busy}
+                                  onclick={() =>
+                                    void controller.dispatch(
+                                      {
+                                        type: 'decide-hot-seat-option',
+                                        playerId: opt.playerId,
+                                        exercise: true,
+                                      },
+                                      { busyLabel: `Exercising ${opt.displayName}â€¦` },
+                                    )}
+                                >
+                                  <CheckCircle2 size={14} aria-hidden="true" /> Exercise
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  tone="secondary"
+                                  disabled={controller.busy}
+                                  onclick={() =>
+                                    void controller.dispatch(
+                                      {
+                                        type: 'decide-hot-seat-option',
+                                        playerId: opt.playerId,
+                                        exercise: false,
+                                      },
+                                      { busyLabel: `Declining ${opt.displayName}â€¦` },
+                                    )}
+                                >
+                                  <XCircle size={14} aria-hidden="true" /> Decline
+                                </Button>
+                              </div>
+                            </div>
+                          {/each}
+                        </div>
+                      {/if}
+                    </section>
+
+                    <section class="grid gap-2.5" aria-label="Early extensions">
+                      <p class="hs-kicker">
+                        Early extensions ({offseason.extensionCandidates.length})
+                      </p>
+                      {#if offseason.extensionCandidates.length === 0}
+                        <p class="m-0 text-xs text-[var(--hs-muted)]">
+                          No eligible extensions right now.
+                        </p>
+                      {:else}
+                        <div class="grid gap-2 sm:grid-cols-2">
+                          {#each offseason.extensionCandidates as cand (cand.playerId)}
+                            <div
+                              class="grid gap-2 rounded-[0.35rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.55)] p-3"
+                            >
+                              <div class="flex items-start justify-between gap-2">
+                                <div>
+                                  <strong class="font-display text-xl font-extrabold uppercase">
+                                    {cand.displayName}
+                                  </strong>
+                                  <p
+                                    class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
+                                  >
+                                    {cand.overall} OVR Â· Age {cand.age} Â· Ask {formatMoneyForScenario(
+                                      cand.expectedSalaryDollars,
+                                      scenarioId,
+                                    )} / {cand.offeredYearsRemaining}y
+                                  </p>
+                                </div>
+                                <Badge tone={patienceBandTone(cand.band)}>
+                                  <span
+                                    class="hs-mood-dot mr-1"
+                                    style:background={moodDotColor(cand.patience)}
+                                    aria-hidden="true"
+                                  ></span>
+                                  {patienceBandLabel(cand.band)} Â· {cand.patience}
+                                </Badge>
+                              </div>
+
+                              {#if cand.offered}
+                                <p class="m-0 text-xs text-[var(--hs-muted)]">
+                                  <strong
+                                    class={cand.accepted
+                                      ? 'text-[var(--hs-good)]'
+                                      : 'text-[var(--hs-bad)]'}
+                                  >
+                                    {cand.accepted ? 'Accepted' : 'Declined'}:
+                                  </strong>
+                                  {cand.reason}
+                                </p>
+                              {:else}
+                                <div class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
+                                  <TextField
+                                    label="$/yr (M)"
+                                    size="sm"
+                                    type="number"
+                                    step="0.5"
+                                    min="1"
+                                    value={extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}
+                                    oninput={(event) => {
+                                      extSalaryDraft = {
+                                        ...extSalaryDraft,
+                                        [cand.playerId]: (event.currentTarget as HTMLInputElement)
+                                          .value,
+                                      };
+                                    }}
+                                  />
+                                  <TextField
+                                    label="Yrs"
+                                    size="sm"
+                                    type="number"
+                                    min="1"
+                                    max="5"
+                                    value={extYearsOf(cand.playerId, cand.offeredYearsRemaining)}
+                                    oninput={(event) => {
+                                      extYearsDraft = {
+                                        ...extYearsDraft,
+                                        [cand.playerId]: (event.currentTarget as HTMLInputElement)
+                                          .value,
+                                      };
+                                    }}
+                                  />
+                                  <Button
+                                    size="sm"
+                                    tone="secondary"
+                                    disabled={controller.busy}
+                                    onclick={() =>
+                                      void sendExtension(
+                                        cand.playerId,
+                                        cand.expectedSalaryDollars,
+                                        cand.offeredYearsRemaining,
+                                      )}
+                                  >
+                                    Offer
+                                  </Button>
+                                </div>
+                              {/if}
+                            </div>
+                          {/each}
+                        </div>
+                      {/if}
+                    </section>
+
+                    <div
+                      class="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hs-line-soft)] pt-3"
+                    >
+                      <Button
+                        tone="primary"
+                        disabled={controller.busy || offseason.pendingOptions.length > 0}
+                        onclick={() =>
+                          void controller.dispatch(
+                            { type: 'advance-hot-seat-offseason-step' },
+                            { busyLabel: 'Opening Free Agencyâ€¦' },
+                          )}
+                      >
+                        Open Free Agency <ArrowRight size={15} aria-hidden="true" />
+                      </Button>
+                    </div>
+                  {:else if offseason.stage === 'free-agency'}
+                    <div
+                      class="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(19rem,0.85fr)]"
+                    >
+                      <div class="grid min-w-0 content-start gap-2.5">
+                        <FilterBar
+                          bind:search={faSearch}
+                          searchLabel="Search free agents"
+                          searchPlaceholder="Search free agentâ€¦"
+                          options={[
+                            { value: 'current', label: 'Current wave' },
+                            { value: 'all', label: 'All waves' },
+                          ]}
+                          value={faWaveFilter}
+                          onchange={(next) => (faWaveFilter = next)}
+                          countLabel={`${visibleFreeAgents.length} shown`}
+                        />
+                        <div class="grid max-h-[26rem] gap-1.5 overflow-y-auto pr-1">
+                          {#each visibleFreeAgents as fa (fa.playerId)}
+                            <button
+                              type="button"
+                              onclick={() => selectFreeAgent(fa)}
+                              class={[
+                                'flex cursor-pointer items-center justify-between gap-3 rounded-[0.35rem] border px-3 py-2 text-left transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-[var(--hs-rim)]',
+                                activeFaId === fa.playerId
+                                  ? 'border-[#f4f5f8] bg-[rgb(244_245_248/0.1)]'
+                                  : 'border-[var(--hs-line-soft)] bg-[rgb(10_12_16/0.5)] hover:border-[var(--hs-line-strong)]',
+                              ]}
+                            >
+                              <div class="flex min-w-0 flex-1 items-center gap-2.5">
+                                <span
+                                  class="h-10 w-10 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[#141922]"
+                                  aria-hidden="true"
+                                >
+                                  <HotSeatPortrait
+                                    playerId={fa.playerId}
+                                    displayName={fa.displayName}
+                                    variant="circle"
+                                  />
+                                </span>
+                                <div class="min-w-0">
+                                  <div class="flex flex-wrap items-center gap-1.5">
+                                    <strong class="truncate text-sm font-semibold"
+                                      >{fa.displayName}</strong
+                                    >
+                                    <Badge tone="neutral">{fa.positions[0]}</Badge>
+                                    {#if fa.userOffer !== null}
+                                      <Badge tone="positive">Bid live</Badge>
+                                    {/if}
+                                  </div>
+                                  <p
+                                    class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
+                                  >
+                                    Age {fa.age} Â· {motivationLabel(fa.motivation)} Â· Ask {formatMoneyForScenario(
+                                      fa.expectedSalaryDollars,
+                                      scenarioId,
+                                    )}
+                                  </p>
+                                </div>
+                              </div>
+                              <HotSeatOverallRing overall={fa.overall} size="sm" />
+                            </button>
+                          {/each}
+                        </div>
+                      </div>
+
+                      <aside class="grid min-w-0 content-start gap-3">
+                        {#if activeFa !== null}
+                          {#key activeFa.playerId}
+                            <Panel
+                              as="section"
+                              padding="md"
+                              class="hs-glass hs-enter-fast grid gap-3"
+                            >
+                              <div class="flex min-w-0 items-start gap-3">
+                                <span
+                                  class="h-14 w-14 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[#141922]"
+                                  aria-hidden="true"
+                                >
+                                  <HotSeatPortrait
+                                    playerId={activeFa.playerId}
+                                    displayName={activeFa.displayName}
+                                    variant="circle"
+                                  />
+                                </span>
+                                <div class="min-w-0">
+                                  <p class="hs-kicker">
+                                    {waveLabel(activeFa.wave)} Â· {motivationLabel(
+                                      activeFa.motivation,
+                                    )}
+                                  </p>
+                                  <h3 class="m-0 font-display text-2xl font-extrabold uppercase">
+                                    {activeFa.displayName}
+                                  </h3>
+                                  <p class="hs-mono-num m-0 text-xs text-[var(--hs-muted)]">
+                                    {activeFa.overall} OVR Â· Ask {formatMoneyForScenario(
+                                      activeFa.expectedSalaryDollars,
+                                      scenarioId,
+                                    )}
+                                    {#if activeFa.birdRights && activeFa.incumbentTeamId === run.userTeamId}
+                                      Â· Bird rights
+                                    {/if}
+                                  </p>
+                                </div>
+                              </div>
+
+                              <Select
+                                label="Cap tool"
+                                size="sm"
+                                value={bidTool}
+                                onchange={(event) => {
+                                  bidTool = (event.currentTarget as HTMLSelectElement)
+                                    .value as OffseasonContractType;
+                                  offerPreview = null;
+                                }}
+                              >
+                                {#each offseason.capSheet.tools as tool (tool.tool)}
+                                  <option value={tool.tool} disabled={!tool.available}>
+                                    {contractTypeLabel(tool.tool)} ({tool.available
+                                      ? `max ${formatMoneyForScenario(tool.maxSalaryDollars, scenarioId)}`
+                                      : 'unavailable'})
+                                  </option>
+                                {/each}
+                              </Select>
+
+                              <div class="grid grid-cols-3 gap-2">
+                                <TextField
+                                  label="$/yr (M)"
+                                  size="sm"
+                                  type="number"
+                                  step="0.5"
+                                  min="0.5"
+                                  bind:value={bidSalaryM}
+                                />
+                                <Select label="Years" size="sm" bind:value={bidYears}>
+                                  <option value="1">1 yr</option>
+                                  <option value="2">2 yrs</option>
+                                  <option value="3">3 yrs</option>
+                                  <option value="4">4 yrs</option>
+                                </Select>
+                                <Select label="Option" size="sm" bind:value={bidOption}>
+                                  <option value="none">None</option>
+                                  <option value="team">Team</option>
+                                  <option value="player">Player</option>
+                                </Select>
+                              </div>
+
+                              {#if previewError !== null}
+                                <p
+                                  class="hs-enter-fast m-0 text-xs font-semibold text-[var(--hs-bad)]"
+                                >
+                                  {previewError}
+                                </p>
+                              {/if}
+
+                              {#if offerPreview !== null}
+                                <div
+                                  class="hs-enter-fast grid gap-1.5 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(10_12_16/0.6)] p-2.5 text-xs"
+                                >
+                                  <div class="flex items-center justify-between gap-2">
+                                    <strong class="uppercase">
+                                      Interest: {offerPreview.interest.interestLabel}
+                                    </strong>
+                                    <Badge
+                                      tone={offerPreview.interest.legal ? 'positive' : 'negative'}
+                                    >
+                                      {offerPreview.interest.legal ? 'Legal' : 'Illegal'}
+                                    </Badge>
+                                  </div>
+                                  <Meter
+                                    value={interestPct(offerPreview.interest.interestLabel)}
+                                    min={0}
+                                    max={100}
+                                    size="sm"
+                                    tone={interestTone(offerPreview.interest.interestLabel)}
+                                    ariaLabel="Player interest"
+                                  />
+                                  <p class="m-0 text-[var(--hs-muted)]">
+                                    {offerPreview.interest.summary}
+                                  </p>
+                                  {#if offerPreview.interest.rivalTeamName}
+                                    <p
+                                      class="m-0 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+                                    >
+                                      Top rival: {offerPreview.interest.rivalTeamName}
+                                    </p>
+                                  {/if}
+                                  {#each offerPreview.interest.violations as v (v.code)}
+                                    <p class="m-0 font-semibold text-[var(--hs-bad)]">
+                                      {v.message}
+                                    </p>
+                                  {/each}
+                                </div>
+                              {/if}
+
+                              <div class="flex flex-wrap gap-2">
+                                <Button
+                                  size="sm"
+                                  tone="secondary"
+                                  loading={previewBusy}
+                                  disabled={controller.busy}
+                                  onclick={() => void runOfferPreview()}
+                                >
+                                  <Sparkles size={14} aria-hidden="true" /> Preview
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  tone="primary"
+                                  disabled={controller.busy}
+                                  onclick={() => void submitBid()}
+                                >
+                                  Submit bid
+                                </Button>
+                                {#if activeFa.userOffer !== null}
+                                  <Button
+                                    size="sm"
+                                    tone="ghost"
+                                    disabled={controller.busy}
+                                    onclick={() =>
+                                      void controller.dispatch(
+                                        {
+                                          type: 'withdraw-hot-seat-free-agent-bid',
+                                          playerId: activeFa.playerId,
+                                        },
+                                        { busyLabel: 'Withdrawing bidâ€¦' },
+                                      )}
+                                  >
+                                    Withdraw
+                                  </Button>
+                                {/if}
+                              </div>
+                            </Panel>
+                          {/key}
+                        {:else}
+                          <Panel as="section" padding="md" class="hs-glass">
+                            <p class="m-0 text-xs text-[var(--hs-muted)]">
+                              Select any free agent to choose a cap tool, preview interest, and
+                              submit a real offer.
+                            </p>
+                          </Panel>
+                        {/if}
+
+                        <Button
+                          tone="primary"
+                          disabled={controller.busy}
+                          onclick={() =>
+                            void controller.dispatch(
+                              { type: 'advance-hot-seat-offseason-step' },
+                              { busyLabel: 'Resolving free agency waveâ€¦' },
+                            )}
+                        >
+                          Resolve {waveLabel(offseason.currentWave)}
+                          <ArrowRight size={15} aria-hidden="true" />
+                        </Button>
+                      </aside>
+                    </div>
+                  {:else}
+                    <p class="m-0 text-sm text-[var(--hs-muted)]">
+                      Free agency complete. Advance to Progression to process growth and
+                      retirements.
+                    </p>
+                  {/if}
+                </div>
+              {/key}
+            {/if}
+          </Panel>
+        {/if}
+      {:else}
+        <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid min-w-0 gap-3">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="grid gap-1">
+              <p class="hs-kicker">{team.abbreviation} draft cupboard ({userAssets.length})</p>
+              {#if userAssets.length > 0}
+                <p class="pick-summary m-0">
+                  <strong>{firstRoundCount}</strong>
+                  first-round · <strong>{userAssets.length - firstRoundCount}</strong> second-round
+                  {#if swapCount > 0}
+                    · <strong>{swapCount}</strong> swap{swapCount === 1 ? '' : 's'}
+                  {/if}
+                  {#if protectedCount > 0}
+                    · <strong>{protectedCount}</strong> protected
+                  {/if}
+                </p>
+              {/if}
             </div>
-          {:else}
-            <p class="m-0 text-sm text-[var(--hs-muted)]">
-              Free agency complete. Advance to Progression to process growth and retirements.
+            <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
+              Cap {formatMillions(thresholds.capLineDisplay)}
+            </span>
+          </div>
+          {#if tradeLockReason !== null}
+            <p
+              class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+            >
+              <Lock size={12} class="shrink-0" aria-hidden="true" />
+              <span>Shop disabled: {tradeLockReason}.</span>
             </p>
           {/if}
-        {/if}
-      </Panel>
-    {/if}
-  {:else}
-    <Panel as="section" padding="md" class="hs-glass grid min-w-0 gap-2.5">
-      <div class="flex flex-wrap items-center justify-between gap-2">
-        <p class="hs-kicker">{team.abbreviation} draft cupboard ({userAssets.length})</p>
-        <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-          Cap {formatMillions(thresholds.capLineDisplay)}
-        </span>
-      </div>
-      {#if tradeLockReason !== null}
-        <p class="m-0 flex items-center gap-1.5 font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-          <Lock size={12} class="shrink-0" aria-hidden="true" />
-          <span>Shop disabled: {tradeLockReason}.</span>
-        </p>
-      {/if}
-      {#if userAssets.length === 0}
-        <p class="m-0 text-xs text-[var(--hs-muted)]">
-          No owned future draft assets right now. Open the Trade Room to acquire picks.
-        </p>
-      {:else}
-        <div class="grid min-w-0 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {#each userAssets as asset (asset.pickId)}
-            {@const assetLabel = assetShortLabel(asset, abbrOf)}
-            <div
-              class="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[0.3rem] border border-[var(--hs-line-soft)] bg-[rgb(10_12_16/0.5)] px-3 py-2 text-xs"
+          {#if userAssets.length === 0}
+            <EmptyState
+              surface="none"
+              title="No picks in the cupboard"
+              message="No owned future draft assets right now. Open the Trade Room to acquire picks."
             >
-              <div class="flex min-w-0 flex-1 items-center gap-2">
-                <span class="min-w-0 truncate font-semibold">{assetLabel}</span>
-                <Badge tone="neutral" class="shrink-0">{asset.protection}</Badge>
-              </div>
-              <Button
-                size="sm"
-                tone="ghost"
-                class="shrink-0"
-                disabled={!deadline.open || controller.busy}
-                title={tradeLockReason ?? `Shop ${assetLabel} in Trade Room`}
-                aria-label={tradeLockReason !== null
-                  ? `Shop ${assetLabel} disabled: ${tradeLockReason}`
-                  : `Shop ${assetLabel}`}
-                onclick={() =>
-                  controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
-              >
-                <ArrowLeftRight size={13} aria-hidden="true" />
-                <span>Shop</span>
-              </Button>
-            </div>
-          {/each}
-        </div>
+              {#snippet actions()}
+                <Button
+                  size="sm"
+                  tone="secondary"
+                  onclick={() => controller.setFrontOfficeSection('trade')}
+                >
+                  Open Trade Room
+                </Button>
+              {/snippet}
+            </EmptyState>
+          {:else}
+            <ul class="pick-cupboard-grid m-0 list-none p-0">
+              {#each userAssets as asset (asset.pickId)}
+                <li class="min-w-0">
+                  <HotSeatDraftPickCard
+                    {asset}
+                    originTeam={originTeamOf(asset)}
+                    seasonKey={run.seasonKey}
+                    {abbrOf}
+                    canShop={deadline.open}
+                    shopLockReason={tradeLockReason}
+                    busy={controller.busy}
+                    onShop={() =>
+                      controller.openShopTarget({ kind: 'draft-asset', assetId: asset.pickId })}
+                  />
+                </li>
+              {/each}
+            </ul>
+          {/if}
+        </Panel>
       {/if}
-    </Panel>
-  {/if}
+    </div>
+  {/key}
 </div>
+
+<style>
+  .pick-summary {
+    color: var(--hs-muted, #a8b0be);
+    font-family: var(--hs-font-mono, 'Roboto Mono', ui-monospace, monospace);
+    font-size: 0.6875rem;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.4;
+  }
+
+  .pick-summary strong {
+    color: #ffec9e;
+    font-weight: 700;
+  }
+
+  .pick-cupboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(19.5rem, 100%), 1fr));
+    gap: 0.65rem;
+  }
+</style>

@@ -3,6 +3,11 @@ import { addIssue } from './validation-issue.ts';
 import { NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { fullCourtTeamHealthSchema } from './full-court-health.ts';
 import { idSchema, seedSchema } from './ids.ts';
+import {
+  LINEUP_PAIR_MAX,
+  lineupPairFactSchema,
+  lineupPairOmittedSchema,
+} from './lineup-facts.ts';
 import { nonnegativeIntegerSchema, playerCountingTotalsShape } from './schema-primitives.ts';
 
 export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 2;
@@ -43,7 +48,11 @@ const sideSchema = z.enum(['home', 'away']);
 
 export const FULL_COURT_LINEUP_SUMMARY_VERSION = 2;
 export const FULL_COURT_MAX_GAME_LINEUP_FACTS = 64;
-export const FULL_COURT_MAX_GAME_LINEUP_PAIRS = 256;
+export const FULL_COURT_MAX_GAME_LINEUP_PAIRS = LINEUP_PAIR_MAX;
+export {
+  lineupPairFactSchema as fullCourtLineupPairFactSchema,
+  lineupPairOmittedSchema as fullCourtLineupPairOmittedSchema,
+} from './lineup-facts.ts';
 
 const lineupTotalsShape = {
   seconds: nonnegativeIntegerSchema,
@@ -88,47 +97,6 @@ export const fullCourtLineupOmittedSchema = z.object({
   ...lineupTotalsShape,
 });
 
-const lineupPairTotalsShape = {
-  homePossessions: nonnegativeIntegerSchema,
-  awayPossessions: nonnegativeIntegerSchema,
-  homePoints: z.number().int(),
-  awayPoints: z.number().int(),
-  homeFga: nonnegativeIntegerSchema.default(0),
-  awayFga: nonnegativeIntegerSchema.default(0),
-  homeFta: nonnegativeIntegerSchema.default(0),
-  awayFta: nonnegativeIntegerSchema.default(0),
-  homeTurnovers: nonnegativeIntegerSchema.default(0),
-  awayTurnovers: nonnegativeIntegerSchema.default(0),
-  homeAssists: nonnegativeIntegerSchema.default(0),
-  awayAssists: nonnegativeIntegerSchema.default(0),
-};
-
-export const fullCourtLineupPairFactSchema = z
-  .object({
-    homePlayerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
-    awayPlayerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
-    ...lineupPairTotalsShape,
-  })
-  .superRefine((fact, context) => {
-    for (const [path, ids] of [
-      ['homePlayerIds', fact.homePlayerIds],
-      ['awayPlayerIds', fact.awayPlayerIds],
-    ] as const) {
-      const sorted = [...ids].sort();
-      if (ids.some((id, index) => id !== sorted[index])) {
-        addIssue(context, [path], 'Lineup pair ids must use canonical sorted order');
-      }
-      if (new Set(ids).size !== ids.length) {
-        addIssue(context, [path], 'Lineup pair ids must be unique');
-      }
-    }
-  });
-
-export const fullCourtLineupPairOmittedSchema = z.object({
-  pairs: nonnegativeIntegerSchema,
-  ...lineupPairTotalsShape,
-});
-
 export const fullCourtGameLineupsSchema = z
   .object({
     version: z.literal(FULL_COURT_LINEUP_SUMMARY_VERSION),
@@ -136,8 +104,8 @@ export const fullCourtGameLineupsSchema = z
     sampleThreshold: z.number().int().nonnegative(),
     lineups: z.array(fullCourtLineupFactSchema).max(FULL_COURT_MAX_GAME_LINEUP_FACTS),
     omitted: fullCourtLineupOmittedSchema,
-    pairs: z.array(fullCourtLineupPairFactSchema).max(FULL_COURT_MAX_GAME_LINEUP_PAIRS),
-    omittedPairs: fullCourtLineupPairOmittedSchema,
+    pairs: z.array(lineupPairFactSchema).max(FULL_COURT_MAX_GAME_LINEUP_PAIRS),
+    omittedPairs: lineupPairOmittedSchema,
   })
   .superRefine((summary, context) => {
     const pairKeys = new Set<string>();

@@ -1,0 +1,377 @@
+import { describe, expect, test } from 'bun:test';
+import type {
+  HotSeatGameBoxScoreLine,
+  HotSeatGameSummary,
+  HotSeatPlayer,
+  HotSeatPlayerLeader,
+  HotSeatPlayerSeasonStats,
+  HotSeatState,
+  HotSeatTeam,
+} from '@hoop-rush/data-contracts';
+import {
+  archiveLeaderGroups,
+  buildLeaderBoard,
+  categoriesForScope,
+  resolveLeaderCategory,
+} from './hot-seat-leaders.ts';
+
+const TEAMS = [
+  {
+    teamId: 'thunder',
+    displayName: 'Oklahoma City Thunder',
+    abbreviation: 'OKC',
+    conference: 'west',
+    gmPersonality: 'balanced',
+  },
+  {
+    teamId: 'lakers',
+    displayName: 'Los Angeles Lakers',
+    abbreviation: 'LAL',
+    conference: 'west',
+    gmPersonality: 'balanced',
+  },
+] as unknown as readonly HotSeatTeam[];
+
+function player(playerId: string, teamId: string, displayName = playerId): HotSeatPlayer {
+  return { playerId, teamId, displayName } as unknown as HotSeatPlayer;
+}
+
+function statLine(
+  overrides: Partial<HotSeatPlayerSeasonStats> & { readonly playerId: string },
+): HotSeatPlayerSeasonStats {
+  return {
+    teamId: 'thunder',
+    gamesPlayed: 82,
+    starts: 82,
+    seconds: 82 * 30 * 60,
+    points: 0,
+    rebounds: 0,
+    offRebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fouls: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+    ...overrides,
+  } as unknown as HotSeatPlayerSeasonStats;
+}
+
+function makeState(input: {
+  readonly players: readonly HotSeatPlayer[];
+  readonly stats: readonly HotSeatPlayerSeasonStats[];
+  readonly games?: readonly HotSeatGameSummary[];
+  readonly userTeamId?: string;
+}): HotSeatState {
+  return {
+    userTeamId: input.userTeamId ?? 'thunder',
+    teams: TEAMS,
+    players: input.players,
+    season: {
+      completedRegularSlots: 82,
+      games: input.games ?? [],
+      playerStats: input.stats,
+      health: {},
+    },
+  } as unknown as HotSeatState;
+}
+
+function boxLine(
+  overrides: Partial<HotSeatGameBoxScoreLine> & { readonly playerId: string },
+): HotSeatGameBoxScoreLine {
+  return {
+    teamId: 'thunder',
+    displayName: overrides.playerId,
+    seconds: 35 * 60,
+    points: 0,
+    rebounds: 0,
+    assists: 0,
+    steals: 0,
+    blocks: 0,
+    turnovers: 0,
+    fgm: 0,
+    fga: 0,
+    tpm: 0,
+    tpa: 0,
+    ftm: 0,
+    fta: 0,
+    ...overrides,
+  } as unknown as HotSeatGameBoxScoreLine;
+}
+
+function gameSummary(
+  overrides: Partial<HotSeatGameSummary> & { readonly gameId: string },
+): HotSeatGameSummary {
+  return {
+    phase: 'regular',
+    slot: 1,
+    round: null,
+    seriesId: null,
+    gameOrdinal: null,
+    dayOffset: 1,
+    homeTeamId: 'thunder',
+    awayTeamId: 'lakers',
+    homePoints: 110,
+    awayPoints: 100,
+    overtimePeriods: 0,
+    ...overrides,
+  } as unknown as HotSeatGameSummary;
+}
+
+describe('buildLeaderBoard player leaders', () => {
+  const players = [
+    player('p1', 'thunder', 'Kevin Durant'),
+    player('p2', 'lakers', 'Kobe Bryant'),
+    player('p3', 'thunder', 'Bench Heater'),
+  ];
+
+  test('ranks per-game scoring with a games-played qualifier and respects totals mode', () => {
+    const state = makeState({
+      players,
+      stats: [
+        statLine({ playerId: 'p1', points: 2460 }),
+        statLine({ playerId: 'p2', teamId: 'lakers', points: 2296 }),
+        statLine({ playerId: 'p3', gamesPlayed: 10, points: 400 }),
+      ],
+    });
+
+    const perGame = buildLeaderBoard(state, 'players', 'points', 'per-game');
+    expect(perGame.entries.map((entry) => entry.primaryId)).toEqual(['p1', 'p2']);
+    expect(perGame.entries[0]?.displayValue).toBe('30.0');
+    expect(perGame.entries[0]?.detail).toBe('OKC · 82 GP');
+    expect(perGame.userBest?.rank).toBe(1);
+    expect(perGame.note).toBe('2 qualified players · min 45 GP');
+    expect(perGame.entries[0]?.barPercent).toBe(100);
+    expect(perGame.entries[1]?.barPercent).toBeCloseTo(93.33, 1);
+
+    const totals = buildLeaderBoard(state, 'players', 'points', 'totals');
+    expect(totals.entries[0]?.displayValue).toBe('2460');
+    expect(totals.entries[1]?.displayValue).toBe('2296');
+  });
+
+  test('percentage leaders require both games played and minimum attempts', () => {
+    const state = makeState({
+      players,
+      stats: [
+        statLine({ playerId: 'p1', fgm: 250, fga: 500 }),
+        statLine({ playerId: 'p2', teamId: 'lakers', fgm: 55, fga: 100 }),
+        statLine({ playerId: 'p3', gamesPlayed: 20, fgm: 90, fga: 150 }),
+      ],
+    });
+
+    const board = buildLeaderBoard(state, 'players', 'fgPct', 'totals');
+    expect(board.mode).toBe('per-game');
+    expect(board.entries.map((entry) => entry.primaryId)).toEqual(['p1']);
+    expect(board.entries[0]?.displayValue).toBe('50.0%');
+    expect(board.note).toBe('1 qualified player · min 45 GP · min 123 FGA');
+
+    const early = makeState({
+      players,
+      stats: [statLine({ playerId: 'p1', gamesPlayed: 1, fgm: 2, fga: 5 })],
+    });
+    const empty = buildLeaderBoard(early, 'players', 'fgPct', 'per-game');
+    expect(empty.entries).toEqual([]);
+    expect(empty.emptyMessage).toContain('1 game played and 10 FGA');
+  });
+
+  test('efficiency combines counting stats with missed shots and turnovers', () => {
+    const state = makeState({
+      players: [player('p1', 'thunder', 'Efficient Big')],
+      stats: [
+        statLine({
+          playerId: 'p1',
+          points: 2000,
+          rebounds: 500,
+          assists: 400,
+          steals: 100,
+          blocks: 50,
+          fgm: 700,
+          fga: 1500,
+          ftm: 400,
+          fta: 500,
+          turnovers: 200,
+        }),
+      ],
+    });
+    const board = buildLeaderBoard(state, 'players', 'efficiency', 'per-game');
+    expect(board.entries[0]?.displayValue).toBe('23.8');
+  });
+});
+
+describe('buildLeaderBoard team rankings', () => {
+  const players = [player('p1', 'thunder'), player('p2', 'lakers')];
+  const stats = [
+    statLine({ playerId: 'p1', turnovers: 20 }),
+    statLine({ playerId: 'p2', teamId: 'lakers', turnovers: 30 }),
+  ];
+  const games = [
+    gameSummary({ gameId: 'g1', homePoints: 120, awayPoints: 100 }),
+    gameSummary({
+      gameId: 'g2',
+      homeTeamId: 'lakers',
+      awayTeamId: 'thunder',
+      homePoints: 110,
+      awayPoints: 105,
+    }),
+  ];
+
+  test('ranks team points from game results and supports totals', () => {
+    const state = makeState({ players, stats, games });
+    const perGame = buildLeaderBoard(state, 'teams', 'points', 'per-game');
+    expect(perGame.entries.map((entry) => entry.teamId)).toEqual(['thunder', 'lakers']);
+    expect(perGame.entries[0]?.displayValue).toBe('112.5');
+    expect(perGame.entries[0]?.detail).toBe('West · 2 GP');
+    expect(perGame.userBest?.rank).toBe(1);
+
+    const totals = buildLeaderBoard(state, 'teams', 'points', 'totals');
+    expect(totals.entries[0]?.displayValue).toBe('225');
+  });
+
+  test('lower-is-better categories sort ascending', () => {
+    const state = makeState({ players, stats, games });
+    const turnovers = buildLeaderBoard(state, 'teams', 'turnovers', 'per-game');
+    expect(turnovers.entries.map((entry) => entry.teamId)).toEqual(['thunder', 'lakers']);
+    expect(turnovers.note).toContain('lower is better');
+
+    const pointsAllowed = buildLeaderBoard(state, 'teams', 'oppPoints', 'per-game');
+    expect(pointsAllowed.entries[0]?.teamId).toBe('thunder');
+    expect(pointsAllowed.entries[0]?.displayValue).toBe('105.0');
+  });
+
+  test('returns an empty state before any games are played', () => {
+    const board = buildLeaderBoard(makeState({ players, stats: [] }), 'teams', 'points', 'per-game');
+    expect(board.entries).toEqual([]);
+    expect(board.emptyMessage).toBe('Sim regular-season games to populate team rankings.');
+  });
+});
+
+describe('buildLeaderBoard game highs', () => {
+  const players = [player('p1', 'thunder', 'Kevin Durant'), player('p2', 'lakers', 'Kobe Bryant')];
+  const games: HotSeatGameSummary[] = [
+    gameSummary({
+      gameId: 'g1',
+      homePoints: 118,
+      awayPoints: 110,
+      overtimePeriods: 1,
+      boxScore: [
+        boxLine({ playerId: 'p1', displayName: 'Kevin Durant', points: 45, rebounds: 8, tpm: 4 }),
+        boxLine({
+          playerId: 'p2',
+          displayName: 'Kobe Bryant',
+          teamId: 'lakers',
+          points: 30,
+          rebounds: 5,
+        }),
+      ],
+    }),
+    gameSummary({
+      gameId: 'g2',
+      phase: 'playoff',
+      slot: 83,
+      round: 1,
+      seriesId: 'series-1',
+      gameOrdinal: 2,
+      dayOffset: 3,
+      homeTeamId: 'lakers',
+      awayTeamId: 'thunder',
+      homePoints: 100,
+      awayPoints: 99,
+      boxScore: [
+        boxLine({
+          playerId: 'p1',
+          displayName: 'Kevin Durant',
+          teamId: 'thunder',
+          points: 35,
+          rebounds: 12,
+        }),
+      ],
+    }),
+  ];
+
+  test('ranks single-game scoring with game context', () => {
+    const state = makeState({ players, stats: [], games });
+    const board = buildLeaderBoard(state, 'games', 'points', 'per-game');
+    expect(board.entries).toHaveLength(3);
+    expect(board.entries[0]?.primaryId).toBe('p1');
+    expect(board.entries[0]?.displayValue).toBe('45');
+    expect(board.entries[0]?.detail).toBe('vs LAL · W 118–110 · OT · Regular season');
+    expect(board.entries[1]?.detail).toBe('@ LAL · L 99–100 · Playoffs R1 G2');
+    expect(board.note).toBe('2 recorded games · single-game box scores');
+    expect(board.userBest?.rank).toBe(1);
+  });
+
+  test('rebounds use the same recorded box scores and missing box scores explain the gap', () => {
+    const state = makeState({ players, stats: [], games });
+    const rebounds = buildLeaderBoard(state, 'games', 'rebounds', 'totals');
+    expect(rebounds.mode).toBe('per-game');
+    expect(rebounds.entries[0]?.primaryId).toBe('p1');
+    expect(rebounds.entries[0]?.displayValue).toBe('12');
+
+    const noBoxes = makeState({
+      players,
+      stats: [],
+      games: [gameSummary({ gameId: 'g3' })],
+    });
+    const empty = buildLeaderBoard(noBoxes, 'games', 'points', 'per-game');
+    expect(empty.entries).toEqual([]);
+    expect(empty.emptyMessage).toContain('Single game');
+  });
+});
+
+describe('leader helpers', () => {
+  test('falls back to a category that exists for the scope', () => {
+    expect(categoriesForScope('games')).toEqual([
+      'points',
+      'rebounds',
+      'assists',
+      'steals',
+      'blocks',
+      'threes',
+    ]);
+    expect(resolveLeaderCategory('players', 'oppPoints')).toBe('points');
+    expect(resolveLeaderCategory('games', 'fgPct')).toBe('points');
+    expect(resolveLeaderCategory('teams', 'oppPoints')).toBe('oppPoints');
+  });
+
+  test('groups archived season leaders in points/rebounds/assists order', () => {
+    const leaders: HotSeatPlayerLeader[] = [
+      {
+        category: 'assists',
+        playerId: 'a1',
+        displayName: 'Assist One',
+        teamId: 'thunder',
+        teamName: 'Thunder',
+        value: 9.1,
+        displayValue: '9.1',
+      },
+      {
+        category: 'points',
+        playerId: 'p2',
+        displayName: 'Scorer Two',
+        teamId: 'lakers',
+        teamName: 'Lakers',
+        value: 25.0,
+        displayValue: '25.0',
+      },
+      {
+        category: 'points',
+        playerId: 'p1',
+        displayName: 'Scorer One',
+        teamId: 'thunder',
+        teamName: 'Thunder',
+        value: 31.2,
+        displayValue: '31.2',
+      },
+    ];
+    const groups = archiveLeaderGroups(leaders);
+    expect(groups.map((group) => group.category)).toEqual(['points', 'assists']);
+    expect(groups[0]?.unit).toBe('PPG');
+    expect(groups[0]?.leaders[0]?.displayName).toBe('Scorer One');
+    expect(groups[1]?.unit).toBe('APG');
+  });
+});

@@ -217,7 +217,9 @@
     aria-labelledby={`hs-league-tab-${section}`}
     class="min-w-0"
   >
-    {#if section === 'standings'}
+    {#key section}
+      <div class="hs-enter min-w-0">
+        {#if section === 'standings'}
       {#if standingsLoading && standings === null}
         <LoadingState variant="skeleton" lines={6} title="Loading standings" />
       {:else if standingsError !== null}
@@ -266,7 +268,8 @@
         </Panel>
 
         {#if selectedSeries !== null && selectedSeriesRecap.length > 0}
-          <Panel as="section" padding="md" class="hs-glass grid gap-3">
+          {#key selectedSeries.seriesId}
+            <Panel as="section" padding="md" class="hs-glass hs-enter-fast grid gap-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h3 class="m-0 font-display text-xl font-extrabold uppercase">
                 {teamOf(selectedSeries.highTeamId).abbreviation} vs {teamOf(
@@ -280,7 +283,8 @@
               label="Series games"
               onselect={(gameNumber) => openPlayoffGame(selectedSeries, gameNumber)}
             />
-          </Panel>
+            </Panel>
+          {/key}
         {/if}
       </div>
     {:else if section === 'patience'}
@@ -420,7 +424,9 @@
           {/each}
         {/if}
       </div>
-    {/if}
+        {/if}
+      </div>
+    {/key}
   </div>
 </div>
 
@@ -432,7 +438,8 @@
   layout="sheet"
   size="xl"
   grabHandle
-  contentClass="hs-dialog hs-theme"
+  contentClass="hs-dialog hs-theme hs-team-sheet-dialog"
+  overlayClass="hs-dialog-overlay"
   closeLabel={selectedTeam !== null
     ? `Close ${selectedTeam.displayName} team sheet`
     : 'Close team sheet'}
@@ -447,12 +454,14 @@
   {/snippet}
   {#if selectedTeam !== null}
     {#key selectedTeam.teamId}
-      <HotSeatTeamSheet
-        {run}
-        team={selectedTeam}
-        standing={selectedStanding}
-        conferenceRows={selectedConferenceRows}
-      />
+      <div class="hs-enter-fast min-w-0">
+        <HotSeatTeamSheet
+          {run}
+          team={selectedTeam}
+          standing={selectedStanding}
+          conferenceRows={selectedConferenceRows}
+        />
+      </div>
     {/key}
   {/if}
 </DialogShell>
@@ -465,6 +474,7 @@
   layout="center"
   size="xl"
   contentClass="hs-dialog hs-theme"
+  overlayClass="hs-dialog-overlay"
   closeLabel="Close box score"
 >
   {#snippet header()}
@@ -478,8 +488,10 @@
     {/if}
   {/snippet}
   {#if boxModal !== null}
-    <HotSeatBoxScore
-      awayTeam={boxModal.awayTeam}
+    {#key `${boxModal.gameLabel}:${boxModal.awayTeam.teamId}@${boxModal.homeTeam.teamId}`}
+      <div class="hs-enter-fast min-w-0">
+        <HotSeatBoxScore
+          awayTeam={boxModal.awayTeam}
       homeTeam={boxModal.homeTeam}
       awayPoints={boxModal.awayPoints}
       homePoints={boxModal.homePoints}
@@ -488,7 +500,9 @@
       seasonKey={run.seasonKey}
       gameLabel={boxModal.gameLabel}
       boxScore={boxModal.boxScore}
-    />
+        />
+      </div>
+    {/key}
   {/if}
 </DialogShell>
 

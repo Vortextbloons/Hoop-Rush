@@ -175,6 +175,15 @@ export function offerValueDelta(offer: {
   return offer.returnValueToShopTeam - offer.outgoingValueFromShopTeam;
 }
 
+export function sortOffersByValue<
+  T extends {
+    readonly returnValueToShopTeam: number;
+    readonly outgoingValueFromShopTeam: number;
+  },
+>(offers: readonly T[]): T[] {
+  return [...offers].sort((left, right) => offerValueDelta(right) - offerValueDelta(left));
+}
+
 export function headlineAssetFor(
   roster: readonly HotSeatPlayer[],
   selectedPlayerIds: readonly string[],

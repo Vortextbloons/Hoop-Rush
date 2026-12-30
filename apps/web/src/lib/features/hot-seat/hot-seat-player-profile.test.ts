@@ -1,11 +1,38 @@
 import { describe, expect, test } from 'bun:test';
-import type { HotSeatPlayer } from '@hoop-rush/data-contracts';
+import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
 import {
-  playerProfileStatsOf,
+  playerProfileContractOf,
+  playerProfileOutlookOf,
+  playerProfileProductionOf,
+  playerProfileRatingGroupsOf,
   playerProfileTagsOf,
   playerProfileVitalsOf,
 } from './hot-seat-player-profile.ts';
 import type { PlayerPerGame } from './hot-seat-league.ts';
+
+function ratings(overrides: Partial<SimulationRatings> = {}): SimulationRatings {
+  return {
+    insideScoring: 60,
+    closeShot: 60,
+    midrange: 60,
+    threePoint: 60,
+    freeThrow: 60,
+    ballHandling: 60,
+    passing: 60,
+    offensiveIq: 60,
+    offensiveRebound: 60,
+    defensiveRebound: 60,
+    perimeterDefense: 60,
+    interiorDefense: 60,
+    steal: 60,
+    block: 60,
+    defensiveIq: 60,
+    speed: 60,
+    strength: 60,
+    vertical: 60,
+    ...overrides,
+  };
+}
 
 function player(overrides: Partial<HotSeatPlayer> = {}): HotSeatPlayer {
   return {
@@ -15,7 +42,13 @@ function player(overrides: Partial<HotSeatPlayer> = {}): HotSeatPlayer {
     heightInches: 79,
     weightLbs: 210,
     summaryRatings: { overallRating: 88, offenseRating: 90, defenseRating: 72 },
+    detailedRatings: ratings(),
     potentialOverall: 93,
+    peakOverall: 91,
+    trajectory: 'Steady',
+    durability: { rating: 84, derivationVersion: 'x' },
+    stamina: { rating: 78, historicalMpg: 32, derivationVersion: 'x' },
+    draftYear: 2014,
     starPatience: 70,
     contract: {
       salaryDollars: 10_000_000,
@@ -88,44 +121,109 @@ describe('playerProfileVitalsOf', () => {
   });
 });
 
-describe('playerProfileStatsOf', () => {
-  test('canonical stat tiles with per-game line and patience tone', () => {
-    const stats = playerProfileStatsOf(player(), {
-      scenarioId: 'okc-2012',
-      perGame: PER_GAME,
-      patience: 70,
-    });
-    expect(stats.map((stat) => stat.label)).toEqual([
-      'SALARY',
-      'YEARS',
-      'PPG/RPG/APG',
-      'POTENTIAL',
-      'OFF · DEF',
-      'PATIENCE',
+describe('playerProfileRatingGroupsOf', () => {
+  test('groups all 18 attributes into five categories with averages', () => {
+    const groups = playerProfileRatingGroupsOf(
+      player({
+        detailedRatings: ratings({
+          insideScoring: 90,
+          closeShot: 80,
+          midrange: 70,
+          threePoint: 80,
+          freeThrow: 85,
+          speed: 90,
+          strength: 70,
+          vertical: 80,
+        }),
+      }),
+    );
+    expect(groups.map((group) => group.key)).toEqual([
+      'scoring',
+      'playmaking',
+      'defense',
+      'rebounding',
+      'athleticism',
     ]);
-    expect(stats[2]?.value).toBe('21.4/6.2/5.8');
-    expect(stats[3]?.value).toBe('93');
-    expect(stats[4]?.value).toBe('90 · 72');
-    expect(stats[5]).toMatchObject({ value: '70', tone: 'positive' });
+    expect(groups.reduce((total, group) => total + group.rows.length, 0)).toBe(18);
+    const scoring = groups.find((group) => group.key === 'scoring');
+    expect(scoring?.average).toBe(81);
+    expect(scoring?.rows.find((row) => row.key === 'insideScoring')?.value).toBe(90);
+    const athleticism = groups.find((group) => group.key === 'athleticism');
+    expect(athleticism?.average).toBe(80);
+  });
+});
+
+describe('playerProfileProductionOf', () => {
+  test('formats per-game headline, secondary stats, and shooting splits', () => {
+    const production = playerProfileProductionOf(PER_GAME);
+    expect(production).not.toBeNull();
+    expect(production?.gamesPlayed).toBe(40);
+    expect(production?.starts).toBe(40);
+    expect(production?.headline.map((stat) => `${stat.label} ${stat.value}`)).toEqual([
+      'PTS 21.4',
+      'REB 6.2',
+      'AST 5.8',
+    ]);
+    expect(production?.secondary.map((stat) => `${stat.label} ${stat.value}`)).toEqual([
+      'STL 1.4',
+      'BLK 0.6',
+      'TOV 2.9',
+      'MIN 32.5',
+    ]);
+    expect(production?.shooting.map((split) => `${split.label} ${split.value}`)).toEqual([
+      'FG% 48.0%',
+      '3P% 37.0%',
+      'FT% 81.0%',
+    ]);
+    expect(production?.shooting[0]?.barWidth).toBe(48);
   });
 
-  test('patience tile omitted when null; unplayed season shows dashes', () => {
-    const stats = playerProfileStatsOf(player(), {
-      scenarioId: 'okc-2012',
-      perGame: null,
-      patience: null,
-    });
-    expect(stats.map((stat) => stat.label)).not.toContain('PATIENCE');
-    expect(stats[2]?.value).toBe('—');
-    expect(stats).toHaveLength(5);
+  test('unrecorded splits show a dash and empty bar; no games returns null', () => {
+    const production = playerProfileProductionOf({ ...PER_GAME, tpPct: null });
+    expect(production?.shooting[1]).toMatchObject({ value: '—', barWidth: 0 });
+    expect(playerProfileProductionOf(null)).toBeNull();
   });
+});
 
-  test('low patience reads negative', () => {
-    const stats = playerProfileStatsOf(player(), {
-      scenarioId: 'okc-2012',
-      perGame: PER_GAME,
-      patience: 30,
+describe('playerProfileContractOf', () => {
+  test('salary, term, and contract rows', () => {
+    const contract = playerProfileContractOf(
+      player({
+        contract: {
+          salaryDollars: 10_000_000,
+          yearsRemaining: 3,
+          optionType: 'player',
+          rookieScale: false,
+          birdRights: true,
+          contractType: 'bird-rights',
+        },
+      }),
+      'okc-2012',
+    );
+    expect(contract.yearsLabel).toBe('3 yrs remaining');
+    expect(contract.salaryLabel.length).toBeGreaterThan(0);
+    expect(contract.rows).toContainEqual({ key: 'option', label: 'Option', value: 'Player option' });
+    expect(contract.rows).toContainEqual({ key: 'bird', label: 'Bird rights', value: 'Yes' });
+    expect(contract.rows).toContainEqual({
+      key: 'type',
+      label: 'Contract type',
+      value: 'Bird rights',
     });
-    expect(stats.at(-1)).toMatchObject({ label: 'PATIENCE', tone: 'negative' });
+  });
+});
+
+describe('playerProfileOutlookOf', () => {
+  test('computes growth gap and exposes ceiling context', () => {
+    const outlook = playerProfileOutlookOf(player());
+    expect(outlook).toEqual({
+      overall: 88,
+      potential: 93,
+      potentialGap: 5,
+      peak: 91,
+      trajectory: 'Steady',
+      durability: 84,
+      stamina: 78,
+      draftYear: 2014,
+    });
   });
 });

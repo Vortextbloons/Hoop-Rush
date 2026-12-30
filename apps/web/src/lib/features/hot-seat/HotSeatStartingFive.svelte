@@ -1,10 +1,14 @@
 <script lang="ts">
   import type { HotSeatPlayer, PlayerId } from '@hoop-rush/data-contracts';
   import { Check, ChevronDown, X } from '@lucide/svelte';
+  import { slide } from 'svelte/transition';
   import Button from '#lib/components/ui/Button.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const slideDuration = flipDurationMs();
 
   const SLOT_LABELS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
 
@@ -100,7 +104,8 @@
           <span class="hs-slot-min">{minutes[player?.playerId ?? ''] ?? 0}<small>m</small></span>
         </span>
         {#if player !== null}
-          <span class="hs-slot-body">
+          {#key player.playerId}
+            <span class="hs-slot-body hs-enter-fast">
             <span class="hs-slot-portrait">
               <HotSeatPortrait
                 playerId={player.playerId}
@@ -115,7 +120,8 @@
                 <HotSeatOverallRing overall={player.summaryRatings.overallRating} size="xs" />
               </span>
             </span>
-          </span>
+            </span>
+          {/key}
           {#if injured}
             <span class="hs-slot-flag">Out · auto-replaced</span>
           {:else if isActive}
@@ -135,7 +141,7 @@
 
   {#if injuredStarterNames.length > 0}
     <p
-      class="m-0 rounded-[0.26rem] border border-[rgb(239_77_77/0.34)] bg-[rgb(239_77_77/0.1)] px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#fca5a5]"
+      class="hs-enter-fast m-0 rounded-[0.26rem] border border-[rgb(239_77_77/0.34)] bg-[rgb(239_77_77/0.1)] px-2.5 py-1.5 text-[0.72rem] leading-snug text-[#fca5a5]"
     >
       Injured starter{injuredStarterNames.length === 1 ? '' : 's'} auto-replaced in the game plan: {injuredStarterNames.join(
         ', ',
@@ -145,6 +151,7 @@
 
   {#if activeSlot !== null}
     <div
+      transition:slide={{ duration: slideDuration }}
       class="hs-lineup-picker"
       role="group"
       aria-label={`Choose ${SLOT_LABELS[activeSlot]} starter`}
@@ -425,10 +432,14 @@
     place-items: center;
     color: var(--hs-dim);
     pointer-events: none;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      color 180ms ease;
   }
 
   .hs-lineup-slot[aria-pressed='true'] .hs-slot-chevron {
     color: #13160b;
+    transform: rotate(180deg);
   }
 
   .hs-lineup-picker {

@@ -46,6 +46,7 @@
   grabHandle
   closeLabel="Close Wire drawer"
   contentClass="hs-theme hs-wire-drawer flex max-h-[88dvh] flex-col md:max-h-dvh"
+  overlayClass="hs-dialog-overlay"
 >
   {#snippet header()}
     <div class="flex items-center gap-2">
@@ -85,7 +86,9 @@
   </div>
 
   <div class="mt-3 grid min-h-0 flex-1 content-start gap-3 overflow-y-auto pr-1 pb-4">
-    {#if filter === 'all' || filter === 'wire'}
+    {#key filter}
+      <div class="hs-enter-fast grid min-w-0 content-start gap-3">
+        {#if filter === 'all' || filter === 'wire'}
       <section class="grid gap-2.5" aria-label="League headlines">
         <p class="hs-kicker">Feed · {feed ? feed.era : 'classic'} wire</p>
         {#if loading && feed === null}
@@ -205,6 +208,8 @@
           {/each}
         {/if}
       </section>
-    {/if}
+        {/if}
+      </div>
+    {/key}
   </div>
 </DialogShell>

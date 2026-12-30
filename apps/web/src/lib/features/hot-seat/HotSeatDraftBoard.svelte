@@ -8,12 +8,16 @@
     Position,
   } from '@hoop-rush/data-contracts';
   import { ArrowRight, BellRing, Check, Eye, Sparkles } from '@lucide/svelte';
+  import { flip } from 'svelte/animate';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import FilterBar from '#lib/components/ui/FilterBar.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import { userTeamOf } from './hot-seat-presentation.js';
+  import { flipDurationMs } from './hot-seat-motion.js';
+
+  const flipDuration = flipDurationMs();
 
   let {
     controller,
@@ -316,7 +320,8 @@
           {@const s = selectedProspect.scouted}
           {@const workedOut = workoutIds.has(s.prospectId)}
           {@const scouting = scoutingLabel(s.scoutingLevel, workedOut)}
-          <article class="hs-prospect-card">
+          {#key s.prospectId}
+            <article class="hs-prospect-card hs-enter-fast">
             <div class="hs-prospect-card-bg" aria-hidden="true">
               <span>{s.primaryPosition}</span>
             </div>
@@ -411,9 +416,10 @@
                 </span>
               {/if}
             </div>
-          </article>
+            </article>
+          {/key}
         {:else}
-          <div class="hs-draft-aside-empty">
+          <div class="hs-draft-aside-empty hs-enter-fast">
             <p class="m-0 text-sm font-semibold text-[var(--hs-ink)]">Pick a prospect to inspect</p>
             <p class="m-0 text-xs leading-relaxed text-[var(--hs-muted)]">
               Select any available player to see their scouting range, skill grades, and workout
@@ -431,7 +437,11 @@
             <div class="hs-draft-ticker-list">
               {#each [...draftBoard.picks].reverse().slice(0, 24) as pick (pick.pickNumber)}
                 {@const isUser = pick.teamId === run.userTeamId}
-                <div class="hs-draft-ticker-row" data-user={isUser ? 'true' : undefined}>
+                <div
+                  animate:flip={{ duration: flipDuration }}
+                  class="hs-draft-ticker-row"
+                  data-user={isUser ? 'true' : undefined}
+                >
                   <span class="hs-draft-ticker-pick">#{pick.pickNumber}</span>
                   <span class="hs-draft-ticker-avatar">
                     <HotSeatPortrait
@@ -1172,6 +1182,18 @@
     border: 1px solid transparent;
     border-radius: 0.3rem;
     background: rgb(7 9 14 / 0.46);
+    animation: hs-draft-row-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  @keyframes hs-draft-row-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .hs-draft-ticker-row[data-user='true'] {
@@ -1289,6 +1311,7 @@
     border: 1px solid var(--hs-line-soft);
     border-radius: 0.35rem;
     background: rgb(8 10 15 / 0.52);
+    animation: hs-draft-row-in 240ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
   }
 
   .hs-draft-recap-row[data-user='true'] {

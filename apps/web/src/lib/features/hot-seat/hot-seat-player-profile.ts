@@ -1,19 +1,285 @@
-import type { HotSeatPlayer } from '@hoop-rush/data-contracts';
-import {
-  formatHeightLabel,
-  type PlayerHeroStat,
-  type PlayerHeroTag,
-  type PlayerHeroVital,
-} from '#lib/components/basketball/player-hero.ts';
-import { formatMoneyForScenario } from './hot-seat-presentation.js';
+import type { HotSeatPlayer, SimulationRatings } from '@hoop-rush/data-contracts';
+import type { PlayerHeroTag, PlayerHeroVital } from '#lib/components/basketball/player-hero.ts';
+import { clampRating, formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
+import { formatMoneyForScenario, optionTypeLabel, contractTypeLabel } from './hot-seat-presentation.js';
 import type { PlayerPerGame } from './hot-seat-league.ts';
 
 /**
  * The one Hot Seat player-profile mapping. Every surface that shows a full
  * player profile (Roster dialog, team sheet, spotlight actions) renders
- * `HotSeatPlayerProfile`, which consumes these helpers, so tags, vitals,
- * and stat tiles read identically everywhere.
+ * `HotSeatPlayerProfile`, which consumes these helpers, so tags, ratings,
+ * production, contract, and outlook read identically everywhere.
  */
+
+type RatingKey = keyof SimulationRatings;
+
+export interface PlayerProfileRatingRow {
+  readonly key: RatingKey;
+  readonly label: string;
+  readonly value: number;
+}
+
+export interface PlayerProfileRatingGroup {
+  readonly key: string;
+  readonly label: string;
+  readonly average: number;
+  readonly rows: readonly PlayerProfileRatingRow[];
+}
+
+const RATING_GROUPS: readonly {
+  readonly key: string;
+  readonly label: string;
+  readonly rows: readonly (readonly [RatingKey, string])[];
+}[] = [
+  {
+    key: 'scoring',
+    label: 'Scoring',
+    rows: [
+      ['insideScoring', 'Inside Scoring'],
+      ['closeShot', 'Close Shot'],
+      ['midrange', 'Mid-Range'],
+      ['threePoint', '3PT Shooting'],
+      ['freeThrow', 'Free Throw'],
+    ],
+  },
+  {
+    key: 'playmaking',
+    label: 'Playmaking',
+    rows: [
+      ['ballHandling', 'Ball Handling'],
+      ['passing', 'Passing'],
+      ['offensiveIq', 'Offensive IQ'],
+    ],
+  },
+  {
+    key: 'defense',
+    label: 'Defense',
+    rows: [
+      ['perimeterDefense', 'Perimeter Defense'],
+      ['steal', 'Steal'],
+      ['interiorDefense', 'Interior Defense'],
+      ['block', 'Block'],
+      ['defensiveIq', 'Defensive IQ'],
+    ],
+  },
+  {
+    key: 'rebounding',
+    label: 'Rebounding',
+    rows: [
+      ['offensiveRebound', 'Offensive Rebound'],
+      ['defensiveRebound', 'Defensive Rebound'],
+    ],
+  },
+  {
+    key: 'athleticism',
+    label: 'Athleticism',
+    rows: [
+      ['speed', 'Speed'],
+      ['strength', 'Strength'],
+      ['vertical', 'Vertical'],
+    ],
+  },
+];
+
+export function playerProfileRatingGroupsOf(
+  player: Pick<HotSeatPlayer, 'detailedRatings'>,
+): PlayerProfileRatingGroup[] {
+  return RATING_GROUPS.map((group) => {
+    const rows: PlayerProfileRatingRow[] = group.rows.map(([key, label]) => ({
+      key,
+      label,
+      value: clampRating(player.detailedRatings[key]),
+    }));
+    const average = Math.round(
+      rows.reduce((sum, row) => sum + row.value, 0) / Math.max(1, rows.length),
+    );
+    return { key: group.key, label: group.label, average, rows };
+  });
+}
+
+export interface PlayerProfileStat {
+  readonly key: string;
+  readonly label: string;
+  readonly name: string;
+  readonly value: string;
+}
+
+export interface PlayerProfileShootingSplit {
+  readonly key: string;
+  readonly label: string;
+  readonly name: string;
+  readonly value: string;
+  /** 0-100 track width; 0 when the split is unrecorded. */
+  readonly barWidth: number;
+}
+
+export interface PlayerProfileProduction {
+  readonly gamesPlayed: number;
+  readonly starts: number;
+  readonly headline: readonly PlayerProfileStat[];
+  readonly secondary: readonly PlayerProfileStat[];
+  readonly shooting: readonly PlayerProfileShootingSplit[];
+}
+
+function perGameValue(value: number): string {
+  return Number.isFinite(value) ? value.toFixed(1) : '—';
+}
+
+function shootingSplit(
+  key: string,
+  label: string,
+  name: string,
+  pct: number | null,
+): PlayerProfileShootingSplit {
+  if (pct === null || !Number.isFinite(pct)) {
+    return { key, label, name, value: '—', barWidth: 0 };
+  }
+  return {
+    key,
+    label,
+    name,
+    value: `${(pct * 100).toFixed(1)}%`,
+    barWidth: Math.max(0, Math.min(100, Math.round(pct * 100))),
+  };
+}
+
+export function playerProfileProductionOf(perGame: PlayerPerGame | null): PlayerProfileProduction | null {
+  if (perGame === null) return null;
+  return {
+    gamesPlayed: perGame.gamesPlayed,
+    starts: perGame.starts,
+    headline: [
+      {
+        key: 'points',
+        label: 'PTS',
+        name: 'Points per game',
+        value: perGameValue(perGame.pointsPerGame),
+      },
+      {
+        key: 'rebounds',
+        label: 'REB',
+        name: 'Rebounds per game',
+        value: perGameValue(perGame.reboundsPerGame),
+      },
+      {
+        key: 'assists',
+        label: 'AST',
+        name: 'Assists per game',
+        value: perGameValue(perGame.assistsPerGame),
+      },
+    ],
+    secondary: [
+      {
+        key: 'steals',
+        label: 'STL',
+        name: 'Steals per game',
+        value: perGameValue(perGame.stealsPerGame),
+      },
+      {
+        key: 'blocks',
+        label: 'BLK',
+        name: 'Blocks per game',
+        value: perGameValue(perGame.blocksPerGame),
+      },
+      {
+        key: 'turnovers',
+        label: 'TOV',
+        name: 'Turnovers per game',
+        value: perGameValue(perGame.turnoversPerGame),
+      },
+      {
+        key: 'minutes',
+        label: 'MIN',
+        name: 'Minutes per game',
+        value: perGameValue(perGame.minutesPerGame),
+      },
+    ],
+    shooting: [
+      shootingSplit('fg', 'FG%', 'Field goal percentage', perGame.fgPct),
+      shootingSplit('three', '3P%', 'Three-point percentage', perGame.tpPct),
+      shootingSplit('ft', 'FT%', 'Free throw percentage', perGame.ftPct),
+    ],
+  };
+}
+
+export interface PlayerProfileDetailRow {
+  readonly key: string;
+  readonly label: string;
+  readonly value: string;
+}
+
+export interface PlayerProfileContract {
+  readonly salaryLabel: string;
+  readonly yearsLabel: string;
+  readonly rows: readonly PlayerProfileDetailRow[];
+}
+
+export function playerProfileContractOf(
+  player: Pick<HotSeatPlayer, 'contract'>,
+  scenarioId: string | undefined,
+): PlayerProfileContract {
+  const contract = player.contract;
+  const years = contract.yearsRemaining;
+  const rows: PlayerProfileDetailRow[] = [
+    { key: 'option', label: 'Option', value: optionTypeLabel(contract.optionType) },
+    { key: 'bird', label: 'Bird rights', value: contract.birdRights ? 'Yes' : 'No' },
+  ];
+  if (contract.rookieScale) {
+    rows.push({ key: 'rookie', label: 'Rookie scale', value: 'Yes' });
+  }
+  if (contract.contractType !== undefined) {
+    rows.push({
+      key: 'type',
+      label: 'Contract type',
+      value: contractTypeLabel(contract.contractType),
+    });
+  }
+  if (contract.signedSeasonKey !== undefined) {
+    rows.push({ key: 'signed', label: 'Signed', value: contract.signedSeasonKey });
+  }
+  return {
+    salaryLabel: formatMoneyForScenario(contract.salaryDollars, scenarioId),
+    yearsLabel: `${String(years)} ${years === 1 ? 'yr' : 'yrs'} remaining`,
+    rows,
+  };
+}
+
+export interface PlayerProfileOutlook {
+  readonly overall: number;
+  readonly potential: number;
+  readonly potentialGap: number;
+  readonly peak: number;
+  readonly trajectory: string;
+  readonly durability: number;
+  readonly stamina: number;
+  readonly draftYear: number | null;
+}
+
+export function playerProfileOutlookOf(
+  player: Pick<
+    HotSeatPlayer,
+    | 'summaryRatings'
+    | 'potentialOverall'
+    | 'peakOverall'
+    | 'trajectory'
+    | 'durability'
+    | 'stamina'
+    | 'draftYear'
+  >,
+): PlayerProfileOutlook {
+  const overall = Math.round(player.summaryRatings.overallRating);
+  const potential = Math.round(player.potentialOverall);
+  return {
+    overall,
+    potential,
+    potentialGap: Math.max(0, potential - overall),
+    peak: Math.round(player.peakOverall),
+    trajectory: player.trajectory,
+    durability: Math.round(player.durability.rating),
+    stamina: Math.round(player.stamina.rating),
+    draftYear: player.draftYear,
+  };
+}
 
 export function playerProfileTagsOf(
   player: HotSeatPlayer,
@@ -53,43 +319,4 @@ export function playerProfileVitalsOf(player: HotSeatPlayer): PlayerHeroVital[] 
     vitals.push({ label: 'WT', value: String(player.weightLbs) });
   }
   return vitals;
-}
-
-export function playerProfileStatsOf(
-  player: HotSeatPlayer,
-  options: {
-    readonly scenarioId: string | undefined;
-    readonly perGame: PlayerPerGame | null;
-    /** Resolved patience value; pass null to omit the tile (non-user teams). */
-    readonly patience: number | null;
-  },
-): PlayerHeroStat[] {
-  const stats: PlayerHeroStat[] = [
-    {
-      label: 'SALARY',
-      value: formatMoneyForScenario(player.contract.salaryDollars, options.scenarioId),
-    },
-    { label: 'YEARS', value: `${String(player.contract.yearsRemaining)} yr` },
-    {
-      label: 'PPG/RPG/APG',
-      value:
-        options.perGame === null
-          ? '—'
-          : `${options.perGame.pointsPerGame.toFixed(1)}/${options.perGame.reboundsPerGame.toFixed(1)}/${options.perGame.assistsPerGame.toFixed(1)}`,
-    },
-    { label: 'POTENTIAL', value: String(Math.round(player.potentialOverall)) },
-    {
-      label: 'OFF · DEF',
-      value: `${String(Math.round(player.summaryRatings.offenseRating))} · ${String(Math.round(player.summaryRatings.defenseRating))}`,
-    },
-  ];
-  if (options.patience !== null) {
-    const patience = options.patience;
-    stats.push({
-      label: 'PATIENCE',
-      value: String(Math.round(patience)),
-      tone: patience >= 65 ? 'positive' : patience >= 45 ? 'accent' : 'negative',
-    });
-  }
-  return stats;
 }

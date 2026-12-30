@@ -15,6 +15,7 @@
   import HotSeatRosterList from './HotSeatRosterList.svelte';
   import HotSeatRosterSpotlight from './HotSeatRosterSpotlight.svelte';
   import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
+  import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
   import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
   import {
@@ -25,7 +26,6 @@
     displayDollarYearLabel,
     displayDollarsOf,
     formatMoneyForScenario,
-    formatPlayerStatsShort,
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
@@ -87,6 +87,11 @@
     inspectedPlayerId === null
       ? null
       : (roster.find((player) => player.playerId === inspectedPlayerId) ?? null),
+  );
+  const selectedPerGame = $derived(
+    selectedPlayer === null
+      ? null
+      : perGameOf(seasonLineOf(run.season.playerStats, selectedPlayer.playerId)),
   );
 
   const rosterOutOfBounds = $derived(
@@ -252,7 +257,6 @@
 
         <HotSeatRosterSpotlight
           player={selectedPlayer}
-          {roster}
           teamAbbreviation={team.abbreviation}
           starter={projectionByPlayerId.get(selectedPlayer.playerId)?.starter ?? false}
           projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)?.projectedMinutes ??
@@ -262,7 +266,7 @@
           developmentFocus={run.coaching.developmentPlayerId === selectedPlayer.playerId}
           patienceValue={patienceOf(selectedPlayer)?.patience ?? selectedPlayer.starPatience}
           salaryLabel={formatMoneyForScenario(selectedPlayer.contract.salaryDollars, scenarioId)}
-          statsShort={formatPlayerStatsShort(run, selectedPlayer.playerId)}
+          perGame={selectedPerGame}
           positionLabel={formatPositions(selectedPlayer.positions.playable)}
           cycleLabel={`${selectedIndex + 1} / ${roster.length}`}
           canShop={shopAvailable}
@@ -292,13 +296,13 @@
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
     gap: 0.85rem;
-    align-items: start;
+    align-items: stretch;
   }
 
   @media (min-width: 1120px) {
     .hs-roster-workspace {
       grid-template-columns: minmax(19rem, 23rem) minmax(0, 1fr);
-      gap: 1rem;
+      gap: 0.9rem;
     }
   }
 </style>
