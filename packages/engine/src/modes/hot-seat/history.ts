@@ -8,7 +8,11 @@ import {
   type HotSeatScoreComponent,
   type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
-import { buildHotSeatAwardsView, ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from './awards.ts';
+import {
+  buildHotSeatAwardsView,
+  ensureHotSeatAwardsLocks,
+  hotSeatRegularStatsRows,
+} from './awards.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import {
   applyHotSeatMandateGradePolicy,

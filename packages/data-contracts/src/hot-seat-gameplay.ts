@@ -28,7 +28,6 @@ export const hotSeatRotationPlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
   overall: z.number().int().min(0).max(100),
-  tier: z.enum(['star', 'rotation', 'bench']),
   projectedMinutes: z.number().int().min(0).max(48),
   starter: z.boolean(),
   injured: z.boolean(),

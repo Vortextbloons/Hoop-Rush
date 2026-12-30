@@ -18,7 +18,7 @@ import {
 } from '../../offseason/index.ts';
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../../trade/valuation.ts';
-import { rotationForPlayers } from '../../league/rotation.ts';
+import { resolveHotSeatRotation } from './rotation.ts';
 import { computeHotSeatStandings } from './projections.ts';
 import { finishForLostRoundForTotal } from './phases/playoffs.ts';
 import { compareIds, round1 } from './util.ts';
@@ -26,24 +26,26 @@ import { compareIds, round1 } from './util.ts';
 const USER_USAGE_BY_RANK = [0.3, 0.24, 0.19, 0.14, 0.08] as const;
 
 function userCoachingRoles(state: HotSeatState): Map<string, ProjectedRole> {
-  const roster = state.players.filter((player) => player.teamId === state.userTeamId);
+  const roster = state.players
+    .filter((player) => player.teamId === state.userTeamId)
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
   if (roster.length === 0) return new Map();
-  const selection = rotationForPlayers(roster, {
-    tiers: state.coaching.tiers,
-    minuteTargets: state.coaching.minuteTargets,
-    developmentPlayerId: state.coaching.developmentPlayerId ?? null,
-  });
+  const resolution = resolveHotSeatRotation(
+    roster,
+    state.coaching,
+    state.season.health[state.userTeamId],
+  );
   const ordered = [...roster].sort(
     (left, right) =>
-      (selection.minuteTargets[right.playerId] ?? 0) -
-        (selection.minuteTargets[left.playerId] ?? 0) ||
+      (resolution.minuteTargets[right.playerId] ?? 0) -
+        (resolution.minuteTargets[left.playerId] ?? 0) ||
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
   const roles = new Map<string, ProjectedRole>();
   ordered.forEach((player, index) => {
     const rotationRank = Math.min(5, index + 1);
-    const projectedMinutes = round1(selection.minuteTargets[player.playerId] ?? 0);
+    const projectedMinutes = round1(resolution.minuteTargets[player.playerId] ?? 0);
     const usageRate = USER_USAGE_BY_RANK[rotationRank - 1] ?? 0.08;
     roles.set(player.playerId, { rotationRank, projectedMinutes, usageRate });
   });

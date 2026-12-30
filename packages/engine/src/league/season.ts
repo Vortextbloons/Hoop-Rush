@@ -17,6 +17,7 @@ import {
   runFullCourtGame,
   type FullCourtGameInput,
   type FullCourtGameResult,
+  type FullCourtTapeEvent,
   type FullCourtTeamGameInput,
 } from '../modes/full-court/game.ts';
 import type { EngineContext } from '../sim/kernel.ts';
@@ -127,6 +128,9 @@ export interface SimulateLeagueGameInput {
   readonly context: EngineContext;
   readonly effects?: EffectsHook;
   readonly label?: string;
+  // Record the possession tape alongside the result for read-only replay.
+  // Recording never changes the result (seeded determinism is preserved).
+  readonly record?: boolean;
 }
 
 function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox {
@@ -160,6 +164,7 @@ function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox
 export function simulateLeagueGame(input: SimulateLeagueGameInput): {
   result: LeagueGameResult;
   raw: FullCourtGameResult;
+  tape: readonly FullCourtTapeEvent[] | null;
 } {
   const { descriptor, profile } = input;
   const gameInput: FullCourtGameInput = {
@@ -171,11 +176,10 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     home: input.home,
     away: input.away,
   };
-  const run = runFullCourtGame(
-    gameInput,
-    input.context,
-    input.effects === undefined ? {} : { effects: input.effects },
-  );
+  const run = runFullCourtGame(gameInput, input.context, {
+    ...(input.record === true ? { record: true } : {}),
+    ...(input.effects === undefined ? {} : { effects: input.effects }),
+  });
   const failures = checkFullCourtGameResult(run.result);
   if (failures.length > 0) {
     throw new Error(
@@ -203,7 +207,7 @@ export function simulateLeagueGame(input: SimulateLeagueGameInput): {
     home: homeBox,
     away: awayBox,
   };
-  return { result, raw: run.result };
+  return { result, raw: run.result, tape: run.tape };
 }
 
 export interface LeagueStandingTeam {

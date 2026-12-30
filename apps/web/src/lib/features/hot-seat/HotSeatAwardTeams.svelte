@@ -100,8 +100,13 @@
                 {#each group.starters as player, i (player.playerId ?? `${group.conference}-s-${i}`)}
                   {@const meta = teamMeta(player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
-                  <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
-                    <span class="hs-slot-chip" data-tier="starter">{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span>
+                  <li
+                    data-user={isUser ? 'true' : undefined}
+                    style={`--row-accent:${meta.colors.primary};`}
+                  >
+                    <span class="hs-slot-chip" data-tier="starter"
+                      >{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span
+                    >
                     <div class="hs-face-sm">
                       <HotSeatPortrait
                         playerId={player.playerId ?? ''}
@@ -114,7 +119,9 @@
                         <strong class="truncate text-[0.84rem] font-bold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
-                        <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                        <span
+                          class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                        >
                           {meta.abbr}
                         </span>
                         {#if isUser}
@@ -139,7 +146,10 @@
                 {#each group.reserves as player, i (player.playerId ?? `${group.conference}-r-${i}`)}
                   {@const meta = teamMeta(player.teamId, player.teamName)}
                   {@const isUser = player.teamId === userTeamId}
-                  <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
+                  <li
+                    data-user={isUser ? 'true' : undefined}
+                    style={`--row-accent:${meta.colors.primary};`}
+                  >
                     <span class="hs-slot-chip" data-tier="reserve">R</span>
                     <div class="hs-face-sm">
                       <HotSeatPortrait
@@ -153,7 +163,9 @@
                         <strong class="truncate text-[0.81rem] font-semibold text-[var(--hs-ink)]">
                           {player.displayName ?? '—'}
                         </strong>
-                        <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                        <span
+                          class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                        >
                           {meta.abbr}
                         </span>
                         {#if isUser}
@@ -220,15 +232,16 @@
           </header>
 
           {#if team.players.length === 0}
-            <p class="m-0 py-3 text-xs text-[var(--hs-muted)]">
-              Not enough qualified players yet.
-            </p>
+            <p class="m-0 py-3 text-xs text-[var(--hs-muted)]">Not enough qualified players yet.</p>
           {:else}
             <ol class="hs-roster-list" data-tier="league">
               {#each team.players as player, i (player.playerId ?? `${team.id}-${i}`)}
                 {@const meta = teamMeta(player.teamId, player.teamName)}
                 {@const isUser = player.teamId === userTeamId}
-                <li data-user={isUser ? 'true' : undefined} style={`--row-accent:${meta.colors.primary};`}>
+                <li
+                  data-user={isUser ? 'true' : undefined}
+                  style={`--row-accent:${meta.colors.primary};`}
+                >
                   <span class="hs-slot-chip" data-tier="league">
                     {slotLabelForHonorTeam(team, i)}
                   </span>
@@ -244,7 +257,9 @@
                       <strong class="truncate text-[0.82rem] font-bold text-[var(--hs-ink)]">
                         {player.displayName ?? '—'}
                       </strong>
-                      <span class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]">
+                      <span
+                        class="shrink-0 font-mono text-[0.6875rem] font-bold text-[var(--hs-dim)]"
+                      >
                         {meta.abbr}
                       </span>
                       {#if isUser}

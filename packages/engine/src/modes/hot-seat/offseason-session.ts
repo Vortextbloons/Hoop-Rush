@@ -66,7 +66,7 @@ import { computeHotSeatStandings } from './projections.ts';
 import { applyHotSeatStarPatience, hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { hotSeatOffseasonSeed, hotSeatOffseasonSessionSeed } from './seeds.ts';
-import { syncHotSeatCoachingTiers } from './state.ts';
+import { syncHotSeatCoaching } from './state.ts';
 import { clamp, compareIds, round1, seasonKeyForYear } from './util.ts';
 
 const RFA_MIN_MATCH_PATIENCE = 35;
@@ -625,7 +625,7 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
   session.expiredPlayerIds = [...new Set(session.expiredPlayerIds)].sort(compareIds);
   session.pendingOptions.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.offseason = session;
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
   return session;
 }
@@ -668,7 +668,7 @@ export function decideHotSeatOption(
   };
   session.pendingOptions.splice(promptIndex, 1);
   applyOptionDecisionToPlayer(state, session, player, decision, nextSeasonKeyOf(state));
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
   return {
     playerName: prompt.displayName,
@@ -1390,7 +1390,7 @@ function resolveWave(
     session.completed = true;
     session.pendingOptions = [];
   }
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
   return { wave, signingCount, completed: session.completed };
 }

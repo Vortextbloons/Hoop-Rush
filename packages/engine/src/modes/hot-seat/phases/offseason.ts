@@ -17,7 +17,7 @@ import {
   hotSeatPatienceAfterTeamMove,
   hotSeatPlayoffResultsByTeam,
 } from '../patience.ts';
-import { syncHotSeatCoachingTiers } from '../state.ts';
+import { syncHotSeatCoaching } from '../state.ts';
 import { hotSeatOffseasonSeed } from '../seeds.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
@@ -157,7 +157,7 @@ export function advanceHotSeatOffseason(state: HotSeatState): {
     freeAgents: [],
     userOffers: [],
   };
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
   return {
     optionDecisionCount: result.optionDecisions.length,

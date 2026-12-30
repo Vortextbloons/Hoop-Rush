@@ -205,12 +205,27 @@ export type HotSeatProspect = z.infer<typeof hotSeatProspectSchema>;
 export const hotSeatTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
 export type HotSeatTrainingIntensity = z.infer<typeof hotSeatTrainingIntensitySchema>;
 
-export const hotSeatCoachingSchema = z.object({
-  tiers: z.record(idString, z.enum(['star', 'rotation', 'bench'])),
-  minuteTargets: z.record(idString, z.number().int().min(0).max(40)).optional(),
-  developmentPlayerId: playerIdSchema.nullable().optional(),
-  trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
-});
+export const HOT_SEAT_STARTING_FIVE_SIZE = 5 as const;
+export const HOT_SEAT_MAX_PLAYER_MINUTES = 48 as const;
+export const HOT_SEAT_MINUTE_TOTAL = 240 as const;
+
+export const hotSeatCoachingSchema = z
+  .object({
+    startingFive: z.array(playerIdSchema).max(HOT_SEAT_STARTING_FIVE_SIZE).optional(),
+    minuteTargets: z
+      .record(idString, z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES))
+      .optional(),
+    developmentPlayerId: playerIdSchema.nullable().optional(),
+    trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
+  })
+  .superRefine((coaching, ctx) => {
+    if (
+      coaching.startingFive !== undefined &&
+      new Set(coaching.startingFive).size !== coaching.startingFive.length
+    ) {
+      addIssue(ctx, ['startingFive'], 'startingFive cannot repeat a player');
+    }
+  });
 export type HotSeatCoaching = z.infer<typeof hotSeatCoachingSchema>;
 
 export const HOT_SEAT_MANDATE_KINDS = [

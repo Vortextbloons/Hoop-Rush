@@ -23,7 +23,7 @@
     playerId?: string;
     displayName: string;
     variant?: 'circle' | 'cutout';
-    frame?: 'hero' | 'thumb';
+    frame?: 'hero' | 'thumb' | 'card';
     eager?: boolean;
     class?: string;
   } = $props();
@@ -270,6 +270,64 @@
     background: #141821;
     filter: contrast(1.06) saturate(0.92) brightness(0.92);
     box-shadow: 0 12px 24px -10px rgb(0 0 0 / 0.85);
+  }
+
+  /* Full-bleed prospect / pick card: cutouts rise from the frame, legacy photos fill it */
+  .hs-portrait[data-variant='cutout'][data-frame='card'] {
+    align-items: flex-end;
+    justify-content: center;
+    padding: 0 0.35rem;
+  }
+
+  .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='true'] {
+    width: auto;
+    height: 100%;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    object-position: center bottom;
+    filter: drop-shadow(0 22px 34px rgb(0 0 0 / 0.72));
+  }
+
+  .hs-portrait[data-variant='cutout'][data-frame='card'][data-framed='true'] {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .hs-portrait[data-variant='cutout'][data-frame='card'] .hs-portrait-img[data-nba='false'] {
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    object-position: center 12%;
+    border-radius: 0.85rem 0.85rem 0.35rem 0.35rem;
+    border: 1px solid rgb(243 241 235 / 0.22);
+    background: #141821;
+    filter: contrast(1.06) saturate(0.94) brightness(0.92);
+    box-shadow:
+      0 22px 40px -18px rgb(0 0 0 / 0.9),
+      inset 0 1px 0 rgb(255 255 255 / 0.16);
+  }
+
+  .hs-portrait[data-variant='cutout'][data-frame='card'][data-framed='true']::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0 0;
+    height: 42%;
+    border-radius: 0 0 0.35rem 0.35rem;
+    background: linear-gradient(180deg, transparent 0%, rgb(7 9 13 / 0.72) 100%);
+    pointer-events: none;
+  }
+
+  .hs-portrait[data-frame='card'] .hs-portrait-crest {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: 0.85rem 0.85rem 0.35rem 0.35rem;
+  }
+
+  .hs-portrait[data-frame='card'] .hs-portrait-crest-initials {
+    font-size: clamp(2.8rem, 6vw, 4.6rem);
   }
 
   /* Graceful monogram crest fallback when all external headshots fail or before load */

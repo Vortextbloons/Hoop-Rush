@@ -7,10 +7,21 @@ export {
   emptySeasonState,
   initialRosterBounds,
   playerContractForSeason,
-  syncHotSeatCoachingTiers,
+  syncHotSeatCoaching,
   type CreateHotSeatStateInput,
   type HotSeatInitialTeam,
 } from './state.ts';
+export {
+  clampHotSeatPlayerMinutes,
+  defaultHotSeatStartingFive,
+  hotSeatMinuteTargetTotal,
+  hotSeatRotationProjectionFor,
+  rebalanceHotSeatMinuteTargets,
+  resolveHotSeatRotation,
+  type HotSeatRotationDraftPlayer,
+  type HotSeatRotationInput,
+  type HotSeatRotationResolution,
+} from './rotation.ts';
 export {
   computeHotSeatStandings,
   playoffTeamsPerConferenceFor,

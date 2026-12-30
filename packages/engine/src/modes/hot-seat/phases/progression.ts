@@ -10,7 +10,7 @@ import { minutesBaselineOf } from '../../../league/rotation.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
-import { syncHotSeatCoachingTiers } from '../state.ts';
+import { syncHotSeatCoaching } from '../state.ts';
 import { clamp, compareIds } from '../util.ts';
 
 function mentorshipFor(state: HotSeatState, player: HotSeatPlayer): ProgressionMentorship {
@@ -119,7 +119,7 @@ export function advanceHotSeatProgression(state: HotSeatState): {
   }
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
   state.progression = { completed: true, retirements };
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
   ensureHealthForRoster(state);
   return { progressed, retirements };
 }

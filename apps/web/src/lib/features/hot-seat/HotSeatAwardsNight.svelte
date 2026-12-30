@@ -1,13 +1,6 @@
 <script lang="ts">
   import type { HotSeatState, HotSeatTeam } from '@hoop-rush/data-contracts';
-  import {
-    ChevronLeft,
-    ChevronRight,
-    Crown,
-    Sparkles,
-    Star,
-    Trophy,
-  } from '@lucide/svelte';
+  import { ChevronLeft, ChevronRight, Crown, Sparkles, Star, Trophy } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -56,7 +49,9 @@
   const teamById = $derived(teamLookupOf(run));
   const userTeam = $derived(userTeamOf(run));
   const currentSlide = $derived(
-    presentation !== null ? (presentation.slides[slideIndex] ?? presentation.slides[0] ?? null) : null,
+    presentation !== null
+      ? (presentation.slides[slideIndex] ?? presentation.slides[0] ?? null)
+      : null,
   );
   const totalSlides = $derived(presentation?.slides.length ?? 0);
   const isFirst = $derived(slideIndex <= 0);
@@ -218,7 +213,9 @@
     {#if presentation !== null}
       <div class="flex flex-wrap items-center justify-between gap-2 pb-1">
         <div class="flex flex-wrap items-center gap-2">
-          <span class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold">
+          <span
+            class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-xs font-bold"
+          >
             <Trophy size={12} aria-hidden="true" />
             Awards Night
           </span>
@@ -271,16 +268,23 @@
               />
             </div>
             <p class="m-0 font-mono text-xs font-semibold text-[var(--hs-gold-bright)]">
-              {currentSlide.seasonKey} {currentSlide.isArchive ? 'Season Archive' : 'Regular Season Complete'}
+              {currentSlide.seasonKey}
+              {currentSlide.isArchive ? 'Season Archive' : 'Regular Season Complete'}
             </p>
             <h2 class="hs-ceremony-hero-title">
               {currentSlide.isArchive ? 'Awards Night Recap' : 'The Envelopes Are Sealed'}
             </h2>
             <p class="m-0 max-w-128 text-sm leading-relaxed text-[var(--hs-muted)]">
               {#if currentSlide.winnerCount > 0}
-                Presenting {currentSlide.winnerCount} locked league honor{currentSlide.winnerCount === 1 ? '' : 's'}
+                Presenting {currentSlide.winnerCount} locked league honor{currentSlide.winnerCount ===
+                1
+                  ? ''
+                  : 's'}
                 {#if currentSlide.userHighlightCount > 0}
-                  — including {currentSlide.userHighlightCount} highlight{currentSlide.userHighlightCount === 1 ? '' : 's'} from {userTeam.displayName}.
+                  — including {currentSlide.userHighlightCount} highlight{currentSlide.userHighlightCount ===
+                  1
+                    ? ''
+                    : 's'} from {userTeam.displayName}.
                 {:else}
                   ahead of the postseason tipoff.
                 {/if}
@@ -304,7 +308,9 @@
 
             <div class="relative z-[2] grid min-w-0 gap-2.5 content-center">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="hs-gold-seal inline-flex items-center gap-1.5 rounded-[0.22rem] px-2.5 py-1 text-xs font-bold">
+                <span
+                  class="hs-gold-seal inline-flex items-center gap-1.5 rounded-[0.22rem] px-2.5 py-1 text-xs font-bold"
+                >
                   {#if currentSlide.isFinalsMvp}
                     <Trophy size={13} aria-hidden="true" />
                   {:else}
@@ -332,7 +338,10 @@
               {#if chips.length > 0}
                 <div class="mt-1 flex flex-wrap gap-2">
                   {#each chips as chip, ci (ci)}
-                    <span class="hs-ceremony-chip" data-gold={currentSlide.isFinalsMvp ? 'true' : undefined}>
+                    <span
+                      class="hs-ceremony-chip"
+                      data-gold={currentSlide.isFinalsMvp ? 'true' : undefined}
+                    >
                       <strong>{chip.value}</strong>
                       {#if chip.label}<em>{chip.label}</em>{/if}
                     </span>
@@ -490,7 +499,11 @@
     border: 1px solid var(--hs-line);
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(64% 96% at 50% 0%, color-mix(in oklab, var(--aw-color, var(--hs-rim)) 24%, transparent) 0%, transparent 68%),
+      radial-gradient(
+        64% 96% at 50% 0%,
+        color-mix(in oklab, var(--aw-color, var(--hs-rim)) 24%, transparent) 0%,
+        transparent 68%
+      ),
       linear-gradient(160deg, #151923 0%, #0b0e14 100%);
     animation: hs-ceremony-reveal 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
@@ -498,7 +511,11 @@
   .hs-ceremony-stage[data-gold='true'] {
     border-color: color-mix(in oklab, var(--hs-gold) 62%, var(--hs-line));
     background:
-      radial-gradient(60% 100% at 86% 78%, color-mix(in oklab, var(--aw-color, #e6b34b) 44%, transparent) 0%, transparent 72%),
+      radial-gradient(
+        60% 100% at 86% 78%,
+        color-mix(in oklab, var(--aw-color, #e6b34b) 44%, transparent) 0%,
+        transparent 72%
+      ),
       radial-gradient(50% 80% at 15% 0%, rgb(230 179 75 / 0.22) 0%, transparent 68%),
       linear-gradient(145deg, #1c1811 0%, #0c0e14 100%);
   }

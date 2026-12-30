@@ -4,7 +4,9 @@
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import PageShell from '#lib/components/ui/PageShell.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
   import HotSeatArenaBackdrop from './HotSeatArenaBackdrop.svelte';
+  import HotSeatGamecast from './HotSeatGamecast.svelte';
   import HotSeatAwardsNight from './HotSeatAwardsNight.svelte';
   import HotSeatEntry from './HotSeatEntry.svelte';
   import HotSeatHub from './HotSeatHub.svelte';
@@ -41,13 +43,24 @@
   const backdropMode = $derived<'entry' | 'hub'>(
     controller?.viewMode === 'hub' && activeRun !== null ? 'hub' : 'entry',
   );
+  const playback = $derived(controller?.playback ?? null);
+  const playbackHomeTeam = $derived(
+    playback === null || activeRun === null
+      ? null
+      : (activeRun.teams.find((team) => team.teamId === playback.game.result.home.teamId) ?? null),
+  );
+  const playbackAwayTeam = $derived(
+    playback === null || activeRun === null
+      ? null
+      : (activeRun.teams.find((team) => team.teamId === playback.game.result.away.teamId) ?? null),
+  );
 </script>
 
 <PageShell
   as="section"
   width="full"
   padding="none"
-  class="px-3 pt-3 pb-[calc(var(--bottom-chrome-height,0px)+1.75rem)] sm:px-5 sm:pt-4 md:px-6 md:pb-14"
+  class="hs-mode-page px-2.5 pt-2.5 pb-[calc(var(--bottom-chrome-height,0px)+1.5rem)] sm:px-4 sm:pt-3 md:px-6 md:pb-12"
 >
   <div
     class="hs-root hs-shell"
@@ -92,6 +105,40 @@
     {:else if controller.viewMode === 'hub' && activeRun !== null}
       <HotSeatHub {controller} run={activeRun} />
       <HotSeatAwardsNight run={activeRun} />
+      {#if playback !== null}
+        <DialogShell
+          open={true}
+          onOpenChange={(open) => {
+            if (!open) controller?.closePlayback();
+          }}
+          layout="center"
+          size="xl"
+          contentClass="hs-dialog hs-theme hs-gamecast-dialog"
+          closeLabel="Close gamecast"
+        >
+          {#snippet header()}
+            <div class="min-w-0">
+              <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">
+                Gamecast · read-only replay
+              </p>
+              <h3
+                class="m-0 font-display text-xl leading-tight font-extrabold break-words uppercase sm:text-2xl"
+              >
+                {playback.label}
+              </h3>
+            </div>
+          {/snippet}
+          <HotSeatGamecast
+            game={playback.game}
+            userTeamId={activeRun.userTeamId}
+            label={playback.label}
+            seasonKey={activeRun.seasonKey}
+            homeTeam={playbackHomeTeam}
+            awayTeam={playbackAwayTeam}
+            onclose={() => controller?.closePlayback()}
+          />
+        </DialogShell>
+      {/if}
     {:else}
       <HotSeatEntry
         {activeRun}
@@ -106,3 +153,13 @@
     {/if}
   </div>
 </PageShell>
+
+<style>
+  /* GameCast needs room for two box-score panels; widen past the xl dialog
+     cap while keeping the usual viewport gutters and scroll behavior. */
+  :global(.ui-dialog-center.hs-gamecast-dialog) {
+    width: min(68rem, calc(100vw - 2rem)) !important;
+    max-width: min(68rem, calc(100vw - 2rem)) !important;
+    max-height: 92dvh;
+  }
+</style>

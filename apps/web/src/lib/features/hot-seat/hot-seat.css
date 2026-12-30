@@ -29,9 +29,11 @@
   --hs-rim-soft: color-mix(in oklab, var(--hs-rim) 16%, transparent);
   --hs-rim-border: color-mix(in oklab, var(--hs-rim) 52%, transparent);
 
-  /* Gold strictly reserved for rings, banners, and A+ grades */
+  /* Championship gold stays reserved for honors; bright selection gold is interactive only. */
   --hs-gold: #e6b34b;
   --hs-gold-bright: #f7d989;
+  --hs-select: #ffda46;
+  --hs-select-ink: #090b0f;
   --hs-signal: var(--hs-rim);
   --hs-signal-ink: var(--hs-rim-ink);
   --hs-good: #2ec971;
@@ -84,7 +86,7 @@
   --color-line-soft: var(--hs-line-soft);
   --color-line-strong: var(--hs-line-strong);
   --color-border-strong: var(--hs-line-strong);
-  --color-ring: var(--hs-rim);
+  --color-ring: var(--hs-select);
   --color-positive: var(--hs-good);
   --color-negative: var(--hs-bad);
   --color-surface-1: var(--hs-surface-1);
@@ -100,10 +102,10 @@
   --ui-ghost-bg: transparent;
   --ui-ghost-fg: var(--hs-muted);
   --ui-ghost-border: rgb(243 241 235 / 0.14);
-  --ui-focus: var(--hs-rim);
-  --ui-active-bg: var(--hs-rim);
-  --ui-active-fg: var(--hs-rim-ink);
-  --ui-active-border: var(--hs-rim);
+  --ui-focus: var(--hs-select);
+  --ui-active-bg: var(--hs-select);
+  --ui-active-fg: var(--hs-select-ink);
+  --ui-active-border: var(--hs-select);
   --ui-control-font: var(--hs-font-body);
   --ui-control-weight: 700;
   --ui-control-tracking: 0.005em;
@@ -179,7 +181,7 @@
 
 .hs-shell {
   width: 100%;
-  max-width: 90rem;
+  max-width: 104rem;
   margin-inline: auto;
   min-width: 0;
 }
@@ -379,7 +381,7 @@
 }
 
 .hs-root .ui-btn:focus-visible {
-  outline: 2px solid var(--hs-rim);
+  outline: 2px solid var(--hs-select);
   outline-offset: 2px;
 }
 
@@ -419,8 +421,19 @@
 
 .hs-root .ui-segmented button[aria-pressed='true'],
 .hs-theme .ui-segmented button[aria-pressed='true'] {
-  background: var(--hs-rim);
-  color: var(--hs-rim-ink);
+  background: var(--hs-select);
+  color: var(--hs-select-ink);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.32);
+}
+
+.hs-root .ui-segmented button[aria-pressed='false']:hover {
+  color: var(--hs-ink);
+}
+
+.hs-root .ui-segmented button:focus-visible,
+.hs-theme .ui-segmented button:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
 }
 
 .hs-root .ui-chip,

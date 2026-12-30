@@ -416,15 +416,28 @@ describe('hot seat decisions and interactive systems', () => {
     const state = buildLeague();
     const roster = state.players.filter((player) => player.teamId === state.userTeamId);
     const star = roster[0];
-    const bench = roster[roster.length - 1];
+    const defaultFive = state.coaching.startingFive;
+    if (defaultFive === undefined || defaultFive.length !== 5) {
+      throw new Error('missing default starting five');
+    }
+    const bench = roster.find((player) => !defaultFive.includes(player.playerId));
     if (star === undefined || bench === undefined) throw new Error('missing roster');
+    const customFive = [...defaultFive.slice(0, 4).map((id) => id), bench.playerId];
     const rotated = apply(state, {
       type: 'set-hot-seat-rotation',
-      tiers: { [star.playerId]: 'star', [bench.playerId]: 'bench' },
+      startingFive: customFive,
       minuteTargets: { [star.playerId]: 36, [bench.playerId]: 6 },
     });
     expect(rotated.result.status).toBe('accepted');
+    expect(rotated.state.coaching.startingFive).toEqual(customFive);
     expect(rotated.state.coaching.minuteTargets?.[star.playerId]).toBe(36);
+    expect(rotated.state.coaching.minuteTargets?.[bench.playerId]).toBe(6);
+    expect(
+      Object.values(rotated.state.coaching.minuteTargets ?? {}).reduce(
+        (sum, minutes) => sum + minutes,
+        0,
+      ),
+    ).toBe(240);
     const coached = apply(rotated.state, {
       type: 'set-hot-seat-coaching',
       developmentPlayerId: bench.playerId,
@@ -437,10 +450,13 @@ describe('hot seat decisions and interactive systems', () => {
       projection.players.find((player) => player.playerId === bench.playerId)?.developmentFocus,
     ).toBe(true);
     expect(projection.trainingIntensity).toBe('heavy');
-    expect(projection.starters.length).toBeLessThanOrEqual(5);
+    expect(projection.starters).toEqual(customFive);
+    expect(
+      projection.players.find((player) => player.playerId === bench.playerId)?.projectedMinutes,
+    ).toBe(6);
     const invalid = apply(coached.state, {
       type: 'set-hot-seat-rotation',
-      tiers: { 'not-on-roster': 'star' },
+      startingFive: [...customFive.slice(0, 4), 'not-on-roster'],
     });
     expect(invalid.result.status).toBe('rejected');
     expect(invalid.result.rejection?.code).toBe('rotation-invalid');

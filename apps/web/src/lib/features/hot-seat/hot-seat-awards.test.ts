@@ -131,13 +131,33 @@ describe('hot-seat-awards helpers', () => {
     const view: HotSeatAwardsView = {
       races: [
         { awardId: 'mvp', title: 'League MVP', candidates: [winner()] },
-        { awardId: 'most-improved', title: 'Most Improved Player', candidates: [winner({ awardId: 'most-improved', title: 'Most Improved Player', playerId: 'p2' })] },
-        { awardId: 'sixth-man', title: 'Sixth Man of the Year', candidates: [winner({ awardId: 'sixth-man', title: 'Sixth Man of the Year', playerId: 'p3' })] },
+        {
+          awardId: 'most-improved',
+          title: 'Most Improved Player',
+          candidates: [
+            winner({ awardId: 'most-improved', title: 'Most Improved Player', playerId: 'p2' }),
+          ],
+        },
+        {
+          awardId: 'sixth-man',
+          title: 'Sixth Man of the Year',
+          candidates: [
+            winner({ awardId: 'sixth-man', title: 'Sixth Man of the Year', playerId: 'p3' }),
+          ],
+        },
       ],
       teams: [
         { id: 'all-nba-first', title: 'All-NBA First Team', players: [winner()] },
-        { id: 'all-defense-first', title: 'All-Defensive First Team', players: [winner({ playerId: 'p2' })] },
-        { id: 'all-rookie-first', title: 'All-Rookie First Team', players: [winner({ playerId: 'p3' })] },
+        {
+          id: 'all-defense-first',
+          title: 'All-Defensive First Team',
+          players: [winner({ playerId: 'p2' })],
+        },
+        {
+          id: 'all-rookie-first',
+          title: 'All-Rookie First Team',
+          players: [winner({ playerId: 'p3' })],
+        },
       ],
       regularFinal: true,
       allStarsFinal: true,
@@ -151,7 +171,11 @@ describe('hot-seat-awards helpers', () => {
 
     const preChamp = categorizeHotSeatAwards(view, 'thunder', false);
     expect(preChamp.finalsMvpWinner).toBeNull();
-    expect(preChamp.majorRaces.map((r) => r.awardId)).toEqual(['mvp', 'most-improved', 'sixth-man']);
+    expect(preChamp.majorRaces.map((r) => r.awardId)).toEqual([
+      'mvp',
+      'most-improved',
+      'sixth-man',
+    ]);
     expect(preChamp.allLeagueTeams.map((t) => t.id)).toEqual([
       'all-nba-first',
       'all-defense-first',
@@ -167,9 +191,11 @@ describe('hot-seat-awards helpers', () => {
     });
     expect(preSlides.some((s) => s.kind === 'winner' && s.isFinalsMvp)).toBe(false);
     // Ceremony builds suspense: 6MOY -> MIP -> MVP
-    expect(
-      preSlides.filter((s) => s.kind === 'winner').map((s) => s.award.awardId),
-    ).toEqual(['sixth-man', 'most-improved', 'mvp']);
+    expect(preSlides.filter((s) => s.kind === 'winner').map((s) => s.award.awardId)).toEqual([
+      'sixth-man',
+      'most-improved',
+      'mvp',
+    ]);
 
     const postChamp = categorizeHotSeatAwards(view, 'thunder', true);
     expect(postChamp.finalsMvpWinner?.playerId).toBe(playerIdSchema.parse('p1'));
@@ -182,9 +208,12 @@ describe('hot-seat-awards helpers', () => {
       isArchive: true,
     });
     expect(postSlides.some((s) => s.kind === 'winner' && s.isFinalsMvp)).toBe(true);
-    expect(
-      postSlides.filter((s) => s.kind === 'winner').map((s) => s.award.awardId),
-    ).toEqual(['sixth-man', 'most-improved', 'mvp', 'finals-mvp']);
+    expect(postSlides.filter((s) => s.kind === 'winner').map((s) => s.award.awardId)).toEqual([
+      'sixth-man',
+      'most-improved',
+      'mvp',
+      'finals-mvp',
+    ]);
   });
 
   test('auto-opens Awards Night only once at playoffs start with zero games played', () => {
@@ -206,12 +235,18 @@ describe('hot-seat-awards helpers', () => {
     expect(awardsNightStorageKey('run-1', '2012-13')).toContain('run-1:2012-13');
     expect(shouldAutoOpenAwardsNight(readyRun, view, storage)).toBe(false);
     expect(
-      shouldAutoOpenAwardsNight(minimalRun({ seasonKey: seasonKeySchema.parse('2013-14') }), view, storage),
+      shouldAutoOpenAwardsNight(
+        minimalRun({ seasonKey: seasonKeySchema.parse('2013-14') }),
+        view,
+        storage,
+      ),
     ).toBe(true);
 
     // Never opens during regular season, after playoff games start, or on fired/completed runs.
     const freshStorage = memoryStorage();
-    expect(shouldAutoOpenAwardsNight(minimalRun({ phase: 'regular-season' }), view, freshStorage)).toBe(false);
+    expect(
+      shouldAutoOpenAwardsNight(minimalRun({ phase: 'regular-season' }), view, freshStorage),
+    ).toBe(false);
     expect(
       shouldAutoOpenAwardsNight(
         minimalRun({
@@ -247,8 +282,12 @@ describe('hot-seat-awards helpers', () => {
         freshStorage,
       ),
     ).toBe(false);
-    expect(shouldAutoOpenAwardsNight(minimalRun({ status: 'fired' }), view, freshStorage)).toBe(false);
-    expect(shouldAutoOpenAwardsNight(minimalRun({ status: 'completed' }), view, freshStorage)).toBe(false);
+    expect(shouldAutoOpenAwardsNight(minimalRun({ status: 'fired' }), view, freshStorage)).toBe(
+      false,
+    );
+    expect(shouldAutoOpenAwardsNight(minimalRun({ status: 'completed' }), view, freshStorage)).toBe(
+      false,
+    );
     expect(
       shouldAutoOpenAwardsNight(
         readyRun,
@@ -270,7 +309,14 @@ describe('hot-seat-awards helpers', () => {
       userPlayoffFinish: 'conference-finals',
       standings: [],
       playoffs: null,
-      awards: [winner({ awardId: 'mvp', displayName: 'LeBron James', teamId: 'heat', teamName: 'Miami Heat' })],
+      awards: [
+        winner({
+          awardId: 'mvp',
+          displayName: 'LeBron James',
+          teamId: 'heat',
+          teamName: 'Miami Heat',
+        }),
+      ],
       leaders: [],
       retirements: [],
     } as unknown as HotSeatSeasonArchive;

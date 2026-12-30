@@ -1,0 +1,245 @@
+import { describe, expect, test } from 'bun:test';
+import type {
+  FranchiseId,
+  HotSeatDraftAsset,
+  HotSeatPlayer,
+  HotSeatTradeEvaluationView,
+  PlayerId,
+  TradeProposal,
+  TradeSide,
+} from '@hoop-rush/data-contracts';
+import { formatMoneyForScenario } from './hot-seat-presentation.js';
+import {
+  buildTradeSideLines,
+  formatSignedTradeMoney,
+  headlineAssetFor,
+  offerValueDelta,
+  packageCountLabel,
+  tradeProposalLines,
+  tradeSalaryImpact,
+  tradeVerdictOf,
+  type TradeVerdictInput,
+} from './hot-seat-trade.js';
+
+function player(
+  playerId: string,
+  displayName: string,
+  overall: number,
+  salaryDollars = 10_000_000,
+): HotSeatPlayer {
+  return {
+    playerId: playerId as PlayerId,
+    displayName,
+    teamId: 'thunder' as FranchiseId,
+    positions: { primary: 'SG', secondary: ['PG'], playable: ['PG', 'SG'] },
+    contract: { salaryDollars, yearsRemaining: 2 },
+    summaryRatings: { overallRating: overall },
+  } as unknown as HotSeatPlayer;
+}
+
+function pickAsset(
+  pickId: string,
+  draftYear = 2026,
+  protection: HotSeatDraftAsset['protection'] = 'unprotected',
+  kind: 'pick' | 'swap' = 'pick',
+): HotSeatDraftAsset {
+  return {
+    pickId,
+    ownerTeamId: 'thunder',
+    round: 1,
+    draftYear,
+    protection,
+    kind,
+    ...(kind === 'swap' ? { counterpartyTeamId: 'celtics' } : { originalTeamId: 'celtics' }),
+  } as HotSeatDraftAsset;
+}
+
+function evaluation(
+  overrides: Partial<HotSeatTradeEvaluationView> = {},
+): HotSeatTradeEvaluationView {
+  return {
+    proposal: { sides: [] } as unknown as TradeProposal,
+    legal: true,
+    violations: [],
+    user: null,
+    partner: null,
+    partnerAccepted: true,
+    acceptedByAll: true,
+    ...overrides,
+  };
+}
+
+function verdictInput(overrides: Partial<TradeVerdictInput> = {}): TradeVerdictInput {
+  return {
+    hasUserSide: true,
+    hasPartnerSide: true,
+    deadlineOpen: true,
+    evalBusy: false,
+    evalError: null,
+    evaluation: evaluation(),
+    busy: false,
+    ...overrides,
+  };
+}
+
+describe('hot-seat trade helpers', () => {
+  test('salary impact projects both sides from outgoing and incoming player salary', () => {
+    expect(tradeSalaryImpact(100, 30, 12)).toEqual({
+      currentSim: 100,
+      projectedSim: 82,
+      deltaSim: -18,
+    });
+    expect(tradeSalaryImpact(10, 10, 30)).toEqual({
+      currentSim: 10,
+      projectedSim: 30,
+      deltaSim: 20,
+    });
+  });
+
+  test('signed trade money distinguishes gains, losses, and zero', () => {
+    const gain = formatSignedTradeMoney(5_000_000, 'okc-2012');
+    const loss = formatSignedTradeMoney(-5_000_000, 'okc-2012');
+    const zero = formatSignedTradeMoney(0, 'okc-2012');
+
+    expect(gain.startsWith('+')).toBe(true);
+    expect(gain).not.toContain('++');
+    expect(loss.startsWith('-')).toBe(true);
+    expect(zero).toBe(formatMoneyForScenario(0, 'okc-2012'));
+    expect(packageCountLabel(2, 1)).toBe('2 players · 1 pick');
+    expect(packageCountLabel(1, 0)).toBe('1 player · 0 picks');
+  });
+
+  test('side lines resolve real players and picks in order with graceful fallbacks', () => {
+    const players = new Map<PlayerId, HotSeatPlayer>([
+      ['p1' as PlayerId, player('p1', 'Shai Gilgeous-Alexander', 93, 15_000_000)],
+    ]);
+    const assets = new Map<string, HotSeatDraftAsset>([
+      ['a1', pickAsset('a1', 2026, 'top-3')],
+      ['a2', pickAsset('a2', 2027, 'lottery', 'swap')],
+    ]);
+    const side: TradeSide = {
+      teamId: 'thunder' as FranchiseId,
+      playerIds: ['p1' as PlayerId, 'missing-player' as PlayerId],
+      assetIds: ['a1', 'a2', 'missing-pick'],
+    };
+
+    const lines = buildTradeSideLines(side, players, assets, (id) => id.toUpperCase(), 'okc-2012');
+
+    expect(lines.map((line) => line.id)).toEqual([
+      'p1',
+      'missing-player',
+      'a1',
+      'a2',
+      'missing-pick',
+    ]);
+    expect(lines[0]).toMatchObject({
+      kind: 'player',
+      playerId: 'p1',
+      label: 'Shai Gilgeous-Alexander',
+      overall: 93,
+    });
+    expect(lines[0]?.meta).toContain(formatMoneyForScenario(15_000_000, 'okc-2012'));
+    expect(lines[1]).toMatchObject({
+      kind: 'player',
+      playerId: null,
+      label: 'missing-player',
+      overall: null,
+    });
+    expect(lines[2]).toMatchObject({
+      kind: 'pick',
+      label: '2026 1st (CELTICS)',
+    });
+    expect(lines[2]?.meta).toBe('Draft pick · top-3');
+    expect(lines[3]?.label).toBe('2027 1st swap vs CELTICS');
+    expect(lines[3]?.meta).toBe('Pick swap · lottery');
+    expect(lines[4]?.meta).toBe('Draft asset details unavailable');
+  });
+
+  test('proposal lines split the user side from the incoming side', () => {
+    const players = new Map<PlayerId, HotSeatPlayer>([
+      ['p1' as PlayerId, player('p1', 'Jalen Williams', 86)],
+      ['p2' as PlayerId, player('p2', 'Jaylen Brown', 90)],
+    ]);
+    const assets = new Map<string, HotSeatDraftAsset>([['a1', pickAsset('a1')]]);
+    const proposal: TradeProposal = {
+      sides: [
+        {
+          teamId: 'thunder' as FranchiseId,
+          playerIds: ['p1' as PlayerId],
+          assetIds: ['a1'],
+        },
+        { teamId: 'celtics' as FranchiseId, playerIds: ['p2' as PlayerId], assetIds: [] },
+      ],
+    };
+
+    const lines = tradeProposalLines(
+      proposal,
+      'thunder',
+      players,
+      assets,
+      (id) => id.toUpperCase(),
+      'okc-2012',
+    );
+
+    expect(lines.sent.map((line) => line.label)).toEqual(['Jalen Williams', '2026 1st (CELTICS)']);
+    expect(lines.received.map((line) => line.label)).toEqual(['Jaylen Brown']);
+  });
+
+  test('headline asset prefers selected players, then selected picks, then best available', () => {
+    const roster = [player('p1', 'Chet Holmgren', 86), player('p2', 'Shai Gilgeous-Alexander', 93)];
+    const assets = [pickAsset('a1', 2026), pickAsset('a2', 2027)];
+
+    expect(headlineAssetFor(roster, ['p1'], assets, ['a2'])).toMatchObject({
+      kind: 'player',
+      selected: true,
+      player: { playerId: 'p1' },
+    });
+    expect(headlineAssetFor(roster, [], assets, ['a2'])).toMatchObject({
+      kind: 'pick',
+      selected: true,
+      asset: { pickId: 'a2' },
+    });
+    expect(headlineAssetFor(roster, [], assets, [])).toMatchObject({
+      kind: 'player',
+      selected: false,
+      player: { playerId: 'p2' },
+    });
+    expect(headlineAssetFor([], [], assets, [])).toMatchObject({
+      kind: 'pick',
+      selected: false,
+      asset: { pickId: 'a1' },
+    });
+    expect(headlineAssetFor([], [], [], [])).toBeNull();
+    expect(offerValueDelta({ returnValueToShopTeam: 12.5, outgoingValueFromShopTeam: 9.25 })).toBe(
+      3.25,
+    );
+  });
+
+  test('verdict covers incomplete, pending, illegal, declined, locked, error, and approved states', () => {
+    expect(tradeVerdictOf(verdictInput({ hasUserSide: false, hasPartnerSide: false })).tone).toBe(
+      'empty',
+    );
+    expect(tradeVerdictOf(verdictInput({ hasPartnerSide: false })).tone).toBe('incomplete');
+    expect(tradeVerdictOf(verdictInput({ evaluation: null })).tone).toBe('pending');
+    expect(tradeVerdictOf(verdictInput({ evalBusy: true })).tone).toBe('pending');
+    expect(tradeVerdictOf(verdictInput({ evalError: 'worker failed' }))).toMatchObject({
+      tone: 'error',
+      canExecute: false,
+    });
+    expect(tradeVerdictOf(verdictInput({ evaluation: evaluation({ legal: false }) })).tone).toBe(
+      'illegal',
+    );
+    expect(
+      tradeVerdictOf(verdictInput({ evaluation: evaluation({ partnerAccepted: false }) })).tone,
+    ).toBe('declined');
+    expect(
+      tradeVerdictOf(verdictInput({ evaluation: evaluation({ acceptedByAll: false }) })).tone,
+    ).toBe('declined');
+    expect(tradeVerdictOf(verdictInput({ deadlineOpen: false }))).toMatchObject({
+      tone: 'locked',
+      canExecute: false,
+    });
+    expect(tradeVerdictOf(verdictInput()).canExecute).toBe(true);
+    expect(tradeVerdictOf(verdictInput({ busy: true })).canExecute).toBe(false);
+  });
+});

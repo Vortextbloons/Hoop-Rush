@@ -30,6 +30,7 @@ import {
   type HotSeatFrontOfficeSection,
   type HotSeatHubTab,
 } from './hot-seat-presentation.js';
+import type { HotSeatGamePlayback } from '@hoop-rush/data-contracts';
 
 interface RevisionCache<T> {
   readonly revision: number;
@@ -42,6 +43,12 @@ export interface HotSeatNotice {
 }
 
 export type SaveIndicator = 'idle' | 'saving' | 'saved' | 'error';
+
+/** A just-simmed user game recorded for read-only GameCast replay. */
+export interface HotSeatPlaybackRequest {
+  readonly game: HotSeatGamePlayback;
+  readonly label: string;
+}
 
 export class HotSeatController {
   private readonly browserSession: BrowserHotSeatSession;
@@ -67,6 +74,7 @@ export class HotSeatController {
   frontOfficeSection = $state<HotSeatFrontOfficeSection>('trade');
   selectedScenarioId = $state<HotSeatScenarioId>('okc-2012');
   wireOpen = $state(false);
+  playback = $state.raw<HotSeatPlaybackRequest | null>(null);
 
   run = $state.raw<HotSeatState | null>(null);
   records = $state.raw<readonly HotSeatScenarioRecord[]>([]);
@@ -282,10 +290,23 @@ export class HotSeatController {
         : 0;
     const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
     if (step <= 0) return false;
+    // Single-game sims always record so the GameCast opens automatically;
+    // multi-game advances stay quick and never interrupt with a replay.
     return this.dispatch(
-      { type: 'advance-hot-seat-regular', slots: step },
-      { busyLabel: `Simulating ${String(step)} game${step === 1 ? '' : 's'}…` },
+      {
+        type: 'advance-hot-seat-regular',
+        slots: step,
+        ...(step === 1 ? { record: true } : {}),
+      },
+      {
+        busyLabel:
+          step === 1 ? 'Simming game…' : `Simulating ${String(step)} game${step === 1 ? '' : 's'}…`,
+      },
     );
+  }
+
+  closePlayback(): void {
+    this.playback = null;
   }
 
   requestStopSimulation(): void {
@@ -384,9 +405,11 @@ export class HotSeatController {
   async simPlayoffGame(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'playoffs') return false;
+    // Single-step playoff sims record the user's series game (when alive)
+    // so its GameCast opens automatically; batch finishes never record.
     return this.dispatch(
-      { type: 'advance-hot-seat-playoffs' },
-      { busyLabel: 'Simulating playoff game…' },
+      { type: 'advance-hot-seat-playoffs', record: true },
+      { busyLabel: 'Simming playoff game…' },
     );
   }
 
@@ -437,6 +460,7 @@ export class HotSeatController {
     }
     const prevPhase = this.run.phase;
     this.busy = true;
+    this.playback = null;
     this.busyLabel = options.busyLabel ?? 'Saving move…';
     this.saveStatus = 'saving';
     this.error = null;
@@ -457,6 +481,13 @@ export class HotSeatController {
           ? `${options.successPrefix} ${outcome.result.summary}`
           : outcome.result.summary,
       };
+      if (outcome.result.playback !== undefined) {
+        const playback = outcome.result.playback;
+        this.playback = {
+          game: playback,
+          label: `${playback.result.away.displayName} @ ${playback.result.home.displayName}`,
+        };
+      }
       if (outcome.state.phase !== prevPhase && this.activeTab === 'front-office') {
         this.frontOfficeSection = this.defaultFrontOfficeSectionFor(outcome.state);
       }

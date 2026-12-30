@@ -3,11 +3,14 @@ import { commandIdSchema, idSchema, playerIdSchema } from './ids.ts';
 import { runCommandIdentityShape } from './command-envelope.ts';
 import { tradeProposalSchema } from './trade.ts';
 import {
+  HOT_SEAT_MAX_PLAYER_MINUTES,
+  HOT_SEAT_STARTING_FIVE_SIZE,
   hotSeatPhaseSchema,
   hotSeatStatusSchema,
   hotSeatTrainingIntensitySchema,
 } from './hot-seat.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
+import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const HOT_SEAT_COMMAND_SCHEMA_VERSION = 1 as const;
@@ -16,6 +19,9 @@ export const advanceHotSeatRegularCommandSchema = z.object({
   ...runCommandIdentityShape,
   type: z.literal('advance-hot-seat-regular'),
   slots: z.number().int().min(1).max(10),
+  // Record the simmed user game(s) so the client can open the read-only
+  // GameCast replay. Transient: carried on the command result, never saved.
+  record: z.boolean().optional(),
 });
 
 export const advanceHotSeatPlayoffsCommandSchema = z.object({
@@ -27,6 +33,9 @@ export const advanceHotSeatPlayoffsCommandSchema = z.object({
   // Sim every remaining game through the champion in one dispatch.
   // Takes precedence over maxGames when true.
   finish: z.boolean().optional(),
+  // Record the simmed user playoff game for read-only GameCast replay.
+  // Transient: carried on the command result, never saved.
+  record: z.boolean().optional(),
 });
 
 export const runHotSeatDraftCommandSchema = z.object({
@@ -65,12 +74,22 @@ export const setHotSeatRotationCommandSchema = z
   .object({
     ...runCommandIdentityShape,
     type: z.literal('set-hot-seat-rotation'),
-    tiers: z.record(playerIdSchema, z.enum(['star', 'rotation', 'bench'])).optional(),
-    minuteTargets: z.record(playerIdSchema, z.number().int().min(0).max(40)).nullable().optional(),
+    startingFive: z.array(playerIdSchema).length(HOT_SEAT_STARTING_FIVE_SIZE).nullable().optional(),
+    minuteTargets: z
+      .record(playerIdSchema, z.number().int().min(0).max(HOT_SEAT_MAX_PLAYER_MINUTES))
+      .nullable()
+      .optional(),
   })
   .superRefine((command, ctx) => {
-    if (command.tiers === undefined && command.minuteTargets === undefined) {
-      addIssue(ctx, ['tiers'], 'rotation update needs tiers or minuteTargets');
+    if (command.startingFive === undefined && command.minuteTargets === undefined) {
+      addIssue(ctx, ['startingFive'], 'rotation update needs startingFive or minuteTargets');
+    }
+    if (
+      command.startingFive !== undefined &&
+      command.startingFive !== null &&
+      new Set(command.startingFive).size !== command.startingFive.length
+    ) {
+      addIssue(ctx, ['startingFive'], 'startingFive cannot repeat a player');
     }
   });
 
@@ -181,6 +200,17 @@ export const hotSeatCommandRejectionSchema = z.object({
 });
 export type HotSeatCommandRejection = z.infer<typeof hotSeatCommandRejectionSchema>;
 
+/**
+ * A recorded user game for read-only GameCast replay: the full engine result
+ * plus its possession tape. Carried transiently on sim command results so
+ * the web client can watch the game back; never written into the save.
+ */
+export const hotSeatGamePlaybackSchema = z.object({
+  result: fullCourtGameResultSchema,
+  tape: z.array(fullCourtTapeEventSchema).min(1).max(4096),
+});
+export type HotSeatGamePlayback = z.infer<typeof hotSeatGamePlaybackSchema>;
+
 export const hotSeatCommandResultSchema = z
   .object({
     schemaVersion: z.literal(HOT_SEAT_COMMAND_SCHEMA_VERSION),
@@ -196,6 +226,7 @@ export const hotSeatCommandResultSchema = z
     statusAfter: hotSeatStatusSchema.nullable(),
     summary: z.string().min(1).max(320),
     notes: z.array(z.string().min(1).max(320)).max(32),
+    playback: hotSeatGamePlaybackSchema.optional(),
   })
   .superRefine((result, ctx) => {
     if (result.status === 'accepted' && result.rejection !== null) {

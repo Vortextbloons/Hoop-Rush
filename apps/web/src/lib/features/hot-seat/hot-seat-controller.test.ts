@@ -244,8 +244,22 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(await controller.simPlayoffGame()).toBe(true);
     expect(await controller.finishPlayoffs()).toBe(true);
     expect(dispatched).toEqual([
-      { type: 'advance-hot-seat-playoffs' },
+      { type: 'advance-hot-seat-playoffs', record: true },
       { type: 'advance-hot-seat-playoffs', finish: true },
     ]);
+  });
+
+  test('single-game regular advances record automatically; multi-game advances do not', async () => {
+    const run = { completedRegularSlots: 45, tradeDeadlineSlot: 52 } as const;
+
+    const one = makeFakeSession(makeRun(run));
+    expect(await one.controller.advanceRegularGames(1)).toBe(true);
+    expect(one.dispatched).toEqual([
+      { type: 'advance-hot-seat-regular', slots: 1, record: true },
+    ]);
+
+    const two = makeFakeSession(makeRun(run));
+    expect(await two.controller.advanceRegularGames(2)).toBe(true);
+    expect(two.dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 2 }]);
   });
 });

@@ -305,7 +305,9 @@
               >
                 <div class="min-w-0 grid gap-1.5 content-center">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-[0.6875rem] font-bold">
+                    <span
+                      class="hs-gold-seal inline-flex items-center gap-1 rounded-[0.2rem] px-2 py-0.5 text-[0.6875rem] font-bold"
+                    >
                       <Trophy size={11} aria-hidden="true" />
                       {row.seasonKey} Finals MVP
                     </span>
@@ -317,16 +319,26 @@
                     <TeamLogo team={fMeta.identity} seasonKey={row.seasonKey} size="xs" />
                     <span class="truncate">{row.championTeamName ?? fMeta.name}</span>
                   </div>
-                  <strong class="font-display text-[clamp(1.65rem,3vw,2.2rem)] leading-[0.9] font-extrabold text-[#fff8e7] uppercase">
+                  <strong
+                    class="font-display text-[clamp(1.65rem,3vw,2.2rem)] leading-[0.9] font-extrabold text-[#fff8e7] uppercase"
+                  >
                     {fmvp.displayName ?? '—'}
                   </strong>
                   {#if chips.length > 0}
                     <div class="mt-0.5 flex flex-wrap gap-1.5">
                       {#each chips as chip, ci (ci)}
-                        <span class="inline-flex items-baseline gap-1 rounded-[0.18rem] border border-[rgb(247_217_137/0.26)] bg-[rgb(9_11_15/0.72)] px-1.5 py-0.5 leading-none">
-                          <strong class="font-display text-base font-extrabold text-[var(--hs-gold-bright)] tabular-nums">{chip.value}</strong>
+                        <span
+                          class="inline-flex items-baseline gap-1 rounded-[0.18rem] border border-[rgb(247_217_137/0.26)] bg-[rgb(9_11_15/0.72)] px-1.5 py-0.5 leading-none"
+                        >
+                          <strong
+                            class="font-display text-base font-extrabold text-[var(--hs-gold-bright)] tabular-nums"
+                            >{chip.value}</strong
+                          >
                           {#if chip.label}
-                            <em class="text-[0.6875rem] font-semibold text-[var(--hs-muted)] not-italic">{chip.label}</em>
+                            <em
+                              class="text-[0.6875rem] font-semibold text-[var(--hs-muted)] not-italic"
+                              >{chip.label}</em
+                            >
                           {/if}
                         </span>
                       {/each}
@@ -511,7 +523,9 @@
                         />
                       </div>
                       <div class="min-w-0">
-                        <p class="m-0 truncate font-display text-lg leading-none font-extrabold uppercase text-[var(--hs-ink)]">
+                        <p
+                          class="m-0 truncate font-display text-lg leading-none font-extrabold uppercase text-[var(--hs-ink)]"
+                        >
                           {award.displayName ?? '—'}
                         </p>
                         <div class="mt-1 flex items-center gap-1.5">
@@ -530,7 +544,10 @@
             {#if archiveTeams.length > 0}
               <HotSeatAwardTeams
                 allStars={archiveAllStars}
-                allLeagueTeams={[...archiveLeagueTeams, ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t))]}
+                allLeagueTeams={[
+                  ...archiveLeagueTeams,
+                  ...archiveTeams.filter((t) => !isAllStarTeam(t) && !isAllLeagueTeam(t)),
+                ]}
                 showAllStars={archiveAllStars.length > 0}
                 showAllLeague={archiveLeagueTeams.length > 0}
                 {teamById}
@@ -600,7 +617,11 @@
     border: 1px solid color-mix(in oklab, var(--hs-gold) 58%, var(--hs-line));
     border-radius: var(--hs-radius);
     background:
-      radial-gradient(64% 96% at 88% 82%, color-mix(in oklab, var(--aw-color, #e6b34b) 38%, transparent) 0%, transparent 72%),
+      radial-gradient(
+        64% 96% at 88% 82%,
+        color-mix(in oklab, var(--aw-color, #e6b34b) 38%, transparent) 0%,
+        transparent 72%
+      ),
       radial-gradient(48% 90% at 10% 0%, rgb(230 179 75 / 0.14) 0%, transparent 65%),
       linear-gradient(130deg, #1b1812 0%, #101218 75%);
     box-shadow: inset 0 1px 0 rgb(247 217 137 / 0.16);

@@ -137,11 +137,7 @@ function trueShooting(row: HotSeatPlayerSeasonStats): number {
 
 function mvpScore(candidate: AwardRow): number {
   const ts = trueShooting(candidate.stats);
-  return (
-    gameScorePg(candidate.stats) * 1.45 +
-    candidate.winPct * 18 +
-    (ts * 100 - 54) * 0.25
-  );
+  return gameScorePg(candidate.stats) * 1.45 + candidate.winPct * 18 + (ts * 100 - 54) * 0.25;
 }
 
 function defensiveScore(candidate: AwardRow): number {
@@ -170,11 +166,7 @@ function sixthManScore(candidate: AwardRow): number {
   );
 }
 
-function awardWinnerOf(
-  candidate: AwardRow,
-  awardId: string,
-  title: string,
-): HotSeatAwardWinner {
+function awardWinnerOf(candidate: AwardRow, awardId: string, title: string): HotSeatAwardWinner {
   return {
     awardId,
     title,
@@ -191,8 +183,7 @@ function rankedRows(
   scoreOf: (candidate: AwardRow) => number,
 ): AwardRow[] {
   return [...pool].sort(
-    (left, right) =>
-      scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
+    (left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
   );
 }
 
@@ -232,8 +223,7 @@ function pickPositional(
   for (const group of groups) {
     if (remaining.length === 0) break;
     remaining.sort(
-      (left, right) =>
-        scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
+      (left, right) => scoreOf(right) - scoreOf(left) || compareIds(left.playerId, right.playerId),
     );
     let index = remaining.findIndex((candidate) => positionGroupsOf(candidate).includes(group));
     if (index < 0) index = 0;
@@ -290,23 +280,40 @@ function buildRegularTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
 }
 
 const ALL_STAR_TEAM_SPECS = [
-  { id: 'all-star-east-starters', title: 'East All-Star Starters', conference: 'east', role: 'starters' },
-  { id: 'all-star-east-reserves', title: 'East All-Star Reserves', conference: 'east', role: 'reserves' },
-  { id: 'all-star-west-starters', title: 'West All-Star Starters', conference: 'west', role: 'starters' },
-  { id: 'all-star-west-reserves', title: 'West All-Star Reserves', conference: 'west', role: 'reserves' },
+  {
+    id: 'all-star-east-starters',
+    title: 'East All-Star Starters',
+    conference: 'east',
+    role: 'starters',
+  },
+  {
+    id: 'all-star-east-reserves',
+    title: 'East All-Star Reserves',
+    conference: 'east',
+    role: 'reserves',
+  },
+  {
+    id: 'all-star-west-starters',
+    title: 'West All-Star Starters',
+    conference: 'west',
+    role: 'starters',
+  },
+  {
+    id: 'all-star-west-reserves',
+    title: 'West All-Star Reserves',
+    conference: 'west',
+    role: 'reserves',
+  },
 ] as const;
 
 function buildAllStarTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
   const used = new Set<string>();
-  const picksByTeam = new Map<
-    string,
-    { starters: AwardRow[]; reserves: AwardRow[] }
-  >();
+  const picksByTeam = new Map<string, { starters: AwardRow[]; reserves: AwardRow[] }>();
   for (const conference of ['east', 'west'] as const) {
     const pool = qualified
       .filter(
         (candidate) =>
-          candidate.conference === conference && !used.has(candidate.playerId as string),
+          candidate.conference === conference && !used.has(candidate.playerId),
       )
       .sort(
         (left, right) =>
@@ -314,15 +321,15 @@ function buildAllStarTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
       );
     const remaining = [...pool];
     const starters = pickPositional(remaining, POSITIONAL_SLOTS, mvpScore);
-    for (const pick of starters) used.add(pick.playerId as string);
+    for (const pick of starters) used.add(pick.playerId);
     const reserves = [...remaining]
-      .filter((candidate) => !used.has(candidate.playerId as string))
+      .filter((candidate) => !used.has(candidate.playerId))
       .sort(
         (left, right) =>
           mvpScore(right) - mvpScore(left) || compareIds(left.playerId, right.playerId),
       )
       .slice(0, 7);
-    for (const pick of reserves) used.add(pick.playerId as string);
+    for (const pick of reserves) used.add(pick.playerId);
     picksByTeam.set(conference, { starters, reserves });
   }
   return ALL_STAR_TEAM_SPECS.map((spec) => {
@@ -371,10 +378,7 @@ function priorBaselineFor(
   return null;
 }
 
-function buildMipRace(
-  state: HotSeatState,
-  qualified: readonly AwardRow[],
-): HotSeatAwardRaceView {
+function buildMipRace(state: HotSeatState, qualified: readonly AwardRow[]): HotSeatAwardRaceView {
   const priorRows = state.season.priorRegularStats ?? [];
   const priorByPlayer = new Map(
     mergeStatsRows(priorRows).map((row) => [row.playerId as string, row]),
@@ -413,9 +417,7 @@ function buildMipRace(
   );
   const candidates = scored
     .slice(0, 5)
-    .map(({ candidate }) =>
-      awardWinnerOf(candidate, 'most-improved', AWARD_TITLES.mip),
-    );
+    .map(({ candidate }) => awardWinnerOf(candidate, 'most-improved', AWARD_TITLES.mip));
   let reason: string | undefined;
   if (candidates.length === 0) {
     reason = hasReliableBaseline
@@ -437,9 +439,7 @@ function awardContext(
   const playersById = new Map<string, HotSeatPlayer>(
     state.players.map((player) => [player.playerId, player]),
   );
-  const teamsById = new Map<string, HotSeatTeam>(
-    state.teams.map((team) => [team.teamId, team]),
-  );
+  const teamsById = new Map<string, HotSeatTeam>(state.teams.map((team) => [team.teamId, team]));
   const standings = computeHotSeatStandings(state);
   const standingsByTeam = new Map(
     [...standings.east, ...standings.west].map((row) => [row.teamId, row]),
@@ -453,11 +453,10 @@ function awardContext(
     .filter((stats) => stats.gamesPlayed > 0)
     .map((stats): AwardRow => {
       const player = playersById.get(stats.playerId);
-      const teamId = (player?.teamId ?? stats.teamId) as FranchiseId;
+      const teamId = (player?.teamId ?? stats.teamId);
       const team = teamsById.get(teamId) ?? teamsById.get(stats.teamId);
       const standing = standingsByTeam.get(teamId) ?? standingsByTeam.get(stats.teamId);
-      const winPct =
-        standing !== undefined && standing.gamesPlayed > 0 ? standing.winPct : 0.5;
+      const winPct = standing !== undefined && standing.gamesPlayed > 0 ? standing.winPct : 0.5;
       return {
         stats,
         player,
@@ -630,14 +629,11 @@ function computeFinalsMvp(
   championTeamId: FranchiseId,
   rows: readonly HotSeatPlayerSeasonStats[],
 ): HotSeatAwardWinner | null {
-  const pool = rows.filter(
-    (row) => row.teamId === championTeamId && row.gamesPlayed > 0,
-  );
+  const pool = rows.filter((row) => row.teamId === championTeamId && row.gamesPlayed > 0);
   if (pool.length === 0) return null;
   const sorted = [...pool].sort(
     (left, right) =>
-      finalsMvpScore(right) - finalsMvpScore(left) ||
-      compareIds(left.playerId, right.playerId),
+      finalsMvpScore(right) - finalsMvpScore(left) || compareIds(left.playerId, right.playerId),
   );
   const winner = sorted[0];
   if (winner === undefined) return null;
@@ -658,22 +654,14 @@ function finalsMvpForState(state: HotSeatState): HotSeatAwardWinner | null {
   if (state.season.finalsMvp !== undefined) return state.season.finalsMvp;
   const champion = state.playoffs?.championTeamId ?? null;
   if (champion === null) return null;
-  return computeFinalsMvp(
-    state,
-    champion as FranchiseId,
-    finalsStatsRows(state),
-  );
+  return computeFinalsMvp(state, champion, finalsStatsRows(state));
 }
 
 export function lockHotSeatFinalsMvp(state: HotSeatState): void {
   if (state.season.finalsMvp !== undefined) return;
   const champion = state.playoffs?.championTeamId ?? null;
   if (champion === null) return;
-  const winner = computeFinalsMvp(
-    state,
-    champion as FranchiseId,
-    finalsStatsRows(state),
-  );
+  const winner = computeFinalsMvp(state, champion, finalsStatsRows(state));
   if (winner !== null) state.season.finalsMvp = winner;
 }
 
@@ -725,8 +713,9 @@ export function buildHotSeatAwardsView(state: HotSeatState): HotSeatAwardsView {
   const winners = state.season.regularAwards
     ? state.season.regularAwards.winners.map(cloneWinner)
     : regularFinal
-      ? (projection?.races ?? [])
-          .flatMap((race) => (race.candidates[0] === undefined ? [] : [cloneWinner(race.candidates[0])]))
+      ? (projection?.races ?? []).flatMap((race) =>
+          race.candidates[0] === undefined ? [] : [cloneWinner(race.candidates[0])],
+        )
       : [];
   const regularTeams = state.season.regularAwards
     ? state.season.regularAwards.honorTeams.map(cloneHonorTeam)

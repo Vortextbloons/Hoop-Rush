@@ -16,7 +16,7 @@ import { archiveHotSeatSeason } from '../history.ts';
 import { createSyntheticHotSeatPlayer } from '../player-factory.ts';
 import { hotSeatProgressionCareerSeed, hotSeatReplacementSeed } from '../seeds.ts';
 import { freezeCompletedHotSeatOutcome } from '../seat.ts';
-import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoachingTiers } from '../state.ts';
+import { emptySeasonState, ensureFutureDraftAssets, syncHotSeatCoaching } from '../state.ts';
 import { compareIds, seasonKeyForYear } from '../util.ts';
 
 const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
@@ -160,7 +160,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
   state.offseason = null;
   state.progression = null;
   state.phase = 'regular-season';
-  syncHotSeatCoachingTiers(state);
+  syncHotSeatCoaching(state);
 }
 
 export function advanceHotSeatNextSeason(state: HotSeatState): {

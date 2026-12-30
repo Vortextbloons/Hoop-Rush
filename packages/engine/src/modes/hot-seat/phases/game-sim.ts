@@ -10,6 +10,7 @@ import type {
   HotSeatTeamHealth,
   PlayerId,
 } from '@hoop-rush/data-contracts';
+import { hotSeatGamePlaybackSchema, type HotSeatGamePlayback } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { createRng } from '../../../sim/rng.ts';
 import {
@@ -17,12 +18,7 @@ import {
   leagueGameStrain,
   leagueInjuryProbability,
 } from '../../../league/health.ts';
-import {
-  cpuRotationFor,
-  ensurePositiveMinutes,
-  pickStarters,
-  rotationForPlayers,
-} from '../../../league/rotation.ts';
+import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../../league/rotation.ts';
 import {
   buildRoundRobinSeasonSchedule,
   type SeasonScheduleGame,
@@ -36,6 +32,7 @@ import {
 import type { FullCourtTeamGameInput } from '../../full-court/game.ts';
 import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../seeds.ts';
 import { clamp, compareIds, round1, round2 } from '../util.ts';
+import { resolveHotSeatRotation } from '../rotation.ts';
 
 const INJURY_LABELS = [
   'left ankle sprain',
@@ -166,6 +163,34 @@ function selectSide(state: HotSeatState, teamId: FranchiseId, isUser: boolean): 
   if (team === undefined) throw new Error(`hot seat: unknown team ${teamId}`);
   const teamHealth = ensureTeamHealth(state, teamId);
   const roster = teamRosterOf(state, teamId);
+  if (isUser) {
+    const resolution = resolveHotSeatRotation(roster, state.coaching, teamHealth);
+    for (const playerId of resolution.forcedIds) {
+      const health = teamHealth.players[playerId];
+      if (health !== undefined) {
+        health.injuryGamesRemaining = 0;
+        health.injuryLabel = null;
+      }
+    }
+    const injuredAtStart = new Set(
+      roster
+        .filter((player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
+        .map((player) => player.playerId as string),
+    );
+    return {
+      teamId,
+      teamName: team.displayName,
+      selected: [...resolution.selected],
+      starters: [...resolution.starters],
+      minuteTargets: Object.fromEntries(
+        resolution.selected.map((player) => [
+          player.playerId,
+          resolution.minuteTargets[player.playerId] ?? 0,
+        ]),
+      ),
+      injuredAtStart,
+    };
+  }
   const injuredAtStart = new Set(
     roster
       .filter((player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) > 0)
@@ -193,45 +218,6 @@ function selectSide(state: HotSeatState, teamId: FranchiseId, isUser: boolean): 
       extra.push(player);
     }
     eligible = extra;
-  }
-  if (isUser) {
-    const selection = rotationForPlayers(eligible, {
-      tiers: state.coaching.tiers,
-      minuteTargets: state.coaching.minuteTargets,
-      developmentPlayerId: state.coaching.developmentPlayerId ?? null,
-    });
-    const preliminary = eligible.filter(
-      (player) => (selection.minuteTargets[player.playerId] ?? 0) > 0,
-    );
-    const minuteTargets = legalizeMinuteTargets(preliminary, selection.minuteTargets);
-    const selected = preliminary.filter((player) => (minuteTargets[player.playerId] ?? 0) > 0);
-    const selectedIds = new Set<string>(selected.map((player) => player.playerId as string));
-    const starters = selection.starters.filter((playerId) => selectedIds.has(playerId));
-    if (starters.length < 5 && selected.length >= 5) {
-      const starterSet = new Set(starters);
-      const fillers = [...selected]
-        .sort(
-          (left, right) =>
-            (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
-            right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-            compareIds(left.playerId, right.playerId),
-        )
-        .filter((player) => !starterSet.has(player.playerId));
-      for (const filler of fillers) {
-        if (starters.length >= 5) break;
-        starters.push(filler.playerId);
-      }
-    }
-    return {
-      teamId,
-      teamName: team.displayName,
-      selected,
-      starters,
-      minuteTargets: Object.fromEntries(
-        selected.map((player) => [player.playerId, minuteTargets[player.playerId] ?? 0]),
-      ),
-      injuredAtStart,
-    };
   }
   const { selected, allocation } = cpuRotationFor(eligible);
   ensurePositiveMinutes(allocation);
@@ -323,10 +309,7 @@ function ensurePlayerStats(
   return entry;
 }
 
-function accumulateBoxStats(
-  rows: HotSeatPlayerSeasonStats[],
-  result: LeagueGameResult,
-): void {
+function accumulateBoxStats(rows: HotSeatPlayerSeasonStats[], result: LeagueGameResult): void {
   for (const box of [result.home, result.away]) {
     const teamId = box.teamId as FranchiseId;
     for (const line of box.players) {
@@ -509,6 +492,9 @@ function compactBoxScoreForUserGame(
 export interface HotSeatGameSimulation {
   readonly summary: HotSeatGameSummary;
   readonly result: LeagueGameResult;
+  // Recorded user game for read-only GameCast replay, or null when this sim
+  // was not recorded (AI-only games never record, mirroring boxScore).
+  readonly playback: HotSeatGamePlayback | null;
 }
 
 export function simulateHotSeatGame(
@@ -516,6 +502,7 @@ export function simulateHotSeatGame(
   descriptor: LeagueGameDescriptor,
   profile: EraSimulationProfile,
   context: EngineContext,
+  options?: { readonly record?: boolean },
 ): HotSeatGameSimulation {
   ensureHealthForRoster(state);
   const homeSide = selectSide(
@@ -537,7 +524,10 @@ export function simulateHotSeatGame(
     descriptor.phase === 'regular'
       ? descriptor.slot
       : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
-  const { result } = simulateLeagueGame({
+  const isUserGame =
+    descriptor.homeTeamId === state.userTeamId || descriptor.awayTeamId === state.userTeamId;
+  const record = options?.record === true && isUserGame;
+  const { result, raw, tape } = simulateLeagueGame({
     descriptor,
     seed,
     gameNumber,
@@ -546,6 +536,7 @@ export function simulateHotSeatGame(
     away: awayInput,
     context,
     label: 'hot seat',
+    ...(record ? { record: true } : {}),
   });
   applyPostGameHealth(state, descriptor, result, [
     { side: homeSide, gapDays: homeGap },
@@ -577,7 +568,11 @@ export function simulateHotSeatGame(
     ...(boxScore === undefined ? {} : { boxScore }),
   };
   state.season.games.push(summary);
-  return { summary, result };
+  const playback =
+    record && tape !== null && tape.length > 0
+      ? hotSeatGamePlaybackSchema.parse({ result: raw, tape })
+      : null;
+  return { summary, result, playback };
 }
 
 export function hotSeatPlayerStatsMap(state: HotSeatState): Map<string, HotSeatPlayerSeasonStats> {

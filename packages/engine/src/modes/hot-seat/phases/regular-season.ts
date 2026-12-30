@@ -1,4 +1,8 @@
-import type { EraSimulationProfile, HotSeatState } from '@hoop-rush/data-contracts';
+import type {
+  EraSimulationProfile,
+  HotSeatGamePlayback,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { runProactiveAiTrades } from '../ai-gm.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
@@ -81,14 +85,21 @@ export function advanceHotSeatRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-): { simulatedSlots: number; gamesSimulated: number; userGamesSimulated: number } {
+  options?: { readonly record?: boolean },
+): {
+  simulatedSlots: number;
+  gamesSimulated: number;
+  userGamesSimulated: number;
+  playback: HotSeatGamePlayback | null;
+} {
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatAwardsLocks(state);
     ensureHotSeatPlayoffsSeeded(state);
-    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0 };
+    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   }
   const requested = Number.isFinite(slots) ? Math.max(0, Math.min(10, Math.floor(slots))) : 0;
-  if (requested === 0) return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0 };
+  if (requested === 0)
+    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   const schedule = scheduleForState(state);
   const bySlot = new Map<number, typeof schedule>();
   for (const game of schedule) {
@@ -99,11 +110,12 @@ export function advanceHotSeatRegular(
   let simulatedSlots = 0;
   let gamesSimulated = 0;
   let userGamesSimulated = 0;
+  let playback: HotSeatGamePlayback | null = null;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const slot = state.season.completedRegularSlots + 1;
     const fixtures = bySlot.get(slot) ?? [];
     for (const fixture of fixtures) {
-      simulateHotSeatGame(
+      const simulated = simulateHotSeatGame(
         state,
         {
           gameId: fixture.gameId,
@@ -118,10 +130,12 @@ export function advanceHotSeatRegular(
         },
         profile,
         context,
+        { record: options?.record === true },
       );
       gamesSimulated += 1;
       if (fixture.homeTeamId === state.userTeamId || fixture.awayTeamId === state.userTeamId) {
         userGamesSimulated += 1;
+        if (simulated.playback !== null) playback = simulated.playback;
       }
     }
     state.season.completedRegularSlots = slot;
@@ -136,5 +150,5 @@ export function advanceHotSeatRegular(
     updateEndOfSeasonBadge(state);
     state.phase = 'playoffs';
   }
-  return { simulatedSlots, gamesSimulated, userGamesSimulated };
+  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback };
 }

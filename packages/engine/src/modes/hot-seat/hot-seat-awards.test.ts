@@ -233,7 +233,9 @@ describe('hot seat awards engine', () => {
     const dpoyRace = view.races.find((race) => race.awardId === 'dpoy');
     expect(dpoyRace?.candidates[0]?.playerId).toBe(defender.playerId);
     const rookieRace = view.races.find((race) => race.awardId === 'rookie-of-the-year');
-    expect(rookieRace?.candidates.map((candidate) => candidate.playerId)).toEqual([rookie.playerId]);
+    expect(rookieRace?.candidates.map((candidate) => candidate.playerId)).toEqual([
+      rookie.playerId,
+    ]);
     const sixthRace = view.races.find((race) => race.awardId === 'sixth-man');
     const sixthIds = sixthRace?.candidates.map((candidate) => candidate.playerId) ?? [];
     expect(sixthIds).toContain(boundaryBench.playerId);
@@ -260,7 +262,9 @@ describe('hot seat awards engine', () => {
     const view = buildHotSeatAwardsView(state);
     expect(view.regularFinal).toBe(false);
     expect(view.allStarsFinal).toBe(true);
-    const allStar = new Map(view.teams.filter((team) => team.id.includes('all-star')).map((team) => [team.id, team]));
+    const allStar = new Map(
+      view.teams.filter((team) => team.id.includes('all-star')).map((team) => [team.id, team]),
+    );
     expect(allStar.get('all-star-east-starters')?.players).toHaveLength(5);
     expect(allStar.get('all-star-east-reserves')?.players).toHaveLength(7);
     expect(allStar.get('all-star-west-starters')?.players).toHaveLength(5);
@@ -290,14 +294,17 @@ describe('hot seat awards engine', () => {
             ? []
             : (playersById.get(winner.playerId)?.positions.playable ?? []);
         const group = starterGroups[index];
-        if (group === 'G') expect(positions.some((position) => position === 'PG' || position === 'SG')).toBe(true);
-        if (group === 'F') expect(positions.some((position) => position === 'SF' || position === 'PF')).toBe(true);
+        if (group === 'G')
+          expect(positions.some((position) => position === 'PG' || position === 'SG')).toBe(true);
+        if (group === 'F')
+          expect(positions.some((position) => position === 'SF' || position === 'PF')).toBe(true);
         if (group === 'C') expect(positions.includes('C')).toBe(true);
       });
     }
 
     const firstStarter = allStar.get('all-star-east-starters')?.players[0];
-    if (firstStarter === undefined || firstStarter.playerId === null) throw new Error('missing starter');
+    if (firstStarter === undefined || firstStarter.playerId === null)
+      throw new Error('missing starter');
     const snapshot = { ...firstStarter };
     const player = playerOf(state, firstStarter.playerId);
     const otherTeam = state.teams.find((team) => team.teamId !== player.teamId);
@@ -305,7 +312,8 @@ describe('hot seat awards engine', () => {
     player.teamId = otherTeam.teamId;
     player.displayName = 'Renamed After Lock';
     const afterMoves = buildHotSeatAwardsView(state);
-    const frozen = afterMoves.teams.find((team) => team.id === 'all-star-east-starters')?.players[0];
+    const frozen = afterMoves.teams.find((team) => team.id === 'all-star-east-starters')
+      ?.players[0];
     expect(frozen).toEqual(snapshot);
   });
 
@@ -389,7 +397,8 @@ describe('hot seat awards engine', () => {
     expect(() => hotSeatSeasonArchiveSchema.parse(archive)).not.toThrow();
 
     const firstWinner = view.winners[0];
-    if (firstWinner === undefined || firstWinner.playerId === null) throw new Error('missing winner');
+    if (firstWinner === undefined || firstWinner.playerId === null)
+      throw new Error('missing winner');
     const winnerPlayer = playerOf(state, firstWinner.playerId);
     const destination = state.teams.find((team) => team.teamId !== winnerPlayer.teamId);
     if (destination === undefined) throw new Error('missing destination');
@@ -467,9 +476,15 @@ describe('hot seat awards engine', () => {
     const liveView = buildHotSeatAwardsView(anchorsState);
     const liveMip = liveView.races.find((race) => race.awardId === 'most-improved');
     expect(liveMip?.candidates[0]?.playerId).toBe(improver.playerId);
-    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(anchorless.playerId);
-    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(unreliable.playerId);
-    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(rookie.playerId);
+    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
+      anchorless.playerId,
+    );
+    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
+      unreliable.playerId,
+    );
+    expect(liveMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
+      rookie.playerId,
+    );
     anchorsState.season.completedRegularSlots = 82;
     ensureHotSeatAwardsLocks(anchorsState);
     const locked = buildHotSeatAwardsView(anchorsState);
@@ -496,7 +511,9 @@ describe('hot seat awards engine', () => {
     const priorView = buildHotSeatAwardsView(priorState);
     const priorMip = priorView.races.find((race) => race.awardId === 'most-improved');
     expect(priorMip?.candidates[0]?.playerId).toBe(priorImprover.playerId);
-    expect(priorMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(anchorOnly.playerId);
+    expect(priorMip?.candidates.map((candidate) => candidate.playerId)).not.toContain(
+      anchorOnly.playerId,
+    );
     const archived = archiveHotSeatSeason(priorState);
     expect(archived.awards.find((winner) => winner.awardId === 'most-improved')?.playerId).toBe(
       priorImprover.playerId,
@@ -557,7 +574,8 @@ describe('hot seat awards engine', () => {
     state.playoffs = { ...state.playoffs, championTeamId: championId };
     lockHotSeatFinalsMvp(state);
     const finalsMvp = state.season.finalsMvp;
-    if (finalsMvp === undefined || finalsMvp.playerId === null) throw new Error('missing finals mvp');
+    if (finalsMvp === undefined || finalsMvp.playerId === null)
+      throw new Error('missing finals mvp');
     expect(finalsMvp.awardId).toBe('finals-mvp');
     expect(finalsMvp.title).toBe('Finals MVP');
     expect(finalsMvp.teamId).toBe(championId);
@@ -576,9 +594,7 @@ describe('hot seat awards engine', () => {
     );
     expect(after.winners.filter((winner) => winner.awardId === 'finals-mvp')).toHaveLength(1);
     const archive = buildHotSeatSeasonArchive(state);
-    expect(archive.awards.filter((winner) => winner.awardId === 'finals-mvp')).toEqual([
-      finalsMvp,
-    ]);
+    expect(archive.awards.filter((winner) => winner.awardId === 'finals-mvp')).toEqual([finalsMvp]);
     expect(archive.honorTeams).toEqual(after.teams);
   });
 

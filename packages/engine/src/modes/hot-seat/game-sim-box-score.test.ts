@@ -124,17 +124,19 @@ describe('hot seat user-game box score', () => {
     expect(boxScore.length).toBeGreaterThan(0);
     expect(boxScore.length).toBeLessThanOrEqual(30);
     // Both sides, played players only.
-    expect(new Set(boxScore.map((line) => line.teamId))).toEqual(new Set([USER_TEAM, OPP_TEAM]));
+    const boxTeams = [...new Set(boxScore.map((line): string => line.teamId))].sort();
+    expect(boxTeams).toEqual([...new Set<string>([USER_TEAM, OPP_TEAM])].sort());
     expect(boxScore.every((line) => line.seconds > 0)).toBe(true);
     expect(new Set(boxScore.map((line) => line.playerId)).size).toBe(boxScore.length);
 
     // Verbatim copy of every played line in the actual engine result.
-    const played = [result.home, result.away].flatMap((box) =>
+    type CompactLine = Omit<NonNullable<HotSeatGameSummary['boxScore']>[number], 'displayName'>;
+    const played: CompactLine[] = [result.home, result.away].flatMap((box) =>
       box.players
         .filter((line) => line.seconds > 0)
         .map((line) => ({
-          playerId: line.playerId,
-          teamId: box.teamId,
+          playerId: playerIdSchema.parse(line.playerId),
+          teamId: franchiseIdSchema.parse(box.teamId),
           seconds: line.seconds,
           points: line.points,
           rebounds: line.rebounds,
@@ -150,7 +152,25 @@ describe('hot seat user-game box score', () => {
           fta: line.fta,
         })),
     );
-    expect(boxScore.map(({ displayName: _displayName, ...line }) => line)).toEqual(played);
+    expect(
+      boxScore.map((line): CompactLine => ({
+        playerId: line.playerId,
+        teamId: line.teamId,
+        seconds: line.seconds,
+        points: line.points,
+        rebounds: line.rebounds,
+        assists: line.assists,
+        steals: line.steals,
+        blocks: line.blocks,
+        turnovers: line.turnovers,
+        fgm: line.fgm,
+        fga: line.fga,
+        tpm: line.tpm,
+        tpa: line.tpa,
+        ftm: line.ftm,
+        fta: line.fta,
+      })),
+    ).toEqual(played);
 
     // Points accounting per team and per player.
     expect(sumByTeam(boxScore, USER_TEAM)).toBe(summary.homePoints);
@@ -164,11 +184,13 @@ describe('hot seat user-game box score', () => {
     }
 
     // displayName snapshots the roster name at tip-off.
-    const nameByPlayerId = new Map(
-      state.players.map((player) => [player.playerId, player.displayName]),
+    const nameByPlayerId = new Map<string, string>(
+      state.players.map((player): [string, string] => [player.playerId, player.displayName]),
     );
     for (const line of boxScore) {
-      expect(line.displayName).toBe(nameByPlayerId.get(line.playerId));
+      const expectedName = nameByPlayerId.get(line.playerId);
+      if (expectedName === undefined) throw new Error('missing roster display name');
+      expect(line.displayName).toBe(expectedName);
     }
 
     // The persisted summary is the same object in state and survives a
@@ -282,7 +304,8 @@ describe('hot seat user-game box score', () => {
     expect(parsedLegacy.season.games.length).toBeGreaterThan(0);
     expect(parsedLegacy.season.games.every((game) => game.boxScore === undefined)).toBe(true);
 
-    const { boxScore: _omitted, ...legacySummary } = summary;
+    const legacySummary: HotSeatGameSummary = { ...summary };
+    delete legacySummary.boxScore;
     expect(hotSeatGameSummarySchema.parse(legacySummary).boxScore).toBeUndefined();
   });
 });

@@ -30,6 +30,7 @@ import { createRng } from '../../sim/rng.ts';
 import { scenarioMandateFor } from './scenario-rules.ts';
 import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
+import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';
 
 export interface HotSeatInitialTeam {
   readonly teamId: FranchiseId;
@@ -259,59 +260,54 @@ export function createDefaultCoaching(
   players: readonly HotSeatPlayer[],
   userTeamId: string,
 ): HotSeatCoaching {
-  const baseline = (player: HotSeatPlayer): number =>
-    player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
   const roster = players
     .filter((player) => player.teamId === userTeamId)
-    .sort(
-      (left, right) =>
-        baseline(right) - baseline(left) ||
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
-    );
-  const tiers: Record<string, 'star' | 'rotation' | 'bench'> = {};
-  roster.forEach((player, index) => {
-    tiers[player.playerId] = index < 2 ? 'star' : index < 8 ? 'rotation' : 'bench';
-  });
-  return { tiers, trainingIntensity: 'standard' };
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return {
+    startingFive: defaultHotSeatStartingFive(roster),
+    trainingIntensity: 'standard',
+  };
 }
 
-export function syncHotSeatCoachingTiers(state: HotSeatState): void {
+export function syncHotSeatCoaching(state: HotSeatState): void {
   const userRoster = state.players
     .filter((player) => player.teamId === state.userTeamId)
-    .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
-    );
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
   const userIds = new Set(userRoster.map((player) => player.playerId as string));
-  const tiers: Record<string, 'star' | 'rotation' | 'bench'> = {};
-  userRoster.forEach((player, index) => {
-    tiers[player.playerId] =
-      state.coaching.tiers[player.playerId] ??
-      (index < 2 ? 'star' : index < 8 ? 'rotation' : 'bench');
-  });
+  const coaching = state.coaching;
+  const filteredTargets =
+    coaching.minuteTargets === undefined
+      ? undefined
+      : Object.fromEntries(
+          Object.entries(coaching.minuteTargets).filter(([playerId]) => userIds.has(playerId)),
+        );
+  const hasTargets = filteredTargets !== undefined && Object.keys(filteredTargets).length > 0;
+  const resolution = resolveHotSeatRotation(
+    userRoster,
+    {
+      ...(coaching.startingFive === undefined ? {} : { startingFive: coaching.startingFive }),
+      ...(hasTargets ? { minuteTargets: filteredTargets } : {}),
+      ...(coaching.developmentPlayerId === undefined
+        ? {}
+        : { developmentPlayerId: coaching.developmentPlayerId }),
+    },
+    null,
+  );
+  const startingFive = coaching.startingFive === undefined ? undefined : [...resolution.starters];
+  const minuteTargets = hasTargets ? { ...resolution.minuteTargets } : undefined;
   const developmentPlayerId =
-    state.coaching.developmentPlayerId !== undefined &&
-    state.coaching.developmentPlayerId !== null &&
-    userIds.has(state.coaching.developmentPlayerId)
-      ? state.coaching.developmentPlayerId
-      : null;
+    coaching.developmentPlayerId !== undefined &&
+    coaching.developmentPlayerId !== null &&
+    userIds.has(coaching.developmentPlayerId)
+      ? coaching.developmentPlayerId
+      : undefined;
   state.coaching = {
-    tiers,
-    ...(state.coaching.minuteTargets === undefined
+    ...(startingFive === undefined ? {} : { startingFive }),
+    ...(minuteTargets === undefined ? {} : { minuteTargets }),
+    ...(developmentPlayerId === undefined ? {} : { developmentPlayerId }),
+    ...(coaching.trainingIntensity === undefined
       ? {}
-      : {
-          minuteTargets: Object.fromEntries(
-            Object.entries(state.coaching.minuteTargets).filter(([playerId]) =>
-              userIds.has(playerId),
-            ),
-          ),
-        }),
-    ...(developmentPlayerId === null ? {} : { developmentPlayerId }),
-    ...(state.coaching.trainingIntensity === undefined
-      ? {}
-      : { trainingIntensity: state.coaching.trainingIntensity }),
+      : { trainingIntensity: coaching.trainingIntensity }),
   };
 }
 

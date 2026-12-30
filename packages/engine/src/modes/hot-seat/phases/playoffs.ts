@@ -1,6 +1,7 @@
 import type {
   EraSimulationProfile,
   FranchiseId,
+  HotSeatGamePlayback,
   HotSeatPlayoffState,
   HotSeatState,
   RewritePlayoffFinish,
@@ -214,10 +215,15 @@ export function advanceHotSeatPlayoffs(
   state: HotSeatState,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly maxGames?: number; readonly finish?: boolean },
-): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number } {
+  options?: { readonly maxGames?: number; readonly finish?: boolean; readonly record?: boolean },
+): {
+  championReached: boolean;
+  gamesSimulated: number;
+  userGamesSimulated: number;
+  playback: HotSeatGamePlayback | null;
+} {
   if (options?.finish !== true && options?.maxGames === undefined) {
-    return advanceHotSeatPlayoffStep(state, profile, context);
+    return advanceHotSeatPlayoffStep(state, profile, context, undefined, options?.record === true);
   }
   const budget =
     options.finish === true
@@ -226,19 +232,22 @@ export function advanceHotSeatPlayoffs(
   let gamesSimulated = 0;
   let userGamesSimulated = 0;
   let championReached = false;
+  let playback: HotSeatGamePlayback | null = null;
   for (let guard = 0; guard < 512 && gamesSimulated < budget; guard += 1) {
     const step = advanceHotSeatPlayoffStep(
       state,
       profile,
       context,
       budget === Number.POSITIVE_INFINITY ? undefined : budget - gamesSimulated,
+      options?.record === true,
     );
     gamesSimulated += step.gamesSimulated;
     userGamesSimulated += step.userGamesSimulated;
     championReached = step.championReached;
+    if (step.playback !== null) playback = step.playback;
     if (step.championReached || step.gamesSimulated === 0) break;
   }
-  return { championReached, gamesSimulated, userGamesSimulated };
+  return { championReached, gamesSimulated, userGamesSimulated, playback };
 }
 
 function advanceHotSeatPlayoffStep(
@@ -246,15 +255,21 @@ function advanceHotSeatPlayoffStep(
   profile: EraSimulationProfile,
   context: EngineContext,
   gameBudget?: number,
-): { championReached: boolean; gamesSimulated: number; userGamesSimulated: number } {
+  record = false,
+): {
+  championReached: boolean;
+  gamesSimulated: number;
+  userGamesSimulated: number;
+  playback: HotSeatGamePlayback | null;
+} {
   ensureHotSeatAwardsLocks(state);
   ensureHotSeatPlayoffsSeeded(state);
   const playoffs = state.playoffs;
   if (playoffs === null)
-    return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0 };
+    return { championReached: false, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   if (playoffs.championTeamId !== null) {
     lockHotSeatFinalsMvp(state);
-    return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0 };
+    return { championReached: true, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
   }
   const active = playoffs.series
     .filter((series) => seriesWinner(series) === null)
@@ -266,6 +281,7 @@ function advanceHotSeatPlayoffStep(
     );
   let simulatedCount = 0;
   let userSimulatedCount = 0;
+  let playback: HotSeatGamePlayback | null = null;
   for (const series of active) {
     if (gameBudget !== undefined && simulatedCount >= gameBudget) break;
     const ordinal = series.games.length + 1;
@@ -289,6 +305,7 @@ function advanceHotSeatPlayoffStep(
       },
       profile,
       context,
+      { record },
     );
     series.games.push({
       gameId,
@@ -304,6 +321,7 @@ function advanceHotSeatPlayoffStep(
     simulatedCount += 1;
     if (homeTeamId === state.userTeamId || awayTeamId === state.userTeamId) {
       userSimulatedCount += 1;
+      if (simulated.playback !== null) playback = simulated.playback;
     }
   }
   for (const series of playoffs.series) {
@@ -330,6 +348,7 @@ function advanceHotSeatPlayoffStep(
         championReached: true,
         gamesSimulated: simulatedCount,
         userGamesSimulated: userSimulatedCount,
+        playback,
       };
     }
   }
@@ -337,6 +356,7 @@ function advanceHotSeatPlayoffStep(
     championReached: false,
     gamesSimulated: simulatedCount,
     userGamesSimulated: userSimulatedCount,
+    playback,
   };
 }
 

@@ -165,9 +165,7 @@ export function categorizeHotSeatAwards(
 ): HotSeatCategorizedAwards {
   const winnerIds = new Set(view.winners.map((winner) => winner.awardId));
   const postseasonRaces = view.races.filter((race) => isFinalsMvpAward(race.awardId));
-  const majorRaces = sortMajorRaces(
-    view.races.filter((race) => !isFinalsMvpAward(race.awardId)),
-  );
+  const majorRaces = sortMajorRaces(view.races.filter((race) => !isFinalsMvpAward(race.awardId)));
   const allStars = splitAllStarTeams(view.teams);
   const allLeagueTeams = view.teams.filter(isAllLeagueTeam);
   const otherTeams = view.teams.filter((team) => !isAllStarTeam(team) && !isAllLeagueTeam(team));

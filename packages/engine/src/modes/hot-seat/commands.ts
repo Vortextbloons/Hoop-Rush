@@ -8,6 +8,7 @@ import {
   type HotSeatCommandRejection,
   type HotSeatCommandResult,
   type HotSeatDraftAsset,
+  type HotSeatGamePlayback,
   type HotSeatState,
   type TradeOffer,
   type TradeProposal,
@@ -43,7 +44,7 @@ import { advanceHotSeatNextSeason, continueHotSeatRunState } from './phases/next
 import { toTradeLeagueIndex } from './projections.ts';
 import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from './seat.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
-import { syncHotSeatCoachingTiers } from './state.ts';
+import { syncHotSeatCoaching } from './state.ts';
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { hotSeatShopTradePlayer, hotSeatTradeVerdict } from './trade-tools.ts';
 import { compareIds } from './util.ts';
@@ -88,6 +89,7 @@ function acceptedResult(
   command: HotSeatCommand,
   summary: string,
   notes: string[],
+  playback?: HotSeatGamePlayback | null,
 ): HotSeatCommandResult {
   return hotSeatCommandResultSchema.parse({
     schemaVersion: 1,
@@ -103,6 +105,7 @@ function acceptedResult(
     statusAfter: next.status,
     summary: summary.slice(0, 320),
     notes: notes.slice(0, 32).map((note) => note.slice(0, 320)),
+    ...(playback === null || playback === undefined ? {} : { playback }),
   });
 }
 
@@ -258,7 +261,7 @@ function applyTradeMutation(
       }
     }
   }
-  syncHotSeatCoachingTiers(next);
+  syncHotSeatCoaching(next);
   return createdNote;
 }
 
@@ -292,18 +295,21 @@ function dispatchCommand(
   command: HotSeatCommand,
   env: HotSeatCommandEnvironment,
 ):
-  | { ok: true; summary: string; notes: string[] }
+  | { ok: true; summary: string; notes: string[]; playback?: HotSeatGamePlayback | null }
   | { ok: false; rejection: HotSeatCommandRejection } {
   switch (command.type) {
     case 'advance-hot-seat-regular': {
       if (next.phase !== 'regular-season') {
         return { ok: false, rejection: phaseError(command, 'regular-season', next.phase) };
       }
-      const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context);
+      const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context, {
+        record: command.record === true,
+      });
       return {
         ok: true,
         summary: `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
         notes: [`Phase is now ${next.phase}.`],
+        playback: simulated.playback,
       };
     }
     case 'advance-hot-seat-playoffs': {
@@ -313,7 +319,9 @@ function dispatchCommand(
       const advanced = advanceHotSeatPlayoffs(next, env.profile, env.context, {
         ...(command.maxGames === undefined ? {} : { maxGames: command.maxGames }),
         ...(command.finish === undefined ? {} : { finish: command.finish }),
+        record: command.record === true,
       });
+      const playback = advanced.playback;
       const playoffNote =
         advanced.userGamesSimulated > 0
           ? `Your team played ${counted(advanced.userGamesSimulated, 'playoff game', 'playoff games')}.`
@@ -323,6 +331,7 @@ function dispatchCommand(
         if (next.status === 'continued') {
           return {
             ok: true,
+            playback,
             summary: `Playoffs complete; champion ${next.playoffs?.championTeamId ?? 'unknown'} (ungraded).`,
             notes: [
               playoffNote,
@@ -334,6 +343,7 @@ function dispatchCommand(
         if (assessed.fired) {
           return {
             ok: true,
+            playback,
             summary: `Playoffs complete; champion ${next.playoffs?.championTeamId ?? 'unknown'}. Owner review: ${assessed.assessment.headline} — fired.`,
             notes: [
               playoffNote,
@@ -352,6 +362,7 @@ function dispatchCommand(
           freezeCompletedHotSeatOutcome(next, assessed.assessment);
           return {
             ok: true,
+            playback,
             summary: `Playoffs complete; champion ${next.playoffs?.championTeamId ?? 'unknown'}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}). Final season archived; scored outcome frozen.`,
             notes: [
               playoffNote,
@@ -362,6 +373,7 @@ function dispatchCommand(
         }
         return {
           ok: true,
+          playback,
           summary: `Playoffs complete; champion ${next.playoffs?.championTeamId ?? 'unknown'}. Owner review: ${assessed.assessment.grade} (${assessed.assessment.seatStatus}).`,
           notes: [
             playoffNote,
@@ -371,6 +383,7 @@ function dispatchCommand(
       }
       return {
         ok: true,
+        playback,
         summary:
           advanced.userGamesSimulated > 0
             ? `Advanced the playoffs — your team played ${counted(advanced.userGamesSimulated, 'game')}.`
@@ -804,19 +817,30 @@ function dispatchCommand(
     case 'set-hot-seat-rotation': {
       const roster = next.players.filter((player) => player.teamId === next.userTeamId);
       const rosterIds = new Set(roster.map((player) => player.playerId as string));
-      if (command.tiers !== undefined) {
-        for (const [playerId, tier] of Object.entries(command.tiers)) {
+      if (command.startingFive === null) {
+        delete next.coaching.startingFive;
+      } else if (command.startingFive !== undefined) {
+        for (const playerId of command.startingFive) {
           if (!rosterIds.has(playerId)) {
             return {
               ok: false,
               rejection: {
                 code: 'rotation-invalid',
-                message: `${playerId} is not on your roster (${tier}).`,
+                message: `${playerId} is not on your roster.`,
               },
             };
           }
         }
-        next.coaching.tiers = { ...next.coaching.tiers, ...command.tiers };
+        if (new Set(command.startingFive).size !== command.startingFive.length) {
+          return {
+            ok: false,
+            rejection: {
+              code: 'rotation-invalid',
+              message: 'Starting five cannot repeat a player.',
+            },
+          };
+        }
+        next.coaching.startingFive = [...command.startingFive];
       }
       if (command.minuteTargets === null) {
         delete next.coaching.minuteTargets;
@@ -834,7 +858,7 @@ function dispatchCommand(
         }
         next.coaching.minuteTargets = { ...command.minuteTargets };
       }
-      syncHotSeatCoachingTiers(next);
+      syncHotSeatCoaching(next);
       const total = Object.values(next.coaching.minuteTargets ?? {}).reduce(
         (sum, minutes) => sum + minutes,
         0,
@@ -843,7 +867,9 @@ function dispatchCommand(
         ok: true,
         summary:
           command.minuteTargets === undefined
-            ? 'Rotation tiers updated.'
+            ? command.startingFive === undefined
+              ? 'Rotation updated.'
+              : 'Starting five updated.'
             : `Rotation updated (${String(total)} targeted minutes).`,
         notes: [],
       };
@@ -927,7 +953,7 @@ export function applyHotSeatCommand(
   }
   const next = structuredClone(state);
   let outcome:
-    | { ok: true; summary: string; notes: string[] }
+    | { ok: true; summary: string; notes: string[]; playback?: HotSeatGamePlayback | null }
     | { ok: false; rejection: HotSeatCommandRejection };
   try {
     outcome = dispatchCommand(next, command, env);
@@ -945,10 +971,18 @@ export function applyHotSeatCommand(
   }
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
+  syncHotSeatCoaching(next);
   const validated = hotSeatStateSchema.parse(next);
   return {
     state: validated,
-    result: acceptedResult(state, validated, command, outcome.summary, outcome.notes),
+    result: acceptedResult(
+      state,
+      validated,
+      command,
+      outcome.summary,
+      outcome.notes,
+      outcome.playback,
+    ),
   };
 }
 

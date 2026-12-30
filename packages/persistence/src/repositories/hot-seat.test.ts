@@ -278,6 +278,47 @@ test('saves one active run, refuses a second new run, and reloads the exact stat
   }
 });
 
+test('legacy saves with tier coaching and partial minute pins still load and advance', async () => {
+  resetIndexedDb();
+  const db = new HoopRushDatabase(testDatabaseName('hot-seat-legacy-coaching'));
+  try {
+    const repository = createHotSeatRepository(db);
+    const base = buildState({ runId: 'run-legacy', scenarioId: 'okc-2012', seasonYear: 2012 });
+    const userPlayers = base.players.filter((player) => player.teamId === TEAM_A);
+    const star = userPlayers[0];
+    const bench = userPlayers[userPlayers.length - 1];
+    if (star === undefined || bench === undefined) throw new Error('missing roster');
+    const legacyState = JSON.parse(JSON.stringify(base)) as {
+      coaching: Record<string, unknown>;
+    } & Record<string, unknown>;
+    legacyState.coaching = {
+      tiers: { [star.playerId]: 'star', [bench.playerId]: 'bench' },
+      minuteTargets: { [star.playerId]: 36, [bench.playerId]: 6 },
+      trainingIntensity: 'standard',
+    };
+    await db.hotSeatActive.put({
+      saveSchemaVersion: 1,
+      recordId: 'active',
+      runId: base.runId,
+      updatedAtIso: base.updatedAtIso,
+      state: legacyState,
+    });
+
+    const loaded = await repository.loadActiveRun();
+    expect(loaded).not.toBeNull();
+    if (loaded === null) throw new Error('legacy save did not load');
+    expect((loaded.coaching as unknown as Record<string, unknown>)['tiers']).toBeUndefined();
+    expect(loaded.coaching.startingFive).toBeUndefined();
+    expect(loaded.coaching.minuteTargets?.[star.playerId]).toBe(36);
+
+    const next = advanced(loaded, loaded.revision + 1, LATER);
+    await repository.saveRun(next, loaded.revision);
+    expect(await repository.loadActiveRun()).toEqual(next);
+  } finally {
+    db.close();
+  }
+});
+
 test('saveRun is a revision compare-and-swap and leaves storage untouched on stale writes', async () => {
   resetIndexedDb();
   const db = new HoopRushDatabase(testDatabaseName('hot-seat-cas'));
