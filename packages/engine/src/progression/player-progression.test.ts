@@ -197,6 +197,26 @@ describe('hidden career trajectories', () => {
     expect(prodigyArc.potentialOverall).toBeGreaterThan(steadyArc.potentialOverall);
     expect(prodigyArc.rows[5]?.overall).toBeGreaterThan(steadyArc.rows[5]?.overall ?? 0);
   });
+
+  it('allows boom-or-bust bust rolls to stall or regress below starting overall', () => {
+    let regressed = 0;
+    for (let index = 0; index < 40; index += 1) {
+      const seed = seedOf(`bust-regression-${String(index)}`);
+      const profile = resolveCareerTrajectoryProfile(
+        seed,
+        'p-progression-prospect',
+        'Boom-or-Bust',
+      );
+      if (profile.boomOrBustOutcome !== 'bust') continue;
+      const result = simulatePlayerProgression({
+        seed,
+        years: 5,
+        player: prospect({ age: 19, minutesPerGame: 30, trajectory: 'Boom-or-Bust' }),
+      });
+      if ((result.rows[5]?.overall ?? 99) < (result.rows[0]?.overall ?? 0)) regressed += 1;
+    }
+    expect(regressed).toBeGreaterThan(0);
+  });
 });
 
 describe('minutes, mentorship, and role factors', () => {

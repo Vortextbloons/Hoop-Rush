@@ -219,13 +219,26 @@ interface ContractComponents {
 function contractComponents(player: TradePlayer, seasonYear: number): ContractComponents {
   const onCourtBase = overallTradeValue(player.overall) * ageTradeValueMultiplier(player.age);
   const surplusDollars = playerContractSurplusDollars(player, seasonYear);
-  let contractValue = (surplusDollars / 1_000_000) * 1.8;
-  if (contractValue >= 0) {
+  const surplusMillions = surplusDollars / 1_000_000;
+  let contractValue: number;
+  if (surplusMillions >= 0) {
+    contractValue = surplusMillions * 1.8;
     if (player.age >= 32) contractValue *= 0.5;
     else if (player.age <= 26) contractValue *= 1.1;
   } else {
-    if (player.contract.yearsRemaining >= 3) contractValue *= 1.25;
-    if (player.age >= 31) contractValue *= 1.15;
+    // Bad multi-year money compounds so cap-hell deals require pick sweeteners,
+    // without becoming completely untradeable even with 1st-rounders attached.
+    const yearsWeight =
+      player.contract.yearsRemaining >= 4
+        ? 1.85
+        : player.contract.yearsRemaining === 3
+          ? 1.55
+          : player.contract.yearsRemaining === 2
+            ? 1.25
+            : 1.0;
+    contractValue = surplusMillions * 2.6 * yearsWeight;
+    if (player.age >= 30) contractValue *= 1.1;
+    if (player.age >= 32) contractValue *= 1.05;
   }
   return {
     onCourtBase,
@@ -260,7 +273,7 @@ const TRADE_GM_WEIGHTS: Readonly<Record<TradeGmPersonality, TradeGmWeights>> = {
   },
   'win-now-desperate': {
     contractSensitivity: 0.85,
-    pickMultipliers: { unprotected: 0.6, 'top-3': 0.65, lottery: 0.7 },
+    pickMultipliers: { unprotected: 0.72, 'top-3': 0.65, lottery: 0.6 },
     secondRoundPickMultiplier: 0.5,
     acceptanceThreshold: 1.0,
     starterAcceptanceThreshold: 0.84,
@@ -315,7 +328,7 @@ function personalityOnCourtMultiplier(
 
 export function chaosTradeMultiplier(seed: Seed, teamId: string, assetKey: string): number {
   const rng = createRng(`${seed}:trade-chaos:${teamId}:${assetKey}`);
-  return 0.78 + rng.next() * 0.54;
+  return 0.86 + rng.next() * 0.32;
 }
 
 export function playerBaseTradeValue(player: TradePlayer, seasonYear: number): number {

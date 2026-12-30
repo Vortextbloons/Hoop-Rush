@@ -13,6 +13,7 @@ import {
   championshipOddsFromWins,
   evaluateFreeAgentOffers,
   motivationForPlayer,
+  motivationWeightsFor,
   projectRoleForPlayer,
   roleUtilityFor,
   type FreeAgentEvaluationPlayer,
@@ -265,5 +266,31 @@ describe('motivation-driven offer selection', () => {
     expect(first.winningTeamId).toBe('alpha');
     expect(second.winningTeamId).toBe('alpha');
     expect(first.winningScore?.totalScore).toBe(second.winningScore?.totalScore);
+  });
+
+  it('keeps young players off ring-chaser and stops older vets from taking 50% cuts for usage', () => {
+    expect(motivationWeightsFor({ age: 20, overall: 89, birdRights: false })['ring-chaser']).toBe(
+      0,
+    );
+    expect(
+      motivationWeightsFor({ age: 36, overall: 82, birdRights: false })['spotlight-seeker'],
+    ).toBe(0);
+
+    const vetResult = evaluateFreeAgentOffers({
+      player: player('spotlight-seeker', { age: 36, overall: 82 }),
+      offers: [
+        candidate('team-small', 48, STAR_OPTION, { salaryDollars: 6_000_000, years: 2 }),
+        candidate(
+          'team-big',
+          42,
+          role({ rotationRank: 2, projectedMinutes: 33, usageRate: 0.26 }),
+          {
+            salaryDollars: 12_000_000,
+            years: 2,
+          },
+        ),
+      ],
+    });
+    expect(vetResult.winningTeamId).toBe('team-big');
   });
 });

@@ -74,6 +74,79 @@ export function skillGradeFor(score: number): SkillGrade {
   return 'F';
 }
 
+const NBA_COMP_POOLS: Record<Position, Record<string, readonly string[]>> = {
+  PG: {
+    'Primary Creator': ['Rajon Rondo', 'Mike Conley', 'Tony Parker', 'Jalen Brunson'],
+    '3-and-D Wing': ['Jrue Holiday', 'Kirk Hinrich', 'Derrick White', 'Marcus Smart'],
+    'Defensive Wing': ['Gary Payton II', 'Alex Caruso', 'Marcus Smart', 'Avery Bradley'],
+    'Floor Spacer': ['José Calderón', 'Patty Mills', 'Seth Curry', 'D.J. Augustin'],
+    'Secondary Creator': ['Derrick White', 'George Hill', 'Malcolm Brogdon', 'Ricky Rubio'],
+    'Transition Athlete': [
+      'De’Aaron Fox-lite',
+      'Dennis Schröder',
+      'Eric Bledsoe',
+      'Darren Collison',
+    ],
+    'Rotation Swingman': ['Monte Morris', 'Tyus Jones', 'T.J. McConnell', 'Delon Wright'],
+  },
+  SG: {
+    'Primary Creator': ['Bradley Beal', 'C.J. McCollum', 'Jamal Crawford', 'Monta Ellis'],
+    '3-and-D Wing': ['Danny Green', 'Kentavious Caldwell-Pope', 'Klay Thompson', 'Wesley Matthews'],
+    'Defensive Wing': ['Tony Allen', 'Andre Roberson', 'Herbert Jones', 'Matisse Thybulle'],
+    'Floor Spacer': ['Kyle Korver', 'Buddy Hield', 'Desmond Bane', 'J.J. Redick'],
+    'Secondary Creator': ['Bogdan Bogdanović', 'Immanuel Quickley', 'Tyler Herro', 'Evan Fournier'],
+    'Transition Athlete': ['Norman Powell', 'Gerald Green', 'J.R. Smith', 'Jason Richardson'],
+    'Rotation Swingman': ['Josh Hart', 'Grayson Allen', 'Malik Monk', 'Gary Trent Jr.'],
+  },
+  SF: {
+    'Primary Creator': ['Gordon Hayward', 'Andre Iguodala', 'Franz Wagner', 'Brandon Ingram'],
+    '3-and-D Wing': ['Mikal Bridges', 'Robert Covington', 'OG Anunoby', 'Trevor Ariza'],
+    'Defensive Wing': ['Andrei Kirilenko', 'Shane Battier', 'Herb Jones', 'Jaden McDaniels'],
+    'Floor Spacer': ['Peja Stojaković', 'Michael Porter Jr.', 'Bojan Bogdanović', 'Joe Ingles'],
+    'Secondary Creator': ['Nicolas Batum', 'Khris Middleton', 'Evan Turner', 'Boris Diaw'],
+    'Glass Cleaner': ['Shawn Marion', 'Gerald Wallace', 'Josh Hart', 'Deni Avdija'],
+    'Transition Athlete': ['Andrew Wiggins', 'Rudy Gay', 'Harrison Barnes', 'Corey Brewer'],
+    'Rotation Swingman': ['Jae Crowder', 'Royce O’Neale', 'Kyle Kuzma', 'Kelly Oubre Jr.'],
+  },
+  PF: {
+    'Primary Creator': ['Lamar Odom', 'Julius Randle', 'Paolo Banchero-lite', 'Boris Diaw'],
+    '3-and-D Wing': ['Rashard Lewis', 'P.J. Tucker', 'Jerami Grant', 'Trey Murphy III'],
+    'Defensive Wing': ['Draymond Green', 'Andrei Kirilenko', 'Paul Millsap', 'Serge Ibaka'],
+    'Floor Spacer': ['Ryan Anderson', 'Lauri Markkanen', 'Channing Frye', 'Danilo Gallinari'],
+    'Secondary Creator': ['Al Horford', 'Thaddeus Young', 'Dario Šarić', 'Aaron Gordon'],
+    'Glass Cleaner': ['Zach Randolph', 'Kenneth Faried', 'Carlos Boozer', 'Taj Gibson'],
+    'Transition Athlete': ['Shawn Kemp-lite', 'John Collins', 'Obi Toppin', 'Josh Smith'],
+    'Rotation Swingman': ['Marcus Morris', 'Tobias Harris', 'Bobby Portis', 'Markieff Morris'],
+  },
+  C: {
+    'Post Anchor': ['Rudy Gobert', 'Marc Gasol', 'Ivica Zubac', 'Steven Adams'],
+    'Rim Runner': ['Clint Capela', 'DeAndre Jordan', 'Tyson Chandler', 'Jarrett Allen'],
+    'Stretch Five': ['Brook Lopez', 'Myles Turner', 'Nikola Vučević', 'Kristaps Porziņģis'],
+    'Interior Big': ['Jonas Valančiūnas', 'Al Horford', 'Jakob Poeltl', 'Isaiah Hartenstein'],
+  },
+};
+
+const COMP_QUALIFIERS: Record<ScoutingLevel, readonly string[]> = {
+  unscouted: ['Wild-card ', 'Boom-or-bust ', 'Early-look ', ''],
+  basic: ['Diet ', 'Young ', 'Budget ', ''],
+  'full-workout': ['', 'Lite ', 'Modern ', ''],
+};
+
+function scoutedNbaCompFor(
+  primaryPosition: Position,
+  scoutedSkills: ProspectSkillRatings,
+  scoutingLevel: ScoutingLevel,
+  rng: Rng,
+): string {
+  const archetype = archetypeLabelFor(primaryPosition, scoutedSkills);
+  const posPool = NBA_COMP_POOLS[primaryPosition];
+  const bucket = posPool[archetype] ?? Object.values(posPool)[0] ?? ['solid rotation pro'];
+  const comp = bucket[Math.floor(rng.next() * bucket.length)] ?? bucket[0] ?? 'solid rotation pro';
+  const qualifiers = COMP_QUALIFIERS[scoutingLevel];
+  const qualifier = qualifiers[Math.floor(rng.next() * qualifiers.length)] ?? '';
+  return `${qualifier}${comp}`;
+}
+
 export function archetypeLabelFor(primaryPosition: Position, skills: ProspectSkillRatings): string {
   if (primaryPosition === 'C') {
     if (skills.rebounding >= 78 || skills.defense >= 78) return 'Post Anchor';
@@ -115,14 +188,18 @@ function noisyValue(trueValue: number, noiseRange: number, rng: Rng): number {
   return Math.round(trueValue + (rng.next() * 2 - 1) * noiseRange);
 }
 
-function blurbFor(prospect: DraftProspect, scoutedSkills: ProspectSkillRatings): string {
+function blurbFor(
+  primaryPosition: Position,
+  compLabel: string,
+  scoutedSkills: ProspectSkillRatings,
+): string {
   let strongest: SkillKey = SKILL_KEYS[0];
   let weakest: SkillKey = SKILL_KEYS[0];
   for (const key of SKILL_KEYS) {
     if (scoutedSkills[key] > scoutedSkills[strongest]) strongest = key;
     if (scoutedSkills[key] < scoutedSkills[weakest]) weakest = key;
   }
-  return `${prospect.compArchetype} (${prospect.primaryPosition}) — ${STRENGTH_CLAUSES[strongest]}. Swing skill: ${SKILL_SINGULAR[weakest]}.`;
+  return `${compLabel} (${primaryPosition}) — ${STRENGTH_CLAUSES[strongest]}. Swing skill: ${SKILL_SINGULAR[weakest]}.`;
 }
 
 /**
@@ -149,25 +226,39 @@ export function scoutProspect(
   );
   const missRoll = rng.next();
   let scoutedOverall: number;
+  let skillBias = 0;
   if (missRoll < fog.missChance) {
     // Sleeper (missed low) or bust (missed high) outside the normal floor-ceiling band.
     const direction = rng.next() < 0.5 ? -1 : 1;
     const extraMiss = fog.missMin + Math.floor(rng.next() * (fog.missMax - fog.missMin + 1));
-    scoutedOverall = clampOverall(prospect.trueOverall + direction * (halfWidth + extraMiss));
+    const overallDelta = direction * (halfWidth + extraMiss);
+    scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
+    // Shift scouted skill grades alongside major misses so reports stay internally believable.
+    skillBias = Math.round(overallDelta * 0.55);
   } else {
     scoutedOverall = clampOverall(noisyValue(prospect.trueOverall, fog.centreNoise, rng));
+    skillBias = Math.round((scoutedOverall - prospect.trueOverall) * 0.35);
   }
   const scoutedSkills: ProspectSkillRatings = {
-    shooting: Math.max(0, Math.min(100, noisyValue(prospect.skills.shooting, fog.skillNoise, rng))),
-    creation: Math.max(0, Math.min(100, noisyValue(prospect.skills.creation, fog.skillNoise, rng))),
-    defense: Math.max(0, Math.min(100, noisyValue(prospect.skills.defense, fog.skillNoise, rng))),
+    shooting: Math.max(
+      0,
+      Math.min(100, noisyValue(prospect.skills.shooting + skillBias, fog.skillNoise, rng)),
+    ),
+    creation: Math.max(
+      0,
+      Math.min(100, noisyValue(prospect.skills.creation + skillBias, fog.skillNoise, rng)),
+    ),
+    defense: Math.max(
+      0,
+      Math.min(100, noisyValue(prospect.skills.defense + skillBias, fog.skillNoise, rng)),
+    ),
     rebounding: Math.max(
       0,
-      Math.min(100, noisyValue(prospect.skills.rebounding, fog.skillNoise, rng)),
+      Math.min(100, noisyValue(prospect.skills.rebounding + skillBias, fog.skillNoise, rng)),
     ),
     athleticism: Math.max(
       0,
-      Math.min(100, noisyValue(prospect.skills.athleticism, fog.skillNoise, rng)),
+      Math.min(100, noisyValue(prospect.skills.athleticism + skillBias, fog.skillNoise, rng)),
     ),
   };
 
@@ -179,6 +270,14 @@ export function scoutProspect(
     if (ceilingOverall < 99) ceilingOverall = floorOverall + 2;
     else floorOverall = ceilingOverall - 2;
   }
+
+  // Generate fuzzy player comp from the scouted view only (never true ratings).
+  const compArchetype = scoutedNbaCompFor(
+    prospect.primaryPosition,
+    scoutedSkills,
+    scoutingLevel,
+    rng,
+  );
 
   return {
     prospectId: prospect.prospectId,
@@ -198,8 +297,8 @@ export function scoutProspect(
       rebounding: skillGradeFor(scoutedSkills.rebounding),
       athleticism: skillGradeFor(scoutedSkills.athleticism),
     },
-    compArchetype: prospect.compArchetype,
-    blurb: blurbFor(prospect, scoutedSkills),
+    compArchetype,
+    blurb: blurbFor(prospect.primaryPosition, compArchetype, scoutedSkills),
   };
 }
 

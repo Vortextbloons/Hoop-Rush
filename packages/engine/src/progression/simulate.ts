@@ -252,8 +252,11 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       );
       const baseDelta = progressionBaseDelta(family, targetAge);
       let delta: number;
-      if (baseDelta >= 0) {
+      if (baseDelta >= 0 && growthMultiplier >= 0) {
         delta = baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth;
+      } else if (baseDelta >= 0) {
+        // Bust regression path: bypass headroom gating so busts can genuinely stall or slide.
+        delta = baseDelta * growthMultiplier * (1 / Math.max(0.75, mentorGrowth));
       } else {
         delta = baseDelta * profile.declineMultiplier * declineWear;
       }

@@ -114,11 +114,14 @@ export function motivationWeightsFor(
   const age = player.age;
   const overall = player.overall;
   return {
-    'ring-chaser': round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0)),
+    // Young players chase money/role/loyalty first; ring chasing starts once entering prime vet years.
+    'ring-chaser':
+      age < 24 ? 0 : round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0)),
     'bag-chaser': round2(
       2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0),
     ),
-    'spotlight-seeker': round2(1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0)),
+    'spotlight-seeker':
+      age >= 33 ? 0 : round2(1.2 + Math.max(0, overall - 72) * 0.28 + (age <= 30 ? 1 : 0)),
     loyalist: round2(0.8 + (player.birdRights ? 4 : 0) + (age >= 27 ? 1.2 : 0)),
   };
 }
@@ -288,7 +291,9 @@ function scoreOffer(
   const moneyScore = round2(guaranteedMillions * weights.moneyWeight);
   const yearsScore = round2(securityYears * weights.yearsWeight);
   const titleScore = round2(titleOdds * weights.titleWeightMillions);
-  const roleScore = round2((roleUtility / 100) * weights.roleWeightMillions);
+  // Dampen role/usage premiums for older veterans so they don't take 50% pay cuts to lead a team.
+  const ageRoleScale = player.age <= 30 ? 1 : player.age <= 32 ? 0.55 : 0.22;
+  const roleScore = round2((roleUtility / 100) * weights.roleWeightMillions * ageRoleScale);
   const loyaltyScore = loyaltyApplied ? weights.loyaltyBonusMillions : 0;
   return {
     moneyScore,

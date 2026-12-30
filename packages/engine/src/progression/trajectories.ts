@@ -91,10 +91,10 @@ export function resolveCareerTrajectoryProfile(
         : {
             trajectory,
             boomOrBustOutcome: 'bust',
-            ceilingMultiplier: 0.35,
-            growthMultiplier: 0.65,
-            declineMultiplier: 1.15,
-            varianceMultiplier: 1.6,
+            ceilingMultiplier: 0.12,
+            growthMultiplier: -0.25,
+            declineMultiplier: 1.25,
+            varianceMultiplier: 1.35,
             longevityYears: 0,
             reinventionMultiplier: 1,
           };
@@ -131,7 +131,7 @@ export function careerPotentialOverall(
   rng: Rng,
 ): number {
   const growthYears = clamp(29 - age, 0, 12);
-  const baseHeadroom = growthYears * 1.4;
+  const baseHeadroom = growthYears * 0.95;
   const noise = (rng.next() + rng.next() + rng.next() - 1.5) * 2.4;
   const weightedNoise = noise * (0.45 + profile.varianceMultiplier * 0.45);
   if (age >= 29) {
@@ -195,7 +195,7 @@ export function mentorshipIqBonus(
 
 export function growthHeadroomFactor(currentOverall: number, potentialOverall: number): number {
   const room = potentialOverall - currentOverall;
-  if (room <= 0) return 0.15;
-  if (room >= 8) return 1.1;
-  return 0.15 + (room / 8) * 0.95;
+  if (room <= 0) return 0;
+  if (room >= 8) return 1.0;
+  return (room / 8) * 1.0;
 }

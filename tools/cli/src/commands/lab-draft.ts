@@ -79,6 +79,56 @@ interface CatalogCandidateShape {
   positions: SeasonDraftCandidate['positions'];
   summaryRatings: SeasonDraftCandidate['summaryRatings'];
   detailedRatings: SeasonDraftCandidate['detailedRatings'];
+  tendencies?: SeasonDraftCandidate['tendencies'];
+}
+
+/**
+ * Resolves broad group-collapsed catalog primaries (PG for PG/SG guards, SF
+ * for PF/SF forwards) into true basketball primaries using passing/handling
+ * vs off-ball shooting for guards, and rebounding/interior/post vs perimeter
+ * skills for forwards.
+ */
+export function resolveRealisticPrimaryPosition(candidate: CatalogCandidateShape): Position {
+  const primary = candidate.positions.primary;
+  const playable = new Set(candidate.positions.playable);
+  const r = candidate.detailedRatings;
+  const t = candidate.tendencies;
+
+  if (primary === 'PG' && playable.has('SG')) {
+    const pgScore =
+      r.passing * 1.4 +
+      r.ballHandling * 0.9 +
+      r.offensiveIq * 0.5 +
+      (t !== undefined ? t.passRate * 2.1 + t.pickAndRollBallHandlerRate * 1.2 : 0);
+    const sgScore =
+      r.threePoint * 1.0 +
+      r.midrange * 0.6 +
+      r.perimeterDefense * 0.5 +
+      r.vertical * 0.4 +
+      (t !== undefined ? t.spotUpRate * 1.6 + t.threePointRate * 0.9 : 0) +
+      (t !== undefined ? 0 : 12);
+    if (sgScore > pgScore) return 'SG';
+  }
+  if (primary === 'SF' && playable.has('PF')) {
+    const pfScore =
+      r.defensiveRebound * 1.15 +
+      r.offensiveRebound * 0.8 +
+      r.interiorDefense * 1.1 +
+      r.strength * 0.9 +
+      r.block * 0.65 +
+      (t !== undefined
+        ? t.postUpRate * 2.0 + t.pickAndRollRollManRate * 1.6 + t.rimFrequency * 0.4
+        : 0);
+    const sfScore =
+      r.threePoint * 1.0 +
+      r.ballHandling * 0.8 +
+      r.speed * 0.9 +
+      r.perimeterDefense * 0.95 +
+      r.passing * 0.6 +
+      (t !== undefined ? t.spotUpRate * 0.9 + t.driveRate * 1.0 + t.threePointRate * 0.6 : 0);
+    if (pfScore > sfScore) return 'PF';
+  }
+  return primary;
 }
 
 /**
@@ -136,7 +186,7 @@ export function draftProspectsFromCatalog(
     const trueOverall = clampInt(candidate.summaryRatings.overallRating, 45, 99);
     const floorSpread = 3 + (hash % 8);
     const ceilingSpread = 3 + ((hash >>> 3) % 10);
-    const primary = candidate.positions.primary;
+    const primary = resolveRealisticPrimaryPosition(candidate);
     const playable = [...new Set([primary, ...candidate.positions.playable])].sort();
     return {
       prospectId: candidate.playerId,

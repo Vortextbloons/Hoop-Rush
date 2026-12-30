@@ -463,4 +463,65 @@ describe('trade structure validation', () => {
       DEFAULT_TRADE_APRON_THRESHOLDS.secondApronDollars,
     );
   });
+
+  it('enforces the Stepien Rule on consecutive future 1st-round picks', () => {
+    const stepienSnapshot = makeTradeSnapshot({
+      seasonYear: 2026,
+      teams: [
+        {
+          teamId: 'alpha',
+          displayName: 'Alpha',
+          draftAssets: [
+            makePickAsset({ assetId: 'a-2027-r1', originalTeamId: 'alpha', year: 2027 }),
+            makePickAsset({ assetId: 'a-2028-r1', originalTeamId: 'alpha', year: 2028 }),
+            makePickAsset({ assetId: 'a-2029-r1', originalTeamId: 'alpha', year: 2029 }),
+          ],
+        },
+        {
+          teamId: 'beta',
+          displayName: 'Beta',
+          draftAssets: [
+            makePickAsset({ assetId: 'b-2028-r1', originalTeamId: 'beta', year: 2028 }),
+          ],
+        },
+      ],
+      players: [
+        { id: 'p-a', teamId: 'alpha', overall: 80, salaryDollars: 10_000_000 },
+        { id: 'p-b', teamId: 'beta', overall: 80, salaryDollars: 10_000_000 },
+      ],
+    });
+    const consecutive = validateTrade(
+      stepienSnapshot,
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstAssetIds: ['a-2027-r1', 'a-2028-r1'],
+        secondTeamId: 'beta',
+      }),
+    );
+    expect(consecutive.legal).toBe(false);
+    expect(consecutive.violations.some((violation) => violation.code === 'stepien-rule')).toBe(
+      true,
+    );
+
+    const alternating = validateTrade(
+      stepienSnapshot,
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstAssetIds: ['a-2027-r1', 'a-2029-r1'],
+        secondTeamId: 'beta',
+      }),
+    );
+    expect(alternating.legal).toBe(true);
+
+    const replaced = validateTrade(
+      stepienSnapshot,
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstAssetIds: ['a-2027-r1', 'a-2028-r1'],
+        secondTeamId: 'beta',
+        secondAssetIds: ['b-2028-r1'],
+      }),
+    );
+    expect(replaced.legal).toBe(true);
+  });
 });

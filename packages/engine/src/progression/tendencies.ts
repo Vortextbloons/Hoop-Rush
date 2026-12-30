@@ -181,6 +181,24 @@ export function applyPlaystyleReinvention(
     const change = changes[key] ?? 0;
     if (change === 0) continue;
     next[key] = clamp(tendencies[key] + change, 0, 100);
+  }
+  // Renormalize shot-zone frequencies so they preserve the original total (typically 100).
+  const zoneKeys: readonly ProgressionTendencyKey[] = [
+    'rimFrequency',
+    'shortMidFrequency',
+    'longMidFrequency',
+    'cornerThreeFrequency',
+    'aboveBreakThreeFrequency',
+  ];
+  const originalZoneSum = zoneKeys.reduce((sum, key) => sum + tendencies[key], 0);
+  const nextZoneSum = zoneKeys.reduce((sum, key) => sum + next[key], 0);
+  if (originalZoneSum > 0 && nextZoneSum > 0 && Math.abs(nextZoneSum - originalZoneSum) > 0.01) {
+    const scale = originalZoneSum / nextZoneSum;
+    for (const key of zoneKeys) {
+      next[key] = clamp(next[key] * scale, 0, 100);
+    }
+  }
+  for (const key of PROGRESSION_TENDENCY_KEYS) {
     const applied = next[key] - tendencies[key];
     if (Math.abs(applied) > topMagnitude) {
       topMagnitude = Math.abs(applied);

@@ -176,6 +176,46 @@ describe('template wire feed', () => {
     expect(feed.posts[0]?.persona).toBe('insider');
     expect(feed.posts[0]?.sparkId).toBeNull();
   });
+
+  test('never wraps chaos narrator text in quotes and prints PTS/G on bench heaters', () => {
+    const base = SPARKS[0];
+    if (base === undefined) throw new Error('missing spark fixture');
+    const chaosSpark: StorySpark = {
+      ...base,
+      sparkId: 'spark-chaos-deck-p-1-game-1',
+      kind: 'chaos-deck',
+      facts: {
+        ...base.facts,
+        flavorNote: 'A clip of Player One is making the podcast rounds.',
+        flavorOnly: true,
+      },
+    };
+    const heaterSpark: StorySpark = {
+      ...base,
+      sparkId: 'spark-bench-heater-p-1-game-1',
+      kind: 'bench-heater',
+      facts: {
+        games: 3,
+        points: 49,
+        pointsPerGame: 16.3,
+        minutesPerGame: 16.2,
+      },
+    };
+    const feed = buildTemplateFeed([heaterSpark, base, base, base, chaosSpark], 'modern');
+    const quotePost = feed.posts.find((post) => post.persona === 'player-quote');
+    expect(quotePost?.body).toContain('making the podcast rounds');
+    expect(quotePost?.body).not.toContain('“');
+    expect(quotePost?.body).not.toContain('”');
+    const insiderPost = feed.posts.find((post) => post.persona === 'insider');
+    expect(insiderPost?.sparkId).toBe(heaterSpark.sparkId);
+    const heaterFeed = buildTemplateFeed([heaterSpark], 'modern');
+    expect(heaterFeed.posts.find((post) => post.persona === 'petty-fan')?.body).toContain(
+      '16.3 PTS/G',
+    );
+    expect(heaterFeed.posts.find((post) => post.persona === 'petty-fan')?.body).not.toContain(
+      '49 PTS ·',
+    );
+  });
 });
 
 describe('wire feed grounding validator', () => {

@@ -241,7 +241,15 @@ export function evaluateEarlyExtensionDecision(
   const newSalaryDollars = extensionSalaryDollars(player, input.seasonYear);
   const newYearsRemaining = extensionYearsRemaining(player);
   const patience = Math.max(0, Math.min(100, Math.round(input.patience)));
-  const refused = isExtensionRefused(patience);
+  const refusedForPatience = isExtensionRefused(patience);
+  // Even content stars occasionally bet on themselves and test the open market.
+  const openMarketChance = patience < 65 ? 0.42 : patience < 80 ? 0.28 : patience < 95 ? 0.2 : 0.14;
+  const refusedForMarket =
+    !refusedForPatience &&
+    createRng(
+      `${input.seed}:offseason:extension-test-market:${input.team.teamId}:${player.playerId}`,
+    ).chance(openMarketChance);
+  const refused = refusedForPatience || refusedForMarket;
   const bandLabel = STAR_PATIENCE_BAND_LABELS[patienceBandFor(patience)];
   return {
     eligible: true,
@@ -249,9 +257,11 @@ export function evaluateEarlyExtensionDecision(
     accepted: !refused,
     newSalaryDollars,
     newYearsRemaining,
-    reason: refused
+    reason: refusedForPatience
       ? `Refused early extension at patience ${String(patience)} (${bandLabel}).`
-      : `Accepted early extension: ${formatOffseasonMoneyCompact(newSalaryDollars)}/yr, ${String(newYearsRemaining)} total years (patience ${String(patience)}).`,
+      : refusedForMarket
+        ? `Declined early extension to test the open market (patience ${String(patience)}, ${bandLabel}).`
+        : `Accepted early extension: ${formatOffseasonMoneyCompact(newSalaryDollars)}/yr, ${String(newYearsRemaining)} total years (patience ${String(patience)}).`,
   };
 }
 

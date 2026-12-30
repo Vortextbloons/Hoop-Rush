@@ -9,6 +9,7 @@ import {
   normalizeLabSeed,
   parseClassYear,
   parseScoutingLevel,
+  resolveRealisticPrimaryPosition,
   type LabFranchise,
 } from './lab-draft.ts';
 
@@ -136,6 +137,45 @@ describe('draftProspectsFromCatalog', () => {
     expect(draftProspectsFromCatalog(candidates, '2021-22')).toEqual(
       draftProspectsFromCatalog(candidates, '2021-22'),
     );
+  });
+
+  test('resolves group-collapsed PG/SG and PF/SF primaries from skill ratings', () => {
+    const shooter = {
+      ...fakeCandidate({ playerId: 'sg-1', displayName: 'Shooter', overall: 82, primary: 'PG' }),
+      positions: {
+        primary: 'PG' as const,
+        secondary: ['SG' as const],
+        playable: ['PG' as const, 'SG' as const],
+        normalizationVersion: 'position-v5',
+      },
+      detailedRatings: {
+        ...detailedRatings,
+        threePoint: 90,
+        midrange: 84,
+        passing: 48,
+        ballHandling: 58,
+      },
+    };
+    const bigWing = {
+      ...fakeCandidate({ playerId: 'pf-1', displayName: 'BigFour', overall: 82, primary: 'SF' }),
+      positions: {
+        primary: 'SF' as const,
+        secondary: ['PF' as const],
+        playable: ['PF' as const, 'SF' as const],
+        normalizationVersion: 'position-v5',
+      },
+      detailedRatings: {
+        ...detailedRatings,
+        defensiveRebound: 86,
+        offensiveRebound: 78,
+        interiorDefense: 82,
+        strength: 86,
+        threePoint: 56,
+        speed: 62,
+      },
+    };
+    expect(resolveRealisticPrimaryPosition(shooter)).toBe('SG');
+    expect(resolveRealisticPrimaryPosition(bigWing)).toBe('PF');
   });
 });
 

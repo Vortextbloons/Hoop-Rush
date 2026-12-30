@@ -99,17 +99,22 @@ export function simulateDraftNight(input: DraftNightInput): DraftNightResult {
     rng: createRng(`${input.seed}:lottery`),
   });
 
+  const preLotteryOrder = [...input.lotteryEntries]
+    .sort((a, b) => a.preLotterySlot - b.preLotterySlot)
+    .map((entry) => entry.teamId);
   const roundOneTeams = [
     ...lottery.resolvedPicks.map((pick) => pick.ownerTeamId),
     ...input.playoffTeamIds,
   ];
+  // Real NBA Round 2 follows inverse regular-season record (not a snake reversal).
+  const roundTwoTeams = [...preLotteryOrder, ...input.playoffTeamIds];
   const order: DraftOrderSlot[] = [
     ...roundOneTeams.map((teamId, index) => ({
       pickNumber: index + 1,
       round: 1 as const,
       teamId,
     })),
-    ...[...roundOneTeams].reverse().map((teamId, index) => ({
+    ...roundTwoTeams.map((teamId, index) => ({
       pickNumber: 31 + index,
       round: 2 as const,
       teamId,

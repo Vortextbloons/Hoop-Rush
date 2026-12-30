@@ -36,7 +36,8 @@ export type TradeViolationCode =
   | 'below-first-apron-matching'
   | 'first-apron-matching'
   | 'second-apron-matching'
-  | 'second-apron-aggregation';
+  | 'second-apron-aggregation'
+  | 'stepien-rule';
 
 export interface TradeViolation {
   readonly code: TradeViolationCode;
@@ -364,6 +365,50 @@ export function validateTrade(
           teamId: side.teamId,
           message: `${team.displayName} projects over the second apron and cannot aggregate ${String(outgoingPlayers.length)} outgoing salaries (${formatTradeDollars(outgoingSalaryDollars)} combined, largest single ${formatTradeDollars(largestSingleOutgoing)}) to match ${formatTradeDollars(incomingSalaryDollars)} incoming.`,
         });
+      }
+    }
+
+    // Stepien Rule: trading away future 1st-round picks cannot leave a team
+    // without a 1st-round pick in two consecutive future draft years.
+    const outgoingAssetIds = new Set(side.assetIds);
+    const outgoingFirstYears = new Set<number>();
+    const remainingFirstYears = new Set<number>();
+    let maxOwnedFirstYear = snapshot.seasonYear;
+    for (const asset of team.draftAssets) {
+      if (asset.kind !== 'pick' || asset.round !== 1) continue;
+      if (asset.year > maxOwnedFirstYear) maxOwnedFirstYear = asset.year;
+      if (outgoingAssetIds.has(asset.assetId)) {
+        outgoingFirstYears.add(asset.year);
+      } else {
+        remainingFirstYears.add(asset.year);
+      }
+    }
+    if (outgoingFirstYears.size > 0) {
+      const otherTeam = maps.teamById.get(otherSide.teamId);
+      const incomingAssetIds = new Set(otherSide.assetIds);
+      if (otherTeam !== undefined) {
+        for (const asset of otherTeam.draftAssets) {
+          if (asset.kind === 'pick' && asset.round === 1 && incomingAssetIds.has(asset.assetId)) {
+            remainingFirstYears.add(asset.year);
+          }
+        }
+      }
+      const checkedPairs = new Set<string>();
+      for (const year of [...outgoingFirstYears].sort((a, b) => a - b)) {
+        for (const startYear of [year - 1, year]) {
+          // Only evaluate consecutive pairs inside the snapshot's known future-pick window.
+          if (startYear <= snapshot.seasonYear || startYear + 1 > maxOwnedFirstYear) continue;
+          const pairKey = `${String(startYear)}-${String(startYear + 1)}`;
+          if (checkedPairs.has(pairKey)) continue;
+          checkedPairs.add(pairKey);
+          if (!remainingFirstYears.has(startYear) && !remainingFirstYears.has(startYear + 1)) {
+            teamViolations.push({
+              code: 'stepien-rule',
+              teamId: side.teamId,
+              message: `${team.displayName} cannot trade away consecutive future 1st-round picks (${String(startYear)} and ${String(startYear + 1)}) without holding another 1st-round pick in either year (Stepien Rule).`,
+            });
+          }
+        }
       }
     }
 

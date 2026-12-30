@@ -35,7 +35,9 @@ function factLine(spark: StorySpark): string {
     const value = facts[key];
     return typeof value === 'number' ? value : null;
   };
-  if (num('points') !== null) parts.push(`${String(num('points'))} PTS`);
+  const multiGame =
+    spark.kind === 'bench-heater' || spark.kind === 'slump' || spark.kind === 'minutes-drama';
+  if (!multiGame && num('points') !== null) parts.push(`${String(num('points'))} PTS`);
   if (num('rebounds') !== null) parts.push(`${String(num('rebounds'))} REB`);
   if (num('assists') !== null) parts.push(`${String(num('assists'))} AST`);
   if (num('steals') !== null) parts.push(`${String(num('steals'))} STL`);
@@ -43,7 +45,7 @@ function factLine(spark: StorySpark): string {
   if (num('fieldGoalsMade') !== null && num('fieldGoalsAttempted') !== null) {
     parts.push(`${String(num('fieldGoalsMade'))}/${String(num('fieldGoalsAttempted'))} FG`);
   }
-  if (num('points') === null && num('pointsPerGame') !== null) {
+  if ((multiGame || num('points') === null) && num('pointsPerGame') !== null) {
     parts.push(`${String(num('pointsPerGame'))} PTS/G`);
   }
   if (num('minutesPerGame') !== null) parts.push(`${String(num('minutesPerGame'))} MPG`);
@@ -70,7 +72,6 @@ const QUOTES: Record<string, readonly string[]> = {
 };
 
 function quoteFor(spark: StorySpark): string {
-  if (typeof spark.facts.flavorNote === 'string') return spark.facts.flavorNote;
   const pool =
     spark.facts.won === true
       ? QUOTES['won']
@@ -139,15 +140,26 @@ export interface WirePersonaAssignment {
  */
 export function assignWirePersonas(sparks: readonly StorySpark[]): WirePersonaAssignment[] {
   if (sparks.length === 0) return [];
-  const captain =
-    sparks.find((spark) => spark.kind === 'empty-stats') ??
-    sparks.find((spark) => spark.kind === 'monster-night') ??
-    sparks.find((spark) => spark.kind === 'timeline-divergence') ??
-    sparks[0];
+  const usedIds = new Set<string>();
   const assignments: WirePersonaAssignment[] = [];
+  const captainPreferred = (pool: readonly StorySpark[]): StorySpark | undefined =>
+    pool.find((spark) => spark.kind === 'empty-stats') ??
+    pool.find((spark) => spark.kind === 'monster-night') ??
+    pool.find((spark) => spark.kind === 'timeline-divergence') ??
+    pool[0];
+
   for (const [index, persona] of WIRE_PERSONAS.entries()) {
-    const spark = persona === 'captain-obvious' ? captain : (sparks[index] ?? sparks[0]);
-    if (spark !== undefined) assignments.push({ persona, spark });
+    let spark: StorySpark | undefined;
+    if (persona === 'captain-obvious') {
+      const unused = sparks.filter((entry) => !usedIds.has(entry.sparkId));
+      spark = captainPreferred(unused.length > 0 ? unused : sparks);
+    } else {
+      spark = sparks[index] ?? sparks[0];
+    }
+    if (spark !== undefined) {
+      usedIds.add(spark.sparkId);
+      assignments.push({ persona, spark });
+    }
   }
   return assignments;
 }
@@ -225,7 +237,22 @@ function templatePostText(
               360,
             ),
           };
-    case 'player-quote':
+    case 'player-quote': {
+      const flavorNote = typeof spark.facts.flavorNote === 'string' ? spark.facts.flavorNote : null;
+      if (flavorNote !== null) {
+        return modern
+          ? {
+              headline: fit(`Locker-room buzz: ${subject}`, 160),
+              body: fit(`${flavorNote} No official comment from ${subject} yet.`, 360),
+            }
+          : {
+              headline: fit(`NOTES FROM THE PRESS ROOM: ${subject}`, 160),
+              body: fit(
+                `${flavorNote} Reporters are still waiting on an on-the-record reply.`,
+                360,
+              ),
+            };
+      }
       return modern
         ? {
             headline: fit(`Postgame, no filter: ${subject}`, 160),
@@ -235,6 +262,7 @@ function templatePostText(
             headline: fit(`FROM THE PRESS ROOM: ${subject}`, 160),
             body: fit(`“${quoteFor(spark)}” — as heard on the late radio hit.`, 360),
           };
+    }
     case 'captain-obvious':
       return modern
         ? {

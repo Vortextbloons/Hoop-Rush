@@ -291,7 +291,7 @@ describe('scouting fog of war', () => {
     skills: { shooting: 85, creation: 60, defense: 78, rebounding: 55, athleticism: 82 },
   });
 
-  test('scouted range brackets the estimate and stays inside 40..99 at every level', () => {
+  test('scouted range brackets the estimate and produces fuzzy scouted NBA comps', () => {
     for (const level of ['unscouted', 'basic', 'full-workout'] as const) {
       const scouted = scoutProspect(prospect, level, createRng('fog-bounds'));
       expect(scouted.floorOverall).toBeLessThanOrEqual(scouted.scoutedOverall);
@@ -300,7 +300,8 @@ describe('scouting fog of war', () => {
       expect(scouted.ceilingOverall).toBeLessThanOrEqual(99);
       expect(scouted.blurb).not.toContain('\n');
       expect(scouted.blurb.length).toBeGreaterThan(10);
-      expect(scouted.compArchetype).toBe(prospect.compArchetype);
+      expect(scouted.compArchetype.length).toBeGreaterThan(3);
+      expect(scouted.blurb).toContain(scouted.compArchetype);
     }
   });
 
@@ -631,7 +632,7 @@ describe('full draft night simulation', () => {
     };
   }
 
-  test('runs 60 picks deterministically with round 2 reversed', () => {
+  test('runs 60 picks deterministically with round 2 in inverse-record order', () => {
     const input = makeNightInput();
     const first = simulateDraftNight(input);
     const second = simulateDraftNight(input);
@@ -645,7 +646,13 @@ describe('full draft night simulation', () => {
     const roundTwoTeams = first.draftPicks
       .filter((pick) => pick.round === 2)
       .map((pick) => pick.teamId);
-    expect(roundTwoTeams).toEqual([...roundOneTeams].reverse());
+    const expectedRoundTwo = [
+      ...[...input.lotteryEntries]
+        .sort((a, b) => a.preLotterySlot - b.preLotterySlot)
+        .map((entry) => entry.teamId),
+      ...input.playoffTeamIds,
+    ];
+    expect(roundTwoTeams).toEqual(expectedRoundTwo);
     expect(roundOneTeams.slice(14)).toEqual(input.playoffTeamIds);
     for (const entry of [...first.grading.reaches, ...first.grading.steals]) {
       expect(entry.delta).toBeGreaterThan(0);

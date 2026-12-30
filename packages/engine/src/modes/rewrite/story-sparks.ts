@@ -168,7 +168,8 @@ const isHighScorer = (player: PlayerInfo): boolean =>
   player.tier === 'star' || player.overall >= 84 || player.anchorPpg >= 18;
 
 const isBenchRole = (player: PlayerInfo): boolean =>
-  player.tier === 'bench' || player.overall <= 83 || player.anchorMpg < 22;
+  player.tier === 'bench' ||
+  (player.tier !== 'star' && player.anchorMpg > 0 && player.anchorMpg < 22);
 
 function runStorySparkDetection(
   state: RewriteRunState,
