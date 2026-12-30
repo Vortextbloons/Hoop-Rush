@@ -53,6 +53,7 @@ export default tseslint.config(
   {
     files: ['src/**/*.test.ts'],
     rules: {
+      'no-restricted-globals': 'off',
       'no-restricted-properties': [
         'error',
         {

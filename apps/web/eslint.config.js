@@ -37,12 +37,20 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    files: ['src/**/testing/**'],
+    rules: {
+      '@typescript-eslint/require-await': 'off',
+    },
+  },
   ...eslintPluginSvelte.configs['flat/recommended'],
   {
     files: [
       'src/lib/components/PlayerDetailDialog.svelte',
       'src/lib/components/ui/ActionLink.svelte',
+      'src/lib/components/ui/ModeCard.svelte',
       'src/lib/components/basketball/HistoryEntryCard.svelte',
+      'src/routes/+page.svelte',
     ],
     rules: {
       'svelte/no-navigation-without-resolve': 'off',

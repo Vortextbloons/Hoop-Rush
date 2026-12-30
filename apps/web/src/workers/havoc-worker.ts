@@ -46,9 +46,9 @@ function assertRequestDigest(
   return false;
 }
 
-async function runTape(request: HavocWorkerTapeRequest): Promise<void> {
-  if (!assertRequestDigest(request)) return;
+function runTape(request: HavocWorkerTapeRequest): void {
   try {
+    if (!assertRequestDigest(request)) return;
     const input = buildHavocGameInput({
       locked: request.locked,
       gameNumber: request.gameNumber,
@@ -149,7 +149,7 @@ worker.listenForWorkerRequests(havocWorkerRequestSchema, (request) => {
       cancelledRequests.add(request.requestId);
       return;
     case 'havoc-tape':
-      void runTape(request);
+      runTape(request);
       return;
     case 'havoc-simulate':
       void runSimulation(request);
