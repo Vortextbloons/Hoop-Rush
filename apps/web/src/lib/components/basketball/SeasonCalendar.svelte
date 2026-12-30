@@ -3,7 +3,7 @@
   import TeamLogo from '../TeamLogo.svelte';
   import {
     SEASON_WEEKDAYS,
-    buildSeasonCalendarSections,
+    buildSeasonCalendarBoard,
     seasonGameAriaLabel,
     seasonGameOpponentPrefix,
     seasonGameVenue,
@@ -37,7 +37,14 @@
     }) => string | null;
   } = $props();
 
-  const sections = $derived(buildSeasonCalendarSections({ months, games, offDayTitle }));
+  const board = $derived(buildSeasonCalendarBoard({ months, games, offDayTitle }));
+  const monthAnchorByCellKey = $derived.by(() => {
+    const anchors = new Map<string, string>();
+    for (const [monthKey, cellKey] of Object.entries(board.monthAnchors)) {
+      anchors.set(cellKey, monthKey);
+    }
+    return anchors;
+  });
   const nextGameKey = $derived(games.find((game) => game.isNext)?.key ?? null);
   const selectedGameKey = $derived(games.find((game) => game.selected)?.key ?? null);
   const lastPlayedKey = $derived(
@@ -63,10 +70,15 @@
     );
   }
 
-  function queryMonthHead(container: HTMLElement, monthKey: string): HTMLElement | null {
+  function stickyHeaderOffset(container: HTMLElement): number {
+    const weekdays = container.querySelector<HTMLElement>('.cal-weekdays');
+    return weekdays === null ? 0 : weekdays.getBoundingClientRect().height;
+  }
+
+  function queryMonthAnchor(container: HTMLElement, monthKey: string): HTMLElement | null {
     return (
-      [...container.querySelectorAll<HTMLElement>('[data-month-head]')].find(
-        (element) => element.dataset.monthHead === monthKey,
+      [...container.querySelectorAll<HTMLElement>('[data-month-anchor]')].find(
+        (element) => element.dataset.monthAnchor === monthKey,
       ) ?? null
     );
   }
@@ -81,27 +93,32 @@
     if (target === null) return;
     const containerRect = container.getBoundingClientRect();
     const targetRect = target.getBoundingClientRect();
+    const topInset = stickyHeaderOffset(container);
     if (align === 'nearest') {
       const visible =
-        targetRect.bottom > containerRect.top + 44 && targetRect.top < containerRect.bottom - 8;
+        targetRect.bottom > containerRect.top + topInset + 8 &&
+        targetRect.top < containerRect.bottom - 8;
       if (visible) return;
     }
+    const usableHeight = Math.max(1, container.clientHeight - topInset);
     const offset =
-      align === 'center'
-        ? (container.clientHeight - targetRect.height) * 0.35
-        : 0.5 * (container.clientHeight - targetRect.height);
-    const top = container.scrollTop + (targetRect.top - containerRect.top) - Math.max(0, offset);
+      topInset +
+      (align === 'center'
+        ? (usableHeight - targetRect.height) * 0.35
+        : 0.5 * (usableHeight - targetRect.height));
+    const top =
+      container.scrollTop + (targetRect.top - containerRect.top) - Math.max(topInset, offset);
     container.scrollTo({ top: Math.max(0, top), behavior });
   }
 
   function syncActiveMonth(): void {
     const container = viewport;
     if (container === null) return;
-    const containerTop = container.getBoundingClientRect().top;
+    const threshold = container.getBoundingClientRect().top + stickyHeaderOffset(container) + 4;
     let current = '';
-    for (const head of container.querySelectorAll<HTMLElement>('[data-month-head]')) {
-      if (head.getBoundingClientRect().top <= containerTop + 44) {
-        current = head.dataset.monthHead ?? current;
+    for (const anchor of container.querySelectorAll<HTMLElement>('[data-month-anchor]')) {
+      if (anchor.getBoundingClientRect().top <= threshold) {
+        current = anchor.dataset.monthAnchor ?? current;
       } else {
         break;
       }
@@ -112,11 +129,12 @@
   function jumpToMonth(monthKey: string): void {
     const container = viewport;
     if (container === null) return;
-    const head = queryMonthHead(container, monthKey);
-    if (head === null) return;
+    const anchor = queryMonthAnchor(container, monthKey);
+    if (anchor === null) return;
     const top =
       container.scrollTop +
-      (head.getBoundingClientRect().top - container.getBoundingClientRect().top);
+      (anchor.getBoundingClientRect().top - container.getBoundingClientRect().top) -
+      stickyHeaderOffset(container);
     container.scrollTo({
       top: Math.max(0, top),
       behavior: prefersReducedMotion() ? 'auto' : 'smooth',
@@ -133,8 +151,8 @@
       const initialKey = key ?? selectedGameKey ?? lastPlayedKey;
       if (initialKey !== null) {
         scrollGameIntoView(container, initialKey, 'center', 'auto');
-        syncActiveMonth();
       }
+      syncActiveMonth();
       previousNextKey = key;
       return;
     }
@@ -223,43 +241,37 @@
   {/if}
 
   <div class="cal-viewport" bind:this={viewport} onscroll={syncActiveMonth}>
-    {#each sections as section (section.month.key)}
-      <section class="cal-month" aria-label={section.month.label}>
-        <header class="cal-month-head" data-month-head={section.month.key}>
-          <h3 class="cal-month-title">{section.month.label}</h3>
-          {#if section.month.meta}
-            <span class="cal-month-meta">{section.month.meta}</span>
+    <div class="cal-board">
+      <div class="cal-weekdays" aria-hidden="true">
+        {#each SEASON_WEEKDAYS as weekday (weekday)}
+          <span>{weekday}</span>
+        {/each}
+      </div>
+
+      <div class="cal-grid">
+        {#each board.cells as cell (cell.key)}
+          {@const anchorMonth = monthAnchorByCellKey.get(cell.key)}
+          {#if cell.kind === 'off'}
+            <div
+              class="cell cell-off"
+              data-month-anchor={anchorMonth}
+              title={cell.title ?? undefined}
+            >
+              <span class="cell-date">{cell.dateLabel}</span>
+              {#if offDay !== null}
+                <div class="off-slot" aria-hidden="true">{@render offDay(cell)}</div>
+              {/if}
+            </div>
+          {:else}
+            <div class="cell-game" data-month-anchor={anchorMonth}>
+              {#each cell.games as game (game.key)}
+                {@render gameButton(game)}
+              {/each}
+            </div>
           {/if}
-        </header>
-
-        <div class="cal-weekdays" aria-hidden="true">
-          {#each SEASON_WEEKDAYS as weekday (weekday)}
-            <span>{weekday}</span>
-          {/each}
-        </div>
-
-        <div class="cal-grid">
-          {#each section.cells as cell (cell.key)}
-            {#if cell.kind === 'empty'}
-              <div class="cell cell-empty" aria-hidden="true"></div>
-            {:else if cell.kind === 'off'}
-              <div class="cell cell-off" title={cell.title ?? undefined}>
-                <span class="cell-date">{cell.dateLabel}</span>
-                {#if offDay !== null}
-                  <div class="off-slot" aria-hidden="true">{@render offDay(cell)}</div>
-                {/if}
-              </div>
-            {:else}
-              <div class="cell-game">
-                {#each cell.games as game (game.key)}
-                  {@render gameButton(game)}
-                {/each}
-              </div>
-            {/if}
-          {/each}
-        </div>
-      </section>
-    {/each}
+        {/each}
+      </div>
+    </div>
   </div>
 </div>
 
@@ -368,58 +380,12 @@
     padding-right: 2px;
   }
 
-  .cal-month {
+  .cal-board {
     display: grid;
     min-width: 0;
-    scroll-margin-top: 0.25rem;
   }
 
-  .cal-month-head {
-    position: sticky;
-    top: 0;
-    z-index: 4;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.5rem 0.7rem;
-    border: 1px solid var(--cal-line-strong);
-    border-radius: 0.24rem 0.24rem 0 0;
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--cal-lime) 13%, var(--cal-bg-elev)),
-        var(--cal-bg-elev) 58%
-      ),
-      var(--cal-bg-elev);
-  }
-
-  .cal-month-title {
-    margin: 0;
-    font-family: var(--font-display);
-    font-size: 0.95rem;
-    font-weight: 800;
-    letter-spacing: 0.06em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .cal-month-meta {
-    flex: none;
-    padding: 0.12rem 0.45rem;
-    border: 1px solid var(--cal-line);
-    border-radius: 0.14rem;
-    background: var(--cal-bg-deep);
-    color: var(--cal-ink);
-    font-family: var(--font-mono);
-    font-size: 0.58rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .cal-weekdays,
-  .cell-empty {
+  .cal-weekdays {
     display: none;
   }
 
@@ -436,8 +402,7 @@
     gap: 0.32rem;
     padding: 0.45rem;
     border: 1px solid var(--cal-line-strong);
-    border-top: 0;
-    border-radius: 0 0 0.24rem 0.24rem;
+    border-radius: 0.24rem;
     background: var(--cal-bg-deep);
   }
 
@@ -642,21 +607,21 @@
     }
   }
 
-  /* Wide layout: continuous month sections of 7-column week grids. */
+  /* Wide layout: one continuous 7-column week grid across the whole season. */
   @media (min-width: 760px) {
-    .cal-month-head {
-      padding: 0.6rem 0.8rem;
-    }
-    .cal-month-title {
-      font-size: 1.05rem;
-    }
     .cal-weekdays {
+      position: sticky;
+      top: 0;
+      z-index: 4;
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 2px;
       padding: 0.28rem 0.3rem;
-      border-inline: 1px solid var(--cal-line-strong);
+      border: 1px solid var(--cal-line-strong);
+      border-bottom: 0;
+      border-radius: 0.24rem 0.24rem 0 0;
       background: var(--cal-bg-elev);
+      box-shadow: 0 1px 0 var(--cal-line-strong);
     }
     .cal-weekdays span {
       color: var(--cal-dim);
@@ -671,6 +636,8 @@
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 2px;
       padding: 2px;
+      border-top: 0;
+      border-radius: 0 0 0.24rem 0.24rem;
       background: var(--cal-bg-deep);
     }
     .cell {
@@ -683,10 +650,6 @@
       border: 0;
       background: transparent;
       text-align: left;
-    }
-    .cell-empty {
-      display: block;
-      background: var(--cal-bg-elev);
     }
     .cell-off {
       display: flex;

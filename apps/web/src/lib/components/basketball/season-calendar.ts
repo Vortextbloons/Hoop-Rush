@@ -5,11 +5,10 @@ import {
 } from '#lib/season-calendar-dates.js';
 
 /**
- * Mode-neutral view models for a season month calendar. A mode owner maps its
- * schedule into {@link SeasonCalendarGame}s (historical dates, results, and
- * next-game state stay with the owner); these helpers only know calendar
- * geometry — weekday alignment, month bucketing, and trimming whole weeks
- * with no games.
+ * Mode-neutral view models for a continuous season calendar. A mode owner maps
+ * its schedule into {@link SeasonCalendarGame}s (historical dates, results,
+ * and next-game state stay with the owner); these helpers only know calendar
+ * geometry — weekday alignment and one unbroken week grid across all months.
  */
 export interface SeasonCalendarGame {
   /** Stable key, echoed back through `onSelectGame`. */
@@ -55,14 +54,11 @@ export interface SeasonCalendarMonth {
   readonly meta?: string | null;
 }
 
-export interface SeasonCalendarEmptyCell {
-  readonly kind: 'empty';
-  readonly key: string;
-}
-
 export interface SeasonCalendarOffCell {
   readonly kind: 'off';
   readonly key: string;
+  /** `YYYY-MM` month this day belongs to. */
+  readonly monthKey: string;
   readonly day: number;
   readonly dateLabel: string;
   /** Optional owner-supplied explanation (practice/rest day) shown as a tooltip. */
@@ -72,6 +68,8 @@ export interface SeasonCalendarOffCell {
 export interface SeasonCalendarGameCell {
   readonly kind: 'game';
   readonly key: string;
+  /** `YYYY-MM` month this day belongs to. */
+  readonly monthKey: string;
   readonly day: number;
   /** First game's date label, kept at cell level for day headings. */
   readonly dateLabel: string;
@@ -79,13 +77,13 @@ export interface SeasonCalendarGameCell {
   readonly games: readonly SeasonCalendarGame[];
 }
 
-export type SeasonCalendarCell =
-  SeasonCalendarEmptyCell | SeasonCalendarOffCell | SeasonCalendarGameCell;
+export type SeasonCalendarCell = SeasonCalendarOffCell | SeasonCalendarGameCell;
 
-/** One rendered month inside the continuous season calendar. */
-export interface SeasonCalendarSection {
-  readonly month: SeasonCalendarMonth;
+/** One continuous board of calendar cells spanning the whole season. */
+export interface SeasonCalendarBoard {
   readonly cells: readonly SeasonCalendarCell[];
+  /** First rendered cell key for each requested month (month key → cell key). */
+  readonly monthAnchors: Readonly<Record<string, string>>;
 }
 
 export const SEASON_WEEKDAYS = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'] as const;
@@ -204,78 +202,37 @@ export function formatSeasonSimStatus(options: {
   return parts.join(' · ');
 }
 
-/**
- * Builds one month of calendar cells for `monthKey` (`YYYY-MM`). Leading and
- * trailing cells pad the first/last week; whole weeks before the first game
- * and after the last game are trimmed (a month with no games renders in
- * full). Every game is kept: same-day games are grouped in the day's single
- * cell (`games`) so the cell count/geometry never changes.
- */
-export function buildSeasonMonthCells(options: {
-  readonly monthKey: string;
-  readonly shortLabel: string;
-  readonly games: readonly SeasonCalendarGame[];
-  readonly offDayTitle?: (cell: { readonly day: number; readonly label: string }) => string | null;
-}): SeasonCalendarCell[] {
-  const [yearText = '2024', monthText = '01'] = options.monthKey.split('-');
-  const year = Number.parseInt(yearText, 10) || 2024;
-  const monthIndex = (Number.parseInt(monthText, 10) || 1) - 1;
-  const daysInMonth = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
-  const startWeekday = new Date(Date.UTC(year, monthIndex, 1)).getUTCDay();
+const MS_PER_DAY = 86_400_000;
 
-  const byDay = new Map<number, SeasonCalendarGame[]>();
-  for (const game of options.games) {
-    if (game.day < 1 || game.day > daysInMonth) continue;
-    const dayGames = byDay.get(game.day);
-    if (dayGames) dayGames.push(game);
-    else byDay.set(game.day, [game]);
-  }
+function parseMonthKeyStrict(monthKey: string): { year: number; monthIndex: number } | null {
+  const match = /^(\d{4})-(\d{1,2})$/.exec(monthKey);
+  if (match === null) return null;
+  const year = Number.parseInt(match[1] ?? '', 10);
+  const month = Number.parseInt(match[2] ?? '', 10);
+  if (!Number.isFinite(year) || month < 1 || month > 12) return null;
+  return { year, monthIndex: month - 1 };
+}
 
-  const cells: SeasonCalendarCell[] = [];
-  for (let i = 0; i < startWeekday; i += 1) {
-    cells.push({ kind: 'empty', key: `pad-${String(i)}` });
-  }
-  for (let day = 1; day <= daysInMonth; day += 1) {
-    const key = `${options.monthKey}-${String(day)}`;
-    const dayGames = byDay.get(day);
-    const firstGameOfDay = dayGames?.[0];
-    if (firstGameOfDay !== undefined && dayGames !== undefined) {
-      cells.push({
-        kind: 'game',
-        key,
-        day,
-        dateLabel: firstGameOfDay.dateLabel,
-        games: dayGames,
-      });
-    } else {
-      const label = `${options.shortLabel} ${String(day)}`;
-      cells.push({
-        kind: 'off',
-        key,
-        day,
-        dateLabel: label,
-        title: options.offDayTitle?.({ day, label }) ?? null,
-      });
-    }
-  }
-  const trailing = (7 - (cells.length % 7)) % 7;
-  for (let i = 0; i < trailing; i += 1) {
-    cells.push({ kind: 'empty', key: `trail-${String(i)}` });
-  }
+function utcDate(year: number, monthIndex: number, day: number): Date {
+  return new Date(Date.UTC(year, monthIndex, day));
+}
 
-  const firstGame = cells.findIndex((cell) => cell.kind === 'game');
-  if (firstGame < 0) return cells;
-  let lastGame = cells.length - 1;
-  while (cells[lastGame]?.kind !== 'game') lastGame -= 1;
-  return cells.slice(Math.floor(firstGame / 7) * 7, (Math.floor(lastGame / 7) + 1) * 7);
+function addUtcDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * MS_PER_DAY);
+}
+
+function utcMonthKey(date: Date): string {
+  return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 /**
- * Builds every month of the season as one continuous calendar. Each game is
- * bucketed by its `monthKey`; months without a matching game still render in
- * full so the calendar geometry never collapses.
+ * Builds the whole season as one continuous calendar board: every date from
+ * the Sunday of the first game's week through the Saturday of the last game's
+ * week appears in a single seven-column grid, flowing across month boundaries
+ * without per-month resets or padding. Each month's first rendered day is
+ * recorded in `monthAnchors` so the UI can still jump between months.
  */
-export function buildSeasonCalendarSections(options: {
+export function buildSeasonCalendarBoard(options: {
   readonly months: readonly SeasonCalendarMonth[];
   readonly games: readonly SeasonCalendarGame[];
   readonly offDayTitle?: (cell: {
@@ -283,26 +240,85 @@ export function buildSeasonCalendarSections(options: {
     readonly day: number;
     readonly label: string;
   }) => string | null;
-}): SeasonCalendarSection[] {
-  const gamesByMonth = new Map<string, SeasonCalendarGame[]>();
+}): SeasonCalendarBoard {
+  const shortLabelByMonth = new Map(options.months.map((month) => [month.key, month.shortLabel]));
+
+  const gamesByDate = new Map<string, SeasonCalendarGame[]>();
+  let firstDate: Date | null = null;
+  let lastDate: Date | null = null;
   for (const game of options.games) {
-    if (!game.monthKey) continue;
-    const list = gamesByMonth.get(game.monthKey);
+    if (game.monthKey === null || game.monthKey === undefined) continue;
+    const parsed = parseMonthKeyStrict(game.monthKey);
+    if (parsed === null) continue;
+    const daysInMonth = utcDate(parsed.year, parsed.monthIndex + 1, 0).getUTCDate();
+    if (!Number.isInteger(game.day) || game.day < 1 || game.day > daysInMonth) continue;
+    const date = utcDate(parsed.year, parsed.monthIndex, game.day);
+    const key = `${game.monthKey}-${String(game.day)}`;
+    const list = gamesByDate.get(key);
     if (list) list.push(game);
-    else gamesByMonth.set(game.monthKey, [game]);
+    else gamesByDate.set(key, [game]);
+    if (firstDate === null || date.getTime() < firstDate.getTime()) firstDate = date;
+    if (lastDate === null || date.getTime() > lastDate.getTime()) lastDate = date;
   }
-  const { offDayTitle } = options;
-  return options.months.map((month) => ({
-    month,
-    cells: buildSeasonMonthCells({
-      monthKey: month.key,
-      shortLabel: month.shortLabel,
-      games: gamesByMonth.get(month.key) ?? [],
-      offDayTitle: offDayTitle
-        ? ({ day, label }) => offDayTitle({ monthKey: month.key, day, label })
-        : undefined,
-    }),
-  }));
+
+  if (firstDate === null || lastDate === null) {
+    for (const month of options.months) {
+      const parsed = parseMonthKeyStrict(month.key);
+      if (parsed === null) continue;
+      const monthStart = utcDate(parsed.year, parsed.monthIndex, 1);
+      const monthEnd = utcDate(parsed.year, parsed.monthIndex + 1, 0);
+      if (firstDate === null || monthStart.getTime() < firstDate.getTime()) firstDate = monthStart;
+      if (lastDate === null || monthEnd.getTime() > lastDate.getTime()) lastDate = monthEnd;
+    }
+  }
+
+  if (firstDate === null || lastDate === null) return { cells: [], monthAnchors: {} };
+
+  const rangeStart = addUtcDays(firstDate, -firstDate.getUTCDay());
+  const rangeEnd = addUtcDays(lastDate, 6 - lastDate.getUTCDay());
+  const cells: SeasonCalendarCell[] = [];
+  for (
+    let cursor = rangeStart;
+    cursor.getTime() <= rangeEnd.getTime();
+    cursor = addUtcDays(cursor, 1)
+  ) {
+    const monthKey = utcMonthKey(cursor);
+    const day = cursor.getUTCDate();
+    const key = `${monthKey}-${String(day)}`;
+    const games = gamesByDate.get(key);
+    if (games !== undefined) {
+      const firstGame = games[0];
+      cells.push({
+        kind: 'game',
+        key,
+        monthKey,
+        day,
+        dateLabel:
+          firstGame?.dateLabel ??
+          `${shortLabelByMonth.get(monthKey) ?? seasonShortMonthForMonthKey(monthKey)} ${String(day)}`,
+        games,
+      });
+    } else {
+      const label = `${shortLabelByMonth.get(monthKey) ?? seasonShortMonthForMonthKey(monthKey)} ${String(day)}`;
+      cells.push({
+        kind: 'off',
+        key,
+        monthKey,
+        day,
+        dateLabel: label,
+        title: options.offDayTitle?.({ monthKey, day, label }) ?? null,
+      });
+    }
+  }
+
+  const requestedMonths = new Set(options.months.map((month) => month.key));
+  const monthAnchors: Record<string, string> = {};
+  for (const cell of cells) {
+    if (!requestedMonths.has(cell.monthKey) || monthAnchors[cell.monthKey] !== undefined) continue;
+    monthAnchors[cell.monthKey] = cell.key;
+  }
+
+  return { cells, monthAnchors };
 }
 
 /** Accessible name for a game tile/row. */

@@ -1,20 +1,23 @@
-# Home hero art drop-in slot
+# Home hero art
 
-Drop generated/custom hero renders here:
+Custom hero renders supplied by the user (AI-generated, Dec 2026) — original
+creations provided for this project, so no third-party credit or license
+attribution applies. They are wired as `discovery.heroArtwork` in
+`apps/web/src/lib/modes/catalog.ts` and shown as the large right-side art on
+the Home hero:
 
-- `rewrite.png`
-- `classic.png`
-- `sandbox.png`
-- `havoc.png`
-- `cap-rush.png`
-- `full-court.png`
+- `rewrite.png` — green 90s warm-up jacket, ball on hip
+- `classic.png` — blue retro jersey, jump-shot follow-through
+- `sandbox.png` — gray practice gear with headband, low crossover
+- `havoc.png` — dunk takeoff, orange/violet rim light
+- `cap-rush.png` — veteran in navy jacket holding the ball
+- `full-court.png` — point guard directing, ball in other hand
 
-These filenames are already wired as `discovery.heroArtwork` in
-`apps/web/src/lib/modes/catalog.ts` and are used as the large right-side art
-on the Home hero. **Until a file exists, Home gracefully falls back to the
-real CC-licensed photo in `../modes/`** (see the credits list in
-`../README.md`), so no placeholder is required.
+All six are 864×1152 (3:4) on solid black, lossless-optimized PNGs
+(322–442KB each). The black backgrounds blend into the Home stage's dark
+gradient, with CSS fade masks on the left/bottom edges.
 
-Recommended render shape: portrait or square-ish athlete/scene cutout with a
-dark/transparent-feeling background edge, so the CSS left/bottom fade masks
-blend it into the black stage. Avoid embedded text, logos, and watermarks.
+**Fallback:** if a file here is removed or fails to load, the Home hero
+gracefully falls back to the real CC-licensed photo in `../modes/`
+(`discovery.artwork`; credits in `../README.md`). The fallback path is kept
+intentionally — do not remove the `modes/` photos.

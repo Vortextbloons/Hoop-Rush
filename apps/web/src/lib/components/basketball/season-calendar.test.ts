@@ -1,7 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import {
-  buildSeasonCalendarSections,
-  buildSeasonMonthCells,
+  buildSeasonCalendarBoard,
   buildSeasonMonths,
   formatSeasonSimStatus,
   seasonGameAriaLabel,
@@ -38,48 +37,112 @@ function game(day: number, overrides: Partial<SeasonCalendarGame> = {}): SeasonC
   };
 }
 
-describe('buildSeasonMonthCells', () => {
-  test('pads the opening week and trims weeks before the first / after the last game', () => {
-    // Oct 2024 starts on a Tuesday (weekday 2); the first-game week (Sun Oct 20
-    // through Sat Oct 26) is also the last-game week here, so earlier weeks trim away.
-    const cells = buildSeasonMonthCells({
-      monthKey: '2024-10',
-      shortLabel: 'Oct',
-      games: [game(22), game(24)],
+describe('buildSeasonCalendarBoard', () => {
+  const october = { key: '2024-10', label: 'October 2024', shortLabel: 'Oct', meta: '1G' };
+  const november = { key: '2024-11', label: 'November 2024', shortLabel: 'Nov', meta: '1G' };
+
+  test('flows one week grid across month boundaries without month resets', () => {
+    const board = buildSeasonCalendarBoard({
+      months: [october, november],
+      games: [
+        game(22, { key: 'oct-22', monthKey: '2024-10' }),
+        game(5, { key: 'nov-5', monthKey: '2024-11', dateLabel: 'Nov 5' }),
+      ],
     });
-    expect(cells).toHaveLength(7);
-    expect(cells[0]).toMatchObject({ kind: 'off', day: 20, dateLabel: 'Oct 20' });
-    const gameCells = cells.filter((cell) => cell.kind === 'game');
+    // Oct 20 (Sun) through Nov 9 (Sat) = 3 full weeks.
+    expect(board.cells).toHaveLength(21);
+    expect(board.cells.map((cell) => cell.key)).toEqual([
+      '2024-10-20',
+      '2024-10-21',
+      '2024-10-22',
+      '2024-10-23',
+      '2024-10-24',
+      '2024-10-25',
+      '2024-10-26',
+      '2024-10-27',
+      '2024-10-28',
+      '2024-10-29',
+      '2024-10-30',
+      '2024-10-31',
+      '2024-11-1',
+      '2024-11-2',
+      '2024-11-3',
+      '2024-11-4',
+      '2024-11-5',
+      '2024-11-6',
+      '2024-11-7',
+      '2024-11-8',
+      '2024-11-9',
+    ]);
+    // Every cell carries a unique date key — no per-month padding or resets.
+    expect(new Set(board.cells.map((cell) => cell.key)).size).toBe(board.cells.length);
+    const gameKeys = board.cells.flatMap((cell) =>
+      cell.kind === 'game' ? cell.games.map((entry) => entry.key) : [],
+    );
+    expect(gameKeys).toEqual(['oct-22', 'nov-5']);
+    expect(board.cells[11]).toMatchObject({ kind: 'off', monthKey: '2024-10', day: 31 });
+    expect(board.cells[12]).toMatchObject({
+      kind: 'off',
+      monthKey: '2024-11',
+      day: 1,
+      dateLabel: 'Nov 1',
+    });
+    expect(board.cells[13]).toMatchObject({
+      kind: 'off',
+      monthKey: '2024-11',
+      day: 2,
+      dateLabel: 'Nov 2',
+    });
+    expect(board.cells[16]).toMatchObject({
+      kind: 'game',
+      monthKey: '2024-11',
+      day: 5,
+      games: [{ key: 'nov-5' }],
+    });
+    expect(board.monthAnchors).toEqual({ '2024-10': '2024-10-20', '2024-11': '2024-11-1' });
+  });
+
+  test('trims whole weeks before the first game and after the last game', () => {
+    // Oct 22 2024 is a Tuesday; Oct 24 is a Thursday.
+    const board = buildSeasonCalendarBoard({
+      months: [october],
+      games: [game(22, { monthKey: '2024-10' }), game(24, { monthKey: '2024-10' })],
+    });
+    expect(board.cells).toHaveLength(7);
+    expect(board.cells[0]).toMatchObject({ kind: 'off', day: 20, dateLabel: 'Oct 20' });
+    const gameCells = board.cells.filter((cell) => cell.kind === 'game');
     expect(gameCells.map((cell) => cell.day)).toEqual([22, 24]);
   });
 
-  test('renders a full month when there are no games', () => {
-    const cells = buildSeasonMonthCells({ monthKey: '2024-10', shortLabel: 'Oct', games: [] });
-    // 2 leading pads + 31 days + 2 trailing pads = 35 cells (5 weeks).
-    expect(cells).toHaveLength(35);
-    expect(cells.some((cell) => cell.kind === 'game')).toBe(false);
-  });
-
-  test('groups two games on the same day in one cell and ignores out-of-month days', () => {
-    const cells = buildSeasonMonthCells({
-      monthKey: '2024-10',
-      shortLabel: 'Oct',
+  test('groups two games on the same day and ignores out-of-month days', () => {
+    // Oct 5 2024 is a Saturday, so the week starts on Sunday Sep 29.
+    const board = buildSeasonCalendarBoard({
+      months: [october],
       games: [
-        game(0),
-        game(32),
-        game(5),
+        game(0, { monthKey: '2024-10' }),
+        game(32, { monthKey: '2024-10' }),
+        game(5, { monthKey: '2024-10' }),
         game(5, {
           key: 'g-dup',
+          monthKey: '2024-10',
           opponentDisplayName: 'Boston Celtics',
           opponentTeam: { ...lakers, teamId: 'bos', abbreviation: 'BOS' },
         }),
       ],
       offDayTitle: ({ label }) => `Practice ${label}`,
     });
-    const gameCells = cells.filter((cell) => cell.kind === 'game');
+    expect(board.cells.map((cell) => cell.key)).toEqual([
+      '2024-09-29',
+      '2024-09-30',
+      '2024-10-1',
+      '2024-10-2',
+      '2024-10-3',
+      '2024-10-4',
+      '2024-10-5',
+    ]);
+    const gameCells = board.cells.filter((cell) => cell.kind === 'game');
     // Two games on Oct 5 share a single day cell; out-of-month games drop out.
     expect(gameCells).toHaveLength(1);
-    expect(cells).toHaveLength(7);
     expect(gameCells[0]).toMatchObject({ day: 5, dateLabel: 'Oct 5' });
     expect(gameCells[0]?.kind === 'game' ? gameCells[0].games.map((g) => g.key) : []).toEqual([
       'g-5',
@@ -88,15 +151,45 @@ describe('buildSeasonMonthCells', () => {
     expect(
       gameCells[0]?.kind === 'game' ? gameCells[0].games.map((g) => g.opponentDisplayName) : [],
     ).toEqual(['Los Angeles Lakers', 'Boston Celtics']);
-    const off = cells.find((cell) => cell.kind === 'off' && cell.day === 4);
+    const off = board.cells.find((cell) => cell.kind === 'off' && cell.day === 4);
     expect(off).toMatchObject({ title: 'Practice Oct 4' });
+    expect(board.cells[0]).toMatchObject({ kind: 'off', dateLabel: 'Sep 29', monthKey: '2024-09' });
   });
 
-  test('handles leap-year February lengths', () => {
-    const feb2024 = buildSeasonMonthCells({ monthKey: '2024-02', shortLabel: 'Feb', games: [] });
-    expect(feb2024.filter((cell) => cell.kind === 'off')).toHaveLength(29);
-    const feb2025 = buildSeasonMonthCells({ monthKey: '2025-02', shortLabel: 'Feb', games: [] });
-    expect(feb2025.filter((cell) => cell.kind === 'off')).toHaveLength(28);
+  test('handles leap-year February lengths across the month boundary', () => {
+    const board = buildSeasonCalendarBoard({
+      months: [
+        { key: '2024-02', label: 'February 2024', shortLabel: 'Feb', meta: '1G' },
+        { key: '2024-03', label: 'March 2024', shortLabel: 'Mar', meta: '1G' },
+      ],
+      games: [
+        game(28, { monthKey: '2024-02', dateLabel: 'Feb 28' }),
+        game(1, { monthKey: '2024-03', dateLabel: 'Mar 1' }),
+      ],
+    });
+    expect(board.cells.map((cell) => cell.key)).toContain('2024-02-29');
+    const feb28 = board.cells.findIndex((cell) => cell.key === '2024-02-28');
+    expect(board.cells[feb28]).toMatchObject({ kind: 'game', day: 28 });
+    expect(board.cells[feb28 + 1]).toMatchObject({ kind: 'off', monthKey: '2024-02', day: 29 });
+    expect(board.cells[feb28 + 2]).toMatchObject({ kind: 'game', monthKey: '2024-03', day: 1 });
+  });
+
+  test('renders the requested months in full when there are no dated games', () => {
+    const board = buildSeasonCalendarBoard({ months: [october], games: [] });
+    // Sep 29 (Sun) through Nov 2 (Sat): 5 weeks for October 2024.
+    expect(board.cells).toHaveLength(35);
+    expect(board.cells.every((cell) => cell.kind === 'off')).toBe(true);
+    expect(board.monthAnchors).toEqual({ '2024-10': '2024-10-1' });
+  });
+
+  test('passes month context through to off-day titles', () => {
+    const board = buildSeasonCalendarBoard({
+      months: [october],
+      games: [game(22, { monthKey: '2024-10' })],
+      offDayTitle: ({ monthKey, day }) => `${monthKey} day ${String(day)}`,
+    });
+    const cell = board.cells.find((entry) => entry.kind === 'off' && entry.day === 21);
+    expect(cell).toMatchObject({ kind: 'off', day: 21, title: '2024-10 day 21' });
   });
 });
 
@@ -147,37 +240,24 @@ describe('buildSeasonMonths', () => {
   });
 });
 
-describe('buildSeasonCalendarSections', () => {
+describe('buildSeasonCalendarBoard anchors', () => {
   const october = { key: '2024-10', label: 'October 2024', shortLabel: 'Oct', meta: '1G' };
-  const november = { key: '2024-11', label: 'November 2024', shortLabel: 'Nov', meta: '1G' };
 
-  test('buckets every game by monthKey into one continuous calendar', () => {
-    const sections = buildSeasonCalendarSections({
-      months: [october, november],
+  test('skips games without a month key and anchors only requested months', () => {
+    const board = buildSeasonCalendarBoard({
+      months: [october],
       games: [
         game(22, { key: 'oct-22', monthKey: '2024-10' }),
         game(5, { key: 'nov-5', monthKey: '2024-11', dateLabel: 'Nov 5' }),
         game(6, { key: 'no-month' }),
       ],
     });
-    const keysIn = (section: (typeof sections)[number] | undefined): string[] =>
-      (section?.cells ?? []).flatMap((cell) =>
-        cell.kind === 'game' ? cell.games.map((entry) => entry.key) : [],
-      );
-    expect(sections).toHaveLength(2);
-    expect(sections[0]?.month.key).toBe('2024-10');
-    expect(keysIn(sections[0])).toEqual(['oct-22']);
-    expect(keysIn(sections[1])).toEqual(['nov-5']);
-  });
-
-  test('passes month context through to off-day titles', () => {
-    const sections = buildSeasonCalendarSections({
-      months: [october],
-      games: [game(22, { monthKey: '2024-10' })],
-      offDayTitle: ({ monthKey, day }) => `${monthKey} day ${String(day)}`,
-    });
-    const cell = sections[0]?.cells.find((entry) => entry.kind === 'off' && entry.day === 21);
-    expect(cell).toMatchObject({ kind: 'off', day: 21, title: '2024-10 day 21' });
+    const keysIn = board.cells.flatMap((cell) =>
+      cell.kind === 'game' ? cell.games.map((entry) => entry.key) : [],
+    );
+    expect(keysIn).toEqual(['oct-22', 'nov-5']);
+    expect(board.cells.map((cell) => cell.key)).toContain('2024-11-5');
+    expect(board.monthAnchors).toEqual({ '2024-10': '2024-10-20' });
   });
 });
 

@@ -98,10 +98,18 @@
     'cap-rush': '50% 50%',
     'full-court': '50% 45%',
   };
+  // Hero renders are 3:4 portraits; positions keep heads/balls in frame on
+  // both the tall desktop panel and the short mobile strip.
+  const heroImagePositionForMode: Record<string, string> = {
+    rewrite: '62% 34%',
+    classic: '55% 22%',
+    sandbox: '58% 40%',
+    havoc: '66% 16%',
+    'cap-rush': '60% 34%',
+    'full-court': '62% 30%',
+  };
   const selectedMode = $derived(tabModes.find((mode) => mode.id === selectedId) ?? tabModes[0]);
-  const selectedSaved = $derived(
-    selectedMode ? savedEntries[selectedMode.id] : undefined,
-  );
+  const selectedSaved = $derived(selectedMode ? savedEntries[selectedMode.id] : undefined);
   const selectedTag = $derived.by(() => {
     if (!selectedMode) return null;
     if (recent[0]?.mode === selectedMode.id) return 'Last played';
@@ -169,7 +177,7 @@
             src={heroArtSrc}
             alt=""
             fetchpriority="high"
-            style="object-position:{imagePositionForMode[selectedMode.id] ?? '50% 50%'}"
+            style="object-position:{heroImagePositionForMode[selectedMode.id] ?? '50% 50%'}"
             onerror={() => (heroArtFailed = true)}
           />
         {/key}
@@ -178,12 +186,7 @@
     <div class="home-hero-inner">
       <div class="home-topbar">
         <p class="home-wordmark">Hoop<span>&nbsp;Rush</span></p>
-        <div
-          class="home-tabs"
-          role="tablist"
-          aria-label="Game modes"
-          onkeydown={onTabKeydown}
-        >
+        <div class="home-tabs" role="tablist" aria-label="Game modes" onkeydown={onTabKeydown}>
           {#each tabModes as mode (mode.id)}
             <button
               type="button"
@@ -202,9 +205,7 @@
                 if (mode.solo) warmPlayersIndexForMode(mode.solo.href);
               }}
             >
-              {mode.label}{#if savedEntries[mode.id]}<span
-                  class="home-tab-badge"
-                  aria-hidden="true"
+              {mode.label}{#if savedEntries[mode.id]}<span class="home-tab-badge" aria-hidden="true"
                 ></span><span class="sr-only">(in progress)</span>{/if}
             </button>
           {/each}
@@ -229,9 +230,8 @@
               {#if selectedMode.discovery.highlights}
                 <p class="home-highlights">
                   {#each selectedMode.discovery.highlights as highlight, i (highlight)}
-                    {#if i > 0}<span class="home-highlight-sep" aria-hidden="true">|</span>{/if}<span
-                      >{highlight}</span
-                    >
+                    {#if i > 0}<span class="home-highlight-sep" aria-hidden="true">|</span
+                      >{/if}<span>{highlight}</span>
                   {/each}
                 </p>
               {/if}
@@ -394,9 +394,9 @@
 
     <footer class="home-credits">
       <p>
-        Photography: Boston City Archives · Ivan Radic · EvanCarroll ·
-        dejankrsmanovic · CarbonNYC · DaHuzyBru · arturodonate · Mack Male · jenschapter3 ·
-        burdakov.dmitry · Thomas James Caldwell · Håkan Dahlström.
+        Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
+        DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
+        Caldwell · Håkan Dahlström.
         <a href={staticAsset('/images/README.md')}>Full credits &amp; licenses</a>
       </p>
     </footer>
