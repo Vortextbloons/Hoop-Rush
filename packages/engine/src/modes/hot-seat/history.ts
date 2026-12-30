@@ -10,7 +10,7 @@ import {
   type StarPlayoffResult,
 } from '@hoop-rush/data-contracts';
 import { computeHotSeatStandings } from './projections.ts';
-import { formatStatLine, hotSeatPlayerStatsMap } from './phases/game-sim.ts';
+import { formatStatLine } from './phases/game-sim.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
 function playoffFinishCount(state: HotSeatState): {
@@ -46,7 +46,6 @@ function playoffFinishCount(state: HotSeatState): {
 }
 
 function awardsForState(state: HotSeatState): HotSeatAwardWinner[] {
-  const statsByPlayer = hotSeatPlayerStatsMap(state);
   const playersById = new Map(state.players.map((player) => [player.playerId, player]));
   const teamsById = new Map(state.teams.map((team) => [team.teamId, team]));
   const standings = computeHotSeatStandings(state);

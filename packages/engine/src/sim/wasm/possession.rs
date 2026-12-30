@@ -1,10 +1,4 @@
-﻿// Shared possession/trip kernel used by Havoc and Cap Rush.
-//
-// TypeScript prepares the team tables (the same `prepareTeam` output used by
-// the TypeScript reference stepper) and owns every mode rule through the hook
-// imports. Rust owns the per-trip state machine, seeded draws, clock, fouls,
-// shots, free throws, rebounds, continuations, and stat accounting.
-include!("possession-layout.gen.rs");
+﻿include!("possession-layout.gen.rs");
 
 static mut INPUT: [f64; CAPACITY] = [0.0; CAPACITY];
 static mut OUTPUT: [f64; OUTPUT_CAPACITY] = [0.0; OUTPUT_CAPACITY];
@@ -1096,11 +1090,6 @@ impl Trip<'_> {
             self.finish_plain(false, true);
             return;
         }
-        // Clock management from the second period on: a leading offense
-        // milks the clock (longer trips, fewer comeback possessions) and a
-        // trailing offense hurries. Without this, final margins carry the
-        // full independent-trip variance all game and elite teams convert
-        // wins at a compressed rate.
         let clock_factor = if self.period_index >= 1 && self.remaining <= 600.0 {
             if self.score_margin >= 20.0 {
                 1.35
@@ -2094,14 +2083,6 @@ pub extern "C" fn run_trip() -> u32 {
     0
 }
 
-// ---------------------------------------------------------------------------
-// Havoc battle kernel
-//
-// The battle kernel owns participant state, mutation execution, scoring
-// attribution, the event/scoring ledger, recorder totals, and tape decoding
-// inputs. TypeScript validates inputs, prepares team tables, and decodes the
-// final numeric records into the frozen wire contracts.
-// ---------------------------------------------------------------------------
 
 const BATTLE_SCRATCH_BYTES: usize = 1_048_576;
 const HAVOC_PERSONAL_FOUL_LIMIT: i32 = 6;

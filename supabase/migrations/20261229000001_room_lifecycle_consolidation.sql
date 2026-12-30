@@ -1,16 +1,3 @@
--- Consolidate the identical Draft Duel / Fixed Five / Havoc lifecycle steps
--- (leave, timeout resolve, verification challenge) into static helpers in
--- multiplayer_private, following the record_attempt / room_protocol_version
--- pattern: explicit p_kind allowlist, one static branch per mode table, no
--- dynamic SQL. Public signatures and grants, auth order, room locking, error
--- messages/codes, and the per-mode timeout_apply handlers are unchanged;
--- the public functions become thin wrappers over the helpers.
---
--- room_join is deliberately not consolidated: every statement touches mode
--- tables (room row lock, members, join attempts), so a CASE helper would
--- only triplicate its body inside one function for a near-zero saving. Its
--- shared steps (validate_code, require_actor, allocate_code via create)
--- already live in multiplayer_private.
 
 create or replace function multiplayer_private.require_member(p_kind text, p_room_id uuid)
 returns void language plpgsql set search_path = '' as $$

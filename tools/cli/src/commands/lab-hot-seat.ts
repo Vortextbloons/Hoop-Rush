@@ -13,7 +13,6 @@ import {
   type HotSeatCommand,
   type HotSeatPlayer,
   type HotSeatState,
-  type PlayerId,
   type Position,
   type Seed,
   type TradePlayer,
@@ -90,11 +89,11 @@ function buildInitialHotSeatLeague(args: {
     );
   }
   const half = args.teamCount / 2;
-  const selectedTeams = slots.map((slot, index) => ({
+  const selectedTeams: HotSeatInitialTeam[] = slots.map((slot, index) => ({
     teamId: franchiseIdSchema.parse(slot.franchiseId),
     displayName: slot.displayName,
     abbreviation: slot.franchiseId.slice(0, 3).toUpperCase(),
-    conference: (index < half ? 'east' : 'west'),
+    conference: index < half ? 'east' : 'west',
   }));
   const userTeamId =
     args.userTeamId !== undefined

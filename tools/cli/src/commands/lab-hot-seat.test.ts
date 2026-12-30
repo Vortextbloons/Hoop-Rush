@@ -20,9 +20,9 @@ describe('lab hot seat', () => {
     expect(payload.tradesExecuted).toBeGreaterThanOrEqual(1);
     expect(payload.draftPicksLogged).toBeGreaterThanOrEqual(8);
     expect(payload.champions).toHaveLength(4);
-    expect(payload.reportCard.receipts.map((receipt) => receipt.label)).toEqual(
-      expect.arrayContaining(['Best Draft Steal', 'Biggest Fleece']),
-    );
+    const receiptLabels = payload.reportCard.receipts.map((receipt) => receipt.label);
+    expect(receiptLabels).toContain('Best Draft Steal');
+    expect(receiptLabels).toContain('Biggest Fleece');
     expect(['Mandate Met', 'Mandate Missed']).toContain(
       payload.reportCard.receipts[0]?.label ?? '',
     );

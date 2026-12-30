@@ -116,7 +116,11 @@ function movePlayerHealth(
 ): void {
   const fromHealth = state.season.health[fromTeamId];
   const entry = fromHealth?.players[playerId];
-  if (fromHealth !== undefined) delete fromHealth.players[playerId];
+  if (fromHealth !== undefined) {
+    fromHealth.players = Object.fromEntries(
+      Object.entries(fromHealth.players).filter(([entryId]) => entryId !== playerId),
+    );
+  }
   let toHealth = state.season.health[toTeamId];
   if (toHealth === undefined) {
     toHealth = { teamId: toTeamId as FranchiseId, players: {}, trainingLoad: 20 };
@@ -407,7 +411,7 @@ function dispatchCommand(
           : `Rolled into ${next.seasonKey}.`,
         notes: [
           result.archive.championTeamId === null
-            ? `${result.archive.seasonKey}: champion ${result.archive.championTeamId ?? 'none'}`
+            ? `${result.archive.seasonKey}: champion none`
             : `${result.archive.seasonKey}: champion ${result.archive.championTeamName ?? result.archive.championTeamId}`,
         ],
       };

@@ -1,6 +1,5 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
-  type FranchiseId,
   type HotSeatContract,
   type HotSeatPlayer,
   type HotSeatState,

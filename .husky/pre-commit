@@ -1,3 +1,1 @@
-# GUI git integrations (Cursor etc.) may launch without Bun on PATH; skip
-# gracefully instead of failing the commit. Terminal commits run lint-staged.
 command -v bun >/dev/null 2>&1 && bun run lint-staged || echo "husky: Bun not found, skipping lint-staged"

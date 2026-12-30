@@ -9,7 +9,6 @@ import type {
 import type { EngineContext } from '../../../sim/kernel.ts';
 import {
   advancePlayoffRound,
-  openingSeries,
   playoffHomeTeamIdOf,
   playoffSeriesFields,
   seriesWinnerOf,

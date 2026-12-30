@@ -11,7 +11,7 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 PACKAGE_NAME = "_hoop_rush_import"
 if PACKAGE_NAME not in sys.modules:
     package = types.ModuleType(PACKAGE_NAME)
-    package.__path__ = [str(PACKAGE_DIR)]  # type: ignore[attr-defined]
+    package.__path__ = [str(PACKAGE_DIR)]
     package.__package__ = PACKAGE_NAME
     sys.modules[PACKAGE_NAME] = package
 

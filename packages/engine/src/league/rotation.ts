@@ -261,8 +261,8 @@ export interface RotationPlanOptions {
  * keeps rotation players (11th/12th men) on the floor instead of zeroing them
  * out whenever nobody is injured.
  */
-export function rotationForPlayers<T extends LeagueRotationPlayer>(
-  players: readonly T[],
+export function rotationForPlayers(
+  players: readonly LeagueRotationPlayer[],
   options: RotationPlanOptions,
 ): LeagueRotationSelection {
   const overrides = options.minuteTargets;

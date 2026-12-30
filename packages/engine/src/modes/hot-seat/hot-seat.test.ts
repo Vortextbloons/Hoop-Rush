@@ -18,6 +18,7 @@ import { simulatePlayerProgression } from '../../progression/index.ts';
 import { applyHotSeatCommand, createHotSeatState } from './index.ts';
 import { createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { scheduleForState } from './phases/game-sim.ts';
+import type { HotSeatInitialTeam } from './state.ts';
 import { executeHotSeatTrade } from './commands.ts';
 import { makeHotSeatDraftPick, runHotSeatDraft, startHotSeatDraft } from './phases/draft.ts';
 import { toTradeLeagueIndex, toTradeLeagueSnapshot } from './projections.ts';
@@ -35,13 +36,13 @@ function testSeed(label: string): Seed {
 function buildTestLeague(): HotSeatState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => {
+  const teams: HotSeatInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => {
     const teamId = franchiseIdSchema.parse(`team-0${String(teamIndex)}`);
     return {
       teamId,
       displayName: `Team ${String(teamIndex)}`,
       abbreviation: `T${String(teamIndex)}`,
-      conference: (teamIndex < TEAM_COUNT / 2 ? 'east' : 'west'),
+      conference: teamIndex < TEAM_COUNT / 2 ? 'east' : 'west',
     };
   });
   const players: HotSeatPlayer[] = [];

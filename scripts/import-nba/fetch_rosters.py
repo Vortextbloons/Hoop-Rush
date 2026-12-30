@@ -55,7 +55,7 @@ def _split_player_name(full_name: Any, nickname: Any) -> tuple[str, str]:
 try:
     from nba_api.stats.endpoints import commonteamroster, leaguestandings
     from nba_api.stats.static import teams as nba_static_teams
-except Exception as exc:  # pragma: no cover - import-time guard
+except Exception as exc:
     print(
         f"Could not import nba_api: {exc}\n"
         "Install with: pip install -r scripts/import-nba/requirements.txt",
@@ -67,36 +67,36 @@ except Exception as exc:  # pragma: no cover - import-time guard
 CURRENT_TEAM_COUNT = 30
 
 TEAM_CONFERENCES = {
-    "1610612738": ("East", "Atlantic"),   # Celtics
-    "1610612747": ("West", "Pacific"),    # Lakers
-    "1610612744": ("West", "Pacific"),    # Warriors
-    "1610612749": ("East", "Central"),    # Bucks
-    "1610612743": ("West", "Northwest"),  # Nuggets
-    "1610612760": ("West", "Northwest"),  # Thunder
-    "1610612748": ("East", "Southeast"),  # Heat
-    "1610612755": ("East", "Atlantic"),   # 76ers
-    "1610612751": ("East", "Atlantic"),   # Nets
-    "1610612752": ("East", "Atlantic"),   # Knicks
-    "1610612741": ("East", "Central"),    # Bulls
-    "1610612737": ("East", "Southeast"),  # Hawks
-    "1610612739": ("East", "Central"),    # Cavaliers
-    "1610612765": ("East", "Central"),    # Pistons
-    "1610612754": ("East", "Central"),    # Pacers
-    "1610612763": ("West", "Southwest"),  # Grizzlies
-    "1610612762": ("West", "Northwest"),  # Jazz
-    "1610612761": ("East", "Atlantic"),   # Raptors
-    "1610612750": ("West", "Northwest"),  # Timberwolves
-    "1610612757": ("West", "Northwest"),  # Trail Blazers
-    "1610612758": ("West", "Pacific"),    # Kings
-    "1610612756": ("West", "Pacific"),    # Suns
-    "1610612746": ("West", "Pacific"),    # Clippers
-    "1610612742": ("West", "Southwest"),  # Mavericks
-    "1610612745": ("West", "Southwest"),  # Rockets
-    "1610612740": ("West", "Southwest"),  # Pelicans
-    "1610612764": ("East", "Southeast"),  # Wizards
-    "1610612766": ("East", "Southeast"),  # Hornets
-    "1610612753": ("East", "Southeast"),  # Magic
-    "1610612759": ("West", "Southwest"),  # Spurs
+    "1610612738": ("East", "Atlantic"),
+    "1610612747": ("West", "Pacific"),
+    "1610612744": ("West", "Pacific"),
+    "1610612749": ("East", "Central"),
+    "1610612743": ("West", "Northwest"),
+    "1610612760": ("West", "Northwest"),
+    "1610612748": ("East", "Southeast"),
+    "1610612755": ("East", "Atlantic"),
+    "1610612751": ("East", "Atlantic"),
+    "1610612752": ("East", "Atlantic"),
+    "1610612741": ("East", "Central"),
+    "1610612737": ("East", "Southeast"),
+    "1610612739": ("East", "Central"),
+    "1610612765": ("East", "Central"),
+    "1610612754": ("East", "Central"),
+    "1610612763": ("West", "Southwest"),
+    "1610612762": ("West", "Northwest"),
+    "1610612761": ("East", "Atlantic"),
+    "1610612750": ("West", "Northwest"),
+    "1610612757": ("West", "Northwest"),
+    "1610612758": ("West", "Pacific"),
+    "1610612756": ("West", "Pacific"),
+    "1610612746": ("West", "Pacific"),
+    "1610612742": ("West", "Southwest"),
+    "1610612745": ("West", "Southwest"),
+    "1610612740": ("West", "Southwest"),
+    "1610612764": ("East", "Southeast"),
+    "1610612766": ("East", "Southeast"),
+    "1610612753": ("East", "Southeast"),
+    "1610612759": ("West", "Southwest"),
 }
 
 TEAM_ARENAS = {
@@ -133,36 +133,36 @@ TEAM_ARENAS = {
 }
 
 TEAM_COLORS = {
-    "1610612738": {"primary": "#007a33", "secondary": "#ba9653"},  # Celtics
-    "1610612747": {"primary": "#552583", "secondary": "#fdb927"},  # Lakers
-    "1610612744": {"primary": "#1d428a", "secondary": "#ffc72c"},  # Warriors
-    "1610612749": {"primary": "#00471b", "secondary": "#eee1c6"},  # Bucks
-    "1610612743": {"primary": "#0e2240", "secondary": "#fec524"},  # Nuggets
-    "1610612760": {"primary": "#007ac1", "secondary": "#ef3b24"},  # Thunder
-    "1610612748": {"primary": "#98002e", "secondary": "#f9a01b"},  # Heat
-    "1610612755": {"primary": "#006bb6", "secondary": "#ed174c"},  # 76ers
-    "1610612751": {"primary": "#000000", "secondary": "#ffffff"},  # Nets
-    "1610612752": {"primary": "#006bb6", "secondary": "#f58426"},  # Knicks
-    "1610612741": {"primary": "#ce1141", "secondary": "#000000"},  # Bulls
-    "1610612737": {"primary": "#e03a3e", "secondary": "#c1d32f"},  # Hawks
-    "1610612739": {"primary": "#860038", "secondary": "#fdbb30"},  # Cavaliers
-    "1610612765": {"primary": "#c8102e", "secondary": "#1d42ba"},  # Pistons
-    "1610612754": {"primary": "#002d62", "secondary": "#fdbb30"},  # Pacers
-    "1610612763": {"primary": "#5d76a9", "secondary": "#12173f"},  # Grizzlies
-    "1610612762": {"primary": "#002b5c", "secondary": "#f9a01b"},  # Jazz
-    "1610612761": {"primary": "#ce1141", "secondary": "#000000"},  # Raptors
-    "1610612750": {"primary": "#0c2340", "secondary": "#236192"},  # Timberwolves
-    "1610612757": {"primary": "#00788c", "secondary": "#e56020"},  # Trail Blazers
-    "1610612758": {"primary": "#5d2d92", "secondary": "#63727a"},  # Kings
-    "1610612756": {"primary": "#1d1160", "secondary": "#e56020"},  # Suns
-    "1610612746": {"primary": "#c8102e", "secondary": "#000000"},  # Clippers
-    "1610612742": {"primary": "#00538c", "secondary": "#002b5e"},  # Mavericks
-    "1610612745": {"primary": "#ce1141", "secondary": "#000000"},  # Rockets
-    "1610612740": {"primary": "#0c2340", "secondary": "#c8102e"},  # Pelicans
-    "1610612764": {"primary": "#00788c", "secondary": "#ef3b24"},  # Wizards
-    "1610612766": {"primary": "#1d428a", "secondary": "#c8102e"},  # Hornets
-    "1610612753": {"primary": "#00788c", "secondary": "#c4ced4"},  # Magic
-    "1610612759": {"primary": "#c4ced4", "secondary": "#000000"},  # Spurs
+    "1610612738": {"primary": "#007a33", "secondary": "#ba9653"},
+    "1610612747": {"primary": "#552583", "secondary": "#fdb927"},
+    "1610612744": {"primary": "#1d428a", "secondary": "#ffc72c"},
+    "1610612749": {"primary": "#00471b", "secondary": "#eee1c6"},
+    "1610612743": {"primary": "#0e2240", "secondary": "#fec524"},
+    "1610612760": {"primary": "#007ac1", "secondary": "#ef3b24"},
+    "1610612748": {"primary": "#98002e", "secondary": "#f9a01b"},
+    "1610612755": {"primary": "#006bb6", "secondary": "#ed174c"},
+    "1610612751": {"primary": "#000000", "secondary": "#ffffff"},
+    "1610612752": {"primary": "#006bb6", "secondary": "#f58426"},
+    "1610612741": {"primary": "#ce1141", "secondary": "#000000"},
+    "1610612737": {"primary": "#e03a3e", "secondary": "#c1d32f"},
+    "1610612739": {"primary": "#860038", "secondary": "#fdbb30"},
+    "1610612765": {"primary": "#c8102e", "secondary": "#1d42ba"},
+    "1610612754": {"primary": "#002d62", "secondary": "#fdbb30"},
+    "1610612763": {"primary": "#5d76a9", "secondary": "#12173f"},
+    "1610612762": {"primary": "#002b5c", "secondary": "#f9a01b"},
+    "1610612761": {"primary": "#ce1141", "secondary": "#000000"},
+    "1610612750": {"primary": "#0c2340", "secondary": "#236192"},
+    "1610612757": {"primary": "#00788c", "secondary": "#e56020"},
+    "1610612758": {"primary": "#5d2d92", "secondary": "#63727a"},
+    "1610612756": {"primary": "#1d1160", "secondary": "#e56020"},
+    "1610612746": {"primary": "#c8102e", "secondary": "#000000"},
+    "1610612742": {"primary": "#00538c", "secondary": "#002b5e"},
+    "1610612745": {"primary": "#ce1141", "secondary": "#000000"},
+    "1610612740": {"primary": "#0c2340", "secondary": "#c8102e"},
+    "1610612764": {"primary": "#00788c", "secondary": "#ef3b24"},
+    "1610612766": {"primary": "#1d428a", "secondary": "#c8102e"},
+    "1610612753": {"primary": "#00788c", "secondary": "#c4ced4"},
+    "1610612759": {"primary": "#c4ced4", "secondary": "#000000"},
 }
 
 
@@ -190,7 +190,6 @@ def fetch_team_definitions() -> list[dict[str, Any]]:
             )
         return out
 
-    # nba_api's static team registry is local package data, not a network request.
     teams = _do_fetch()
     write_cache("teams_static", teams)
     return teams
@@ -268,7 +267,7 @@ def fetch_roster(season: str, team_external_id: str) -> list[dict[str, Any]]:
         for _, row in df.iterrows():
             player_id = _safe_int(row.get("PLAYER_ID"))
             if player_id == 0:
-                continue  # historical seasons sometimes return NaN rows
+                continue
             full_name = str(_cell(row.get("PLAYER", ""))).strip()
             nickname = str(_cell(row.get("NICKNAME", ""))).strip()
             first, last = _split_player_name(full_name, nickname)
@@ -436,8 +435,6 @@ def run(season: str) -> None:
 
     import json
 
-    # Fail loudly on non-finite floats: Python's json would emit them as bare
-    # NaN/Infinity tokens, producing files strict parsers reject outright.
     json.dumps(roster_out, allow_nan=False)
     write_json(out / "roster.json", roster_out)
     print(f"  [OK] wrote roster.json ({len(roster_out)} players)")

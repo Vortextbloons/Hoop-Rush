@@ -113,7 +113,6 @@
         <div class="ui-mode-card-footer">{@render footer()}</div>
       </div>
     {:else if href !== null}
-      <!-- eslint-disable svelte/no-navigation-without-resolve -- forwarded, already-resolved href -->
       <a class="ui-mode-card-main" {href} {onclick}>
         {@render cardMedia()}
         {@render cardBody()}
@@ -122,7 +121,6 @@
         <a class="ui-mode-card-cta" {href} {onclick}>{@render ctaLabel()}</a>
         <div class="ui-mode-card-footer">{@render footer()}</div>
       </div>
-      <!-- eslint-enable svelte/no-navigation-without-resolve -->
     {:else if onclick !== undefined}
       <button class="ui-mode-card-main" type="button" aria-pressed={selected} {onclick}>
         {@render cardMedia()}
@@ -148,11 +146,9 @@
     {@render content()}
   </div>
 {:else if href !== null}
-  <!-- eslint-disable svelte/no-navigation-without-resolve -- forwarded, already-resolved href -->
   <a {...rest} {href} class={['ui-panel', 'ui-mode-card', className]} {...rootData} {onclick}>
     {@render content()}
   </a>
-  <!-- eslint-enable svelte/no-navigation-without-resolve -->
 {:else if onclick !== undefined}
   <button
     {...rest}
@@ -171,8 +167,6 @@
 {/if}
 
 <style>
-  /* Photo-backed editorial tile. Scoped overrides layer on top of the
-     foundations .ui-mode-card styles; class hooks are unchanged. */
   .ui-mode-card {
     border-radius: var(--ui-panel-radius, 0.875rem);
     background: var(--ui-panel-bg, var(--color-surface-2));
