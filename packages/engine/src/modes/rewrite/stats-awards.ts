@@ -10,6 +10,7 @@ import {
   seriesWinner,
 } from './internal.ts';
 import {
+  formatPerGame,
   gamesQualification,
   perGame,
   rewritePlayerAggregates,
@@ -42,7 +43,7 @@ export interface RewriteAwardBoard {
 }
 
 function statLineOf(agg: PlayerAggregate): string {
-  const line = (field: keyof PlayerAggregate): string => perGame(agg, field).toFixed(1);
+  const line = (field: keyof PlayerAggregate): string => formatPerGame(perGame(agg, field));
   return `${line('points')} PTS · ${line('rebounds')} REB · ${line('assists')} AST · ${line('steals')} STL · ${line('blocks')} BLK`;
 }
 
@@ -145,16 +146,24 @@ export function rewriteAwards(
   };
   const defensiveScore = (agg: PlayerAggregate): number => {
     const row = standingsByTeam.get(agg.teamId);
+    const winPct = row?.winPct ?? 0.5;
     const teamDef = rewriteTeamStats(state, agg.teamId).defRtg;
-    void row;
     const known = playerKnown(agg);
-    const defenseRating = known?.summaryRatings.defenseRating ?? 70;
+    const ratings = known?.detailedRatings;
+    const defenseRating =
+      ratings !== undefined
+        ? (ratings.perimeterDefense + ratings.interiorDefense) / 2
+        : (known?.summaryRatings.defenseRating ?? 70);
+    // Weighted toward disruption ratings and team defense so perimeter
+    // stoppers (steals + elite defensive ratings on elite defenses) are not
+    // buried by raw blocks and rebounds alone.
     return (
-      perGame(agg, 'steals') * 1.6 +
-      perGame(agg, 'blocks') * 2.1 +
-      perGame(agg, 'rebounds') * 0.35 +
-      (110 - (teamDef === 0 ? 108 : teamDef)) * 0.08 +
-      defenseRating * 0.04
+      perGame(agg, 'steals') * 1.8 +
+      perGame(agg, 'blocks') * 1.7 +
+      perGame(agg, 'rebounds') * 0.15 +
+      (110 - (teamDef === 0 ? 108 : teamDef)) * 0.14 +
+      defenseRating * 0.1 +
+      winPct * 3
     );
   };
   const sortedCandidates = (
@@ -180,8 +189,32 @@ export function rewriteAwards(
     (agg) =>
       `Disrupts possessions at the point of attack and the rim.${teamRecordText(agg.teamId)}`,
   );
+  // Sixth Man guard (mirrors Full Court): a starter miscast by rotation bugs
+  // must not win on bench volume, so candidates also cannot be one of their
+  // team's two heaviest minute loads.
+  const minutesByTeam = new Map<string, Array<{ playerId: string; mpg: number }>>();
+  for (const agg of aggregates) {
+    if (agg.gamesPlayed <= 0) continue;
+    const entry = { playerId: agg.playerId, mpg: agg.seconds / 60 / agg.gamesPlayed };
+    const list = minutesByTeam.get(agg.teamId);
+    if (list === undefined) minutesByTeam.set(agg.teamId, [entry]);
+    else list.push(entry);
+  }
+  const topTwoMinutesByTeam = new Map<string, ReadonlySet<string>>();
+  for (const [teamId, list] of minutesByTeam) {
+    if (list.length < 5) continue;
+    const topTwo = [...list]
+      .sort((a, b) => b.mpg - a.mpg)
+      .slice(0, 2)
+      .map((entry) => entry.playerId);
+    topTwoMinutesByTeam.set(teamId, new Set(topTwo));
+  }
+  const sixthEligible = (agg: PlayerAggregate): boolean =>
+    agg.starts * 2 < agg.gamesPlayed &&
+    !(topTwoMinutesByTeam.get(agg.teamId)?.has(agg.playerId) ?? false);
+  const sixthPool = qualified.filter(sixthEligible);
   const sixthCandidates = sortedCandidates(
-    qualified.filter((agg) => agg.starts * 2 < agg.gamesPlayed),
+    sixthPool.length > 0 ? sixthPool : qualified.filter((agg) => agg.starts * 2 < agg.gamesPlayed),
     (agg) =>
       perGame(agg, 'points') + perGame(agg, 'rebounds') * 0.4 + perGame(agg, 'assists') * 0.4,
     (agg) =>
@@ -190,26 +223,45 @@ export function rewriteAwards(
   const scoringCandidates = sortedCandidates(
     qualified,
     (agg) => perGame(agg, 'points'),
-    (agg) => `Led qualified scorers at ${perGame(agg, 'points').toFixed(1)} points per game.`,
+    (agg) => `Led qualified scorers at ${formatPerGame(perGame(agg, 'points'))} points per game.`,
   );
   const rookieCandidates = sortedCandidates(
     qualified.filter((agg) => playerKnown(agg)?.isRookie === true),
     mvpScore,
     (agg) => `Top rookie production in a ${String(agg.gamesPlayed)}-game debut season.`,
   );
+  // Most Improved blends the raw scoring jump with a minutes-adjusted jump
+  // (production above what the player's real per-minute rate predicts at his
+  // simulated workload), so a bigger role alone cannot win it. True rookies,
+  // short-baseline seasons (returning from a handful of real games), and the
+  // league MVP are ineligible.
+  const mvpWinnerId = mvpCandidates[0]?.playerId ?? null;
   const improvedCandidates = [...qualified]
-    .map((agg) => ({
-      agg,
-      gap: perGame(agg, 'points') - realPointsPerGame(playerKnown(agg) ?? ({} as RewritePlayer)),
-    }))
-    .filter((row) => row.gap > 0 && playerKnown(row.agg) !== undefined)
-    .sort((left, right) => right.gap - left.gap)
-    .map(({ agg, gap }) =>
+    .flatMap((agg) => {
+      const known = playerKnown(agg);
+      if (known?.anchors === undefined || known.isRookie === true) return [];
+      if (known.anchors.gamesPlayed < 20 || agg.playerId === mvpWinnerId) return [];
+      const realPpg = realPointsPerGame(known);
+      const simPpg = perGame(agg, 'points');
+      const rawGap = simPpg - realPpg;
+      const realMpg = realMinutesPerGame(known);
+      const simMpg = agg.gamesPlayed > 0 ? agg.seconds / 60 / agg.gamesPlayed : 0;
+      const minuteAdjustedGap = realMpg > 0 ? simPpg - realPpg * (simMpg / realMpg) : rawGap;
+      if (rawGap <= 0 || minuteAdjustedGap <= 0) return [];
+      const winPct = standingsByTeam.get(agg.teamId)?.winPct ?? 0.5;
+      const score = 0.5 * rawGap + 0.5 * minuteAdjustedGap + (winPct - 0.5) * 6;
+      return [{ agg, score }];
+    })
+    .sort(
+      (left, right) =>
+        right.score - left.score || (left.agg.playerId < right.agg.playerId ? -1 : 1),
+    )
+    .map(({ agg, score }) =>
       candidateOf(
         scenario,
         agg,
-        gap,
-        `Up from ${realPointsPerGame(playerKnown(agg) as RewritePlayer).toFixed(1)} real points per game to ${perGame(agg, 'points').toFixed(1)}.`,
+        score,
+        `Up from ${formatPerGame(realPointsPerGame(playerKnown(agg) as RewritePlayer))} real points per game to ${formatPerGame(perGame(agg, 'points'))}.`,
       ),
     );
   const clutchCandidates = [...qualified]
@@ -225,8 +277,8 @@ export function rewriteAwards(
         scenario,
         agg,
         agg.clutchProduction / Math.max(1, agg.clutchGames),
-        `Produced ${(agg.clutchProduction / Math.max(1, agg.clutchGames)).toFixed(1)} points+rebounds+assists per game in ${String(agg.clutchGames)} games decided by five or fewer.`,
-        `${(agg.clutchProduction / Math.max(1, agg.clutchGames)).toFixed(1)} clutch PTS+REB+AST · ${perGame(agg, 'points').toFixed(1)} PPG overall`,
+        `Produced ${formatPerGame(agg.clutchProduction / Math.max(1, agg.clutchGames))} points+rebounds+assists per game in ${String(agg.clutchGames)} games decided by five or fewer.`,
+        `${formatPerGame(agg.clutchProduction / Math.max(1, agg.clutchGames))} clutch PTS+REB+AST · ${formatPerGame(perGame(agg, 'points'))} PPG overall`,
       ),
     );
 
@@ -267,13 +319,15 @@ export function rewriteAwards(
     .slice(0, 5)
     .map((row) => ({
       playerId: null,
-      displayName: row.team.teamId === scenario.teamId ? scenario.coachName : row.team.displayName,
+      displayName:
+        row.team.coachName ??
+        (row.team.teamId === scenario.teamId ? scenario.coachName : row.team.displayName),
       teamId: row.team.teamId,
       teamName: row.team.displayName,
       isUserTeam: row.team.teamId === scenario.teamId,
       score: row.score,
-      summary: `${row.paceWins.toFixed(1)} pace wins against a ${String(row.expected)}-win roster-strength expectation.`,
-      statLine: `${String(row.stats.wins)}-${String(row.stats.losses)} · ${row.paceWins.toFixed(1)} pace wins`,
+      summary: `${formatPerGame(row.paceWins)} pace wins against a ${String(row.expected)}-win roster-strength expectation.`,
+      statLine: `${String(row.stats.wins)}-${String(row.stats.losses)} · ${formatPerGame(row.paceWins)} pace wins`,
     }));
 
   const pickPositional = (
@@ -351,7 +405,7 @@ export function rewriteAwards(
           scenario,
           agg,
           perGame(agg, 'points') + perGame(agg, 'rebounds') * 0.7 + perGame(agg, 'assists') * 0.7,
-          `Best postseason production (${perGame(agg, 'points').toFixed(1)} points per game) of the deciding round.${teamRecordText(agg.teamId)}`,
+          `Best postseason production (${formatPerGame(perGame(agg, 'points'))} points per game) of the deciding round.${teamRecordText(agg.teamId)}`,
         ),
       );
     return {

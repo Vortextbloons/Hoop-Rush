@@ -83,7 +83,7 @@ describe('full court game accounting', () => {
     const roster = fullCourtTestRoster('ot', 8, () => ({ rating: 74 }));
     const awayRoster = fullCourtTestRoster('ot-away', 8, () => ({ rating: 74 }));
     let found: FullCourtGameResult | null = null;
-    for (let attempt = 0; attempt < 60 && found === null; attempt += 1) {
+    for (let attempt = 0; attempt < 400 && found === null; attempt += 1) {
       const candidate = simulateFullCourtGame(
         fullCourtTestInput({
           seed: `ot-${String(attempt)}`,
@@ -94,7 +94,7 @@ describe('full court game accounting', () => {
       );
       if (candidate.overtimePeriods > 0) found = candidate;
     }
-    expect(found, 'expected an overtime game within 60 seeds').not.toBeNull();
+    expect(found, 'expected an overtime game within 400 seeds').not.toBeNull();
     if (found === null) return;
     expect(found.periodScores.home).toHaveLength(4 + found.overtimePeriods);
     expect(found.home.liveSeconds).toBe(fullCourtTeamSeconds(found.overtimePeriods));
@@ -304,10 +304,22 @@ describe('full court game accounting', () => {
       rating: 74,
       foulRate: 100,
     }));
-    const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({ seed: 'stuck-15', homeRoster: roster }),
-      ctx,
-    );
+    let recorded: ReturnType<typeof simulateRecordedFullCourtGame> | null = null;
+    for (let attempt = 15; attempt < 115 && recorded === null; attempt += 1) {
+      const candidate = simulateRecordedFullCourtGame(
+        fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }),
+        ctx,
+      );
+      if (
+        candidate.result.home.players.some((entry) => entry.emergencyContinuation) &&
+        candidate.result.home.technicalFouls === 1
+      ) {
+        recorded = candidate;
+      }
+    }
+    expect(recorded, 'expected a stuck-foul-out seed within 100 attempts').not.toBeNull();
+    if (recorded === null) return;
+    const { result, tape } = recorded;
     const player = result.home.players.find((entry) => entry.emergencyContinuation);
     expect(player?.fouls).toBe(FULL_COURT_FOUL_LIMIT);
     expect(result.home.technicalFouls).toBe(1);
@@ -940,9 +952,11 @@ describe('rotation allocation arithmetic', () => {
 });
 
 // Re-pinned with the 2026-11-28 fatigue curve; the digest covers the same fixture.
-const GOLDEN_FULL_COURT_HASH = 2750962307;
-const GOLDEN_FULL_COURT_HOME_POINTS = 88;
-const GOLDEN_FULL_COURT_HOME_SECONDS = [1803, 1869, 1907, 1693, 1924, 1484, 1396, 1247, 1077];
+// v30 recalibration: home-court edge, late-game clock management, smoothed
+// fatigue, anchored-3P and rebound-evidence rebalance.
+const GOLDEN_FULL_COURT_HASH = 1201810948;
+const GOLDEN_FULL_COURT_HOME_POINTS = 87;
+const GOLDEN_FULL_COURT_HOME_SECONDS = [2055, 2176, 1782, 1790, 1794, 1302, 1317, 1098, 1086];
 
 describe('full court serialized contracts', () => {
   it('parses recorded results and every tape event into the shared schemas', () => {

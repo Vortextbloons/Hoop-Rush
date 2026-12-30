@@ -44,10 +44,10 @@ describe('possession trip layout parity with the previous hand-written offsets',
 
   it('pins the derived section sizes and offsets', () => {
     expect(POSSESSION_STATIC_HEADER_DOUBLES).toBe(32);
-    expect(POSSESSION_DYNAMIC_HEADER_DOUBLES).toBe(12);
-    expect(POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET).toBe(12);
-    expect(POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET).toBe(12);
-    expect(POSSESSION_DYNAMIC_DOUBLES).toBe(12 + 2 * 10 + 2 * 10);
+    expect(POSSESSION_DYNAMIC_HEADER_DOUBLES).toBe(13);
+    expect(POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET).toBe(13);
+    expect(POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET).toBe(13);
+    expect(POSSESSION_DYNAMIC_DOUBLES).toBe(13 + 2 * 10 + 2 * 10);
     expect(POSSESSION_OUTPUT_HEADER_DOUBLES).toBe(16);
     expect(POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET).toBe(16);
     expect(POSSESSION_HOOK_SHOT_PLAN_DOUBLES).toBe(28);
@@ -102,6 +102,7 @@ describe('possession trip layout parity with the previous hand-written offsets',
       forcedActor: 7,
       passInterceptionChance: 9,
       rngState: 11,
+      scoreMargin: 12,
     });
   });
 
@@ -191,7 +192,7 @@ describe('possession trip layout parity with the previous hand-written offsets',
       'pub const HOOK_CAPACITY: usize = 64;',
       'pub const STAT_FIELDS: usize = 40;',
       'pub const MAX_UNITS: usize = 11;',
-      'pub const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET: usize = 12;',
+      'pub const POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET: usize = 13;',
       'pub const POSSESSION_OUTPUT_PERSONAL_FOULS_OFFSET: usize = 16;',
       'pub const POSSESSION_STAT_ZONE_ATTEMPTS: usize = 25;',
       'pub const POSSESSION_STAT_ZONE_MAKES: usize = 30;',

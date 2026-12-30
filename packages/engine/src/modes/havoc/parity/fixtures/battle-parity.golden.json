@@ -1,7 +1,7 @@
 {
-  "note": "Seeded result, tape, audit, and digest baseline after turnover and steal calibration.",
+  "note": "Seeded result, tape, audit, and digest baseline after turnover and steal calibration; re-pinned for the v30 recalibration (anchored-3P and rebound-evidence rebalance in shared prep).",
   "baseline": {
-    "engineVersion": "m3-engine-v29",
+    "engineVersion": "m3-engine-v30",
     "runtime": "Production Rust battle and possession runtime"
   },
   "scenarios": [
@@ -13,16 +13,16 @@
       "seed": "7f71e1007f71e1007f71e1007f71e100",
       "apron": null,
       "expected": {
-        "resultHash": "1122da112cd63795ee6a7edf9f870ce1",
-        "tapeHash": "3afa5b886435403cad105ff24f4fb3f8",
+        "resultHash": "1a0fb5659f2c5d415a184b33d1babef5",
+        "tapeHash": "1e24547f30bbf4d34dd87a4d3c9af0cf",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 88,
-          "awayPoints": 89,
+          "homePoints": 93,
+          "awayPoints": 107,
           "overtimePeriods": 0,
-          "tapeEvents": 602,
-          "tapeScoring": 97,
+          "tapeEvents": 578,
+          "tapeScoring": 113,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
@@ -30,7 +30,7 @@
         "inputDigest": "",
         "resultDigest": "",
         "tapeDigest": "",
-        "features": []
+        "features": ["foul-out"]
       }
     },
     {
@@ -41,24 +41,24 @@
       "seed": "7f71e1007f71e1007f71e1007f71e100",
       "apron": null,
       "expected": {
-        "resultHash": "8fc4be569670878a8547d9e4fa7abdc6",
-        "tapeHash": "2a808b5c57c02370b09e35763ad9bd8c",
+        "resultHash": "5a6bab3aae27aa66e8c5c538c4b521aa",
+        "tapeHash": "86474f305d5f0dccad05ed6a41ae2920",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 88,
-          "awayPoints": 89,
+          "homePoints": 93,
+          "awayPoints": 107,
           "overtimePeriods": 0,
-          "tapeEvents": 602,
-          "tapeScoring": 97,
+          "tapeEvents": 578,
+          "tapeScoring": 113,
           "auditOk": true,
           "findingCodes": [],
           "facts": 0
         },
         "inputDigest": "409e3301ed323d3d83e803d7848a5971",
-        "resultDigest": "f25e7f80632f0feca793005204844e50",
-        "tapeDigest": "7ec629ad77c1f729e3bcaae35be83ffd",
-        "features": []
+        "resultDigest": "d681148c2c14be206a1d9c4eadfe0cdc",
+        "tapeDigest": "7bcecec9cfad5ecde13e2dd7ace9f6d9",
+        "features": ["foul-out"]
       }
     },
     {
@@ -69,7 +69,7 @@
       "seed": "a4a2ba9ca4a2ba9ca4a2ba9ca4a2ba9c",
       "apron": null,
       "expected": {
-        "resultHash": "7c823075b781281969dcaa378773cda5",
+        "resultHash": "97e532175a806fcbe3d15b79ad9c75c7",
         "tapeHash": "b7e21a03ffc8af27d3eb34e5168c5873",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
@@ -84,7 +84,7 @@
           "facts": 0
         },
         "inputDigest": "8449dcd5cfbe39612e7af5d79cc25aa5",
-        "resultDigest": "aea7bcc3f00ef26f519b7031812686d3",
+        "resultDigest": "186dae05857f92819edff993474860d5",
         "tapeDigest": "558046169452d65250d33dd49b14c8e6",
         "features": ["clone-entered"]
       }
@@ -97,7 +97,7 @@
       "seed": "4cfeffe84cfeffe84cfeffe84cfeffe8",
       "apron": null,
       "expected": {
-        "resultHash": "58937b0c18617d48e6fd598a5b9db3bc",
+        "resultHash": "73daa18edfd4e5aa2c224f046b66f17e",
         "tapeHash": "d572155bd97d767f492332190afbc60b",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
@@ -112,7 +112,7 @@
           "facts": 0
         },
         "inputDigest": "753155afffa828cb435afdf5ff5cc71f",
-        "resultDigest": "61943d2e21cea03231f58dd0d66dd1fe",
+        "resultDigest": "3eb4cf88e5647d3c4c824b22f1defb18",
         "tapeDigest": "5730d9ec865ede38e1de4686285624bc",
         "features": ["clone-entered"]
       }
@@ -125,7 +125,7 @@
       "seed": "c343bd96c343bd96c343bd96c343bd96",
       "apron": null,
       "expected": {
-        "resultHash": "0bdf941463409368acbaf94e28ec6324",
+        "resultHash": "63ba3a927216b1469f23fd7446e9b462",
         "tapeHash": "380346f4e985de084d705f1699135ee4",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
@@ -140,7 +140,7 @@
           "facts": 0
         },
         "inputDigest": "6d0e912cc27a17b0d90d774e77fe5f1c",
-        "resultDigest": "97e3af3aceb555b6ab389470373a4cea",
+        "resultDigest": "bb7174f03ced414c7639bb3e292bbb60",
         "tapeDigest": "b680b6d516835fa1fd8eba8328561265",
         "features": ["fusion"]
       }
@@ -153,7 +153,7 @@
       "seed": "117eb33d117eb33d117eb33d117eb33d",
       "apron": null,
       "expected": {
-        "resultHash": "44da847b24ffb30758255ce5b321ea0b",
+        "resultHash": "c7edf09576bfe59139ec9a2fd21f3b25",
         "tapeHash": "844d89aa1d36e0cead4d16bc0fe2073a",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
@@ -168,7 +168,7 @@
           "facts": 0
         },
         "inputDigest": "aa5bc2c2b3d0a43675f261cc938739b2",
-        "resultDigest": "19d862796dad462d8d14816fd87204a9",
+        "resultDigest": "5777e983e8ad6c071aef8e092ac24a33",
         "tapeDigest": "594cb6b5226da9315ec1c62be47c21a5",
         "features": ["foul-out", "overtime"]
       }
@@ -181,7 +181,7 @@
       "seed": "f6ccebf1f6ccebf1f6ccebf1f6ccebf1",
       "apron": null,
       "expected": {
-        "resultHash": "e71fc5c072182f940a058c7642afeb90",
+        "resultHash": "8abf300e40a927223abce10c597f949e",
         "tapeHash": "f1102d791d4cdea55e0b7ac797687e49",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "741638a5a99a6e013d712db700467055",
@@ -196,7 +196,7 @@
           "facts": 0
         },
         "inputDigest": "0027a1a696b23fe20a0b55600a28c236",
-        "resultDigest": "47c7fe32f1e0cbaed122bcacd30e0422",
+        "resultDigest": "674a702813e0e79493739d8adb5e9258",
         "tapeDigest": "6de515580719863cd060cf3aa2cd5c48",
         "features": []
       }
@@ -213,23 +213,23 @@
         "targetSlot": "C"
       },
       "expected": {
-        "resultHash": "64a75ff61d872902a3913bf03a4f5606",
-        "tapeHash": "c2056f5969ae9ba542f9b707f43fe6a9",
+        "resultHash": "fa597f46aca064921526536c1a38e696",
+        "tapeHash": "edca392b70301987a6b2b06d84a973fb",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
-        "factsHash": "cd73d4d909d5065d67c0671f8941b949",
+        "factsHash": "741638a5a99a6e013d712db700467055",
         "summary": {
-          "homePoints": 98,
-          "awayPoints": 86,
+          "homePoints": 106,
+          "awayPoints": 100,
           "overtimePeriods": 0,
-          "tapeEvents": 593,
-          "tapeScoring": 104,
+          "tapeEvents": 571,
+          "tapeScoring": 111,
           "auditOk": true,
           "findingCodes": [],
-          "facts": 1
+          "facts": 0
         },
         "inputDigest": "d84207c9377b010599d6960f68523979",
-        "resultDigest": "5b604cd41fccc398a067f6ea52605b44",
-        "tapeDigest": "9370d2b0a7a1e7f438997b1aa66797a0",
+        "resultDigest": "124fbe708ed3e8247e7a468acf340b20",
+        "tapeDigest": "d68d99848f59fd18bc0fbdb2b010a274",
         "features": []
       }
     },
@@ -245,7 +245,7 @@
         "targetSlot": "C"
       },
       "expected": {
-        "resultHash": "3042b4159cfe4ec12fb948b3a54d4905",
+        "resultHash": "a9e310bfa67fefab4abeeb8da80126ef",
         "tapeHash": "0485171840838154feb85f22da652ae8",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "6a0d33450c7316d1efc4434b4e25f3f5",
@@ -260,7 +260,7 @@
           "facts": 11
         },
         "inputDigest": "5120a49998c10975b1fa6abf7f7981c9",
-        "resultDigest": "45732e37fc5d84dbbd4a5ba908db70c7",
+        "resultDigest": "bdf215c1e44b8565e422f78344eaf611",
         "tapeDigest": "13d31045cea1d709ffa6ee9b7f495e75",
         "features": []
       }
@@ -277,7 +277,7 @@
         "targetSlot": "C"
       },
       "expected": {
-        "resultHash": "1a0599b2dab240e694b9a4b4291b5782",
+        "resultHash": "be8deb00d52732343e20e3126e2f8f50",
         "tapeHash": "5426acd4e38a6b4833f525bea9dea124",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "f0196cc351c6895f34d424812c5a0fb3",
@@ -292,7 +292,7 @@
           "facts": 1
         },
         "inputDigest": "00f49fed46d769f9a2c44b0f8986c67d",
-        "resultDigest": "74808690728802ac0a2f351e48875f40",
+        "resultDigest": "5dc5541e2f15b59ae6d9363ca6b27f4e",
         "tapeDigest": "c3842f3bbd211fd758de7f094b70422b",
         "features": ["clone-entered"]
       }
@@ -309,7 +309,7 @@
         "targetSlot": "C"
       },
       "expected": {
-        "resultHash": "da851bbafef359467cfc3bb039a0382a",
+        "resultHash": "25f758b82f0c18441ff6ccee020d24a8",
         "tapeHash": "714f6443d2713847c958c659c5aac3f3",
         "auditHash": "5cf231f13eea60ad199a43bb27d133c1",
         "factsHash": "823602a8b4b7208c94719456345517b8",
@@ -324,7 +324,7 @@
           "facts": 12
         },
         "inputDigest": "8b6de365ce2489b1d8be7f9720e5fe75",
-        "resultDigest": "9cff1c645ac91ea8029c6dfe4e365fb4",
+        "resultDigest": "a1fbe12269157176abfdc72c06d372b2",
         "tapeDigest": "f4f8de14702b91808adbc1a682f8a3e4",
         "features": ["clone-entered"]
       }

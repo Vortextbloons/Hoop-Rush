@@ -10,7 +10,7 @@ export interface PositionResponsibilityModifiers {
   rimProtection: number;
 }
 
-export const ENGINE_VERSION = 'm3-engine-v29';
+export const ENGINE_VERSION = 'm3-engine-v30';
 
 export const ENGINE_CONSTANTS = {
   version: ENGINE_VERSION,
@@ -56,8 +56,8 @@ export const ENGINE_CONSTANTS = {
 
   threePointRateWeight: 0.35,
   eraZoneMixBlend: 0.55,
-  observedThreePointBlend: 0.55,
-  anchoredThreePointSkillRange: 0.06,
+  observedThreePointBlend: 0.7,
+  anchoredThreePointSkillRange: 0.075,
   threePointCalibrationOffset: -0.012,
   threePointEvidenceMinimum: 0.02,
   threePointLowVolumeThreshold: 0.06,
@@ -115,9 +115,9 @@ export const ENGINE_CONSTANTS = {
   offensiveReboundRimBonus: 0.045,
   offensiveReboundPerimeterPenalty: 0.04,
   reboundEvidenceMinutes: 1800,
-  reboundEvidenceMaxWeight: 0.45,
+  reboundEvidenceMaxWeight: 0.7,
   reboundEvidenceReferencePer36: 6,
-  reboundEvidenceMaxRateRatio: 2.5,
+  reboundEvidenceMaxRateRatio: 3,
 
   shotClockSeconds: 24,
   minimumTripSeconds: 1,

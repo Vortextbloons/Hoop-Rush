@@ -40,6 +40,7 @@ import {
   POSSESSION_DYNAMIC_PERSONAL_FOULS_OFFSET,
   POSSESSION_DYNAMIC_POSSESSION_START_INDEX,
   POSSESSION_DYNAMIC_RNG_STATE,
+  POSSESSION_DYNAMIC_SCORE_MARGIN,
   POSSESSION_DYNAMIC_SECONDS_REMAINING,
   POSSESSION_DYNAMIC_SHOT_CLOCK,
   POSSESSION_HOOK_DOUBLES,
@@ -1457,6 +1458,8 @@ function writeDynamic(runtime: Runtime, offense: SideIndex): void {
     POSSESSION_START_INDEX.get(ctx.possessionStart) ?? -1;
   values[POSSESSION_DYNAMIC_SHOT_CLOCK] = clock;
   values[POSSESSION_DYNAMIC_RNG_STATE] = layout.internalRng ? (ctx.rng.getState?.() ?? 0) >>> 0 : 0;
+  values[POSSESSION_DYNAMIC_SCORE_MARGIN] =
+    ctx.recorder.sides[offense].points - ctx.recorder.sides[offense === 0 ? 1 : 0].points;
   for (const side of [0, 1] as const) {
     const forced = ctx.apron?.forcedActor(ctx.teams[side]) ?? null;
     values[POSSESSION_DYNAMIC_FORCED_ACTOR + side] =

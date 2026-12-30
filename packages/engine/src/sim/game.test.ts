@@ -46,7 +46,7 @@ it('preserves neutral turnover and steal rates as offensive fouls change', () =>
 describe('game determinism and golden replay', () => {
   it('is stable across identical inputs (golden digest)', () => {
     const result = run('golden-1');
-    expect(fnv1a32(gameResultDigest(result))).toBe(GOLDEN_EQUAL_FIXTURE_V29_HASH);
+    expect(fnv1a32(gameResultDigest(result))).toBe(GOLDEN_EQUAL_FIXTURE_V30_HASH);
   });
   it('is stable for the strong-vs-weak fixture (golden digest)', () => {
     const { strong, weak } = buildStrongWeakFixture();
@@ -55,7 +55,7 @@ describe('game determinism and golden replay', () => {
       home: strong,
       away: weak,
     });
-    expect(fnv1a32(gameResultDigest(simulateGame(input, ctx)))).toBe(GOLDEN_STRONG_WEAK_V29_HASH);
+    expect(fnv1a32(gameResultDigest(simulateGame(input, ctx)))).toBe(GOLDEN_STRONG_WEAK_V30_HASH);
   });
   it('batch preparation preserves complete results and observations across seeds, teams, and profiles', () => {
     const simulate = createGameBatchSimulator(ctx);
@@ -229,5 +229,7 @@ describe('lineup strength across fixtures', () => {
 // Re-pinned for the intentional nonlinear skill-curve + reconstructed-3PT
 // skill change in shooting.ts (verified stable across repeated runs; all
 // determinism, accounting, and strength-ordering assertions still pass).
-const GOLDEN_EQUAL_FIXTURE_V29_HASH = 1445414039;
-const GOLDEN_STRONG_WEAK_V29_HASH = 1927004150;
+// v30 recalibration: home-court edge, late-game clock management, smoothed
+// fatigue, anchored-3P and rebound-evidence rebalance.
+const GOLDEN_EQUAL_FIXTURE_V30_HASH = 3314795085;
+const GOLDEN_STRONG_WEAK_V30_HASH = 2354248168;

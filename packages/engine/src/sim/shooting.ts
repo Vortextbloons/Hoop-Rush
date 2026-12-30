@@ -86,7 +86,9 @@ export function shotComponents(
       : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
-  const calibration = three ? C.threePointCalibrationOffset : 0;
+  // Anchored shooters already carry their real (contested) percentage in the
+  // base, so the generic calibration tax would double-count defense.
+  const calibration = three && !hasObserved ? C.threePointCalibrationOffset : 0;
   const floor =
     three && reconstructed !== undefined
       ? zone === 'cornerThree'

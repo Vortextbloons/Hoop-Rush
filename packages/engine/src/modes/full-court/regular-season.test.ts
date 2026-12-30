@@ -613,10 +613,12 @@ function completedSeason() {
 test('pins the regular-season and playoff seed digests', () => {
   const { lock, regular, scores } = completedSeason();
   // Re-pinned after the intentional nonlinear shooting change, and again
-  // after the ratings-v7.1 overall rework (new derivation versions + scale).
-  expect(String(lock.digest)).toBe('24648479234a4d4daa005bd37fe9d2c9');
+  // after the ratings-v7.1 overall rework (new derivation versions + scale),
+  // and again for the v30 recalibration (home-court edge, clock management,
+  // smoothed fatigue, anchored-3P and rebound-evidence rebalance).
+  expect(String(lock.digest)).toBe('a6e1aabb1a79516f56aebb45d68d0b0b');
   expect(String(lockFullCourtPlayoffs(lock, regular, scores).digest)).toBe(
-    'b5e37dbe604b2b6a0f2055b04f7aedae',
+    '239ace1c4ebe77f81abd11429a2b43ac',
   );
 });
 

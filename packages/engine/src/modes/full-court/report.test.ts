@@ -195,10 +195,17 @@ describe('Full Court game report', () => {
 
   it('attributes emergency technical points to the five on the floor', () => {
     const roster = fullCourtTestRoster('stuck', 5, () => ({ rating: 74, foulRate: 100 }));
-    const { result, tape } = simulateRecordedFullCourtGame(
-      fullCourtTestInput({ seed: 'stuck-15', homeRoster: roster }),
-      ctx,
-    );
+    let recorded: ReturnType<typeof simulateRecordedFullCourtGame> | null = null;
+    for (let attempt = 15; attempt < 115 && recorded === null; attempt += 1) {
+      const candidate = simulateRecordedFullCourtGame(
+        fullCourtTestInput({ seed: `stuck-${String(attempt)}`, homeRoster: roster }),
+        ctx,
+      );
+      if (candidate.tape.some((event) => event.kind === 'technical')) recorded = candidate;
+    }
+    expect(recorded, 'expected a stuck-foul-out seed within 100 attempts').not.toBeNull();
+    if (recorded === null) return;
+    const { result, tape } = recorded;
     expect(tape.some((event) => event.kind === 'technical')).toBe(true);
     const report = asPlayed(
       buildFullCourtGameReport({

@@ -216,10 +216,70 @@ export function rewriteCpuRotation(eligible: readonly RewritePlayer[]) {
   return { selected: rotation.map(({ player }) => player), allocation };
 }
 
-/** Greedy positional five from a ranked list (best first), slots PG..C. */
+/**
+ * Optimal positional five from a ranked list (best first), slots PG..C.
+ * Maximizes the summed rank weight of the five starters (so heavy-minute
+ * players start whenever a legal assignment includes them), then primary-
+ * position fits. A greedy PG-first pass could bench a 31-MPG guard because a
+ * higher-minute wing with SG eligibility filled the slot first; the DP over
+ * slot masks picks the best legal assignment instead. Falls back to the
+ * greedy pass when no legal assignment exists.
+ */
 export function pickStarters(
-  ranked: readonly { playerId: string; positions: { playable: readonly string[] } }[],
+  ranked: readonly {
+    playerId: string;
+    positions: { playable: readonly string[]; primary?: string };
+  }[],
 ): string[] {
+  interface State {
+    value: number;
+    fits: number;
+    slots: number[];
+  }
+  const slotCount = POSITION_SLOTS.length;
+  let dp: (State | undefined)[] = Array.from({ length: 1 << slotCount }, () => undefined);
+  dp[0] = { value: 0, fits: 0, slots: [] };
+  for (let index = 0; index < ranked.length; index += 1) {
+    const player = ranked[index];
+    if (player === undefined) continue;
+    const weight = ranked.length - index;
+    const next = [...dp];
+    for (let mask = 0; mask < dp.length; mask += 1) {
+      const current = dp[mask];
+      if (current === undefined) continue;
+      for (let slot = 0; slot < slotCount; slot += 1) {
+        if ((mask & (1 << slot)) !== 0) continue;
+        const position = POSITION_SLOTS[slot];
+        if (position === undefined || !canPlay(player.positions.playable as never, position)) {
+          continue;
+        }
+        const slots = [...current.slots];
+        slots[slot] = index;
+        const candidate: State = {
+          value: current.value + weight,
+          fits: current.fits + (player.positions.primary === position ? 1 : 0),
+          slots,
+        };
+        const previous = next[mask | (1 << slot)];
+        if (
+          previous === undefined ||
+          candidate.value > previous.value ||
+          (candidate.value === previous.value && candidate.fits > previous.fits)
+        ) {
+          next[mask | (1 << slot)] = candidate;
+        }
+      }
+    }
+    dp = next;
+  }
+  const best = dp[(1 << slotCount) - 1];
+  if (best !== undefined) {
+    return POSITION_SLOTS.map((_, slot) => {
+      const player = ranked[best.slots[slot] ?? -1];
+      if (player === undefined) throw new Error('rewrite: starter assignment missing a slot');
+      return player.playerId;
+    });
+  }
   const used = new Set<string>();
   const starters: string[] = [];
   for (const slot of POSITION_SLOTS) {

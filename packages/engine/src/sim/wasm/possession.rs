@@ -632,6 +632,7 @@ struct Trip<'a> {
     remaining: f64,
     started_remaining: f64,
     period_index: usize,
+    score_margin: f64,
     period_fouls: [f64; 2],
     personal: [[f64; 10]; 2],
     possession_start: usize,
@@ -1095,7 +1096,25 @@ impl Trip<'_> {
             self.finish_plain(false, true);
             return;
         }
-        let raw = self.c.mean_trip * (0.6 + self.rng.next() * 0.8);
+        // Clock management from the second period on: a leading offense
+        // milks the clock (longer trips, fewer comeback possessions) and a
+        // trailing offense hurries. Without this, final margins carry the
+        // full independent-trip variance all game and elite teams convert
+        // wins at a compressed rate.
+        let clock_factor = if self.period_index >= 1 && self.remaining <= 600.0 {
+            if self.score_margin >= 20.0 {
+                1.35
+            } else if self.score_margin >= 6.0 {
+                1.0 + ((self.score_margin - 6.0) * 0.025).min(0.45)
+            } else if self.score_margin <= -6.0 {
+                0.88
+            } else {
+                1.0
+            }
+        } else {
+            1.0
+        };
+        let raw = self.c.mean_trip * clock_factor * (0.6 + self.rng.next() * 0.8);
         let clamped = raw.max(self.c.min_trip).min(self.c.shot_clock);
         let sampled = clamped.min(self.remaining);
         let consumed = self.consume(sampled);
@@ -2040,6 +2059,7 @@ pub extern "C" fn run_trip() -> u32 {
         remaining: dynamic[POSSESSION_DYNAMIC_SECONDS_REMAINING],
         started_remaining: dynamic[POSSESSION_DYNAMIC_SECONDS_REMAINING],
         period_index: dynamic[POSSESSION_DYNAMIC_PERIOD_INDEX] as usize,
+        score_margin: dynamic[POSSESSION_DYNAMIC_SCORE_MARGIN],
         period_fouls: [
             dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS],
             dynamic[POSSESSION_DYNAMIC_PERIOD_FOULS + 1],
@@ -5506,6 +5526,7 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
         remaining: seconds,
         started_remaining: seconds,
         period_index: (battle.period - 1) as usize,
+        score_margin: 0.0,
         period_fouls: battle.period_fouls,
         personal: [[0.0; 10]; 2],
         possession_start: battle.possession_start,

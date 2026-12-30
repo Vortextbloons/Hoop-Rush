@@ -5,6 +5,7 @@ import {
   checkFullCourtGameResult,
   fullCourtGameDigest,
   runFullCourtGame,
+  simulateFullCourtGame,
   simulateRecordedFullCourtGame,
   type FullCourtTapeEvent,
 } from './game.ts';
@@ -146,6 +147,42 @@ describe('Full Court compact lineups', () => {
   });
 
   it('matches tape-derived facts across substitutions, technicals, and overtime', () => {
+    // The technical-foul fixture needs a seed that actually produces an
+    // emergency technical; search instead of pinning one recalibration-prone
+    // seed.
+    let technicalSeed = 'parity-stuck-2';
+    for (let attempt = 2; attempt < 102; attempt += 1) {
+      const candidateSeed = `parity-stuck-${String(attempt)}`;
+      const probe = simulateRecordedFullCourtGame(
+        fullCourtTestInput({
+          seed: candidateSeed,
+          homeRoster: fullCourtTestRoster('parity-stuck', 5, () => ({
+            rating: 74,
+            foulRate: 100,
+          })),
+        }),
+        ctx,
+      );
+      if (probe.tape.some((event) => event.kind === 'technical')) {
+        technicalSeed = candidateSeed;
+        break;
+      }
+      technicalSeed = candidateSeed;
+    }
+    let overtimeSeed = 'ot-91';
+    for (let attempt = 91; attempt < 491; attempt += 1) {
+      const candidateSeed = `ot-${String(attempt)}`;
+      const probe = simulateFullCourtGame(
+        fullCourtTestInput({
+          seed: candidateSeed,
+          homeRoster: fullCourtTestRoster('parity-ot-home', 10),
+          awayRoster: fullCourtTestRoster('parity-ot-away', 10, () => ({ rating: 71 })),
+        }),
+        ctx,
+      );
+      overtimeSeed = candidateSeed;
+      if (probe.overtimePeriods > 0) break;
+    }
     const cases: Array<{
       readonly name: string;
       readonly seed: string;
@@ -162,9 +199,9 @@ describe('Full Court compact lineups', () => {
       },
       {
         name: 'technical fouls',
-        seed: 'parity-stuck-2',
+        seed: technicalSeed,
         input: fullCourtTestInput({
-          seed: 'parity-stuck-2',
+          seed: technicalSeed,
           homeRoster: fullCourtTestRoster('parity-stuck', 5, () => ({
             rating: 74,
             foulRate: 100,
@@ -173,9 +210,9 @@ describe('Full Court compact lineups', () => {
       },
       {
         name: 'overtime',
-        seed: 'ot-91',
+        seed: overtimeSeed,
         input: fullCourtTestInput({
-          seed: 'ot-91',
+          seed: overtimeSeed,
           homeRoster: fullCourtTestRoster('parity-ot-home', 10),
           awayRoster: fullCourtTestRoster('parity-ot-away', 10, () => ({ rating: 71 })),
         }),

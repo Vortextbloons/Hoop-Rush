@@ -36,7 +36,7 @@
       .split('·')
       .map((part) => part.trim())
       .filter(Boolean)
-      .slice(0, 4)
+      .slice(0, 5)
       .map((part) => {
         const match = part.match(/^([+-]?\d+(?:\.\d+)?%?)\s+(.+)$/);
         if (match) return { value: match[1] ?? part, label: (match[2] ?? '').toUpperCase() };

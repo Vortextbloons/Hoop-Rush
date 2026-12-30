@@ -149,6 +149,7 @@ export const rewriteTeamRealStatsSchema = z.object({
 export const rewriteLeagueTeamSchema = z.object({
   teamId: franchiseIdSchema,
   displayName: z.string().min(1).max(96),
+  coachName: z.string().min(1).max(96).optional(),
   abbreviation: z.string().min(1).max(8),
   conference: z.enum(['east', 'west']),
   colors: rewriteTeamColorsSchema,

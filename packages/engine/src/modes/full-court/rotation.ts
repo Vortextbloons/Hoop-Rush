@@ -251,10 +251,9 @@ export function recoveredEnergy(energy: number, benchSeconds: number): number {
 }
 
 export function fatigueLevelOf(energy: number): number {
-  return Math.min(
-    FULL_COURT_FATIGUE_STEPS,
-    Math.max(0, Math.round((1 - clamp(energy, 0, 1)) * FULL_COURT_FATIGUE_STEPS)),
-  );
+  // Continuous level (0..6): integer steps made tired starters fall off
+  // rating cliffs mid-game, injecting run variance no real rotation has.
+  return clamp((1 - clamp(energy, 0, 1)) * FULL_COURT_FATIGUE_STEPS, 0, FULL_COURT_FATIGUE_STEPS);
 }
 
 /**
@@ -304,7 +303,7 @@ export function fatiguedPlayer(
   level: number,
   cache?: Map<number, SimulationPlayer>,
 ): SimulationPlayer {
-  const clamped = Math.min(FULL_COURT_FATIGUE_STEPS, Math.max(0, Math.round(level)));
+  const clamped = Math.round(clamp(level, 0, FULL_COURT_FATIGUE_STEPS) * 2) / 2;
   if (clamped === 0) return player;
   const cached = cache?.get(clamped);
   if (cached !== undefined) return cached;

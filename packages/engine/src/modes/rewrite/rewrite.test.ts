@@ -701,6 +701,124 @@ describe('rewrite simulation', () => {
   }, 60_000);
 });
 
+describe('rewrite most improved award', () => {
+  test('credits genuine per-minute improvement over role expansion, short baselines, and rookies', () => {
+    const baseScenario = fixtureScenario();
+    // Roster indexes on the user team: 0 = MVP lock with a modest jump,
+    // 1 = genuine improver at the same workload, 2 = role expander with a
+    // bigger raw jump but no per-minute gain, 3 = big jump off a 6-game
+    // baseline season, 4 = rookie with a big jump.
+    const overrides: Record<number, { ppg: number; mpg: number; gp: number; rookie?: boolean }> = {
+      0: { ppg: 28, mpg: 34, gp: 70 },
+      1: { ppg: 10, mpg: 30, gp: 70 },
+      2: { ppg: 10, mpg: 15, gp: 70 },
+      3: { ppg: 12, mpg: 25, gp: 6 },
+      4: { ppg: 8, mpg: 20, gp: 70, rookie: true },
+    };
+    const scenario: RewriteScenario = {
+      ...baseScenario,
+      teams: baseScenario.teams.map((team) => {
+        if (team.teamId !== baseScenario.teamId) return team;
+        return {
+          ...team,
+          roster: team.roster.map((player, index) => {
+            const override = overrides[index];
+            if (override === undefined) return player;
+            if (player.anchors === undefined) throw new Error('fixture player missing anchors');
+            return {
+              ...player,
+              isRookie: override.rookie ?? player.isRookie,
+              anchors: {
+                ...player.anchors,
+                pointsPerGame: override.ppg,
+                minutesPerGame: override.mpg,
+                gamesPlayed: override.gp,
+              },
+            };
+          }),
+        };
+      }),
+    };
+    const userTeam = scenario.teams.find((team) => team.teamId === scenario.teamId);
+    const oppTeam = scenario.teams.find((team) => team.teamId !== scenario.teamId);
+    if (userTeam === undefined || oppTeam === undefined) throw new Error('fixture teams missing');
+    const playerAt = (index: number) => {
+      const player = userTeam.roster[index];
+      if (player === undefined) throw new Error(`missing roster player ${String(index)}`);
+      return player;
+    };
+    const oppPlayer = oppTeam.roster[0];
+    if (oppPlayer === undefined) throw new Error('missing opponent player');
+    const oppLine: RewritePlayerBox = {
+      ...fakePlayerBox(oppPlayer.playerId, 10),
+      rebounds: 3,
+      assists: 2,
+      turnovers: 2,
+      fouls: 2,
+      fgm: 4,
+      fga: 9,
+      ftm: 2,
+      fta: 2,
+    };
+    const userLine = (
+      index: number,
+      points: number,
+      shooting: { fgm: number; fga: number; ftm: number; fta: number },
+      opts: { seconds?: number; rebounds?: number; assists?: number } = {},
+    ): RewritePlayerBox => ({
+      ...fakePlayerBox(playerAt(index).playerId, points),
+      seconds: opts.seconds ?? 1800,
+      rebounds: opts.rebounds ?? 3,
+      assists: opts.assists ?? 2,
+      turnovers: 2,
+      fouls: 2,
+      ...shooting,
+    });
+    const games = Array.from({ length: 10 }, (_, slotIndex) => {
+      const base = fakeRegularGame(slotIndex + 1, userTeam.teamId, oppTeam.teamId, 110, 90);
+      return {
+        ...base,
+        home: {
+          ...base.home,
+          players: [
+            userLine(
+              0,
+              32,
+              { fgm: 13, fga: 24, ftm: 6, fta: 7 },
+              { seconds: 2040, rebounds: 8, assists: 6 },
+            ),
+            userLine(1, 17, { fgm: 7, fga: 14, ftm: 3, fta: 3 }),
+            userLine(2, 19, { fgm: 8, fga: 17, ftm: 3, fta: 3 }),
+            userLine(3, 24, { fgm: 10, fga: 19, ftm: 4, fta: 4 }),
+            userLine(4, 20, { fgm: 8, fga: 16, ftm: 4, fta: 4 }, { seconds: 1680 }),
+          ],
+        },
+        away: { ...base.away, players: [oppLine] },
+      };
+    });
+
+    const state = createRewriteRun({
+      runId: 'rewrite-mip-run',
+      runSeed: RUN_SEED,
+      scenario,
+      nowIso: NOW,
+    });
+    state.games.push(...games);
+    state.completedRegularSlots = 82;
+
+    const { awards } = rewriteAwards(state, scenario);
+    const mvp = awards.find((award) => award.id === 'mvp');
+    expect(mvp?.winner?.playerId).toBe(playerAt(0).playerId);
+    const mip = awards.find((award) => award.id === 'most-improved');
+    expect(mip?.winner?.playerId).toBe(playerAt(1).playerId);
+    const candidateIds = (mip?.candidates ?? []).map((candidate) => candidate.playerId);
+    expect(candidateIds).not.toContain(playerAt(0).playerId);
+    expect(candidateIds).not.toContain(playerAt(2).playerId);
+    expect(candidateIds).not.toContain(playerAt(3).playerId);
+    expect(candidateIds).not.toContain(playerAt(4).playerId);
+  });
+});
+
 describe('rewrite player aggregates and roster stats', () => {
   function boxGame(
     scenario: RewriteScenario,

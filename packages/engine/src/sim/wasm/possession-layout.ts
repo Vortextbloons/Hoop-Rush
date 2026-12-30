@@ -86,7 +86,7 @@ export const POSSESSION_TRIP_LAYOUT = {
   // foul section and the evidence-state section follow it with offsets that
   // depend on the two side counts (see generated section constants).
   dynamicHeader: {
-    doubles: 12,
+    doubles: 13,
     fields: [
       { name: 'offense' },
       { name: 'secondsRemaining' },
@@ -97,6 +97,7 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'forcedActor', count: 2 },
       { name: 'passInterceptionChance', count: 2 },
       { name: 'rngState' },
+      { name: 'scoreMargin' },
     ],
   },
   // Output header written by `Trip::write_output` in possession.rs and read

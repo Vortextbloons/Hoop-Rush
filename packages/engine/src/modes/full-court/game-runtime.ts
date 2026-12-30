@@ -779,7 +779,9 @@ export function teamResult(runtime: RotationRuntime, recorder: GameRecorder): Fu
       fouls: line.fouls,
       diagnostics: line.diagnostics,
       energyRemaining: Math.round(energy * 1000) / 1000,
-      fatigueLevel: fatigueLevelOf(energy),
+      // Serialized fatigue level stays an integer step; the continuous level
+      // only drives the in-game rating penalty.
+      fatigueLevel: Math.round(fatigueLevelOf(energy)),
       foulsOut: (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT,
       emergencyContinuation: runtime.emergency[index] === true,
       ...(runtime.injured[index] === true ? { injuredInGame: true } : {}),

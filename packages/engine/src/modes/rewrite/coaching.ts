@@ -122,10 +122,11 @@ export interface RewriteRotationSelection {
 }
 
 /**
- * Rotation for a specific available player pool: the top ten by tier and real
- * workload (twelve when minute targets are pinned) share 240 minutes
- * proportionally to real workload (capped), starters are picked positionally
- * from the highest-minute players.
+ * Rotation for a specific available player pool: the top twelve by tier and
+ * real workload share 240 minutes proportionally to real workload (capped),
+ * starters are picked positionally from the highest-minute players. The
+ * twelve-man base keeps real rotation players (11th/12th men) on the floor
+ * instead of zeroing them out whenever nobody is injured.
  */
 export function rewriteRotationForPlayers(
   players: readonly RewritePlayer[],
@@ -151,7 +152,7 @@ export function rewriteRotationForPlayers(
       overallOf(right) - overallOf(left) ||
       (left.playerId < right.playerId ? -1 : 1),
   );
-  const active = prioritized.slice(0, hasOverrides ? 12 : 10);
+  const active = prioritized.slice(0, 12);
   let allocation: number[];
   if (hasOverrides) {
     // Honor manually pinned minute targets (clamped 0..40), then distribute remaining

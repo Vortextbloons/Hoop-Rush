@@ -1,3 +1,4 @@
+import type { EffectsHook } from '../../game/effects.ts';
 import { MAX_PERIODS_HARD_CAP } from '../../sim/clock.ts';
 import { ENGINE_CONSTANTS } from '../../sim/constants.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
@@ -87,6 +88,46 @@ export function simulateRecordedFullCourtGame(
   return { result: run.result, tape: run.tape ?? [] };
 }
 
+/**
+ * Home-court edge for league games, in effect millionths (+0.8% make
+ * probability for the home offense, −0.8% for the away offense). Without it
+ * home and road records are coin flips and no team can approach a real
+ * ~39–2 home mark. Applied at this layer so battle modes sharing the trip
+ * kernel are unaffected.
+ */
+export const FULL_COURT_HOME_COURT_MAKE_BONUS = 8_000;
+
+function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
+  return {
+    makeAdjustment(facts) {
+      return (
+        (base?.makeAdjustment(facts) ?? 0) +
+        (facts.offenseSide === 0
+          ? FULL_COURT_HOME_COURT_MAKE_BONUS
+          : -FULL_COURT_HOME_COURT_MAKE_BONUS)
+      );
+    },
+    turnoverAdjustment(facts) {
+      return base?.turnoverAdjustment(facts) ?? 0;
+    },
+    assistAdjustment(facts) {
+      return base?.assistAdjustment(facts) ?? 0;
+    },
+    setActiveUnits(homeUnit, awayUnit) {
+      base?.setActiveUnits(homeUnit, awayUnit);
+    },
+    recordStintSeconds(side, seconds, activeVersions) {
+      base?.recordStintSeconds(side, seconds, activeVersions);
+    },
+    recordTrip(facts) {
+      base?.recordTrip(facts);
+    },
+    halftime() {
+      base?.halftime();
+    },
+  };
+}
+
 export interface FullCourtGameRun {
   readonly result: FullCourtGameResult;
   readonly tape: readonly FullCourtTapeEvent[] | null;
@@ -171,7 +212,7 @@ export function runFullCourtGame(
   const inGameInjuries: FullCourtInGameInjury[] = [];
   const tacticalEffects = fullCourtTacticsEffects(options.effects, [homeTactics, awayTactics]);
   // The shared effects channel looks up player versions. Legacy rosters still use lineup tactics.
-  const effects =
+  const chosenEffects =
     tacticalEffects !== options.effects &&
     [homePlan, awayPlan].some((plan) =>
       plan.roster.some(
@@ -180,6 +221,14 @@ export function runFullCourtGame(
     )
       ? options.effects
       : tacticalEffects;
+  // Versionless legacy rosters cannot enter the effects channel at all (the
+  // prep step resolves shooter versions); keep their previous degradation.
+  const legacyVersionless = [homePlan, awayPlan].some((plan) =>
+    plan.roster.some(
+      (player, index) => plan.available[index] && player.playerVersionId === undefined,
+    ),
+  );
+  const effects = legacyVersionless ? chosenEffects : fullCourtHomeCourtEffects(chosenEffects);
   const ctx = createTripContext(
     possessionRng,
     recorder,

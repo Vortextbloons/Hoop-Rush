@@ -66,7 +66,7 @@ describe('havoc runtime smoke', () => {
     }
   });
 
-  it('pins default 24/24 results and tapes under engine v29', () => {
+  it('pins default 24/24 results and tapes under engine v30', () => {
     const context = createEngineContext();
     const fixture = simulateHavocGame(buildFixtureGameInput(), context);
     expect(havocGameResultDigest(fixture.result)).toBe(DEFAULT_HAVOC_RESULT_DIGEST);
@@ -91,9 +91,11 @@ describe('havoc runtime smoke', () => {
   });
 });
 
-const DEFAULT_HAVOC_RESULT_DIGEST = 'a2e4e75ee549b122046267c07a21deae';
-const DEFAULT_HAVOC_TAPE_DIGEST = 'ef52cc74691fc9f04f3e46a20805b844';
-const LOCKED_HAVOC_RESULT_DIGEST = 'f4763d856f904339eaea53336f896355';
+// Re-pinned for the v30 recalibration (anchored-3P and rebound-evidence
+// rebalance in shared prep; battle tapes for locked inputs are unchanged).
+const DEFAULT_HAVOC_RESULT_DIGEST = '63c93ba5f654cac90d4f0c9f45aa43f5';
+const DEFAULT_HAVOC_TAPE_DIGEST = '64347e4ecc87210a2aeac89c6091d5be';
+const LOCKED_HAVOC_RESULT_DIGEST = '5f602c9ffb143ab3a2d12795982e95ef';
 const LOCKED_HAVOC_TAPE_DIGEST = 'c327a9988880935c88e1951a7b5bf5e8';
-const LOCKED_NORMAL_RESULT_DIGEST = '0a57ac2276e26876ff8aa2b4e26e7272';
+const LOCKED_NORMAL_RESULT_DIGEST = 'f53d1bd0f18211340843bc32e5293be0';
 const LOCKED_NORMAL_TAPE_DIGEST = '178efb1eeec58dcab2058d84c890edce';

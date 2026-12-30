@@ -295,6 +295,16 @@ export function perGame(agg: PlayerAggregate, field: keyof PlayerAggregate): num
   return perGameValue(agg[field] as number, agg.gamesPlayed);
 }
 
+/**
+ * The one per-game display format for Rewrite (awards, leaderboards, roster
+ * surfaces): round once to one decimal, then render. Pre-rounding to two
+ * decimals before `toFixed(1)` double-rounds .x5 boundaries and drifts a
+ * tenth of a point between boards.
+ */
+export function formatPerGame(value: number): string {
+  return round1(value).toFixed(1);
+}
+
 export function trueShooting(line: Pick<PlayerAggregate, 'points' | 'fga' | 'fta'>): number {
   return trueShootingPct(line.points, line.fga, line.fta);
 }
@@ -390,7 +400,7 @@ export function rewriteRosterStats(
       playerId: agg.playerId,
       playerExternalId: player.playerExternalId,
       displayName: agg.displayName,
-      pos: player.positions.playable[0] ?? 'SF',
+      pos: player.positions.primary,
       gamesPlayed: agg.gamesPlayed,
       starts: agg.starts,
       ...countingStatsOf(agg),
@@ -480,7 +490,12 @@ export function rewriteLeaderboards(
     entries: playerEntries(
       qualified.map((agg) => {
         const value = round2(perGame(agg, field));
-        return { agg, value, displayValue: value.toFixed(1), secondary: gpSecondary(agg) };
+        return {
+          agg,
+          value,
+          displayValue: formatPerGame(perGame(agg, field)),
+          secondary: gpSecondary(agg),
+        };
       }),
     ),
   });
@@ -616,7 +631,12 @@ export function rewriteLeaderboards(
       entries: playerEntries(
         qualified.map((agg) => {
           const value = round2(perGame(agg, 'steals') + perGame(agg, 'blocks'));
-          return { agg, value, displayValue: value.toFixed(1), secondary: gpSecondary(agg) };
+          return {
+            agg,
+            value,
+            displayValue: formatPerGame(perGame(agg, 'steals') + perGame(agg, 'blocks')),
+            secondary: gpSecondary(agg),
+          };
         }),
       ),
     },
