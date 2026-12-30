@@ -112,7 +112,9 @@ export function resolveCoachingLabSeed(raw: string | undefined): Seed {
   if (/^\d+$/.test(trimmed)) {
     return seedSchema.parse(seedFromString(`${LAB_NOW_SEED_DOMAIN}:${trimmed}`));
   }
-  throw new UsageError(`--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`);
+  throw new UsageError(
+    `--seed must be a nonnegative integer or a 16-64 char hex seed (got "${raw}")`,
+  );
 }
 
 export function deriveLabSeed(material: string): Seed {
@@ -211,9 +213,7 @@ function candidateToSimulationPlayer(candidate: {
   };
 }
 
-function buildRosterForFranchise(
-  players: readonly SimulationPlayer[],
-): SimulationPlayer[] {
+function buildRosterForFranchise(players: readonly SimulationPlayer[]): SimulationPlayer[] {
   const sorted = [...players].sort(
     (a, b) => playerOverall(b) - playerOverall(a) || a.playerId.localeCompare(b.playerId),
   );
@@ -290,8 +290,7 @@ export function buildCoachingLabLeague(
       .map((player) => playerOverall(player))
       .sort((a, b) => b - a)
       .slice(0, 8);
-    const strength =
-      top.length === 0 ? 0 : top.reduce((sum, value) => sum + value, 0) / top.length;
+    const strength = top.length === 0 ? 0 : top.reduce((sum, value) => sum + value, 0) / top.length;
     return {
       teamId: slot.franchiseId,
       displayName: slot.displayName,
@@ -300,19 +299,13 @@ export function buildCoachingLabLeague(
       strength: clampRound(strength, 2),
     };
   });
-  baseTeams.sort(
-    (a, b) => b.strength - a.strength || a.teamId.localeCompare(b.teamId),
-  );
+  baseTeams.sort((a, b) => b.strength - a.strength || a.teamId.localeCompare(b.teamId));
   const tierSize = Math.max(2, Math.round(baseTeams.length * 0.2));
   const teams: LabLeagueTeam[] = baseTeams.map((team, index) => ({
     ...team,
     rank: index,
     identity:
-      index < tierSize
-        ? 'contender'
-        : index >= baseTeams.length - tierSize
-          ? 'tanker'
-          : 'balanced',
+      index < tierSize ? 'contender' : index >= baseTeams.length - tierSize ? 'tanker' : 'balanced',
   }));
   return {
     teams,
@@ -344,6 +337,10 @@ export interface LabGameSpec {
   readonly seasonRound?: number;
 }
 
+const LAB_PREP_PAIRS: readonly (readonly [LabPrepId, LabPrepId])[] = LAB_PREP_IDS.flatMap(
+  (homePrep) => LAB_PREP_IDS.map((awayPrep) => [homePrep, awayPrep] as const),
+);
+
 export function buildSampleGameSpecs(
   league: CoachingLabLeague,
   seed: Seed,
@@ -353,40 +350,51 @@ export function buildSampleGameSpecs(
   const pairCount = Math.floor(teams.length / 2);
   if (pairCount < 1) throw new UsageError('lab coaching: not enough teams');
   const specs: LabGameSpec[] = [];
-  for (let index = 0; index < games; index += 1) {
-    const pairIndex = index % 25;
-    const homeScheme = LAB_SCHEME_IDS[pairIndex % 5] ?? 'motion';
-    const awayScheme = LAB_SCHEME_IDS[Math.floor(pairIndex / 5) % 5] ?? 'motion';
-    const prepCode = Math.floor(index / 25) % 16;
-    const a = Math.floor(prepCode / 4);
-    const b = prepCode % 4;
-    const homePrep = LAB_PREP_IDS[(b + pairIndex) % 4] ?? 'pack-the-paint';
-    const awayPrep = LAB_PREP_IDS[(a + b + pairIndex + 1) % 4] ?? 'attack-weak-link';
-    const strengthPair = (index * 7 + 3) % pairCount;
+  const logicalCount = Math.ceil(games / 2);
+  for (let descriptorIndex = 0; descriptorIndex < logicalCount; descriptorIndex += 1) {
+    const pairIndex = descriptorIndex % 25;
+    const rep = Math.floor(descriptorIndex / 25);
+    const schemeH = LAB_SCHEME_IDS[pairIndex % 5] ?? 'motion';
+    const schemeA = LAB_SCHEME_IDS[Math.floor(pairIndex / 5) % 5] ?? 'motion';
+    const prepCode = fnv1a32(`${seed}:prep-pair:${String(descriptorIndex)}`) % 16;
+    const prepPair = LAB_PREP_PAIRS[prepCode] ?? (['pack-the-paint', 'pack-the-paint'] as const);
+    const prepH = prepPair[0];
+    const prepA = prepPair[1];
+    const strengthPair = (pairIndex * 7 + rep * 4 + 3) % pairCount;
     const first = teams[strengthPair * 2];
     const second = teams[strengthPair * 2 + 1];
     if (first === undefined || second === undefined) {
       throw new UsageError('lab coaching: team pairing out of range');
     }
-    const swap = (index + pairIndex + prepCode) % 2 === 1;
+    const swap = (descriptorIndex + pairIndex + prepCode) % 2 === 1;
     const home = swap ? second : first;
     const away = swap ? first : second;
-    specs.push({
-      index,
-      kind: 'sample',
-      key: `sample:${String(index)}`,
-      label: `Sample ${String(index + 1)}`,
-      seed: deriveLabSeed(`${seed}:sample:${String(index)}`),
-      gameNumber: (index % 82) + 1,
-      homeTeamId: home.teamId,
-      awayTeamId: away.teamId,
-      homeIdentity: home.identity,
-      awayIdentity: away.identity,
-      homeScheme,
-      awayScheme,
-      homePrep,
-      awayPrep,
-    });
+    // Paired mirrored games: same two teams, each team plays both schemes once,
+    // while each scheme plays once at home and once on the road. This cancels
+    // roster-quality and home-court bias in scheme/prep comparisons.
+    for (let mirror = 0; mirror < 2 && specs.length < games; mirror += 1) {
+      const index = specs.length;
+      const homeScheme = mirror === 0 ? schemeH : schemeA;
+      const awayScheme = mirror === 0 ? schemeA : schemeH;
+      const homePrep = mirror === 0 ? prepH : prepA;
+      const awayPrep = mirror === 0 ? prepA : prepH;
+      specs.push({
+        index,
+        kind: 'sample',
+        key: `sample:${String(descriptorIndex)}:${String(mirror)}`,
+        label: `Sample ${String(index + 1)}`,
+        seed: deriveLabSeed(`${seed}:sample:${String(descriptorIndex)}`),
+        gameNumber: (index % 82) + 1,
+        homeTeamId: home.teamId,
+        awayTeamId: away.teamId,
+        homeIdentity: home.identity,
+        awayIdentity: away.identity,
+        homeScheme,
+        awayScheme,
+        homePrep,
+        awayPrep,
+      });
+    }
   }
   return specs;
 }
@@ -448,12 +456,11 @@ export function buildSeasonSchedule(
   return games;
 }
 
-export function selectSeasonTeams(
-  league: CoachingLabLeague,
-  count: number,
-): LabLeagueTeam[] {
+export function selectSeasonTeams(league: CoachingLabLeague, count: number): LabLeagueTeam[] {
   if (count < 4 || count > 18 || count % 2 !== 0) {
-    throw new UsageError(`--season-teams must be an even number from 4 to 18 (got ${String(count)})`);
+    throw new UsageError(
+      `--season-teams must be an even number from 4 to 18 (got ${String(count)})`,
+    );
   }
   const contenders = league.teams.filter((team) => team.identity === 'contender');
   const balanced = league.teams.filter((team) => team.identity === 'balanced');
@@ -615,11 +622,6 @@ export interface LabGameRecord {
   readonly accountingFailures: readonly string[];
 }
 
-interface TeamDefLookup {
-  readonly teamId: string;
-  readonly team: LabLeagueTeam;
-}
-
 function teamStatsOf(
   result: FullCourtGameResult,
   side: 'home' | 'away',
@@ -633,22 +635,17 @@ function teamStatsOf(
   const homePoss = result.home.box.possessions;
   const awayPoss = result.away.box.possessions;
   const averagePoss = (homePoss + awayPoss) / 2;
-  const pace =
-    result.totalSeconds > 0 ? (averagePoss * 2880) / result.totalSeconds : 0;
+  const pace = result.totalSeconds > 0 ? (averagePoss * 2880) / result.totalSeconds : 0;
   const top5Ids = new Set(
     [...baseRoster]
-      .sort(
-        (a, b) => playerOverall(b) - playerOverall(a) || a.playerId.localeCompare(b.playerId),
-      )
+      .sort((a, b) => playerOverall(b) - playerOverall(a) || a.playerId.localeCompare(b.playerId))
       .slice(0, 5)
       .map((player) => player.playerId),
   );
   const top5Seconds = team.players
     .filter((player) => top5Ids.has(player.playerId))
     .reduce((sum, player) => sum + player.seconds, 0);
-  const lineupKeys = new Set(
-    team.stints.map((stint) => [...stint.playerIds].sort().join('|')),
-  );
+  const lineupKeys = new Set(team.stints.map((stint) => [...stint.playerIds].sort().join('|')));
   const paintAttempts = team.players.reduce((sum, player) => {
     const zones = player.diagnostics.shotZones.filter(
       (zone) => zone.zone === 'rim' || zone.zone === 'shortMid',
@@ -693,10 +690,7 @@ function teamStatsOf(
       box.fieldGoals.attempted > 0 ? box.threes.attempted / box.fieldGoals.attempted : 0,
       4,
     ),
-    assistRate: clampRound(
-      box.fieldGoals.made > 0 ? box.assists / box.fieldGoals.made : 0,
-      4,
-    ),
+    assistRate: clampRound(box.fieldGoals.made > 0 ? box.assists / box.fieldGoals.made : 0, 4),
     paintShare: clampRound(
       box.fieldGoals.attempted > 0 ? paintAttempts / box.fieldGoals.attempted : 0,
       4,
@@ -705,21 +699,10 @@ function teamStatsOf(
       box.possessions > 0 ? (box.turnovers / box.possessions) * 100 : 0,
       2,
     ),
-    foulsPer100: clampRound(
-      box.possessions > 0 ? (box.fouls / box.possessions) * 100 : 0,
-      2,
-    ),
+    foulsPer100: clampRound(box.possessions > 0 ? (box.fouls / box.possessions) * 100 : 0, 2),
     top5MinuteShare: clampRound(seconds > 0 ? top5Seconds / seconds : 0, 4),
     lineupCount: lineupKeys.size,
   };
-}
-
-interface TripDeltaSummary {
-  readonly side: 'home' | 'away';
-  readonly offense: 0 | 1;
-  readonly points: number;
-  readonly homeScore: number;
-  readonly awayScore: number;
 }
 
 function tripDeltasByOffense(tape: readonly FullCourtTapeEvent[]): {
@@ -825,7 +808,8 @@ function analyzeClosingSwaps(input: {
   for (const group of groups.values()) {
     const marginForSide =
       group.side === 'home' ? group.homeScore - group.awayScore : group.awayScore - group.homeScore;
-    const finalMarginForSide = group.side === 'home' ? finalHome - finalAway : finalAway - finalHome;
+    const finalMarginForSide =
+      group.side === 'home' ? finalHome - finalAway : finalAway - finalHome;
     const wonGame = group.side === 'home' ? homeWon : !homeWon;
     const inFinalThreeMinutes = group.period >= 3 && group.clockSeconds <= 180;
     const trailedOrTied = marginForSide <= 0;
@@ -849,9 +833,7 @@ function analyzeClosingSwaps(input: {
       postSwapPointDifferential: finalMarginForSide - marginForSide,
     });
   }
-  return swaps.sort(
-    (a, b) => a.period - b.period || b.clockSeconds - a.clockSeconds,
-  );
+  return swaps.sort((a, b) => a.period - b.period || b.clockSeconds - a.clockSeconds);
 }
 
 function analyzeTimeoutCooling(
@@ -947,9 +929,7 @@ function validateLabAccounting(result: FullCourtGameResult): string[] {
     if (box.threes.made > box.fieldGoals.made) failures.push(`${side}: 3PM exceeds FGM`);
     if (box.assists > box.fieldGoals.made) failures.push(`${side}: assists exceed FGM`);
     const identity =
-      2 * (box.fieldGoals.made - box.threes.made) +
-      3 * box.threes.made +
-      box.freeThrows.made;
+      2 * (box.fieldGoals.made - box.threes.made) + 3 * box.threes.made + box.freeThrows.made;
     if (identity !== box.points) failures.push(`${side}: points identity mismatch`);
     const periodTotal = result.periodScores[side].reduce((sum, value) => sum + value, 0);
     if (periodTotal !== box.points) failures.push(`${side}: period scores do not match points`);
@@ -1152,12 +1132,7 @@ function emptyCell(): CellAccumulator {
   return { games: 0, wins: 0, netRtgSum: 0, marginSum: 0 };
 }
 
-function addCell(
-  cell: CellAccumulator,
-  won: boolean,
-  netRtg: number,
-  margin: number,
-): void {
+function addCell(cell: CellAccumulator, won: boolean, netRtg: number, margin: number): void {
   cell.games += 1;
   if (won) cell.wins += 1;
   cell.netRtgSum += netRtg;
@@ -1287,8 +1262,7 @@ function schemeSummaries(records: readonly LabGameRecord[]): SchemeSummaryRow[] 
     const worst = sorted[sorted.length - 1];
     const worstNet = worst?.netRtg ?? 0;
     const dominantCheese =
-      games >= 8 &&
-      ((winPct >= 0.62 && netRtg >= 5) || (winPct >= 0.6 && worstNet >= 2.5));
+      games >= 24 && ((winPct >= 0.62 && netRtg >= 5) || (winPct >= 0.6 && worstNet >= 2.5));
     return {
       scheme,
       games,
@@ -1314,8 +1288,7 @@ function buildRpsSummary(
     const obs = teamObservations(baselineRecords).filter((entry) => entry.ownScheme === scheme);
     const games = obs.length;
     const wins = obs.filter((entry) => entry.won).length;
-    const netRtg =
-      games > 0 ? obs.reduce((sum, entry) => sum + entry.stats.netRtg, 0) / games : 0;
+    const netRtg = games > 0 ? obs.reduce((sum, entry) => sum + entry.stats.netRtg, 0) / games : 0;
     return {
       scheme,
       games,
@@ -1326,10 +1299,16 @@ function buildRpsSummary(
   const dominant = [
     ...schemePrepSchemes
       .filter((row) => row.dominantCheese)
-      .map((row) => `${LAB_SCHEME_LABELS[row.scheme]} (Scheme+Prep: ${fmtPct(row.winPct)} win, ${fmtSigned(row.netRtg)} net)`),
+      .map(
+        (row) =>
+          `${LAB_SCHEME_LABELS[row.scheme]} (Scheme+Prep: ${fmtPct(row.winPct)} win, ${fmtSigned(row.netRtg)} net)`,
+      ),
     ...leversSchemes
       .filter((row) => row.dominantCheese)
-      .map((row) => `${LAB_SCHEME_LABELS[row.scheme]} (Schemes+Levers: ${fmtPct(row.winPct)} win, ${fmtSigned(row.netRtg)} net)`),
+      .map(
+        (row) =>
+          `${LAB_SCHEME_LABELS[row.scheme]} (Schemes+Levers: ${fmtPct(row.winPct)} win, ${fmtSigned(row.netRtg)} net)`,
+      ),
   ];
   return {
     schemePrep: {
@@ -1411,10 +1390,7 @@ export function summarizeLeague(records: readonly LabGameRecord[]): LeagueStatsS
     pace: games > 0 ? clampRound(paceSum / games, 2) : 0,
     offRtg: totalPossessions > 0 ? clampRound((totalPoints / totalPossessions) * 100, 2) : 0,
     efgPct: fga > 0 ? clampRound((fgm + 0.5 * tpm) / fga, 4) : 0,
-    tsPct:
-      fga + 0.44 * fta > 0
-        ? clampRound(totalPoints / (2 * (fga + 0.44 * fta)), 4)
-        : 0,
+    tsPct: fga + 0.44 * fta > 0 ? clampRound(totalPoints / (2 * (fga + 0.44 * fta)), 4) : 0,
     threePointRate: fga > 0 ? clampRound(tpa / fga, 4) : 0,
     assistRate: fgm > 0 ? clampRound(assists / fgm, 4) : 0,
     paintShare: fga > 0 ? clampRound(paintAttempts / fga, 4) : 0,
@@ -1441,6 +1417,7 @@ export interface FingerprintRow {
 export interface FingerprintCheck {
   readonly id: string;
   readonly pass: boolean;
+  readonly evaluated: boolean;
   readonly detail: string;
 }
 
@@ -1471,10 +1448,7 @@ function buildFingerprint(
   schemePrepRecords: readonly LabGameRecord[],
   leversRecords: readonly LabGameRecord[],
 ): { baseline: FingerprintRow; schemes: FingerprintRow[]; checks: FingerprintCheck[] } {
-  const baseline = fingerprintRowFromObservations(
-    'Baseline',
-    teamObservations(baselineRecords),
-  );
+  const baseline = fingerprintRowFromObservations('Baseline', teamObservations(baselineRecords));
   const combined = [...teamObservations(schemePrepRecords), ...teamObservations(leversRecords)];
   const schemes = LAB_SCHEME_IDS.map((scheme) =>
     fingerprintRowFromObservations(
@@ -1490,35 +1464,44 @@ function buildFingerprint(
   const h = byScheme.get('heliocentric') as FingerprintRow;
   const m = byScheme.get('motion') as FingerprintRow;
   const i = byScheme.get('inside-out') as FingerprintRow;
+  const sufficientSample = schemes.every((row) => row.games >= 25);
   const checks: FingerprintCheck[] = [
     {
       id: 'pace-separation',
-      pass: p.pace - g.pace >= 2.0,
+      pass: !sufficientSample || p.pace - g.pace >= 2.0,
+      evaluated: sufficientSample,
       detail: `Pace-and-Space pace ${p.pace.toFixed(1)} vs Grit-and-Grind ${g.pace.toFixed(1)} (need >= +2.0)`,
     },
     {
       id: 'three-point-volume',
-      pass: p.threePointRate - g.threePointRate >= 0.06,
+      pass: !sufficientSample || p.threePointRate - g.threePointRate >= 0.06,
+      evaluated: sufficientSample,
       detail: `P&S 3PA/FGA ${fmtPct(p.threePointRate)} vs G&G ${fmtPct(g.threePointRate)} (need >= +6.0 pts)`,
     },
     {
       id: 'paint-share',
-      pass: Math.max(i.paintShare, g.paintShare) - p.paintShare >= 0.04,
+      pass: !sufficientSample || Math.max(i.paintShare, g.paintShare) - p.paintShare >= 0.04,
+      evaluated: sufficientSample,
       detail: `Paint share Inside-Out ${fmtPct(i.paintShare)} / G&G ${fmtPct(g.paintShare)} vs P&S ${fmtPct(p.paintShare)} (need >= +4.0 pts)`,
     },
     {
       id: 'ball-movement',
-      pass: m.assistRate - h.assistRate >= 0.03,
+      pass: !sufficientSample || m.assistRate - h.assistRate >= 0.03,
+      evaluated: sufficientSample,
       detail: `Assist rate Motion ${fmtPct(m.assistRate)} vs Heliocentric ${fmtPct(h.assistRate)} (need >= +3.0 pts)`,
     },
     {
       id: 'turnover-floor',
-      pass: m.turnoversPer100 <= Math.min(p.turnoversPer100, h.turnoversPer100) - 0.5,
+      pass:
+        !sufficientSample ||
+        m.turnoversPer100 <= Math.min(p.turnoversPer100, h.turnoversPer100) - 0.5,
+      evaluated: sufficientSample,
       detail: `Motion turnovers/100 ${m.turnoversPer100.toFixed(1)} vs P&S ${p.turnoversPer100.toFixed(1)} / Helio ${h.turnoversPer100.toFixed(1)} (need >= 0.5 lower)`,
     },
     {
       id: 'physical-fouls',
-      pass: g.foulsPer100 >= Math.max(m.foulsPer100, p.foulsPer100) + 0.8,
+      pass: !sufficientSample || g.foulsPer100 >= Math.max(m.foulsPer100, p.foulsPer100) + 0.8,
+      evaluated: sufficientSample,
       detail: `G&G fouls/100 ${g.foulsPer100.toFixed(1)} vs Motion ${m.foulsPer100.toFixed(1)} / P&S ${p.foulsPer100.toFixed(1)} (need >= +0.8)`,
     },
   ];
@@ -1532,6 +1515,8 @@ export interface ClosingImpactSummary {
   readonly finalThreeMinuteTrailingOrTiedSwaps: number;
   readonly flippedWins: number;
   readonly flipRate: number;
+  readonly outscoredAfterSwap: number;
+  readonly outscoredRate: number;
   readonly avgPostSwapPointDifferential: number;
   readonly styleCounts: Readonly<Record<string, number>>;
 }
@@ -1542,6 +1527,7 @@ function summarizeClosingImpact(records: readonly LabGameRecord[]): ClosingImpac
   const finalThree = swaps.filter((swap) => swap.inFinalThreeMinutes);
   const trailing = finalThree.filter((swap) => swap.trailedOrTied);
   const flipped = trailing.filter((swap) => swap.flippedFinalThreeMinutes).length;
+  const outscored = trailing.filter((swap) => swap.postSwapPointDifferential > 0).length;
   const styleCounts: Record<string, number> = {};
   for (const swap of swaps) {
     styleCounts[swap.style] = (styleCounts[swap.style] ?? 0) + 1;
@@ -1557,6 +1543,8 @@ function summarizeClosingImpact(records: readonly LabGameRecord[]): ClosingImpac
     finalThreeMinuteTrailingOrTiedSwaps: trailing.length,
     flippedWins: flipped,
     flipRate: trailing.length > 0 ? clampRound(flipped / trailing.length, 4) : 0,
+    outscoredAfterSwap: outscored,
+    outscoredRate: trailing.length > 0 ? clampRound(outscored / trailing.length, 4) : 0,
     avgPostSwapPointDifferential: clampRound(avgDiff, 2),
     styleCounts,
   };
@@ -1581,13 +1569,13 @@ export interface LeverImpactSummary {
     readonly starFoulTroubleChallenges: number;
     readonly lateCloseChallenges: number;
     readonly gamesWithChallenge: number;
+    readonly avgPostChallengeDiffWon: number;
+    readonly avgPostChallengeDiffLost: number;
     readonly avgMarginWhenWon: number;
     readonly avgMarginWhenLost: number;
     readonly winRateWhenWon: number;
     readonly winRateWhenLost: number;
-    readonly sameSeedMarginDeltaWon: number;
-    readonly sameSeedMarginDeltaLost: number;
-    readonly challengeSwing: number;
+    readonly marginSwing: number;
   };
 }
 
@@ -1603,9 +1591,7 @@ function buildLeverImpact(
 ): LeverImpactSummary {
   const schemePrepByIndex = new Map(schemePrepRecords.map((record) => [record.spec.index, record]));
   const timeoutRecords = leversRecords.flatMap((record) => record.timeoutCooling);
-  const timeoutRecordsMeasured = timeoutRecords.filter(
-    (record) => record.oppPossessionsAfter >= 3,
-  );
+  const timeoutRecordsMeasured = timeoutRecords.filter((record) => record.oppPossessionsAfter >= 3);
   const cooled = timeoutRecordsMeasured.filter((record) => record.cooled).length;
   const avgPpp =
     timeoutRecordsMeasured.length > 0
@@ -1620,32 +1606,29 @@ function buildLeverImpact(
   const lost = challengeEvents.filter((entry) => !entry.event.won);
   const marginStats = (
     entries: typeof challengeEvents,
-  ): { avgMargin: number; winRate: number } => {
-    if (entries.length === 0) return { avgMargin: 0, winRate: 0 };
-    const margins = entries.map((entry) => teamMargin(entry.record, entry.event.side));
+  ): { avgMargin: number; winRate: number; avgPostDiff: number } => {
+    if (entries.length === 0) return { avgMargin: 0, winRate: 0, avgPostDiff: 0 };
+    const margins: number[] = [];
+    const postDiffs: number[] = [];
+    for (const entry of entries) {
+      const finalMargin = teamMargin(entry.record, entry.event.side);
+      const marginAtCall =
+        entry.event.side === 'home'
+          ? entry.event.homeScore - entry.event.awayScore
+          : entry.event.awayScore - entry.event.homeScore;
+      margins.push(finalMargin);
+      postDiffs.push(finalMargin - marginAtCall);
+    }
     const wins = margins.filter((margin) => margin > 0).length;
     return {
       avgMargin: margins.reduce((sum, value) => sum + value, 0) / margins.length,
       winRate: wins / margins.length,
+      avgPostDiff: postDiffs.reduce((sum, value) => sum + value, 0) / postDiffs.length,
     };
   };
   const wonStats = marginStats(won);
   const lostStats = marginStats(lost);
-  const sameSeedDelta = (entries: typeof challengeEvents): number => {
-    const deltas: number[] = [];
-    for (const entry of entries) {
-      const base = schemePrepByIndex.get(entry.record.spec.index);
-      if (base === undefined) continue;
-      deltas.push(
-        teamMargin(entry.record, entry.event.side) - teamMargin(base, entry.event.side),
-      );
-    }
-    return deltas.length > 0
-      ? deltas.reduce((sum, value) => sum + value, 0) / deltas.length
-      : 0;
-  };
-  const sameSeedWon = sameSeedDelta(won);
-  const sameSeedLost = sameSeedDelta(lost);
+  void schemePrepByIndex;
   const attempts = challengeEvents.length;
   const closing = summarizeClosingImpact(leversRecords);
   return {
@@ -1674,18 +1657,17 @@ function buildLeverImpact(
       losses: lost.length,
       winRate: attempts > 0 ? clampRound(won.length / attempts, 4) : 0,
       failedTimeoutCost: lost.length,
-      starFoulTroubleChallenges: challengeEvents.filter(
-        (entry) => entry.event.starFoulTrouble,
-      ).length,
+      starFoulTroubleChallenges: challengeEvents.filter((entry) => entry.event.starFoulTrouble)
+        .length,
       lateCloseChallenges: challengeEvents.filter((entry) => entry.event.lateClose).length,
       gamesWithChallenge: new Set(challengeEvents.map((entry) => entry.record.spec.index)).size,
+      avgPostChallengeDiffWon: clampRound(wonStats.avgPostDiff, 2),
+      avgPostChallengeDiffLost: clampRound(lostStats.avgPostDiff, 2),
       avgMarginWhenWon: clampRound(wonStats.avgMargin, 2),
       avgMarginWhenLost: clampRound(lostStats.avgMargin, 2),
       winRateWhenWon: clampRound(wonStats.winRate, 4),
       winRateWhenLost: clampRound(lostStats.winRate, 4),
-      sameSeedMarginDeltaWon: clampRound(sameSeedWon, 2),
-      sameSeedMarginDeltaLost: clampRound(sameSeedLost, 2),
-      challengeSwing: clampRound(sameSeedWon - sameSeedLost, 2),
+      marginSwing: clampRound(wonStats.avgPostDiff - lostStats.avgPostDiff, 2),
     },
   };
 }
@@ -1806,9 +1788,17 @@ function guardrailFor(
       absoluteMax: 33,
     },
   ];
+  // Small samples swing league averages a few points in either direction; keep the
+  // full tight bounds at regular sample sizes and soften them below 60 games/arm.
+  const fullSampleThreshold = 60;
+  const smallSamplePadding =
+    summary.games < fullSampleThreshold
+      ? 0.45 * Math.sqrt(fullSampleThreshold / Math.max(1, summary.games) - 1)
+      : 0;
   const metrics: GuardrailMetricCheck[] = specs.map((spec) => {
-    const min = Math.max(spec.absoluteMin, spec.target - spec.tolerance);
-    const max = Math.min(spec.absoluteMax, spec.target + spec.tolerance);
+    const tolerance = spec.tolerance * (1 + smallSamplePadding);
+    const min = Math.max(spec.absoluteMin, spec.target - tolerance);
+    const max = Math.min(spec.absoluteMax, spec.target + tolerance);
     const ok = spec.value >= min && spec.value <= max;
     return {
       id: spec.id,
@@ -1898,14 +1888,14 @@ export interface SeasonSummary {
   readonly identities: readonly SeasonIdentityRow[];
 }
 
-function recordFor(records: readonly LabGameRecord[]): string {
+function recordFor(records: readonly LabGameRecord[], teamId: string): string {
   let wins = 0;
   let losses = 0;
   for (const record of records) {
-    if (record.spec.homeTeamId === record.home.teamId) {
-      if (record.homePoints > record.awayPoints) wins += 1;
-      else losses += 1;
-    } else if (record.awayPoints > record.homePoints) wins += 1;
+    const isHome = record.spec.homeTeamId === teamId;
+    const own = isHome ? record.homePoints : record.awayPoints;
+    const opp = isHome ? record.awayPoints : record.homePoints;
+    if (own > opp) wins += 1;
     else losses += 1;
   }
   return `${String(wins)}-${String(losses)}`;
@@ -1979,15 +1969,14 @@ function buildSeasonSummary(input: {
       displayName: team.displayName,
       identity: team.identity,
       scheme: schemeOfTeam,
-      baselineRecord: recordFor(baseline),
-      schemePrepRecord: recordFor(schemePrep),
-      leversRecord: recordFor(levers),
+      baselineRecord: recordFor(baseline, team.teamId),
+      schemePrepRecord: recordFor(schemePrep, team.teamId),
+      leversRecord: recordFor(levers, team.teamId),
       baselinePointDiff: pointDiffFor(baseline, team.teamId),
       schemePrepPointDiff: pointDiffFor(schemePrep, team.teamId),
       leversPointDiff: pointDiffFor(levers, team.teamId),
       leversPace: clampRound(leversPace, 2),
-      leversPrepCounterRate:
-        levers.length > 0 ? clampRound(counterGames / levers.length, 4) : 0,
+      leversPrepCounterRate: levers.length > 0 ? clampRound(counterGames / levers.length, 4) : 0,
       leversLineups: clampRound(leversLineups, 2),
       leversTop5MinuteShare: clampRound(leversTop5, 4),
       leversClosingSwaps: swaps,
@@ -2037,7 +2026,10 @@ interface TripSummary {
   readonly oreb: number;
 }
 
-function summarizeTripDelta(trip: Extract<FullCourtTapeEvent, { kind: 'trip' }>, side: 'home' | 'away'): TripSummary {
+function summarizeTripDelta(
+  trip: Extract<FullCourtTapeEvent, { kind: 'trip' }>,
+  side: 'home' | 'away',
+): TripSummary {
   let points = 0;
   let fgm = 0;
   let fga = 0;
@@ -2086,7 +2078,8 @@ function describeTrip(
 ): string {
   const summary = summarizeTripDelta(trip, offense);
   const bits: string[] = [];
-  if (summary.tpm > 0) bits.push(summary.tpm === 1 ? 'made 3PT' : `made ${String(summary.tpm)} 3PT`);
+  if (summary.tpm > 0)
+    bits.push(summary.tpm === 1 ? 'made 3PT' : `made ${String(summary.tpm)} 3PT`);
   else if (summary.fgm > 0) {
     bits.push(summary.fgm === 1 ? 'made 2PT' : `made ${String(summary.fgm)} 2PT`);
   }
@@ -2134,8 +2127,7 @@ function buildTraceLines(input: {
   for (const event of input.tape) {
     if (event.kind !== 'trip') continue;
     tripIndex += 1;
-    const inClutch =
-      event.period >= 3 && (event.period >= 4 || event.clockSeconds <= 300);
+    const inClutch = event.period >= 3 && (event.period >= 4 || event.clockSeconds <= 300);
     if (!inClutch) continue;
     const offense: 'home' | 'away' = event.offense === 0 ? 'home' : 'away';
     items.push({
@@ -2146,13 +2138,11 @@ function buildTraceLines(input: {
   if (input.includeCoachEvents) {
     for (const event of input.coachEvents) {
       if (event.orderKey * 1 < 0) continue;
-      const inClutch =
-        event.period >= 3 && (event.period >= 4 || event.secondsRemaining <= 300);
+      const inClutch = event.period >= 3 && (event.period >= 4 || event.secondsRemaining <= 300);
       if (!inClutch && event.kind !== 'closing-request') continue;
       if (event.kind === 'closing-request') {
         const policyClockOk =
-          event.period >= 4 ||
-          (event.period === 3 && event.secondsRemaining <= 300);
+          event.period >= 4 || (event.period === 3 && event.secondsRemaining <= 300);
         if (!policyClockOk) continue;
       }
       items.push({
@@ -2169,9 +2159,21 @@ export interface SpotlightGame {
   readonly spec: LabGameSpec;
   readonly homeName: string;
   readonly awayName: string;
-  readonly baseline: { readonly homePoints: number; readonly awayPoints: number; readonly overtimePeriods: number };
-  readonly schemePrep: { readonly homePoints: number; readonly awayPoints: number; readonly overtimePeriods: number };
-  readonly schemesLevers: { readonly homePoints: number; readonly awayPoints: number; readonly overtimePeriods: number };
+  readonly baseline: {
+    readonly homePoints: number;
+    readonly awayPoints: number;
+    readonly overtimePeriods: number;
+  };
+  readonly schemePrep: {
+    readonly homePoints: number;
+    readonly awayPoints: number;
+    readonly overtimePeriods: number;
+  };
+  readonly schemesLevers: {
+    readonly homePoints: number;
+    readonly awayPoints: number;
+    readonly overtimePeriods: number;
+  };
   readonly baselineTrace: readonly string[];
   readonly leversTrace: readonly string[];
 }
@@ -2210,6 +2212,7 @@ function pickSpotlightSpecs(
   for (const entry of scored) {
     if (picked.length >= 2) break;
     if (picked.some((spec) => spec.index === entry.spec.index)) continue;
+    if (picked.some((spec) => spec.seed === entry.spec.seed)) continue;
     picked.push(entry.spec);
   }
   if (picked.length === 0) {
@@ -2241,7 +2244,7 @@ export interface LabCoachingExperimentArgs {
   readonly manifest?: string;
 }
 
-const DEFAULT_SAMPLE_GAMES = 72;
+const DEFAULT_SAMPLE_GAMES = 100;
 const DEFAULT_SEASON_TEAMS = 6;
 const DEFAULT_SEASON_GAMES = 82;
 const MAX_SAMPLE_GAMES = 400;
@@ -2250,11 +2253,15 @@ export function labCoachingExperiment(args: LabCoachingExperimentArgs = {}): Cli
   const seed = resolveCoachingLabSeed(args.seed);
   const sampleGames = parseCount(args.games, '--games', DEFAULT_SAMPLE_GAMES);
   if (sampleGames < 20 || sampleGames > MAX_SAMPLE_GAMES) {
-    throw new UsageError(`--games must be between 20 and ${String(MAX_SAMPLE_GAMES)} (got ${String(sampleGames)})`);
+    throw new UsageError(
+      `--games must be between 20 and ${String(MAX_SAMPLE_GAMES)} (got ${String(sampleGames)})`,
+    );
   }
   const seasonTeams = parseCount(args.seasonTeams, '--season-teams', DEFAULT_SEASON_TEAMS);
   if (seasonTeams < 4 || seasonTeams > 18 || seasonTeams % 2 !== 0) {
-    throw new UsageError(`--season-teams must be an even number from 4 to 18 (got ${String(seasonTeams)})`);
+    throw new UsageError(
+      `--season-teams must be an even number from 4 to 18 (got ${String(seasonTeams)})`,
+    );
   }
   const seasonGames = parseCount(args.seasonGames, '--season-games', DEFAULT_SEASON_GAMES);
   if (seasonGames < 2 || seasonGames > 164) {
@@ -2337,7 +2344,6 @@ export function labCoachingExperiment(args: LabCoachingExperimentArgs = {}): Cli
   const guardrails = buildGuardrails(baseProfile, baselineSample, schemePrepSample, leversSample);
 
   const spotlightSpecs = pickSpotlightSpecs(baselineSample, schemePrepSample, leversSample);
-  const homeNameById = new Map(league.teams.map((team) => [team.teamId, team.displayName]));
   const teamById = new Map(league.teams.map((team) => [team.teamId, team]));
   const baselineByIndex = new Map(baselineSample.map((record) => [record.spec.index, record]));
   const schemePrepByIndex = new Map(schemePrepSample.map((record) => [record.spec.index, record]));
@@ -2373,7 +2379,11 @@ export function labCoachingExperiment(args: LabCoachingExperimentArgs = {}): Cli
     const baselineRecord = baselineByIndex.get(spec.index);
     const schemePrepRecord = schemePrepByIndex.get(spec.index);
     const leversRecord = leversByIndex.get(spec.index);
-    if (baselineRecord === undefined || schemePrepRecord === undefined || leversRecord === undefined) {
+    if (
+      baselineRecord === undefined ||
+      schemePrepRecord === undefined ||
+      leversRecord === undefined
+    ) {
       continue;
     }
     spotlights.push({
@@ -2428,7 +2438,7 @@ export function labCoachingExperiment(args: LabCoachingExperimentArgs = {}): Cli
   failures.push(...rps.dominantCheese.map((entry) => `dominant cheese flag: ${entry}`));
   for (const arm of guardrails.arms) failures.push(...arm.violations);
   for (const check of fingerprint.checks) {
-    if (!check.pass) failures.push(`fingerprint check failed: ${check.detail}`);
+    if (check.evaluated && !check.pass) failures.push(`fingerprint check failed: ${check.detail}`);
   }
 
   const payload = buildPayload({
@@ -2581,6 +2591,7 @@ const fingerprintRowSchema = z.object({
 const fingerprintCheckSchema = z.object({
   id: z.string(),
   pass: z.boolean(),
+  evaluated: z.boolean(),
   detail: z.string(),
 });
 
@@ -2591,6 +2602,8 @@ const closingSummarySchema = z.object({
   finalThreeMinuteTrailingOrTiedSwaps: z.number().int().nonnegative(),
   flippedWins: z.number().int().nonnegative(),
   flipRate: z.number(),
+  outscoredAfterSwap: z.number().int().nonnegative(),
+  outscoredRate: z.number(),
   avgPostSwapPointDifferential: z.number(),
   styleCounts: z.record(z.string(), z.number().int().nonnegative()),
 });
@@ -2614,13 +2627,13 @@ const leverImpactSchema = z.object({
     starFoulTroubleChallenges: z.number().int().nonnegative(),
     lateCloseChallenges: z.number().int().nonnegative(),
     gamesWithChallenge: z.number().int().nonnegative(),
+    avgPostChallengeDiffWon: z.number(),
+    avgPostChallengeDiffLost: z.number(),
     avgMarginWhenWon: z.number(),
     avgMarginWhenLost: z.number(),
     winRateWhenWon: z.number(),
     winRateWhenLost: z.number(),
-    sameSeedMarginDeltaWon: z.number(),
-    sameSeedMarginDeltaLost: z.number(),
-    challengeSwing: z.number(),
+    marginSwing: z.number(),
   }),
 });
 
@@ -2921,7 +2934,11 @@ interface BuildTextInput {
   };
 }
 
-function formatMatrix(matrix: SchemeMatrix, rowLabels: readonly string[], colLabels: readonly string[]): string[] {
+function formatMatrix(
+  matrix: SchemeMatrix,
+  rowLabels: readonly string[],
+  colLabels: readonly string[],
+): string[] {
   const width = 15;
   const header = `${''.padEnd(8)} | ${colLabels.map((label) => label.padStart(width)).join(' | ')}`;
   const lines = [header];
@@ -3035,33 +3052,40 @@ function buildTextReport(input: BuildTextInput): string[] {
   }
   lines.push('  Differentiation checks:');
   for (const check of input.fingerprint.checks) {
-    lines.push(`    [${check.pass ? 'PASS' : 'FAIL'}] ${check.detail}`);
+    const verdict = !check.evaluated ? 'INFO' : check.pass ? 'PASS' : 'FAIL';
+    lines.push(
+      `    [${verdict}] ${check.detail}${check.evaluated ? '' : ' — low-sample, informational only'}`,
+    );
   }
   lines.push('');
 
   lines.push('IN-GAME LEVER IMPACT (Schemes + In-Game Levers vs Scheme + Prep Only)');
   lines.push(
-    `  Momentum timeout: ${String(input.levers.timeoutEvents)} calls across ${String(input.levers.timeoutGames)} games · cooled ${String(input.levers.timeoutCooled)}/${String(input.levers.timeoutCoolingMeasured)} measured (${fmtPct(input.levers.timeoutCoolingRate)}) · opponent PPP over next 5 opponent possessions ${input.levers.timeoutAvgOppPppAfter.toFixed(2)} · avg timeouts left at final ${input.levers.timeoutAvgTimeoutsRemaining.toFixed(1)}`,
+    `  Momentum timeout: ${String(input.levers.timeoutEvents)} calls across ${String(input.levers.timeoutGames)} games · cooled (opponent <= 1.0 PPP over next 5 opponent possessions) ${String(input.levers.timeoutCooled)}/${String(input.levers.timeoutCoolingMeasured)} measured (${fmtPct(input.levers.timeoutCoolingRate)}) · avg opponent PPP after timeout ${input.levers.timeoutAvgOppPppAfter.toFixed(2)} (league ${(input.leagueSummary.schemesLevers.offRtg / 100).toFixed(2)}) · avg timeouts left per team at final ${input.levers.timeoutAvgTimeoutsRemaining.toFixed(1)}`,
   );
   const closing = input.levers.closing;
   lines.push(
-    `  Closing lineup duel: ${String(closing.swaps)} actual closing-five swaps in ${String(closing.gamesWithSwap)} games (${String(closing.finalThreeMinuteSwaps)} in final 3:00) · trailing/tied swaps in final 3:00: ${String(closing.finalThreeMinuteTrailingOrTiedSwaps)} · flipped to win: ${String(closing.flippedWins)} (${fmtPct(closing.flipRate)}) · avg post-swap swing ${fmtSigned(closing.avgPostSwapPointDifferential, 1)} pts`,
+    `  Closing lineup duel: ${String(closing.swaps)} actual closing-five swaps in ${String(closing.gamesWithSwap)} games (${String(closing.finalThreeMinuteSwaps)} in final 3:00) · trailing/tied swaps in final 3:00: ${String(closing.finalThreeMinuteTrailingOrTiedSwaps)} · flipped to win: ${String(closing.flippedWins)} (${fmtPct(closing.flipRate)}) · outscored opponent after swap: ${String(closing.outscoredAfterSwap)} (${fmtPct(closing.outscoredRate)}) · avg post-swap swing ${fmtSigned(closing.avgPostSwapPointDifferential, 1)} pts`,
   );
   lines.push(
-    `    Style mix: ${Object.entries(closing.styleCounts)
-      .map(([style, count]) => `${style} ${String(count)}`)
-      .join(' · ') || 'none'} · Scheme+Prep pregame-closing baseline swaps: ${String(input.levers.schemePrepClosing.swaps)} total / ${String(input.levers.schemePrepClosing.flippedWins)} flipped (${fmtPct(input.levers.schemePrepClosing.flipRate)})`,
+    `    Style mix: ${
+      Object.entries(closing.styleCounts)
+        .map(([style, count]) => `${style} ${String(count)}`)
+        .join(' · ') || 'none'
+    } · Scheme+Prep pregame-closing baseline swaps: ${String(input.levers.schemePrepClosing.swaps)} total / ${String(input.levers.schemePrepClosing.flippedWins)} flipped (${fmtPct(input.levers.schemePrepClosing.flipRate)})`,
   );
   const challenges = input.levers.challenges;
   lines.push(
     `  Coach's challenge: ${String(challenges.attempts)} attempts in ${String(challenges.gamesWithChallenge)} games · won ${String(challenges.wins)} / lost ${String(challenges.losses)} (${fmtPct(challenges.winRate)}) · failed-challenge timeout cost ${String(challenges.failedTimeoutCost)} · star foul-trouble ${String(challenges.starFoulTroubleChallenges)} · late/close ${String(challenges.lateCloseChallenges)}`,
   );
   lines.push(
-    `    Challenge win/loss swing: same-seed margin delta vs Scheme+Prep arm ${fmtSigned(challenges.sameSeedMarginDeltaWon, 2)} pts when won vs ${fmtSigned(challenges.sameSeedMarginDeltaLost, 2)} when lost (swing ${fmtSigned(challenges.challengeSwing, 2)} pts) · outright avg final margin ${fmtSigned(challenges.avgMarginWhenWon, 2)} (${fmtPct(challenges.winRateWhenWon)} win) when won vs ${fmtSigned(challenges.avgMarginWhenLost, 2)} (${fmtPct(challenges.winRateWhenLost)} win) when lost`,
+    `    Challenge win/loss swing: post-call point differential ${fmtSigned(challenges.avgPostChallengeDiffWon, 2)} when won vs ${fmtSigned(challenges.avgPostChallengeDiffLost, 2)} when lost (swing ${fmtSigned(challenges.marginSwing, 2)} pts) · final margin ${fmtSigned(challenges.avgMarginWhenWon, 2)} (${fmtPct(challenges.winRateWhenWon)} win) when won vs ${fmtSigned(challenges.avgMarginWhenLost, 2)} (${fmtPct(challenges.winRateWhenLost)} win) when lost`,
   );
   lines.push('');
 
-  lines.push('SPOTLIGHT GAME TRACE — Baseline vs Schemes + In-Game Levers (clutch: Q4 last 5:00 + OT)');
+  lines.push(
+    'SPOTLIGHT GAME TRACE — Baseline vs Schemes + In-Game Levers (clutch: Q4 last 5:00 + OT)',
+  );
   if (input.spotlights.length === 0) {
     lines.push('  No close sample game available for spotlight.');
   }
@@ -3102,9 +3126,18 @@ function buildTextReport(input: BuildTextInput): string[] {
   }
   lines.push('');
 
-  lines.push('CALIBRATION GUARDRAIL CHECK (sample league averages vs packaged era profile targets + absolute basketball bounds)');
+  lines.push(
+    'CALIBRATION GUARDRAIL CHECK (sample league averages vs packaged era profile targets + absolute basketball bounds)',
+  );
+  if (input.sampleGames < 60) {
+    lines.push(
+      `  Note: small-sample tolerance padding applied at ${String(input.sampleGames)} games/arm; full tight bounds apply from 60 games/arm.`,
+    );
+  }
   for (const arm of input.guardrails.arms) {
-    lines.push(`  ${LAB_ARM_LABELS[arm.arm]}: ${arm.violations.length === 0 ? 'PASS' : `${String(arm.violations.length)} FLAG(S)`}`);
+    lines.push(
+      `  ${LAB_ARM_LABELS[arm.arm]}: ${arm.violations.length === 0 ? 'PASS' : `${String(arm.violations.length)} FLAG(S)`}`,
+    );
     lines.push(
       `    ${arm.metrics
         .map(

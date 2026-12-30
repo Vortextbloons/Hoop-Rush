@@ -12,17 +12,17 @@ import type {
 import { createRng } from '../sim/rng.ts';
 import { allocateMinutes, minutesBaselineOf, pickStarters } from '../league/rotation.ts';
 import { createHotSeatReplacementPlayer } from '../modes/hot-seat/replacement-player.ts';
-import {
-  rosterCountsForTeam,
-  signFreeAgentToTeam,
-} from '../modes/hot-seat/roster.ts';
+import { rosterCountsForTeam, signFreeAgentToTeam } from '../modes/hot-seat/roster.ts';
 import { toTradeLeagueIndex } from '../modes/hot-seat/projections.ts';
 import { shopTradePlayer } from '../trade/finder.ts';
 import { _findProposalForCandidate } from '../modes/hot-seat/ai-gm-search.ts';
 import { _executeAiTrade } from '../modes/hot-seat/ai-gm-support.ts';
 import { _dealSummary } from '../modes/hot-seat/ai-gm-rumors.ts';
 import type { _MarketCandidate } from '../modes/hot-seat/ai-gm-market.ts';
-import type { HotSeatLabRotationPlan, HotSeatLabRotationRequest } from '../modes/hot-seat/lab-hooks.ts';
+import type {
+  HotSeatLabRotationPlan,
+  HotSeatLabRotationRequest,
+} from '../modes/hot-seat/lab-hooks.ts';
 import type { LabEventSink } from './events.ts';
 import {
   clamp,
@@ -56,7 +56,11 @@ export interface LivingTeamState {
   deadlineMovesBySeason: Map<number, number>;
   coveredInjuryKeys: Set<string>;
   promotedPlayerIds: Set<string>;
-  currentSeasonFocusLog: Array<{ slot: number; focus: HotSeatTrainingFocus; intensity: HotSeatTrainingIntensity }>;
+  currentSeasonFocusLog: Array<{
+    slot: number;
+    focus: HotSeatTrainingFocus;
+    intensity: HotSeatTrainingIntensity;
+  }>;
 }
 
 export interface LivingAiState {
@@ -176,12 +180,48 @@ function pickTrainingFocus(roster: readonly HotSeatPlayer[]): HotSeatTrainingFoc
   const avg = (fn: (player: HotSeatPlayer) => number): number =>
     rotation.reduce((sum, player) => sum + fn(player), 0) / rotation.length;
   const scores: Array<[HotSeatTrainingFocus, number]> = [
-    ['shooting', avg((player) => player.detailedRatings.threePoint) * 0.7 + avg((player) => player.tendencies.threePointRate) * 0.3],
-    ['defense', avg((player) => (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense + player.detailedRatings.defensiveIq) / 3)],
-    ['playmaking', avg((player) => (player.detailedRatings.passing + player.detailedRatings.offensiveIq) / 2)],
-    ['rebounding', avg((player) => (player.detailedRatings.offensiveRebound + player.detailedRatings.defensiveRebound) / 2)],
-    ['athleticism', avg((player) => (player.detailedRatings.speed + player.detailedRatings.vertical + player.detailedRatings.strength) / 3)],
-    ['iq', avg((player) => (player.detailedRatings.offensiveIq + player.detailedRatings.defensiveIq) / 2)],
+    [
+      'shooting',
+      avg((player) => player.detailedRatings.threePoint) * 0.7 +
+        avg((player) => player.tendencies.threePointRate) * 0.3,
+    ],
+    [
+      'defense',
+      avg(
+        (player) =>
+          (player.detailedRatings.perimeterDefense +
+            player.detailedRatings.interiorDefense +
+            player.detailedRatings.defensiveIq) /
+          3,
+      ),
+    ],
+    [
+      'playmaking',
+      avg((player) => (player.detailedRatings.passing + player.detailedRatings.offensiveIq) / 2),
+    ],
+    [
+      'rebounding',
+      avg(
+        (player) =>
+          (player.detailedRatings.offensiveRebound + player.detailedRatings.defensiveRebound) / 2,
+      ),
+    ],
+    [
+      'athleticism',
+      avg(
+        (player) =>
+          (player.detailedRatings.speed +
+            player.detailedRatings.vertical +
+            player.detailedRatings.strength) /
+          3,
+      ),
+    ],
+    [
+      'iq',
+      avg(
+        (player) => (player.detailedRatings.offensiveIq + player.detailedRatings.defensiveIq) / 2,
+      ),
+    ],
   ];
   const weakest = scores.sort((left, right) => left[1] - right[1])[0];
   return weakest?.[0] ?? 'defense';
@@ -233,9 +273,12 @@ export function createLivingAiState(input: {
   )) {
     const roster = teamRoster(input.state, team.teamId);
     const timeline = timelines.get(team.teamId) ?? 'stuck-in-the-middle';
-    const focus = timeline === 'full-tank' || timeline === 'soft-retool'
-      ? (pickTrainingFocus(roster) === 'defense' ? 'shooting' : pickTrainingFocus(roster))
-      : pickTrainingFocus(roster);
+    const focus =
+      timeline === 'full-tank' || timeline === 'soft-retool'
+        ? pickTrainingFocus(roster) === 'defense'
+          ? 'shooting'
+          : pickTrainingFocus(roster)
+        : pickTrainingFocus(roster);
     const teamState: LivingTeamState = {
       teamId: team.teamId,
       timeline,
@@ -245,7 +288,9 @@ export function createLivingAiState(input: {
       trainingFamily: focusFamilyFor(focus),
       trainingIntensity: timeline === 'full-tank' ? 'light' : 'standard',
       developmentPlayerId:
-        timeline === 'full-tank' || timeline === 'soft-retool' ? pickDevelopmentPlayer(roster) : null,
+        timeline === 'full-tank' || timeline === 'soft-retool'
+          ? pickDevelopmentPlayer(roster)
+          : null,
       lastTrainingSlot: 0,
       lastPivotSlot: -99,
       pivots: 0,
@@ -350,17 +395,25 @@ export function assignWeeklyTrainingFocus(input: {
         const youngThree = roster
           .filter((player) => player.age <= 23)
           .map((player) => player.detailedRatings.threePoint);
-        if (youngThree.length > 0 && youngThree.reduce((sum, value) => sum + value, 0) / youngThree.length < 68) {
+        if (
+          youngThree.length > 0 &&
+          youngThree.reduce((sum, value) => sum + value, 0) / youngThree.length < 68
+        ) {
           focus = 'shooting';
         }
       }
       developmentFocus = pickDevelopmentPlayer(roster);
       intensity = exhausted ? 'light' : 'standard';
-    } else if (teamState.timeline === 'all-in-contender' || teamState.timeline === 'playoff-hopeful') {
+    } else if (
+      teamState.timeline === 'all-in-contender' ||
+      teamState.timeline === 'playoff-hopeful'
+    ) {
       const playoffPush = gamesLeft <= 24 || slot >= 58;
-      focus = playoffPush ? 'defense' : roster.some((player) => player.detailedRatings.defensiveIq < 68)
+      focus = playoffPush
         ? 'defense'
-        : 'iq';
+        : roster.some((player) => player.detailedRatings.defensiveIq < 68)
+          ? 'defense'
+          : 'iq';
       intensity = exhausted ? 'light' : playoffPush && avgFatigue < 38 ? 'heavy' : 'standard';
     } else {
       focus = pickTrainingFocus(roster);
@@ -425,19 +478,53 @@ export function roleNeedLabel(need: RoleNeed): string {
 export function roleScore(player: HotSeatPlayer, need: RoleNeed): number {
   const r = player.detailedRatings;
   const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard = player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
+  const guard =
+    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
   const wing = player.positions.playable.includes('SF') || player.positions.playable.includes('SG');
   switch (need) {
     case 'rim-protector':
-      return (big ? 18 : -15) + r.block * 0.35 + r.interiorDefense * 0.25 + r.defensiveRebound * 0.2 + r.strength * 0.1 + player.summaryRatings.overallRating * 0.1;
+      return (
+        (big ? 18 : -15) +
+        r.block * 0.35 +
+        r.interiorDefense * 0.25 +
+        r.defensiveRebound * 0.2 +
+        r.strength * 0.1 +
+        player.summaryRatings.overallRating * 0.1
+      );
     case 'guard-creator':
-      return (guard ? 16 : -12) + r.passing * 0.3 + r.ballHandling * 0.25 + r.offensiveIq * 0.2 + r.threePoint * 0.15 + player.summaryRatings.overallRating * 0.1;
+      return (
+        (guard ? 16 : -12) +
+        r.passing * 0.3 +
+        r.ballHandling * 0.25 +
+        r.offensiveIq * 0.2 +
+        r.threePoint * 0.15 +
+        player.summaryRatings.overallRating * 0.1
+      );
     case 'wing-shooter':
-      return (wing ? 12 : -10) + r.threePoint * 0.4 + player.tendencies.spotUpRate * 0.15 + r.perimeterDefense * 0.15 + player.summaryRatings.overallRating * 0.1;
+      return (
+        (wing ? 12 : -10) +
+        r.threePoint * 0.4 +
+        player.tendencies.spotUpRate * 0.15 +
+        r.perimeterDefense * 0.15 +
+        player.summaryRatings.overallRating * 0.1
+      );
     case 'wing-defender':
-      return (wing || big ? 8 : -8) + r.perimeterDefense * 0.3 + r.defensiveIq * 0.25 + r.steal * 0.2 + r.speed * 0.15 + player.summaryRatings.overallRating * 0.1;
+      return (
+        (wing || big ? 8 : -8) +
+        r.perimeterDefense * 0.3 +
+        r.defensiveIq * 0.25 +
+        r.steal * 0.2 +
+        r.speed * 0.15 +
+        player.summaryRatings.overallRating * 0.1
+      );
     case 'rebounder':
-      return (big ? 12 : -8) + r.defensiveRebound * 0.35 + r.offensiveRebound * 0.25 + r.strength * 0.2 + r.interiorDefense * 0.1;
+      return (
+        (big ? 12 : -8) +
+        r.defensiveRebound * 0.35 +
+        r.offensiveRebound * 0.25 +
+        r.strength * 0.2 +
+        r.interiorDefense * 0.1
+      );
     case 'best-available':
       return player.summaryRatings.overallRating;
   }
@@ -446,7 +533,8 @@ export function roleScore(player: HotSeatPlayer, need: RoleNeed): number {
 export function needForInjuredPlayer(player: HotSeatPlayer): RoleNeed {
   const r = player.detailedRatings;
   const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard = player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
+  const guard =
+    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
   if (big) {
     return r.block >= 66 || r.interiorDefense >= 68 ? 'rim-protector' : 'rebounder';
   }
@@ -456,7 +544,10 @@ export function needForInjuredPlayer(player: HotSeatPlayer): RoleNeed {
   return r.threePoint >= 68 ? 'wing-shooter' : 'wing-defender';
 }
 
-function teamRoleNeed(state: HotSeatState, teamId: string): { need: RoleNeed; injured: HotSeatPlayer | null } {
+function teamRoleNeed(
+  state: HotSeatState,
+  teamId: string,
+): { need: RoleNeed; injured: HotSeatPlayer | null } {
   const roster = teamRoster(state, teamId);
   const rotation = [...roster]
     .sort(
@@ -470,18 +561,32 @@ function teamRoleNeed(state: HotSeatState, teamId: string): { need: RoleNeed; in
   const injuredRotation = rotation
     .map((player) => ({ player, games: health[player.playerId]?.injuryGamesRemaining ?? 0 }))
     .filter((entry) => entry.games >= 3)
-    .sort((left, right) => right.games - left.games || right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating)[0];
+    .sort(
+      (left, right) =>
+        right.games - left.games ||
+        right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating,
+    )[0];
   if (injuredRotation !== undefined) {
     return { need: needForInjuredPlayer(injuredRotation.player), injured: injuredRotation.player };
   }
   // No injury: fill the weakest rotation hole (big protection, guard depth, or shooting).
   const starters = rotation.slice(0, 5);
   const bigProtection = starters
-    .filter((player) => player.positions.playable.includes('C') || player.positions.playable.includes('PF'))
-    .map((player) => player.detailedRatings.block * 0.5 + player.detailedRatings.interiorDefense * 0.5);
-  const avgBig = bigProtection.length === 0 ? 40 : bigProtection.reduce((sum, value) => sum + value, 0) / bigProtection.length;
+    .filter(
+      (player) =>
+        player.positions.playable.includes('C') || player.positions.playable.includes('PF'),
+    )
+    .map(
+      (player) => player.detailedRatings.block * 0.5 + player.detailedRatings.interiorDefense * 0.5,
+    );
+  const avgBig =
+    bigProtection.length === 0
+      ? 40
+      : bigProtection.reduce((sum, value) => sum + value, 0) / bigProtection.length;
   if (avgBig < 66) return { need: 'rim-protector', injured: null };
-  const avgThree = rotation.reduce((sum, player) => sum + player.detailedRatings.threePoint, 0) / Math.max(1, rotation.length);
+  const avgThree =
+    rotation.reduce((sum, player) => sum + player.detailedRatings.threePoint, 0) /
+    Math.max(1, rotation.length);
   if (avgThree < 64) return { need: 'wing-shooter', injured: null };
   const guardCount = roster.filter((player) => player.positions.playable.includes('PG')).length;
   if (guardCount <= 1) return { need: 'guard-creator', injured: null };
@@ -502,7 +607,8 @@ function generateCoverCandidate(input: {
   for (let attempt = 0; attempt < 40; attempt += 1) {
     index = input.livingState.injuryCoverCandidatesGenerated + 1;
     input.livingState.injuryCoverCandidatesGenerated = index;
-    const playerId = `hs-lab-cover-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
+    const playerId =
+      `hs-lab-cover-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
     if (existingIds.has(playerId)) continue;
     const generated = createHotSeatReplacementPlayer({
       runSeed: input.state.runSeed,
@@ -521,7 +627,9 @@ function generateCoverCandidate(input: {
     break;
   }
   if (candidate === null) {
-    throw new Error(`franchise lab living ai: could not generate cover candidate for ${input.teamId}`);
+    throw new Error(
+      `franchise lab living ai: could not generate cover candidate for ${input.teamId}`,
+    );
   }
   return candidate;
 }
@@ -570,7 +678,8 @@ function ensureCandidateInPool(state: HotSeatState, candidate: HotSeatPlayer): v
         right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
         compareIds(left.playerId, right.playerId),
     );
-    if (state.freeAgentPlayers.length > 400) state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
+    if (state.freeAgentPlayers.length > 400)
+      state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
   }
 }
 
@@ -580,7 +689,7 @@ export function maintainLivingRoster(input: {
   readonly slot: number;
   readonly emit: LabEventSink;
 }): void {
-  const { state, livingState, slot, emit } = input;
+  const { state, livingState, emit } = input;
   if (state.phase !== 'regular-season') return;
   for (const team of [...state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
@@ -612,11 +721,17 @@ export function maintainLivingRoster(input: {
       teamState.coveredInjuryKeys.add(injuryKey);
       const need = needForInjuredPlayer(injured);
       const healthyRoster = roster.filter(
-        (player) => player.playerId !== injured.playerId && (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
+        (player) =>
+          player.playerId !== injured.playerId &&
+          (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
       );
       const topRotationIds = new Set(rotation.map((player) => player.playerId));
       const internalCandidates = healthyRoster
-        .filter((player) => !topRotationIds.has(player.playerId) || (player.age <= 24 && roleScore(player, need) >= 60))
+        .filter(
+          (player) =>
+            !topRotationIds.has(player.playerId) ||
+            (player.age <= 24 && roleScore(player, need) >= 60),
+        )
         .sort(
           (left, right) =>
             roleScore(right, need) - roleScore(left, need) ||
@@ -666,13 +781,19 @@ export function maintainLivingRoster(input: {
       }
     }
 
-    // 2) Fill any roster hole below the 12-man minimum with a role-matched body.
+    // 2) Fill a genuine roster hole below the 12-man minimum from the unsigned
+    // pool by role fit (the baseline's front-of-queue order is the gap here).
     let guardLoop = 0;
     while (rosterCountsForTeam(state, team.teamId).standardSlotsUsed < 12 && guardLoop < 6) {
       guardLoop += 1;
       const { need, injured } = teamRoleNeed(state, team.teamId);
-      const candidate = bestCoverCandidate({ state, livingState, teamId: team.teamId, need });
-      ensureCandidateInPool(state, candidate);
+      const pool = [...state.freeAgentPlayers].sort(
+        (left, right) =>
+          roleScore(right, need) - roleScore(left, need) ||
+          compareIds(left.playerId, right.playerId),
+      );
+      const candidate = pool[0];
+      if (candidate === undefined) break;
       try {
         const outcome = signFreeAgentToTeam({
           state,
@@ -688,9 +809,10 @@ export function maintainLivingRoster(input: {
           teamId: team.teamId,
           playerId: candidate.playerId,
           headline: `${team.displayName} fill roster hole with ${roleNeedLabel(need)} ${outcome.playerName}`,
-          detail: injured === null
-            ? `Minimum roster fill chosen by role fit (${String(Math.round(roleScore(candidate, need)))}) rather than front-of-queue overall.`
-            : `Covering ${injured.displayName} with a ${roleNeedLabel(need)} instead of a generic filler.`,
+          detail:
+            injured === null
+              ? `Minimum roster fill chosen by role fit (${String(Math.round(roleScore(candidate, need)))}) rather than front-of-queue overall.`
+              : `Covering ${injured.displayName} with a ${roleNeedLabel(need)} instead of a generic filler.`,
           importance: 1,
         });
       } catch {
@@ -732,7 +854,9 @@ export function livingRotationForTeam(
     request.dayOffset > lastDay;
   const weights = new Map<string, number>();
   for (const player of eligible) {
-    let weight = clamp(minutesBaselineOf(player), 1, 44);
+    const games = player.anchors?.gamesPlayed ?? 20;
+    const confidence = Math.sqrt(clamp(games / 20, 0, 1));
+    let weight = clamp(minutesBaselineOf(player) * confidence, 1, 44);
     const entry = health[player.playerId];
     const fatigue = entry?.fatigue ?? 0;
     const returning = (entry?.returnGamesRemaining ?? 0) > 0;
@@ -747,7 +871,9 @@ export function livingRotationForTeam(
       if (young) weight *= 1.22;
       if (old && player.summaryRatings.overallRating < 82) weight *= 0.82;
     } else if (timeline === 'full-tank') {
-      if (young) weight *= 1.45 + Math.max(0, player.potentialOverall - player.summaryRatings.overallRating) * 0.025;
+      if (young)
+        weight *=
+          1.45 + Math.max(0, player.potentialOverall - player.summaryRatings.overallRating) * 0.025;
       if (old) weight *= 0.5;
       const shutDown =
         request.phase === 'regular' &&
@@ -765,10 +891,14 @@ export function livingRotationForTeam(
       request.phase === 'regular' &&
       backToBack &&
       (timeline === 'all-in-contender' || timeline === 'playoff-hopeful') &&
-      (player.age >= 32 || (player.age >= 29 && minutesBaselineOf(player) >= 32) || fatigue >= 52) &&
+      (player.age >= 32 ||
+        (player.age >= 29 && minutesBaselineOf(player) >= 32) ||
+        fatigue >= 52) &&
       (star || player.age >= 33);
     if (restCandidate) {
-      const otherHealthy = eligible.filter((candidate) => candidate.playerId !== player.playerId).length;
+      const otherHealthy = eligible.filter(
+        (candidate) => candidate.playerId !== player.playerId,
+      ).length;
       if (otherHealthy >= 8) {
         weight = 0;
         if (!teamState.coveredInjuryKeys.has(`rest:${player.playerId}:${String(slot)}`)) {
@@ -791,7 +921,15 @@ export function livingRotationForTeam(
   }
   // Tankers experiment with weird youth lineups periodically.
   if (teamState.timeline === 'full-tank' && request.phase === 'regular' && slot % 9 === 0) {
-    const rng = createRng(labSeed(request.state.runSeed, 'weird-lineup', request.teamId, request.state.seasonYear, slot));
+    const rng = createRng(
+      labSeed(
+        request.state.runSeed,
+        'weird-lineup',
+        request.teamId,
+        request.state.seasonYear,
+        slot,
+      ),
+    );
     const youngest = [...eligible].filter((player) => player.age <= 23);
     const pick = youngest.length > 0 ? youngest[rng.nextInt(0, youngest.length - 1)] : undefined;
     if (pick !== undefined) {
@@ -840,22 +978,33 @@ function executeDeadlineTrade(input: {
   readonly mode: 'buy-rental' | 'dump-expiring' | 'panic-overpay';
   readonly slot: number;
   readonly emit: LabEventSink;
+  readonly slotStartRosterIds?: ReadonlyMap<string, ReadonlySet<string>>;
 }): boolean {
   const { state, livingState, teamId, mode, slot, emit } = input;
+  const ownedAtSlotStart = (playerId: string, ownerTeamId: string): boolean => {
+    const set = input.slotStartRosterIds?.get(ownerTeamId);
+    return set === undefined || set.has(playerId);
+  };
   const teamName = state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const index = toTradeLeagueIndex(state);
   const aiTeams = [...state.teams]
     .filter((team) => team.teamId !== state.userTeamId)
     .sort((left, right) => compareIds(left.teamId, right.teamId));
-  const rng = createRng(labSeed(state.runSeed, 'deadline-drama', state.seasonYear, slot, teamId, mode));
+  const rng = createRng(
+    labSeed(state.runSeed, 'deadline-drama', state.seasonYear, slot, teamId, mode),
+  );
   let proposal: TradeProposal | null = null;
   let reason = '';
   if (mode === 'dump-expiring') {
     const expiring = [...(index.playersByTeam.get(teamId) ?? [])]
-      .filter((player) => player.contract.yearsRemaining <= 1 && player.age >= 27)
+      .filter(
+        (player) =>
+          player.contract.yearsRemaining <= 1 &&
+          player.age >= 27 &&
+          ownedAtSlotStart(player.playerId, teamId),
+      )
       .sort(
-        (left, right) =>
-          right.overall - left.overall || compareIds(left.playerId, right.playerId),
+        (left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId),
       )[0];
     if (expiring === undefined) return false;
     const candidate: _MarketCandidate = {
@@ -873,11 +1022,23 @@ function executeDeadlineTrade(input: {
       .filter((team) => team.teamId !== teamId)
       .filter((team) => {
         const timeline = livingState.timelines.get(team.teamId);
-        return timeline === 'soft-retool' || timeline === 'full-tank' || timeline === 'stuck-in-the-middle';
+        return (
+          timeline === 'soft-retool' ||
+          timeline === 'full-tank' ||
+          timeline === 'stuck-in-the-middle'
+        );
       });
     const targets = sellers
-      .flatMap((team) => (index.playersByTeam.get(team.teamId) ?? []).map((player) => ({ player, team })))
-      .filter(({ player }) => player.contract.yearsRemaining <= 2 && player.age >= 26 && player.overall >= 72)
+      .flatMap((team) =>
+        (index.playersByTeam.get(team.teamId) ?? []).map((player) => ({ player, team })),
+      )
+      .filter(
+        ({ player, team }) =>
+          player.contract.yearsRemaining <= 2 &&
+          player.age >= 26 &&
+          player.overall >= 72 &&
+          ownedAtSlotStart(player.playerId, team.teamId),
+      )
       .sort(
         (left, right) =>
           right.player.overall - left.player.overall ||
@@ -911,10 +1072,19 @@ function executeDeadlineTrade(input: {
         .filter((team) => team.teamId !== teamId)
         .flatMap((team) =>
           (index.playersByTeam.get(team.teamId) ?? [])
-            .filter((player) => player.contract.yearsRemaining <= 2 && player.age >= 26 && player.overall >= 74)
+            .filter(
+              (player) =>
+                player.contract.yearsRemaining <= 2 &&
+                player.age >= 26 &&
+                player.overall >= 74 &&
+                ownedAtSlotStart(player.playerId, team.teamId),
+            )
             .map((player) => player),
         )
-        .sort((left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId))
+        .sort(
+          (left, right) =>
+            right.overall - left.overall || compareIds(left.playerId, right.playerId),
+        )
         .slice(0, 4);
       for (const target of candidatePool) {
         const candidate: _MarketCandidate = {
@@ -934,23 +1104,17 @@ function executeDeadlineTrade(input: {
     }
   }
   if (proposal === null) return false;
-  const applied = _executeAiTrade(
-    state,
-    proposal,
-    slot,
-    _dealSummary(state, proposal, reason),
-  );
+  const applied = _executeAiTrade(state, proposal, slot, _dealSummary(state, proposal, reason));
   if (!applied) return false;
   livingState.totalDeadlineMoves += 1;
   livingState.totalTrades += 1;
   const incomingIds =
     mode === 'dump-expiring'
       ? []
-      : proposal.sides
-          .filter((side) => side.teamId !== teamId)
-          .flatMap((side) => side.playerIds);
+      : proposal.sides.filter((side) => side.teamId !== teamId).flatMap((side) => side.playerIds);
   const incomingNames = incomingIds.map(
-    (playerId) => state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId,
+    (playerId) =>
+      state.players.find((player) => player.playerId === playerId)?.displayName ?? playerId,
   );
   emit({
     kind: mode === 'panic-overpay' ? 'living-deadline-drama' : 'living-trade',
@@ -978,6 +1142,17 @@ export function livingAfterSlot(input: {
   if (phase !== 'regular') return;
   if (state.phase !== 'regular-season') return;
   const deadline = state.header.tradeDeadlineSlot;
+  const slotStartRosterIds = new Map<string, Set<string>>();
+  for (const team of state.teams) {
+    slotStartRosterIds.set(
+      team.teamId,
+      new Set(
+        state.players
+          .filter((player) => player.teamId === team.teamId)
+          .map((player) => player.playerId),
+      ),
+    );
+  }
   for (const team of [...state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {
@@ -999,7 +1174,9 @@ export function livingAfterSlot(input: {
           compareIds(left.playerId, right.playerId),
       )
       .slice(0, 2);
-    const starOut = stars.find((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) >= 15);
+    const starOut = stars.find(
+      (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) >= 15,
+    );
     let nextTimeline: FranchiseTimeline | null = null;
     let pivotReason = '';
     const current = teamState.timeline;
@@ -1039,14 +1216,18 @@ export function livingAfterSlot(input: {
         pivotReason = `slide at ${String(record.wins)}-${String(record.losses)}; full rebuild mode`;
       }
     } else if (current === 'full-tank' && teamState.gmPersonality === 'chaos-gm') {
-      const rng = createRng(labSeed(state.runSeed, 'chaos-pivot', state.seasonYear, team.teamId, slot));
+      const rng = createRng(
+        labSeed(state.runSeed, 'chaos-pivot', state.seasonYear, team.teamId, slot),
+      );
       if (total >= 20 && rng.chance(0.12)) {
         nextTimeline = 'soft-retool';
         pivotReason = 'volatile GM flips direction mid-season';
       }
     }
     if (teamState.gmPersonality === 'chaos-gm' && nextTimeline === null) {
-      const rng = createRng(labSeed(state.runSeed, 'chaos-pivot', state.seasonYear, team.teamId, slot));
+      const rng = createRng(
+        labSeed(state.runSeed, 'chaos-pivot', state.seasonYear, team.teamId, slot),
+      );
       if (total >= 15 && slot - teamState.lastPivotSlot >= 20 && rng.chance(0.08)) {
         nextTimeline = shiftTimeline(current, recentPct >= 0.5 ? 1 : -1);
         pivotReason = `volatile GM ${team.gmPersonality} panics after recent ${String(recent.wins)}-${String(recent.losses)} form`;
@@ -1078,10 +1259,7 @@ export function livingAfterSlot(input: {
         (winPct >= 0.55 || recentPct >= 0.6 || teamState.gmPersonality === 'win-now-desperate');
       const shouldDump =
         (timeline === 'soft-retool' || timeline === 'full-tank') &&
-        roster.some(
-          (player) =>
-            player.age >= 27 && player.contract.yearsRemaining <= 1,
-        );
+        roster.some((player) => player.age >= 27 && player.contract.yearsRemaining <= 1);
       const panic =
         teamState.gmPersonality === 'chaos-gm' &&
         (timeline === 'all-in-contender' || timeline === 'playoff-hopeful') &&
@@ -1095,6 +1273,7 @@ export function livingAfterSlot(input: {
           mode,
           slot,
           emit,
+          slotStartRosterIds,
         });
         if (did) {
           teamState.deadlineMoves += 1;
@@ -1191,7 +1370,8 @@ export function livingSummary(input: {
         trainingFocus: teamState?.trainingFocus ?? 'defense',
         trainingIntensity: teamState?.trainingIntensity ?? 'standard',
         starRestGames: teamState?.starRestGames ?? 0,
-        injuryCover: (teamState?.injuryCoverSignings ?? 0) + (teamState?.injuryCoverPromotions ?? 0),
+        injuryCover:
+          (teamState?.injuryCoverSignings ?? 0) + (teamState?.injuryCoverPromotions ?? 0),
         pivots: teamState?.pivots ?? 0,
         deadlineMoves: teamState?.deadlineMoves ?? 0,
       };

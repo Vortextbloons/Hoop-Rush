@@ -10,7 +10,6 @@ import {
   type HotSeatCommand,
   type HotSeatPlayer,
   type HotSeatState,
-  type HotSeatTrainingFocus,
   type HotSeatTrainingIntensity,
   type ProgressionSkillFamily,
   type Seed,
@@ -40,17 +39,25 @@ import {
   teamSchemeFit,
   type SchemeFitState,
 } from './schemes.ts';
-import { assignWeeklyTrainingFocus, createLivingAiState, inferInitialTimelines, livingAfterSlot, livingRotationForTeam, livingSummary, livingTrainingPlanFor, maintainLivingRoster, timelineLabel, type LivingAiState } from './living-ai.ts';
+import {
+  assignWeeklyTrainingFocus,
+  createLivingAiState,
+  inferInitialTimelines,
+  livingAfterSlot,
+  livingRotationForTeam,
+  livingSummary,
+  livingTrainingPlanFor,
+  maintainLivingRoster,
+  timelineLabel,
+  type LivingAiState,
+} from './living-ai.ts';
 import {
   attemptMoraleDemandTrades,
   createMoraleRuntimeState,
-  deriveHistoricalIdentity,
+  deriveLabHistoricalIdentity,
   ensureMoralePlayer,
   ensureMoraleTeam,
   finalizeMoraleDemandAudit,
-  historicalArchetypeLabel,
-  historicalGrowthCurveLabel,
-  historicalSchemaIdentityFor,
   moraleGrowthMultiplier,
   moraleNudgesForState,
   applyMoodNudges,
@@ -58,12 +65,17 @@ import {
   selectSpotlightPlayers,
   snapshotRatingBase,
   updateMoraleAfterBlock,
-  type HistoricalCareerFacts,
-  type HistoricalIdentityProfile,
   type MoraleRuntimeState,
   type MoraleStageEvent,
   type MoraleTradeEvent,
 } from './morale-identity.ts';
+import {
+  historicalArchetypeLabel,
+  historicalGrowthCurveLabel,
+  historicalSchemaIdentityFor,
+  type HistoricalCareerFacts,
+  type HistoricalIdentityProfile,
+} from '../modes/hot-seat/prospect-identity.ts';
 import {
   advanceStaffMarket,
   applyStaffQualityToHealthSettings,
@@ -90,12 +102,17 @@ import {
   type EraRepriceSummary,
 } from './era-fidelity.ts';
 import type { LabEventSink } from './events.ts';
+import { franchiseLabConfigIsAllOff, normalizeFranchiseLabConfig } from '@hoop-rush/data-contracts';
 import {
-  franchiseLabConfigIsAllOff,
-  normalizeFranchiseLabConfig,
-} from '@hoop-rush/data-contracts';
-import { hotSeatTradeOffersForPlayer, hotSeatTradeOffersForUserBestPlayer } from '../modes/hot-seat/commands.ts';
-import { clamp, compareIds, labSeed, round1, teamGamesPlayed, teamRoster } from './util.ts';
+  hotSeatTradeOffersForPlayer,
+  hotSeatTradeOffersForUserBestPlayer,
+} from '../modes/hot-seat/commands.ts';
+import {
+  emptyHotSeatPlayerHealth,
+  normalizeHotSeatPlayerHealth,
+} from '../modes/hot-seat/health.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
+import { clamp, compareIds, labSeed, round1, round2, teamGamesPlayed, teamRoster } from './util.ts';
 
 export interface FranchiseLabRunInput {
   readonly initialState: HotSeatState;
@@ -107,6 +124,8 @@ export interface FranchiseLabRunInput {
   readonly seasons?: number;
   readonly historicalFactsByPlayerId?: ReadonlyMap<string, HistoricalCareerFacts>;
   readonly attemptTrades?: boolean;
+  /** Inject a forced DPE injury crunch and a disgruntled-star formal demand at season start. */
+  readonly stressDrama?: boolean;
   readonly protectedPlayerIds?: readonly string[];
   readonly maxGuard?: number;
   readonly context?: EngineContext;
@@ -232,6 +251,8 @@ function fallbackFacts(player: HotSeatPlayer): HistoricalCareerFacts {
     catalogSeasons: clamp(player.age - 19, 0, 12),
     totalGames: 0,
     peakMinutesPerGame: 0,
+    lowAvailabilitySeasons: 0,
+    ironSeasons: 0,
   };
 }
 
@@ -249,7 +270,6 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
   const active = !franchiseLabConfigIsAllOff(config);
   const commandEnvContext = input.context ?? createEngineContext();
   const nowIso = input.nowIso ?? '2026-01-01T00:00:00.000Z';
-  const seed = input.seed ?? input.initialState.runSeed;
   let state: HotSeatState = structuredClone(input.initialState);
   let activeStateRef: HotSeatState = state;
   let currentSlot: number | null = null;
@@ -291,6 +311,7 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
   let identitiesInjected = 0;
   let coachingAnnounceAll = true;
   let lastCoachingTimelineSignature = '';
+  let stressApplied = false;
 
   const ensureMoraleProfiles = (target: HotSeatState): void => {
     if (moraleState === null) return;
@@ -298,8 +319,9 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
     for (const player of target.players) {
       ensureMoralePlayer(moraleState, player);
       if (!moraleState.profiles.has(player.playerId)) {
-        const facts = input.historicalFactsByPlayerId?.get(player.playerId) ?? fallbackFacts(player);
-        const profile = deriveHistoricalIdentity(player, facts, target.runSeed);
+        const facts =
+          input.historicalFactsByPlayerId?.get(player.playerId) ?? fallbackFacts(player);
+        const profile = deriveLabHistoricalIdentity(player, facts, target.runSeed);
         moraleState.profiles.set(player.playerId, profile);
         if (player.identity === undefined) {
           player.identity = historicalSchemaIdentityFor(profile, player);
@@ -346,8 +368,7 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
 
   const startCoachingSeason = (target: HotSeatState, announceAll: boolean): void => {
     if (!config.coaching) return;
-    const timelines =
-      livingState !== null ? livingState.timelines : inferInitialTimelines(target);
+    const timelines = livingState !== null ? livingState.timelines : inferInitialTimelines(target);
     for (const [teamId, timeline] of timelines) coachingTimelines.set(teamId, timeline);
     for (const team of [...target.teams].sort((left, right) =>
       compareIds(left.teamId, right.teamId),
@@ -431,13 +452,15 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
     }
     if (config.livingAi) {
       livingState = createLivingAiState({ state, runSeed: state.runSeed, emit });
-      for (const [teamId, timeline] of livingState.timelines) coachingTimelines.set(teamId, timeline);
+      for (const [teamId, timeline] of livingState.timelines)
+        coachingTimelines.set(teamId, timeline);
     }
     if (config.moraleIdentity) {
       const profiles = new Map<string, HistoricalIdentityProfile>();
       for (const player of state.players) {
-        const facts = input.historicalFactsByPlayerId?.get(player.playerId) ?? fallbackFacts(player);
-        const profile = deriveHistoricalIdentity(player, facts, state.runSeed);
+        const facts =
+          input.historicalFactsByPlayerId?.get(player.playerId) ?? fallbackFacts(player);
+        const profile = deriveLabHistoricalIdentity(player, facts, state.runSeed);
         profiles.set(player.playerId, profile);
         if (player.identity === undefined) {
           player.identity = historicalSchemaIdentityFor(profile, player);
@@ -472,6 +495,15 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         beforeSlot(target, slot, phase) {
           activeStateRef = target;
           currentSlot = phase === 'regular' && slot <= 200 ? slot : null;
+          if (
+            input.stressDrama === true &&
+            !stressApplied &&
+            phase === 'regular' &&
+            slot === 1
+          ) {
+            stressApplied = true;
+            applyStressDrama(target, moraleState, config);
+          }
           if (config.moraleIdentity) ensureMoraleProfiles(target);
           if (config.livingAi && livingState !== null && phase === 'regular') {
             assignWeeklyTrainingFocus({
@@ -494,6 +526,21 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
           }
           if (config.staffMarket && staffState !== null) {
             applyStaffQualityToHealthSettings(target, staffState);
+            // The shipped health path reads trainingStaffQuality only for the
+            // user team; give AI teams the same real performance-staff edge
+            // through a small pre-game fatigue recovery.
+            for (const team of target.teams) {
+              if (team.teamId === target.userTeamId) continue;
+              const performance = staffPerformanceForTeam(staffState, team.teamId);
+              const recoveryEdge = clamp(((performance.recovery - 55) / 100) * 0.5, -0.1, 0.4);
+              if (recoveryEdge === 0) continue;
+              const health = target.season.health[team.teamId]?.players;
+              if (health === undefined) continue;
+              for (const entry of Object.values(health)) {
+                if ((entry.injuryGamesRemaining ?? 0) > 0) continue;
+                entry.fatigue = round2(clamp(entry.fatigue - recoveryEdge, 0, 100));
+              }
+            }
           }
           if (config.moraleIdentity) ensureMoraleProfiles(target);
         },
@@ -514,11 +561,14 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
             if (config.moraleIdentity) ensureMoraleProfiles(target);
           }
         },
-        gameExperimentFor({ state: target, descriptor, profile, gameNumber }) {
+        gameExperimentFor({ state: target, descriptor, gameNumber }) {
           activeStateRef = target;
-          currentSlot = descriptor.phase === 'regular' && descriptor.slot <= 200 ? descriptor.slot : null;
+          currentSlot =
+            descriptor.phase === 'regular' && descriptor.slot <= 200 ? descriptor.slot : null;
           const perimeter =
-            config.coaching && coachingTeams.has(descriptor.homeTeamId) && coachingTeams.has(descriptor.awayTeamId)
+            config.coaching &&
+            coachingTeams.has(descriptor.homeTeamId) &&
+            coachingTeams.has(descriptor.awayTeamId)
               ? createCoachingGameExperiment({
                   state: target,
                   descriptor,
@@ -587,7 +637,9 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
     nowIso,
     profile: currentProfile,
     context: commandEnvContext,
-    ...(input.historicalCatalog === undefined ? {} : { historicalCatalog: input.historicalCatalog }),
+    ...(input.historicalCatalog === undefined
+      ? {}
+      : { historicalCatalog: input.historicalCatalog }),
     ...(driver === null ? {} : { experiment: driver }),
   });
 
@@ -631,7 +683,8 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         activeStateRef = state;
         currentSlot = null;
         refreshEraForSeason(state);
-        if (config.staffMarket && staffState !== null) applyStaffQualityToHealthSettings(state, staffState);
+        if (config.staffMarket && staffState !== null)
+          applyStaffQualityToHealthSettings(state, staffState);
         if (config.moraleIdentity) ensureMoraleProfiles(state);
         if (config.coaching) startCoachingSeason(state, coachingAnnounceAll);
         coachingAnnounceAll = false;
@@ -730,11 +783,7 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
                 headline: `${stageEvent.displayName}: ${DEMAND_STAGE_LABELS[stageEvent.from]} -> ${DEMAND_STAGE_LABELS[stageEvent.to]}`,
                 detail: `Persisted mood ${String(stageEvent.mood)} · patience ${String(stageEvent.patience)} · ${state.teams.find((team) => team.teamId === stageEvent.teamId)?.displayName ?? stageEvent.teamId} · ${String(stageEvent.seasonYear)} slot ${String(stageEvent.slot)}.`,
                 importance:
-                  stageEvent.to === 'formal-demand'
-                    ? 3
-                    : stageEvent.to === 'press-leak'
-                      ? 2
-                      : 1,
+                  stageEvent.to === 'formal-demand' ? 3 : stageEvent.to === 'press-leak' ? 2 : 1,
               });
             }
             const demand = attemptMoraleDemandTrades(
@@ -779,7 +828,10 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
           currentSlot = null;
           // Coaching fit growth happens off the completed season's minutes.
           if (config.coaching && coachingTeams.size > 0) {
-            const regularStats = state.season.regularPlayerStats ?? state.season.playerStats;
+            const regularStats =
+              state.season.regularPlayerStats ??
+              state.season.priorRegularStats ??
+              state.season.playerStats;
             const minutesByPlayer: Record<string, number> = {};
             for (const row of regularStats) {
               if (row.gamesPlayed <= 0) continue;
@@ -813,10 +865,11 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
           }
           if (config.staffMarket && staffState !== null) {
             const winsByTeam = new Map(
-              state.teams.map((team) => [team.teamId, teamGamesPlayed(state, team.teamId)] as const),
+              state.teams.map(
+                (team) => [team.teamId, teamGamesPlayed(state, team.teamId)] as const,
+              ),
             );
-            const timelines =
-              livingState !== null ? livingState.timelines : coachingTimelines;
+            const timelines = livingState !== null ? livingState.timelines : coachingTimelines;
             const roll = advanceStaffMarket({
               state,
               staffState,
@@ -826,7 +879,11 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
             });
             void roll;
           }
-          if (config.moraleIdentity && moraleState !== null && !finalizedMoraleSeasons.has(state.seasonYear)) {
+          if (
+            config.moraleIdentity &&
+            moraleState !== null &&
+            !finalizedMoraleSeasons.has(state.seasonYear)
+          ) {
             finalizedMoraleSeasons.add(state.seasonYear);
             finalizeMoraleDemandAudit(state, moraleState, null);
           }
@@ -870,12 +927,6 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
     }
   }
 
-  if (active && config.moraleIdentity && moraleState !== null) {
-    finalizeMoraleDemandAudit(state, moraleState, null);
-  }
-  if (active && config.livingAi && livingState !== null) {
-    // no-op; living summary computed below
-  }
   const validated = hotSeatStateSchema.parse(state);
 
   const coachingSummary: FranchiseLabCoachingSummary | null =
@@ -917,7 +968,8 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
             .sort((left, right) => compareIds(left[0], right[0]))
             .map(([teamId, record]) => ({
               teamId,
-              teamName: validated.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId,
+              teamName:
+                validated.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId,
               picks: record.picks,
               hits: record.hits,
               hitRate: record.picks === 0 ? 0 : round1((record.hits / record.picks) * 100),
@@ -927,7 +979,8 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
             .sort((left, right) => compareIds(left[0], right[0]))
             .map(([teamId, count]) => ({
               teamId,
-              teamName: validated.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId,
+              teamName:
+                validated.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId,
               count,
             })),
           schemesByTeam: [...coachingStats.schemesByTeam.entries()]
@@ -936,17 +989,19 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         }
       : null;
 
-  const livingSummaryValue = config.livingAi && livingState !== null
-    ? livingSummary({ state: validated, livingState })
-    : null;
+  const livingSummaryValue =
+    config.livingAi && livingState !== null
+      ? livingSummary({ state: validated, livingState })
+      : null;
 
   let moraleSummary: FranchiseLabMoraleSummary | null = null;
   if (config.moraleIdentity && moraleState !== null) {
     const statsByPlayer = new Map(
-      (validated.season.regularPlayerStats ?? validated.season.playerStats).map((row) => [
-        row.playerId,
-        row,
-      ]),
+      (
+        validated.season.regularPlayerStats ??
+        validated.season.priorRegularStats ??
+        validated.season.playerStats
+      ).map((row) => [row.playerId, row]),
     );
     const stageCounts: Record<FranchiseDemandStage, number> = {
       content: 0,
@@ -983,24 +1038,27 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
           right.overall - left.overall ||
           compareIds(left.playerId, right.playerId),
       );
-    const spotlight = selectSpotlightPlayers(validated.players, moraleState.profiles).map((player) => {
-      const profile = moraleState!.profiles.get(player.playerId);
-      return {
-        playerId: player.playerId,
-        displayName: player.displayName,
-        teamId: player.teamId,
-        overall: Math.round(player.summaryRatings.overallRating),
-        archetype: profile === undefined ? 'unknown' : historicalArchetypeLabel(profile.archetype),
-        growthCurve:
-          profile === undefined ? 'unknown' : historicalGrowthCurveLabel(profile.growthCurve),
-        workEthicScore: profile?.workEthicScore ?? 0,
-        egoScore: profile?.egoScore ?? 0,
-        volatilityScore: profile?.volatilityScore ?? 0,
-        mentorAuraScore: profile?.mentorAuraScore ?? 0,
-        clutchPoiseScore: profile?.clutchPoiseScore ?? 0,
-        derivation: profile?.derivationNotes.join(' · ') ?? '',
-      };
-    });
+    const spotlight = selectSpotlightPlayers(validated.players, moraleState.profiles).map(
+      (player) => {
+        const profile = moraleState!.profiles.get(player.playerId);
+        return {
+          playerId: player.playerId,
+          displayName: player.displayName,
+          teamId: player.teamId,
+          overall: Math.round(player.summaryRatings.overallRating),
+          archetype:
+            profile === undefined ? 'unknown' : historicalArchetypeLabel(profile.archetype),
+          growthCurve:
+            profile === undefined ? 'unknown' : historicalGrowthCurveLabel(profile.growthCurve),
+          workEthicScore: profile?.workEthicScore ?? 0,
+          egoScore: profile?.egoScore ?? 0,
+          volatilityScore: profile?.volatilityScore ?? 0,
+          mentorAuraScore: profile?.mentorAuraScore ?? 0,
+          clutchPoiseScore: profile?.clutchPoiseScore ?? 0,
+          derivation: profile?.derivationNotes.join(' · ') ?? '',
+        };
+      },
+    );
     moraleSummary = {
       profileCount: moraleState.profiles.size,
       identitiesInjected,
@@ -1020,8 +1078,9 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         formalEntries: moraleState.formalEntries,
         cooledDown: moraleState.cooledDown,
         moved: moraleState.tradeEvents.filter((event) => event.outcome === 'moved').length,
-        stillDemanding: moraleState.tradeEvents.filter((event) => event.outcome === 'still-demanding')
-          .length,
+        stillDemanding: moraleState.tradeEvents.filter(
+          (event) => event.outcome === 'still-demanding',
+        ).length,
         noTaker: moraleState.tradeEvents.filter((event) => event.outcome === 'no-taker').length,
       },
     };
@@ -1068,6 +1127,135 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
     crisisRoster: crisisSummaryValue,
     eraFidelity: eraSummaryValue,
   };
+}
+
+function labTeamTalentScore(state: HotSeatState, teamId: string): number {
+  const overalls = teamRoster(state, teamId)
+    .map((player) => player.summaryRatings.overallRating)
+    .sort((left, right) => right - left)
+    .slice(0, 5);
+  if (overalls.length === 0) return 0;
+  return overalls.reduce((sum, value) => sum + value, 0) / overalls.length;
+}
+
+/**
+ * Forced stress scenario (not a balance arm): a contender loses four rotation
+ * players (two season-ending) on opening night to exercise the DPE + hardship
+ * path, and a star on a weaker team opens the season at the end of his rope
+ * (press-leak, 20-game promise mismatch, zero patience) to exercise the
+ * formal trade-demand path inside the first block.
+ */
+function applyStressDrama(
+  state: HotSeatState,
+  moraleState: MoraleRuntimeState | null,
+  config: FranchiseLabConfig,
+): void {
+  const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
+  if (teams.length === 0) return;
+  let crisisTeamId: string | null = null;
+
+  if (config.crisisRoster) {
+    const viable = teams.filter((team) => teamRoster(state, team.teamId).length >= 6);
+    const pool = viable.length > 0 ? viable : teams;
+    const nonUser = pool.filter((team) => team.teamId !== state.userTeamId);
+    const candidates = nonUser.length > 0 ? nonUser : pool;
+    const crisisTeam = [...candidates].sort((left, right) => {
+      const diff =
+        labTeamTalentScore(state, right.teamId) - labTeamTalentScore(state, left.teamId);
+      return diff !== 0 ? diff : compareIds(left.teamId, right.teamId);
+    })[0]!;
+    crisisTeamId = crisisTeam.teamId;
+    const roster = [...teamRoster(state, crisisTeamId)].sort(
+      (left, right) =>
+        minutesBaselineOf(right) - minutesBaselineOf(left) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    );
+    const injuries: ReadonlyArray<{
+      readonly games: number;
+      readonly severity: 'season-ending' | 'long-term';
+      readonly label: string;
+    }> = [
+      { games: 82, severity: 'season-ending', label: 'torn Achilles' },
+      { games: 60, severity: 'season-ending', label: 'torn meniscus' },
+      { games: 40, severity: 'long-term', label: 'stress fracture' },
+      { games: 22, severity: 'long-term', label: 'high ankle sprain' },
+    ];
+    let teamHealth = state.season.health[crisisTeamId];
+    if (teamHealth === undefined) {
+      teamHealth = { teamId: crisisTeam.teamId, players: {}, trainingLoad: 20 };
+      state.season.health[crisisTeamId] = teamHealth;
+    }
+    for (let index = 0; index < Math.min(roster.length, injuries.length); index += 1) {
+      const player = roster[index];
+      const injury = injuries[index];
+      if (player === undefined || injury === undefined) continue;
+      const existing = teamHealth.players[player.playerId];
+      const entry =
+        existing === undefined
+          ? normalizeHotSeatPlayerHealth(emptyHotSeatPlayerHealth(player.playerId))
+          : normalizeHotSeatPlayerHealth(existing);
+      entry.injuryGamesRemaining = injury.games;
+      entry.injuryLabel = injury.label;
+      entry.injurySeverity = injury.severity;
+      entry.returnGamesRemaining = 0;
+      entry.minutesLimit = null;
+      teamHealth.players[player.playerId] = entry;
+    }
+  }
+
+  if (config.moraleIdentity && moraleState !== null) {
+    const others = teams.filter(
+      (team) => team.teamId !== state.userTeamId && team.teamId !== crisisTeamId,
+    );
+    const pool = others.length > 0 ? others : teams.filter((team) => team.teamId !== crisisTeamId);
+    const ranked = [...pool].sort((left, right) => {
+      const diff =
+        labTeamTalentScore(state, left.teamId) - labTeamTalentScore(state, right.teamId);
+      return diff !== 0 ? diff : compareIds(left.teamId, right.teamId);
+    });
+    let star: HotSeatPlayer | null = null;
+    for (const team of ranked) {
+      const best = [...teamRoster(state, team.teamId)].sort(
+        (left, right) =>
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      )[0];
+      if (best !== undefined && best.summaryRatings.overallRating >= 76) {
+        star = best;
+        break;
+      }
+    }
+    if (star === null) {
+      star =
+        [...state.players]
+          .filter((player) => player.teamId !== crisisTeamId && player.teamId !== state.userTeamId)
+          .sort(
+            (left, right) =>
+              right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+              compareIds(left.playerId, right.playerId),
+          )[0] ?? null;
+    }
+    if (star !== null) {
+      star.starPatience = 0;
+      ensureMoralePlayer(moraleState, star);
+      ensureMoraleTeam(moraleState, star.teamId);
+      moraleState.moodByPlayer.set(star.playerId, 2);
+      moraleState.stageByPlayer.set(star.playerId, 'press-leak');
+      moraleState.pressBlocks.set(star.playerId, 2);
+      moraleState.formalBlocks.set(star.playerId, 1);
+      state.rolePromises = {
+        ...(state.rolePromises ?? {}),
+        [star.playerId]: { teamId: star.teamId, role: 'star', minutes: 40 },
+      };
+      if (state.persistedMorale !== undefined) {
+        state.persistedMorale.pressLeakBlocks[star.playerId] = 2;
+        star.persistedMood = 5;
+        star.demandStage = 'formal-demand';
+        star.moodSeasonYear = state.seasonYear;
+      }
+    }
+  }
 }
 
 function labGameSeed(state: HotSeatState, gameId: string): Seed {

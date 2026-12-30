@@ -1,9 +1,12 @@
 <script lang="ts">
   import { onDestroy, onMount, tick } from 'svelte';
+  import { Dialog } from 'bits-ui';
   import type {
     FranchiseId,
     HotSeatIncomingTradeOffer,
+    HotSeatPlayer,
     HotSeatState,
+    HotSeatTeam,
     HotSeatTradeCounter,
     HotSeatTradeEvaluationView,
     HotSeatTradeShopTarget,
@@ -12,6 +15,10 @@
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight, Lock, RefreshCw, Sparkles, Users } from '@lucide/svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
+  import DialogShell from '#lib/components/DialogShell.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -21,12 +28,14 @@
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
+  import Select from '#lib/components/ui/Select.svelte';
   import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
   import HotSeatTradeOfferCard from './HotSeatTradeOfferCard.svelte';
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
   import HotSeatTradeReview from './HotSeatTradeReview.svelte';
+  import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     assetShortLabel,
@@ -35,10 +44,12 @@
     formatMoneyForScenario,
     frozenAssetIdsOf,
     teamColorsOf,
+    teamIdentityOf,
     teamPayrollDollarsOf,
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
+  import { formatPositions } from '#lib/player-positions.js';
   import { flavorMapOf } from './hot-seat-flavor.js';
   import {
     formatSignedValue,
@@ -52,17 +63,22 @@
     tradeProposalLines,
     tradeSalaryImpact,
     tradeVerdictOf,
+    type HotSeatTradeRoomView,
   } from './hot-seat-trade.js';
 
   let {
     run,
+    view: viewProp = null,
+    onViewChange = null,
+    onPartnerChange = null,
   }: {
     run: HotSeatState;
+    view?: HotSeatTradeRoomView | null;
+    onViewChange?: ((view: HotSeatTradeRoomView) => void) | null;
+    onPartnerChange?: ((teamId: string) => void) | null;
   } = $props();
 
   const controller = useHotSeatController();
-
-  type RoomView = 'shop' | 'builder' | 'incoming';
 
   // External live-offer alerts route straight here via
   // `controller.openTradeOffers()`. Consume each request once — at mount
@@ -81,10 +97,19 @@
     return false;
   }
   let consumedTradeViewRequest = 0;
-  let view = $state<RoomView>(takeTradeViewRequest() ? 'incoming' : 'builder');
+  let internalView = $state<HotSeatTradeRoomView>(
+    takeTradeViewRequest() ? 'incoming' : (viewProp ?? 'builder'),
+  );
+  const view = $derived(viewProp ?? internalView);
+
+  function setView(next: HotSeatTradeRoomView): void {
+    internalView = next;
+    onViewChange?.(next);
+  }
+
   $effect(() => {
     void controller.tradeViewRequest;
-    if (takeTradeViewRequest()) view = 'incoming';
+    if (takeTradeViewRequest()) setView('incoming');
   });
 
   // Team-sheet deep link: preselect the partner and land on the builder.
@@ -94,7 +119,8 @@
     const teamId = controller.consumeTradePartnerRequest();
     if (teamId !== null && teamId !== run.userTeamId) {
       partnerId = teamId;
-      view = 'builder';
+      onPartnerChange?.(teamId);
+      setView('builder');
     }
   });
 
@@ -211,6 +237,51 @@
       .filter((p) => p.teamId === effectivePartnerId)
       .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating),
   );
+
+  // Player & team browsers (pop-up tabs)
+  let playerSide = $state<'all' | 'user' | 'partner'>('all');
+  let playerSort = $state<'overall' | 'salary' | 'age'>('overall');
+  let teamConference = $state<'all' | 'east' | 'west'>('all');
+  let teamSort = $state<'overall' | 'name'>('overall');
+  let profilePlayer = $state<HotSeatPlayer | null>(null);
+  let scoutingTeam = $state<HotSeatTeam | null>(null);
+
+  const playerCards = $derived.by(() => {
+    const rows: { player: HotSeatPlayer; side: 'user' | 'partner' }[] = [];
+    if (playerSide !== 'partner') {
+      for (const player of userRoster) rows.push({ player, side: 'user' });
+    }
+    if (playerSide !== 'user') {
+      for (const player of partnerRoster) rows.push({ player, side: 'partner' });
+    }
+    return rows.sort((a, b) => {
+      if (playerSort === 'salary') {
+        return b.player.contract.salaryDollars - a.player.contract.salaryDollars;
+      }
+      if (playerSort === 'age') return a.player.age - b.player.age;
+      return b.player.summaryRatings.overallRating - a.player.summaryRatings.overallRating;
+    });
+  });
+
+  const teamCards = $derived.by(() => {
+    return [...run.teams]
+      .filter((team) => team.teamId !== run.userTeamId)
+      .filter((team) => teamConference === 'all' || team.conference === teamConference)
+      .map((team) => ({
+        team,
+        star:
+          run.players
+            .filter((player) => player.teamId === team.teamId)
+            .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0] ??
+          null,
+      }))
+      .sort((a, b) =>
+        teamSort === 'name'
+          ? a.team.displayName.localeCompare(b.team.displayName)
+          : (b.star?.summaryRatings.overallRating ?? 0) -
+            (a.star?.summaryRatings.overallRating ?? 0),
+      );
+  });
   const partnerAssets = $derived(
     run.draftAssets
       .filter((a) => a.ownerTeamId === effectivePartnerId)
@@ -468,6 +539,7 @@
 
   function changePartner(nextPartnerId: string): void {
     partnerId = nextPartnerId;
+    onPartnerChange?.(nextPartnerId);
     recvPlayerIds = [];
     recvAssetIds = [];
     if (thirdId === nextPartnerId) {
@@ -526,7 +598,7 @@
       thirdAssetIds = [];
     }
     editingOfferId = sourceOfferId;
-    view = 'builder';
+    setView('builder');
     scheduleAutoEvaluate(120);
   }
 
@@ -583,7 +655,7 @@
   onMount(() => {
     const target = controller.consumePendingShopTarget();
     if (target === null) return;
-    view = 'shop';
+    setView('shop');
     shopKind = target.kind;
     shopTargetId = target.kind === 'player' ? target.playerId : target.assetId;
     shopOffers = null;
@@ -767,69 +839,38 @@
 </script>
 
 <div class="hs-trade-room hs-grid-safe grid w-full min-w-0 gap-4">
-  <Panel as="section" padding="md" class="hs-glass hs-glass-rim trade-header grid min-w-0 gap-3">
-    <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
-      <div class="min-w-0">
-        <p class="hs-kicker">
-          Front office · {userTeam.abbreviation} · Slot {run.season.completedRegularSlots} / {run
-            .header.tradeDeadlineSlot}
-        </p>
-        <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase sm:text-3xl">
-          Trade war room
-        </h2>
-        <p class="m-0 mt-1.5 max-w-2xl text-xs leading-relaxed text-[var(--hs-muted)]">
-          Build both sides of the deal, pressure the rival GM, and close it before the clock runs
-          out.
-        </p>
-      </div>
-      <div class="flex min-w-0 flex-wrap items-center gap-2">
-        <Badge tone={deadline.open ? (deadline.urgent ? 'negative' : 'positive') : 'neutral'}>
-          {#if !deadline.open}<Lock size={11} class="mr-1" aria-hidden="true" />{/if}
-          {deadline.label}: {deadline.value}
-        </Badge>
-        <Badge tone={marketWindow.key === 'deadline-week' ? 'accent' : 'neutral'}>
-          {marketWindow.label}
-        </Badge>
-        {#if direction !== null}
-          <Badge tone="neutral" title={direction.summary}>{direction.label} direction</Badge>
-        {/if}
-        <SegmentedControl
-          label="Trade room view"
-          value={view}
-          onchange={(next) => (view = next)}
-          class="trade-view-switch"
-          options={[
-            { value: 'builder', label: 'Builder' },
-            { value: 'shop', label: 'Shop' },
-            { value: 'incoming', label: `Offers (${incomingOfferCount})` },
-          ]}
-        />
-      </div>
-    </div>
-
-    {#if run.phase === 'regular-season'}
-      <Meter
-        value={deadlinePct}
-        min={0}
-        max={100}
-        size="sm"
-        tone={deadline.urgent ? 'negative' : deadline.open ? 'primary' : 'muted'}
-        ariaLabel="Trade deadline progress"
-      />
-    {/if}
-
-    {#if !deadline.open}
-      <Alert tone="warning" title="Trade window locked">
-        {#if run.phase === 'regular-season'}
-          The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during the
-          offseason.
-        {:else}
-          Trades are locked during this phase. You can still browse values and plan deals for when
-          the window opens.
-        {/if}
-      </Alert>
-    {/if}
-  </Panel>
+  {#if run.phase === 'regular-season' || !deadline.open}
+    <Panel as="section" padding="sm" class="hs-glass trade-status grid min-w-0 gap-2">
+      {#if run.phase === 'regular-season'}
+        <div class="flex min-w-0 flex-wrap items-center gap-2">
+          <div class="min-w-[10rem] flex-1">
+            <Meter
+              value={deadlinePct}
+              min={0}
+              max={100}
+              size="sm"
+              tone={deadline.urgent ? 'negative' : deadline.open ? 'primary' : 'muted'}
+              ariaLabel="Trade deadline progress"
+            />
+          </div>
+          {#if direction !== null}
+            <Badge tone="neutral" title={direction.summary}>{direction.label} direction</Badge>
+          {/if}
+        </div>
+      {/if}
+      {#if !deadline.open}
+        <Alert tone="warning" title="Trade window locked">
+          {#if run.phase === 'regular-season'}
+            The trade deadline passed at slot {run.header.tradeDeadlineSlot}. Trades reopen during
+            the offseason.
+          {:else}
+            Trades are locked during this phase. You can still browse values and plan deals for when
+            the window opens.
+          {/if}
+        </Alert>
+      {/if}
+    </Panel>
+  {/if}
 
   {#if openRumors.length > 0}
     <Panel
@@ -1037,38 +1078,28 @@
       {:else if view === 'builder'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
           <Panel as="section" padding="md" class="hs-glass trade-builder-bar grid min-w-0 gap-3">
-            <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0 flex-1 basis-64">
-                <p class="hs-kicker">Two-sided builder</p>
-                <h3 class="trade-section-title">Build the blockbuster</h3>
-                <p class="trade-section-copy">
-                  Select slots on both boards. Legality and rival value update automatically as soon
-                  as each side has a piece.
-                </p>
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <Button size="sm" tone="ghost" onclick={clearBuilder}>
-                  <ArrowLeftRight size={13} aria-hidden="true" /> Clear
-                </Button>
-                <Button
-                  size="sm"
-                  tone="ghost"
-                  loading={evalBusy}
-                  disabled={!hasCompleteSides || controller.busy}
-                  onclick={() => void runEvaluate(true)}
-                >
-                  <RefreshCw size={13} aria-hidden="true" /> Re-check
-                </Button>
-                <Button
-                  size="sm"
-                  tone="secondary"
-                  loading={countersBusy}
-                  disabled={!hasCompleteSides || !deadline.open || controller.busy}
-                  onclick={() => void runCounters()}
-                >
-                  <Sparkles size={14} aria-hidden="true" /> Ask counters
-                </Button>
-              </div>
+            <div class="flex min-w-0 flex-wrap gap-2">
+              <Button size="sm" tone="ghost" onclick={clearBuilder}>
+                <ArrowLeftRight size={13} aria-hidden="true" /> Clear
+              </Button>
+              <Button
+                size="sm"
+                tone="ghost"
+                loading={evalBusy}
+                disabled={!hasCompleteSides || controller.busy}
+                onclick={() => void runEvaluate(true)}
+              >
+                <RefreshCw size={13} aria-hidden="true" /> Re-check
+              </Button>
+              <Button
+                size="sm"
+                tone="secondary"
+                loading={countersBusy}
+                disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                onclick={() => void runCounters()}
+              >
+                <Sparkles size={14} aria-hidden="true" /> Ask counters
+              </Button>
             </div>
 
             <div class="trade-builder-controls grid min-w-0 gap-3">
@@ -1406,6 +1437,7 @@
   confirmLabel={pendingProposal?.confirmLabel ?? 'Execute trade'}
   cancelLabel="Cancel"
   tone="primary"
+  zLayer="top"
   busy={controller.busy}
   onConfirm={() => void confirmExecute()}
 />

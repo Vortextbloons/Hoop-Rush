@@ -35,6 +35,7 @@ import { scenarioMandateFor } from './scenario-rules.ts';
 import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';
+import { emptyPersistedMoraleStore } from './persisted-morale.ts';
 
 export interface HotSeatInitialTeam {
   readonly teamId: FranchiseId;
@@ -57,6 +58,12 @@ export interface CreateHotSeatStateInput {
   readonly players: readonly HotSeatPlayer[];
   readonly ownerMandate?: HotSeatMandate;
   readonly healthSettings?: HotSeatHealthSettings;
+  /**
+   * Persisted mood/chemistry + demand pipeline. Defaults on for new runs;
+   * pass false to reproduce legacy derived-only behavior (headless lab
+   * builders that A/B the feature itself use this).
+   */
+  readonly persistedMorale?: boolean;
 }
 
 /**
@@ -494,6 +501,9 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     freeAgentPlayers: [],
     hardCapLocks: [],
     frozenFirstRoundPicks: [],
+    ...((input.persistedMorale ?? true)
+      ? { persistedMorale: emptyPersistedMoraleStore(teamsInitial.map((team) => team.teamId)) }
+      : {}),
   };
   return hotSeatStateSchema.parse(state);
 }

@@ -64,6 +64,7 @@ import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
+import { moodAdjustedRatings } from '../persisted-morale.ts';
 import type {
   HotSeatLabDriver,
   HotSeatLabGameExperiment,
@@ -396,7 +397,13 @@ function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameIn
   return {
     teamId: side.teamId,
     displayName: side.teamName,
-    roster: side.selected.map((player) => toSimulationPlayer(player)),
+    roster: side.selected.map((player) => {
+      const simPlayer = toSimulationPlayer(player);
+      const adjusted = moodAdjustedRatings(state, player);
+      return adjusted === undefined
+        ? simPlayer
+        : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
+    }),
     rotation: {
       startingFive: side.starters,
       minuteTargets: side.minuteTargets,
@@ -430,8 +437,7 @@ function recoverBeforeTipoff(
   );
   const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
   const teamHealth = state.season.health[teamId];
-  const teamControlled =
-    experiment?.allTeamsAi === true ? false : teamId === state.userTeamId;
+  const teamControlled = experiment?.allTeamsAi === true ? false : teamId === state.userTeamId;
   const trainingIntensity = experiment?.trainingIntensityFor?.(teamId) ?? undefined;
   const recoveryScale = hotSeatRecoveryScaleOf(state, teamControlled, trainingIntensity);
   for (const health of Object.values(teamHealth?.players ?? {})) {
@@ -529,8 +535,7 @@ function inGameHazardsFor(
   experiment?: HotSeatLabDriver,
 ): Record<string, number> {
   const teamHealth = ensureTeamHealth(state, side.teamId);
-  const teamControlled =
-    experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
+  const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
   const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
   const hazards: Record<string, number> = {};
   for (const player of side.selected) {
@@ -729,8 +734,7 @@ function applyPostGameHealth(
           ? trainingIntensity !== undefined
           : teamControlled || trainingIntensity !== undefined;
     const trainingIntensityForLoad =
-      trainingIntensity ??
-      (teamControlled ? hotSeatTrainingIntensityOf(state) : 'standard');
+      trainingIntensity ?? (teamControlled ? hotSeatTrainingIntensityOf(state) : 'standard');
     teamHealth.trainingLoad = updateHotSeatTrainingLoadAfterGame({
       current: teamHealth.trainingLoad,
       isUser: trainingControlled,

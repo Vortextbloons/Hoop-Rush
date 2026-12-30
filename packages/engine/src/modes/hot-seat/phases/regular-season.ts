@@ -9,6 +9,7 @@ import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings } from '../projections.ts';
 import { maintainAiRosters, processRosterExpirations } from '../roster.ts';
+import { advancePersistedMorale } from '../persisted-morale.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
@@ -173,6 +174,9 @@ export function advanceHotSeatRegular(
     }
     state.season.completedRegularSlots = slot;
     experiment?.afterSlot?.(state, slot, 'regular', { gamesSimulated: slotGames });
+    // Persisted mood advances on completed games before the AI market
+    // scans patience this slot. No-op on legacy (derived-only) saves.
+    advancePersistedMorale(state);
     ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);

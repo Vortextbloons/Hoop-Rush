@@ -1,8 +1,10 @@
 import { z } from 'zod';
 import {
+  HOT_SEAT_DEMAND_STAGES,
   REQUIRED_RATING_KEYS,
   seedSchema,
   type HotSeatCommand,
+  type HotSeatDemandStage,
   type HotSeatPlayer,
   type HotSeatState,
   type SimulationRatings,
@@ -14,10 +16,18 @@ import {
   evaluateHotSeatMorale,
   findTradeOffers,
   hotSeatTradeOffersForPlayer,
+  moodNudgeFor,
+  nextDemandStage,
+  nextPersistedMood,
+  nextTeamChemistryResolved,
   toTradeLeagueIndex,
   type HotSeatCommandEnvironment,
+  type MoodNudge,
   type PlayerMoraleAssessment,
 } from '@hoop-rush/engine';
+
+export { moodNudgeFor, nextDemandStage, nextPersistedMood };
+export { nextTeamChemistryResolved as nextTeamChemistry } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { resolveEraProfile } from './data-loader.ts';
@@ -35,10 +45,12 @@ import {
  * TEMPORARY headless A/B experiment (lab only — no UI, no persistence,
  * no shipped-default changes).
  *
- * Baseline arm = shipped behavior: morale is re-derived from scratch by
+ * Baseline arm = legacy behavior: morale is re-derived from scratch by
  * `evaluateHotSeatMorale`, star patience follows the shipped offseason
  * formula, catalog veterans carry no identity, and ratings/tendencies
- * are never nudged.
+ * are never nudged. (The shipped persisted system now exists in the
+ * engine, but lab leagues are built with it disabled and arm clones
+ * strip it, so this A/B stays lab-system vs legacy.)
  *
  * Experimental arm clones the same seeded league and adds, in-memory only:
  *  - persisted per-player mood + per-team chemistry updated per 10-slot
@@ -70,223 +82,14 @@ function compareIds(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-// ---------------------------------------------------------------------------
-// Persisted mood primitives (pure, exported for tests)
-// ---------------------------------------------------------------------------
+// Persisted-mood primitives now live in the engine
+// (`modes/hot-seat/persisted-morale.ts`) and are imported/re-exported
+// above; this lab keeps only its snapshot/nudge application discipline.
 
-export type DemandStage =
-  'content' | 'grumbling' | 'role-pushback' | 'press-leak' | 'formal-demand';
-
-export const DEMAND_STAGE_ORDER: readonly DemandStage[] = [
-  'content',
-  'grumbling',
-  'role-pushback',
-  'press-leak',
-  'formal-demand',
-];
-
-export interface MoodNudge {
-  readonly ratings: Partial<SimulationRatings>;
-  readonly tendencies: Partial<SimulationTendencies>;
-}
-
-export interface MoodNudgeInput {
-  readonly mood: number;
-  readonly chemistry: number;
-  readonly profile?: HistoricalIdentityProfile;
-}
-
-/**
- * Subtle on-court teeth. Ratings move at most ~3 points and tendencies by
- * single digits, so vibes can bend a night but not out-talent a superteam.
- */
-export function moodNudgeFor(input: MoodNudgeInput): MoodNudge {
-  const ratings: Record<string, number> = {};
-  const tendencies: Record<string, number> = {};
-  const moodDelta = input.mood - 60;
-  const chemDelta = input.chemistry - 60;
-  const addRating = (key: keyof SimulationRatings, delta: number): void => {
-    const rounded = Math.round(delta);
-    if (rounded !== 0) ratings[key] = rounded;
-  };
-  const addTendency = (key: keyof SimulationTendencies, delta: number): void => {
-    const rounded = round1(delta);
-    if (rounded !== 0) tendencies[key] = rounded;
-  };
-
-  // Effort/composure channel (both directions, capped low — defensive
-  // ratings are the most sensitive lever in the possession sim).
-  addRating('defensiveIq', clamp(moodDelta * 0.03 + chemDelta * 0.02, -1.8, 1.5));
-  addRating('perimeterDefense', clamp(moodDelta * 0.028, -1.8, 1.2));
-  addRating('interiorDefense', clamp(moodDelta * 0.028, -1.8, 1.2));
-  addRating('steal', clamp(moodDelta * 0.02, -1.2, 0.8));
-
-  if (input.mood < 48) {
-    // Disgruntled hero-ball: more iso/shot hunger, worse decisions, and a
-    // small composure tax so forced shots actually cost efficiency.
-    const unhappy = (48 - input.mood) / 48;
-    addTendency('isolationRate', unhappy * 14);
-    addTendency('shotRate', unhappy * 8);
-    addTendency('usageRate', unhappy * 6);
-    addTendency('passRate', -unhappy * 10);
-    addTendency('turnoverRate', unhappy * 7);
-    addTendency('longMidFrequency', unhappy * 8);
-    addTendency('rimFrequency', -unhappy * 5);
-    addRating('offensiveIq', -unhappy * 7);
-    addRating('passing', -unhappy * 3);
-    addRating('ballHandling', -unhappy * 4);
-    // Rushed pull-ups: shot comfort, not talent, dips with the mood.
-    addRating('midrange', -unhappy * 4);
-    addRating('threePoint', -unhappy * 3);
-  }
-  if (input.mood >= 68) {
-    // Locked-in: crisper decisions and ball movement.
-    const locked = (input.mood - 68) / 32;
-    addTendency('passRate', 3 + locked * 5);
-    addTendency('spotUpRate', 2 + locked * 4);
-    addTendency('turnoverRate', -3);
-    addRating('ballHandling', 1);
-    addRating('offensiveIq', 1 + locked * 2);
-  }
-  if (input.mood >= 65 && input.profile !== undefined) {
-    // Poised players steadier still in good spirits; volatile ones less so.
-    addRating('offensiveIq', (input.profile.clutchPoiseScore - 60) * 0.03);
-  }
-  if (input.chemistry >= 68) {
-    // Off-ball shooting comfort in a connected offense.
-    addRating('threePoint', 1);
-    addTendency('spotUpRate', 3);
-  }
-  if (input.chemistry <= 42) {
-    addRating('passing', -1);
-    addRating('ballHandling', -1);
-  }
-  return {
-    ratings: ratings as Partial<SimulationRatings>,
-    tendencies: tendencies as Partial<SimulationTendencies>,
-  };
-}
-
-export interface PersistedMoodBlockInput {
-  readonly derivedMorale: number;
-  readonly blockWinPct: number;
-  readonly profile?: HistoricalIdentityProfile;
-  /** A 29+ teammate with mentor aura >= 55 is on this roster. */
-  readonly hasMentor: boolean;
-  readonly mentorAura: number;
-  /** A high-volatility/high-ego teammate can amplify a slide. */
-  readonly hasGrenade: boolean;
-  /** Two+ spotlight players are sharing heavy minutes on this team. */
-  readonly spotlightFriction: boolean;
-  /**
-   * Consecutive team blocks below .400 (including this one). Persisted
-   * mood ratchets down over a sustained slide even when the derived
-   * anchor — which mostly measures role satisfaction — stays mid-50s.
-   */
-  readonly losingBlocks?: number;
-}
-
-/** One persisted-state step toward the derived anchor, identity-shaped. */
-export function nextPersistedMood(current: number, input: PersistedMoodBlockInput): number {
-  let target = input.derivedMorale;
-  const profile = input.profile;
-  if (profile !== undefined) {
-    target += (profile.workEthicScore - 60) * 0.05;
-  }
-  const losingPressure = clamp((0.5 - input.blockWinPct) * 2, -1, 1);
-  if (input.hasMentor && input.mentorAura >= 50) {
-    // LosingPressure > 0 on a slide: mentors cushion the drop.
-    target += losingPressure * (input.mentorAura - 50) * 0.09;
-  }
-  if (input.hasGrenade) {
-    target -= losingPressure * 3;
-  }
-  if (input.spotlightFriction) {
-    target -= input.blockWinPct < 0.5 ? 6 : 2;
-  }
-  const losingBlocks = input.losingBlocks ?? 0;
-  if (losingBlocks >= 2) {
-    const ego = profile?.egoScore ?? 50;
-    const perBlock = ego >= 62 ? 2.0 : 0.8;
-    const cap = ego >= 62 ? 8 : 4;
-    target -= Math.min(cap, (losingBlocks - 1) * perBlock);
-  }
-  const volatility = profile?.volatilityScore ?? 50;
-  const amplitude = 0.8 + volatility / 125;
-  target = 60 + (target - 60) * amplitude;
-  const rate = clamp(0.28 + (volatility / 100) * 0.25, 0.25, 0.55);
-  let mood = current + (target - current) * rate;
-  if (input.blockWinPct >= 0.6) mood += 3.5;
-  return clamp(round1(mood), 2, 98);
-}
+export type DemandStage = HotSeatDemandStage;
 
 function severityOfStage(stage: DemandStage): number {
-  return DEMAND_STAGE_ORDER.indexOf(stage);
-}
-
-function severityOfMood(mood: number): number {
-  if (mood >= 55) return 0;
-  if (mood >= 46) return 1;
-  if (mood >= 38) return 2;
-  if (mood >= 30) return 3;
-  return 4;
-}
-
-function severityOfPatience(patience: number): number {
-  if (patience >= 60) return 0;
-  if (patience >= 45) return 1;
-  if (patience >= 32) return 2;
-  if (patience >= 22) return 3;
-  return 4;
-}
-
-/**
- * Escalation with hysteresis: stages climb as soon as thresholds trip,
- * but de-escalate one step per block unless the player is genuinely happy.
- */
-export function nextDemandStage(input: {
-  readonly previous: DemandStage;
-  readonly mood: number;
-  readonly patience: number;
-  readonly shortMinutesBlocks: number;
-  readonly pressLeakBlocks: number;
-}): DemandStage {
-  let candidate = Math.max(severityOfMood(input.mood), severityOfPatience(input.patience));
-  if (input.shortMinutesBlocks >= 2 && input.mood < 50) {
-    candidate = Math.max(candidate, 2);
-  }
-  const formalUnlocked =
-    (input.mood < 32 && input.patience < 35) || (input.pressLeakBlocks >= 2 && input.mood < 36);
-  if (candidate === 4 && !formalUnlocked) {
-    candidate = 3;
-  }
-  // A press leak that stays unresolved for multiple blocks escalates to a
-  // formal demand even before mood/patience hit the deepest thresholds.
-  if (candidate === 3 && input.pressLeakBlocks >= 2 && input.mood < 36) {
-    candidate = 4;
-  }
-  const previous = severityOfStage(input.previous);
-  let next = candidate;
-  if (candidate < previous) {
-    next = input.mood >= 68 ? 0 : previous - 1;
-  }
-  return DEMAND_STAGE_ORDER[Math.max(0, Math.min(4, next))] ?? 'content';
-}
-
-export function nextTeamChemistry(input: {
-  readonly current: number;
-  readonly derivedTeammateChemistry: number;
-  readonly mentorAura: number;
-  readonly spotlightFriction: boolean;
-  readonly blockWinPct: number;
-}): number {
-  let value = input.current + (input.derivedTeammateChemistry - input.current) * 0.3;
-  if (input.mentorAura >= 65) value += 2;
-  else if (input.mentorAura >= 50) value += 1;
-  if (input.spotlightFriction) value -= 2.5;
-  if (input.blockWinPct >= 0.6) value += 1;
-  else if (input.blockWinPct < 0.35) value -= 1;
-  return clamp(round1(value), 5, 97);
+  return HOT_SEAT_DEMAND_STAGES.indexOf(stage);
 }
 
 // ---------------------------------------------------------------------------
@@ -601,9 +404,27 @@ function tradeIncomingValue(
   return Math.round(value * 10) / 10;
 }
 
+/**
+ * The shipped persisted-morale system (engine `persisted-morale.ts`)
+ * must stay off inside the lab: the baseline arm is derived-only and
+ * the experimental arm runs this lab's own block-based system, so the
+ * shipped store/teeth would double-apply. Lab leagues are also built
+ * with `persistedMorale: false`; this strip keeps probe/arm clones
+ * honest if handed an enriched state.
+ */
+function stripShippedPersistedMorale(state: HotSeatState): void {
+  delete state.persistedMorale;
+  for (const player of state.players) {
+    delete player.persistedMood;
+    delete player.demandStage;
+    delete player.moodSeasonYear;
+  }
+}
+
 function runArm(options: ArmRunnerOptions): ArmRunResult {
   const { env, experimental, seasons, deriveProfile } = options;
   let state: HotSeatState = structuredClone(options.initialState);
+  stripShippedPersistedMorale(state);
   const profiles = new Map(options.profiles);
 
   const ensureProfile = (player: HotSeatPlayer): HistoricalIdentityProfile | undefined => {
@@ -1003,7 +824,7 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
         const anyFriction = profilesOfRoster.some((p) => p.egoScore >= 65);
         chemByTeam.set(
           team.teamId,
-          nextTeamChemistry({
+          nextTeamChemistryResolved({
             current: chemByTeam.get(team.teamId) ?? 62,
             derivedTeammateChemistry: board.teammateChemistry,
             mentorAura,
@@ -1209,6 +1030,7 @@ function runMoodProbe(input: {
 
   for (const condition of conditions) {
     let state: HotSeatState = structuredClone(input.initialState);
+    stripShippedPersistedMorale(state);
     let base = snapshotBase(state);
     let applied: AppliedDelta = new Map();
     let counter = 0;

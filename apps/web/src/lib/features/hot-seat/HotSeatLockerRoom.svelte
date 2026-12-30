@@ -16,7 +16,11 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
-  import { PROMISE_OPPORTUNITY_GAMES, evaluateUserMoraleBoard } from '@hoop-rush/engine';
+  import {
+    PROMISE_OPPORTUNITY_GAMES,
+    evaluateUserMoraleBoard,
+    type PlayerMoraleAssessment,
+  } from '@hoop-rush/engine';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatHealthControls from './HotSeatHealthControls.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -88,6 +92,43 @@
   );
 
   const moraleBoard = $derived(evaluateUserMoraleBoard(run));
+  // Persisted mood (when the run carries it) is the displayed truth;
+  // derived morale remains the fallback for legacy saves.
+  const persistedById = $derived(
+    new Map<string, HotSeatPlayer>(run.players.map((p) => [p.playerId, p])),
+  );
+  const displayTeamMorale = $derived.by(() => {
+    const values = moraleBoard.players.flatMap((row) => {
+      const persisted = persistedById.get(row.playerId)?.persistedMood;
+      return persisted === undefined ? [] : [persisted];
+    });
+    return values.length === 0
+      ? moraleBoard.teamMorale
+      : Math.round(values.reduce((sum, v) => sum + v, 0) / values.length);
+  });
+  const displayTeammateChemistry = $derived(
+    Math.round(run.persistedMorale?.teamChemistry[run.userTeamId] ?? moraleBoard.teammateChemistry),
+  );
+  function displayMoraleOf(row: PlayerMoraleAssessment): number {
+    return persistedById.get(row.playerId)?.persistedMood ?? row.morale;
+  }
+  function demandStageOf(
+    row: PlayerMoraleAssessment,
+  ): { label: string; tone: 'negative' | 'accent' } | null {
+    const stage = persistedById.get(row.playerId)?.demandStage;
+    switch (stage) {
+      case 'formal-demand':
+        return { label: 'Trade demand', tone: 'negative' };
+      case 'press-leak':
+        return { label: 'Press leak', tone: 'negative' };
+      case 'role-pushback':
+        return { label: 'Role pushback', tone: 'accent' };
+      case 'grumbling':
+        return { label: 'Grumbling', tone: 'accent' };
+      default:
+        return null;
+    }
+  }
   const trainingFocus = $derived(run.coaching.trainingFocus ?? null);
   const offseasonProgram = $derived(run.coaching.offseasonProgram ?? null);
 
@@ -338,8 +379,7 @@
         </p>
       </div>
       <div class="flex shrink-0 flex-wrap gap-1.5">
-        <Badge tone={moraleTone(moraleBoard.teamMorale)}>{moraleBoard.teamMorale} team morale</Badge
-        >
+        <Badge tone={moraleTone(displayTeamMorale)}>{displayTeamMorale} team morale</Badge>
         {#if moraleBoard.brokenPromises.length > 0}
           <Badge tone="negative">
             {moraleBoard.brokenPromises.length} broken promise{moraleBoard.brokenPromises.length ===
@@ -359,31 +399,30 @@
     </div>
 
     <div class="flex flex-wrap gap-x-4 gap-y-1 font-mono text-[0.625rem] text-[var(--hs-muted)]">
-      <span
-        >TEAMMATE CHEM <strong class="text-[var(--hs-ink)]">{moraleBoard.teammateChemistry}</strong
-        ></span
-      >
-      <span
-        >COACH CHEM <strong class="text-[var(--hs-ink)]">{moraleBoard.coachChemistry}</strong></span
-      >
-      <span
-        >WIN RATE <strong class="text-[var(--hs-ink)]"
-          >{Math.round((moraleBoard.players[0]?.winPct ?? 0.5) * 100)}%</strong
-        ></span
-      >
+      <span>
+        TEAMMATE CHEM <strong class="text-[var(--hs-ink)]">{displayTeammateChemistry}</strong>
+      </span>
+      <span>
+        COACH CHEM <strong class="text-[var(--hs-ink)]">{moraleBoard.coachChemistry}</strong>
+      </span>
+      <span>
+        WIN RATE <strong class="text-[var(--hs-ink)]">
+          {Math.round((moraleBoard.players[0]?.winPct ?? 0.5) * 100)}%
+        </strong>
+      </span>
       {#if trainingFocus !== null}
-        <span
-          >FOCUS <strong class="text-[var(--hs-ink)]">{trainingFocusLabel(trainingFocus)}</strong>
-          · {trainingFocusHint(trainingFocus)}</span
-        >
+        <span>
+          FOCUS <strong class="text-[var(--hs-ink)]">{trainingFocusLabel(trainingFocus)}</strong>
+          · {trainingFocusHint(trainingFocus)}
+        </span>
       {/if}
       {#if offseasonProgram !== null}
-        <span
-          >OFFSEASON <strong class="text-[var(--hs-ink)]"
-            >{offseasonProgramLabel(offseasonProgram)}</strong
-          >
-          · {offseasonProgramHint(offseasonProgram)}</span
-        >
+        <span>
+          OFFSEASON <strong class="text-[var(--hs-ink)]">
+            {offseasonProgramLabel(offseasonProgram)}
+          </strong>
+          · {offseasonProgramHint(offseasonProgram)}
+        </span>
       {/if}
     </div>
 
@@ -430,9 +469,9 @@
               {#if row.promiseStatus === 'kept'}
                 <Badge tone="positive">Promise kept</Badge>
               {:else if row.promiseStatus === 'pending'}
-                <Badge tone="accent"
-                  >Promise pending · {row.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES}</Badge
-                >
+                <Badge tone="accent">
+                  Promise pending · {row.opportunityGames}/{PROMISE_OPPORTUNITY_GAMES}
+                </Badge>
               {:else if row.brokenPromise}
                 <Badge tone="negative">Promise broken</Badge>
               {/if}
@@ -442,24 +481,29 @@
               {#if row.developmentTension}
                 <Badge tone="negative">Dev minutes tension</Badge>
               {/if}
-              <Badge tone={moraleTone(row.morale)}>{row.morale} morale</Badge>
+              <Badge tone={moraleTone(displayMoraleOf(row))}>{displayMoraleOf(row)} morale</Badge>
+              {#if demandStageOf(row) !== null}
+                <Badge tone={demandStageOf(row)?.tone ?? 'accent'}>
+                  {demandStageOf(row)?.label}
+                </Badge>
+              {/if}
             </span>
           </div>
           <div class="mt-2 grid gap-2 sm:grid-cols-3">
             <div>
               <span class="font-mono text-[0.5625rem] text-[var(--hs-muted)]">MORALE</span>
               <Meter
-                value={row.morale}
+                value={displayMoraleOf(row)}
                 min={0}
                 max={100}
                 size="sm"
-                tone={moraleTone(row.morale) === 'positive'
+                tone={moraleTone(displayMoraleOf(row)) === 'positive'
                   ? 'positive'
-                  : moraleTone(row.morale) === 'accent'
+                  : moraleTone(displayMoraleOf(row)) === 'accent'
                     ? 'warning'
                     : 'negative'}
                 ariaLabel={`Morale for ${row.displayName}`}
-                valueText={`${row.morale} out of 100`}
+                valueText={`${displayMoraleOf(row)} out of 100`}
                 class="mt-1"
               />
             </div>

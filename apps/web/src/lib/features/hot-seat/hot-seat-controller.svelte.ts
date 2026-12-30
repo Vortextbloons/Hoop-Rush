@@ -93,6 +93,8 @@ export class HotSeatController {
   tradeViewRequest = $state(0);
   /** Monotonic request for the Trade Room to preselect a partner team (team-sheet deep link). */
   tradePartnerRequest = $state(0);
+  /** Monotonic request for the Trade Room to shop a specific player or draft asset. */
+  shopTargetRequest = $state(0);
   playback = $state.raw<HotSeatPlaybackRequest | null>(null);
 
   run = $state.raw<HotSeatState | null>(null);
@@ -534,6 +536,15 @@ export class HotSeatController {
     void this.loadVisibleQueries();
   }
 
+  /** Whether a Trade Room deep link is still waiting to be consumed. */
+  hasPendingTradeRequest(): boolean {
+    return (
+      this.tradeViewRequest > this.consumedTradeViewRequest ||
+      this.tradePartnerRequest > this.consumedTradePartnerRequest ||
+      this.pendingShopTarget !== null
+    );
+  }
+
   /**
    * True exactly once per `openTradeOffers()` request, whoever asks first
    * (mount-time check or the reactive effect), so remounting the Trade
@@ -549,6 +560,7 @@ export class HotSeatController {
 
   openShopTarget(target: HotSeatTradeShopTarget): void {
     this.pendingShopTarget = target;
+    this.shopTargetRequest += 1;
     this.activeTab = 'office';
     this.frontOfficeSection = 'trade';
     this.error = null;

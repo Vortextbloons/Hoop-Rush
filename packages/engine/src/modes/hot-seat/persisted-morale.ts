@@ -1,0 +1,226 @@
+import type {
+  HotSeatPersistedMorale,
+  HotSeatPlayer,
+  HotSeatState,
+  SimulationRatings,
+  SimulationTendencies,
+} from '@hoop-rush/data-contracts';
+import {
+  DEMAND_STAGE_ORDER,
+  moodIdentityProxies,
+  moodNudgeFor,
+  nextDemandStage,
+  nextPersistedMood,
+  nextTeamChemistryResolved,
+  type MoodIdentityProxies,
+} from '../../franchise/mood.ts';
+import { evaluateHotSeatMorale } from './morale.ts';
+import { clamp, compareIds, round1 } from './util.ts';
+
+/**
+ * MyNBA franchise application of the universal mood substrate
+ * (`franchise/mood.ts`). The pure mood math — nudges, inertia,
+ * escalation — lives in the shared franchise layer so every MyNBA
+ * variant (Hot Seat clock, historical, franchise endless, fantasy
+ * draft) and future franchise consumers use the same system. This
+ * module owns only the HotSeatState-bound parts: the persisted store,
+ * per-slot advancement anchored on derived morale, patience sync, and
+ * sim-input adjustments.
+ *
+ * Presence of `state.persistedMorale` is the feature flag: runs created
+ * through `createHotSeatState` carry it (all MyNBA variants), legacy
+ * saves lack it and keep derived-only behavior exactly. Everything here
+ * is a pure function of recorded state, so worker/replay determinism
+ * is preserved.
+ */
+
+export function isPersistedMoraleEnabled(state: HotSeatState): boolean {
+  return state.persistedMorale !== undefined;
+}
+
+export function emptyPersistedMoraleStore(teamIds: readonly string[]): HotSeatPersistedMorale {
+  return {
+    teamChemistry: Object.fromEntries(teamIds.map((teamId) => [teamId, 62])),
+    losingSlots: {},
+    shortMinutesBlocks: {},
+    pressLeakBlocks: {},
+  };
+}
+
+function proxiesFor(player: HotSeatPlayer): MoodIdentityProxies {
+  const identity = player.identity;
+  return moodIdentityProxies({
+    age: player.age,
+    usageRate: player.tendencies.usageRate,
+    offensiveIq: player.detailedRatings.offensiveIq,
+    freeThrow: player.detailedRatings.freeThrow,
+    defensiveIq: player.detailedRatings.defensiveIq,
+    ...(identity === undefined
+      ? {}
+      : {
+          workEthicScore: identity.workEthicScore,
+          competitivenessScore: identity.competitivenessScore,
+          characterScore: identity.characterScore,
+          traits: identity.traits,
+        }),
+  });
+}
+
+/**
+ * Ratings/tendencies for the game sim with this player's persisted-mood
+ * nudge applied. Returns undefined when persistence is off or the player
+ * has no persisted mood yet, so legacy behavior is untouched.
+ */
+export function moodAdjustedRatings(
+  state: HotSeatState,
+  player: HotSeatPlayer,
+): { readonly ratings: SimulationRatings; readonly tendencies: SimulationTendencies } | undefined {
+  const store = state.persistedMorale;
+  if (store === undefined || player.persistedMood === undefined) return undefined;
+  const nudge = moodNudgeFor({
+    mood: player.persistedMood,
+    chemistry: store.teamChemistry[player.teamId] ?? 62,
+    profile: proxiesFor(player),
+  });
+  const ratings: Record<string, number> = { ...player.detailedRatings };
+  for (const [key, shift] of Object.entries(nudge.ratings)) {
+    ratings[key] = clamp(Math.round((ratings[key] ?? 0) + (shift ?? 0)), 5, 99);
+  }
+  const tendencies: Record<string, number> = { ...player.tendencies };
+  for (const [key, shift] of Object.entries(nudge.tendencies)) {
+    tendencies[key] = clamp(round1((tendencies[key] ?? 0) + (shift ?? 0)), 0, 100);
+  }
+  return {
+    ratings: ratings as SimulationRatings,
+    tendencies: tendencies as SimulationTendencies,
+  };
+}
+
+function recentWindowWinPct(state: HotSeatState, teamId: string): number {
+  const games = state.season.games.filter(
+    (game) =>
+      game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId),
+  );
+  const window = games.slice(-10);
+  if (window.length === 0) return 0.5;
+  const wins = window.filter((game) =>
+    game.homeTeamId === teamId
+      ? game.homePoints > game.awayPoints
+      : game.awayPoints > game.homePoints,
+  ).length;
+  return wins / window.length;
+}
+
+/**
+ * Advance persisted mood/chemistry one simulated slot. Called by the
+ * regular-season loop after each slot's games (before the AI market, so
+ * synced patience is visible to it). No-op on legacy saves.
+ */
+export function advancePersistedMorale(state: HotSeatState): void {
+  const store = state.persistedMorale;
+  if (store === undefined) return;
+
+  for (const team of state.teams) {
+    const teamId = team.teamId;
+    const roster = state.players
+      .filter((player) => player.teamId === teamId)
+      .sort((left, right) => compareIds(left.playerId, right.playerId));
+    if (roster.length === 0) continue;
+    const board = evaluateHotSeatMorale(state, teamId);
+    const derivedById = new Map(board.players.map((p) => [p.playerId, p]));
+    const windowWinPct = recentWindowWinPct(state, teamId);
+
+    const losingSlots = windowWinPct < 0.4 ? (store.losingSlots[teamId] ?? 0) + 1 : 0;
+    store.losingSlots[teamId] = losingSlots;
+
+    const proxiesById = new Map(roster.map((p) => [p.playerId, proxiesFor(p)]));
+    let mentorAura = 0;
+    let hasMentor = false;
+    let hasGrenade = false;
+    for (const player of roster) {
+      const proxies = proxiesById.get(player.playerId);
+      if (proxies === undefined) continue;
+      if (player.age >= 29) {
+        mentorAura = Math.max(mentorAura, proxies.mentorAuraScore);
+        if (proxies.mentorAuraScore >= 55) hasMentor = true;
+      }
+      if (proxies.volatilityScore >= 70 && proxies.egoScore >= 60) hasGrenade = true;
+    }
+    const spotlightPeers = roster.filter((peer) => {
+      const proxies = proxiesById.get(peer.playerId);
+      const spotlight = (proxies?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
+      return spotlight && (derivedById.get(peer.playerId)?.actualMinutes ?? 0) >= 22;
+    }).length;
+
+    store.teamChemistry[teamId] = nextTeamChemistryResolved({
+      current: store.teamChemistry[teamId] ?? 62,
+      derivedTeammateChemistry: board.teammateChemistry,
+      mentorAura,
+      spotlightFriction: spotlightPeers >= 2 && windowWinPct < 0.5,
+      blockWinPct: windowWinPct,
+    });
+
+    for (const player of roster) {
+      const derived = derivedById.get(player.playerId);
+      if (derived === undefined) continue;
+      const proxies = proxiesById.get(player.playerId);
+
+      let mood = player.persistedMood ?? derived.morale;
+      if (player.persistedMood !== undefined && player.moodSeasonYear !== state.seasonYear) {
+        // New season: last year's grudges mostly fade.
+        mood = round1(mood + (62 - mood) * 0.4);
+      }
+
+      const shortBlocks =
+        derived.minutesRatio < 0.65 ? (store.shortMinutesBlocks[player.playerId] ?? 0) + 1 : 0;
+      store.shortMinutesBlocks[player.playerId] = shortBlocks;
+
+      const isSpotlight = (proxies?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
+      mood = nextPersistedMood(
+        mood,
+        {
+          derivedMorale: derived.morale,
+          blockWinPct: windowWinPct,
+          ...(proxies === undefined ? {} : { profile: proxies }),
+          hasMentor,
+          mentorAura,
+          hasGrenade,
+          spotlightFriction: isSpotlight && spotlightPeers >= 2,
+          losingBlocks: losingSlots / 10,
+        },
+        0.18,
+      );
+
+      const pressBlocks = store.pressLeakBlocks[player.playerId] ?? 0;
+      const stage = nextDemandStage({
+        previous: player.demandStage ?? 'content',
+        mood,
+        patience: player.starPatience,
+        shortMinutesBlocks: shortBlocks,
+        pressLeakBlocks: pressBlocks,
+      });
+      if (stage === 'press-leak') {
+        store.pressLeakBlocks[player.playerId] = pressBlocks + 1;
+      } else if (DEMAND_STAGE_ORDER.indexOf(stage) < 3) {
+        store.pressLeakBlocks[player.playerId] = 0;
+      }
+
+      player.persistedMood = Math.round(mood);
+      player.demandStage = stage;
+      player.moodSeasonYear = state.seasonYear;
+
+      if (player.summaryRatings.overallRating >= 74) {
+        const syncedTarget = clamp(
+          Math.round(8 + mood * 0.78 + (derived.winPct - 0.5) * 10),
+          0,
+          100,
+        );
+        const patienceTarget =
+          stage === 'formal-demand' ? Math.min(syncedTarget, 22) : syncedTarget;
+        player.starPatience = Math.round(
+          player.starPatience + (patienceTarget - player.starPatience) * 0.08,
+        );
+      }
+    }
+  }
+}

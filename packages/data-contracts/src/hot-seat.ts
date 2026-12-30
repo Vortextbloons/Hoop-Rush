@@ -53,6 +53,19 @@ import {
   hotSeatSeatAssessmentSchema,
 } from './hot-seat-outcome.ts';
 
+/**
+ * Persisted mood/chemistry bookkeeping for a run. Presence of this store
+ * is the feature flag: `createHotSeatState` initializes it for new runs,
+ * legacy saves lack it and keep the derived-only morale behavior exactly.
+ */
+export const hotSeatPersistedMoraleSchema = z.object({
+  teamChemistry: z.record(_idString, z.number().min(0).max(100)).default({}),
+  losingSlots: z.record(_idString, z.number().int().min(0).max(999)).default({}),
+  shortMinutesBlocks: z.record(_idString, z.number().int().min(0).max(999)).default({}),
+  pressLeakBlocks: z.record(_idString, z.number().int().min(0).max(999)).default({}),
+});
+export type HotSeatPersistedMorale = z.infer<typeof hotSeatPersistedMoraleSchema>;
+
 export const hotSeatStateSchema = z
   .object({
     schemaVersion: z.literal(HOT_SEAT_STATE_SCHEMA_VERSION),
@@ -84,6 +97,8 @@ export const hotSeatStateSchema = z
     frozenOutcome: hotSeatFrozenOutcomeSchema.nullable().default(null),
     patienceEvents: z.array(starPatienceEventSchema).max(100).default([]),
     rolePromises: z.record(_idString, hotSeatRolePromiseSchema).optional(),
+    /** Persisted mood/chemistry store; absent on legacy (derived-only) saves. */
+    persistedMorale: hotSeatPersistedMoraleSchema.optional(),
     tradeRumors: z.array(hotSeatTradeRumorSchema).max(60).default([]),
     incomingTradeOffers: z.array(hotSeatIncomingTradeOfferSchema).max(24).default([]),
     leagueTransactions: z.array(hotSeatLeagueTransactionSchema).max(200).default([]),
@@ -372,6 +387,8 @@ export {
   hotSeatPlayerIdentitySchema,
   hotSeatScoutReportSchema,
   hotSeatDevelopmentEntrySchema,
+  HOT_SEAT_DEMAND_STAGES,
+  hotSeatDemandStageSchema,
   hotSeatPlayerSchema,
 } from './hot-seat-player.ts';
 export type {
@@ -388,6 +405,7 @@ export type {
   HotSeatProspectIdentity,
   HotSeatScoutReport,
   HotSeatDevelopmentEntry,
+  HotSeatDemandStage,
   HotSeatPlayer,
   HotSeatRosterSlot,
 } from './hot-seat-player.ts';

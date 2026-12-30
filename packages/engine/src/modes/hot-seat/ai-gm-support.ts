@@ -159,6 +159,107 @@ export function _proposalTotalPlayers(proposal: TradeProposal): number {
   return proposal.sides.reduce((sum, side) => sum + side.playerIds.length, 0);
 }
 
+interface TradePolicyPostureCache {
+  readonly key: string;
+  readonly rebuilding: ReadonlySet<string>;
+}
+
+const tradePolicyPostureCache = new WeakMap<HotSeatState, TradePolicyPostureCache>();
+
+function rebuildingTeamsForTradePolicy(state: HotSeatState): ReadonlySet<string> {
+  const key = [
+    state.phase,
+    state.season.completedRegularSlots,
+    state.season.games.length,
+    state.leagueTransactions.length,
+    state.players.length,
+  ].join(':');
+  const cached = tradePolicyPostureCache.get(state);
+  if (cached !== undefined && cached.key === key) return cached.rebuilding;
+  const strengths = state.teams.map((team) => {
+    const overalls = state.players
+      .filter((player) => player.teamId === team.teamId)
+      .map((player) => player.summaryRatings.overallRating)
+      .sort((left, right) => right - left);
+    const top5 = overalls.slice(0, 5);
+    const top5Avg = top5.reduce((sum, value) => sum + value, 0) / Math.max(1, top5.length);
+    const depth = overalls.slice(5, 9);
+    const depthAvg = depth.reduce((sum, value) => sum + value, 0) / Math.max(1, depth.length);
+    return { teamId: team.teamId, gm: team.gmPersonality, score: top5Avg * 0.8 + depthAvg * 0.2 };
+  });
+  strengths.sort((left, right) => right.score - left.score);
+  const records = new Map<string, { wins: number; losses: number }>();
+  for (const game of state.season.games) {
+    if (game.phase !== 'regular') continue;
+    const home = records.get(game.homeTeamId) ?? { wins: 0, losses: 0 };
+    const away = records.get(game.awayTeamId) ?? { wins: 0, losses: 0 };
+    if (game.homePoints > game.awayPoints) {
+      home.wins += 1;
+      away.losses += 1;
+    } else {
+      away.wins += 1;
+      home.losses += 1;
+    }
+    records.set(game.homeTeamId, home);
+    records.set(game.awayTeamId, away);
+  }
+  const rebuilding = new Set<string>();
+  const count = strengths.length;
+  strengths.forEach((entry, index) => {
+    const badness = count <= 1 ? 0 : index / (count - 1);
+    const record = records.get(entry.teamId);
+    const games = record === undefined ? 0 : record.wins + record.losses;
+    const winPct = games === 0 ? 0.5 : (record?.wins ?? 0) / games;
+    if (entry.gm === 'tank-commander' || badness >= 0.66 || (games >= 10 && winPct <= 0.4)) {
+      rebuilding.add(entry.teamId);
+    }
+  });
+  tradePolicyPostureCache.set(state, { key, rebuilding });
+  return rebuilding;
+}
+
+/**
+ * Clean AI-market guardrail: rebuilding teams should never spend draft capital
+ * (or take back win-now salary) on aging veterans while they are selling the
+ * future. Returns a reason string when the deal is a timeline mismatch.
+ */
+export function _aiTradePolicyViolation(
+  state: HotSeatState,
+  proposal: TradeProposal,
+): string | null {
+  const rebuilding = rebuildingTeamsForTradePolicy(state);
+  const playerById = new Map(state.players.map((player) => [player.playerId, player]));
+  const assetById = new Map(state.draftAssets.map((asset) => [asset.pickId, asset]));
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined || !rebuilding.has(side.teamId)) continue;
+    const incomingPlayers = proposal.sides
+      .filter((_, index) => index !== sideIndex)
+      .flatMap((other) => other.playerIds)
+      .map((playerId) => playerById.get(playerId))
+      .filter((player): player is NonNullable<typeof player> => player !== undefined);
+    if (incomingPlayers.length === 0) continue;
+    const outgoingAssets = side.assetIds
+      .map((assetId) => assetById.get(assetId))
+      .filter((asset): asset is NonNullable<typeof asset> => asset !== undefined);
+    const hasAnyDraftCapital = outgoingAssets.some(
+      (asset) => asset.kind === 'pick' || asset.kind === 'swap',
+    );
+    const hasFirstRoundCapital = outgoingAssets.some((asset) => asset.round === 1);
+    const oldestIncoming = Math.max(...incomingPlayers.map((player) => player.age));
+    if (oldestIncoming >= 30) {
+      return `${side.teamId} is rebuilding and cannot take back ${String(oldestIncoming)}-year-old salary`;
+    }
+    if (hasAnyDraftCapital && oldestIncoming >= 29) {
+      return `${side.teamId} is rebuilding and cannot spend draft capital on a ${String(oldestIncoming)}-year-old`;
+    }
+    if (hasFirstRoundCapital && oldestIncoming >= 27) {
+      return `${side.teamId} is rebuilding and cannot spend a first-round pick on a ${String(oldestIncoming)}-year-old`;
+    }
+  }
+  return null;
+}
+
 export function _proposalHardCapLegal(state: HotSeatState, proposal: TradeProposal): boolean {
   const salaryOf = (playerId: string): number =>
     state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
@@ -188,6 +289,7 @@ export function _executeAiTrade(
   options: { readonly demandDriven?: boolean } = {},
 ): boolean {
   if (_proposalTotalPlayers(proposal) === 0) return false;
+  if (_aiTradePolicyViolation(state, proposal) !== null) return false;
   const index = toTradeLeagueIndex(state);
   const legality = validateTrade(index.snapshot, proposal);
   if (!legality.legal) return false;

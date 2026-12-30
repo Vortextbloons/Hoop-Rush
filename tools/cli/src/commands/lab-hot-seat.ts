@@ -221,6 +221,10 @@ export function buildInitialHotSeatLeague(args: {
     clockYears: args.years,
     teams: selectedTeams,
     players,
+    // Headless lab leagues keep the legacy derived-only morale behavior
+    // so lab diagnostics stay comparable across the persisted-morale
+    // rollout; the morale experiment toggles its own lab system instead.
+    persistedMorale: false,
   });
   return { state, packaged, eraId: packaged.manifest.eraSimulationProfiles[0]?.eraId ?? 'modern' };
 }

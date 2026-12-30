@@ -12,7 +12,9 @@ import {
   type HotSeatPlayer,
   type HotSeatState,
   type HotSeatTeam,
+  type HotSeatTrainingFocus,
   type Position,
+  type ProgressionSkillFamily,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import {
@@ -20,6 +22,8 @@ import {
   HOT_SEAT_PLAYER_ROLES,
   HOT_SEAT_PLAYER_ROLE_LABELS,
   HOT_SEAT_TEAM_TIMELINE_LABELS,
+  SKILL_FAMILY_RATINGS,
+  advanceHotSeatProgression,
   applyHotSeatCommand,
   assignProgressionTrajectory,
   buildTradeLeagueSnapshot,
@@ -68,7 +72,9 @@ function latestCatalogSeasonYear(candidates: readonly { seasonKey: string }[]): 
 function candidatePositions(candidate: {
   positions: { primary: Position; secondary: readonly Position[]; playable: readonly Position[] };
 }): { primary: Position; secondary: Position[]; playable: Position[] } {
-  const playable = [...new Set([candidate.positions.primary, ...candidate.positions.playable])].sort();
+  const playable = [
+    ...new Set([candidate.positions.primary, ...candidate.positions.playable]),
+  ].sort();
   const secondary = [...new Set(candidate.positions.secondary)].filter(
     (position) => position !== candidate.positions.primary,
   );
@@ -176,11 +182,7 @@ function shapeFreeAgentForRole(
     ratings[key] = Math.max(30, Math.min(95, Math.round(current + delta + (rng.next() * 4 - 2))));
   }
   const nextRatings = ratings as unknown as HotSeatPlayer['detailedRatings'];
-  const summary = progressionSummaryOf(
-    nextRatings,
-    player.tendencies,
-    player.positions.playable,
-  );
+  const summary = progressionSummaryOf(nextRatings, player.tendencies, player.positions.playable);
   return {
     ...player,
     detailedRatings: nextRatings,
@@ -192,7 +194,10 @@ function shapeFreeAgentForRole(
     peakOverall: summary.overall,
     potentialOverall:
       player.age <= 23
-        ? Math.min(99, summary.overall + player.potentialOverall - player.summaryRatings.overallRating)
+        ? Math.min(
+            99,
+            summary.overall + player.potentialOverall - player.summaryRatings.overallRating,
+          )
         : summary.overall,
   };
 }
@@ -351,8 +356,7 @@ export function buildAiManagementLabLeague(args: {
       const positions = candidatePositions(candidate);
       const overall = Math.max(40, Math.min(100, tradePlayer.overall));
       const trajectory = assignProgressionTrajectory(careerSeed, tradePlayer.playerId);
-      const headroom =
-        age <= 21 ? 12 : age <= 24 ? 7 : age <= 27 ? 3 : 0;
+      const headroom = age <= 21 ? 12 : age <= 24 ? 7 : age <= 27 ? 3 : 0;
       return {
         playerId: tradePlayer.playerId,
         playerVersionId: candidate.playerVersionId,
@@ -622,6 +626,10 @@ export interface HealthMetrics {
   readonly starInjuryGamesOut: number;
   readonly starRestGames: number;
   readonly starShutdowns: number;
+  readonly contenderStarCount: number;
+  readonly contenderStarGamesPlayed: number;
+  readonly contenderStarInjuryGamesMissed: number;
+  readonly contenderStarRestGames: number;
 }
 
 function sumBy<T>(items: readonly T[], fn: (item: T) => number): number {
@@ -637,10 +645,20 @@ function analyzeHealth(
     (player) => player.summaryRatings.overallRating >= STAR_OVERALL_MIN,
   );
   const starIds = new Set(initialStars.map((player) => player.playerId as string));
+  const contenderStarIds = new Set(
+    initialStars
+      .filter((star) => {
+        const timeline = runtime.baseTimelines.get(star.teamId);
+        return timeline === 'all-in-contender' || timeline === 'playoff-hopeful';
+      })
+      .map((star) => star.playerId as string),
+  );
   const statsById = new Map(state.season.playerStats.map((row) => [row.playerId as string, row]));
   let starGamesPlayed = 0;
   let starInjuryGamesMissed = 0;
   let starHealthyGamesOff = 0;
+  let contenderStarGamesPlayed = 0;
+  let contenderStarInjuryGamesMissed = 0;
   for (const star of initialStars) {
     const row = statsById.get(star.playerId as string);
     const gamesPlayed = row?.gamesPlayed ?? 0;
@@ -655,6 +673,10 @@ function analyzeHealth(
     starGamesPlayed += gamesPlayed;
     starInjuryGamesMissed += gamesMissed;
     starHealthyGamesOff += Math.max(0, SEASON_GAMES - gamesPlayed - gamesMissed);
+    if (contenderStarIds.has(star.playerId as string)) {
+      contenderStarGamesPlayed += gamesPlayed;
+      contenderStarInjuryGamesMissed += gamesMissed;
+    }
   }
   const starInjuryEvents = state.injuryEvents.filter((event) =>
     starIds.has(event.playerId as string),
@@ -665,6 +687,9 @@ function analyzeHealth(
   const starShutdowns = runtime.log.rests.filter(
     (event) => starIds.has(event.playerId) && event.kind === 'shutdown',
   );
+  const contenderStarRestGames = starRestEvents.filter((event) =>
+    contenderStarIds.has(event.playerId),
+  ).length;
   return {
     starCount: initialStars.length,
     starGamesPlayed,
@@ -674,6 +699,10 @@ function analyzeHealth(
     starInjuryGamesOut: sumBy(starInjuryEvents, (event) => event.gamesOut),
     starRestGames: starRestEvents.length,
     starShutdowns: starShutdowns.length,
+    contenderStarCount: contenderStarIds.size,
+    contenderStarGamesPlayed,
+    contenderStarInjuryGamesMissed,
+    contenderStarRestGames,
   };
 }
 
@@ -774,8 +803,7 @@ function benchDiversity(state: HotSeatState): BenchDiversityMetrics {
     teamCount += 1;
   }
   return {
-    avgRotationPositions:
-      teamCount === 0 ? 0 : Math.round((positionTotal / teamCount) * 10) / 10,
+    avgRotationPositions: teamCount === 0 ? 0 : Math.round((positionTotal / teamCount) * 10) / 10,
     avgBenchRoles: teamCount === 0 ? 0 : Math.round((benchRoleTotal / teamCount) * 10) / 10,
     teamsWithFourPlusBenchRoles: teamsWithFourPlus,
   };
@@ -812,14 +840,275 @@ function trainingSummary(
           plan?.developmentPlayerId === null || plan?.developmentPlayerId === undefined
             ? null
             : (state.players.find((player) => player.playerId === plan.developmentPlayerId)
-                ?.displayName ??
-              plan.developmentPlayerId),
+                ?.displayName ?? plan.developmentPlayerId),
       };
     });
   return {
     teamSlotsByIntensity: runtime.log.trainingCounters.teamSlotsByIntensity,
     teamSlotsByFocus: runtime.log.trainingCounters.teamSlotsByFocus,
     finals,
+  };
+}
+
+const TRAINING_FOCUS_ORDER: readonly HotSeatTrainingFocus[] = [
+  'shooting',
+  'defense',
+  'playmaking',
+  'rebounding',
+  'athleticism',
+  'iq',
+];
+
+const PROGRESSION_FAMILIES: readonly ProgressionSkillFamily[] = [
+  'athleticism',
+  'shooting',
+  'iq',
+  'defense',
+  'rebounding',
+];
+
+const TRAINING_FOCUS_TO_FAMILY: Readonly<Record<HotSeatTrainingFocus, ProgressionSkillFamily>> = {
+  shooting: 'shooting',
+  defense: 'defense',
+  playmaking: 'iq',
+  rebounding: 'rebounding',
+  athleticism: 'athleticism',
+  iq: 'iq',
+};
+
+export interface TrainingGrowthFocusRow {
+  readonly focus: string;
+  readonly family: ProgressionSkillFamily;
+  readonly teams: number;
+  readonly players: number;
+  readonly livingFamilyDelta: number;
+  readonly baselineFamilyDelta: number;
+  readonly livingOverallDelta: number;
+  readonly baselineOverallDelta: number;
+}
+
+export interface TrainingGrowthDevelopmentRow {
+  readonly playerName: string;
+  readonly teamName: string;
+  readonly age: number;
+  readonly focus: string | null;
+  readonly focusFamily: ProgressionSkillFamily | null;
+  readonly livingOverallDelta: number;
+  readonly baselineOverallDelta: number;
+  readonly livingFamilyDelta: number | null;
+  readonly baselineFamilyDelta: number | null;
+}
+
+export interface TrainingGrowthMetrics {
+  readonly livingRetirements: number;
+  readonly baselineRetirements: number;
+  readonly playerCount: number;
+  readonly youngPlayerCount: number;
+  readonly livingOverallDelta: number;
+  readonly baselineOverallDelta: number;
+  readonly livingYoungOverallDelta: number;
+  readonly baselineYoungOverallDelta: number;
+  readonly livingFamilyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly baselineFamilyDeltas: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly focusRows: readonly TrainingGrowthFocusRow[];
+  readonly developmentPlayers: readonly TrainingGrowthDevelopmentRow[];
+}
+
+interface ProgressionPlayerSnapshot {
+  readonly overall: number;
+  readonly age: number;
+  readonly name: string;
+  readonly teamId: string;
+  readonly families: Readonly<Record<ProgressionSkillFamily, number>>;
+}
+
+interface ProgressionPassResult {
+  readonly before: ReadonlyMap<string, ProgressionPlayerSnapshot>;
+  readonly after: ReadonlyMap<string, ProgressionPlayerSnapshot>;
+  readonly retirements: number;
+}
+
+function progressionSnapshotOf(state: HotSeatState): Map<string, ProgressionPlayerSnapshot> {
+  const snapshot = new Map<string, ProgressionPlayerSnapshot>();
+  for (const player of state.players) {
+    const ratings = player.detailedRatings as unknown as Record<string, number>;
+    const families = {} as Record<ProgressionSkillFamily, number>;
+    for (const family of PROGRESSION_FAMILIES) {
+      const keys = SKILL_FAMILY_RATINGS[family];
+      let total = 0;
+      for (const key of keys) total += ratings[key] ?? 0;
+      families[family] = total / keys.length;
+    }
+    snapshot.set(player.playerId as string, {
+      overall: player.summaryRatings.overallRating,
+      age: player.age,
+      name: player.displayName,
+      teamId: player.teamId as string,
+      families,
+    });
+  }
+  return snapshot;
+}
+
+function runProgressionPass(
+  state: HotSeatState,
+  runtime: HotSeatAiExperimentRuntime,
+): ProgressionPassResult {
+  const before = progressionSnapshotOf(state);
+  const clone = structuredClone(state);
+  const result = advanceHotSeatProgression(clone, { experiment: runtime });
+  return {
+    before,
+    after: progressionSnapshotOf(clone),
+    retirements: result.retirements.length,
+  };
+}
+
+interface PlayerGrowthDelta {
+  readonly overall: number;
+  readonly families: Readonly<Record<ProgressionSkillFamily, number>>;
+  readonly age: number;
+  readonly name: string;
+}
+
+function growthDeltasOf(pass: ProgressionPassResult): Map<string, PlayerGrowthDelta> {
+  const deltas = new Map<string, PlayerGrowthDelta>();
+  for (const [playerId, before] of pass.before) {
+    const after = pass.after.get(playerId);
+    if (after === undefined) continue;
+    const families = {} as Record<ProgressionSkillFamily, number>;
+    for (const family of PROGRESSION_FAMILIES) {
+      families[family] = after.families[family] - before.families[family];
+    }
+    deltas.set(playerId, {
+      overall: after.overall - before.overall,
+      families,
+      age: before.age,
+      name: before.name,
+    });
+  }
+  return deltas;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+function meanOfNumbers(values: readonly number[]): number {
+  return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function analyzeTrainingGrowth(input: {
+  readonly livingState: HotSeatState;
+  readonly livingRuntime: HotSeatAiExperimentRuntime;
+  readonly baselineState: HotSeatState;
+  readonly baselineRuntime: HotSeatAiExperimentRuntime;
+}): TrainingGrowthMetrics {
+  const livingPass = runProgressionPass(input.livingState, input.livingRuntime);
+  const baselinePass = runProgressionPass(input.baselineState, input.baselineRuntime);
+  const livingDeltas = growthDeltasOf(livingPass);
+  const baselineDeltas = growthDeltasOf(baselinePass);
+  const livingRosterByTeam = new Map<string, string[]>();
+  const commonIds: string[] = [];
+  for (const player of input.livingState.players) {
+    const id = player.playerId as string;
+    const roster = livingRosterByTeam.get(player.teamId) ?? [];
+    roster.push(id);
+    livingRosterByTeam.set(player.teamId, roster);
+    if (livingDeltas.has(id) && baselineDeltas.has(id)) commonIds.push(id);
+  }
+  const overallAvg = (deltas: ReadonlyMap<string, PlayerGrowthDelta>, ids: readonly string[]) =>
+    meanOfNumbers(ids.map((id) => deltas.get(id)?.overall ?? 0));
+  const familyAvg = (
+    deltas: ReadonlyMap<string, PlayerGrowthDelta>,
+    ids: readonly string[],
+    family: ProgressionSkillFamily,
+  ) => meanOfNumbers(ids.map((id) => deltas.get(id)?.families[family] ?? 0));
+  const youngIds = commonIds.filter((id) => (livingDeltas.get(id)?.age ?? 99) <= 25);
+  const livingFamilyDeltas = {} as Record<ProgressionSkillFamily, number>;
+  const baselineFamilyDeltas = {} as Record<ProgressionSkillFamily, number>;
+  for (const family of PROGRESSION_FAMILIES) {
+    livingFamilyDeltas[family] = round2(familyAvg(livingDeltas, commonIds, family));
+    baselineFamilyDeltas[family] = round2(familyAvg(baselineDeltas, commonIds, family));
+  }
+  const focusTeams = new Map<HotSeatTrainingFocus, string[]>();
+  for (const team of input.livingState.teams) {
+    const plan = input.livingRuntime.teamPlanFor(team.teamId);
+    const focus = plan?.trainingFocus ?? null;
+    if (focus === null) continue;
+    const teams = focusTeams.get(focus) ?? [];
+    teams.push(team.teamId as string);
+    focusTeams.set(focus, teams);
+  }
+  const focusRows: TrainingGrowthFocusRow[] = [];
+  for (const focus of TRAINING_FOCUS_ORDER) {
+    const teamIds = focusTeams.get(focus) ?? [];
+    if (teamIds.length === 0) continue;
+    const family = TRAINING_FOCUS_TO_FAMILY[focus];
+    const cohort = teamIds.flatMap((teamId) =>
+      (livingRosterByTeam.get(teamId) ?? []).filter(
+        (id) => livingDeltas.has(id) && baselineDeltas.has(id),
+      ),
+    );
+    focusRows.push({
+      focus,
+      family,
+      teams: teamIds.length,
+      players: cohort.length,
+      livingFamilyDelta: round2(familyAvg(livingDeltas, cohort, family)),
+      baselineFamilyDelta: round2(familyAvg(baselineDeltas, cohort, family)),
+      livingOverallDelta: round2(overallAvg(livingDeltas, cohort)),
+      baselineOverallDelta: round2(overallAvg(baselineDeltas, cohort)),
+    });
+  }
+  const livingPlayersById = new Map(
+    input.livingState.players.map((player) => [player.playerId as string, player] as const),
+  );
+  const developmentPlayers: TrainingGrowthDevelopmentRow[] = [];
+  for (const team of [...input.livingState.teams].sort((left, right) =>
+    left.teamId < right.teamId ? -1 : 1,
+  )) {
+    const plan = input.livingRuntime.teamPlanFor(team.teamId);
+    if (plan === undefined || plan === null || plan.developmentPlayerId === null) continue;
+    const player = livingPlayersById.get(plan.developmentPlayerId);
+    if (player === undefined) continue;
+    const id = player.playerId as string;
+    const livingDelta = livingDeltas.get(id);
+    const baselineDelta = baselineDeltas.get(id);
+    if (livingDelta === undefined || baselineDelta === undefined) continue;
+    const family =
+      plan.trainingFocus === null ? null : TRAINING_FOCUS_TO_FAMILY[plan.trainingFocus];
+    const currentTeam = input.livingState.teams.find((entry) => entry.teamId === player.teamId);
+    developmentPlayers.push({
+      playerName: player.displayName,
+      teamName: currentTeam?.displayName ?? player.teamId,
+      age: player.age,
+      focus: plan.trainingFocus,
+      focusFamily: family,
+      livingOverallDelta: round2(livingDelta.overall),
+      baselineOverallDelta: round2(baselineDelta.overall),
+      livingFamilyDelta: family === null ? null : round2(livingDelta.families[family]),
+      baselineFamilyDelta: family === null ? null : round2(baselineDelta.families[family]),
+    });
+  }
+  developmentPlayers.sort(
+    (left, right) =>
+      right.livingOverallDelta - left.livingOverallDelta ||
+      (left.playerName < right.playerName ? -1 : 1),
+  );
+  return {
+    livingRetirements: livingPass.retirements,
+    baselineRetirements: baselinePass.retirements,
+    playerCount: commonIds.length,
+    youngPlayerCount: youngIds.length,
+    livingOverallDelta: round2(overallAvg(livingDeltas, commonIds)),
+    baselineOverallDelta: round2(overallAvg(baselineDeltas, commonIds)),
+    livingYoungOverallDelta: round2(overallAvg(livingDeltas, youngIds)),
+    baselineYoungOverallDelta: round2(overallAvg(baselineDeltas, youngIds)),
+    livingFamilyDeltas,
+    baselineFamilyDeltas,
+    focusRows,
+    developmentPlayers,
   };
 }
 
@@ -850,7 +1139,7 @@ function buildDigest(runtime: HotSeatAiExperimentRuntime): {
     kind: 'callup' as const,
     teamId: event.teamId,
     teamName: event.teamName,
-    headline: `${event.teamName} promote ${event.playerName} (${String(event.age)}, ${String(event.overall)} OVR; ${HOT_SEAT_PLAYER_ROLE_LABELS[event.role]})`,
+    headline: `${event.isRepeat ? '[repeat promotion] ' : ''}${event.teamName} promote ${event.playerName} (${String(event.age)}, ${String(event.overall)} OVR; ${HOT_SEAT_PLAYER_ROLE_LABELS[event.role]})`,
     why: event.why,
   }));
   const trades = runtime.log.trades.map((event) => {
@@ -863,7 +1152,10 @@ function buildDigest(runtime: HotSeatAiExperimentRuntime): {
       kind: 'trade' as const,
       teamId,
       teamName,
-      headline: `[${event.window}] ${event.summary}`,
+      headline:
+        event.arm === 'living'
+          ? `[${event.window}] ${event.summary}`
+          : `[${event.window}] ${event.sides.map((side) => side.teamName).join(' <-> ')} trade`,
       why: event.why,
     };
   });
@@ -882,6 +1174,14 @@ interface StorylineCounts {
     readonly panicUpgrades: number;
     readonly veteranShutdowns: number;
     readonly roleCoverCallups: number;
+    readonly firstTimeCallups: number;
+    readonly repeatCallups: number;
+    readonly distinctCallupPlayers: number;
+    readonly bossFightGames: number;
+    readonly bossUpsets: number;
+    readonly restPrimeTime: number;
+    readonly restNotable: number;
+    readonly restQuiet: number;
   };
 }
 
@@ -904,7 +1204,8 @@ function isBuyerSide(side: HotSeatAiRuntimeTradeSide): boolean {
   );
 }
 
-type HotSeatAiRuntimeTradeSide = HotSeatAiExperimentRuntime['log']['trades'][number]['sides'][number];
+type HotSeatAiRuntimeTradeSide =
+  HotSeatAiExperimentRuntime['log']['trades'][number]['sides'][number];
 
 function analyzeStorylines(input: {
   readonly state: HotSeatState;
@@ -944,21 +1245,20 @@ function analyzeStorylines(input: {
         );
       }
       if (trade.slot >= deadlineSlot - 6 && trade.slot <= deadlineSlot && isBuyerSide(side)) {
-        deadlineBuyCountByTeam.set(
-          side.teamId,
-          (deadlineBuyCountByTeam.get(side.teamId) ?? 0) + 1,
-        );
+        deadlineBuyCountByTeam.set(side.teamId, (deadlineBuyCountByTeam.get(side.teamId) ?? 0) + 1);
         const sentFirst = side.outgoingAssets.some((asset) => asset.toLowerCase().includes('1st'));
         const acquiredVet = side.incomingPlayers.find(
           (player) => (player.age ?? 0) >= 27 && (player.overall ?? 0) >= 74,
         );
         const record = side.wins + side.losses > 0 ? side : { wins: 0, losses: 0 };
         const under500 = record.wins <= record.losses;
-        const winPct = record.wins + record.losses > 0 ? record.wins / (record.wins + record.losses) : 0.5;
+        const winPct =
+          record.wins + record.losses > 0 ? record.wins / (record.wins + record.losses) : 0.5;
         const timeline =
-          side.timeline ?? runtime.teamPlanFor(side.teamId)?.timeline ?? runtime.baseTimelines.get(side.teamId);
-        const isRebuilder =
-          timeline === 'full-tank' || timeline === 'soft-retool' || winPct < 0.4;
+          side.timeline ??
+          runtime.teamPlanFor(side.teamId)?.timeline ??
+          runtime.baseTimelines.get(side.teamId);
+        const isRebuilder = timeline === 'full-tank' || timeline === 'soft-retool' || winPct < 0.4;
         if (acquiredVet !== undefined && !isRebuilder && (sentFirst || under500)) {
           const existing = deadlineBuyers.get(side.teamId);
           if (existing === undefined) {
@@ -979,6 +1279,49 @@ function analyzeStorylines(input: {
       );
     }
   }
+  const timelineIndex = (timeline: string): number =>
+    [
+      'all-in-contender',
+      'playoff-hopeful',
+      'stuck-in-the-middle',
+      'soft-retool',
+      'full-tank',
+    ].indexOf(timeline);
+  for (const pivot of runtime.log.timelinePivots) {
+    if (pivot.slot > deadlineSlot || surpriseSellerTeams.has(pivot.teamId)) continue;
+    const rank = initialRank.get(pivot.teamId) ?? teamCount;
+    const record = finalRows.get(pivot.teamId);
+    if (
+      rank <= topThirdCutoff &&
+      record !== undefined &&
+      record.wins < record.losses &&
+      timelineIndex(pivot.from) <= 1 &&
+      (timelineIndex(pivot.to) >= 3 ||
+        (pivot.to === 'stuck-in-the-middle' && record.wins < record.losses))
+    ) {
+      surpriseSellerTeams.set(
+        pivot.teamId,
+        `${teamName(pivot.teamId)} (preseason #${String(rank)}) pivoted ${HOT_SEAT_TEAM_TIMELINE_LABELS[pivot.from]} -> ${HOT_SEAT_TEAM_TIMELINE_LABELS[pivot.to]} and finished ${String(record.wins)}-${String(record.losses)}`,
+      );
+    }
+  }
+  for (const [teamId, rank] of initialRank) {
+    if (surpriseSellerTeams.has(teamId)) continue;
+    const record = finalRows.get(teamId);
+    if (rank > topThirdCutoff || record === undefined || record.wins >= record.losses) continue;
+    const plan = runtime.teamPlanFor(teamId);
+    if (plan === null) continue;
+    const sellerMode =
+      plan.timeline === 'soft-retool' ||
+      plan.timeline === 'full-tank' ||
+      (plan.timeline === 'stuck-in-the-middle' && plan.seller);
+    if (sellerMode) {
+      surpriseSellerTeams.set(
+        teamId,
+        `${teamName(teamId)} (preseason #${String(rank)}, finished ${String(record.wins)}-${String(record.losses)}) ended the season as a ${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} seller`,
+      );
+    }
+  }
 
   const initialRosterByTeam = new Map<string, HotSeatPlayer[]>();
   for (const team of initialState.teams) {
@@ -996,7 +1339,9 @@ function analyzeStorylines(input: {
   const topFiveInjuredByTeam = new Map<string, { name: string; gamesOut: number }>();
   for (const team of state.teams) {
     const initialRoster = initialRosterByTeam.get(team.teamId) ?? [];
-    const topFiveIds = new Set(initialRoster.slice(0, 5).map((player) => player.playerId as string));
+    const topFiveIds = new Set(
+      initialRoster.slice(0, 5).map((player) => player.playerId as string),
+    );
     const injury = state.injuryEvents.find(
       (event) =>
         event.phase === 'regular' &&
@@ -1022,8 +1367,7 @@ function analyzeStorylines(input: {
       if (row === undefined || row.gamesPlayed < 12) return;
       const mpg = row.seconds / 60 / row.gamesPlayed;
       const ppg = row.points / row.gamesPlayed;
-      const baselineMpg =
-        player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
+      const baselineMpg = player.anchors?.minutesPerGame ?? player.stamina.historicalMpg;
       if (mpg < 16) return;
       if (ppg < 10 && mpg - baselineMpg < 6) return;
       nextManUp.push(
@@ -1036,17 +1380,22 @@ function analyzeStorylines(input: {
     surpriseSellers: [...surpriseSellerTeams.values()].slice(0, 5),
     desperateDeadlineBuyers: [...deadlineBuyers.values()].slice(0, 5),
     nextManUpBreakouts: nextManUp.slice(0, 5),
-    restControversies: restEvents
-      .slice(0, 5)
-      .map(
-        (event) =>
-          `${teamName(event.teamId)} rest ${event.playerName} at slot ${String(event.slot)} (${event.reason})`,
-      ),
+    restControversies: restEvents.slice(0, 5).map((event) => {
+      const seedTag =
+        event.opponentSeed !== null && event.opponentSeed <= 4
+          ? ` (#${String(event.opponentSeed)} seed)`
+          : '';
+      const heatTag = event.heat === 'prime-time' ? ' [National TV Heat]' : '';
+      return `${event.teamName} rest ${event.playerName} vs ${event.opponentName}${seedTag} at slot ${String(event.slot)} (${event.reason})${heatTag}`;
+    }),
   };
   const surpriseSellers = surpriseSellerTeams.size;
   const desperateDeadlineBuyers = deadlineBuyers.size;
   const nextManUpBreakouts = nextManUp.length;
   const restControversies = restEvents.length;
+  const callups = runtime.log.callups;
+  const repeatCallups = callups.filter((event) => event.isRepeat).length;
+  const rests = runtime.log.rests;
   return {
     surpriseSellers,
     desperateDeadlineBuyers,
@@ -1057,8 +1406,16 @@ function analyzeStorylines(input: {
     extras: {
       timelinePivots: runtime.log.timelinePivots.length,
       panicUpgrades: runtime.log.trades.filter((trade) => trade.panicUpgrade).length,
-      veteranShutdowns: runtime.log.rests.filter((event) => event.kind === 'shutdown').length,
-      roleCoverCallups: runtime.log.callups.length,
+      veteranShutdowns: rests.filter((event) => event.kind === 'shutdown').length,
+      roleCoverCallups: callups.length,
+      firstTimeCallups: callups.length - repeatCallups,
+      repeatCallups,
+      distinctCallupPlayers: new Set(callups.map((event) => event.playerId)).size,
+      bossFightGames: runtime.log.bossFightGames,
+      bossUpsets: runtime.log.bossUpsets,
+      restPrimeTime: rests.filter((event) => event.heat === 'prime-time').length,
+      restNotable: rests.filter((event) => event.heat === 'notable').length,
+      restQuiet: rests.filter((event) => event.heat === 'quiet').length,
     },
   };
 }
@@ -1069,22 +1426,72 @@ interface TradeVerification {
   readonly violations: readonly string[];
 }
 
-function verifyTrades(
-  state: HotSeatState,
-  runtime: HotSeatAiExperimentRuntime,
-): TradeVerification {
+function verifyTrades(state: HotSeatState, runtime: HotSeatAiExperimentRuntime): TradeVerification {
   const violations: string[] = [];
   const teamName = (teamId: string): string =>
     state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
+  const last10PctAtSlot = (teamId: string, slot: number): number => {
+    const priorGames = state.season.games
+      .filter(
+        (game) =>
+          game.phase === 'regular' &&
+          game.slot < slot &&
+          (game.homeTeamId === teamId || game.awayTeamId === teamId),
+      )
+      .sort((left, right) => right.slot - left.slot || right.dayOffset - left.dayOffset)
+      .slice(0, 10);
+    if (priorGames.length === 0) return 0.5;
+    const wins = priorGames.filter((game) => {
+      const home = game.homeTeamId === teamId;
+      return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
+    }).length;
+    return wins / priorGames.length;
+  };
   for (const trade of runtime.log.trades) {
     for (const side of trade.sides) {
       const timeline =
-        side.timeline ?? runtime.teamPlanFor(side.teamId)?.timeline ?? runtime.baseTimelines.get(side.teamId) ?? null;
+        side.timeline ??
+        runtime.teamPlanFor(side.teamId)?.timeline ??
+        runtime.baseTimelines.get(side.teamId) ??
+        null;
       const buyer = isBuyerSide(side);
       const seller = isSellerSide(side);
+      const isRebuilder = timeline === 'full-tank' || timeline === 'soft-retool';
+      const sentFirst = side.outgoingAssets.some((asset) => asset.toLowerCase().includes('1st'));
+      const sentDraftAsset = side.outgoingAssets.some(
+        (asset) => asset.toLowerCase().includes('pick') || asset.toLowerCase().includes('swap'),
+      );
+      const oldIncoming = side.incomingPlayers.find((player) => (player.age ?? 0) >= 30);
+      if (buyer && isRebuilder) {
+        const boughtVet = side.incomingPlayers.find((player) => (player.age ?? 0) >= 27);
+        if (boughtVet !== undefined && (sentDraftAsset || (boughtVet.age ?? 0) >= 30)) {
+          violations.push(
+            `${teamName(side.teamId)} (${timeline}) bought ${String(boughtVet.age)}-year-old ${boughtVet.displayName} with draft capital at slot ${String(trade.slot)}`,
+          );
+        }
+      }
+      if (buyer) {
+        const youngBlock = side.outgoingPlayers.find(
+          (player) => (player.age ?? 99) <= 24 && (player.overall ?? 0) >= 72,
+        );
+        const olderIncoming = side.incomingPlayers.find((player) => (player.age ?? 0) >= 25);
+        const sideGames = side.wins + side.losses;
+        const sideWinPct = sideGames === 0 ? 0.5 : side.wins / sideGames;
+        const mayShedYoungBlocks =
+          timeline === 'all-in-contender' ||
+          ((side.gmPersonality === 'win-now-desperate' || side.gmPersonality === 'chaos-gm') &&
+            (sideWinPct >= 0.55 || last10PctAtSlot(side.teamId, trade.slot) >= 0.6));
+        if (youngBlock !== undefined && olderIncoming !== undefined && !mayShedYoungBlocks) {
+          violations.push(
+            `${teamName(side.teamId)} (${timeline ?? side.gmPersonality}) shed young building block ${youngBlock.displayName} (${String(youngBlock.age)}, ${String(youngBlock.overall)} OVR) for older ${olderIncoming.displayName} (${String(olderIncoming.age)}) at slot ${String(trade.slot)}`,
+          );
+        }
+      }
       if (
         buyer &&
-        (timeline === 'all-in-contender' || timeline === 'playoff-hopeful' || timeline === 'stuck-in-the-middle')
+        (timeline === 'all-in-contender' ||
+          timeline === 'playoff-hopeful' ||
+          timeline === 'stuck-in-the-middle')
       ) {
         const incomingBest = Math.max(
           0,
@@ -1102,44 +1509,17 @@ function verifyTrades(
             `${teamName(side.teamId)} (${timeline}) dumped core player ${nonsensicalDump.displayName} in a buy-side deal at slot ${String(trade.slot)}`,
           );
         }
-        const sentFirst = side.outgoingAssets.some((asset) => asset.toLowerCase().includes('1st'));
-        const oldIncoming = side.incomingPlayers.find(
-          (player) => (player.age ?? 0) >= 34,
-        );
-        if (sentFirst && oldIncoming !== undefined) {
+        const veryOldIncoming = side.incomingPlayers.find((player) => (player.age ?? 0) >= 34);
+        if (sentFirst && veryOldIncoming !== undefined) {
           violations.push(
-            `${teamName(side.teamId)} sent a 1st-round pick for ${String(oldIncoming.age)}-year-old ${oldIncoming.displayName} at slot ${String(trade.slot)}`,
-          );
-        }
-        const sentPick = side.outgoingAssets.some(
-          (asset) =>
-            asset.toLowerCase().includes('pick') || asset.toLowerCase().includes('swap'),
-        );
-        const oldIncomingForPick = side.incomingPlayers.find(
-          (player) => (player.age ?? 0) >= 30,
-        );
-        if (sentPick && oldIncomingForPick !== undefined) {
-          violations.push(
-            `${teamName(side.teamId)} (${timeline}) sent a draft asset for ${String(oldIncomingForPick.age)}-year-old ${oldIncomingForPick.displayName}`,
+            `${teamName(side.teamId)} sent a 1st-round pick for ${String(veryOldIncoming.age)}-year-old ${veryOldIncoming.displayName} at slot ${String(trade.slot)}`,
           );
         }
       }
-      if (seller && (timeline === 'full-tank' || timeline === 'soft-retool')) {
-        const sentPick = side.outgoingAssets.some(
-          (asset) =>
-            asset.toLowerCase().includes('pick') || asset.toLowerCase().includes('swap'),
+      if (seller && isRebuilder && oldIncoming !== undefined) {
+        violations.push(
+          `${teamName(side.teamId)} (${timeline}) took back ${String(oldIncoming.age)}-year-old ${oldIncoming.displayName} in a sell at slot ${String(trade.slot)}`,
         );
-        const oldIncoming = side.incomingPlayers.find((player) => (player.age ?? 0) >= 30);
-        if (sentPick && oldIncoming !== undefined) {
-          violations.push(
-            `${teamName(side.teamId)} (${timeline}) sent a draft asset for ${String(oldIncoming.age)}-year-old ${oldIncoming.displayName}`,
-          );
-        }
-        if (oldIncoming !== undefined && timeline === 'full-tank') {
-          violations.push(
-            `${teamName(side.teamId)} (full-tank) took back ${String(oldIncoming.age)}-year-old ${oldIncoming.displayName}`,
-          );
-        }
       }
     }
   }
@@ -1163,6 +1543,7 @@ export interface SanityResult {
   readonly gamesPlayedViolations: readonly string[];
   readonly repetitiveIdenticalTrades: number;
   readonly maxTradesBetweenPair: number;
+  readonly epicWinTeams: readonly string[];
   readonly runawayWinTeams: readonly string[];
   readonly maxWins: number;
   readonly minWins: number;
@@ -1185,10 +1566,7 @@ function analyzeSanity(
     const roster = state.players.filter((player) => player.teamId === team.teamId);
     const standard = roster.filter((player) => (player.rosterSlot ?? 'standard') !== 'two-way');
     if (roster.length === 0) emptyRosterTeams.push(team.teamId);
-    if (
-      standard.length < HOT_SEAT_MIN_ROSTER_SIZE ||
-      standard.length > HOT_SEAT_MAX_ROSTER_SIZE
-    ) {
+    if (standard.length < HOT_SEAT_MIN_ROSTER_SIZE || standard.length > HOT_SEAT_MAX_ROSTER_SIZE) {
       rosterSizeViolations.push(
         `${team.displayName}: ${String(standard.length)} standard players (allowed ${String(HOT_SEAT_MIN_ROSTER_SIZE)}-${String(HOT_SEAT_MAX_ROSTER_SIZE)})`,
       );
@@ -1231,7 +1609,8 @@ function analyzeSanity(
     );
     if (lock !== undefined) {
       const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
-      const max = lock.hardCap === 'second-apron' ? rules.secondApronDollars : rules.firstApronDollars;
+      const max =
+        lock.hardCap === 'second-apron' ? rules.secondApronDollars : rules.firstApronDollars;
       if (total > max) {
         hardCapViolations.push(
           `${team.displayName}: payroll ${String(total)} exceeds ${lock.hardCap} hard cap ${String(max)}`,
@@ -1293,8 +1672,11 @@ function analyzeSanity(
   const rows = collectStandingRows(state);
   const maxWins = Math.max(...rows.map((row) => row.wins), 0);
   const minWins = Math.min(...rows.map((row) => row.wins), SEASON_GAMES);
+  const epicWinTeams = rows
+    .filter((row) => row.wins >= 70 && row.wins < 76)
+    .map((row) => `${row.teamName} (${String(row.wins)}-${String(row.losses)})`);
   const runawayWinTeams = rows
-    .filter((row) => row.wins >= 72)
+    .filter((row) => row.wins >= 76)
     .map((row) => `${row.teamName} (${String(row.wins)}-${String(row.losses)})`);
   const hardIssues: string[] = [];
   if (schemaIssues.length > 0) hardIssues.push('state schema validation failed');
@@ -1308,7 +1690,7 @@ function analyzeSanity(
   if (gamesPlayedViolations.length > 0) hardIssues.push('team season game count mismatch');
   const warnings: string[] = [];
   if (repetitiveIdenticalTrades > 0) warnings.push('repetitive identical trades');
-  if (runawayWinTeams.length > 0) warnings.push('runaway win total (72+ wins)');
+  if (runawayWinTeams.length > 0) warnings.push('runaway win total (76+ wins)');
   return {
     schemaValid: parsed.success,
     schemaIssues,
@@ -1322,6 +1704,7 @@ function analyzeSanity(
     gamesPlayedViolations,
     repetitiveIdenticalTrades,
     maxTradesBetweenPair,
+    epicWinTeams,
     runawayWinTeams,
     maxWins,
     minWins,
@@ -1411,7 +1794,10 @@ export function parseLivingAiFlags(raw: string | undefined): HotSeatLivingAiFlag
     trades: 'trades',
   };
   const enabled = new Set<keyof HotSeatLivingAiFlags>();
-  for (const token of trimmed.split(',').map((part) => part.trim()).filter(Boolean)) {
+  for (const token of trimmed
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean)) {
     const key = aliases[token];
     if (key === undefined) {
       throw new UsageError(
@@ -1452,10 +1838,12 @@ export const labAiManagementPayloadSchema = z.object({
     trades: z.boolean(),
   }),
   baseTimelines: z.array(z.object({ teamId: franchiseIdSchema, timeline: z.string() })),
+  trainingGrowth: z.unknown(),
   arms: z.object({
     baseline: z.object({
       finalParity: z.unknown(),
       deadlineParity: z.unknown(),
+      standings: z.unknown(),
       health: z.unknown(),
       young: z.unknown(),
       benchDiversity: z.unknown(),
@@ -1468,6 +1856,7 @@ export const labAiManagementPayloadSchema = z.object({
     living: z.object({
       finalParity: z.unknown(),
       deadlineParity: z.unknown(),
+      standings: z.unknown(),
       health: z.unknown(),
       young: z.unknown(),
       benchDiversity: z.unknown(),
@@ -1509,9 +1898,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     throw new UsageError(`--teams must be an even number from 6 to 30 (got ${String(teamCount)})`);
   }
   const seasonYear =
-    args.season === undefined || args.season.trim() === ''
-      ? undefined
-      : Number(args.season.trim());
+    args.season === undefined || args.season.trim() === '' ? undefined : Number(args.season.trim());
   if (
     args.season !== undefined &&
     (!/^\d{4}$/.test(args.season.trim()) || !Number.isInteger(seasonYear))
@@ -1552,6 +1939,12 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       .filter((team) => baseTimelines.get(team.teamId) === 'all-in-contender')
       .map((team) => team.teamId as string),
   };
+  const trainingGrowth = analyzeTrainingGrowth({
+    livingState: livingRun.state,
+    livingRuntime: livingRun.runtime,
+    baselineState: baselineRun.state,
+    baselineRuntime: baselineRun.runtime,
+  });
   const baseline = analyzeArm(initial, baselineRun, groups);
   const living = analyzeArm(initial, livingRun, groups);
   const deadlineSlot = baselineRun.deadlineSlot;
@@ -1584,7 +1977,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
   }
   details.push(
     `Initial timelines: ${[...timelineCounts.entries()]
-      .map(([timeline, count]) => `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline as HotSeatTeamTimeline]} ${String(count)}`)
+      .map(
+        ([timeline, count]) =>
+          `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline as HotSeatTeamTimeline]} ${String(count)}`,
+      )
       .join(' | ')}`,
   );
   details.push('');
@@ -1620,7 +2016,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       'Bottom-5 average wins',
       fmt(baseline.finalParity.bottomFiveAvgWins, 1),
       fmt(living.finalParity.bottomFiveAvgWins, 1),
-      fmtSigned(diff(living.finalParity.bottomFiveAvgWins, baseline.finalParity.bottomFiveAvgWins), 1),
+      fmtSigned(
+        diff(living.finalParity.bottomFiveAvgWins, baseline.finalParity.bottomFiveAvgWins),
+        1,
+      ),
     ],
     [
       'Playoff race: bubble teams (<=3W of cutoff)',
@@ -1677,7 +2076,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       'Star injury games missed',
       String(baseline.health.starInjuryGamesMissed),
       String(living.health.starInjuryGamesMissed),
-      fmtSigned(diff(living.health.starInjuryGamesMissed, baseline.health.starInjuryGamesMissed), 0),
+      fmtSigned(
+        diff(living.health.starInjuryGamesMissed, baseline.health.starInjuryGamesMissed),
+        0,
+      ),
     ],
     [
       'Star injury events (games out)',
@@ -1696,6 +2098,12 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       `${String(baseline.health.starRestGames)} / ${String(baseline.health.starShutdowns)}`,
       `${String(living.health.starRestGames)} / ${String(living.health.starShutdowns)}`,
       `${String(diff(living.health.starRestGames, baseline.health.starRestGames))} / ${String(diff(living.health.starShutdowns, baseline.health.starShutdowns))}`,
+    ],
+    [
+      'Contender-cohort stars: GP / injury games missed / rest',
+      `${String(baseline.health.contenderStarGamesPlayed)} / ${String(baseline.health.contenderStarInjuryGamesMissed)} / ${String(baseline.health.contenderStarRestGames)}`,
+      `${String(living.health.contenderStarGamesPlayed)} / ${String(living.health.contenderStarInjuryGamesMissed)} / ${String(living.health.contenderStarRestGames)}`,
+      `${String(diff(living.health.contenderStarGamesPlayed, baseline.health.contenderStarGamesPlayed))} / ${String(diff(living.health.contenderStarInjuryGamesMissed, baseline.health.contenderStarInjuryGamesMissed))} / ${String(diff(living.health.contenderStarRestGames, baseline.health.contenderStarRestGames))}`,
     ],
     [
       'Tanking teams: young (age<=22) MPG / share%',
@@ -1728,7 +2136,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       fmt(baseline.benchDiversity.avgRotationPositions),
       fmt(living.benchDiversity.avgRotationPositions),
       fmtSigned(
-        diff(living.benchDiversity.avgRotationPositions, baseline.benchDiversity.avgRotationPositions),
+        diff(
+          living.benchDiversity.avgRotationPositions,
+          baseline.benchDiversity.avgRotationPositions,
+        ),
         1,
       ),
     ],
@@ -1745,17 +2156,22 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
   const livingTraining = living.training;
   const intensity = livingTraining.teamSlotsByIntensity;
   const focus = livingTraining.teamSlotsByFocus;
-  const focusText =
-    Object.entries(focus)
-      .filter(([, count]) => count > 0)
-      .sort((left, right) => right[1] - left[1])
-      .map(([name, count]) => `${name} ${String(count)}`)
-      .join(', ') || 'none';
+  const focusEntries = TRAINING_FOCUS_ORDER.map((name) => [name, focus[name] ?? 0] as const);
+  const focusTotal = focusEntries.reduce((sum, [, count]) => sum + count, 0);
+  const focusText = focusEntries
+    .map(
+      ([name, count]) =>
+        `${name} ${String(count)} (${focusTotal === 0 ? '0.0' : ((count / focusTotal) * 100).toFixed(1)}%)`,
+    )
+    .join(', ');
+  const activeFocusBuckets = focusEntries.filter(([, count]) => count > 0).length;
+  const topFocusShare =
+    focusTotal === 0 ? 0 : (Math.max(...focusEntries.map(([, count]) => count)) / focusTotal) * 100;
   const livingDevelopmentTeams = livingTraining.finals.filter(
     (entry) => entry.developmentPlayerName !== null,
   ).length;
   details.push(
-    `  Smart training focus (living): team-slots light ${String(intensity.light)} / standard ${String(intensity.standard)} / heavy ${String(intensity.heavy)}; focus team-slots ${focusText}; ${String(livingDevelopmentTeams)} development focuses active at season end. Baseline: all standard intensity, no focus.`,
+    `  Smart training focus (living): team-slots light ${String(intensity.light)} / standard ${String(intensity.standard)} / heavy ${String(intensity.heavy)}; focus team-slots ${focusText}; top focus ${topFocusShare.toFixed(1)}% across ${String(activeFocusBuckets)}/6 buckets; ${String(livingDevelopmentTeams)} development focuses active at season end. Baseline: shipped CPU defaults (no living training overrides).`,
   );
   details.push(
     `  Training plan sample (living): ${livingTraining.finals
@@ -1767,6 +2183,29 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       )
       .join(' | ')}`,
   );
+  const growth = trainingGrowth;
+  details.push(
+    `  Training growth check (one progression pass on cloned final states, ${String(growth.playerCount)} shared players): living avg OVR ${fmtSigned(growth.livingOverallDelta, 2)} vs baseline ${fmtSigned(growth.baselineOverallDelta, 2)}; young (<=25, n=${String(growth.youngPlayerCount)}) ${fmtSigned(growth.livingYoungOverallDelta, 2)} vs ${fmtSigned(growth.baselineYoungOverallDelta, 2)}; retirements living ${String(growth.livingRetirements)} / baseline ${String(growth.baselineRetirements)}.`,
+  );
+  details.push(
+    `  Family growth (living vs baseline): ${PROGRESSION_FAMILIES.map((family) => `${family} ${fmtSigned(growth.livingFamilyDeltas[family], 2)} vs ${fmtSigned(growth.baselineFamilyDeltas[family], 2)}`).join(', ')}.`,
+  );
+  details.push(
+    `  Focused growth by living plan (family delta living vs baseline; OVR delta living vs baseline): ${growth.focusRows.length === 0 ? 'none' : growth.focusRows.map((row) => `${row.focus} [${String(row.teams)} teams, ${row.family} family] ${fmtSigned(row.livingFamilyDelta, 2)} vs ${fmtSigned(row.baselineFamilyDelta, 2)} / OVR ${fmtSigned(row.livingOverallDelta, 2)} vs ${fmtSigned(row.baselineOverallDelta, 2)}`).join(' | ')}`,
+  );
+  const devTop = growth.developmentPlayers.slice(0, 6);
+  details.push(
+    `  Development-focus growth (${String(growth.developmentPlayers.length)} players tracked; top ${String(devTop.length)}): ${
+      devTop.length === 0
+        ? 'none'
+        : devTop
+            .map(
+              (row) =>
+                `${row.playerName} (${row.teamName}, age ${String(row.age)}, ${row.focus ?? 'balanced'}${row.focusFamily === null ? '' : `/${row.focusFamily}`}): OVR ${fmtSigned(row.livingOverallDelta, 2)} vs ${fmtSigned(row.baselineOverallDelta, 2)}${row.livingFamilyDelta === null || row.baselineFamilyDelta === null ? '' : `, family ${fmtSigned(row.livingFamilyDelta, 2)} vs ${fmtSigned(row.baselineFamilyDelta, 2)}`}`,
+            )
+            .join(' | ')
+    }`,
+  );
   details.push('');
 
   details.push('TRANSACTION & DEADLINE DIGEST');
@@ -1775,7 +2214,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       arm.digest.signings.filter((entry) => entry.headline.includes('injury cover')).length,
     )}, roster-minimum ${String(
       arm.digest.signings.filter((entry) => entry.headline.includes('roster minimum')).length,
-    )}), call-ups ${String(arm.digest.callups.length)}, trades ${String(arm.digest.trades.length)}`;
+    )}), call-ups ${String(arm.digest.callups.length)} (first-time ${String(arm.storylines.extras.firstTimeCallups)}, repeat ${String(arm.storylines.extras.repeatCallups)}, distinct players ${String(arm.storylines.extras.distinctCallupPlayers)}), trades ${String(arm.digest.trades.length)}`;
   details.push(`  Baseline counts: ${countLine(baseline)}`);
   details.push(`  Living counts: ${countLine(living)}`);
   const printDigest = (label: string, arm: ArmAnalysis): void => {
@@ -1791,15 +2230,13 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       return;
     }
     for (const entry of entries) {
-      details.push(
-        `    [slot ${String(entry.slot)}] ${entry.headline} | Why: ${entry.why}`,
-      );
+      details.push(`    [slot ${String(entry.slot)}] ${entry.headline} | Why: ${entry.why}`);
     }
   };
   printDigest('Baseline', baseline);
   printDigest('Living', living);
   details.push(
-    `  Trade sanity (living): ${living.tradeVerification.okay ? 'PASS' : 'FLAG'} - checked ${String(living.tradeVerification.checkedTrades)} trade(s); ${living.tradeVerification.violations.length === 0 ? 'no contender core dumps, no tanker picks-for-30+ vets.' : living.tradeVerification.violations.join('; ')}`,
+    `  Trade sanity (living): ${living.tradeVerification.okay ? 'PASS' : 'FLAG'} - checked ${String(living.tradeVerification.checkedTrades)} trade(s); ${living.tradeVerification.violations.length === 0 ? 'no contender core dumps, no young-building-block sheds, no tanker picks-for-30+ vets.' : living.tradeVerification.violations.join('; ')}`,
   );
   if (!baseline.tradeVerification.okay) {
     details.push(
@@ -1826,7 +2263,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     `  TOTAL organic hooks | ${String(baseline.storylines.total)} | ${String(living.storylines.total)} | ${fmtSigned(diff(living.storylines.total, baseline.storylines.total), 0)}`,
   );
   details.push(
-    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)}`,
+    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), rest heat prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}`,
   );
   const printStoryExamples = (label: string, story: StorylineCounts): void => {
     for (const [category, examples] of Object.entries(story.examples)) {
@@ -1845,9 +2282,10 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
   ] as const) {
     const s = arm.sanity;
     details.push(
-      `  ${label}: schema ${s.schemaValid ? 'OK' : 'FAIL'}; empty rosters ${String(s.emptyRosterTeams.length)}; roster-size violations ${String(s.rosterSizeViolations.length)}; duplicate ids ${String(s.duplicatePlayerIds.length)}; contract violations ${String(s.contractViolations.length)}; cap/hard-cap violations ${String(s.hardCapViolations.length)}; illegal trades ${String(s.tradeLegalityIssues.length)}; post-deadline trades ${String(s.postDeadlineTrades)}; game-count violations ${String(s.gamesPlayedViolations.length)}; identical repeated trades ${String(s.repetitiveIdenticalTrades)} (max trades between pair ${String(s.maxTradesBetweenPair)}); max wins ${String(s.maxWins)}, min wins ${String(s.minWins)}; runaway win teams ${s.runawayWinTeams.length === 0 ? 'none' : s.runawayWinTeams.join(', ')}`,
+      `  ${label}: schema ${s.schemaValid ? 'OK' : 'FAIL'}; empty rosters ${String(s.emptyRosterTeams.length)}; roster-size violations ${String(s.rosterSizeViolations.length)}; duplicate ids ${String(s.duplicatePlayerIds.length)}; contract violations ${String(s.contractViolations.length)}; cap/hard-cap violations ${String(s.hardCapViolations.length)}; illegal trades ${String(s.tradeLegalityIssues.length)}; post-deadline trades ${String(s.postDeadlineTrades)}; game-count violations ${String(s.gamesPlayedViolations.length)}; identical repeated trades ${String(s.repetitiveIdenticalTrades)} (max trades between pair ${String(s.maxTradesBetweenPair)}); max wins ${String(s.maxWins)}, min wins ${String(s.minWins)}; epic 70-75 win teams (kept as boss seasons) ${s.epicWinTeams.length === 0 ? 'none' : s.epicWinTeams.join(', ')}; runaway 76+ win teams ${s.runawayWinTeams.length === 0 ? 'none' : s.runawayWinTeams.join(', ')}`,
     );
-    if (s.hardIssues.length > 0) details.push(`    HARD FLAGS (${label}): ${s.hardIssues.join(', ')}`);
+    if (s.hardIssues.length > 0)
+      details.push(`    HARD FLAGS (${label}): ${s.hardIssues.join(', ')}`);
     if (s.warnings.length > 0) details.push(`    WARNINGS (${label}): ${s.warnings.join(', ')}`);
     if (s.emptyRosterTeams.length > 0)
       details.push(`    Empty rosters: ${s.emptyRosterTeams.join(', ')}`);
@@ -1861,7 +2299,9 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       details.push(`    Games: ${s.gamesPlayedViolations.join('; ')}`);
   }
   details.push('');
-  details.push('Lab-only prototype: no web UI, no persistence, no shipped defaults changed; all randomness is seeded and experiment state lives only in this process.');
+  details.push(
+    'Lab-only prototype: no web UI, no persistence, no shipped defaults changed; all randomness is seeded and experiment state lives only in this process.',
+  );
 
   const payload = labAiManagementPayloadSchema.parse({
     schemaVersion: 1,
@@ -1876,10 +2316,12 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       teamId: team.teamId,
       timeline: baseTimelines.get(team.teamId) ?? 'stuck-in-the-middle',
     })),
+    trainingGrowth,
     arms: {
       baseline: {
         finalParity: baseline.finalParity,
         deadlineParity: baseline.deadlineParity,
+        standings: baseline.standings,
         health: baseline.health,
         young: baseline.young,
         benchDiversity: baseline.benchDiversity,
@@ -1892,6 +2334,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
       living: {
         finalParity: living.finalParity,
         deadlineParity: living.deadlineParity,
+        standings: living.standings,
         health: living.health,
         young: living.young,
         benchDiversity: living.benchDiversity,

@@ -91,11 +91,7 @@ export interface HotSeatLabDriver {
   readonly allTeamsAi?: boolean;
   /** Lab-only: the driver owns the AI market tick and skips the shipped one. */
   readonly skipDefaultAiMarket?: boolean;
-  beforeSlot?(
-    state: HotSeatState,
-    slot: number,
-    phase: 'regular' | 'playoff',
-  ): void;
+  beforeSlot?(state: HotSeatState, slot: number, phase: 'regular' | 'playoff'): void;
   afterSlot?(
     state: HotSeatState,
     slot: number,

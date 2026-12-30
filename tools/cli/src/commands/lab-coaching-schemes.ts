@@ -249,11 +249,7 @@ function shotStyleOf(player: SimulationPlayer): PlayerShotStyle {
   const t = player.tendencies;
   const anchorRate = player.anchors?.threePointAttemptRate ?? null;
   const reconstructedRate = player.reconstructedThreePoint?.attemptRateConservative ?? null;
-  const threeRate = Math.max(
-    t.threePointRate / 100,
-    anchorRate ?? 0,
-    reconstructedRate ?? 0,
-  );
+  const threeRate = Math.max(t.threePointRate / 100, anchorRate ?? 0, reconstructedRate ?? 0);
   const paintRate = clamp((t.rimFrequency + t.shortMidFrequency) / 100, 0, 1);
   if (threeRate >= 0.3 && threeRate >= paintRate * 0.7) return 'perimeter';
   if (paintRate >= 0.5 || t.postUpRate >= 14) return 'interior';
@@ -300,10 +296,10 @@ export interface LabTeamProfile {
 }
 
 const SCHEME_EXPOSURE: Readonly<Record<LabSchemeId, number>> = {
-  'pace-and-space': 1.0,
-  motion: 0.9,
-  heliocentric: 0.7,
-  'inside-out': 0.35,
+  'pace-and-space': 1.3,
+  motion: 1.2,
+  heliocentric: 0.65,
+  'inside-out': 0.4,
   'grit-and-grind': 0.25,
 };
 
@@ -317,7 +313,9 @@ export function buildLabTeamProfile(
     version: playerVersionKey(player),
     score: starScoreOf(player),
   }));
-  const ordered = [...scores].sort((a, b) => b.score - a.score || a.version.localeCompare(b.version));
+  const ordered = [...scores].sort(
+    (a, b) => b.score - a.score || a.version.localeCompare(b.version),
+  );
   const alpha = ordered[0] ?? scores[0];
   if (alpha === undefined) throw new Error(`lab coaching: team ${setup.teamId} has no players`);
   const stars = ordered.slice(0, 2);
@@ -330,9 +328,7 @@ export function buildLabTeamProfile(
     versionByPlayerId.set(player.playerId, version);
     overallByPlayerId.set(player.playerId, playerOverall(player));
   }
-  const sortedOverall = roster
-    .map((player) => playerOverall(player))
-    .sort((a, b) => b - a);
+  const sortedOverall = roster.map((player) => playerOverall(player)).sort((a, b) => b - a);
   const topCount = Math.min(8, sortedOverall.length);
   const strength =
     topCount === 0
@@ -346,11 +342,10 @@ export function buildLabTeamProfile(
       ? 60
       : Math.min(
           ...rotationPlayers.map(
-            (player) =>
-              player.ratings.perimeterDefense * 0.6 + player.ratings.defensiveIq * 0.4,
+            (player) => player.ratings.perimeterDefense * 0.6 + player.ratings.defensiveIq * 0.4,
           ),
         );
-  const rosterExposure = clamp((66 - weakestPerimeter) / 24 + 0.85, 0.55, 1.25);
+  const rosterExposure = clamp((72 - weakestPerimeter) / 28 + 0.85, 0.6, 1.25);
   const schemeExposure = setup.scheme === null ? 0.55 : SCHEME_EXPOSURE[setup.scheme];
   return {
     teamId: setup.teamId,
@@ -367,7 +362,7 @@ export function buildLabTeamProfile(
     styleByVersion,
     versionByPlayerId,
     overallByPlayerId,
-    weakLinkExposure: clamp(schemeExposure * rosterExposure, 0, 1.25),
+    weakLinkExposure: clamp(schemeExposure * rosterExposure, 0, 1.35),
     schemeExposure,
   };
 }
@@ -586,6 +581,7 @@ function applySchemeToDraft(
     case 'pace-and-space': {
       scaleTendency(draft, 'transitionRate', 1.22);
       scaleTendency(draft, 'crashOffensiveGlassRate', 0.87);
+      scaleTendency(draft, 'foulRate', 0.78);
       scaleTendency(draft, 'threePointRate', 1.08);
       scaleTendency(draft, 'turnoverRate', 1.03);
       scaleAnchorThreeRate(draft, 1.08);
@@ -639,6 +635,7 @@ function applySchemeToDraft(
     case 'motion': {
       scaleTendency(draft, 'passRate', 1.1, 1);
       scaleTendency(draft, 'turnoverRate', 0.86);
+      scaleTendency(draft, 'foulRate', 0.9);
       scaleTendency(draft, 'isolationRate', 0.72);
       scaleTendency(draft, 'cutRate', 1.15, 1);
       scaleTendency(draft, 'spotUpRate', 1.02);
@@ -658,6 +655,7 @@ function applySchemeToDraft(
       scaleTendency(draft, 'postUpRate', 1.35, 1);
       scaleTendency(draft, 'crashOffensiveGlassRate', 1.32, 2);
       scaleTendency(draft, 'freeThrowRate', 1.1);
+      scaleTendency(draft, 'foulRate', 1.12);
       scaleTendency(draft, 'turnoverRate', 1.05);
       scaleTendency(draft, 'passRate', 1.04);
       scaleTendency(draft, 'threePointRate', 0.9);
@@ -672,14 +670,11 @@ function applySchemeToDraft(
   }
 }
 
-function applyOpponentSchemeToDraft(
-  draft: MutablePlayerDraft,
-  opponentScheme: LabSchemeId,
-): void {
+function applyOpponentSchemeToDraft(draft: MutablePlayerDraft, opponentScheme: LabSchemeId): void {
   switch (opponentScheme) {
     case 'pace-and-space': {
-      scaleTendency(draft, 'transitionRate', 1.25);
-      scaleTendency(draft, 'crashOffensiveGlassRate', 1.15);
+      scaleTendency(draft, 'transitionRate', 1.15);
+      scaleTendency(draft, 'crashOffensiveGlassRate', 1.1);
       break;
     }
     case 'inside-out': {
@@ -706,17 +701,15 @@ function applyOwnPrepToDraft(
   switch (prep) {
     case 'attack-weak-link': {
       if (isTopScorer) {
-        scaleTendency(draft, 'usageRate', 1, 4);
-        scaleTendency(draft, 'isolationRate', 1.18);
-        scaleTendency(draft, 'pickAndRollBallHandlerRate', 1.08);
-        scaleTendency(draft, 'passRate', 0.96);
-        scaleAnchorFga(draft, 1.1);
+        scaleTendency(draft, 'usageRate', 1, 2);
+        scaleTendency(draft, 'isolationRate', 1.1);
+        scaleTendency(draft, 'pickAndRollBallHandlerRate', 1.05);
+        scaleTendency(draft, 'passRate', 0.98);
+        scaleAnchorFga(draft, 1.06);
       }
-      scaleTendency(draft, 'turnoverRate', 0.96);
-      scaleTendency(draft, 'rimFrequency', 1.1);
-      scaleTendency(draft, 'shortMidFrequency', 1.06);
-      scaleTendency(draft, 'cornerThreeFrequency', 0.98);
-      scaleTendency(draft, 'aboveBreakThreeFrequency', 0.98);
+      scaleTendency(draft, 'turnoverRate', 0.98);
+      scaleTendency(draft, 'rimFrequency', 1.06);
+      scaleTendency(draft, 'shortMidFrequency', 1.03);
       break;
     }
     case 'blitz-the-alpha': {
@@ -738,34 +731,34 @@ function applyOwnPrepToDraft(
 function applyOpponentPrepToDraft(draft: MutablePlayerDraft, prep: LabPrepId): void {
   switch (prep) {
     case 'blitz-the-alpha': {
-      scaleTendency(draft, 'crashOffensiveGlassRate', 1.12);
+      scaleTendency(draft, 'crashOffensiveGlassRate', 1.06);
       break;
     }
     case 'stay-home-on-shooters': {
       tiltShotProfile(draft, {
-        rim: 1.12,
-        shortMid: 1.1,
-        longMid: 1.04,
-        cornerThree: 0.72,
-        aboveBreakThree: 0.7,
-        threePointRate: 0.72,
-        anchorThree: 0.75,
-        reconstructedThree: 0.75,
+        rim: 1.06,
+        shortMid: 1.04,
+        longMid: 1.01,
+        cornerThree: 0.9,
+        aboveBreakThree: 0.89,
+        threePointRate: 0.9,
+        anchorThree: 0.9,
+        reconstructedThree: 0.9,
       });
-      scaleTendency(draft, 'spotUpRate', 0.94);
+      scaleTendency(draft, 'spotUpRate', 0.97);
       break;
     }
     case 'pack-the-paint': {
       tiltShotProfile(draft, {
-        rim: 0.82,
-        shortMid: 0.86,
-        longMid: 0.96,
-        cornerThree: 1.18,
-        aboveBreakThree: 1.22,
-        threePointRate: 1.16,
-        anchorThree: 1.15,
-        reconstructedThree: 1.15,
-        postUp: 0.82,
+        rim: 0.975,
+        shortMid: 0.98,
+        longMid: 0.995,
+        cornerThree: 1.02,
+        aboveBreakThree: 1.02,
+        threePointRate: 1.01,
+        anchorThree: 1,
+        reconstructedThree: 1,
+        postUp: 0.94,
       });
       break;
     }
@@ -808,14 +801,11 @@ export function compileTeamRosterAndTactics(
   if (own.scheme === 'heliocentric') {
     const secondaryId = own.starPlayerIds[1];
     const floorGeneral = [...own.roster]
-      .filter(
-        (player) =>
-          player.playerId !== own.alphaPlayerId &&
-          player.playerId !== secondaryId,
-      )
+      .filter((player) => player.playerId !== own.alphaPlayerId && player.playerId !== secondaryId)
       .sort(
         (a, b) =>
-          b.ratings.passing + b.tendencies.passRate * 0.35 -
+          b.ratings.passing +
+            b.tendencies.passRate * 0.35 -
             (a.ratings.passing + a.tendencies.passRate * 0.35) ||
           a.playerId.localeCompare(b.playerId),
       )[0];
@@ -839,18 +829,17 @@ export function compileTeamRosterAndTactics(
       .filter((player) => player.playerId !== big?.playerId)
       .sort(
         (a, b) =>
-          b.ratings.threePoint + b.tendencies.spotUpRate * 0.5 -
+          b.ratings.threePoint +
+            b.tendencies.spotUpRate * 0.5 -
             (a.ratings.threePoint + a.tendencies.spotUpRate * 0.5) ||
           a.playerId.localeCompare(b.playerId),
       )[0];
     const general = [...own.roster]
-      .filter(
-        (player) =>
-          player.playerId !== big?.playerId && player.playerId !== guard?.playerId,
-      )
+      .filter((player) => player.playerId !== big?.playerId && player.playerId !== guard?.playerId)
       .sort(
         (a, b) =>
-          b.ratings.passing + b.tendencies.passRate * 0.3 -
+          b.ratings.passing +
+            b.tendencies.passRate * 0.3 -
             (a.ratings.passing + a.tendencies.passRate * 0.3) ||
           a.playerId.localeCompare(b.playerId),
       )[0];
@@ -878,24 +867,21 @@ interface SideEffectMaps {
 function blitzPotency(scheme: LabSchemeId | null): number {
   switch (scheme) {
     case 'heliocentric':
-      return 1.3;
+      return 1.1;
     case 'pace-and-space':
-      return 0.85;
+      return 0.45;
     case 'inside-out':
-      return 0.65;
-    case 'motion':
       return 0.5;
+    case 'motion':
+      return 0.45;
     case 'grit-and-grind':
-      return 0.55;
+      return 0.5;
     default:
-      return 0.7;
+      return 0.55;
   }
 }
 
-function sideEffects(
-  offense: LabTeamProfile,
-  defense: LabTeamProfile,
-): SideEffectMaps {
+function sideEffects(offense: LabTeamProfile, defense: LabTeamProfile): SideEffectMaps {
   const makeByVersion = new Map<string, number>();
   const turnoverByVersion = new Map<string, number>();
   let assist = 0;
@@ -929,23 +915,23 @@ function sideEffects(
     // Own offensive scheme.
     switch (offense.scheme) {
       case 'pace-and-space':
-        make += 1_000 + (style === 'perimeter' ? 1_500 : 0);
+        make += 2_000 + (style === 'perimeter' ? 2_000 : 0);
         turnover += 2_500;
         break;
       case 'grit-and-grind':
-        make -= 2_000;
+        make -= 3_000;
         turnover -= 1_500;
         break;
       case 'heliocentric':
-        make += isAlpha ? 22_000 : -8_000;
-        turnover += isAlpha ? 1_500 : 0;
+        make += isAlpha ? 32_000 : -2_000;
+        turnover += isAlpha ? 500 : 0;
         break;
       case 'motion':
         make -= 12_000;
         turnover -= 3_000;
         break;
       case 'inside-out':
-        make += 1_500 + (style === 'interior' ? 2_000 : 0);
+        make += 2_000 + (style === 'interior' ? 2_000 : 0);
         turnover += 3_000;
         break;
       case null:
@@ -955,7 +941,7 @@ function sideEffects(
     // Opponent scheme defensive effects (how the other identity guards this team).
     switch (defense.scheme) {
       case 'pace-and-space':
-        make += 5_000;
+        make += 3_000;
         turnover -= 1_500;
         break;
       case 'grit-and-grind':
@@ -983,9 +969,9 @@ function sideEffects(
         break;
       case 'attack-weak-link':
         if (isTopScorer) {
-          make += roundInt(15_000 * defense.weakLinkExposure);
+          make += roundInt(14_000 * defense.weakLinkExposure);
         }
-        turnover -= 3_000;
+        turnover -= 2_000;
         break;
     }
 
@@ -994,46 +980,50 @@ function sideEffects(
       case 'blitz-the-alpha': {
         const potency = blitzPotency(offense.scheme);
         if (isAlpha) {
-          make -= roundInt(34_000 * potency);
-          turnover += roundInt(34_000 * potency);
+          make -= roundInt(24_000 * potency);
+          turnover += roundInt(24_000 * potency);
         } else {
-          make += roundInt(16_000 * potency);
-          turnover += roundInt(2_000 * potency);
+          make += roundInt(5_000 * potency);
+          turnover += roundInt(1_000 * potency);
+        }
+        if (offense.scheme === 'heliocentric') {
+          make -= 6_000;
+          turnover += 2_000;
         }
         break;
       }
       case 'stay-home-on-shooters': {
         if (offense.scheme === 'pace-and-space' || offense.scheme === 'motion') {
-          make -= 11_000;
+          make -= 6_000;
         } else if (offense.scheme === 'inside-out' || offense.scheme === 'grit-and-grind') {
           make += 8_000;
         } else if (offense.scheme === 'heliocentric') {
-          make += style === 'interior' ? 3_000 : 1_000;
+          make += 5_000;
         } else if (style === 'perimeter') {
-          make -= 6_000;
+          make -= 3_000;
         } else if (style === 'interior') {
-          make += 4_000;
+          make += 3_000;
         }
         break;
       }
       case 'pack-the-paint': {
         if (offense.scheme === 'inside-out' || offense.scheme === 'grit-and-grind') {
-          make -= 8_000;
+          make -= 13_000;
         } else if (offense.scheme === 'pace-and-space' || offense.scheme === 'motion') {
           make += 6_000;
         } else if (offense.scheme === 'heliocentric') {
-          make -= 4_000;
+          make -= 2_000;
         }
         if (style === 'interior') {
-          make -= 2_500;
-          turnover += 2_000;
+          make -= 2_000;
+          turnover += 1_000;
         } else if (style === 'perimeter') {
-          make += 2_000;
+          make += 1_500;
         }
         break;
       }
       case 'attack-weak-link':
-        make += 3_500;
+        make += 1_500;
         break;
     }
 
@@ -1048,10 +1038,7 @@ function sideEffects(
   };
 }
 
-export function buildLabEffects(
-  home: LabTeamProfile,
-  away: LabTeamProfile,
-): EngineEffectsHook {
+export function buildLabEffects(home: LabTeamProfile, away: LabTeamProfile): EngineEffectsHook {
   const homeEffects = sideEffects(home, away);
   const awayEffects = sideEffects(away, home);
   const maps = [homeEffects, awayEffects] as const;
@@ -1232,14 +1219,16 @@ function selectFiveWithShape(
   const addReplacement = (targetIndex: number, candidate: SimulationPlayer): void => {
     if (result.some((p) => p.playerId === candidate.playerId)) return;
     const outIndex = result.findIndex(
-      (p) => !hasPlayable(p, (pos) => (targetIndex === 0 ? pos === 'PG' || pos === 'SG' : pos === 'C' || pos === 'PF')),
+      (p) =>
+        !hasPlayable(p, (pos) =>
+          targetIndex === 0 ? pos === 'PG' || pos === 'SG' : pos === 'C' || pos === 'PF',
+        ),
     );
     if (outIndex >= 0) result[outIndex] = candidate;
   };
   if (wantsGuard) {
     const guard = sorted.find(
-      (p) =>
-        !picked.includes(p) && hasPlayable(p, (pos) => pos === 'PG' || pos === 'SG'),
+      (p) => !picked.includes(p) && hasPlayable(p, (pos) => pos === 'PG' || pos === 'SG'),
     );
     if (guard !== undefined) addReplacement(0, guard);
   }
@@ -1288,7 +1277,8 @@ export function defaultClosingStyle(
 ): LabClosingStyle {
   if (identity === 'tanker') return 'development-weird';
   const perimeterOpponent =
-    opponentScheme === 'pace-and-space' || opponentScheme === 'motion' ||
+    opponentScheme === 'pace-and-space' ||
+    opponentScheme === 'motion' ||
     opponentPrep === 'blitz-the-alpha';
   if (identity === 'contender') {
     if (perimeterOpponent) return 'small-ball-switch';
@@ -1362,16 +1352,14 @@ function allocateTankerMinutes(
   roster: readonly SimulationPlayer[],
   scheme: LabSchemeId | null,
 ): Map<string, number> {
-  const fits = new Map(
-    roster.map((player) => [player.playerId, schemeFit(player, scheme)]),
-  );
+  const fits = new Map(roster.map((player) => [player.playerId, schemeFit(player, scheme)]));
   const maxFit = Math.max(1, ...fits.values());
   const weights = roster.map((player) => {
     const fit = fits.get(player.playerId) ?? 60;
     const devWeight = Math.max(8, 115 - fit) + 0.2 * Math.max(0, fit - 60);
     return Math.max(1, devWeight * (0.9 + 0.1 * (fit / maxFit)));
   });
-  const minutes = allocateIntegerMinutes(weights, 240, 30);
+  const minutes = allocateIntegerMinutes(weights, 240, 31);
   return new Map(roster.map((player, index) => [player.playerId, minutes[index] ?? 0]));
 }
 
@@ -1387,9 +1375,9 @@ function allocateContenderMinutes(
     .sort((a, b) => b.fit - a.fit || a.player.playerId.localeCompare(b.player.playerId));
   const pool = ranked.slice(0, Math.min(8, ranked.length));
   const minFit = Math.min(...pool.map((entry) => entry.fit));
-  // Priority weights concentrate minutes on the top 8 while keeping stars below the 48-minute cap.
-  const weights = pool.map((entry) => (entry.fit - minFit + 8) ** 2.2);
-  const minutes = allocateIntegerMinutes(weights, 240, 38);
+  // Tighten to the top 8 without pushing stars into deep-fatigue territory.
+  const weights = pool.map((entry) => (entry.fit - minFit + 8) ** 1.9);
+  const minutes = allocateIntegerMinutes(weights, 240, 36);
   const result = new Map<string, number>();
   for (const player of roster) result.set(player.playerId, 0);
   pool.forEach((entry, index) => {
@@ -1407,8 +1395,8 @@ function allocateBalancedMinutes(
     .sort((a, b) => b.fit - a.fit || a.player.playerId.localeCompare(b.player.playerId));
   const pool = ranked.slice(0, Math.min(9, ranked.length));
   const minFit = Math.min(...pool.map((entry) => entry.fit));
-  const weights = pool.map((entry) => Math.max(1, entry.fit - minFit + 12) ** 1.4);
-  const minutes = allocateIntegerMinutes(weights, 240, 36);
+  const weights = pool.map((entry) => Math.max(1, entry.fit - minFit + 12) ** 1.2);
+  const minutes = allocateIntegerMinutes(weights, 240, 35);
   const result = new Map<string, number>();
   for (const player of roster) result.set(player.playerId, 0);
   pool.forEach((entry, index) => {
@@ -1546,7 +1534,9 @@ export interface LabMatchupPlan {
   readonly pregameClosingStyle: { readonly home: LabClosingStyle; readonly away: LabClosingStyle };
 }
 
-function rankingsFor(roster: readonly SimulationPlayer[]): Record<LabClosingStyle, readonly string[]> {
+function rankingsFor(
+  roster: readonly SimulationPlayer[],
+): Record<LabClosingStyle, readonly string[]> {
   return {
     'offense-first': rankClosingPlayers(roster, 'offense-first'),
     'defense-first': rankClosingPlayers(roster, 'defense-first'),
@@ -1577,23 +1567,11 @@ export function buildLabMatchupPlan(input: {
   const homeRotation =
     input.includeRotation === false
       ? undefined
-      : buildLabRotation(
-          home,
-          input.seed,
-          input.gameKey,
-          input.away.scheme,
-          input.away.prep,
-        );
+      : buildLabRotation(home, input.seed, input.gameKey, input.away.scheme, input.away.prep);
   const awayRotation =
     input.includeRotation === false
       ? undefined
-      : buildLabRotation(
-          away,
-          input.seed,
-          input.gameKey,
-          input.home.scheme,
-          input.home.prep,
-        );
+      : buildLabRotation(away, input.seed, input.gameKey, input.home.scheme, input.home.prep);
   const homeInput = {
     teamId: input.home.teamId,
     displayName: input.home.displayName,
@@ -1632,16 +1610,15 @@ export function selectPrepForIdentity(input: {
   readonly seedMaterial: string;
 }): LabPrepId {
   const counter =
-    input.opponentScheme === null
-      ? 'attack-weak-link'
-      : LAB_PREP_COUNTERS[input.opponentScheme];
-  if (input.identity === 'contender') return counter;
+    input.opponentScheme === null ? 'attack-weak-link' : LAB_PREP_COUNTERS[input.opponentScheme];
   const hash = fnv1a32(input.seedMaterial);
-  if (input.identity === 'balanced') {
-    if (hash % 2 === 0) return counter;
-    return LAB_PREP_IDS[(Math.floor(hash / 2) + 1 + Math.floor(hash / 4096)) % LAB_PREP_IDS.length] ?? counter;
-  }
-  return LAB_PREP_IDS[hash % LAB_PREP_IDS.length] ?? counter;
+  // Smart coaches still miss occasionally; no identity gets a perfect scouting read.
+  const counterRate =
+    input.identity === 'contender' ? 0.62 : input.identity === 'balanced' ? 0.47 : 0.22;
+  const roll = (hash % 10_000) / 10_000;
+  if (roll < counterRate) return counter;
+  const alternatives = LAB_PREP_IDS.filter((prep) => prep !== counter);
+  return alternatives[Math.floor(hash / 10_000) % alternatives.length] ?? counter;
 }
 
 /** Deterministic scheme selection for a season roster. */

@@ -198,12 +198,12 @@ export function toHotSeatHistoricalPlayer(
   // age, grow, and stay healthy as distinct people instead of blank
   // slates. Single-row facts here — builders with a full catalog can
   // enrich later without changing this contract.
-  const profile = deriveHistoricalIdentity(
+  const historicalProfile = deriveHistoricalIdentity(
     converted,
     careerFactsForCandidate(player),
     input.runSeed,
   );
-  return { ...converted, identity: historicalSchemaIdentityFor(profile, converted) };
+  return { ...converted, identity: historicalSchemaIdentityFor(historicalProfile, converted) };
 }
 
 function matchesMove(

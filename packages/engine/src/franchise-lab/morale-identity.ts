@@ -1,15 +1,9 @@
 import {
   REQUIRED_RATING_KEYS,
   type FranchiseDemandStage,
-  type FranchiseGrowthCurve,
-  type FranchiseHistoricalArchetype,
-  type FranchiseHistoricalIdentityProfile,
   type HotSeatPlayer,
-  type HotSeatPlayerIdentity,
   type HotSeatState,
   type PlayerId,
-  type SeasonDraftCatalog,
-  type Seed,
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
@@ -19,228 +13,209 @@ import { _findProposalForCandidate } from '../modes/hot-seat/ai-gm-search.ts';
 import { _executeAiTrade } from '../modes/hot-seat/ai-gm-support.ts';
 import { _dealSummary } from '../modes/hot-seat/ai-gm-rumors.ts';
 import type { _MarketCandidate } from '../modes/hot-seat/ai-gm-market.ts';
+import {
+  deriveHistoricalIdentity as deriveShippedHistoricalIdentity,
+  type HistoricalArchetype,
+  type HistoricalCareerFacts,
+  type HistoricalIdentityProfile,
+} from '../modes/hot-seat/prospect-identity.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
-export type HistoricalArchetype = FranchiseHistoricalArchetype;
-export type HistoricalGrowthCurve = FranchiseGrowthCurve;
-export type HistoricalIdentityProfile = FranchiseHistoricalIdentityProfile;
-
-export interface HistoricalCareerFacts {
-  readonly catalogSeasons: number;
-  readonly totalGames: number;
-  readonly peakMinutesPerGame: number;
-}
-
-/** Group draft-catalog candidates into per-player career facts. */
-export function careerFactsByPlayer(
-  catalog: SeasonDraftCatalog,
-): Map<string, HistoricalCareerFacts> {
-  const seasons = new Map<string, Set<string>>();
-  const games = new Map<string, number>();
-  const peakMpg = new Map<string, number>();
-  for (const candidate of catalog.candidates) {
-    const seasonSet = seasons.get(candidate.playerId) ?? new Set<string>();
-    seasonSet.add(candidate.seasonKey);
-    seasons.set(candidate.playerId, seasonSet);
-    games.set(
-      candidate.playerId,
-      (games.get(candidate.playerId) ?? 0) + (candidate.anchors?.gamesPlayed ?? 0),
-    );
-    peakMpg.set(
-      candidate.playerId,
-      Math.max(peakMpg.get(candidate.playerId) ?? 0, candidate.anchors?.minutesPerGame ?? 0),
-    );
-  }
-  const facts = new Map<string, HistoricalCareerFacts>();
-  for (const [playerId, seasonSet] of seasons) {
-    facts.set(playerId, {
-      catalogSeasons: seasonSet.size,
-      totalGames: games.get(playerId) ?? 0,
-      peakMinutesPerGame: peakMpg.get(playerId) ?? 0,
-    });
-  }
-  return facts;
-}
-
-const FALLBACK_FACTS: HistoricalCareerFacts = {
-  catalogSeasons: 0,
-  totalGames: 0,
-  peakMinutesPerGame: 0,
-};
-
-export function historicalArchetypeLabel(archetype: HistoricalArchetype): string {
-  switch (archetype) {
-    case 'ironman-floor-raiser':
-      return 'Ironman floor-raiser';
-    case 'fiery-alpha':
-      return 'Fiery alpha';
-    case 'quiet-craft-vet':
-      return 'Quiet late-blooming craft vet';
-    case 'fragile-high-ceiling':
-      return 'Fragile high-ceiling star';
-    case 'late-blooming-craft':
-      return 'Late-blooming craft';
-    case 'volatile-spark':
-      return 'Volatile spark';
-    case 'steady-pro':
-      return 'Steady pro';
-  }
-}
-
-export function historicalGrowthCurveLabel(curve: HistoricalGrowthCurve): string {
-  switch (curve) {
-    case 'early-peak':
-      return 'early peak';
-    case 'standard-peak':
-      return 'standard peak';
-    case 'late-bloom':
-      return 'late bloom';
-    case 'ageless-plateau':
-      return 'ageless plateau';
-    case 'boom-or-bust':
-      return 'boom-or-bust';
-  }
-}
-
 /**
- * Derive one respectful, grounded historical identity from observable career
- * facts — longevity, durability, role, trajectory, and playstyle — plus a
- * small seeded jitter. Scores stay broad bands; nothing here slanders a
- * player or invents unsupported precision.
+ * Lab-calibrated identity derivation: starts from the shipped historical
+ * facts model, then widens the score spread (deterministically, from the same
+ * observable facts) so archetypes and personalities separate cleanly in the
+ * prototyping suite without changing the shipped defaults.
  */
-export function deriveHistoricalIdentity(
+export function deriveLabHistoricalIdentity(
   player: HotSeatPlayer,
-  facts: HistoricalCareerFacts = FALLBACK_FACTS,
-  seed: Seed,
+  facts: HistoricalCareerFacts,
+  seed: string,
 ): HistoricalIdentityProfile {
-  const rng = createRng(`${seed}:hist-identity:${player.playerId}`);
-  const jitter = (): number => rng.nextInt(-4, 4);
-  const ratings = player.detailedRatings;
-  const tendencies = player.tendencies;
+  const shipped = deriveShippedHistoricalIdentity(player, facts, seed as never);
+  const rng = createRng(`${seed}:lab-hist-identity:${player.playerId}`);
+  const jitter = (spread: number): number => rng.nextInt(-spread, spread);
+  const r = player.detailedRatings;
+  const t = player.tendencies;
   const overall = player.summaryRatings.overallRating;
   const longevity = Math.min(facts.catalogSeasons, 15);
-  const durability = player.durability.rating;
+  const careerYears = Math.max(longevity, Math.round(clamp(player.age - 19, 0, 20)));
+  const durabilityScore = shipped.durabilityScore;
+  const injuryPronenessScore = shipped.injuryPronenessScore;
 
-  const workEthicScore = clamp(
-    Math.round(
-      52 +
-        longevity * 1.4 +
-        player.stamina.rating * 0.12 +
-        ratings.offensiveIq * 0.08 +
-        (player.trajectory === 'Late Bloomer' ? 5 : 0) +
-        (durability >= 76 ? 4 : durability < 60 ? -4 : 0) +
-        jitter(),
+  const workEthicScore = Math.round(
+    clamp(
+      48 +
+        (player.stamina.rating - 68) * 0.8 +
+        (r.offensiveIq - 65) * 0.42 +
+        (r.defensiveIq - 62) * 0.28 +
+        longevity * 1.6 +
+        facts.ironSeasons * 5 -
+        facts.lowAvailabilitySeasons * 7 +
+        (player.trajectory === 'Late Bloomer'
+          ? 8
+          : player.trajectory === 'Ageless Ironman'
+            ? 7
+            : player.trajectory === 'Prodigy'
+              ? 5
+              : 0) +
+        jitter(14),
+      15,
+      98,
     ),
-    0,
-    100,
   );
-  const egoScore = clamp(
-    Math.round(
-      38 +
-        Math.max(0, tendencies.usageRate - 18) * 1.15 +
-        tendencies.isolationRate * 0.22 +
-        (overall >= 88 ? 10 : overall >= 84 ? 6 : overall >= 80 ? 3 : 0) +
-        (player.age >= 33 ? -5 : 0) +
-        jitter(),
+  const egoScore = Math.round(
+    clamp(
+      30 +
+        Math.max(0, t.usageRate - 14) * 1.8 +
+        Math.max(0, t.isolationRate - 4) * 0.65 +
+        (overall >= 90 ? 16 : overall >= 86 ? 11 : overall >= 82 ? 6 : overall >= 78 ? 2 : 0) +
+        (player.age <= 23 && t.usageRate >= 24 ? 8 : 0) +
+        (player.trajectory === 'Prodigy' ? 5 : 0) -
+        (player.age >= 33 ? 9 : player.age >= 30 ? 4 : 0) +
+        jitter(12),
+      8,
+      98,
     ),
-    0,
-    100,
   );
-  const volatilityScore = clamp(
-    Math.round(
-      28 +
+  const volatilityScore = Math.round(
+    clamp(
+      16 +
         egoScore * 0.28 +
-        (player.trajectory === 'Boom-or-Bust' ? 16 : player.trajectory === 'Prodigy' ? 6 : 0) +
-        (tendencies.usageRate >= 28 ? 7 : 0) +
-        (workEthicScore < 50 ? 8 : 0) +
-        jitter(),
+        (player.trajectory === 'Boom-or-Bust'
+          ? 26
+          : player.trajectory === 'Prodigy'
+            ? 10
+            : player.trajectory === 'Late Bloomer'
+              ? 5
+              : 0) +
+        (t.usageRate >= 28 ? 10 : t.usageRate >= 24 ? 5 : 0) +
+        (workEthicScore < 48 ? 16 : workEthicScore < 56 ? 7 : 0) +
+        (player.age <= 23 ? 8 : 0) +
+        facts.lowAvailabilitySeasons * 8 +
+        (t.turnoverRate >= 11 ? 8 : 0) +
+        jitter(14),
+      6,
+      98,
     ),
-    0,
-    100,
   );
-  const mentorAuraScore = clamp(
-    Math.round(
-      (player.age >= 30 ? 30 + (player.age - 30) * 4 : player.age >= 27 ? 16 : 0) +
-        (ratings.defensiveIq >= 75 ? 10 : ratings.defensiveIq >= 68 ? 5 : 0) +
-        (ratings.passing >= 72 ? 8 : ratings.passing >= 66 ? 4 : 0) +
-        workEthicScore * 0.14 +
-        jitter(),
+  const youngLeaderCore =
+    (workEthicScore - 55) * 0.55 +
+    (r.passing - 60) * 0.5 +
+    (r.defensiveIq - 60) * 0.4 +
+    (overall >= 88 ? 6 : overall >= 82 ? 2 : 0) +
+    (player.age >= 29 ? 10 : player.age >= 25 ? 5 : 0);
+  const ageAura =
+    player.age >= 31
+      ? 30 + (player.age - 31) * 5
+      : player.age >= 28
+        ? 22 + (player.age - 28) * 4.5
+        : player.age >= 25
+          ? 12 + (player.age - 25) * 4
+          : Math.max(0, (player.age - 20) * 3);
+  const mentorAuraScore = Math.round(
+    clamp(
+      ageAura +
+        youngLeaderCore * 0.75 +
+        (careerYears >= 8 ? 10 : careerYears >= 5 ? 5 : 0) +
+        (r.defensiveIq >= 78 ? 14 : r.defensiveIq >= 70 ? 7 : 0) +
+        (r.passing >= 78 ? 12 : r.passing >= 70 ? 6 : 0) +
+        (workEthicScore - 50) * 0.24 +
+        (egoScore >= 85 ? -6 : 0) +
+        (volatilityScore >= 72 ? -10 : 0) +
+        jitter(12),
+      0,
+      99,
     ),
-    0,
-    100,
   );
-  const clutchPoiseScore = clamp(
-    Math.round(
-      42 +
-        ratings.offensiveIq * 0.24 +
-        ratings.freeThrow * 0.14 +
-        (longevity >= 8 ? 8 : longevity >= 4 ? 3 : 0) +
-        (volatilityScore >= 65 ? -6 : 0) +
-        jitter(),
+  const clutchPoiseScore = Math.round(
+    clamp(
+      22 +
+        r.offensiveIq * 0.46 +
+        r.freeThrow * 0.24 +
+        (careerYears >= 7 ? 8 : careerYears >= 3 ? 4 : 0) +
+        (player.trajectory === 'Prodigy' ? 5 : 0) +
+        (player.age <= 23 ? -4 : 0) +
+        (volatilityScore >= 68 ? -12 : volatilityScore < 42 ? 4 : 0) +
+        jitter(12),
+      18,
+      99,
     ),
-    0,
-    100,
   );
-  const coachabilityScore = clamp(
-    Math.round(56 + workEthicScore * 0.22 - egoScore * 0.16 + jitter()),
-    0,
-    100,
-  );
-  const competitivenessScore = clamp(
-    Math.round(workEthicScore * 0.48 + egoScore * 0.3 + ratings.steal * 0.16 + jitter()),
-    0,
-    100,
-  );
-  const characterScore = clamp(
-    Math.round(
-      mentorAuraScore * 0.36 + coachabilityScore * 0.42 + (volatilityScore < 48 ? 10 : -4) + jitter(),
+  const coachabilityScore = Math.round(
+    clamp(
+      50 + workEthicScore * 0.34 - egoScore * 0.28 + (r.defensiveIq - 60) * 0.14 + jitter(11),
+      8,
+      98,
     ),
-    0,
-    100,
+  );
+  const competitivenessScore = Math.round(
+    clamp(
+      workEthicScore * 0.4 +
+        egoScore * 0.34 +
+        (r.steal - 60) * 0.28 +
+        (r.strength - 60) * 0.12 +
+        jitter(11),
+      8,
+      98,
+    ),
+  );
+  const characterScore = Math.round(
+    clamp(
+      mentorAuraScore * 0.34 +
+        coachabilityScore * 0.42 +
+        (volatilityScore < 45 ? 12 : volatilityScore > 68 ? -10 : 0) +
+        (workEthicScore > 70 ? 4 : 0) +
+        jitter(11),
+      8,
+      98,
+    ),
   );
 
   const headroom = Math.round(player.potentialOverall) - Math.round(overall);
   let archetype: HistoricalArchetype = 'steady-pro';
-  if (durability < 62 && headroom >= 4 && overall >= 78) {
-    archetype = 'fragile-high-ceiling';
-  } else if (egoScore >= 66 && volatilityScore >= 54 && tendencies.usageRate >= 25) {
+  if (mentorAuraScore >= 68 && workEthicScore >= 62 && player.age >= 28) {
+    archetype = 'quiet-craft-vet';
+  } else if (volatilityScore >= 66 && egoScore >= 55) {
+    archetype = 'volatile-spark';
+  } else if (egoScore >= 58 && t.usageRate >= 23 && (volatilityScore >= 48 || overall >= 87)) {
     archetype = 'fiery-alpha';
+  } else if ((durabilityScore < 68 || injuryPronenessScore >= 26) && headroom >= 3 && overall >= 78) {
+    archetype = 'fragile-high-ceiling';
   } else if (
-    durability >= 78 &&
-    workEthicScore >= 66 &&
-    (mentorAuraScore >= 42 || ratings.defensiveIq >= 70)
+    durabilityScore >= 68 &&
+    workEthicScore >= 58 &&
+    (facts.ironSeasons >= 1 || player.age >= 27 || r.defensiveIq >= 68)
   ) {
     archetype = 'ironman-floor-raiser';
-  } else if (
-    player.age >= 29 &&
-    egoScore < 56 &&
-    ratings.offensiveIq >= 70 &&
-    mentorAuraScore >= 38
-  ) {
+  } else if (player.age >= 27 && egoScore < 60 && r.offensiveIq >= 66) {
     archetype = 'quiet-craft-vet';
-  } else if (player.trajectory === 'Late Bloomer' && ratings.offensiveIq >= 66) {
+  } else if (player.trajectory === 'Late Bloomer' && r.offensiveIq >= 62) {
     archetype = 'late-blooming-craft';
-  } else if (volatilityScore >= 62) {
+  } else if (volatilityScore >= 55) {
     archetype = 'volatile-spark';
   }
 
-  let growthCurve: HistoricalGrowthCurve = 'standard-peak';
+  let growthCurve = shipped.growthCurve;
   if (player.trajectory === 'Late Bloomer') growthCurve = 'late-bloom';
-  else if (player.trajectory === 'Ageless Ironman' || durability >= 84) {
+  else if (
+    player.trajectory === 'Ageless Ironman' ||
+    facts.ironSeasons >= 3 ||
+    (durabilityScore >= 86 && player.age >= 28)
+  ) {
     growthCurve = 'ageless-plateau';
   } else if (player.trajectory === 'Boom-or-Bust') growthCurve = 'boom-or-bust';
-  else if (player.age <= 23 && overall >= 85) growthCurve = 'early-peak';
+  else if (player.age <= 23 && overall >= 84) growthCurve = 'early-peak';
+  else growthCurve = 'standard-peak';
 
   return {
-    playerId: player.playerId,
-    displayName: player.displayName,
-    catalogSeasons: facts.catalogSeasons,
+    ...shipped,
     workEthicScore,
     egoScore,
     volatilityScore,
     mentorAuraScore,
-    durabilityScore: durability,
-    injuryPronenessScore: clamp(100 - durability, 0, 100),
+    durabilityScore,
+    injuryPronenessScore,
     clutchPoiseScore,
     coachabilityScore,
     competitivenessScore,
@@ -248,95 +223,10 @@ export function deriveHistoricalIdentity(
     archetype,
     growthCurve,
     derivationNotes: [
-      `${String(longevity)} catalog seasons · dur ${String(durability)}`,
-      `USG tendency ${String(Math.round(tendencies.usageRate))} · IQ ${String(Math.round(ratings.offensiveIq))}/${String(Math.round(ratings.defensiveIq))}`,
-      `${player.trajectory} curve`,
+      `${String(careerYears)} career yrs (${String(facts.catalogSeasons)} catalog) · work ${String(workEthicScore)} · ego ${String(egoScore)} · vol ${String(volatilityScore)}`,
+      `IQ ${String(r.offensiveIq)}/${String(r.defensiveIq)} · FT ${String(r.freeThrow)} · usage ${String(Math.round(t.usageRate))} · ${player.trajectory}`,
+      `${archetype} · ${growthCurve} · lab spread`,
     ],
-  };
-}
-
-function workEthicTierFor(score: number): HotSeatPlayerIdentity['workEthicTier'] {
-  if (score >= 85) return 'relentless';
-  if (score >= 70) return 'driven';
-  if (score >= 52) return 'steady';
-  if (score >= 36) return 'inconsistent';
-  return 'low';
-}
-
-function characterTierFor(score: number): HotSeatPlayerIdentity['characterTier'] {
-  if (score >= 84) return 'leader';
-  if (score >= 68) return 'professional';
-  if (score >= 56) return 'competitive';
-  if (score >= 42) return 'quiet';
-  if (score >= 28) return 'volatile';
-  return 'immature';
-}
-
-function injuryTierFor(
-  durability: number,
-): HotSeatPlayerIdentity['injuryHistoryTier'] {
-  if (durability >= 74) return 'clean';
-  if (durability >= 64) return 'minor';
-  if (durability >= 55) return 'recurrent';
-  if (durability >= 50) return 'major-answered';
-  return 'major-red-flag';
-}
-
-/** Project the lab profile onto the shipped identity schema. */
-export function historicalSchemaIdentityFor(
-  profile: HistoricalIdentityProfile,
-  player: HotSeatPlayer,
-): HotSeatPlayerIdentity {
-  const sorted = [...REQUIRED_RATING_KEYS].sort(
-    (left, right) => player.detailedRatings[right] - player.detailedRatings[left],
-  );
-  const traits: HotSeatPlayerIdentity['traits'] = [];
-  if (profile.workEthicScore >= 70) traits.push('gym-rat');
-  if (profile.mentorAuraScore >= 68) traits.push('locker-room-glue');
-  if (profile.egoScore >= 70) traits.push('alpha-mentality');
-  if (profile.volatilityScore >= 68) traits.push('hot-head');
-  if (player.durability.rating >= 80) traits.push('iron-man');
-  if (player.trajectory === 'Late Bloomer') traits.push('late-bloomer');
-  if (profile.coachabilityScore >= 74) traits.push('coach-favorite');
-  if (player.detailedRatings.defensiveIq >= 72 && player.detailedRatings.steal >= 66) {
-    traits.push('two-way-motor');
-  }
-  const injuryTier = injuryTierFor(player.durability.rating);
-  return {
-    archetypeDetail: historicalArchetypeLabel(profile.archetype),
-    originLabel: 'Historical catalog · derived identity',
-    bodyType: player.identity?.bodyType ?? 'balanced',
-    wingspanInches: player.identity?.wingspanInches ?? null,
-    combine: player.identity?.combine ?? {
-      verticalInches: null,
-      laneAgilitySeconds: null,
-      threeQuarterSprintSeconds: null,
-      benchPressReps: null,
-      wingspanInches: null,
-      standingReachInches: null,
-    },
-    strengths: sorted.slice(0, 3),
-    weaknesses: sorted.slice(-3).reverse(),
-    swingSkill: sorted[sorted.length - 1] ?? 'Consistency',
-    workEthicTier: workEthicTierFor(profile.workEthicScore),
-    workEthicScore: profile.workEthicScore,
-    characterTier: characterTierFor(profile.characterScore),
-    characterScore: profile.characterScore,
-    coachabilityScore: profile.coachabilityScore,
-    competitivenessScore: profile.competitivenessScore,
-    injuryHistoryTier: injuryTier,
-    injuryHistoryNote:
-      injuryTier === 'clean'
-        ? 'Durable frame — clean availability record'
-        : injuryTier === 'minor'
-          ? 'Minor knocks, returns quickly'
-          : injuryTier === 'recurrent'
-            ? 'Recurrent availability concerns'
-            : 'Significant injury history — monitor workload',
-    injuryGamesMissed: Math.round(
-      Math.max(0, Math.min(110, (82 - player.durability.rating) * 1.2)),
-    ),
-    traits: [...new Set(traits)].slice(0, 4),
   };
 }
 
@@ -509,7 +399,10 @@ export interface RatingSnapshot {
 export type RatingBaseMap = Map<string, RatingSnapshot>;
 export type AppliedMoodDelta = Map<
   string,
-  { readonly ratings: Partial<SimulationRatings>; readonly tendencies: Partial<SimulationTendencies> }
+  {
+    readonly ratings: Partial<SimulationRatings>;
+    readonly tendencies: Partial<SimulationTendencies>;
+  }
 >;
 
 export function snapshotRatingBase(state: HotSeatState): RatingBaseMap {
@@ -699,10 +592,7 @@ export function createMoraleRuntimeState(
   };
 }
 
-export function ensureMoralePlayer(
-  runtime: MoraleRuntimeState,
-  player: HotSeatPlayer,
-): void {
+export function ensureMoralePlayer(runtime: MoraleRuntimeState, player: HotSeatPlayer): void {
   if (!runtime.moodByPlayer.has(player.playerId)) {
     runtime.moodByPlayer.set(player.playerId, 62);
   }
@@ -870,15 +760,17 @@ export function updateMoraleAfterBlock(
       const profile = runtime.profiles.get(player.playerId);
       const minutesRatio = derived.minutesRatio;
       if (minutesRatio < 0.65) {
-        runtime.shortBlocks.set(player.playerId, (runtime.shortBlocks.get(player.playerId) ?? 0) + 1);
+        runtime.shortBlocks.set(
+          player.playerId,
+          (runtime.shortBlocks.get(player.playerId) ?? 0) + 1,
+        );
       } else {
         runtime.shortBlocks.set(player.playerId, 0);
       }
 
       const spotlightPeers = roster.filter((peer) => {
         const peerProfile = runtime.profiles.get(peer.playerId);
-        const spotlight =
-          (peerProfile?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
+        const spotlight = (peerProfile?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
         return spotlight && (derivedByPlayer.get(peer.playerId)?.actualMinutes ?? 0) >= 22;
       }).length;
       const isSpotlight = (profile?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
@@ -906,17 +798,31 @@ export function updateMoraleAfterBlock(
       if (stage === 'press-leak') runtime.pressBlocks.set(player.playerId, press + 1);
       else if (severityOfStage(stage) < 3) runtime.pressBlocks.set(player.playerId, 0);
       if (stage === 'formal-demand') {
-        runtime.formalBlocks.set(player.playerId, (runtime.formalBlocks.get(player.playerId) ?? 0) + 1);
+        runtime.formalBlocks.set(
+          player.playerId,
+          (runtime.formalBlocks.get(player.playerId) ?? 0) + 1,
+        );
       } else {
         runtime.formalBlocks.set(player.playerId, 0);
       }
       if (mood < 35) {
-        runtime.below35Blocks.set(player.playerId, (runtime.below35Blocks.get(player.playerId) ?? 0) + 1);
+        runtime.below35Blocks.set(
+          player.playerId,
+          (runtime.below35Blocks.get(player.playerId) ?? 0) + 1,
+        );
       } else {
         runtime.below35Blocks.set(player.playerId, 0);
       }
 
-      recordMoodObservation(runtime, player, mood, stage, team.teamId, state.seasonYear, input.slot);
+      recordMoodObservation(
+        runtime,
+        player,
+        mood,
+        stage,
+        team.teamId,
+        state.seasonYear,
+        input.slot,
+      );
 
       if (player.summaryRatings.overallRating >= 74) {
         const patienceTarget = clamp(
@@ -1002,9 +908,16 @@ export function attemptMoraleDemandTrades(
       assetId: null,
       kind: 'star-demand',
     };
-    const found = _findProposalForCandidate(state, candidate, createRng(`franchise-lab-demand:${state.runSeed}:${state.seasonYear}:${slot}:${player.playerId}`), {
-      allowThreeTeam: true,
-    });
+    const found = _findProposalForCandidate(
+      state,
+      candidate,
+      createRng(
+        `franchise-lab-demand:${state.runSeed}:${state.seasonYear}:${slot}:${player.playerId}`,
+      ),
+      {
+        allowThreeTeam: true,
+      },
+    );
     if (found === null) {
       const event: MoraleTradeEvent = {
         playerId: player.playerId,
@@ -1022,8 +935,10 @@ export function attemptMoraleDemandTrades(
       continue;
     }
     const incoming = tradeIncomingValue(state, found.proposal, fromTeamId);
-    const fairValue = Math.round(player.summaryRatings.overallRating) + (player.contract.yearsRemaining === 1 ? -6 : 0);
-    const ratio = round1(incoming / Math.max(1, fairValue) * 100) / 100;
+    const fairValue =
+      Math.round(player.summaryRatings.overallRating) +
+      (player.contract.yearsRemaining === 1 ? -6 : 0);
+    const ratio = round1((incoming / Math.max(1, fairValue)) * 100) / 100;
     const applied = _executeAiTrade(
       state,
       found.proposal,
@@ -1078,9 +993,7 @@ export function finalizeMoraleDemandAudit(
     state.players.map((player) => [player.playerId, player.teamId]),
   );
   const movedPlayers = new Set(
-    runtime.tradeEvents
-      .filter((event) => event.outcome === 'moved')
-      .map((event) => event.playerId),
+    runtime.tradeEvents.filter((event) => event.outcome === 'moved').map((event) => event.playerId),
   );
   for (const [playerId, firstTeam] of runtime.everFormalTeam) {
     if (movedPlayers.has(playerId)) continue;

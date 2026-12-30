@@ -1,23 +1,15 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
-  import { AlertTriangle, CheckCircle2, XCircle } from '@lucide/svelte';
-  import CapBar from '#lib/components/CapBar.svelte';
+  import { AlertTriangle, CheckCircle2, Flame, XCircle } from '@lucide/svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
-  import { formatMillions } from '#lib/format.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
-    capPresentationForState,
-    capTierLabel,
-    capTierTone,
     clockLabelForRun,
-    displayDollarYearLabelForRun,
-    displayDollarsOf,
-    formatMoneyForScenario,
     mandateProgressOf,
     moodDotColor,
     runBriefing,
@@ -36,16 +28,12 @@
   const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
-  const scenarioId = $derived(run.header.scenarioId);
   const variant = $derived(variantOfRun(run));
   const ownerPressure = $derived(showsOwnerPressure(variant));
   const briefing = $derived(runBriefing(variant));
   const progress = $derived(mandateProgressOf(run));
   const core = $derived(scenarioCoreCards(run));
   const outlook = $derived(controller.seatOutlook);
-  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
-  const capLines = $derived(capPresentation.lines);
-  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, scenarioId));
   const requirements = $derived(outlook?.requirements ?? []);
   const metCount = $derived(requirements.filter((requirement) => requirement.met).length);
   const openRequirement = $derived(requirements.find((requirement) => !requirement.met) ?? null);
@@ -55,13 +43,60 @@
     return [...data.west, ...data.east].find((row) => row.teamId === run.userTeamId) ?? null;
   });
   const confLabel = $derived(team.conference === 'east' ? 'East' : 'West');
+
+  const form = $derived.by(() => {
+    const results = run.season.games
+      .filter(
+        (game) =>
+          game.phase === 'regular' &&
+          (game.homeTeamId === run.userTeamId || game.awayTeamId === run.userTeamId),
+      )
+      .sort((left, right) => left.dayOffset - right.dayOffset)
+      .slice(-10)
+      .map((game) => {
+        const home = game.homeTeamId === run.userTeamId;
+        const scored = home ? game.homePoints : game.awayPoints;
+        const allowed = home ? game.awayPoints : game.homePoints;
+        return { won: scored > allowed, margin: scored - allowed, home };
+      });
+    const wins = results.filter((result) => result.won).length;
+    const losses = results.length - wins;
+    const avgMargin =
+      results.length > 0
+        ? results.reduce((sum, result) => sum + result.margin, 0) / results.length
+        : 0;
+    let streak = 0;
+    const last = results.at(-1);
+    if (last !== undefined) {
+      for (let index = results.length - 1; index >= 0; index -= 1) {
+        if (results[index]?.won !== last.won) break;
+        streak += 1;
+      }
+    }
+    const homeResults = results.filter((result) => result.home);
+    const awayResults = results.filter((result) => !result.home);
+    const splitOf = (rows: typeof results): string =>
+      rows.length === 0
+        ? '—'
+        : `${String(rows.filter((r) => r.won).length)}–${String(rows.length - rows.filter((r) => r.won).length)}`;
+    return {
+      results,
+      wins,
+      losses,
+      avgMargin,
+      streak: last === undefined ? 0 : last.won ? streak : -streak,
+      homeSplit: splitOf(homeResults),
+      awaySplit: splitOf(awayResults),
+      sequenceLabel: results.map((result) => (result.won ? 'W' : 'L')).join(' '),
+    };
+  });
 </script>
 
 <aside
   class="hs-stakes hs-deck"
   aria-label={ownerPressure
-    ? 'Franchise mandate, core, and payroll'
-    : 'Run briefing, core, and payroll'}
+    ? 'Franchise mandate, core, and recent form'
+    : 'Run briefing, core, and recent form'}
 >
   {#if ownerPressure}
     <section class="hs-stakes-section hs-stakes-mandate">
@@ -242,31 +277,52 @@
     </div>
   </section>
 
-  <section class="hs-stakes-section hs-stakes-payroll hs-deck-band" aria-label="Payroll snapshot">
+  <section class="hs-stakes-section hs-stakes-form hs-deck-band" aria-label="Recent form">
     <div class="hs-stakes-section-head">
-      <span class="hs-label">
-        Payroll snapshot · {run.seasonYear} ({displayDollarYearLabelForRun(run)})
-      </span>
-      <Badge tone={capTierTone(capPresentation.tier)}>{capTierLabel(capPresentation.tier)}</Badge>
+      <span class="hs-label">Form · Last {form.results.length}</span>
+      {#if form.streak >= 3}
+        <Badge tone="positive">
+          <Flame size={12} aria-hidden="true" />
+          {form.streak}-game win streak
+        </Badge>
+      {:else if form.streak <= -3}
+        <Badge tone="negative">{Math.abs(form.streak)}-game skid</Badge>
+      {/if}
     </div>
-    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <strong class="hs-score-xl text-[var(--hs-ink)]">
-        {formatMoneyForScenario(capPresentation.payrollDollars, scenarioId)}
-      </strong>
-      <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
-        Cap {formatMillions(capLines.capLineDisplay)}
-      </span>
-    </div>
-    <div class="hs-cap-bar">
-      <CapBar
-        payrollDollars={payrollDisplay}
-        hardLimitDollars={capLines.secondApronDisplay}
-        capLineDollars={capLines.capLineDisplay}
-        firstApronDollars={capLines.firstApronDisplay}
-        ariaLabel={`${team.displayName} payroll vs aprons`}
-        size="md"
-      />
-    </div>
+
+    {#if form.results.length === 0}
+      <p class="hs-form-empty">No regular-season games yet — form appears after tip-off.</p>
+    {:else}
+      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <strong class="hs-score-xl text-[var(--hs-ink)]">
+          {form.wins}–{form.losses}
+          <small class="hs-form-record-note">last {form.results.length}</small>
+        </strong>
+        <span class="hs-form-margin" data-negative={form.avgMargin < 0 ? 'true' : undefined}>
+          {form.avgMargin >= 0 ? '+' : '−'}{Math.abs(form.avgMargin).toFixed(1)} avg margin
+        </span>
+      </div>
+      <div
+        class="hs-form-dots"
+        role="img"
+        aria-label={`Last ${String(form.results.length)} regular-season results (${String(form.wins)} wins, ${String(form.losses)} losses), oldest first: ${form.sequenceLabel}`}
+      >
+        {#each form.results as result, index (index)}
+          <span
+            data-won={result.won ? 'true' : undefined}
+            data-latest={index === form.results.length - 1 ? 'true' : undefined}
+            aria-hidden="true"
+          >
+            {result.won ? 'W' : 'L'}
+          </span>
+        {/each}
+      </div>
+      <p class="hs-form-splits">
+        Home <strong>{form.homeSplit}</strong>
+        <span aria-hidden="true">·</span>
+        Away <strong>{form.awaySplit}</strong>
+      </p>
+    {/if}
   </section>
 </aside>
 
@@ -473,8 +529,81 @@
     font-variant-numeric: tabular-nums;
   }
 
-  .hs-stakes-payroll {
-    gap: 0.58rem;
+  .hs-stakes-form {
+    gap: 0.6rem;
+  }
+
+  .hs-form-empty {
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .hs-form-record-note {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+
+  .hs-form-margin {
+    color: var(--hs-rim-text);
+    font-family: var(--hs-font-mono);
+    font-size: 0.78rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-form-margin[data-negative='true'] {
+    color: #fca5a5;
+  }
+
+  .hs-form-dots {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+  }
+
+  .hs-form-dots > span {
+    display: grid;
+    flex: 1 0 1.6rem;
+    place-items: center;
+    max-width: 2.1rem;
+    height: 1.9rem;
+    border: 1px solid color-mix(in oklab, var(--hs-bad) 45%, transparent);
+    border-radius: 999px;
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
+    font-family: var(--hs-font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .hs-form-dots > span[data-won='true'] {
+    border-color: color-mix(in oklab, var(--hs-good) 50%, transparent);
+    background: rgb(46 201 113 / 0.14);
+    color: #86efac;
+  }
+
+  .hs-form-dots > span[data-latest='true'] {
+    box-shadow:
+      0 0 0 2px var(--hs-surface-1),
+      0 0 0 3.5px var(--hs-select);
+  }
+
+  .hs-form-splits {
+    margin: 0;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+  }
+
+  .hs-form-splits strong {
+    color: var(--hs-ink);
+    font-variant-numeric: tabular-nums;
   }
 
   @media (min-width: 760px) and (max-width: 1099px) {
@@ -490,7 +619,7 @@
       border-top: 1px solid var(--hs-line-soft);
     }
 
-    .hs-stakes-payroll {
+    .hs-stakes-form {
       border-left: 1px solid var(--hs-line-soft);
     }
   }
@@ -554,8 +683,12 @@
       gap: 0.427rem;
       font-size: 0.889rem;
     }
-    .hs-stakes-payroll {
-      gap: 0.7076rem;
+    .hs-stakes-form {
+      gap: 0.732rem;
+    }
+    .hs-form-dots > span {
+      height: 2.2rem;
+      font-size: 1.1rem;
     }
   }
 </style>

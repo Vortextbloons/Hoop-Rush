@@ -24,14 +24,17 @@ import {
   applyMoodNudges,
   attemptMoraleDemandTrades,
   createMoraleRuntimeState,
-  deriveHistoricalIdentity,
-  historicalSchemaIdentityFor,
+  deriveLabHistoricalIdentity,
   moodNudgeFor,
   nextDemandStage,
   nextPersistedMood,
   snapshotRatingBase,
   restoreRatingBaseFromDelta,
 } from './morale-identity.ts';
+import {
+  deriveHistoricalIdentity,
+  historicalSchemaIdentityFor,
+} from '../modes/hot-seat/prospect-identity.ts';
 import {
   SCHEME_DEFINITIONS,
   buildSchemeHierarchy,
@@ -80,22 +83,22 @@ function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`franchise-lab-test:${label}`));
 }
 
-function buildLeague(clockYears = 1): HotSeatState {
+function buildLeague(clockYears = 1, teamCount = TEAM_COUNT): HotSeatState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
-  const teams: HotSeatInitialTeam[] = Array.from({ length: TEAM_COUNT }, (_, teamIndex) => ({
-    teamId: franchiseIdSchema.parse(`team-0${String(teamIndex)}`),
+  const teams: HotSeatInitialTeam[] = Array.from({ length: teamCount }, (_, teamIndex) => ({
+    teamId: franchiseIdSchema.parse(`team-${String(teamIndex).padStart(2, '0')}`),
     displayName: `Team ${String(teamIndex)}`,
     abbreviation: `T${String(teamIndex)}`,
-    conference: teamIndex < TEAM_COUNT / 2 ? 'east' : 'west',
+    conference: teamIndex < teamCount / 2 ? 'east' : 'west',
   }));
   const positions = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
   const players: HotSeatPlayer[] = [];
-  for (const team of teams) {
+  for (const [teamIndex, team] of teams.entries()) {
     for (let playerIndex = 0; playerIndex < ROSTER_SIZE; playerIndex += 1) {
       const playerId = playerIdSchema.parse(`player-${team.teamId}-${String(playerIndex)}`);
       const primaryPosition = positions[playerIndex % positions.length] ?? 'SF';
-      const teamBias = Number(team.teamId.slice(-1));
+      const teamBias = teamIndex % 10;
       const overall =
         playerIndex === 0
           ? 90 - teamBias
@@ -140,15 +143,17 @@ function buildLeague(clockYears = 1): HotSeatState {
   });
 }
 
-const noopEmit = (): void => {};
-
 describe('franchise-lab schemes', () => {
   test('schemes map to distinct tactics and roster archetypes have distinct fits', () => {
-    expect(new Set(Object.values(SCHEME_DEFINITIONS).map((def) => JSON.stringify(def.tactics))).size).toBeGreaterThanOrEqual(5);
+    expect(
+      new Set(Object.values(SCHEME_DEFINITIONS).map((def) => JSON.stringify(def.tactics))).size,
+    ).toBeGreaterThanOrEqual(5);
     const state = buildLeague();
     const roster = state.players.filter((player) => player.teamId === 'team-00');
     const alpha = roster[0]!;
-    expect(playerSchemeFit(alpha, 'heliocentric')).not.toBe(playerSchemeFit(alpha, 'grit-and-grind'));
+    expect(playerSchemeFit(alpha, 'heliocentric')).not.toBe(
+      playerSchemeFit(alpha, 'grit-and-grind'),
+    );
     const fit = teamSchemeFit(roster, 'grit-and-grind');
     expect(fit.fit).toBeGreaterThan(0);
     expect(fit.defenseFit).toBeGreaterThan(0);
@@ -168,7 +173,12 @@ describe('franchise-lab schemes', () => {
     const grownGrit = growSchemeFit(grit, roster, { seasonYear: 2027, minutesByPlayer });
     const gain = (before: typeof modern, after: typeof modern): number => {
       const ids = Object.keys(before.fitByPlayer);
-      return ids.reduce((sum, id) => sum + ((after.fitByPlayer[id] ?? 0) - (before.fitByPlayer[id] ?? 0)), 0) / Math.max(1, ids.length);
+      return (
+        ids.reduce(
+          (sum, id) => sum + ((after.fitByPlayer[id] ?? 0) - (before.fitByPlayer[id] ?? 0)),
+          0,
+        ) / Math.max(1, ids.length)
+      );
     };
     expect(gain(modern, grownModern.state)).toBeGreaterThan(0);
     expect(gain(modern, grownModern.state)).toBeGreaterThan(gain(grit, grownGrit.state));
@@ -177,16 +187,44 @@ describe('franchise-lab schemes', () => {
 
 describe('franchise-lab coaching agency', () => {
   test('pre-game prep is rock-paper-scissors with wrong answers opening gaps', () => {
-    const alphaProfile = { alpha: 0.9, shooting: 0.25, paint: 0.3, weakLink: 0.25, primaryThreat: 'alpha' as const };
-    const shooterProfile = { alpha: 0.25, shooting: 0.9, paint: 0.3, weakLink: 0.25, primaryThreat: 'shooters' as const };
-    const paintProfile = { alpha: 0.3, shooting: 0.25, paint: 0.9, weakLink: 0.25, primaryThreat: 'paint' as const };
-    const weakProfile = { alpha: 0.3, shooting: 0.3, paint: 0.25, weakLink: 0.9, primaryThreat: 'weak-link' as const };
+    const alphaProfile = {
+      alpha: 0.9,
+      shooting: 0.25,
+      paint: 0.3,
+      weakLink: 0.25,
+      primaryThreat: 'alpha' as const,
+    };
+    const shooterProfile = {
+      alpha: 0.25,
+      shooting: 0.9,
+      paint: 0.3,
+      weakLink: 0.25,
+      primaryThreat: 'shooters' as const,
+    };
+    const paintProfile = {
+      alpha: 0.3,
+      shooting: 0.25,
+      paint: 0.9,
+      weakLink: 0.25,
+      primaryThreat: 'paint' as const,
+    };
+    const weakProfile = {
+      alpha: 0.3,
+      shooting: 0.3,
+      paint: 0.25,
+      weakLink: 0.9,
+      primaryThreat: 'weak-link' as const,
+    };
     expect(bestPrepFor(alphaProfile).prepId).toBe('blitz-the-alpha');
     expect(bestPrepFor(shooterProfile).prepId).toBe('stay-home-on-shooters');
     expect(bestPrepFor(paintProfile).prepId).toBe('pack-the-paint');
     expect(bestPrepFor(weakProfile).prepId).toBe('attack-weak-link');
-    expect(prepEdgeFor('blitz-the-alpha', alphaProfile)).toBeGreaterThan(prepEdgeFor('pack-the-paint', alphaProfile));
-    expect(prepEdgeFor('stay-home-on-shooters', shooterProfile)).toBeGreaterThan(prepEdgeFor('blitz-the-alpha', shooterProfile));
+    expect(prepEdgeFor('blitz-the-alpha', alphaProfile)).toBeGreaterThan(
+      prepEdgeFor('pack-the-paint', alphaProfile),
+    );
+    expect(prepEdgeFor('stay-home-on-shooters', shooterProfile)).toBeGreaterThan(
+      prepEdgeFor('blitz-the-alpha', shooterProfile),
+    );
   });
 
   test('contender and tanker identities behave differently; AI prep skill matters', () => {
@@ -195,11 +233,40 @@ describe('franchise-lab coaching agency', () => {
     expect(contender.closingTightness).toBeGreaterThan(tanker.closingTightness);
     expect(tanker.experimentation).toBeGreaterThan(contender.experimentation);
     const state = buildLeague();
-    const profile = opponentTendencyProfile(state.players.filter((player) => player.teamId === 'team-01'));
+    const profile = opponentTendencyProfile(
+      state.players.filter((player) => player.teamId === 'team-01'),
+    );
     expect(profile.primaryThreat.length).toBeGreaterThan(0);
     const smart = choosePrepFor(contender, profile, testSeed('prep-smart'));
     expect(smart.prepId.length).toBeGreaterThan(0);
     expect(smart.counterHit || smart.prepId === smart.bestPrepId || smart.edge <= 1).toBe(true);
+  });
+
+  test('pre-game prep counter-hit spread stays inside the playable 40-62% band', () => {
+    const state = buildLeague();
+    const profile = opponentTendencyProfile(
+      state.players.filter((player) => player.teamId === 'team-01'),
+    );
+    const contender = chooseCoachingIdentity({ teamId: 'team-00', timeline: 'all-in-contender' });
+    const tanker = chooseCoachingIdentity({ teamId: 'team-01', timeline: 'full-tank' });
+    const trials = 600;
+    let smartHits = 0;
+    let tankerHits = 0;
+    for (let index = 0; index < trials; index += 1) {
+      if (choosePrepFor(contender, profile, testSeed(`prep-spread-smart:${String(index)}`)).counterHit) {
+        smartHits += 1;
+      }
+      if (choosePrepFor(tanker, profile, testSeed(`prep-spread-tanker:${String(index)}`)).counterHit) {
+        tankerHits += 1;
+      }
+    }
+    const smartRate = smartHits / trials;
+    const tankerRate = tankerHits / trials;
+    expect(smartRate).toBeGreaterThan(0.52);
+    expect(smartRate).toBeLessThan(0.67);
+    expect(tankerRate).toBeGreaterThan(0.35);
+    expect(tankerRate).toBeLessThan(0.52);
+    expect(smartRate - tankerRate).toBeLessThan(0.25);
   });
 });
 
@@ -207,7 +274,14 @@ describe('franchise-lab morale & historical identity', () => {
   test('historical identity derivation is grounded, fair, and projects into the schema', () => {
     const state = buildLeague();
     const player = state.players[0]!;
-    const profile = deriveHistoricalIdentity(player, { catalogSeasons: 10, totalGames: 700, peakMinutesPerGame: 34 }, RUN_SEED);
+    const facts = {
+      catalogSeasons: 10,
+      totalGames: 700,
+      peakMinutesPerGame: 34,
+      lowAvailabilitySeasons: 1,
+      ironSeasons: 7,
+    };
+    const profile = deriveHistoricalIdentity(player, facts, RUN_SEED);
     expect(profile.workEthicScore).toBeGreaterThanOrEqual(0);
     expect(profile.workEthicScore).toBeLessThanOrEqual(100);
     expect(profile.egoScore).toBeGreaterThanOrEqual(0);
@@ -215,20 +289,76 @@ describe('franchise-lab morale & historical identity', () => {
     const schemaIdentity = historicalSchemaIdentityFor(profile, player);
     expect(schemaIdentity.workEthicScore).toBe(profile.workEthicScore);
     expect(schemaIdentity.traits.length).toBeLessThanOrEqual(4);
-    const second = deriveHistoricalIdentity(player, { catalogSeasons: 10, totalGames: 700, peakMinutesPerGame: 34 }, RUN_SEED);
+    const second = deriveHistoricalIdentity(player, facts, RUN_SEED);
     expect(second).toEqual(profile);
+  });
+
+  test('lab identity derivation widens personality spreads and archetypes', () => {
+    const state = buildLeague();
+    const factsFor = (index: number) => ({
+      catalogSeasons: index % 4 === 0 ? 10 : 1 + (index % 2),
+      totalGames: index % 4 === 0 ? 700 : 82,
+      peakMinutesPerGame: 20 + (index % 15),
+      lowAvailabilitySeasons: index % 7 === 0 ? 2 : 0,
+      ironSeasons: index % 4 === 0 ? 6 : 0,
+    });
+    const profiles = state.players.map((player, index) =>
+      deriveLabHistoricalIdentity(player, factsFor(index), testSeed(`spread:${String(index)}`)),
+    );
+    const spread = (values: number[]): number => Math.max(...values) - Math.min(...values);
+    expect(spread(profiles.map((profile) => profile.workEthicScore))).toBeGreaterThan(35);
+    expect(spread(profiles.map((profile) => profile.volatilityScore))).toBeGreaterThan(45);
+    expect(spread(profiles.map((profile) => profile.mentorAuraScore))).toBeGreaterThan(40);
+    expect(spread(profiles.map((profile) => profile.clutchPoiseScore))).toBeGreaterThan(25);
+    expect(spread(profiles.map((profile) => profile.egoScore))).toBeGreaterThan(35);
+    expect(new Set(profiles.map((profile) => profile.archetype)).size).toBeGreaterThanOrEqual(3);
+    const again = deriveLabHistoricalIdentity(state.players[0]!, factsFor(0), testSeed('spread:0'));
+    expect(again).toEqual(profiles[0]);
   });
 
   test('mood nudges create subtle teeth and demand stages escalate with hysteresis', () => {
     const happy = moodNudgeFor({ mood: 86, chemistry: 80 });
     const furious = moodNudgeFor({ mood: 12, chemistry: 30 });
-    expect((furious.tendencies.isolationRate ?? 0)).toBeGreaterThan(0);
-    expect((happy.tendencies.passRate ?? 0)).toBeGreaterThan(0);
+    expect(furious.tendencies.isolationRate ?? 0).toBeGreaterThan(0);
+    expect(happy.tendencies.passRate ?? 0).toBeGreaterThan(0);
     expect(Math.abs(furious.ratings.defensiveIq ?? 0)).toBeLessThanOrEqual(3);
-    expect(nextPersistedMood(62, { derivedMorale: 45, blockWinPct: 0.2, hasMentor: true, mentorAura: 70, hasGrenade: false, spotlightFriction: false })).toBeLessThan(62);
-    expect(nextDemandStage({ previous: 'grumbling', mood: 25, patience: 20, shortMinutesBlocks: 2, pressLeakBlocks: 2 })).toBe('formal-demand');
-    expect(nextDemandStage({ previous: 'formal-demand', mood: 72, patience: 70, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('content');
-    expect(nextDemandStage({ previous: 'press-leak', mood: 66, patience: 50, shortMinutesBlocks: 0, pressLeakBlocks: 0 })).toBe('role-pushback');
+    expect(
+      nextPersistedMood(62, {
+        derivedMorale: 45,
+        blockWinPct: 0.2,
+        hasMentor: true,
+        mentorAura: 70,
+        hasGrenade: false,
+        spotlightFriction: false,
+      }),
+    ).toBeLessThan(62);
+    expect(
+      nextDemandStage({
+        previous: 'grumbling',
+        mood: 25,
+        patience: 20,
+        shortMinutesBlocks: 2,
+        pressLeakBlocks: 2,
+      }),
+    ).toBe('formal-demand');
+    expect(
+      nextDemandStage({
+        previous: 'formal-demand',
+        mood: 72,
+        patience: 70,
+        shortMinutesBlocks: 0,
+        pressLeakBlocks: 0,
+      }),
+    ).toBe('content');
+    expect(
+      nextDemandStage({
+        previous: 'press-leak',
+        mood: 66,
+        patience: 50,
+        shortMinutesBlocks: 0,
+        pressLeakBlocks: 0,
+      }),
+    ).toBe('role-pushback');
   });
 
   test('mood nudges apply and restore ratings without losing base changes', () => {
@@ -236,9 +366,16 @@ describe('franchise-lab morale & historical identity', () => {
     const player = state.players[0]!;
     const before = { ...player.detailedRatings };
     const base = snapshotRatingBase(state);
-    const applied = applyMoodNudges(state, base, new Map([[player.playerId, moodNudgeFor({ mood: 10, chemistry: 30 })]]));
+    const applied = applyMoodNudges(
+      state,
+      base,
+      new Map([[player.playerId, moodNudgeFor({ mood: 10, chemistry: 30 })]]),
+    );
     expect(player.detailedRatings.defensiveIq).not.toBe(before.defensiveIq);
-    player.detailedRatings = { ...player.detailedRatings, speed: Math.max(0, player.detailedRatings.speed - 2) };
+    player.detailedRatings = {
+      ...player.detailedRatings,
+      speed: Math.max(0, player.detailedRatings.speed - 2),
+    };
     restoreRatingBaseFromDelta(state, applied);
     expect(player.detailedRatings.speed).toBe(before.speed - 2);
     expect(player.detailedRatings.defensiveIq).toBe(before.defensiveIq);
@@ -251,7 +388,13 @@ describe('franchise-lab morale & historical identity', () => {
         player.playerId,
         deriveHistoricalIdentity(
           player,
-          { catalogSeasons: 1, totalGames: 20, peakMinutesPerGame: 22 },
+          {
+            catalogSeasons: 1,
+            totalGames: 20,
+            peakMinutesPerGame: 22,
+            lowAvailabilitySeasons: 1,
+            ironSeasons: 0,
+          },
           RUN_SEED,
         ),
       ]),
@@ -281,8 +424,12 @@ describe('franchise-lab staff market', () => {
     expect(performanceStaffQualityTier(85)).toBe('elite');
     expect(performanceStaffQualityTier(10)).toBe('basic');
     // Underperformers can be fired and all vacancies refilled within budget.
-    const winsByTeam = new Map(state.teams.map((team) => [team.teamId, { wins: 5, losses: 77 }] as const));
-    const timelines = new Map(state.teams.map((team) => [team.teamId, 'all-in-contender' as const]));
+    const winsByTeam = new Map(
+      state.teams.map((team) => [team.teamId, { wins: 5, losses: 77 }] as const),
+    );
+    const timelines = new Map(
+      state.teams.map((team) => [team.teamId, 'all-in-contender' as const]),
+    );
     const roll = advanceStaffMarket({
       state,
       staffState,
@@ -328,25 +475,73 @@ describe('franchise-lab crisis roster & era fidelity', () => {
     expect(summary.totalDisabledExceptions).toBeGreaterThan(0);
   });
 
+  test('load management stays off for healthy contenders and only caps extreme fatigue', () => {
+    const state = buildLeague();
+    const player = state.players.filter((entry) => entry.teamId === 'team-01')[3]!;
+    const health = state.season.health['team-01']!.players[player.playerId]!;
+    const crisisState = createCrisisRosterState({ state, runSeed: RUN_SEED });
+    const kinds: string[] = [];
+    health.fatigue = 65;
+    runCrisisManagement({
+      state,
+      crisisState,
+      slot: 10,
+      phase: 'regular',
+      emit: (event) => kinds.push(event.kind),
+    });
+    expect(kinds).not.toContain('crisis-load-management');
+    expect(health.minutesLimit ?? null).toBeNull();
+    health.fatigue = 85;
+    runCrisisManagement({
+      state,
+      crisisState,
+      slot: 20,
+      phase: 'regular',
+      emit: (event) => kinds.push(event.kind),
+    });
+    expect(kinds).toContain('crisis-load-management');
+    expect(health.minutesLimit).not.toBeNull();
+    expect(health.minutesLimit ?? 99).toBeLessThanOrEqual(33);
+  });
+
   test('era cap table, style interpolation, evolution, salary model and profile transform', () => {
     expect(Object.keys(ERA_CAP_DOLLARS_BY_YEAR).length).toBeGreaterThanOrEqual(24);
     expect(eraCapDollarsForYear(2012)).toBe(58_044_000);
     expect(eraCapDollarsForYear(2016)).toBe(94_143_000);
     expect(eraCapDollarsForYear(2023)).toBe(136_021_000);
     expect(eraCapDollarsForYear(2026)).toBe(165_000_000);
-    const fixed2012 = eraStyleForSeason({ seasonYear: 2012, baseSeasonYear: 2012, eraEvolution: false });
-    const evolved2026 = eraStyleForSeason({ seasonYear: 2026, baseSeasonYear: 2026, eraEvolution: true });
+    const fixed2012 = eraStyleForSeason({
+      seasonYear: 2012,
+      baseSeasonYear: 2012,
+      eraEvolution: false,
+    });
+    const evolved2026 = eraStyleForSeason({
+      seasonYear: 2026,
+      baseSeasonYear: 2026,
+      eraEvolution: true,
+    });
     expect(fixed2012.evolved).toBe(false);
     expect(evolved2026.evolved).toBe(false);
-    const evolvedAfter = eraStyleForSeason({ seasonYear: 2030, baseSeasonYear: 2026, eraEvolution: true });
+    const evolvedAfter = eraStyleForSeason({
+      seasonYear: 2030,
+      baseSeasonYear: 2026,
+      eraEvolution: true,
+    });
     expect(evolvedAfter.evolved).toBe(true);
     expect(evolvedAfter.style.league3PARate).toBeGreaterThan(0.4);
-    const snapshot = eraEconomicSnapshot({ seasonYear: 2026, baseSeasonYear: 2026, eraEvolution: true });
+    const snapshot = eraEconomicSnapshot({
+      seasonYear: 2026,
+      baseSeasonYear: 2026,
+      eraEvolution: true,
+    });
     expect(snapshot.salaryCapDollars).toBe(165_000_000);
     expect(snapshot.capLineSimulationDollars).toBe(125_000_000);
     const state = buildLeague();
     const player = state.players[0]!;
-    const salary = eraFairSalaryDollarsForPlayer(player, { seasonYear: 2012, baseSeasonYear: 2012 });
+    const salary = eraFairSalaryDollarsForPlayer(player, {
+      seasonYear: 2012,
+      baseSeasonYear: 2012,
+    });
     expect(salary).toBeGreaterThan(0);
     const profile = applyEraFidelityToProfile({
       profile: DEFAULT_ERA_SIM_PROFILE,
@@ -392,6 +587,58 @@ describe('franchise-lab runtime isolation', () => {
     expect(first.eraFidelity).toBeNull();
   }, 60_000);
 
+  test('morale summary keeps MPG after season rollover (priorRegularStats)', () => {
+    const initial = buildLeague(3);
+    const result = runFranchiseLab({
+      initialState: initial,
+      config: normalizeFranchiseLabConfig({ moraleIdentity: true }),
+      baseEraProfile: DEFAULT_ERA_SIM_PROFILE,
+      nowIso: NOW,
+      context: createEngineContext(),
+      seasons: 2,
+    });
+    expect(result.seasonsCompleted).toBe(2);
+    expect(result.moraleIdentity).not.toBeNull();
+    const rows = result.moraleIdentity!.moodRows;
+    expect(rows.length).toBe(initial.players.length);
+    expect(rows.filter((row) => row.minutesPerGame > 0).length).toBeGreaterThan(rows.length * 0.8);
+    expect(rows.slice(0, 8).some((row) => row.minutesPerGame > 0)).toBe(true);
+  }, 180_000);
+
+  test('30-team stress drama exercises DPE, hardship, formal demand and the trade pipeline', () => {
+    const initial = buildLeague(1, 30);
+    const result = runFranchiseLab({
+      initialState: initial,
+      config: normalizeFranchiseLabConfig({ moraleIdentity: true, crisisRoster: true }),
+      baseEraProfile: DEFAULT_ERA_SIM_PROFILE,
+      nowIso: NOW,
+      context: createEngineContext(),
+      seasons: 1,
+      stressDrama: true,
+    });
+    expect(result.crisisRoster).not.toBeNull();
+    expect(result.crisisRoster?.totalDisabledExceptions).toBeGreaterThanOrEqual(1);
+    expect(result.crisisRoster?.totalHardshipSignings).toBeGreaterThanOrEqual(1);
+    expect(result.moraleIdentity).not.toBeNull();
+    expect(result.moraleIdentity?.stats.formalEntries).toBeGreaterThanOrEqual(1);
+    expect(result.moraleIdentity?.tradeEvents.length).toBeGreaterThanOrEqual(1);
+    expect(
+      result.moraleIdentity?.tradeEvents.some(
+        (event) =>
+          event.outcome === 'moved' ||
+          event.outcome === 'no-taker' ||
+          event.outcome === 'still-demanding',
+      ),
+    ).toBe(true);
+    expect(result.moraleIdentity?.moodRows.slice(0, 8).some((row) => row.minutesPerGame > 0)).toBe(
+      true,
+    );
+    const kinds = new Set(result.events.map((event) => event.kind));
+    expect(kinds.has('crisis-disabled-exception')).toBe(true);
+    expect(kinds.has('morale-demand')).toBe(true);
+    expect(kinds.has('morale-trade-demand')).toBe(true);
+  }, 240_000);
+
   test('combined suite runs deterministically and produces inspectable events for every system', () => {
     const initial = buildLeague();
     const before = structuredClone(initial);
@@ -422,7 +669,9 @@ describe('franchise-lab runtime isolation', () => {
     });
     expect(initial).toEqual(before);
     expect(first.state).toEqual(second.state);
-    expect(first.events.map((event) => event.headline)).toEqual(second.events.map((event) => event.headline));
+    expect(first.events.map((event) => event.headline)).toEqual(
+      second.events.map((event) => event.headline),
+    );
     expect(first.coaching).not.toBeNull();
     expect(first.coaching?.stats.prepPicks).toBeGreaterThan(0);
     expect(first.coaching?.stats.schemeAssignments).toBeGreaterThan(0);
@@ -438,6 +687,9 @@ describe('franchise-lab runtime isolation', () => {
     expect(first.eraFidelity?.snapshots.length).toBeGreaterThan(0);
     const kinds = new Set(first.events.map((event) => event.kind));
     expect(kinds.has('scheme-assigned')).toBe(true);
+    expect(kinds.has('coaching-timeout')).toBe(true);
+    expect(kinds.has('coaching-challenge')).toBe(true);
+    expect(kinds.has('coaching-closing-lineup')).toBe(true);
     expect(kinds.has('living-timeline')).toBe(true);
     expect(kinds.has('morale-identity')).toBe(true);
     expect(kinds.has('staff-budget')).toBe(true);

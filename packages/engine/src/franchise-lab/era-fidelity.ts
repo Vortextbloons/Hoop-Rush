@@ -95,7 +95,7 @@ interface EraStyleAnchor {
 /** Packaged era-profile anchors (1960s..2020s) used for year-level interpolation. */
 export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
   {
-    year: 1960,
+    year: 1965,
     pace: 122,
     league3PARate: 0,
     leagueTsPct: 0.4994,
@@ -112,7 +112,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     zoneMix: { rim: 0.3042, shortMid: 0.4179, longMid: 0.2778, cornerThree: 0, aboveBreakThree: 0 },
   },
   {
-    year: 1970,
+    year: 1975,
     pace: 115,
     league3PARate: 0,
     leagueTsPct: 0.5117,
@@ -129,7 +129,7 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     zoneMix: { rim: 0.2744, shortMid: 0.4305, longMid: 0.2952, cornerThree: 0, aboveBreakThree: 0 },
   },
   {
-    year: 1980,
+    year: 1985,
     pace: 102.201,
     league3PARate: 0.044,
     leagueTsPct: 0.5227,
@@ -143,10 +143,16 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 60,
-    zoneMix: { rim: 0.2922, shortMid: 0.4231, longMid: 0.2407, cornerThree: 0.0175, aboveBreakThree: 0.0265 },
+    zoneMix: {
+      rim: 0.2922,
+      shortMid: 0.4231,
+      longMid: 0.2407,
+      cornerThree: 0.0175,
+      aboveBreakThree: 0.0265,
+    },
   },
   {
-    year: 1990,
+    year: 1995,
     pace: 95.017,
     league3PARate: 0.1477,
     leagueTsPct: 0.5207,
@@ -160,10 +166,16 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 73,
     assistAnchorRating: 62,
-    zoneMix: { rim: 0.2996, shortMid: 0.351, longMid: 0.2017, cornerThree: 0.0581, aboveBreakThree: 0.0896 },
+    zoneMix: {
+      rim: 0.2996,
+      shortMid: 0.351,
+      longMid: 0.2017,
+      cornerThree: 0.0581,
+      aboveBreakThree: 0.0896,
+    },
   },
   {
-    year: 2000,
+    year: 2005,
     pace: 93.046,
     league3PARate: 0.2002,
     leagueTsPct: 0.5177,
@@ -177,10 +189,16 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 74,
     assistAnchorRating: 58,
-    zoneMix: { rim: 0.283, shortMid: 0.3225, longMid: 0.1942, cornerThree: 0.0818, aboveBreakThree: 0.1184 },
+    zoneMix: {
+      rim: 0.283,
+      shortMid: 0.3225,
+      longMid: 0.1942,
+      cornerThree: 0.0818,
+      aboveBreakThree: 0.1184,
+    },
   },
   {
-    year: 2010,
+    year: 2015,
     pace: 92.987,
     league3PARate: 0.2915,
     leagueTsPct: 0.528,
@@ -194,10 +212,16 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 73,
     assistAnchorRating: 63,
-    zoneMix: { rim: 0.2671, shortMid: 0.2782, longMid: 0.1633, cornerThree: 0.1168, aboveBreakThree: 0.1747 },
+    zoneMix: {
+      rim: 0.2671,
+      shortMid: 0.2782,
+      longMid: 0.1633,
+      cornerThree: 0.1168,
+      aboveBreakThree: 0.1747,
+    },
   },
   {
-    year: 2020,
+    year: 2023,
     pace: 94.581,
     league3PARate: 0.4036,
     leagueTsPct: 0.5609,
@@ -211,7 +235,13 @@ export const ERA_STYLE_ANCHORS: readonly EraStyleAnchor[] = [
     shootingFoulShare: 0.55,
     freeThrowAnchorRating: 75,
     assistAnchorRating: 61,
-    zoneMix: { rim: 0.27, shortMid: 0.1947, longMid: 0.1318, cornerThree: 0.1621, aboveBreakThree: 0.2414 },
+    zoneMix: {
+      rim: 0.27,
+      shortMid: 0.1947,
+      longMid: 0.1318,
+      cornerThree: 0.1621,
+      aboveBreakThree: 0.2414,
+    },
   },
 ];
 
@@ -251,7 +281,9 @@ function interpolateAnchor(seasonYear: number): EraStyleAnchor {
     assistRate: lerp(lower.assistRate, upper.assistRate),
     foulsPerPossession: lerp(lower.foulsPerPossession, upper.foulsPerPossession),
     shootingFoulShare: lerp(lower.shootingFoulShare, upper.shootingFoulShare),
-    freeThrowAnchorRating: Math.round(lerp(lower.freeThrowAnchorRating, upper.freeThrowAnchorRating)),
+    freeThrowAnchorRating: Math.round(
+      lerp(lower.freeThrowAnchorRating, upper.freeThrowAnchorRating),
+    ),
     assistAnchorRating: Math.round(lerp(lower.assistAnchorRating, upper.assistAnchorRating)),
     zoneMix,
   };
@@ -292,7 +324,11 @@ export function eraStyleForSeason(input: {
       leagueTsPct: clamp(style.leagueTsPct + evolutionSteps * 0.0012, 0.4, 0.65),
       leagueFtaPerFga: clamp(style.leagueFtaPerFga - evolutionSteps * 0.002, 0.1, 0.5),
       assistRate: clamp(style.assistRate + evolutionSteps * 0.0025, 0.3, 0.85),
-      turnoverPerPossession: clamp(style.turnoverPerPossession - evolutionSteps * 0.0007, 0.08, 0.3),
+      turnoverPerPossession: clamp(
+        style.turnoverPerPossession - evolutionSteps * 0.0007,
+        0.08,
+        0.3,
+      ),
       offensiveReboundRate: clamp(style.offensiveReboundRate - evolutionSteps * 0.001, 0.15, 0.4),
       zoneMix,
     };
@@ -312,9 +348,7 @@ export function eraEconomicSnapshot(input: {
 }): FranchiseEraSnapshot {
   const capDollars = eraCapDollarsForYear(input.seasonYear);
   const growthFromOpening = eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
-  const capLineSimulationDollars = Math.round(
-    OFFSEASON_CAP_LINE_DOLLARS * growthFromOpening,
-  );
+  const capLineSimulationDollars = Math.round(OFFSEASON_CAP_LINE_DOLLARS * growthFromOpening);
   const styleSnapshot = eraStyleForSeason({
     seasonYear: input.seasonYear,
     baseSeasonYear: input.baseSeasonYear,
@@ -413,7 +447,11 @@ export interface EraRepriceSummary {
  */
 export function eraFairSalaryDollarsForPlayer(
   player: HotSeatPlayer,
-  input: { readonly seasonYear: number; readonly baseSeasonYear: number; readonly eraEvolution?: boolean },
+  input: {
+    readonly seasonYear: number;
+    readonly baseSeasonYear: number;
+    readonly eraEvolution?: boolean;
+  },
 ): number {
   const overall = player.summaryRatings.overallRating;
   const profile = eraStyleForSeason({
@@ -423,8 +461,13 @@ export function eraFairSalaryDollarsForPlayer(
   }).style;
   const spaceFactor = clamp(profile.league3PARate / 0.4, 0, 1.3);
   const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard = player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
-  const positionValue = big ? 1 + (1 - spaceFactor) * 0.16 : guard ? 1 + spaceFactor * 0.08 : 1 + spaceFactor * 0.05;
+  const guard =
+    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
+  const positionValue = big
+    ? 1 + (1 - spaceFactor) * 0.16
+    : guard
+      ? 1 + spaceFactor * 0.08
+      : 1 + spaceFactor * 0.05;
   const ageFactor =
     player.age <= 21
       ? 0.78
@@ -451,7 +494,8 @@ export function eraFairSalaryDollarsForPlayer(
     return 0.022;
   })();
   const share = clamp(baseShare * positionValue * ageFactor * durabilityFactor, 0.018, 0.35);
-  const capSimulation = OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
+  const capSimulation =
+    OFFSEASON_CAP_LINE_DOLLARS * eraCapGrowthFactor(input.seasonYear, input.baseSeasonYear);
   return Math.round((share * capSimulation) / 100_000) * 100_000;
 }
 
@@ -476,7 +520,7 @@ export function repriceContractsForEra(input: {
       seasonYear: input.state.seasonYear,
       baseSeasonYear: input.state.header.startedSeasonYear,
     });
-    const blended = Math.round(((oldSalary * (1 - blend) + fair * blend) / 100_000)) * 100_000;
+    const blended = Math.round((oldSalary * (1 - blend) + fair * blend) / 100_000) * 100_000;
     // Keep rookie-scale deals anchored to their seeded scale when already close;
     // era fidelity mainly corrects the veteran placeholder band model.
     const maxShare = 0.35;
@@ -484,8 +528,15 @@ export function repriceContractsForEra(input: {
       OFFSEASON_CAP_LINE_DOLLARS *
       eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear);
     const clamped = Math.max(
-      Math.round((OFFSEASON_VETERAN_MINIMUM_DOLLARS * eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear)) / 100_000) * 100_000,
-      Math.min(Math.round((maxShare * capSimulation) / 100_000) * 100_000, Math.max(100_000, blended)),
+      Math.round(
+        (OFFSEASON_VETERAN_MINIMUM_DOLLARS *
+          eraCapGrowthFactor(input.state.seasonYear, input.state.header.startedSeasonYear)) /
+          100_000,
+      ) * 100_000,
+      Math.min(
+        Math.round((maxShare * capSimulation) / 100_000) * 100_000,
+        Math.max(100_000, blended),
+      ),
     );
     const newSalary = player.contract.rookieScale
       ? Math.round(oldSalary * (1 - blend * 0.35) + clamped * (blend * 0.35))

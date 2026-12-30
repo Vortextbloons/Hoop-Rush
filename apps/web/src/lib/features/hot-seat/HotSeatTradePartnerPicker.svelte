@@ -10,8 +10,8 @@
     selectedTeamId,
     seasonKey,
     onSelect,
-    title = 'Trade partner',
-    note = 'Pick the front office across the table. Switching teams clears the incoming package.',
+    title = '',
+    note = '',
   }: {
     teams: readonly HotSeatTeam[];
     selectedTeamId: string;
@@ -37,12 +37,12 @@
 
 <section class="partner-picker" aria-label="Trade partner">
   <div class="partner-picker-head">
-    <div class="min-w-0">
-      <p class="hs-kicker">{title}</p>
-      <p class="partner-picker-note">
-        {note}
-      </p>
-    </div>
+    {#if title || note}
+      <div class="min-w-0">
+        {#if title}<p class="hs-kicker">{title}</p>{/if}
+        {#if note}<p class="partner-picker-note">{note}</p>{/if}
+      </div>
+    {/if}
     {#if teams.length > 0}
       <div class="partner-picker-nav">
         <IconButton label="Scroll trade partners left" size="sm" onclick={() => scrollRail(-1)}>
@@ -119,6 +119,7 @@
     display: inline-flex;
     flex: none;
     gap: 0.35rem;
+    margin-left: auto;
   }
 
   .partner-rail {

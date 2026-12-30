@@ -1,4 +1,10 @@
-import { seedSchema, seasonDigestHex, type HotSeatPlayer, type HotSeatState, type Seed } from '@hoop-rush/data-contracts';
+import {
+  seedSchema,
+  seasonDigestHex,
+  type HotSeatPlayer,
+  type HotSeatState,
+  type Seed,
+} from '@hoop-rush/data-contracts';
 
 export function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -49,7 +55,10 @@ export function projectMinutes(player: HotSeatPlayer): number {
   return player.anchors?.minutesPerGame ?? player.stamina.historicalMpg ?? 20;
 }
 
-export function teamGamesPlayed(state: HotSeatState, teamId: string): { wins: number; losses: number } {
+export function teamGamesPlayed(
+  state: HotSeatState,
+  teamId: string,
+): { wins: number; losses: number } {
   let wins = 0;
   let losses = 0;
   for (const game of state.season.games) {
@@ -87,10 +96,6 @@ export function recentTeamRecord(
   return { wins, losses };
 }
 
-export function healthInjuryGames(
-  state: HotSeatState,
-  teamId: string,
-  playerId: string,
-): number {
+export function healthInjuryGames(state: HotSeatState, teamId: string, playerId: string): number {
   return state.season.health[teamId]?.players[playerId]?.injuryGamesRemaining ?? 0;
 }

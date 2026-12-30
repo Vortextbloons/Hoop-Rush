@@ -363,6 +363,12 @@ export {
   type TeamMoraleBoard,
 } from './morale.ts';
 export {
+  advancePersistedMorale,
+  emptyPersistedMoraleStore,
+  isPersistedMoraleEnabled,
+  moodAdjustedRatings,
+} from './persisted-morale.ts';
+export {
   HOT_SEAT_IN_GAME_INJURY_SHARE,
   advanceHotSeatInjuryAfterMissedGame,
   advanceHotSeatReturnAfterGame,

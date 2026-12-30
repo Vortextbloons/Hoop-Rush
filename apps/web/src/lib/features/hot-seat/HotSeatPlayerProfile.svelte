@@ -87,6 +87,21 @@
       (entry) => entry.playerId === player.playerId,
     ) ?? null,
   );
+  const displayMorale = $derived(player.persistedMood ?? moraleAssessment?.morale ?? 0);
+  const demandStageLine = $derived.by(() => {
+    switch (player.demandStage) {
+      case 'formal-demand':
+        return 'Formal trade demand — his patience sits in the market band.';
+      case 'press-leak':
+        return 'Press leak — the frustration is going public.';
+      case 'role-pushback':
+        return 'Pushing back on his role and minutes.';
+      case 'grumbling':
+        return 'Grumbling — the mood is sliding.';
+      default:
+        return null;
+    }
+  });
   const healthEntry = $derived(run.season.health[player.teamId]?.players[player.playerId] ?? null);
   const injuryGamesRemaining = $derived(healthEntry?.injuryGamesRemaining ?? 0);
   const injurySeverity = $derived(healthEntry?.injurySeverity ?? null);
@@ -594,14 +609,14 @@
           <div class="hs-profile-patience">
             <div class="hs-profile-patience-head">
               <span>Morale · {roleExpectationLabel(moraleAssessment.expectedRole)}</span>
-              <strong data-tone={moraleTone(moraleAssessment.morale)}>
-                {moraleAssessment.morale}
+              <strong data-tone={moraleTone(displayMorale)}>
+                {displayMorale}
               </strong>
             </div>
             <span class="hs-profile-patience-track">
               <i
-                style:width={`${Math.min(100, Math.max(0, moraleAssessment.morale))}%`}
-                style:background={moodDotColor(moraleAssessment.morale)}
+                style:width={`${Math.min(100, Math.max(0, displayMorale))}%`}
+                style:background={moodDotColor(displayMorale)}
               ></i>
             </span>
             <p class="hs-profile-morale-line">
@@ -630,6 +645,9 @@
                   ? ` · ${Math.round(moraleAssessment.promisedMinutes)} min`
                   : ''}, getting {Math.round(moraleAssessment.actualMinutes)}.
               </p>
+            {/if}
+            {#if demandStageLine !== null}
+              <p class="hs-profile-morale-line" data-tone="negative">{demandStageLine}</p>
             {/if}
             {#if moraleAssessment.publicDemand}
               <p class="hs-profile-morale-line" data-tone="negative">

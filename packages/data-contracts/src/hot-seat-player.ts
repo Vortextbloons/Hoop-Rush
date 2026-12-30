@@ -220,6 +220,22 @@ export const hotSeatDevelopmentEntrySchema = z.object({
 });
 export type HotSeatDevelopmentEntry = z.infer<typeof hotSeatDevelopmentEntrySchema>;
 
+/**
+ * Escalation stages for the persisted morale pipeline: a disgruntled
+ * player's demand arc from first grumbles to a formal trade demand.
+ * Optional on the player — absent on legacy saves and on players whose
+ * mood has never been persisted.
+ */
+export const HOT_SEAT_DEMAND_STAGES = [
+  'content',
+  'grumbling',
+  'role-pushback',
+  'press-leak',
+  'formal-demand',
+] as const;
+export const hotSeatDemandStageSchema = z.enum(HOT_SEAT_DEMAND_STAGES);
+export type HotSeatDemandStage = z.infer<typeof hotSeatDemandStageSchema>;
+
 export const hotSeatPlayerSchema = z.object({
   playerId: playerIdSchema,
   playerVersionId: playerVersionIdSchema,
@@ -244,6 +260,16 @@ export const hotSeatPlayerSchema = z.object({
   /** Per-offseason rating snapshots, oldest first; absent until first progression. */
   developmentHistory: z.array(hotSeatDevelopmentEntrySchema).max(20).optional(),
   starPatience: z.number().int().min(0).max(100),
+  /**
+   * Persisted mood (0-100) carried across games/seasons when the run has
+   * a `persistedMorale` store. Absent on legacy saves; the derived morale
+   * board remains the display fallback for those players.
+   */
+  persistedMood: z.number().int().min(0).max(100).optional(),
+  /** Current demand-pipeline stage for this player, when mood persists. */
+  demandStage: hotSeatDemandStageSchema.optional(),
+  /** Season year the persisted mood was last advanced in (season decay). */
+  moodSeasonYear: z.number().int().min(1900).max(2100).optional(),
   contract: hotSeatContractSchema,
   identity: hotSeatPlayerIdentitySchema.optional(),
   /** Generated-profile flavor carried from a synthetic prospect, when known. */

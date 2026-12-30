@@ -26,7 +26,6 @@
   import { useHotSeatController } from './hot-seat-context.js';
   import { defaultLeagueSection, type LeagueSection } from './hot-seat-league.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
-  import { regularSeasonPacingOf } from './hot-seat-presentation.js';
 
   /**
    * The single League tab: standings, leaders, playoffs, and the league-wide
@@ -92,17 +91,6 @@
     },
   ]);
   const viewingCurrentPlayoffs = $derived(run.playoffs !== null && run.playoffs.series.length > 0);
-
-  const seasonProgressLabel = $derived.by(() => {
-    const leaderRow = standings?.west[0] ?? standings?.east[0];
-    if (leaderRow !== undefined) {
-      return `${leaderRow.gamesPlayed} of 82 games played`;
-    }
-    const pacing = regularSeasonPacingOf(run);
-    return run.phase === 'regular-season'
-      ? `Game ${pacing.gamesPlayed} of ${pacing.totalGames}`
-      : run.seasonKey;
-  });
 
   let selectedTeamId = $state<string | null>(null);
   const selectedTeam = $derived(
@@ -217,15 +205,6 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
-  <header class="min-w-0">
-    <p class="hs-kicker">League pulse · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">League center</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      {seasonProgressLabel} · Track league leaders, standings, the playoff chase, and the league wire.
-      Tap any team for its roster, ratings, and season stats.
-    </p>
-  </header>
-
   <div class="hs-league-tabs">
     <Tabs
       label="League view"

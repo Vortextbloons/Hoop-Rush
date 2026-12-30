@@ -4,13 +4,10 @@
   import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
   import { hotSeatRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
   import { ArrowLeftRight, ClipboardList, Lock } from '@lucide/svelte';
-  import CapBar from '#lib/components/CapBar.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import StatGrid from '#lib/components/ui/StatGrid.svelte';
-  import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
@@ -22,15 +19,10 @@
   import { flavorMapOf } from './hot-seat-flavor.js';
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
-  import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
   import {
     capPresentationForState,
-    capTierLabel,
-    capTierTone,
     deadlineStatusOf,
-    displayDollarYearLabelForRun,
-    displayDollarsOf,
     formatMoneyForScenario,
     userRosterOf,
     userTeamOf,
@@ -55,11 +47,7 @@
         ? 'Trade deadline passed'
         : 'Trades locked during this phase',
   );
-  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
-  const cap = $derived(capPresentation.summary);
   const patienceBoard = $derived(controller.patienceBoard);
-  const capLines = $derived(capPresentation.lines);
-  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, scenarioId));
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
   const projection = $derived(hotSeatRotationProjection(run));
   const projectionByPlayerId = $derived(
@@ -75,6 +63,11 @@
   );
 
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
+  const capSummary = $derived(capPresentationForState(run, controller.capSummary).summary);
+  const expiringCount = $derived(
+    capSummary?.expiringPlayerIds.length ??
+      roster.filter((p) => p.contract.yearsRemaining === 1).length,
+  );
   const flavorByPlayerId = $derived(flavorMapOf(run, projectionByPlayerId));
 
   let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
@@ -144,74 +137,7 @@
   }
 </script>
 
-<div class="hs-grid-safe grid w-full min-w-0 gap-4">
-  <Panel
-    as="section"
-    padding="md"
-    class="hs-glass grid gap-3"
-    aria-label="Payroll and apron status"
-  >
-    <div
-      class="grid gap-3 lg:grid-cols-[minmax(160px,200px)_minmax(0,1fr)_minmax(240px,auto)] lg:items-center lg:gap-5"
-    >
-      <div class="flex items-center justify-between gap-3 lg:block">
-        <div>
-          <p class="hs-kicker">
-            Player payroll · {run.seasonYear} ({displayDollarYearLabelForRun(run)})
-          </p>
-          <p class="hs-num mt-0.5 text-3xl font-extrabold">
-            {formatMoneyForScenario(capPresentation.payrollDollars, scenarioId)}
-          </p>
-        </div>
-        <Badge tone={capTierTone(capPresentation.tier)} class="lg:mt-1">
-          {capTierLabel(capPresentation.tier)}
-        </Badge>
-      </div>
-
-      <div class="min-w-0">
-        <CapBar
-          payrollDollars={payrollDisplay}
-          hardLimitDollars={capLines.secondApronDisplay}
-          capLineDollars={capLines.capLineDisplay}
-          firstApronDollars={capLines.firstApronDisplay}
-          ariaLabel="Payroll relative to cap and aprons"
-          size="lg"
-        />
-        <div class="mt-1.5 flex justify-between font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-          <span>$0</span>
-          <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
-          <span>1st {formatMillions(capLines.firstApronDisplay)}</span>
-          <span>2nd {formatMillions(capLines.secondApronDisplay)}</span>
-        </div>
-      </div>
-
-      <StatGrid columns={3} mobile={3}>
-        <StatTile
-          label="Roster"
-          size="sm"
-          surface="tile"
-          tone={rosterOutOfBounds ? 'negative' : 'default'}
-          value={`${slotCounts.standardSlotsUsed}/${HOT_SEAT_MAX_ROSTER_SIZE}`}
-        />
-        <StatTile
-          label="Expiring"
-          size="sm"
-          surface="tile"
-          value={String(
-            cap?.expiringPlayerIds.length ??
-              roster.filter((p) => p.contract.yearsRemaining === 1).length,
-          )}
-        />
-        <StatTile
-          label="Core"
-          size="sm"
-          surface="tile"
-          value={String(cap?.youngCorePlayerIds.length ?? 0)}
-        />
-      </StatGrid>
-    </div>
-  </Panel>
-
+<div class="hs-grid-safe grid w-full min-w-0 gap-3">
   {#if rosterOutOfBounds}
     <Alert tone="warning" title="Standard slots outside bounds">
       Keep {HOT_SEAT_MIN_ROSTER_SIZE}–{HOT_SEAT_MAX_ROSTER_SIZE} standard-slot players (currently {slotCounts.standardSlotsUsed}).
@@ -253,6 +179,11 @@
                 </h2>
               </div>
               <div class="flex flex-wrap items-center gap-2">
+                <Badge tone={rosterOutOfBounds ? 'negative' : 'neutral'}>
+                  Roster {slotCounts.standardSlotsUsed}/{HOT_SEAT_MAX_ROSTER_SIZE}
+                </Badge>
+                <Badge tone="neutral">Expiring {expiringCount}</Badge>
+                <Badge tone="neutral">Core {capSummary?.youngCorePlayerIds.length ?? 0}</Badge>
                 <Button size="sm" tone="secondary" onclick={() => controller.openTeam('rotation')}>
                   <ClipboardList size={14} aria-hidden="true" /> Set lineup &amp; minutes
                 </Button>

@@ -304,6 +304,9 @@ export function runFullCourtGame(
         const map = ctx.personalFouls[side];
         map.set(key, Math.max(0, (map.get(key) ?? 0) - 1));
       }
+      const recordedPlayer = recorder.players[side][index];
+      if (recordedPlayer !== undefined && recordedPlayer.fouls > 0) recordedPlayer.fouls -= 1;
+      if (recorder.sides[side].fouls > 0) recorder.sides[side].fouls -= 1;
     };
     resetClosing(home, decision.homeClosingFive);
     resetClosing(away, decision.awayClosingFive);

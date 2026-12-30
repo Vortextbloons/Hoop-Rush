@@ -43,7 +43,8 @@
   let playerView = $state<'perGame' | 'impact'>('perGame');
   let impactOrder = $state<'rate' | 'seasonValue'>('rate');
   let selectedPlayerId = $state<string | null>(null);
-  let playerSort = $state<PlayerStatsSort>({ key: 'pts', dir: 'desc' });
+  // Natural rotation order: most minutes first (tap a column to re-sort).
+  let playerSort = $state<PlayerStatsSort>({ key: 'min', dir: 'desc' });
 
   const team = $derived(userTeamOf(run));
   const colors = $derived(teamColorsOf(team.teamId));
@@ -180,8 +181,13 @@
   ];
 
   const sortedProductionRows = $derived(
-    sortPlayerStatRows(productionRows, playerColumns, playerSort, (left, right) =>
-      left.player.displayName.localeCompare(right.player.displayName),
+    sortPlayerStatRows(
+      productionRows,
+      playerColumns,
+      playerSort,
+      (left, right) =>
+        (right.line?.pointsPerGame ?? -1) - (left.line?.pointsPerGame ?? -1) ||
+        left.player.displayName.localeCompare(right.player.displayName),
     ),
   );
   const netStat = $derived(headlineStats.find((stat) => stat.key === 'net-rating') ?? null);
@@ -251,7 +257,7 @@
         title="Player stats"
         description={playerView === 'impact'
           ? 'Points added or lost per 100 possessions versus an average rotation player, built from recorded lineup pairs.'
-          : 'Per-game regular-season averages. Tap a column to sort, tap a player for their full profile.'}
+          : 'Per-game averages in rotation order — most minutes first. Tap a column to sort, tap a player for their full profile.'}
       >
         {#snippet actions()}
           <SegmentedControl

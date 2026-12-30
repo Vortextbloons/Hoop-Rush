@@ -124,8 +124,8 @@ describe('lab franchise', () => {
     expect(() =>
       labFranchise({ seed: '7', teams: '6', seasons: '1', baseline: true, coaching: true }),
     ).toThrow(UsageError);
-    expect(() =>
-      labFranchise({ seed: '7', teams: '5', seasons: '1', all: true }),
-    ).toThrow(UsageError);
+    expect(() => labFranchise({ seed: '7', teams: '5', seasons: '1', all: true })).toThrow(
+      UsageError,
+    );
   });
 });

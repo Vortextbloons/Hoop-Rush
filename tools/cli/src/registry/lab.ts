@@ -34,7 +34,7 @@ export const labCommands: CommandSpec[] = [
                          full-season AI coaching identity spot check, and
                          league-wide calibration guardrails.
                          --seed <n|hex>       Run seed (folder default 1)
-                         --games N            Sample games per arm, 20..400 (default 72)
+                         --games N            Sample games per arm, 20..400 (default 100)
                          --era <eraId>        Packaged era profile (default 2020s)
                          --season-teams N     Even stratified season league, 4..18 (default 6)
                          --season-games N     Games per team in the round-robin season (default 82)
@@ -322,6 +322,7 @@ export const labCommands: CommandSpec[] = [
       all: 'flag',
       baseline: 'flag',
       compare: 'flag',
+      'stress-drama': 'flag',
     },
     help: `  lab franchise          Headless six-system franchise proving ground: game-day coaching,
                          living 82-game AI, persisted morale/identities, staff market,
@@ -333,6 +334,10 @@ export const labCommands: CommandSpec[] = [
                            --all             Enable all six (add --era-evolution for drift)
                            --baseline        Run all-off baseline only (inspection)
                            --compare         Run baseline + selected arm and print win/guardrail deltas
+                           --stress-drama    Force a season-ending injury crunch (DPE + hardship)
+                                             and a disgruntled star formal demand at season start;
+                                             ideal with --teams 30 --seasons 1 --all (diagnostic
+                                             stress only; cannot combine with --baseline/--compare)
                          Other options:
                            --seed <n|hex>    Run seed (default 1)
                            --teams <6..30 even>  League size (default 6; scenario fixed 30)
@@ -359,6 +364,7 @@ export const labCommands: CommandSpec[] = [
         all: hasOption(args, 'all'),
         baseline: hasOption(args, 'baseline'),
         compare: hasOption(args, 'compare'),
+        stressDrama: hasOption(args, 'stress-drama'),
       }),
   },
   {

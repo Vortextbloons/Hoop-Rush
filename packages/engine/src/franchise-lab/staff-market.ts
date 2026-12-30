@@ -130,10 +130,24 @@ const HEAD_COACH_PERSONALITIES = [
   'analytics',
 ] as const;
 
-const ASSISTANT_PERSONALITIES = ['defensive-mind', 'offensive-architect', 'player-friendly', 'details-nerd'] as const;
+const ASSISTANT_PERSONALITIES = [
+  'defensive-mind',
+  'offensive-architect',
+  'player-friendly',
+  'details-nerd',
+] as const;
 const DEVELOPMENT_PERSONALITIES = ['gym-rat', 'skills-teacher', 'mentor', 'tough-love'] as const;
-const PERFORMANCE_PERSONALITIES = ['prevention-first', 'recovery-scientist', 'load-manager'] as const;
-const SCOUT_PERSONALITIES = ['film-junkie', 'numbers-analyst', 'road-warrior', 'international-eye'] as const;
+const PERFORMANCE_PERSONALITIES = [
+  'prevention-first',
+  'recovery-scientist',
+  'load-manager',
+] as const;
+const SCOUT_PERSONALITIES = [
+  'film-junkie',
+  'numbers-analyst',
+  'road-warrior',
+  'international-eye',
+] as const;
 
 export interface StaffTeamState {
   readonly teamId: string;
@@ -179,7 +193,12 @@ function roundToHundredThousands(value: number): number {
   return Math.round(value / 100_000) * 100_000;
 }
 
-export function staffSalaryFor(role: FranchiseStaffRole, quality: number, seasonYear: number, baseSeasonYear: number): number {
+export function staffSalaryFor(
+  role: FranchiseStaffRole,
+  quality: number,
+  seasonYear: number,
+  baseSeasonYear: number,
+): number {
   const scale = Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear));
   const table = SALARY_BY_ROLE[role];
   const q = clamp(quality, 0, 100) / 100;
@@ -296,8 +315,10 @@ function preferredSchemeFor(
   attributes: FranchiseStaffMember['attributes'],
   rng: ReturnType<typeof createRng>,
 ): FranchiseSchemeId {
-  if (attributes.development >= 70 && attributes.ego < 60) return rng.chance(0.65) ? 'modern' : 'motion-read-react';
-  if (attributes.tactics >= 74 && attributes.adaptability >= 65) return rng.chance(0.5) ? 'pace-and-space' : 'motion-read-react';
+  if (attributes.development >= 70 && attributes.ego < 60)
+    return rng.chance(0.65) ? 'modern' : 'motion-read-react';
+  if (attributes.tactics >= 74 && attributes.adaptability >= 65)
+    return rng.chance(0.5) ? 'pace-and-space' : 'motion-read-react';
   if (attributes.ego >= 68) return rng.chance(0.55) ? 'heliocentric' : 'pace-and-space';
   const index = rng.nextInt(0, FRANCHISE_SCHEMES.length - 1);
   return FRANCHISE_SCHEMES[index] ?? 'pace-and-space';
@@ -329,7 +350,9 @@ function makeStaffMember(input: {
     salaryDollars: staffSalaryFor(input.role, quality, input.seasonYear, input.baseSeasonYear),
     yearsRemaining: rng.nextInt(2, 4),
     teamId: input.teamId as FranchiseStaffMember['teamId'],
-    ...(input.role === 'head-coach' ? { preferredScheme: preferredSchemeFor(attributes, rng) } : {}),
+    ...(input.role === 'head-coach'
+      ? { preferredScheme: preferredSchemeFor(attributes, rng) }
+      : {}),
     personality,
     attributes,
   };
@@ -402,10 +425,7 @@ export function staffPerformanceForTeam(
   };
 }
 
-export function staffDevelopmentMultiplier(
-  staffState: StaffMarketState,
-  teamId: string,
-): number {
+export function staffDevelopmentMultiplier(staffState: StaffMarketState, teamId: string): number {
   const head = headCoachFor(staffState, teamId);
   const development = staffMemberFor(staffState, teamId, 'development-coach');
   const headPart = (head?.attributes.development ?? 50) * 0.3;
@@ -449,7 +469,7 @@ export function createStaffMarketState(input: {
   const takenNames = new Set<string>();
   const teams = new Map<string, StaffTeamState>();
   let staffIndex = 0;
-  let rng = createRng(labSeed(input.runSeed, 'staff-initial', seasonYear));
+  const rng = createRng(labSeed(input.runSeed, 'staff-initial', seasonYear));
   for (const team of [...input.state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {
@@ -476,7 +496,16 @@ export function createStaffMarketState(input: {
       'scout',
     ];
     for (const role of orderedRoles) {
-      const reserveForRest = role === 'head-coach' ? 4_500_000 : role === 'assistant-coach' ? 2_800_000 : role === 'development-coach' ? 2_200_000 : role === 'performance-staff' ? 800_000 : 0;
+      const reserveForRest =
+        role === 'head-coach'
+          ? 4_500_000
+          : role === 'assistant-coach'
+            ? 2_800_000
+            : role === 'development-coach'
+              ? 2_200_000
+              : role === 'performance-staff'
+                ? 800_000
+                : 0;
       const maxAffordable = Math.max(0, remaining - reserveForRest);
       let quality = clamp(Math.round(62 + rng.nextInt(-16, 18)), 30, 94);
       // Fit the initial staff inside the owner's budget.
@@ -502,7 +531,7 @@ export function createStaffMarketState(input: {
         const affordableQuality = Math.max(
           20,
           Math.floor(
-            (((maxAffordable / Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear))) -
+            ((maxAffordable / Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear)) -
               SALARY_BY_ROLE[role].base) /
               SALARY_BY_ROLE[role].span) *
               100,
@@ -578,20 +607,28 @@ function roleValueForTimeline(
   baseSeasonYear: number,
 ): number {
   const a = member.attributes;
-  const salaryPenalty = member.salaryDollars / Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear)) / 1_000_000 * 1.2;
+  const salaryPenalty =
+    (member.salaryDollars / Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear)) / 1_000_000) *
+    1.2;
   if (member.role === 'head-coach') {
     const timelineWeights: Record<FranchiseTimeline, number> = {
-      'all-in-contender': a.crunchIq * 0.45 + a.tactics * 0.35 + a.adaptability * 0.1 + a.development * 0.1,
-      'playoff-hopeful': a.tactics * 0.35 + a.crunchIq * 0.3 + a.development * 0.2 + a.adaptability * 0.15,
-      'stuck-in-the-middle': a.tactics * 0.35 + a.adaptability * 0.25 + a.development * 0.25 + a.crunchIq * 0.15,
+      'all-in-contender':
+        a.crunchIq * 0.45 + a.tactics * 0.35 + a.adaptability * 0.1 + a.development * 0.1,
+      'playoff-hopeful':
+        a.tactics * 0.35 + a.crunchIq * 0.3 + a.development * 0.2 + a.adaptability * 0.15,
+      'stuck-in-the-middle':
+        a.tactics * 0.35 + a.adaptability * 0.25 + a.development * 0.25 + a.crunchIq * 0.15,
       'soft-retool': a.development * 0.4 + a.adaptability * 0.25 + a.tactics * 0.2 + a.ego * -0.05,
       'full-tank': a.development * 0.45 + a.adaptability * 0.3 + a.tactics * 0.15 + a.ego * -0.1,
     };
     return timelineWeights[timeline] * 0.55 - salaryPenalty;
   }
-  if (member.role === 'assistant-coach') return (a.tactics * 0.65 + a.development * 0.25 + a.scouting * 0.1) * 0.35 - salaryPenalty;
-  if (member.role === 'development-coach') return (a.development * 0.8 + a.adaptability * 0.2) * 0.35 - salaryPenalty;
-  if (member.role === 'performance-staff') return (a.prevention * 0.5 + a.recovery * 0.5) * 0.35 - salaryPenalty;
+  if (member.role === 'assistant-coach')
+    return (a.tactics * 0.65 + a.development * 0.25 + a.scouting * 0.1) * 0.35 - salaryPenalty;
+  if (member.role === 'development-coach')
+    return (a.development * 0.8 + a.adaptability * 0.2) * 0.35 - salaryPenalty;
+  if (member.role === 'performance-staff')
+    return (a.prevention * 0.5 + a.recovery * 0.5) * 0.35 - salaryPenalty;
   return (a.scouting * 0.85 + a.adaptability * 0.15) * 0.3 - salaryPenalty;
 }
 
@@ -666,7 +703,12 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
       }
     }
     // Expire assistant/development/performance/scout contracts.
-    for (const role of ['assistant-coach', 'development-coach', 'performance-staff', 'scout'] as const) {
+    for (const role of [
+      'assistant-coach',
+      'development-coach',
+      'performance-staff',
+      'scout',
+    ] as const) {
       const member = teamState.staff[role];
       if (member === null) continue;
       const remaining = member.yearsRemaining - 1;
@@ -722,17 +764,27 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
     ];
     for (const role of roles) {
       if (teamState.staff[role] !== null) continue;
-      const remainingAfterOthers = teamState.budgetDollars - FRANCHISE_STAFF_ROLES.reduce(
-        (sum, otherRole) =>
-          sum + (otherRole === role ? 0 : (teamState.staff[otherRole]?.salaryDollars ?? 0)),
-        0,
-      );
+      const remainingAfterOthers =
+        teamState.budgetDollars -
+        FRANCHISE_STAFF_ROLES.reduce(
+          (sum, otherRole) =>
+            sum + (otherRole === role ? 0 : (teamState.staff[otherRole]?.salaryDollars ?? 0)),
+          0,
+        );
       const reserveForLater = roles
         .filter((otherRole) => otherRole !== role && teamState.staff[otherRole] === null)
-        .reduce((sum, otherRole) => sum + (SALARY_BY_ROLE[otherRole].base * Math.pow(1.04, Math.max(0, nextSeasonYear - baseSeasonYear))), 0);
+        .reduce(
+          (sum, otherRole) =>
+            sum +
+            SALARY_BY_ROLE[otherRole].base *
+              Math.pow(1.04, Math.max(0, nextSeasonYear - baseSeasonYear)),
+          0,
+        );
       const affordable = Math.max(0, remainingAfterOthers - reserveForLater);
       const candidates = staffState.freeAgents
-        .filter((candidate) => candidate.role === role && candidate.salaryDollars <= remainingAfterOthers)
+        .filter(
+          (candidate) => candidate.role === role && candidate.salaryDollars <= remainingAfterOthers,
+        )
         .sort(
           (left, right) =>
             roleValueForTimeline(right, timeline, nextSeasonYear, baseSeasonYear) -
@@ -800,10 +852,7 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
         });
       }
     }
-    teamState.budgetDollars = Math.max(
-      teamState.budgetDollars,
-      committedDollars(teamState),
-    );
+    teamState.budgetDollars = Math.max(teamState.budgetDollars, committedDollars(teamState));
     staffState.history.push(staffBudgetFor(teamState, seasonYear));
   }
   applyStaffQualityToHealthSettings(state, staffState);

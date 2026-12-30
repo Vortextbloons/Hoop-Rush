@@ -175,8 +175,8 @@ export function createLabCoachPolicy(input: {
     const eligible = ranking.filter((id) => (fouls[id] ?? 0) < 6);
     if (eligible.length < 5) {
       // Extremely rare: fall back to any non-fouled roster player in the ranking order.
-      const allEligible = LAB_CLOSING_STYLES.flatMap((candidateStyle) =>
-        rankings[side][candidateStyle],
+      const allEligible = LAB_CLOSING_STYLES.flatMap(
+        (candidateStyle) => rankings[side][candidateStyle],
       ).filter((id, index, array) => array.indexOf(id) === index && (fouls[id] ?? 0) < 6);
       if (allEligible.length < 5) return null;
       return allEligible.slice(0, 5);
@@ -196,7 +196,8 @@ export function createLabCoachPolicy(input: {
 
     const currentPoints: [number, number] = [context.homePoints, context.awayPoints];
     const isFirstCall = lastGlobalSeconds === null;
-    const isTripCall = lastGlobalSeconds !== null && context.globalSeconds > lastGlobalSeconds + 1e-9;
+    const isTripCall =
+      lastGlobalSeconds !== null && context.globalSeconds > lastGlobalSeconds + 1e-9;
     let currentTripOrdinal = Math.max(0, tripCalls - 1);
     if (isTripCall) {
       currentTripOrdinal = tripCalls;
@@ -206,7 +207,7 @@ export function createLabCoachPolicy(input: {
       recentTrips.push({ homeDelta, awayDelta });
       if (recentTrips.length > RUN_WINDOW_TRIPS) recentTrips.shift();
     }
-    const orderKey = isTripCall ? currentTripOrdinal + 0.5 : Math.max(0, tripCalls - 1) - 0.5;
+    const orderKey = isTripCall ? currentTripOrdinal + 0.5 : tripCalls - 0.5;
     const marginHome = context.homePoints - context.awayPoints;
 
     // --- Closing lineup duel -------------------------------------------------
@@ -245,8 +246,7 @@ export function createLabCoachPolicy(input: {
       if (priorStyle !== null && priorStyle !== proposedStyle && profile.identity !== 'tanker') {
         const tripsSinceChange = currentTripOrdinal - lastClosingStyleTrip[sideIndex];
         const canChange =
-          closingStyleChanges[sideIndex] < 2 && tripsSinceChange >= 5 &&
-          Math.abs(margin) >= 5;
+          closingStyleChanges[sideIndex] < 2 && tripsSinceChange >= 5 && Math.abs(margin) >= 5;
         style = canChange ? proposedStyle : priorStyle;
       }
       if (style !== priorStyle) {
@@ -311,9 +311,7 @@ export function createLabCoachPolicy(input: {
               (context.period >= 2 && after >= 4) ||
               after >= 5);
           const lateClose =
-            context.period >= 3 &&
-            context.secondsRemaining <= 300 &&
-            Math.abs(marginHome) <= 6;
+            context.period >= 3 && context.secondsRemaining <= 300 && Math.abs(marginHome) <= 6;
           const starLate =
             isStar &&
             context.period >= 3 &&
@@ -459,5 +457,3 @@ export function closingStyleFromRequests(
   )[0];
   return latest?.style ?? null;
 }
-
-

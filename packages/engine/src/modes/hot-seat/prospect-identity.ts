@@ -572,11 +572,7 @@ export type HistoricalArchetype =
   | 'steady-pro';
 
 export type HistoricalGrowthCurve =
-  | 'early-peak'
-  | 'standard-peak'
-  | 'late-bloom'
-  | 'ageless-plateau'
-  | 'boom-or-bust';
+  'early-peak' | 'standard-peak' | 'late-bloom' | 'ageless-plateau' | 'boom-or-bust';
 
 export interface HistoricalCareerFacts {
   /** Distinct catalog seasons observed for this player (longevity proxy). */

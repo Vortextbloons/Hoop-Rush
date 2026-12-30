@@ -17,6 +17,7 @@ import {
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds } from './util.ts';
 import {
+  _aiTradePolicyViolation,
   _baselineStandardCounts,
   _proposalHardCapLegal,
   _rosterCountsAfter,
@@ -50,8 +51,7 @@ function findStarDemandBlockbuster(
   const contenders = [...state.teams]
     .filter(
       (team) =>
-        team.teamId !== sellerTeamId &&
-        (includeUserTeamAsAi || team.teamId !== state.userTeamId),
+        team.teamId !== sellerTeamId && (includeUserTeamAsAi || team.teamId !== state.userTeamId),
     )
     .filter((team) => !(team.gmPersonality === 'tank-commander' && star.age >= 26))
     .map((team) => {
@@ -148,6 +148,7 @@ function findStarDemandBlockbuster(
         const buyerStarValue = playerTradeValue(index, playerId, buyer.teamId);
         const buyerOutgoingRaw = buyerAcceptance.outgoingRawValue;
         if (buyerOutgoingRaw > 0 && buyerStarValue / buyerOutgoingRaw < 0.85) continue;
+        if (_aiTradePolicyViolation(state, proposal) !== null) continue;
         const pickNote =
           assetIds.length === 0
             ? ''
@@ -197,6 +198,7 @@ export function _findProposalForCandidate(
     (offer) =>
       offer.partnerTeamId !== candidate.sellerTeamId &&
       (includeUserTeamAsAi || offer.partnerTeamId !== state.userTeamId) &&
+      _aiTradePolicyViolation(state, offer.proposal) === null &&
       _proposalPassesSafeguards(index, offer.proposal),
   );
   if (viable.length > 0) {
@@ -271,8 +273,7 @@ export function findHotSeatThreeTeamProposal(
   const partnerTeams = [...state.teams]
     .filter(
       (team) =>
-        team.teamId !== sellerTeamId &&
-        (includeUserTeamAsAi || team.teamId !== state.userTeamId),
+        team.teamId !== sellerTeamId && (includeUserTeamAsAi || team.teamId !== state.userTeamId),
     )
     .sort((left, right) => compareIds(left.teamId, right.teamId));
   let attempts = 0;

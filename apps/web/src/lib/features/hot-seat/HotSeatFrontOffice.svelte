@@ -11,6 +11,7 @@
   } from '@hoop-rush/data-contracts';
   import {
     AlertTriangle,
+    ArrowLeftRight,
     ArrowRight,
     CalendarDays,
     CheckCircle2,
@@ -44,8 +45,13 @@
   import HotSeatProgressionPanel from './HotSeatProgressionPanel.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
-  import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
+  import HotSeatTradeRoomDialog from './HotSeatTradeRoomDialog.svelte';
   import HotSeatFrontOfficeAssets from './HotSeatFrontOfficeAssets.svelte';
+  import {
+    liveHotSeatIncomingOffers,
+    tradeMarketWindowOf,
+    type HotSeatTradeRoomView,
+  } from './hot-seat-trade.js';
   import { useHotSeatController } from './hot-seat-context.js';
   import {
     capPresentationForState,
@@ -108,6 +114,48 @@
     userAssets.filter((asset) => asset.protection !== 'unprotected').length,
   );
   const roster = $derived(userRosterOf(run));
+  const incomingOfferCount = $derived(liveHotSeatIncomingOffers(run).length);
+  const marketWindow = $derived(
+    tradeMarketWindowOf({
+      phase: run.phase,
+      completedRegularSlots: run.season.completedRegularSlots,
+      tradeDeadlineSlot: run.header.tradeDeadlineSlot,
+    }),
+  );
+  const topTradePieces = $derived(
+    [...roster]
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)
+      .slice(0, 5),
+  );
+  const rivalSpotlight = $derived.by(() => {
+    const rivalTeam = [...run.teams]
+      .filter((entry) => entry.teamId !== run.userTeamId)
+      .sort((a, b) => a.displayName.localeCompare(b.displayName))[0];
+    if (rivalTeam === undefined) return null;
+    const rivalStar = [...run.players]
+      .filter((player) => player.teamId === rivalTeam.teamId)
+      .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0];
+    return rivalStar === undefined ? null : { team: rivalTeam, player: rivalStar };
+  });
+
+  let tradeOpen = $state(false);
+  let tradeInitialView = $state<HotSeatTradeRoomView>('builder');
+
+  $effect(() => {
+    void controller.tradeViewRequest;
+    void controller.tradePartnerRequest;
+    void controller.shopTargetRequest;
+    if (section === 'trade' && controller.hasPendingTradeRequest()) tradeOpen = true;
+  });
+
+  $effect(() => {
+    if (section !== 'trade') tradeOpen = false;
+  });
+
+  function openTradeRoom(view: HotSeatTradeRoomView = 'builder'): void {
+    tradeInitialView = view;
+    tradeOpen = true;
+  }
   // Shared season-aware cap presentation: worker summary when cached for this
   // season, sync engine projection otherwise. Sim dollars throughout;
   // display conversion happens once at format time.
@@ -472,7 +520,10 @@
     <SegmentedControl
       label="Office section"
       value={section}
-      onchange={(next) => controller.setFrontOfficeSection(next)}
+      onchange={(next) => {
+        controller.setFrontOfficeSection(next);
+        if (next === 'trade') openTradeRoom('builder');
+      }}
       options={sectionOptions}
     />
   </div>
@@ -480,7 +531,116 @@
   {#key section}
     <div class="hs-enter min-w-0">
       {#if section === 'trade'}
-        <HotSeatTradeRoom {run} />
+        <section
+          class="hs-trade-launch hs-glass hs-glass-rim grid min-w-0 gap-4"
+          aria-label="Trade menu"
+        >
+          <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="hs-kicker">Front office · {team.abbreviation}</p>
+              <h2
+                class="m-0 font-display text-2xl leading-none font-extrabold uppercase sm:text-3xl"
+              >
+                Trade war room
+              </h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <Badge
+                tone={deadline.open ? (deadline.urgent ? 'negative' : 'positive') : 'neutral'}
+              >
+                {#if !deadline.open}<Lock size={11} class="mr-1" aria-hidden="true" />{/if}
+                {deadline.label}: {deadline.value}
+              </Badge>
+              <Badge tone={marketWindow.key === 'deadline-week' ? 'accent' : 'neutral'}>
+                {marketWindow.label}
+              </Badge>
+              {#if incomingOfferCount > 0}
+                <Badge tone="accent">{incomingOfferCount} offers</Badge>
+              {/if}
+            </div>
+          </div>
+
+          <div class="hs-trade-launch-showcase">
+            <div class="hs-trade-launch-lineup" role="group" aria-label="Your top trade assets">
+              {#each topTradePieces as player (player.playerId)}
+                <button
+                  type="button"
+                  class="hs-trade-launch-chip"
+                  title={`${player.displayName} · OVR ${player.summaryRatings.overallRating} · Open trade builder`}
+                  aria-label={`Open trade builder with ${player.displayName} on your roster`}
+                  onclick={() => openTradeRoom('builder')}
+                >
+                  <span class="hs-trade-launch-art">
+                    <PlayerPortrait
+                      playerId={player.playerId}
+                      displayName={player.displayName}
+                      descriptor={player.portrait}
+                      variant="cutout"
+                      frame="card"
+                      eager
+                    />
+                  </span>
+                  <span class="hs-trade-launch-ring">
+                    <RatingRing overall={player.summaryRatings.overallRating} size="xs" />
+                  </span>
+                  <strong>{player.displayName.split(' ').at(-1)}</strong>
+                </button>
+              {/each}
+            </div>
+
+            {#if rivalSpotlight !== null}
+              {@const rivalColors = teamColorsOf(rivalSpotlight.team.teamId)}
+              <div
+                class="hs-trade-launch-rival"
+                style={`--rival-primary:${rivalColors.primary};--rival-secondary:${rivalColors.secondary};`}
+              >
+                <div class="hs-trade-launch-rival-face">
+                  <PlayerPortrait
+                    playerId={rivalSpotlight.player.playerId}
+                    displayName={rivalSpotlight.player.displayName}
+                    descriptor={rivalSpotlight.player.portrait}
+                    variant="cutout"
+                    frame="thumb"
+                    eager
+                  />
+                </div>
+                <div class="min-w-0">
+                  <span class="hs-label">
+                    Across the table · {rivalSpotlight.team.abbreviation}
+                  </span>
+                  <strong class="hs-trade-launch-rival-name">
+                    {rivalSpotlight.player.displayName}
+                  </strong>
+                  <span class="hs-trade-launch-rival-meta">
+                    OVR {rivalSpotlight.player.summaryRatings.overallRating} ·
+                    {rivalSpotlight.team.displayName}
+                  </span>
+                </div>
+              </div>
+            {/if}
+          </div>
+
+          <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+            <span class="hs-trade-launch-cue">{marketWindow.detail}</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <Button size="sm" tone="primary" onclick={() => openTradeRoom('builder')}>
+                <ArrowLeftRight size={14} aria-hidden="true" /> Open trade builder
+              </Button>
+              <Button size="sm" tone="secondary" onclick={() => openTradeRoom('shop')}>
+                Shop a piece
+              </Button>
+              <Button size="sm" tone="ghost" onclick={() => openTradeRoom('incoming')}>
+                Offers ({incomingOfferCount})
+              </Button>
+            </div>
+          </div>
+        </section>
+        <HotSeatTradeRoomDialog
+          {run}
+          open={tradeOpen}
+          initialView={tradeInitialView}
+          onOpenChange={(next) => (tradeOpen = next)}
+        />
       {:else if section === 'transition'}
         <div class="grid min-w-0 gap-4">
           <Panel as="section" padding="md" class="hs-glass hs-glass-rim grid gap-3">
@@ -1653,6 +1813,157 @@
     height: 1.05rem;
     flex: none;
     accent-color: var(--hs-rim);
+  }
+
+  .hs-trade-launch {
+    padding: 1.15rem 1.25rem 1.25rem;
+  }
+
+  .hs-trade-launch-showcase {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: end;
+    gap: 0.9rem;
+    min-width: 0;
+  }
+
+  .hs-trade-launch-lineup {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(3.6rem, 1fr));
+    align-items: end;
+    gap: 0.4rem;
+    min-width: 0;
+  }
+
+  .hs-trade-launch-chip {
+    position: relative;
+    display: grid;
+    justify-items: center;
+    gap: 0.2rem;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--hs-ink);
+    cursor: pointer;
+  }
+
+  .hs-trade-launch-chip:nth-child(odd) {
+    transform: translateY(-0.25rem);
+  }
+
+  .hs-trade-launch-art {
+    display: block;
+    width: 100%;
+    max-width: 6.5rem;
+    height: 5rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--hs-rim) 46%, transparent);
+    border-radius: 0.4rem 0.4rem 0 0;
+    background: radial-gradient(
+      80% 75% at 50% 95%,
+      color-mix(in oklab, var(--hs-rim) 32%, transparent),
+      transparent 72%
+    );
+    transition: transform 160ms var(--hs-ease-out, ease-out);
+  }
+
+  .hs-trade-launch-chip:hover .hs-trade-launch-art,
+  .hs-trade-launch-chip:focus-visible .hs-trade-launch-art {
+    transform: translateY(-0.25rem);
+  }
+
+  .hs-trade-launch-chip:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 3px;
+    border-radius: 0.3rem;
+  }
+
+  .hs-trade-launch-ring {
+    position: absolute;
+    top: 0.2rem;
+    right: 10%;
+  }
+
+  .hs-trade-launch-chip strong {
+    max-width: 100%;
+    overflow: hidden;
+    font-family: var(--hs-font-display);
+    font-size: 0.74rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hs-trade-launch-rival {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 0;
+    padding: 0.6rem 0.85rem;
+    border: 1px solid color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 52%, transparent);
+    border-radius: 0.4rem;
+    background:
+      radial-gradient(
+        70% 120% at 0% 0%,
+        color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 22%, transparent),
+        transparent 72%
+      ),
+      rgb(8 10 14 / 0.55);
+  }
+
+  .hs-trade-launch-rival .hs-label {
+    display: block;
+    color: color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 75%, #f3f1eb);
+    font-size: 0.64rem;
+  }
+
+  .hs-trade-launch-rival-face {
+    flex: none;
+    width: 3.4rem;
+    height: 3.4rem;
+    overflow: hidden;
+    border-radius: 999px;
+    border: 1px solid color-mix(in oklab, var(--rival-primary, var(--hs-rim)) 65%, transparent);
+  }
+
+  .hs-trade-launch-rival-name {
+    display: block;
+    overflow: hidden;
+    font-family: var(--hs-font-display);
+    font-size: 0.92rem;
+    font-weight: 800;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hs-trade-launch-rival-meta {
+    display: block;
+    color: var(--hs-muted);
+    font-size: 0.7rem;
+  }
+
+  .hs-trade-launch-cue {
+    color: var(--hs-dim);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
+
+  @media (min-width: 900px) {
+    .hs-trade-launch-showcase {
+      grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-trade-launch-art,
+    .hs-trade-launch-chip:nth-child(odd) {
+      transition: none;
+      transform: none;
+    }
   }
 
   @media (max-width: 440px) {

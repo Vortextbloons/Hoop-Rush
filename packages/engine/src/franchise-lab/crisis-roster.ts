@@ -6,7 +6,6 @@ import type {
   PlayerId,
   Seed,
 } from '@hoop-rush/data-contracts';
-import { createRng } from '../sim/rng.ts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { createHotSeatReplacementPlayer } from '../modes/hot-seat/replacement-player.ts';
 import {
@@ -14,16 +13,14 @@ import {
   rosterCountsForTeam,
   signFreeAgentToTeam,
 } from '../modes/hot-seat/roster.ts';
-import { emptyHotSeatPlayerHealth, normalizeHotSeatPlayerHealth } from '../modes/hot-seat/health.ts';
+import {
+  emptyHotSeatPlayerHealth,
+  normalizeHotSeatPlayerHealth,
+} from '../modes/hot-seat/health.ts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import type { LabEventSink } from './events.ts';
-import {
-  needForInjuredPlayer,
-  roleNeedLabel,
-  roleScore,
-  type RoleNeed,
-} from './living-ai.ts';
-import { clamp, compareIds, labSeed, round1, teamRoster } from './util.ts';
+import { needForInjuredPlayer, roleNeedLabel, roleScore, type RoleNeed } from './living-ai.ts';
+import { compareIds, round1, teamRoster } from './util.ts';
 
 export interface TeamCrisisEvaluation {
   readonly teamId: string;
@@ -99,7 +96,9 @@ export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCri
     )
     .slice(0, 8);
   const rotationIds = new Set(rotation.map((player) => player.playerId));
-  const injured = roster.filter((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0);
+  const injured = roster.filter(
+    (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0,
+  );
   const rotationInjured = injured.filter((player) => rotationIds.has(player.playerId)).length;
   const availableHealthy = roster.filter(
     (player) =>
@@ -122,7 +121,10 @@ export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCri
       severity: health[player.playerId]?.injurySeverity ?? null,
     }))
     .filter((entry) => entry.severity === 'season-ending' || entry.games >= 35)
-    .sort((left, right) => right.games - left.games || compareIds(left.player.playerId, right.player.playerId))[0];
+    .sort(
+      (left, right) =>
+        right.games - left.games || compareIds(left.player.playerId, right.player.playerId),
+    )[0];
   const injuredCount = injured.length;
   const starOutLong = (health[starInjured?.playerId ?? '']?.injuryGamesRemaining ?? 0) >= 15;
   let level: FranchiseCrisisLevel = 'stable';
@@ -217,7 +219,8 @@ function generatedCandidate(input: {
   for (let attempt = 0; attempt < 60; attempt += 1) {
     index += 1;
     input.crisisState.candidatesGenerated = index;
-    const playerId = `hs-lab-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
+    const playerId =
+      `hs-lab-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
     if (existingIds.has(playerId)) continue;
     const generated = createHotSeatReplacementPlayer({
       runSeed: input.state.runSeed,
@@ -244,7 +247,8 @@ function ensureInPool(state: HotSeatState, player: HotSeatPlayer): void {
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
   );
-  if (state.freeAgentPlayers.length > 400) state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
+  if (state.freeAgentPlayers.length > 400)
+    state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
 }
 
 function chooseEmergencyCandidate(input: {
@@ -425,13 +429,15 @@ export function runCrisisManagement(input: {
       if (!teamState.coveredKeys.has(key)) {
         const focusInjured =
           evaluation.starInjured ??
-          evaluation.injuredPlayers.find((player) =>
-            evaluation.rotationInjured > 0 &&
-            [...state.players].some((entry) => entry.playerId === player.playerId),
+          evaluation.injuredPlayers.find(
+            (player) =>
+              evaluation.rotationInjured > 0 &&
+              [...state.players].some((entry) => entry.playerId === player.playerId),
           ) ??
           evaluation.injuredPlayers[0] ??
           null;
-        const need: RoleNeed = focusInjured === null ? 'rim-protector' : needForInjuredPlayer(focusInjured);
+        const need: RoleNeed =
+          focusInjured === null ? 'rim-protector' : needForInjuredPlayer(focusInjured);
         const counts = rosterCountsForTeam(state, team.teamId);
         const canSignNormally = counts.standardSlotsUsed < 15;
         const exceptionSlot = LEVEL_SEVERITY[evaluation.level] >= 2 || dpeActive;
@@ -479,9 +485,11 @@ export function runCrisisManagement(input: {
       }
     }
 
-    // Load management: cap heavy-load veterans so they stay available.
+    // Load management: reserve minute caps for genuine crisis windows or
+    // extreme heavy legs so contenders are not quietly taxed every week.
     const health = state.season.health[team.teamId]?.players;
     if (health !== undefined) {
+      const inCrisis = LEVEL_SEVERITY[evaluation.level] >= 2;
       const healthyPlayers = teamRoster(state, team.teamId).filter(
         (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
       );
@@ -493,14 +501,31 @@ export function runCrisisManagement(input: {
         const recentLoadSeconds = (entry.recentLoads ?? [])
           .slice(-4)
           .reduce((sum, load) => sum + load.minutes, 0);
-        const heavyLoad =
-          entry.fatigue >= 62 ||
-          (recentLoadSeconds >= 130 && entry.fatigue >= 40) ||
-          (player.age >= 33 && entry.fatigue >= 45);
+        const extremeLoad =
+          entry.fatigue >= 80 ||
+          (recentLoadSeconds >= 165 && entry.fatigue >= 70) ||
+          (player.age >= 35 && entry.fatigue >= 68);
+        if (!inCrisis && !extremeLoad) continue;
+        const heavyLoad = inCrisis
+          ? entry.fatigue >= 62 ||
+            (recentLoadSeconds >= 145 && entry.fatigue >= 50) ||
+            (player.age >= 33 && entry.fatigue >= 52)
+          : extremeLoad;
         if (!heavyLoad) continue;
         if (player.age < 28 && minutesBaselineOf(player) < 30) continue;
         if (healthyPlayers.length < 9) continue;
-        const limit = player.age >= 33 ? 24 : player.age >= 30 ? 28 : 30;
+        const cooldownKey = `${String(state.seasonYear)}:load:${player.playerId}:${String(Math.floor(slot / 10))}`;
+        if (teamState.coveredKeys.has(cooldownKey)) continue;
+        teamState.coveredKeys.add(cooldownKey);
+        const limit = inCrisis
+          ? player.age >= 33
+            ? 26
+            : player.age >= 30
+              ? 29
+              : 32
+          : player.age >= 33
+            ? 30
+            : 33;
         entry.returnGamesRemaining = 1;
         entry.minutesLimit = limit;
         entry.returnRust = Math.min(entry.returnRust ?? 0, 15);
@@ -511,8 +536,8 @@ export function runCrisisManagement(input: {
           teamId: team.teamId,
           playerId: player.playerId,
           headline: `${team.displayName} cap ${player.displayName} at ${String(limit)} minutes for load management`,
-          detail: `${player.age}-year-old · fatigue ${String(round1(entry.fatigue))} · recent load ${String(Math.round(recentLoadSeconds))} min across last 4 games${evaluation.level === 'stable' ? '' : ` · crisis level ${crisisLevelLabel(evaluation.level)}`}.`,
-          importance: 1,
+          detail: `${player.age}-year-old · fatigue ${String(round1(entry.fatigue))} · recent load ${String(Math.round(recentLoadSeconds))} min across last 4 games${inCrisis ? ` · crisis level ${crisisLevelLabel(evaluation.level)}` : ' · extreme heavy legs'}.`,
+          importance: inCrisis ? 1 : 2,
         });
       }
     }
