@@ -4,11 +4,7 @@ import type {
   HavocGameSummary,
   HavocGameTape,
 } from '@hoop-rush/data-contracts';
-import {
-  HAVOC_SCHEMA_VERSION,
-  havocDigestSchema,
-  havocGameSummarySchema,
-} from '@hoop-rush/data-contracts';
+import { HAVOC_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import { digestOf } from './core/battle-digests.ts';
 
 export const HAVOC_INPUT_DIGEST_PREFIX = 'havoc-input-v1:';
@@ -33,7 +29,9 @@ export function havocGameSummaryOf(
 ): HavocGameSummary {
   const human = result.humanSide === 'home' ? result.home : result.away;
   const opponent = result.humanSide === 'home' ? result.away : result.home;
-  return havocGameSummarySchema.parse({
+  // Built from a typed engine result and an already-computed hex digest;
+  // a Zod parse would only re-validate freshly constructed fields.
+  return {
     schemaVersion: HAVOC_SCHEMA_VERSION,
     gameNumber: result.gameNumber,
     variant: result.variant,
@@ -48,7 +46,7 @@ export function havocGameSummaryOf(
     },
     overtimePeriods: result.overtimePeriods,
     adjustments: human.adjustments,
-    resultDigest: havocDigestSchema.parse(resultDigest),
+    resultDigest,
     inputDigest: result.inputDigest,
-  });
+  };
 }

@@ -83,18 +83,16 @@ import type {
 } from '../schemas/cap-rush-multiplayer-record.ts';
 import type {
   StoredFullCourtActive,
+  StoredFullCourtBlueprint,
+  StoredFullCourtCoaching,
   StoredFullCourtDraft,
   StoredFullCourtDraftCommand,
-} from '../schemas/full-court-draft-record.ts';
-import type {
+  StoredFullCourtHistory,
+  StoredFullCourtNextGamePlan,
+  StoredFullCourtPlayoffs,
   StoredFullCourtSeasonCheckpoint,
   StoredFullCourtSeasonScore,
-} from '../schemas/full-court-season-record.ts';
-import type { StoredFullCourtPlayoffs } from '../schemas/full-court-playoff-record.ts';
-import type { StoredFullCourtCoaching } from '../schemas/full-court-coaching-record.ts';
-import type { StoredFullCourtBlueprint } from '../schemas/full-court-blueprint-record.ts';
-import type { StoredFullCourtHistory } from '../schemas/full-court-history-record.ts';
-import type { StoredFullCourtNextGamePlan } from '../schemas/full-court-next-game-plan-record.ts';
+} from '../schemas/full-court-record.ts';
 import type { StoredRewriteActive, StoredRewriteRun } from '../schemas/rewrite-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
@@ -220,69 +218,30 @@ export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
   capRushLeagueAggregates: null,
 };
 
-export const HOOP_RUSH_DATABASE_STORES: Record<string, string> = (() => {
-  const stores = { ...HOOP_RUSH_DATABASE_STORES_V33 };
-  delete stores.capRushLeagueResults;
-  delete stores.capRushLeagueAggregates;
-  return stores;
-})();
+/** Current layout: the v34 store specs with the dropped (null) tables removed. */
+export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
+  Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null),
+) as Record<string, string>;
 
-const GAME_MODE_SAVE_TABLES = [
-  'active',
-  'activeGames',
-  'completed',
-  'history',
-  'classicDrafts',
-  'fixedFiveActive',
-  'fixedFiveCommands',
-  'fixedFivePendingResults',
-  'fixedFiveCompleted',
-  'fixedFiveHistory',
-  'draftDuelActive',
-  'draftDuelCommands',
-  'draftDuelResults',
-  'draftDuelCompleted',
-  'draftDuelHistory',
-  'havocActiveRuns',
-  'havocCommands',
-  'havocGames',
-  'havocRetainedTapes',
-  'havocCompletedRuns',
-  'havocHistory',
-  'havocMultiplayerActive',
-  'havocMultiplayerCommands',
-  'havocMultiplayerResults',
-  'havocMultiplayerCompleted',
-  'havocMultiplayerHistory',
-  'havocLockedInputs',
-  'capRushActive',
-  'capRushCommands',
-  'capRushGames',
-  'capRushHistory',
-  'capRushReports',
-  'capRushPlayoffGames',
-  'capRushLeagueGames',
-  'capRushLeagueAggregates',
-  'capRushPlaybackEvidence',
-  'capRushPlaybackCursors',
-  'capRushMultiplayerActive',
-  'capRushMultiplayerCommands',
-  'capRushMultiplayerGames',
-  'capRushMultiplayerCompleted',
-  'capRushMultiplayerHistory',
-  'capRushLockedInputs',
-  'capRushLeagueResults',
-  'fullCourtDrafts',
-  'fullCourtDraftCommands',
-  'fullCourtSeasonCheckpoints',
-  'fullCourtSeasonScores',
-  'fullCourtPlayoffs',
-  'fullCourtCoaching',
-  'fullCourtBlueprints',
-  'fullCourtHistory',
-  'fullCourtNextGamePlans',
-  'fullCourtActive',
+const PROFILE_SAVE_TABLES = [
+  'profiles',
+  'profileBindings',
+  'profileGames',
+  'profileSelection',
+  'archivedProfiles',
 ] as const;
+
+/**
+ * Every non-profile store in the version-25 layout. The v25 upgrade clears
+ * exactly these (profile stores survive). Historical tables that later
+ * versions drop (the duplicate Cap Rush league tables, removed at v34)
+ * belong here because they existed at v25; clearStores only touches stores
+ * present in the upgrading transaction, so the list stays correct for
+ * databases entering at any version up to v25.
+ */
+const GAME_MODE_SAVE_TABLES = Object.keys(HOOP_RUSH_DATABASE_STORES_V25).filter(
+  (name) => !(PROFILE_SAVE_TABLES as readonly string[]).includes(name),
+);
 
 const FULL_COURT_SAVE_TABLES = GAME_MODE_SAVE_TABLES.filter((name) => name.startsWith('fullCourt'));
 

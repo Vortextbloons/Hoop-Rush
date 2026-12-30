@@ -14,7 +14,12 @@ import {
 } from '../schemas/rewrite-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { SaveLoadError } from './save-envelope.ts';
-import { assertSaveSchemaVersion, getParsedRecord, parseRecord } from './support.ts';
+import {
+  assertSaveSchemaVersion,
+  getParsedRecord,
+  loadActiveRunId,
+  parseRecord,
+} from './support.ts';
 
 /**
  * Scenario-derived facts the repository cannot recompute from state alone
@@ -116,10 +121,7 @@ export class DexieRewriteRepository {
   }
 
   async loadActiveRunId(): Promise<string | null> {
-    const record = await getParsedRecord(this.db.rewriteActive, 'active', (row) =>
-      this.parseActiveRecord(row),
-    );
-    return record?.runId ?? null;
+    return loadActiveRunId(this.db.rewriteActive, 'active', (row) => this.parseActiveRecord(row));
   }
 
   /**

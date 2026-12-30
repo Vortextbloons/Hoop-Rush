@@ -13,6 +13,7 @@ import {
 import {
   allocateMinutes,
   clamp,
+  ensurePositiveMinutes,
   overallOf,
   pickStarters,
   playerById,
@@ -188,21 +189,7 @@ export function rewriteRotationForPlayers(
     const weights = active.map((player) => minuteWeight(player, coaching));
     allocation = allocateMinutes(weights, 240, 38);
     // Every active player must project for at least one minute.
-    for (let index = 0; index < allocation.length; index += 1) {
-      if ((allocation[index] ?? 0) > 0) continue;
-      let donor = -1;
-      for (let candidate = 0; candidate < allocation.length; candidate += 1) {
-        if (
-          (allocation[candidate] ?? 0) > 1 &&
-          (donor === -1 || (allocation[candidate] ?? 0) > (allocation[donor] ?? 0))
-        ) {
-          donor = candidate;
-        }
-      }
-      if (donor === -1) break;
-      allocation[donor] = (allocation[donor] ?? 0) - 1;
-      allocation[index] = 1;
-    }
+    ensurePositiveMinutes(allocation);
   }
   const minuteTargets: Record<string, number> = {};
   for (const player of players) minuteTargets[player.playerId] = 0;

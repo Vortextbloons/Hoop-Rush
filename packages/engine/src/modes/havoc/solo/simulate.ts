@@ -8,17 +8,19 @@ import { havocGameInputSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { havocGameInputDigest } from '../digests.ts';
 import {
-  battleToSoloResult,
-  battleToSoloTape,
+  battleToSoloResultValidated,
+  battleToSoloTapeValidated,
   soloToBattleInputValidated,
 } from '../core/battle-adapters.ts';
 import {
-  simulateAuditedHavocBattleGame,
-  simulateAuditedHavocBattleSummary,
   simulateHavocBattleSummary,
   simulateValidatedHavocBattleGame,
 } from '../core/battle-game.ts';
-import { auditHavocSoloIdentity } from './audit.ts';
+import {
+  simulateAuditedHavocBattleGame,
+  simulateAuditedHavocBattleSummary,
+} from '../core/battle-game-audited.ts';
+import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 /**
  * Solo facade over the neutral battle simulator. The solo digest is computed
@@ -57,19 +59,19 @@ function simulateSoloBattleSummary(rawInput: HavocGameInput, context: EngineCont
 
 interface SoloResultSource {
   readonly input: HavocGameInput;
-  readonly simulation: { readonly result: Parameters<typeof battleToSoloResult>[0] };
+  readonly simulation: { readonly result: Parameters<typeof battleToSoloResultValidated>[0] };
   readonly soloInputDigest: string;
 }
 
 interface SoloAuditSource extends SoloResultSource {
   readonly simulation: {
-    readonly result: Parameters<typeof battleToSoloResult>[0];
+    readonly result: Parameters<typeof battleToSoloResultValidated>[0];
     readonly audit: HavocGameAudit;
   };
 }
 
 function soloResultOf({ input, simulation, soloInputDigest }: SoloResultSource): HavocGameResult {
-  return battleToSoloResult(simulation.result, input.humanSide, soloInputDigest);
+  return battleToSoloResultValidated(simulation.result, input.humanSide, soloInputDigest);
 }
 
 function soloSimulationOf({
@@ -82,7 +84,7 @@ function soloSimulationOf({
 } {
   return {
     result: soloResultOf({ input, simulation, soloInputDigest }),
-    tape: battleToSoloTape(simulation.tape, input.humanSide),
+    tape: battleToSoloTapeValidated(simulation.tape, input.humanSide),
   };
 }
 

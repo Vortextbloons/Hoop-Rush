@@ -54,10 +54,11 @@ schemas live here; domain schemas stay in `@hoop-rush/data-contracts`. See
 - `src/index.ts`: runtime surface (repositories and record schemas).
 - `src/repositories/`: `dexie.ts`, `cap-rush.ts`, `cap-rush-multiplayer.ts`,
   `havoc.ts`, `fixed-five.ts`, `draft-duel.ts`, `havoc-multiplayer.ts`,
-  `full-court-draft.ts`, `full-court-season.ts`, `full-court-coaching.ts`,
-  `full-court-blueprint.ts`, `full-court-next-game-plan.ts`, `profile.ts`,
+  `full-court.ts` (draft, season, playoffs, coaching, blueprints, history,
+  and next-game-plan repositories in one module), `rewrite.ts`, `profile.ts`,
   `support.ts`, `save-envelope.ts`.
-- `src/schemas/`: record envelopes per mode.
+- `src/schemas/`: record envelopes per mode; all Full Court envelopes live in
+  `full-court-record.ts`.
 - `src/testing/`: fake-IndexedDB test support.
 
 ## Verification

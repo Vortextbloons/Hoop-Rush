@@ -20,7 +20,12 @@ import {
 } from '../schemas/fixed-five-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
-import { deleteWhereEquals, getParsedRecord, listCompletedHistory } from './support.ts';
+import {
+  deleteWhereEquals,
+  getParsedRecord,
+  listCompletedHistory,
+  rowsWhereEqualsSorted,
+} from './support.ts';
 export class DexieFixedFiveRepository {
   private readonly db: HoopRushDatabase;
   constructor(db: HoopRushDatabase) {
@@ -66,7 +71,12 @@ export class DexieFixedFiveRepository {
     );
   }
   async listCommands(roomId: string): Promise<FixedFiveCommand[]> {
-    const rows = await this.db.fixedFiveCommands.where('roomId').equals(roomId).sortBy('ordinal');
+    const rows = await rowsWhereEqualsSorted(
+      this.db.fixedFiveCommands,
+      'roomId',
+      roomId,
+      'ordinal',
+    );
     return rows.map((row) => storedFixedFiveCommandRowSchema.parse(row).command);
   }
   async savePendingResult(

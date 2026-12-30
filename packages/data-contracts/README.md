@@ -24,10 +24,8 @@ workers embed.
 - `src/index.ts`: the public surface.
 - `src/ids.ts`, `src/versions.ts`, `src/season-versions.ts`: brands and
   versions.
-- `src/season-hash.ts`, `src/canonical-wasm.ts`, `src/wasm/canonical.rs`:
-  canonical JSON encoding and UTF-16-prefix digests used by mode and
-  multiplayer digests. The Rust module is bundled. Regenerate it with
-  `bun scripts/sim-wasm/build.ts` after changing the Rust source.
+- `src/season-hash.ts`: pure-TypeScript canonical JSON encoding and
+  UTF-16-prefix digests used by mode and multiplayer digests.
 - `src/multiplayer-protocol.ts`: the room protocol version constant
   (`ROOM_PROTOCOL_VERSION`, separate from every storage and engine version) and
   the client-side legacy-room rejection message.
@@ -38,19 +36,17 @@ workers embed.
   removed Ultimate Run mode), `projection*.ts`, `worker.ts`, `league-worker.ts`.
 - `src/loaders/`: packaged-artifact parsing helpers used by the web client
   (`collection-catalog.ts` for `static/data/collection/`).
-- `src/wasm/canonical.rs` and `canonical-wasm.ts`: in-memory canonical JSON and
-  digest acceleration for typed game data. Object keys use JavaScript UTF-16
-  ordering, and the digest keeps the existing four FNV streams and prefixes.
-
 `canonicalJsonData` and `canonicalJsonDataDigest` accept `JsonData` that has
 already passed the owning runtime schema. They preserve the canonical bytes of
-the dense JSON objects and arrays used by game contracts. The general
-`canonicalJson(unknown)` function keeps its existing TypeScript behavior for
-other callers, including non-JSON values and immutable descendant reuse.
+the dense JSON objects and arrays used by game contracts: object keys use
+JavaScript UTF-16 ordering, and the digest keeps the existing four FNV streams
+and prefixes (the prefix is hashed code-unit by code-unit, as UTF-16LE, before
+the canonical text). The general `canonicalJson(unknown)` function keeps its
+existing TypeScript behavior for other callers, including non-JSON values and
+immutable descendant reuse.
 
-Run `bun scripts/sim-wasm/build.ts` from the repository root after Rust edits,
-then commit the generated module. Normal builds do not need Rust. The source
-fingerprint and canonical parity tests run in ordinary CI.
+Canonical parity against frozen vectors runs in ordinary CI
+(`src/season-hash.test.ts`).
 
 `command-commit.ts` defines the shared Cap Rush and Havoc commit envelopes,
 including the expected revision, outcome, and mode-specific artifacts.

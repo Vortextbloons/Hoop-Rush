@@ -31,7 +31,7 @@ import {
   capRushTeamById,
   simulateCapRushLeagueSlot,
 } from './league-simulation.ts';
-import { simulateAuditedHavocBattleGame } from '../havoc/core/battle-game.ts';
+import { simulateAuditedHavocBattleGame } from '../havoc/core/battle-game-audited.ts';
 import {
   havocBattleGameInputDigest,
   havocBattleGameResultDigest,

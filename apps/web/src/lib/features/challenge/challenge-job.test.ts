@@ -98,6 +98,27 @@ describe('ChallengeWorkerJob', () => {
     job.dispose();
   });
 
+  it('forwards a full worker batch larger than eight games', async () => {
+    const { job, workers } = buildHarness();
+    const first = events();
+    job.startSimulation(input(), first);
+    const worker = workerAt(workers, 0);
+    const requestId = worker.posted[0]?.requestId;
+    if (requestId === undefined) throw new Error('no request was posted');
+    const base = simulatedResult();
+    const results = Array.from({ length: 21 }, (_, index) => ({
+      ...base,
+      gameNumber: index + 1,
+    }));
+    worker.emit({ schemaVersion: 1, type: 'results', requestId, fromGameNumber: 1, results });
+    await tick();
+    expect(first.errors).toEqual([]);
+    expect(first.results).toHaveLength(1);
+    expect(first.results[0]).toHaveLength(21);
+    expect(first.results[0]?.at(-1)?.gameNumber).toBe(21);
+    job.dispose();
+  });
+
   it('forwards worker errors and maps invalid messages and crashes to the job errors', async () => {
     const { job, workers } = buildHarness();
     const first = events();

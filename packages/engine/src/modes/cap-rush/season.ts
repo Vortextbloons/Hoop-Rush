@@ -12,8 +12,8 @@ import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { havocGameInputDigest, havocGameResultDigest } from '../havoc/digests.ts';
 import {
-  battleToSoloResult,
-  battleToSoloTape,
+  battleToSoloResultValidated,
+  battleToSoloTapeValidated,
   soloToBattleInputValidated,
 } from '../havoc/core/battle-adapters.ts';
 import {
@@ -82,7 +82,7 @@ export function simulateCapRushGame(input: {
     throw new Error(`cap rush: no schedule entry for game ${String(gameNumber)}`);
   }
   const inputDigest = havocGameInputDigest(soloInput);
-  const soloResult = battleToSoloResult(battle.result, humanSide, inputDigest);
+  const soloResult = battleToSoloResultValidated(battle.result, humanSide, inputDigest);
   const humanHome = humanSide === 'home';
   const humanPoints = humanHome ? battle.result.home.points : battle.result.away.points;
   const opponentPoints = humanHome ? battle.result.away.points : battle.result.home.points;
@@ -106,7 +106,7 @@ export function simulateCapRushGame(input: {
       if (fullBattle === null) {
         throw new Error('cap rush: tape was not requested for this simulation');
       }
-      return battleToSoloTape(fullBattle.tape, humanSide);
+      return battleToSoloTapeValidated(fullBattle.tape, humanSide);
     },
     // Production sims no longer run the semantic audit; the stored-game
     // schema still carries an audit record, so record that none was run.

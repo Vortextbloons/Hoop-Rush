@@ -1,5 +1,5 @@
 import type { Seed } from '@hoop-rush/data-contracts';
-import { createRng, type Rng } from '../sim/rng.ts';
+import { createRng, shuffle, type Rng } from '../sim/rng.ts';
 import type { LeagueAlignment, LeagueFieldTeam, LeagueFranchiseAssignment } from './types.ts';
 
 export type { LeagueAlignment, LeagueFieldTeam, LeagueFranchiseAssignment } from './types.ts';
@@ -107,8 +107,13 @@ export function leagueFieldOf<Conference extends string, Division extends string
   return field;
 }
 
-function pairKey(left: string, right: string): string {
+/** Canonical unordered pair key shared by every league schedule builder. */
+export function leaguePairKey(left: string, right: string): string {
   return left < right ? `${left}|${right}` : `${right}|${left}`;
+}
+
+function pairKey(left: string, right: string): string {
+  return leaguePairKey(left, right);
 }
 
 function pairOf(key: string): [string, string] {
@@ -359,6 +364,95 @@ function planRounds(
   return rounds;
 }
 
+function findPerfectMatchingShuffled(
+  remaining: ReadonlyMap<string, number>,
+  teams: readonly string[],
+  rng: Rng,
+): Array<[string, string]> | null {
+  const adjacency = new Map<string, string[]>();
+  for (const team of teams) adjacency.set(team, []);
+  for (const [key, games] of remaining) {
+    if (games <= 0) continue;
+    const [left, right] = key.split('|');
+    if (left === undefined || right === undefined) continue;
+    adjacency.get(left)?.push(right);
+    adjacency.get(right)?.push(left);
+  }
+  for (const [team, neighbours] of adjacency) {
+    adjacency.set(team, shuffle(neighbours, rng));
+  }
+  const used = new Set<string>();
+  const pairing: Array<[string, string]> = [];
+  const solve = (): boolean => {
+    if (used.size === teams.length) return true;
+    let chosen: string | null = null;
+    let options: string[] = [];
+    for (const team of teams) {
+      if (used.has(team)) continue;
+      const available = (adjacency.get(team) ?? []).filter((other) => !used.has(other));
+      if (available.length === 0) return false;
+      if (chosen === null || available.length < options.length) {
+        chosen = team;
+        options = available;
+      }
+      if (options.length === 1) break;
+    }
+    if (chosen === null) return true;
+    for (const other of options) {
+      used.add(chosen);
+      used.add(other);
+      pairing.push([chosen, other]);
+      if (solve()) return true;
+      pairing.pop();
+      used.delete(chosen);
+      used.delete(other);
+    }
+    return false;
+  };
+  return solve() ? pairing : null;
+}
+
+/**
+ * Plans `rounds` perfect-matching rounds that consume every entry of
+ * `pairGames` (keyed by `leaguePairKey`), or returns null when no complete
+ * plan exists. Neighbour order is shuffled with `rng` across all rounds.
+ *
+ * This shuffle-based planner serves builders whose seeded schedules were
+ * generated with it (Rewrite); `buildLeagueSchedule` keeps its own matcher
+ * so Cap Rush and Full Court schedules stay byte-identical.
+ */
+export function planPerfectMatchingRounds(input: {
+  readonly pairGames: ReadonlyMap<string, number>;
+  readonly teams: readonly string[];
+  readonly rounds: number;
+  readonly rng: Rng;
+}): Array<Array<[string, string]>> | null {
+  const remaining = new Map(input.pairGames);
+  const rounds: Array<Array<[string, string]>> = [];
+  for (let round = 0; round < input.rounds; round += 1) {
+    const matching = findPerfectMatchingShuffled(remaining, input.teams, input.rng);
+    if (matching === null) return null;
+    for (const [left, right] of matching) {
+      const key = leaguePairKey(left, right);
+      remaining.set(key, (remaining.get(key) ?? 0) - 1);
+    }
+    rounds.push(matching);
+  }
+  for (const value of remaining.values()) {
+    if (value !== 0) return null;
+  }
+  return rounds;
+}
+
+/**
+ * Whether the left side of a pair hosts the ordinal-th (0-based) meeting,
+ * spreading `leftHome` home games as evenly as possible across the pair's
+ * `games` meetings.
+ */
+export function leftIsHomeAtOrdinal(ordinal: number, leftHome: number, games: number): boolean {
+  return Math.floor(((ordinal + 1) * leftHome) / games) > Math.floor((ordinal * leftHome) / games);
+}
+
 function assignHomeCourt(
   rounds: ReadonlyArray<Array<[string, string]>>,
   pairs: readonly PairQuota[],
@@ -375,9 +469,7 @@ function assignHomeCourt(
       if (pair === undefined) throw new Error(`league schedule: unknown pairing ${key}`);
       const ordinal = seen.get(key) ?? 0;
       seen.set(key, ordinal + 1);
-      const leftHome = Math.floor(((ordinal + 1) * pair.leftHome) / pair.games);
-      const previousLeftHome = Math.floor((ordinal * pair.leftHome) / pair.games);
-      const leftIsHome = leftHome > previousLeftHome;
+      const leftIsHome = leftIsHomeAtOrdinal(ordinal, pair.leftHome, pair.games);
       const home = leftIsHome ? pair.left : pair.right;
       const away = leftIsHome ? pair.right : pair.left;
       entries.push({

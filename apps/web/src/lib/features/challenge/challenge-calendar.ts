@@ -5,16 +5,21 @@ import {
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
 import {
-  formatSeasonShortDateFromDate,
-  seasonCalendarDateFromKey,
+  formatSeasonShortDate,
+  seasonCalendarDate,
   seasonGameDayOffsetForSlot,
-  seasonMonthKeyFromDate,
+  seasonMonthKey,
 } from '#lib/season-calendar-dates.js';
+
+/** Synthetic season anchor for Challenge calendar display (2024-25). */
+export const CHALLENGE_CALENDAR_SEASON_YEAR = 2024;
 
 /**
  * Neutral-fixture view model for a Challenge bracket schedule: the bracket
- * carries no home/away, so tiles render venue-neutral with the opponent's
- * display name/date anchored on its season key.
+ * carries no home/away, so tiles render venue-neutral. Opponents carry
+ * historical season keys for identity/simulation, but display dates anchor
+ * on the one synthetic season above so all 82 games form a single
+ * Oct-to-Jun calendar (mirrors Cap Rush / Full Court).
  */
 export interface ChallengeCalendarGame extends SeasonCalendarGame {
   readonly gameNumber: number;
@@ -40,16 +45,17 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
   for (let slot = 1; slot <= 82; slot += 1) {
     const entry = run.bracket.schedule[slot - 1];
     const opponent = entry === undefined ? undefined : opponents.get(entry.opponentId);
-    const seasonKey = opponent?.seasonKey ?? '2024-25';
-    const date = seasonCalendarDateFromKey(seasonKey, seasonGameDayOffsetForSlot(slot));
+    const dayOffset = seasonGameDayOffsetForSlot(slot);
+    const date = seasonCalendarDate(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset);
     const result = byGameNumber.get(slot) ?? null;
     games.push({
       key: `challenge-${String(slot)}`,
       gameNumber: slot,
       day: date.getUTCDate(),
-      dateLabel: formatSeasonShortDateFromDate(date),
-      monthKey: seasonMonthKeyFromDate(date),
+      dateLabel: formatSeasonShortDate(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset),
+      monthKey: seasonMonthKey(CHALLENGE_CALENDAR_SEASON_YEAR, dayOffset),
       opponentDisplayName: opponent?.displayName ?? 'Opponent',
+      seasonKey: opponent?.seasonKey ?? null,
       // Bracket fixtures are venue-neutral: no home/away tint or vs/@ prefix.
       isHome: undefined,
       slotLabel: `G${String(slot)}`,

@@ -4,13 +4,13 @@ import {
   idSchema,
   type FullCourtNextGamePlan,
 } from '@hoop-rush/data-contracts';
-import { fullCourtNextGamePlanRecordSchema } from '../schemas/full-court-next-game-plan-record.ts';
+import { fullCourtNextGamePlanRecordSchema } from '../schemas/full-court-record.ts';
 import {
   openTestDatabasePair,
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtNextGamePlanRepository } from './full-court-next-game-plan.ts';
+import { createFullCourtNextGamePlanRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

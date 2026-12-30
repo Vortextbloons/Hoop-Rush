@@ -37,11 +37,6 @@ const kernels: KernelSpec[] = [
     target: '../../packages/engine/src/sim/wasm/possession-wasm.gen.ts',
     extraSources: ['../../packages/engine/src/sim/wasm/possession-layout.gen.rs'],
   },
-  {
-    name: 'CANONICAL',
-    source: '../../packages/data-contracts/src/wasm/canonical.rs',
-    target: '../../packages/data-contracts/src/wasm/canonical-wasm.gen.ts',
-  },
 ];
 for (const kernel of kernels) {
   const source = new URL(kernel.source, import.meta.url);

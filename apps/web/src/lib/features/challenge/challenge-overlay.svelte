@@ -207,7 +207,9 @@
     </div>
 
     {#if phase === 'error' && error}
-      <p class="mt-4 text-sm text-destructive" role="alert">Couldn't finish the run. Try again.</p>
+      <p class="mt-4 text-sm text-destructive" role="alert">
+        Couldn't finish the run. Try again. <span class="text-muted-foreground">{error}</span>
+      </p>
     {/if}
   </div>
 </div>

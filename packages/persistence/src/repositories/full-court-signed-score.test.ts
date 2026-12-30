@@ -19,8 +19,7 @@ import {
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtPlayoffRepository } from './full-court-playoffs.ts';
-import { createFullCourtSeasonRepository } from './full-court-season.ts';
+import { createFullCourtPlayoffRepository, createFullCourtSeasonRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

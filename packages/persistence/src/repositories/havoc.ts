@@ -59,15 +59,21 @@ import {
   readStoredCommand,
   SaveConflictError,
   SaveStaleError,
+  settledAdvanceResult,
 } from './save-envelope.ts';
 import {
-  assertSaveSchemaVersion,
   canonicalEquals,
   commandReceiptMatches,
+  compoundRangeRows,
+  deleteWhereEquals,
   getParsedRecord,
-  listCompletedHistory,
+  makeInvariant,
+  type InvariantFunction,
   parseOptionalRecord,
   parseRecord,
+  parseVersionedRecord,
+  readParsedHistory,
+  runIdOfRow,
 } from './support.ts';
 
 export type {
@@ -191,87 +197,17 @@ function HAVOC_SCOPED_TABLES(db: HoopRushDatabase): Table<unknown>[] {
   ] as Table<unknown>[];
 }
 
-interface ZodIssueLike {
-  readonly code?: unknown;
-  readonly values?: unknown;
-  readonly expected?: unknown;
-  readonly path?: unknown;
-  readonly errors?: unknown;
-}
-
-function collectIssues(
-  issues: readonly ZodIssueLike[],
-  prefix: readonly unknown[],
-  out: { issue: ZodIssueLike; path: readonly unknown[] }[],
-): void {
-  for (const issue of issues) {
-    const path = [...prefix, ...(Array.isArray(issue.path) ? issue.path : [])];
-    out.push({ issue, path });
-    if (Array.isArray(issue.errors)) {
-      collectIssues(issue.errors as ZodIssueLike[], path, out);
-    }
-  }
-}
-
-function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
-  let value: unknown = row;
-  for (const segment of path) {
-    if (typeof value !== 'object' || value === null) return undefined;
-    value = (value as Record<string, unknown>)[segment as string];
-  }
-  return value;
-}
-
-/**
- * Diagnostics for version-literal mismatches (for example a stale
- * `rulesVersion` or `mutationCatalogVersion`). Those mean a balance patch
- * changed scoring since the save was written, so the caller reports
- * `unsupported` instead of `corrupt`; every other failure stays corrupt.
- */
-function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
-  const issues = (error as { issues?: unknown } | null)?.issues;
-  if (!Array.isArray(issues)) return [];
-  const collected: { issue: ZodIssueLike; path: readonly unknown[] }[] = [];
-  collectIssues(issues as ZodIssueLike[], [], collected);
-  const diagnostics = new Set<string>();
-  for (const { issue, path } of collected) {
-    if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
-    const leaf = path[path.length - 1];
-    if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
-    const expectedValues = Array.isArray(issue.values)
-      ? issue.values
-      : issue.expected === undefined
-        ? []
-        : [issue.expected];
-    for (const expected of expectedValues) {
-      if (typeof expected !== 'string') continue;
-      const received = valueAtPath(row, path);
-      const at = path.map((segment) => String(segment)).join('.');
-      diagnostics.add(
-        `${at}: ${received === undefined ? 'missing' : String(received)} does not match current ${expected}`,
-      );
-    }
-  }
-  return [...diagnostics];
-}
-
 function parseStored<T>(schema: z.ZodType<T>, row: unknown, label: string): T {
-  assertSaveSchemaVersion(
+  return parseVersionedRecord({
+    schema,
     row,
-    HAVOC_SAVE_SCHEMA_VERSION,
-    (message) => new HavocPersistenceLoadError('unsupported', [`${label}: ${message}`]),
-  );
-  const parsed = schema.safeParse(row);
-  if (!parsed.success) {
-    const stale = versionLiteralDiagnostics(row, parsed.error);
-    if (stale.length > 0) {
-      throw new HavocPersistenceLoadError('unsupported', [
-        `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed. Discard the stale active run to start fresh (${parsed.error.message})`,
-      ]);
-    }
-    throw new HavocPersistenceLoadError('corrupt', [`${label}: ${parsed.error.message}`]);
-  }
-  return parsed.data;
+    label,
+    expectedVersion: HAVOC_SAVE_SCHEMA_VERSION,
+    unsupported: (message) => new HavocPersistenceLoadError('unsupported', [message]),
+    corrupt: (message) => new HavocPersistenceLoadError('corrupt', [message]),
+    staleVersionMessage: (label, stale, errorMessage) =>
+      `${label}: stored version ${stale.join('; ')}; a balance patch changed scoring so older runs cannot be replayed. Discard the stale active run to start fresh (${errorMessage})`,
+  });
 }
 
 function parseInput<T>(schema: z.ZodType<T>, value: unknown, label: string): T {
@@ -287,9 +223,7 @@ function integrityError(message: string): HavocOutcomeIntegrityError {
   return new HavocOutcomeIntegrityError([message]);
 }
 
-function invariant(condition: unknown, message: string): asserts condition {
-  if (!condition) throw integrityError(message);
-}
+const invariant: InvariantFunction = makeInvariant(integrityError);
 
 function asCommandId(commandId: string): CommandId {
   return commandId as CommandId;
@@ -553,13 +487,12 @@ export class DexieHavocRepository {
       [havocActiveRuns, havocCommands, havocGames, havocRetainedTapes, havocLockedInputs],
       async () => {
         const row: unknown = await havocActiveRuns.get(HAVOC_ACTIVE_RECORD_ID);
-        const runId =
-          typeof row === 'object' && row !== null ? (row as { runId?: unknown }).runId : undefined;
-        if (typeof runId === 'string') {
-          await havocGames.where('runId').equals(runId).delete();
-          await havocCommands.where('runId').equals(runId).delete();
-          await havocRetainedTapes.where('runId').equals(runId).delete();
-          await havocLockedInputs.where('runId').equals(runId).delete();
+        const runId = runIdOfRow(row);
+        if (runId !== null) {
+          await deleteWhereEquals(havocGames, 'runId', runId);
+          await deleteWhereEquals(havocCommands, 'runId', runId);
+          await deleteWhereEquals(havocRetainedTapes, 'runId', runId);
+          await deleteWhereEquals(havocLockedInputs, 'runId', runId);
         }
         await havocActiveRuns.delete(HAVOC_ACTIVE_RECORD_ID);
       },
@@ -691,8 +624,11 @@ export class DexieHavocRepository {
           );
         },
       });
-      if (decision.kind === 'replayed') return decision.result;
-      if (decision.kind === 'conflict') throw new HavocCommandConflictError(result.commandId);
+      const replayed = settledAdvanceResult(
+        decision,
+        () => new HavocCommandConflictError(result.commandId),
+      );
+      if (replayed !== null) return replayed;
 
       if (createShaped) {
         if (active !== null || completed !== null) {
@@ -948,10 +884,12 @@ export class DexieHavocRepository {
   }
 
   async listRunGames(runId: string, variant: HavocVariant): Promise<HavocGameResult[]> {
-    const rows = await this.db.havocGames
-      .where('[runId+variant+gameNumber]')
-      .between([runId, variant, 0], [runId, variant, Number.MAX_SAFE_INTEGER])
-      .toArray();
+    const rows = await compoundRangeRows(
+      this.db.havocGames,
+      '[runId+variant+gameNumber]',
+      [runId, variant, 0],
+      [runId, variant, Number.MAX_SAFE_INTEGER],
+    );
     return rows
       .sort((a, b) => a.gameNumber - b.gameNumber)
       .map(
@@ -1023,15 +961,18 @@ export class DexieHavocRepository {
   }
 
   async listHistory(): Promise<HavocHistoryEntry[]> {
-    const rows = await listCompletedHistory(this.db.havocHistory, 'updatedAtIso');
-    return rows.map((row) => {
-      const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(
-        storedHavocHistoryRowSchema,
-        row,
-        `history ${row.runId}`,
-      );
-      return entry;
-    });
+    return readParsedHistory(
+      this.db.havocHistory,
+      (row) => {
+        const { saveSchemaVersion: _saveSchemaVersion, ...entry } = parseStored(
+          storedHavocHistoryRowSchema,
+          row,
+          `history ${row.runId}`,
+        );
+        return entry;
+      },
+      { index: 'updatedAtIso' },
+    );
   }
 
   async readCompletedRun(

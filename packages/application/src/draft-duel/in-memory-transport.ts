@@ -51,9 +51,9 @@ import {
   broadcastReadiness,
   createRoomCommandRouter,
   emptyGameVotes,
-  hasMatchingReceiptPair,
   membersReadyForGame,
   ORDINAL_ROOM_REJECTION_CODES,
+  pairCompletionReceipt,
   recordGameConfirmation,
   recordGameProposal,
   verifiedGameResult,
@@ -595,11 +595,7 @@ export function createInMemoryDraftDuelTransport(options: {
 
   return {
     ...mechanics,
-    async create(settingsInput) {
-      const created = await createRoom(settingsInput);
-      const record = recordFor(created.snapshot.roomId);
-      return { ...created, snapshot: record.snapshot };
-    },
+    create: createRoom,
     async submitCommand(command) {
       await Promise.resolve();
       return applyCommand(command);
@@ -607,14 +603,8 @@ export function createInMemoryDraftDuelTransport(options: {
     async complete(roomId, receiptId) {
       await Promise.resolve();
       const record = recordFor(roomId);
-      const phase = record.snapshot.phase;
-      if (phase === 'integrity-failed' || phase === 'expired') {
-        return { completed: false, phase };
-      }
-      if (phase !== 'championship') return { completed: false, phase };
-      const receipt = record.receipts.get(receiptId);
-      if (!receipt) return { completed: false, phase };
-      if (!hasMatchingReceiptPair(record.receipts, receiptId)) return { completed: false, phase };
+      const receipt = pairCompletionReceipt(record, receiptId, 'championship');
+      if (!receipt) return { completed: false, phase: record.snapshot.phase };
       record.snapshot = {
         ...record.snapshot,
         confirmedDigest: contentHashSchema.parse(receipt.resultDigest),

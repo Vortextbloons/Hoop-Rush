@@ -11,6 +11,12 @@ import {
   type SimulationPlayer,
 } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../../game/effects.ts';
+import {
+  PLAYOFF_OPENING_PAIRS,
+  advancePlayoffRound,
+  openingSeries,
+  playoffSeriesFields,
+} from '../../league/playoffs.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import { checkFullCourtGameResult, runFullCourtGame } from '../full-court/game.ts';
@@ -19,6 +25,7 @@ import { rewriteRotationForPlayers } from './coaching.ts';
 import {
   clamp,
   computeRewriteStandings,
+  ensurePositiveMinutes,
   finishForLostRound,
   overallOf,
   pickStarters,
@@ -116,24 +123,6 @@ interface SelectedSide {
   minuteTargets: Record<string, number>;
   injuredAtStart: Set<string>;
   starterOut: boolean;
-}
-
-function ensurePositiveMinutes(targets: number[]): void {
-  for (let index = 0; index < targets.length; index += 1) {
-    if ((targets[index] ?? 0) > 0) continue;
-    let donor = -1;
-    for (let candidate = 0; candidate < targets.length; candidate += 1) {
-      if (
-        (targets[candidate] ?? 0) > 1 &&
-        (donor === -1 || (targets[candidate] ?? 0) > (targets[donor] ?? 0))
-      ) {
-        donor = candidate;
-      }
-    }
-    if (donor === -1) break;
-    targets[donor] = (targets[donor] ?? 0) - 1;
-    targets[index] = 1;
-  }
 }
 
 function selectSide(
@@ -605,34 +594,41 @@ function consumeOverride(state: RewriteRunState, gameId: string): void {
 
 function seedPlayoffs(state: RewriteRunState, scenario: RewriteScenario): void {
   const standings = computeRewriteStandings(state, scenario);
-  const series: RewritePlayoffSeries[] = [];
-  const conferences = [
-    { rows: standings.east, prefix: 'e' },
-    { rows: standings.west, prefix: 'w' },
+  // Shared league opening pairings (1v8, 4v5, 3v6, 2v7 per conference),
+  // voiced with Rewrite's `r1-e/w<slot>` series ids. Degenerate scenarios
+  // with fewer than eight teams in a conference keep the historical
+  // partial-bracket behaviour instead of throwing on the missing seed.
+  const conferences: Array<readonly { teamId: string; seed: number }[]> = [
+    standings.east,
+    standings.west,
   ];
-  const matchups: Array<[number, number]> = [
-    [0, 7],
-    [3, 4],
-    [1, 6],
-    [2, 5],
-  ];
-  for (const { rows, prefix } of conferences) {
-    for (const [slot, [highIndex, lowIndex]] of matchups.entries()) {
-      const high = rows[highIndex];
-      const low = rows[lowIndex];
-      if (high === undefined || low === undefined) continue;
-      series.push({
-        seriesId: `r1-${prefix}${String(slot)}`,
-        round: 1,
-        seriesSlot: slot,
-        highSeed: high.seed,
-        lowSeed: low.seed,
-        highTeamId: high.teamId,
-        lowTeamId: low.teamId,
-        games: [],
-      });
-    }
-  }
+  const series =
+    standings.east.length >= 8 && standings.west.length >= 8
+      ? openingSeries(
+          [standings.east, standings.west],
+          (slot, high, low) => {
+            const prefix = slot < 4 ? 'e' : 'w';
+            const localSlot = slot % 4;
+            return matchupSeries(`r1-${prefix}${String(localSlot)}`, 1, localSlot, high, low);
+          },
+          'rewrite playoffs: standings are missing a seed',
+        )
+      : conferences.flatMap((rows, conference) =>
+          PLAYOFF_OPENING_PAIRS.flatMap(([highSeed, lowSeed], slot) => {
+            const high = rows[highSeed - 1];
+            const low = rows[lowSeed - 1];
+            if (high === undefined || low === undefined) return [];
+            return [
+              matchupSeries(
+                `r1-${conference === 0 ? 'e' : 'w'}${String(slot)}`,
+                1,
+                slot,
+                high,
+                low,
+              ),
+            ];
+          }),
+        );
   const userQualified = series.some(
     (entry) => entry.highTeamId === scenario.teamId || entry.lowTeamId === scenario.teamId,
   );
@@ -641,10 +637,6 @@ function seedPlayoffs(state: RewriteRunState, scenario: RewriteScenario): void {
     championTeamId: null,
     userFinish: userQualified ? null : 'missed',
   };
-}
-
-function winnerSeed(series: RewritePlayoffSeries, winnerTeamId: string): number {
-  return winnerTeamId === series.highTeamId ? series.highSeed : series.lowSeed;
 }
 
 function matchupSeries(
@@ -658,104 +650,83 @@ function matchupSeries(
   const low = high === first ? second : first;
   return {
     seriesId,
-    round,
-    seriesSlot,
-    highSeed: high.seed,
-    lowSeed: low.seed,
-    highTeamId: high.teamId,
-    lowTeamId: low.teamId,
+    ...playoffSeriesFields(round, seriesSlot, high, low),
     games: [],
   };
 }
 
 function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario): void {
-  const byId = new Map(state.playoffs.series.map((series) => [series.seriesId, series]));
-  const winnerOf = (seriesId: string): string | null => {
-    const series = byId.get(seriesId);
-    return series === undefined ? null : seriesWinner(scenario, series);
-  };
-  const seedOfWinner = (seriesId: string, winner: string): number => {
-    const series = byId.get(seriesId);
-    return series === undefined ? 8 : winnerSeed(series, winner);
-  };
+  const winnerOfSeries = (series: RewritePlayoffSeries): string | null =>
+    seriesWinner(scenario, series);
   const roundDone = (round: number): boolean => {
     const roundSeries = state.playoffs.series.filter((series) => series.round === round);
-    return (
-      roundSeries.length > 0 &&
-      roundSeries.every((series) => seriesWinner(scenario, series) !== null)
-    );
+    return roundSeries.length > 0 && roundSeries.every((series) => winnerOfSeries(series) !== null);
   };
   const hasRound = (round: number): boolean =>
     state.playoffs.series.some((series) => series.round === round);
+  // A team's bracket seed never changes between rounds, so the rows the
+  // shared round advancer looks winners up in come from the series played.
+  const rows = new Map<string, { teamId: string; seed: number }>();
+  for (const series of state.playoffs.series) {
+    rows.set(series.highTeamId, { teamId: series.highTeamId, seed: series.highSeed });
+    rows.set(series.lowTeamId, { teamId: series.lowTeamId, seed: series.lowSeed });
+  }
+  const conferenceSeries = (round: number, prefix: 'e' | 'w'): RewritePlayoffSeries[] =>
+    state.playoffs.series
+      .filter(
+        (series) =>
+          series.round === round && series.seriesId.startsWith(`r${String(round)}-${prefix}`),
+      )
+      .sort((left, right) => left.seriesSlot - right.seriesSlot);
 
   if (roundDone(1) && !hasRound(2)) {
-    const pairs: Array<[number, string, string, string]> = [
-      [0, 'r1-e0', 'r1-e1', 'e'],
-      [1, 'r1-e2', 'r1-e3', 'e'],
-      [0, 'r1-w0', 'r1-w1', 'w'],
-      [1, 'r1-w2', 'r1-w3', 'w'],
-    ];
-    for (const [slot, firstId, secondId, prefix] of pairs) {
-      const firstWinner = winnerOf(firstId);
-      const secondWinner = winnerOf(secondId);
-      if (firstWinner === null || secondWinner === null) continue;
+    for (const prefix of ['e', 'w'] as const) {
+      const previous = conferenceSeries(1, prefix);
+      // Degenerate partial brackets keep the historical no-op.
+      if (previous.length < 2 || previous.length % 2 !== 0) continue;
       state.playoffs.series.push(
-        matchupSeries(
-          `r2-${prefix}${String(slot)}`,
-          2,
-          slot,
-          {
-            teamId: firstWinner,
-            seed: seedOfWinner(firstId, firstWinner),
-          },
-          {
-            teamId: secondWinner,
-            seed: seedOfWinner(secondId, secondWinner),
-          },
-        ),
+        ...advancePlayoffRound({
+          round: 2,
+          previous,
+          rows,
+          finalsRound: 4,
+          winnerOf: winnerOfSeries,
+          seriesOf: (round, slot, high, low) =>
+            matchupSeries(`r2-${prefix}${String(slot)}`, round, slot, high, low),
+        }),
       );
     }
     return;
   }
   if (roundDone(2) && !hasRound(3)) {
-    const eastA = winnerOf('r2-e0');
-    const eastB = winnerOf('r2-e1');
-    const westA = winnerOf('r2-w0');
-    const westB = winnerOf('r2-w1');
-    if (eastA !== null && eastB !== null) {
+    for (const prefix of ['e', 'w'] as const) {
+      const previous = conferenceSeries(2, prefix);
+      if (previous.length < 2 || previous.length % 2 !== 0) continue;
       state.playoffs.series.push(
-        matchupSeries(
-          'r3-e0',
-          3,
-          0,
-          { teamId: eastA, seed: seedOfWinner('r2-e0', eastA) },
-          {
-            teamId: eastB,
-            seed: seedOfWinner('r2-e1', eastB),
-          },
-        ),
-      );
-    }
-    if (westA !== null && westB !== null) {
-      state.playoffs.series.push(
-        matchupSeries(
-          'r3-w0',
-          3,
-          0,
-          { teamId: westA, seed: seedOfWinner('r2-w0', westA) },
-          {
-            teamId: westB,
-            seed: seedOfWinner('r2-w1', westB),
-          },
-        ),
+        ...advancePlayoffRound({
+          round: 3,
+          previous,
+          rows,
+          finalsRound: 4,
+          winnerOf: winnerOfSeries,
+          seriesOf: (round, slot, high, low) =>
+            matchupSeries(`r3-${prefix}${String(slot)}`, round, slot, high, low),
+        }),
       );
     }
     return;
   }
   if (roundDone(3) && !hasRound(4)) {
-    const eastWinner = winnerOf('r3-e0');
-    const westWinner = winnerOf('r3-w0');
+    const byId = new Map(state.playoffs.series.map((series) => [series.seriesId, series]));
+    const eastFinal = byId.get('r3-e0');
+    const westFinal = byId.get('r3-w0');
+    if (eastFinal === undefined || westFinal === undefined) return;
+    const eastWinner = winnerOfSeries(eastFinal);
+    const westWinner = winnerOfSeries(westFinal);
     if (eastWinner === null || westWinner === null) return;
+    // Rewrite's historical Finals home-court rule: better win percentage,
+    // then point differential, then points scored (East wins a full tie) —
+    // deliberately not the league head-to-head chain.
     const standings = computeRewriteStandings(state, scenario);
     const rowOf = (teamId: string) =>
       [...standings.east, ...standings.west].find((row) => row.teamId === teamId);
@@ -769,27 +740,29 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
           (eastRow.pointDifferential > westRow.pointDifferential ||
             (eastRow.pointDifferential === westRow.pointDifferential &&
               eastRow.pointsFor >= westRow.pointsFor))));
-    const eastSeed = eastRow?.seed ?? seedOfWinner('r3-e0', eastWinner);
-    const westSeed = westRow?.seed ?? seedOfWinner('r3-w0', westWinner);
-    const high = eastBetter
-      ? { teamId: eastWinner, seed: eastSeed }
-      : { teamId: westWinner, seed: westSeed };
-    const low = eastBetter
-      ? { teamId: westWinner, seed: westSeed }
-      : { teamId: eastWinner, seed: eastSeed };
-    state.playoffs.series.push({
-      seriesId: 'r4-f0',
-      round: 4,
-      seriesSlot: 0,
-      highSeed: high.seed,
-      lowSeed: low.seed,
-      highTeamId: high.teamId,
-      lowTeamId: low.teamId,
-      games: [],
-    });
+    const eastSeed = eastRow?.seed ?? rows.get(eastWinner)?.seed ?? 8;
+    const westSeed = westRow?.seed ?? rows.get(westWinner)?.seed ?? 8;
+    const finalsRows = new Map([
+      [eastWinner, { teamId: eastWinner, seed: eastSeed }],
+      [westWinner, { teamId: westWinner, seed: westSeed }],
+    ]);
+    state.playoffs.series.push(
+      ...advancePlayoffRound({
+        round: 4,
+        previous: [eastFinal, westFinal],
+        rows: finalsRows,
+        finalsRound: 4,
+        winnerOf: winnerOfSeries,
+        finalsHomeCourtId: () => (eastBetter ? eastWinner : westWinner),
+        seriesOf: (round, slot, high, low) => ({
+          seriesId: 'r4-f0',
+          ...playoffSeriesFields(round, slot, high, low),
+          games: [],
+        }),
+      }),
+    );
   }
 }
-
 /** Simulates one game in every undecided series. Returns true when a champion is decided. */
 function simulatePlayoffStep(
   state: RewriteRunState,

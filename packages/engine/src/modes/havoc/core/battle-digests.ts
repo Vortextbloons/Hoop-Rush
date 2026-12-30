@@ -9,7 +9,6 @@ import {
   canonicalJson,
   canonicalJsonDataDigest,
   hasCachedCanonicalJson,
-  havocDigestSchema,
   seasonDigestHex,
   seasonDigestState,
   type SeasonDigestState,
@@ -59,7 +58,9 @@ function teamJsonOf(team: HavocBattleTeamInput): string {
 }
 
 export function digestOf(prefix: string, value: JsonData): string {
-  return havocDigestSchema.parse(canonicalJsonDataDigest(prefix, value));
+  // canonicalDigestText always returns a 32-char lowercase hex digest, so a
+  // Zod regex parse here would only re-validate engine-produced hex.
+  return canonicalJsonDataDigest(prefix, value);
 }
 
 function hasCachedTeamFragments(team: HavocBattleTeamInput): boolean {
@@ -108,7 +109,8 @@ export function havocBattleGameInputDigest(input: HavocBattleInput): string {
     }
     const afterSeed = `,"variant":${JSON.stringify(input.variant)},"versionSet":${canonicalJson(input.versionSet)}}`;
     const middle = `${String(input.gameNumber)},"home":${homeJson}${tail.suffix}${JSON.stringify(input.seed)}${afterSeed}`;
-    return havocDigestSchema.parse(seasonDigestHex(middle, prefixState));
+    // seasonDigestHex is hex32 x4 by construction; no redundant Zod parse.
+    return seasonDigestHex(middle, prefixState);
   }
   return digestOf(HAVOC_BATTLE_INPUT_DIGEST_PREFIX, input);
 }

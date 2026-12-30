@@ -3,6 +3,7 @@ import {
   assertExpectedRevision,
   assertOutcomeIdentity,
   assertOutcomeRevisions,
+  settledAdvanceResult,
   type OutcomeReceiptShape,
 } from './save-envelope.ts';
 
@@ -121,6 +122,16 @@ describe('assertOutcomeRevisions', () => {
     expect(() =>
       assertOutcomeRevisions({ result: rejected, stateRevision: 3, messages, fail }),
     ).toThrow('rejected state mismatch');
+  });
+
+  test('settledAdvanceResult replays, conflicts, and defers new/stale decisions', () => {
+    const onConflict = (): Error => new Error('conflict!');
+    expect(settledAdvanceResult({ kind: 'replayed', result: 'done' }, onConflict)).toBe('done');
+    expect(() => settledAdvanceResult({ kind: 'conflict' }, onConflict)).toThrow('conflict!');
+    expect(settledAdvanceResult({ kind: 'new' }, onConflict)).toBeNull();
+    expect(
+      settledAdvanceResult({ kind: 'stale', expectedHead: 1, currentHead: 2 }, onConflict),
+    ).toBeNull();
   });
 
   test('falls back to the rejected message when no state message is supplied', () => {

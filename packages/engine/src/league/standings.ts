@@ -5,7 +5,7 @@ import {
   type CapRushConference,
   type CapRushDivision,
 } from '@hoop-rush/data-contracts';
-import { resolveConferenceTieGroup } from './tiebreak.ts';
+import { compareCodeUnits, resolveConferenceTieGroup } from './tiebreak.ts';
 import type { LeagueAlignment, LeagueFieldTeam } from './types.ts';
 
 interface HeadToHeadRecord {
@@ -156,6 +156,90 @@ export function conferenceStandingOf<Conference extends string, Division extends
     seed,
     qualified: seed <= playoffTeams,
   };
+}
+
+/** Win percentage rounded to three decimals; 0 with no games played. */
+export function winPctRounded(wins: number, gamesPlayed: number): number {
+  return gamesPlayed === 0 ? 0 : Math.round((wins / gamesPlayed) * 1000) / 1000;
+}
+
+/**
+ * Signed current streak after one result: same sign extends the run, the
+ * opposite sign restarts it at ±1, and zero starts at ±1.
+ */
+export function nextStreakValue(streak: number, result: 1 | -1): number {
+  if (streak === 0) return result;
+  return Math.sign(streak) === result ? streak + result : result;
+}
+
+export interface SimpleStandingLine {
+  readonly teamId: string;
+  readonly winPct: number;
+  readonly pointDifferential: number;
+  readonly pointsFor: number;
+}
+
+/**
+ * Plain standings order used by modes without head-to-head tiebreaks:
+ * win percentage, then point differential, then points scored, then team id.
+ */
+export function compareSimpleStandings(
+  left: SimpleStandingLine,
+  right: SimpleStandingLine,
+): number {
+  return (
+    right.winPct - left.winPct ||
+    right.pointDifferential - left.pointDifferential ||
+    right.pointsFor - left.pointsFor ||
+    compareCodeUnits(left.teamId, right.teamId)
+  );
+}
+
+export interface TeamGameLine {
+  readonly phase: string;
+  readonly homeTeamId: string;
+  readonly awayTeamId: string;
+  readonly homePoints: number;
+  readonly awayPoints: number;
+}
+
+export interface TeamRecord {
+  readonly wins: number;
+  readonly losses: number;
+  readonly gamesPlayed: number;
+  readonly pointDifferential: number;
+}
+
+/**
+ * One team's record over completed games, optionally restricted to a phase
+ * and to its most recent `last` matching games. A tied score counts as a
+ * loss for the home side (and a win for the away side), matching the
+ * historical tally in every mode that completed games cannot tie.
+ */
+export function teamRecordOfGames(
+  games: readonly TeamGameLine[],
+  teamId: string,
+  options?: { readonly phase?: string; readonly last?: number },
+): TeamRecord {
+  let wins = 0;
+  let losses = 0;
+  let pointDifferential = 0;
+  const matching = games.filter(
+    (game) =>
+      (options?.phase === undefined || game.phase === options.phase) &&
+      (game.homeTeamId === teamId || game.awayTeamId === teamId),
+  );
+  const selected =
+    options?.last === undefined ? matching : matching.slice(-Math.max(0, options.last));
+  for (const game of selected) {
+    const isHome = game.homeTeamId === teamId;
+    const teamPoints = isHome ? game.homePoints : game.awayPoints;
+    const opponentPoints = isHome ? game.awayPoints : game.homePoints;
+    pointDifferential += teamPoints - opponentPoints;
+    if (teamPoints > opponentPoints) wins += 1;
+    else losses += 1;
+  }
+  return { wins, losses, gamesPlayed: wins + losses, pointDifferential };
 }
 
 export function playoffSeedsOf(

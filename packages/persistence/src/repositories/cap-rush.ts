@@ -66,15 +66,21 @@ import {
   SaveConflictError,
   SaveLoadError,
   SaveStaleError,
+  settledAdvanceResult,
 } from './save-envelope.ts';
 import {
   assertSaveSchemaVersion,
   canonicalEquals,
+  deleteWhereEquals,
   getParsedRecord,
-  listCompletedHistory,
+  makeInvariant,
+  type InvariantFunction,
   parseOptionalRecord,
   parseRecord,
+  parseVersionedRecord,
+  readParsedHistory,
   rowsWhereEquals,
+  runIdOfRow,
   saveSchemaVersionOf,
   scopedNumericRows,
   type ParseableSchema,
@@ -177,85 +183,27 @@ function isReadableSaveSchemaVersion(row: unknown): boolean {
   return saveSchemaVersionOf(row) === CAP_RUSH_SAVE_SCHEMA_VERSION;
 }
 
-interface ZodIssueLike {
-  readonly code?: unknown;
-  readonly values?: unknown;
-  readonly expected?: unknown;
-  readonly path?: unknown;
-  readonly errors?: unknown;
-}
-
-function collectIssues(
-  issues: readonly ZodIssueLike[],
-  prefix: readonly unknown[],
-  out: { issue: ZodIssueLike; path: readonly unknown[] }[],
-): void {
-  for (const issue of issues) {
-    const path = [...prefix, ...(Array.isArray(issue.path) ? issue.path : [])];
-    out.push({ issue, path });
-    if (Array.isArray(issue.errors)) {
-      collectIssues(issue.errors as ZodIssueLike[], path, out);
-    }
-  }
-}
-
-function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
-  let value = row;
-  for (const segment of path) {
-    if (typeof value !== 'object' || value === null) return undefined;
-    value = (value as Record<string, unknown>)[segment as string];
-  }
-  return value;
-}
-
-/**
- * Diagnostics for version-literal mismatches (for example a stale
- * `rulesVersion`, `salaryCurveVersion`, or postseason `version`). Those mean
- * the save predates the current format, so the caller reports `unsupported`
- * instead of `malformed`; every other parse failure stays malformed.
- */
-function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
-  const issues = (error as { issues?: unknown } | null)?.issues;
-  if (!Array.isArray(issues)) return [];
-  const collected: { issue: ZodIssueLike; path: readonly unknown[] }[] = [];
-  collectIssues(issues as ZodIssueLike[], [], collected);
-  const diagnostics = new Set<string>();
-  for (const { issue, path } of collected) {
-    if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
-    const leaf = path[path.length - 1];
-    if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
-    const expectedValues = Array.isArray(issue.values)
-      ? issue.values
-      : issue.expected === undefined
-        ? []
-        : [issue.expected];
-    for (const expected of expectedValues) {
-      if (typeof expected !== 'string') continue;
-      const received = valueAtPath(row, path);
-      const at = path.map((segment) => String(segment)).join('.');
-      diagnostics.add(
-        `${at}: ${received === undefined ? 'missing' : String(received)} does not match current ${expected}`,
-      );
-    }
-  }
-  return [...diagnostics];
-}
-
-function parseWithVersionMapping<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  const parsed = schema.safeParse(row);
-  if (parsed.success) return parsed.data;
-  const stale = versionLiteralDiagnostics(row, parsed.error);
-  if (stale.length > 0) throw unsupported(`${label}: ${stale.join('; ')}`);
-  throw malformed(`${label}: ${parsed.error.message}`);
-}
-
 function parseStored<T>(schema: ParseableSchema<T>, row: unknown, label: string): T {
-  assertSaveSchemaVersion(row, CAP_RUSH_SAVE_SCHEMA_VERSION, unsupported);
-  return parseWithVersionMapping(schema, row, label);
+  return parseVersionedRecord({
+    schema,
+    row,
+    label,
+    expectedVersion: CAP_RUSH_SAVE_SCHEMA_VERSION,
+    unsupported,
+    corrupt: malformed,
+  });
 }
 
-function invariant(condition: unknown, message: string): asserts condition {
-  if (!condition) throw malformed(message);
+const invariant: InvariantFunction = makeInvariant(malformed);
+
+function parseDraftState(row: unknown): CapRushDraftState {
+  return parseVersionedRecord({
+    schema: capRushDraftStateSchema,
+    row,
+    label: 'active cap rush draft',
+    unsupported,
+    corrupt: malformed,
+  });
 }
 
 interface ActiveDraftEnvelope {
@@ -302,11 +250,7 @@ export class DexieCapRushRepository {
   private async hydrateDraft(parsed: StoredCapRushDraftProgressRow): Promise<CapRushDraftState> {
     const reference = parsed.draft.locked;
     if (reference === null) {
-      return parseWithVersionMapping(
-        capRushDraftStateSchema,
-        parsed.draft,
-        'active cap rush draft',
-      );
+      return parseDraftState(parsed.draft);
     }
     const stored = await getParsedRecord(this.db.capRushLockedInputs, parsed.runId, (row) =>
       parseStored(
@@ -324,7 +268,7 @@ export class DexieCapRushRepository {
       throw malformed('stored cap rush locked inputs do not match the saved draft');
     }
     const draft = { ...parsed.draft, locked: stored.locked };
-    return parseWithVersionMapping(capRushDraftStateSchema, draft, 'active cap rush draft');
+    return parseDraftState(draft);
   }
 
   private readonly lockedDigests = new WeakMap<object, string>();
@@ -633,8 +577,11 @@ export class DexieCapRushRepository {
           incomingPayloadOf: (incoming) => [incoming.command, incoming.status],
           resultOf: (row) => row.result,
         });
-        if (decision.kind === 'replayed') return decision.result;
-        if (decision.kind === 'conflict') throw new CapRushCommandConflictError(result.commandId);
+        const replayed = settledAdvanceResult(
+          decision,
+          () => new CapRushCommandConflictError(result.commandId),
+        );
+        if (replayed !== null) return replayed;
 
         if (command.command !== 'accept-cap-rush-league-games') {
           const pendingPlayback = await this.db.capRushPlaybackEvidence
@@ -915,19 +862,18 @@ export class DexieCapRushRepository {
         const row: unknown = await this.db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
         await this.db.capRushActive.delete(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
         if (row === undefined) return;
-        const runId =
-          typeof row === 'object' && row !== null ? (row as { runId?: unknown }).runId : undefined;
-        if (typeof runId !== 'string') return;
+        const runId = runIdOfRow(row);
+        if (runId === null) return;
         const completed =
           (await this.db.capRushReports.get(runId as Id)) !== undefined ||
           (await this.db.capRushHistory.get(runId as Id)) !== undefined;
-        await this.db.capRushCommands.where('runId').equals(runId).delete();
-        await this.db.capRushPlaybackCursors.where('runId').equals(runId).delete();
-        await this.db.capRushPlaybackEvidence.where('runId').equals(runId).delete();
+        await deleteWhereEquals(this.db.capRushCommands, 'runId', runId);
+        await deleteWhereEquals(this.db.capRushPlaybackCursors, 'runId', runId);
+        await deleteWhereEquals(this.db.capRushPlaybackEvidence, 'runId', runId);
         await this.db.capRushLockedInputs.delete(runId as Id);
         if (completed) return;
-        await this.db.capRushPlayoffGames.where('runId').equals(runId).delete();
-        await this.db.capRushLeagueGames.where('runId').equals(runId).delete();
+        await deleteWhereEquals(this.db.capRushPlayoffGames, 'runId', runId);
+        await deleteWhereEquals(this.db.capRushLeagueGames, 'runId', runId);
       },
     );
   }
@@ -1018,12 +964,13 @@ export class DexieCapRushRepository {
   }
 
   async listHistory(): Promise<CapRushHistoryEntry[]> {
-    const rows = await listCompletedHistory(this.db.capRushHistory, 'completedAtIso');
     // Runs written by an older save schema are abandoned: keep the list usable
     // instead of failing on the first stale row.
-    return rows
-      .filter(isReadableSaveSchemaVersion)
-      .map((row) => this.historyEntryOf(row, 'cap rush history'));
+    return readParsedHistory(
+      this.db.capRushHistory,
+      (row) => this.historyEntryOf(row, 'cap rush history'),
+      { index: 'completedAtIso', include: isReadableSaveSchemaVersion },
+    );
   }
 
   async readReport(runId: string): Promise<CapRushReport | null> {

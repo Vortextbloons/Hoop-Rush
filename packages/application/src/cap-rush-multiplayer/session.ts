@@ -14,6 +14,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { canonicalJson, playerIdSchema } from '@hoop-rush/data-contracts';
 import { CoalescedTask, SessionEvents } from '../runtime/index.ts';
+import { CommandRecovery } from '../multiplayer/command-execution.ts';
 import {
   capRushMultiplayerLockDigest,
   capRushMultiplayerStateDigest,
@@ -85,13 +86,24 @@ export interface CapRushMultiplayerSessionView {
   readonly localOnline: boolean;
 }
 
+/**
+ * Cap Rush deliberately does not extend `RoomSession`: its pinned lifecycle
+ * differs from the series base in attach shortcuts (`resume`/`initialSync`
+ * with subscription only after the first sync), a rejecting
+ * `refresh(queueIfRunning)`, checkpoint fetches keyed by
+ * `snapshot.commandCount`, snapshot-authoritative state (no local replay or
+ * repository), a seat fixed at construction, and no-op snapshot
+ * suppression. Shared ownership comes from `SessionEvents`,
+ * `CoalescedTask`, and `CommandRecovery`; command submission keeps its
+ * pending-ID recovery search and stale-revision retry policy.
+ */
 export class CapRushMultiplayerSession {
   private readonly events = new SessionEvents<never>();
   private readonly refreshTask = new CoalescedTask(() => this.fetch());
+  private readonly recovery = new CommandRecovery();
   private snapshot: CapRushMultiplayerRoomSnapshot | null = null;
   private state: CapRushMultiplayerState;
   private commands: CapRushMultiplayerCommand[] = [];
-  private readonly commandIds = new Map<string, string>();
   private unsubscribe: (() => void) | null = null;
   private disposed = false;
   private readonly deps: CapRushMultiplayerSessionDeps;
@@ -437,10 +449,9 @@ export class CapRushMultiplayerSession {
   private async send(
     payload: CapRushMultiplayerCommandPayload,
   ): Promise<CapRushMultiplayerCommandReceipt> {
-    const key = canonicalJson(payload);
     // A command that never produced a definitive receipt keeps its ID, so an explicit retry of
     // the same intent can recover an ambiguous commit instead of creating a duplicate.
-    const pendingId = this.commandIds.get(key);
+    const pendingId = this.recovery.pendingId(payload);
     if (pendingId !== undefined) {
       const history = await this.deps.transport.sync(this.deps.roomId, -1);
       if (this.isDisposed()) throw new Error('the room session was disposed');
@@ -450,7 +461,7 @@ export class CapRushMultiplayerSession {
           command.commandId === pendingId && command.actorParticipantId === this.deps.seat,
       );
       if (committed !== undefined) {
-        this.commandIds.delete(key);
+        this.recovery.settled(payload);
         this.error = null;
         return {
           roomId: committed.roomId,
@@ -462,8 +473,7 @@ export class CapRushMultiplayerSession {
         };
       }
     }
-    const commandId = pendingId ?? this.deps.newCommandId();
-    this.commandIds.set(key, commandId);
+    const commandId = this.recovery.id(payload, () => this.deps.newCommandId());
     let receipt: CapRushMultiplayerCommandReceipt;
     let attempts = 0;
     for (;;) {
@@ -486,7 +496,7 @@ export class CapRushMultiplayerSession {
       await this.refresh(false);
       if (this.isDisposed()) return receipt;
     }
-    this.commandIds.delete(key);
+    this.recovery.settled(payload);
     if (!receipt.accepted) {
       this.error = receipt.rejectionCode;
     } else {

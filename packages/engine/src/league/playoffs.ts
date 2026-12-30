@@ -44,6 +44,52 @@ export function playoffSeriesFields(
   };
 }
 
+export interface SeriesWinEvidence {
+  readonly highTeamId: string;
+  readonly lowTeamId: string;
+  readonly games: readonly { readonly winnerTeamId: string }[];
+}
+
+/** Wins for one side of a series, counted from per-game winner evidence. */
+export function seriesWinsOf(series: SeriesWinEvidence, teamId: string): number {
+  return series.games.filter((game) => game.winnerTeamId === teamId).length;
+}
+
+/** Wins needed to clinch a best-of series (best-of-5 -> 3, best-of-7 -> 4). */
+export function winsNeededForBestOf(bestOf: number): number {
+  return Math.floor(bestOf / 2) + 1;
+}
+
+/**
+ * Series winner under an explicit wins-needed threshold. Modes whose series
+ * lengths vary by round (e.g. a best-of-5 opener) pass their own threshold;
+ * modes with a fixed length keep using `capRushSeriesWinner`.
+ */
+export function seriesWinnerOf(series: SeriesWinEvidence, neededWins: number): string | null {
+  if (seriesWinsOf(series, series.highTeamId) >= neededWins) return series.highTeamId;
+  if (seriesWinsOf(series, series.lowTeamId) >= neededWins) return series.lowTeamId;
+  return null;
+}
+
+const BEST_OF_FIVE_HIGH_HOME: readonly boolean[] = [true, true, false, false, true];
+const BEST_OF_SEVEN_HIGH_HOME: readonly boolean[] = [true, true, false, false, true, false, true];
+
+/**
+ * Home team for a 1-based playoff ordinal: 2-2-1 in a best-of-5 and
+ * 2-2-1-1-1 in a best-of-7 (any other length uses the best-of-7 pattern).
+ * Ordinals past the pattern fall back to the high seed, matching the
+ * historical Rewrite behaviour this generalizes.
+ */
+export function playoffHomeTeamIdOf(
+  highTeamId: string,
+  lowTeamId: string,
+  ordinal: number,
+  bestOf: number,
+): string {
+  const highHomes = bestOf === 5 ? BEST_OF_FIVE_HIGH_HOME : BEST_OF_SEVEN_HIGH_HOME;
+  return highHomes[ordinal - 1] === false ? lowTeamId : highTeamId;
+}
+
 interface FinalsStanding {
   readonly teamId: string;
   readonly wins: number;
@@ -219,6 +265,8 @@ export function advancePlayoffRound<
   readonly finalsRound: number;
   readonly seriesOf: (round: number, seriesSlot: number, high: Row, low: Row) => Series;
   readonly finalsHomeCourtId?: (left: Row, right: Row) => string;
+  /** Series-winner rule; defaults to the fixed-length Cap Rush rule. */
+  readonly winnerOf?: (series: Series) => string | null;
   readonly incompleteSeriesMessage?: (series: Series) => string;
   readonly unknownWinnerMessage?: (teamId: string) => string;
   readonly incompletePairMessage?: string;
@@ -229,8 +277,9 @@ export function advancePlayoffRound<
   } else {
     for (const [teamId, row] of input.rows as ReadonlyMap<string, Row>) rowsById.set(teamId, row);
   }
+  const winnerOf = input.winnerOf ?? capRushSeriesWinner;
   const winners = input.previous.map((series) => {
-    const winnerId = capRushSeriesWinner(series);
+    const winnerId = winnerOf(series);
     if (winnerId === null) {
       throw new Error(
         input.incompleteSeriesMessage?.(series) ??
@@ -264,9 +313,10 @@ export function advancePlayoffRound<
 export function nextUnfinishedPlayoffSeries<Series extends PlayoffSeriesEvidence>(
   series: readonly Series[],
   round: number,
+  winnerOf: (series: Series) => string | null = capRushSeriesWinner,
 ): Series | undefined {
   return series
-    .filter((entry) => entry.round === round && capRushSeriesWinner(entry) === null)
+    .filter((entry) => entry.round === round && winnerOf(entry) === null)
     .sort(
       (left, right) => left.games.length - right.games.length || left.seriesSlot - right.seriesSlot,
     )[0];

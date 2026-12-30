@@ -16,7 +16,7 @@ import {
   havocBattleInputSchema,
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import { battleToSoloResult } from '../havoc/core/battle-adapters.ts';
+import { battleToSoloResultValidated } from '../havoc/core/battle-adapters.ts';
 import {
   simulateHavocBattleSummary,
   simulateValidatedHavocBattleGame,
@@ -101,7 +101,7 @@ export function simulateCapRushPlayoffGame(input: {
   const battle = fullBattle ?? simulateHavocBattleSummary(battleInput, input.context, { apron });
   const inputDigest = battle.result.inputDigest;
   const userResult =
-    humanSide === null ? null : battleToSoloResult(battle.result, humanSide, inputDigest);
+    humanSide === null ? null : battleToSoloResultValidated(battle.result, humanSide, inputDigest);
   const resultDigest =
     userResult === null
       ? havocBattleGameResultDigest(battle.result)

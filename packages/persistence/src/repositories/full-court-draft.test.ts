@@ -29,8 +29,8 @@ import {
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
 import type { HoopRushDatabase } from './dexie.ts';
-import { DexieFullCourtDraftRepository } from './full-court-draft.ts';
-import type { StoredFullCourtSeasonCheckpoint } from '../schemas/full-court-season-record.ts';
+import { DexieFullCourtDraftRepository } from './full-court.ts';
+import type { StoredFullCourtSeasonCheckpoint } from '../schemas/full-court-record.ts';
 
 afterEach(restoreIndexedDb);
 

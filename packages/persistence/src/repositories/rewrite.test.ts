@@ -399,7 +399,7 @@ test('listRunSummaries projects legacy grades and records and preserves stored s
   }
 });
 
-test('version 33 keeps version-32 saves and adds rewrite tables', async () => {
+test('version 34 keeps version-32 saves and adds rewrite tables', async () => {
   resetIndexedDb();
   const name = testDatabaseName('rewrite-v32-upgrade');
   const old = new Dexie(name);
@@ -416,7 +416,9 @@ test('version 33 keeps version-32 saves and adds rewrite tables', async () => {
 
   const current = new HoopRushDatabase(name);
   await current.open();
-  expect(current.verno).toBe(33);
+  // Opening at the current version passes through the v33 rewrite tables and
+  // the v34 league-table drop without touching older saves or profiles.
+  expect(current.verno).toBe(34);
   expect(await current.table('profileSelection').get('selection')).toEqual({
     id: 'selection',
     profileId: 'keep-me',

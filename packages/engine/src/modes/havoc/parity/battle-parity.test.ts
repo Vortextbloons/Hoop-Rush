@@ -19,7 +19,7 @@ import {
   havocBattleGameResultDigest,
   havocBattleGameTapeDigest,
 } from '../core/battle-digests.ts';
-import { simulateAuditedHavocBattleGame } from '../core/battle-game.ts';
+import { simulateAuditedHavocBattleGame } from '../core/battle-game-audited.ts';
 import { simulateAuditedHavocGame } from '../solo/simulate.ts';
 import fixtureJson from './fixtures/battle-parity.golden.json';
 

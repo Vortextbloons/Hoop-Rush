@@ -34,7 +34,9 @@ import {
   getParsedRecord,
   listCompletedHistory,
   putResultPreservingVerified,
+  putResultVerifiedFlagIfChanged,
   recordSeriesCompletionProfile,
+  rowsWhereEqualsSorted,
   saveActiveVerification,
 } from './support.ts';
 
@@ -104,7 +106,12 @@ export class DexieDraftDuelRepository {
     );
   }
   async loadCommands(roomId: string): Promise<DraftDuelCommand[]> {
-    const rows = await this.db.draftDuelCommands.where('roomId').equals(roomId).sortBy('ordinal');
+    const rows = await rowsWhereEqualsSorted(
+      this.db.draftDuelCommands,
+      'roomId',
+      roomId,
+      'ordinal',
+    );
     return rows.map((row) => storedDraftDuelCommandRowSchema.parse(row).command);
   }
   async saveResult(output: DraftDuelGameOutput): Promise<void> {
@@ -125,7 +132,12 @@ export class DexieDraftDuelRepository {
     });
   }
   async loadResults(roomId: string): Promise<StoredDraftDuelResultRow[]> {
-    const rows = await this.db.draftDuelResults.where('roomId').equals(roomId).sortBy('gameNumber');
+    const rows = await rowsWhereEqualsSorted(
+      this.db.draftDuelResults,
+      'roomId',
+      roomId,
+      'gameNumber',
+    );
     return rows.map((row) => storedDraftDuelResultRowSchema.parse(row));
   }
   async saveVerification(
@@ -141,12 +153,12 @@ export class DexieDraftDuelRepository {
           storedDraftDuelActiveSchema.parse(row),
         );
         for (const entry of verification) {
-          const row = await this.db.draftDuelResults.get([roomId, entry.gameNumber]);
-          if (row === undefined) continue;
-          const parsedRow = storedDraftDuelResultRowSchema.parse(row);
-          const verified = entry.status === 'verified';
-          if (parsedRow.verified === verified) continue;
-          await this.db.draftDuelResults.put({ ...parsedRow, verified });
+          await putResultVerifiedFlagIfChanged(
+            this.db.draftDuelResults,
+            [roomId, entry.gameNumber],
+            (row) => storedDraftDuelResultRowSchema.parse(row),
+            () => entry.status === 'verified',
+          );
         }
       },
     );

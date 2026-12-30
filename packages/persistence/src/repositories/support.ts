@@ -55,6 +55,129 @@ export function assertSaveSchemaVersion(
   }
 }
 
+interface ZodIssueLike {
+  readonly code?: unknown;
+  readonly values?: unknown;
+  readonly expected?: unknown;
+  readonly path?: unknown;
+  readonly errors?: unknown;
+}
+
+function collectIssues(
+  issues: readonly ZodIssueLike[],
+  prefix: readonly unknown[],
+  out: { issue: ZodIssueLike; path: readonly unknown[] }[],
+): void {
+  for (const issue of issues) {
+    const path = [
+      ...prefix,
+      ...(Array.isArray(issue.path) ? (issue.path as readonly unknown[]) : []),
+    ];
+    out.push({ issue, path });
+    if (Array.isArray(issue.errors)) {
+      collectIssues(issue.errors as ZodIssueLike[], path, out);
+    }
+  }
+}
+
+function displayVersionValue(value: unknown): string {
+  if (value === undefined) return 'missing';
+  if (typeof value === 'string') return value;
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') {
+    return String(value);
+  }
+  return 'unknown';
+}
+
+function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
+  let value: unknown = row;
+  for (const segment of path) {
+    if (typeof value !== 'object' || value === null) return undefined;
+    value = (value as Record<string, unknown>)[segment as string];
+  }
+  return value;
+}
+
+/**
+ * Diagnostics for version-literal mismatches (for example a stale
+ * `rulesVersion` or `salaryCurveVersion`). Those mean a format or balance
+ * change invalidated the save, so callers report `unsupported` instead of
+ * `corrupt`; every other parse failure stays corrupt. Shared by the Havoc
+ * and Cap Rush adapters, which previously carried identical copies.
+ */
+export function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
+  const issues = (error as { issues?: unknown } | null)?.issues;
+  if (!Array.isArray(issues)) return [];
+  const collected: { issue: ZodIssueLike; path: readonly unknown[] }[] = [];
+  collectIssues(issues as ZodIssueLike[], [], collected);
+  const diagnostics = new Set<string>();
+  for (const { issue, path } of collected) {
+    if (issue.code !== 'invalid_value' && issue.code !== 'invalid_literal') continue;
+    const leaf = path[path.length - 1];
+    if (typeof leaf !== 'string' || !/version/i.test(leaf)) continue;
+    const expectedValues = Array.isArray(issue.values)
+      ? issue.values
+      : issue.expected === undefined
+        ? []
+        : [issue.expected];
+    for (const expected of expectedValues) {
+      if (typeof expected !== 'string') continue;
+      const received = valueAtPath(row, path);
+      const at = path.map((segment) => String(segment)).join('.');
+      diagnostics.add(`${at}: ${displayVersionValue(received)} does not match current ${expected}`);
+    }
+  }
+  return [...diagnostics];
+}
+
+/**
+ * Parses a stored record, asserting the envelope `expectedVersion` when one
+ * is given (nested domain states omit it; their envelope was already
+ * checked by the caller). A version mismatch (envelope or nested version
+ * literal) is raised through `unsupported`, any other parse failure through
+ * `corrupt`, so each mode keeps its own error types and messages while
+ * sharing the classification.
+ */
+export function parseVersionedRecord<T>(input: {
+  schema: ParseableSchema<T>;
+  row: unknown;
+  label: string;
+  expectedVersion?: number;
+  unsupported: (message: string) => Error;
+  corrupt: (message: string) => Error;
+  staleVersionMessage?: (label: string, stale: readonly string[], errorMessage: string) => string;
+}): T {
+  if (input.expectedVersion !== undefined) {
+    assertSaveSchemaVersion(input.row, input.expectedVersion, input.unsupported);
+  }
+  const parsed = input.schema.safeParse(input.row);
+  if (parsed.success) return parsed.data;
+  const stale = versionLiteralDiagnostics(input.row, parsed.error);
+  if (stale.length > 0) {
+    throw input.unsupported(
+      input.staleVersionMessage?.(input.label, stale, parsed.error.message) ??
+        `${input.label}: ${stale.join('; ')}`,
+    );
+  }
+  throw input.corrupt(`${input.label}: ${parsed.error.message}`);
+}
+
+/** Assertion helper bound to one mode's integrity error factory. */
+export type InvariantFunction = (condition: unknown, message: string) => asserts condition;
+
+export function makeInvariant(fail: (message: string) => Error): InvariantFunction {
+  return (condition: unknown, message: string): asserts condition => {
+    if (!condition) throw fail(message);
+  };
+}
+
+/** The `runId` carried by a raw active-run row, or null when absent/unreadable. */
+export function runIdOfRow(row: unknown): string | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const runId = (row as { runId?: unknown }).runId;
+  return typeof runId === 'string' ? runId : null;
+}
+
 /** Reads an optional record and parses it, returning null only when the key is absent. */
 export async function getParsedRecord<T, TKey>(
   table: Pick<Table<T, TKey>, 'get'>,
@@ -260,4 +383,72 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
     averageOriginalOverall,
   });
   await profiles.awardAchievements(bindingId, 'series', seriesAchievements);
+}
+
+/** Rows equal to `value` on `index`, sorted ascending by `sortKey`. */
+export async function rowsWhereEqualsSorted<T, TKey, TInsertType>(
+  table: Pick<Table<T, TKey, TInsertType>, 'where'>,
+  index: string,
+  value: string,
+  sortKey: string,
+): Promise<T[]> {
+  return table
+    .where(index)
+    .equals(value)
+    .sortBy(sortKey as keyof T & string);
+}
+
+/** Rows inside a compound-index range, e.g. `[runId+variant+gameNumber]`. */
+export async function compoundRangeRows<T, TKey, TInsertType>(
+  table: Pick<Table<T, TKey, TInsertType>, 'where'>,
+  index: string,
+  lower: readonly unknown[],
+  upper: readonly unknown[],
+): Promise<T[]> {
+  return table.where(index).between(lower, upper).toArray();
+}
+
+/**
+ * Reads completed-history rows newest first, optionally skipping rows the
+ * current save format cannot read (`include`), and parses the survivors.
+ */
+export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
+  table: Pick<Table<Row, TKey, TInsertType>, 'orderBy'>,
+  parse: (row: Row) => Parsed,
+  options: {
+    index?: string;
+    limit?: number;
+    include?: (row: Row) => boolean;
+  } = {},
+): Promise<Parsed[]> {
+  const rows = await listCompletedHistory(table, options.index, options.limit);
+  return rows.filter((row) => options.include?.(row) ?? true).map((row) => parse(row));
+}
+
+/** The run id named by an active-run pointer row, or null when no pointer exists. */
+export async function loadActiveRunId<T extends { readonly runId: string }, TKey>(
+  table: Pick<Table<T, TKey>, 'get'>,
+  recordId: TKey,
+  parse: (row: unknown) => T,
+): Promise<string | null> {
+  const record = await getParsedRecord(table, recordId, parse);
+  return record?.runId ?? null;
+}
+
+/**
+ * Sets (or clears, when unchanged) a result row's verified flag inside the
+ * caller's transaction. Missing rows are left alone.
+ */
+export async function putResultVerifiedFlagIfChanged<TRow extends { verified: boolean }, TKey>(
+  table: Pick<Table<TRow, TKey>, 'get' | 'put'>,
+  key: TKey,
+  parse: (row: unknown) => TRow,
+  verifiedOf: (parsed: TRow) => boolean,
+): Promise<void> {
+  const row = await table.get(key);
+  if (row === undefined) return;
+  const parsed = parse(row);
+  const verified = verifiedOf(parsed);
+  if (parsed.verified === verified) return;
+  await table.put({ ...parsed, verified });
 }

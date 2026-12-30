@@ -375,8 +375,12 @@ export abstract class RoomSession<
     this.onDispose();
   }
 
-  protected publish(): void {
+  publish(): void {
     if (!this.disposed) this.events.publish();
+  }
+
+  isDisposed(): boolean {
+    return this.disposed;
   }
 
   protected currentBroadcast(): SeriesBroadcast | null {
@@ -418,6 +422,11 @@ export abstract class RoomSession<
   protected syncFromServer(): Promise<void> {
     if (this.disposed || !this.roomId || !this.hasAssets()) return Promise.resolve();
     return this.syncTask.request();
+  }
+
+  /** Request a room sync through the coalesced sync task. */
+  sync(): Promise<void> {
+    return this.syncFromServer();
   }
 
   protected resetForAttach(): void {

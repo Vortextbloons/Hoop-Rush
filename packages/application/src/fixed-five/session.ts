@@ -1123,14 +1123,6 @@ export class FixedFiveRoomSession extends RoomSession<
       });
   }
 
-  publish(): void {
-    if (!this.disposed) this.events.publish();
-  }
-
-  isDisposed(): boolean {
-    return this.disposed;
-  }
-
   private refreshDerived(): void {
     this.replay = this.computeReplay();
     this.facts = roomLogFacts(this.commands);
@@ -1254,10 +1246,6 @@ export class FixedFiveRoomSession extends RoomSession<
     if (this.sessionDeps.now() - this.noticeAtMs < NOTICE_TTL_MS) return;
     this.setNotice(null);
     this.publish();
-  }
-
-  sync(): Promise<void> {
-    return this.syncFromServer();
   }
 
   runAutoFlows(): void {

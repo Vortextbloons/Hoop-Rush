@@ -22,7 +22,7 @@ import { auditHavocBattleGame, auditHavocBattleLedger } from './battle-audit.ts'
 import {
   simulateAuditedHavocBattleGame,
   simulateAuditedHavocBattleSummary,
-} from './battle-game.ts';
+} from './battle-game-audited.ts';
 import { havocBattleGameInputDigest } from './battle-digests.ts';
 import {
   BATTLE_LEDGER_EVENT,

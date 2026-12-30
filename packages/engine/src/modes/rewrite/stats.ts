@@ -7,6 +7,20 @@ import type {
   RewriteScenario,
 } from '@hoop-rush/data-contracts';
 import {
+  addBoxScoreCountingTotals,
+  boxScoreCountingTotalsOf,
+  type BoxScoreCountingField,
+  effectiveFieldGoalPct,
+  emptyBoxScoreCountingTotals,
+  formatShootingPct,
+  perGameValue,
+  shootingPct,
+  teamBoxTotalsOf,
+  teamPaceRatingsOf,
+  trueShootingPct,
+} from '../../league/player-stats.ts';
+import { teamRecordOfGames } from '../../league/standings.ts';
+import {
   PLAYOFF_FINISH_LABELS,
   PLAYOFF_FINISH_RANK,
   computeRewriteStandings,
@@ -33,47 +47,8 @@ export function rewriteLastTenRecord(
   state: RewriteRunState,
   scenario: RewriteScenario,
 ): { wins: number; losses: number } {
-  const userGames = state.games.filter(
-    (game) =>
-      game.phase === 'regular' &&
-      (game.homeTeamId === scenario.teamId || game.awayTeamId === scenario.teamId),
-  );
-  let wins = 0;
-  let losses = 0;
-  for (const game of userGames.slice(-10)) {
-    const userPoints = game.homeTeamId === scenario.teamId ? game.homePoints : game.awayPoints;
-    const opponentPoints = game.homeTeamId === scenario.teamId ? game.awayPoints : game.homePoints;
-    if (userPoints > opponentPoints) wins += 1;
-    else losses += 1;
-  }
-  return { wins, losses };
-}
-
-function boxTotals(box: RewriteGameResult['home']): {
-  fga: number;
-  fta: number;
-  turnovers: number;
-  offRebounds: number;
-  benchPoints: number;
-} {
-  let fga = 0;
-  let fta = 0;
-  let turnovers = 0;
-  let offRebounds = 0;
-  let benchPoints = 0;
-  for (const player of box.players) {
-    fga += player.fga;
-    fta += player.fta;
-    turnovers += player.turnovers;
-    offRebounds += player.offRebounds;
-    if (!player.started) benchPoints += player.points;
-  }
-  return { fga, fta, turnovers, offRebounds, benchPoints };
-}
-
-function possessionsOf(box: RewriteGameResult['home']): number {
-  const totals = boxTotals(box);
-  return totals.fga + 0.44 * totals.fta + totals.turnovers - totals.offRebounds;
+  const record = teamRecordOfGames(state.games, scenario.teamId, { phase: 'regular', last: 10 });
+  return { wins: record.wins, losses: record.losses };
 }
 
 export interface RewriteTeamStats {
@@ -118,9 +93,10 @@ export function rewriteTeamStats(state: RewriteRunState, teamId: string): Rewrit
     games += 1;
     pointsFor += ownPoints;
     pointsAgainst += oppPoints;
-    possFor += possessionsOf(ownBox);
-    possAgainst += possessionsOf(oppBox);
-    benchPoints += boxTotals(ownBox).benchPoints;
+    const ownTotals = teamBoxTotalsOf(ownBox.players);
+    possFor += ownTotals.possessions;
+    possAgainst += teamBoxTotalsOf(oppBox.players).possessions;
+    benchPoints += ownTotals.benchPoints;
     if (ownPoints > oppPoints) {
       wins += 1;
       if (isHome) homeWins += 1;
@@ -131,9 +107,16 @@ export function rewriteTeamStats(state: RewriteRunState, teamId: string): Rewrit
       else awayLosses += 1;
     }
   }
-  const pace = games === 0 ? 0 : round1(possFor / games);
-  const offRtg = possFor === 0 ? 0 : round1((100 * pointsFor) / possFor);
-  const defRtg = possAgainst === 0 ? 0 : round1((100 * pointsAgainst) / possAgainst);
+  const rawRatings = teamPaceRatingsOf({
+    games,
+    pointsFor,
+    pointsAgainst,
+    possessionsFor: possFor,
+    possessionsAgainst: possAgainst,
+  });
+  const pace = round1(rawRatings.pace);
+  const offRtg = round1(rawRatings.offRtg);
+  const defRtg = round1(rawRatings.defRtg);
   return {
     games,
     wins,
@@ -235,20 +218,7 @@ function emptyAggregate(
     gamesPlayed: 0,
     starts: 0,
     seconds: 0,
-    points: 0,
-    rebounds: 0,
-    offRebounds: 0,
-    assists: 0,
-    steals: 0,
-    blocks: 0,
-    turnovers: 0,
-    fouls: 0,
-    fgm: 0,
-    fga: 0,
-    tpm: 0,
-    tpa: 0,
-    ftm: 0,
-    fta: 0,
+    ...emptyBoxScoreCountingTotals(),
     doubleDoubles: 0,
     tripleDoubles: 0,
     clutchGames: 0,
@@ -304,20 +274,7 @@ export function rewritePlayerAggregates(
         agg.gamesPlayed += 1;
         if (line.started) agg.starts += 1;
         agg.seconds += line.seconds;
-        agg.points += line.points;
-        agg.rebounds += line.rebounds;
-        agg.offRebounds += line.offRebounds;
-        agg.assists += line.assists;
-        agg.steals += line.steals;
-        agg.blocks += line.blocks;
-        agg.turnovers += line.turnovers;
-        agg.fouls += line.fouls;
-        agg.fgm += line.fgm;
-        agg.fga += line.fga;
-        agg.tpm += line.tpm;
-        agg.tpa += line.tpa;
-        agg.ftm += line.ftm;
-        agg.fta += line.fta;
+        addBoxScoreCountingTotals(agg, line);
         const categories = [line.points, line.rebounds, line.assists].filter(
           (value) => value >= 10,
         ).length;
@@ -350,44 +307,15 @@ function gamesQualification(state: RewriteRunState): number {
 }
 
 function perGame(agg: PlayerAggregate, field: keyof PlayerAggregate): number {
-  if (agg.gamesPlayed === 0) return 0;
-  return (agg[field] as number) / agg.gamesPlayed;
+  return perGameValue(agg[field] as number, agg.gamesPlayed);
 }
 
 function trueShooting(line: Pick<PlayerAggregate, 'points' | 'fga' | 'fta'>): number {
-  return pctOf(line.points, 2 * (line.fga + 0.44 * line.fta));
+  return trueShootingPct(line.points, line.fga, line.fta);
 }
-
-function formatPct(value: number): string {
-  if (value <= 0) return '.000';
-  const text = value.toFixed(3);
-  return text.startsWith('0.') ? text.slice(1) : text;
-}
-
-function pctOf(makes: number, attempts: number): number {
-  return attempts === 0 ? 0 : makes / attempts;
-}
-
-const ROSTER_COUNTING_FIELDS = [
-  'seconds',
-  'points',
-  'rebounds',
-  'offRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'fgm',
-  'fga',
-  'tpm',
-  'tpa',
-  'ftm',
-  'fta',
-] as const satisfies readonly (keyof RewritePlayerAggregate)[];
 
 /** Counting totals shared by a roster row and the team totals line. */
-type RosterCountingStats = Pick<RewritePlayerAggregate, (typeof ROSTER_COUNTING_FIELDS)[number]>;
+type RosterCountingStats = Pick<RewritePlayerAggregate, BoxScoreCountingField | 'seconds'>;
 
 interface RosterRateStats {
   minutesPerGame: number;
@@ -419,9 +347,7 @@ export interface RewriteRosterStatsTotals extends RosterCountingStats, RosterRat
 }
 
 function countingStatsOf(source: RosterCountingStats): RosterCountingStats {
-  const counting = {} as RosterCountingStats;
-  for (const field of ROSTER_COUNTING_FIELDS) counting[field] = source[field];
-  return counting;
+  return { seconds: source.seconds, ...boxScoreCountingTotalsOf(source) };
 }
 
 function rateStatsOf(line: RosterCountingStats, games: number): RosterRateStats {
@@ -435,9 +361,9 @@ function rateStatsOf(line: RosterCountingStats, games: number): RosterRateStats 
     stealsPerGame: perGameOf('steals'),
     blocksPerGame: perGameOf('blocks'),
     turnoversPerGame: perGameOf('turnovers'),
-    fieldGoalPct: pctOf(line.fgm, line.fga),
-    threePointPct: pctOf(line.tpm, line.tpa),
-    freeThrowPct: pctOf(line.ftm, line.fta),
+    fieldGoalPct: shootingPct(line.fgm, line.fga),
+    threePointPct: shootingPct(line.tpm, line.tpa),
+    freeThrowPct: shootingPct(line.ftm, line.fta),
     trueShootingPct: trueShooting(line),
   };
 }
@@ -491,7 +417,8 @@ export function rewriteRosterStats(
   // differs (team games instead of the player's GP).
   const totalsCounting = countingStatsOf(emptyAggregate('', '', team));
   for (const agg of aggregates) {
-    for (const field of ROSTER_COUNTING_FIELDS) totalsCounting[field] += agg[field];
+    totalsCounting.seconds += agg.seconds;
+    addBoxScoreCountingTotals(totalsCounting, agg);
   }
   const totals: RewriteRosterStatsTotals = {
     games,
@@ -610,7 +537,7 @@ export function rewriteLeaderboards(
             return {
               agg,
               value,
-              displayValue: formatPct(value),
+              displayValue: formatShootingPct(value),
               secondary: `${String(makesOf(agg))}/${String(attemptsOf(agg))}`,
             };
           }),
@@ -672,7 +599,7 @@ export function rewriteLeaderboards(
     efficiencyBoard(
       'efg-pct',
       'Effective FG %',
-      (agg) => (agg.fga === 0 ? 0 : (agg.fgm + 0.5 * agg.tpm) / agg.fga),
+      (agg) => effectiveFieldGoalPct(agg.fgm, agg.tpm, agg.fga),
       (agg) => agg.fga,
       (agg) => agg.fgm,
       500,
@@ -680,7 +607,7 @@ export function rewriteLeaderboards(
     efficiencyBoard(
       'tp-pct',
       'Three-Point %',
-      (agg) => (agg.tpa === 0 ? 0 : agg.tpm / agg.tpa),
+      (agg) => shootingPct(agg.tpm, agg.tpa),
       (agg) => agg.tpa,
       (agg) => agg.tpm,
       150,
@@ -688,7 +615,7 @@ export function rewriteLeaderboards(
     efficiencyBoard(
       'ft-pct',
       'Free-Throw %',
-      (agg) => (agg.fta === 0 ? 0 : agg.ftm / agg.fta),
+      (agg) => shootingPct(agg.ftm, agg.fta),
       (agg) => agg.fta,
       (agg) => agg.ftm,
       150,

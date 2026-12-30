@@ -75,8 +75,8 @@ import {
   broadcastReadiness,
   createRoomCommandRouter,
   emptyGameVotes,
-  hasMatchingReceiptPair,
   membersReadyForGame,
+  pairCompletionReceipt,
   recordGameConfirmation,
   recordGameProposal,
   type InMemoryCommandRoom,
@@ -972,14 +972,9 @@ export function createInMemoryHavocMultiplayerTransport(options: {
     async complete(roomId, receiptId) {
       await Promise.resolve();
       const record = recordFor(roomId);
-      const phase = record.snapshot.phase;
-      if (phase === 'integrity-failed' || phase === 'expired') {
-        return { completed: false, phase };
+      if (!pairCompletionReceipt(record, receiptId, 'championship')) {
+        return { completed: false, phase: record.snapshot.phase };
       }
-      if (phase !== 'championship') return { completed: false, phase };
-      const receipt = record.receipts.get(receiptId);
-      if (!receipt) return { completed: false, phase };
-      if (!hasMatchingReceiptPair(record.receipts, receiptId)) return { completed: false, phase };
       record.updatedAt = clock();
       return { completed: true, phase: record.snapshot.phase };
     },

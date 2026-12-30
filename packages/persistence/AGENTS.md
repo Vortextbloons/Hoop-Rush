@@ -77,8 +77,12 @@ Record-level schemas live here; domain schemas live in
 - **Shared repository helpers**: `repositories/support.ts` owns record
   envelopes, parse helpers, scoped compound-index reads and deletes, command
   receipt comparison, command-row dedupe planning, verified-preserving result
-  upserts, and revision/digest guards. `repositories/save-envelope.ts` owns the
-  shared compare-and-swap commit order (`classifyAdvance`), the shared outcome
+  upserts, and revision/digest guards; it also owns version-literal
+  diagnostics and versioned record parsing (`parseVersionedRecord`), which
+  classify stale-format saves as `unsupported` instead of `corrupt`.
+  `repositories/save-envelope.ts` owns the
+  shared compare-and-swap commit order (`classifyAdvance`, plus
+  `settledAdvanceResult` for the shared replay/conflict arms), the shared outcome
   receipt validation (`assertExpectedRevision`, `assertOutcomeIdentity`,
   `assertOutcomeRevisions`), and the `SaveLoadError`, `SaveConflictError`, and
   `SaveStaleError` bases that mode repositories extend; table sets and artifact

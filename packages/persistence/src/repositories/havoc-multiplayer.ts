@@ -35,8 +35,10 @@ import {
   getParsedRecord,
   listCompletedHistory,
   putResultPreservingVerified,
+  putResultVerifiedFlagIfChanged,
   recordSeriesCompletionProfile,
   rowsWhereEquals,
+  rowsWhereEqualsSorted,
   saveActiveVerification,
 } from './support.ts';
 
@@ -139,8 +141,12 @@ export class DexieHavocMultiplayerRepository {
     );
   }
   async loadCommands(roomId: string): Promise<HavocMultiplayerCommand[]> {
-    const commands = this.db.havocMultiplayerCommands;
-    const rows = await commands.where('roomId').equals(roomId).sortBy('ordinal');
+    const rows = await rowsWhereEqualsSorted(
+      this.db.havocMultiplayerCommands,
+      'roomId',
+      roomId,
+      'ordinal',
+    );
     return rows.map((row) => {
       const parsed = storedHavocMultiplayerCommandRowSchema.parse(row);
       return havocMultiplayerCommandSchema.parse({
@@ -169,8 +175,12 @@ export class DexieHavocMultiplayerRepository {
     });
   }
   async loadResults(roomId: string): Promise<StoredHavocMultiplayerResultRow[]> {
-    const results = this.db.havocMultiplayerResults;
-    const rows = await results.where('roomId').equals(roomId).sortBy('gameNumber');
+    const rows = await rowsWhereEqualsSorted(
+      this.db.havocMultiplayerResults,
+      'roomId',
+      roomId,
+      'gameNumber',
+    );
     return rows.map((row) => storedHavocMultiplayerResultRowSchema.parse(row));
   }
   async saveVerification(
@@ -207,21 +217,24 @@ export class DexieHavocMultiplayerRepository {
               roomId,
             )) {
               const parsedRow = storedHavocMultiplayerResultRowSchema.parse(row);
-              const verified = verifiedDigests.has(parsedRow.resultDigest);
-              if (parsedRow.verified === verified) continue;
-              await this.db.havocMultiplayerResults.put({ ...parsedRow, verified });
+              await putResultVerifiedFlagIfChanged(
+                this.db.havocMultiplayerResults,
+                [roomId, parsedRow.gameNumber],
+                (stored) => storedHavocMultiplayerResultRowSchema.parse(stored),
+                (parsed) => verifiedDigests.has(parsed.resultDigest),
+              );
             }
             return;
           }
           candidates.add(gameNumber);
         }
         for (const gameNumber of candidates) {
-          const row = await this.db.havocMultiplayerResults.get([roomId, gameNumber]);
-          if (row === undefined) continue;
-          const parsedRow = storedHavocMultiplayerResultRowSchema.parse(row);
-          const verified = verifiedDigests.has(parsedRow.resultDigest);
-          if (parsedRow.verified === verified) continue;
-          await this.db.havocMultiplayerResults.put({ ...parsedRow, verified });
+          await putResultVerifiedFlagIfChanged(
+            this.db.havocMultiplayerResults,
+            [roomId, gameNumber],
+            (row) => storedHavocMultiplayerResultRowSchema.parse(row),
+            (parsed) => verifiedDigests.has(parsed.resultDigest),
+          );
         }
       },
     );

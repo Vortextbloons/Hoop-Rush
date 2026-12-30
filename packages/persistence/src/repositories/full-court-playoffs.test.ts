@@ -10,7 +10,7 @@ import {
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtPlayoffRepository } from './full-court-playoffs.ts';
+import { createFullCourtPlayoffRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

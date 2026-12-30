@@ -31,7 +31,7 @@ import {
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtHistoryRepository } from './full-court-history.ts';
+import { createFullCourtHistoryRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

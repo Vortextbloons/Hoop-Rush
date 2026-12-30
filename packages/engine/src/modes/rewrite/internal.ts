@@ -6,20 +6,26 @@ import {
   type RewriteRunState,
   type RewriteScenario,
 } from '@hoop-rush/data-contracts';
+import { clamp, round1, round2 } from '../../domain/math.ts';
 import { canPlay } from '../../domain/positions.ts';
+import {
+  playoffHomeTeamIdOf,
+  seriesWinnerOf,
+  seriesWinsOf,
+  winsNeededForBestOf,
+} from '../../league/playoffs.ts';
+import {
+  compareSimpleStandings,
+  createTeamTotals,
+  nextStreakValue,
+  recordPlayed,
+  teamRecordOfGames,
+  winPctRounded,
+  type TeamTotals,
+} from '../../league/standings.ts';
 import { excessWorkloadMinutes, staminaStrainScale } from '../full-court/health.ts';
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
+export { clamp, round1, round2 };
 
 export function rewriteTeamOf(scenario: RewriteScenario, teamId: string): RewriteLeagueTeam {
   const team = scenario.teams.find((candidate) => candidate.teamId === teamId);
@@ -70,6 +76,11 @@ export function playerById(
 /**
  * Proportional integer allocation summing exactly to `total`, capped per
  * player. Excess over the cap is redistributed to uncapped players.
+ *
+ * This is deliberately not Full Court's `allocateSeconds`: that allocator
+ * floors each pass and throws when the cap cannot fit the total, while
+ * Rewrite's lifts the effective cap to fit and settles remainders by
+ * largest fractional part — different projections for the same weights.
  */
 export function allocateMinutes(weights: readonly number[], total = 240, cap = 36): number[] {
   const result = weights.map(() => 0);
@@ -131,6 +142,25 @@ export function allocateMinutes(weights: readonly number[], total = 240, cap = 3
     assigned += 1;
   }
   return result;
+}
+
+/** Lifts zero-minute players to one minute, taken from the largest donor. */
+export function ensurePositiveMinutes(targets: number[]): void {
+  for (let index = 0; index < targets.length; index += 1) {
+    if ((targets[index] ?? 0) > 0) continue;
+    let donor = -1;
+    for (let candidate = 0; candidate < targets.length; candidate += 1) {
+      if (
+        (targets[candidate] ?? 0) > 1 &&
+        (donor === -1 || (targets[candidate] ?? 0) > (targets[donor] ?? 0))
+      ) {
+        donor = candidate;
+      }
+    }
+    if (donor === -1) break;
+    targets[donor] = (targets[donor] ?? 0) - 1;
+    targets[index] = 1;
+  }
 }
 
 export function rewriteCpuRotation(eligible: readonly RewritePlayer[]) {
@@ -216,8 +246,7 @@ export function finishForLostRound(round: number): RewritePlayoffFinish {
 }
 
 export function seriesNeededWins(scenario: RewriteScenario, round: number): number {
-  if (round === 1) return scenario.firstRoundBestOf === 5 ? 3 : 4;
-  return 4;
+  return winsNeededForBestOf(round === 1 ? scenario.firstRoundBestOf : 7);
 }
 
 export interface RewriteSeriesState {
@@ -228,14 +257,11 @@ export interface RewriteSeriesState {
 }
 
 export function seriesWins(series: RewriteSeriesState, teamId: string): number {
-  return series.games.filter((game) => game.winnerTeamId === teamId).length;
+  return seriesWinsOf(series, teamId);
 }
 
 export function seriesWinner(scenario: RewriteScenario, series: RewriteSeriesState): string | null {
-  const needed = seriesNeededWins(scenario, series.round);
-  if (seriesWins(series, series.highTeamId) >= needed) return series.highTeamId;
-  if (seriesWins(series, series.lowTeamId) >= needed) return series.lowTeamId;
-  return null;
+  return seriesWinnerOf(series, seriesNeededWins(scenario, series.round));
 }
 
 /** Home team for a 1-based playoff ordinal: 2-2-1 (bo5) or 2-2-1-1-1 (bo7). */
@@ -244,11 +270,8 @@ export function playoffHomeTeamId(
   series: { round: number; highTeamId: string; lowTeamId: string },
   ordinal: number,
 ): string {
-  const highHomes =
-    series.round === 1 && scenario.firstRoundBestOf === 5
-      ? [true, true, false, false, true]
-      : [true, true, false, false, true, false, true];
-  return highHomes[ordinal - 1] === false ? series.lowTeamId : series.highTeamId;
+  const bestOf = series.round === 1 ? scenario.firstRoundBestOf : 7;
+  return playoffHomeTeamIdOf(series.highTeamId, series.lowTeamId, ordinal, bestOf);
 }
 
 export interface RewriteStandingRowInternal {
@@ -276,71 +299,59 @@ export function computeRewriteStandings(
   state: RewriteRunState,
   scenario: RewriteScenario,
 ): { east: RewriteStandingRowInternal[]; west: RewriteStandingRowInternal[] } {
-  const rows = new Map<string, RewriteStandingRowInternal>();
+  // Shared league totals accumulate wins and points (Rewrite scenarios have
+  // no divisions, so the conference stands in as the alignment division).
+  // Ordering stays Rewrite's historical simple order — win percentage, point
+  // differential, points scored, team id — rather than the league
+  // head-to-head tiebreak chain, so seeded playoffs are unchanged.
+  const totals = new Map<string, TeamTotals<'east' | 'west'>>();
   for (const team of scenario.teams) {
-    rows.set(team.teamId, {
+    totals.set(
+      team.teamId,
+      createTeamTotals(team, { conference: team.conference, division: team.conference }),
+    );
+  }
+  const streaks = new Map<string, number>();
+  for (const game of state.games) {
+    if (game.phase !== 'regular') continue;
+    const home = totals.get(game.homeTeamId);
+    const away = totals.get(game.awayTeamId);
+    if (home === undefined || away === undefined) continue;
+    recordPlayed(home, away, game.homePoints, game.awayPoints);
+    const homeWon = game.homePoints > game.awayPoints;
+    streaks.set(home.teamId, nextStreakValue(streaks.get(home.teamId) ?? 0, homeWon ? 1 : -1));
+    streaks.set(away.teamId, nextStreakValue(streaks.get(away.teamId) ?? 0, homeWon ? -1 : 1));
+  }
+  const rows = scenario.teams.map((team): RewriteStandingRowInternal => {
+    const total = totals.get(team.teamId);
+    const wins = total?.wins ?? 0;
+    const losses = total?.losses ?? 0;
+    const gamesPlayed = wins + losses;
+    return {
       teamId: team.teamId,
       displayName: team.displayName,
       abbreviation: team.abbreviation,
       conference: team.conference,
       isUserTeam: team.teamId === scenario.teamId,
-      wins: 0,
-      losses: 0,
-      gamesPlayed: 0,
-      winPct: 0,
-      pointsFor: 0,
-      pointsAgainst: 0,
-      pointDifferential: 0,
+      wins,
+      losses,
+      gamesPlayed,
+      winPct: winPctRounded(wins, gamesPlayed),
+      pointsFor: total?.pointsFor ?? 0,
+      pointsAgainst: total?.pointsAgainst ?? 0,
+      pointDifferential: (total?.pointsFor ?? 0) - (total?.pointsAgainst ?? 0),
       realWins: team.realWins,
       realLosses: team.realLosses,
       realWinPct: team.realWinPct,
       seed: 0,
       qualified: false,
-      streak: 0,
-    });
-  }
-  const streakSign = new Map<string, number>();
-  for (const game of state.games) {
-    if (game.phase !== 'regular') continue;
-    const home = rows.get(game.homeTeamId);
-    const away = rows.get(game.awayTeamId);
-    if (home === undefined || away === undefined) continue;
-    home.gamesPlayed += 1;
-    away.gamesPlayed += 1;
-    home.pointsFor += game.homePoints;
-    home.pointsAgainst += game.awayPoints;
-    away.pointsFor += game.awayPoints;
-    away.pointsAgainst += game.homePoints;
-    const homeWon = game.homePoints > game.awayPoints;
-    if (homeWon) {
-      home.wins += 1;
-      away.losses += 1;
-    } else {
-      away.wins += 1;
-      home.losses += 1;
-    }
-    streakSign.set(home.teamId, homeWon ? 1 : -1);
-    streakSign.set(away.teamId, homeWon ? -1 : 1);
-    // Recompute streaks incrementally from the sign sequence below instead:
-    // track runs per team.
-    updateStreak(home, homeWon ? 1 : -1);
-    updateStreak(away, homeWon ? -1 : 1);
-    void streakSign;
-  }
-  for (const row of rows.values()) {
-    row.winPct = row.gamesPlayed === 0 ? 0 : Math.round((row.wins / row.gamesPlayed) * 1000) / 1000;
-    row.pointDifferential = row.pointsFor - row.pointsAgainst;
-  }
+      streak: streaks.get(team.teamId) ?? 0,
+    };
+  });
   const byConference = (conference: 'east' | 'west'): RewriteStandingRowInternal[] => {
-    const conferenceRows = [...rows.values()]
+    const conferenceRows = rows
       .filter((row) => row.conference === conference)
-      .sort(
-        (left, right) =>
-          right.winPct - left.winPct ||
-          right.pointDifferential - left.pointDifferential ||
-          right.pointsFor - left.pointsFor ||
-          (left.teamId < right.teamId ? -1 : left.teamId > right.teamId ? 1 : 0),
-      );
+      .sort(compareSimpleStandings);
     conferenceRows.forEach((row, index) => {
       row.seed = index + 1;
       row.qualified = row.seed <= 8;
@@ -350,33 +361,12 @@ export function computeRewriteStandings(
   return { east: byConference('east'), west: byConference('west') };
 }
 
-function updateStreak(row: RewriteStandingRowInternal, result: 1 | -1): void {
-  if (row.streak === 0) {
-    row.streak = result;
-  } else if (Math.sign(row.streak) === result) {
-    row.streak += result;
-  } else {
-    row.streak = result;
-  }
-}
-
 export function userRegularRecord(
   state: RewriteRunState,
   scenario: RewriteScenario,
 ): { wins: number; losses: number; gamesPlayed: number } {
-  let wins = 0;
-  let losses = 0;
-  for (const game of state.games) {
-    if (game.phase !== 'regular') continue;
-    if (game.homeTeamId === scenario.teamId) {
-      if (game.homePoints > game.awayPoints) wins += 1;
-      else losses += 1;
-    } else if (game.awayTeamId === scenario.teamId) {
-      if (game.awayPoints > game.homePoints) wins += 1;
-      else losses += 1;
-    }
-  }
-  return { wins, losses, gamesPlayed: wins + losses };
+  const record = teamRecordOfGames(state.games, scenario.teamId, { phase: 'regular' });
+  return { wins: record.wins, losses: record.losses, gamesPlayed: record.gamesPlayed };
 }
 
 export function deriveUserPlayoffFinish(
@@ -407,20 +397,10 @@ export function userPlayoffRecord(
   state: RewriteRunState,
   scenario: RewriteScenario,
 ): { wins: number; losses: number; pointDifferential: number } {
-  let wins = 0;
-  let losses = 0;
-  let pointDifferential = 0;
-  for (const game of state.games) {
-    if (game.phase !== 'playoff') continue;
-    if (game.homeTeamId === scenario.teamId) {
-      pointDifferential += game.homePoints - game.awayPoints;
-      if (game.homePoints > game.awayPoints) wins += 1;
-      else losses += 1;
-    } else if (game.awayTeamId === scenario.teamId) {
-      pointDifferential += game.awayPoints - game.homePoints;
-      if (game.awayPoints > game.homePoints) wins += 1;
-      else losses += 1;
-    }
-  }
-  return { wins, losses, pointDifferential };
+  const record = teamRecordOfGames(state.games, scenario.teamId, { phase: 'playoff' });
+  return {
+    wins: record.wins,
+    losses: record.losses,
+    pointDifferential: record.pointDifferential,
+  };
 }

@@ -6,13 +6,13 @@ import {
   idSchema,
   type FullCourtCoachingPlan,
 } from '@hoop-rush/data-contracts';
-import { fullCourtCoachingRecordSchema } from '../schemas/full-court-coaching-record.ts';
+import { fullCourtCoachingRecordSchema } from '../schemas/full-court-record.ts';
 import {
   openTestDatabasePair,
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtCoachingRepository } from './full-court-coaching.ts';
+import { createFullCourtCoachingRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

@@ -4,13 +4,13 @@ import {
   fullCourtBlueprintSchema,
   type FullCourtBlueprint,
 } from '@hoop-rush/data-contracts';
-import { fullCourtBlueprintRecordSchema } from '../schemas/full-court-blueprint-record.ts';
+import { fullCourtBlueprintRecordSchema } from '../schemas/full-court-record.ts';
 import {
   openTestDatabasePair,
   resetIndexedDb,
   restoreIndexedDb,
 } from '../testing/repo-test-support.ts';
-import { createFullCourtBlueprintRepository } from './full-court-blueprint.ts';
+import { createFullCourtBlueprintRepository } from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

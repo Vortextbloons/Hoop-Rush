@@ -1,5 +1,10 @@
 import type { RewriteScenario, Seed } from '@hoop-rush/data-contracts';
 import { havocInstanceSeed } from '@hoop-rush/data-contracts';
+import {
+  leaguePairKey,
+  leftIsHomeAtOrdinal,
+  planPerfectMatchingRounds,
+} from '../../league/schedule.ts';
 import { createRng, shuffle } from '../../sim/rng.ts';
 
 export interface RewriteScheduleGame {
@@ -24,10 +29,6 @@ interface PairQuota {
   games: number;
   /** Team that hosts the extra home game when games is odd (3). */
   extraHomeTeamId: string | null;
-}
-
-function pairKey(left: string, right: string): string {
-  return left < right ? `${left}|${right}` : `${right}|${left}`;
 }
 
 /**
@@ -125,7 +126,7 @@ function buildPairQuotas(teamIds: readonly string[]): PairQuota[] {
   for (const cls of classes) {
     const games = 2 + (extraByDistance.get(cls.distance) ?? 0);
     for (const [a, b] of cls.pairs) {
-      quotas.set(pairKey(a, b), { left: a, right: b, games, extraHomeTeamId: null });
+      quotas.set(leaguePairKey(a, b), { left: a, right: b, games, extraHomeTeamId: null });
     }
   }
   assignExtraHomes(quotas);
@@ -145,7 +146,7 @@ function assignExtraHomes(quotas: Map<string, PairQuota>): void {
     return list;
   };
   for (const quota of oddPairs) {
-    const key = pairKey(quota.left, quota.right);
+    const key = leaguePairKey(quota.left, quota.right);
     ensure(quota.left).push({ to: quota.right, key });
     ensure(quota.right).push({ to: quota.left, key });
   }
@@ -153,7 +154,7 @@ function assignExtraHomes(quotas: Map<string, PairQuota>): void {
   // Extract one directed circuit at a time and orient along it; every vertex
   // gains one in- and one out-edge per circuit, so balances compose.
   for (const quota of oddPairs) {
-    const startKey = pairKey(quota.left, quota.right);
+    const startKey = leaguePairKey(quota.left, quota.right);
     if (used.has(startKey)) continue;
     let current = quota.left;
     for (;;) {
@@ -196,7 +197,11 @@ function homeSequence(quota: PairQuota): OrientedGame[] {
 }
 
 /**
- * Builds the 82-slot regular-season schedule. Each distance-class copy is a
+ * Builds the 82-slot regular-season schedule. Rewrite quotas are its own
+ * circulant design (every pair meets 2–4 times, no divisions, odd league
+ * sizes supported), so the league builder's fixed 30-team division quotas
+ * do not apply; the shared pair keys, matching planner, and home-court
+ * spread come from `league/schedule.ts`. Each distance-class copy is a
  * 2-regular cycle cover; alternating its cycle edges yields two slots where
  * every team plays once (even cycles) or one team doubles up while another
  * rests (odd cycles, which odd-sized leagues require). Antipodal copies for
@@ -210,10 +215,12 @@ function buildCycleSchedule(
   const rng = createRng(havocInstanceSeed(runSeed, 'rewrite-schedule-v1'));
   const ordered = shuffle(teamIds, rng);
   const quotas = buildPairQuotas(ordered);
-  const quotaByPair = new Map(quotas.map((quota) => [pairKey(quota.left, quota.right), quota]));
+  const quotaByPair = new Map(
+    quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]),
+  );
   const copyIndexByPair = new Map<string, number>();
   const orientedFor = (a: string, b: string): OrientedGame => {
-    const key = pairKey(a, b);
+    const key = leaguePairKey(a, b);
     const quota = quotaByPair.get(key);
     if (quota === undefined) throw new Error(`rewrite schedule: missing quota for ${key}`);
     const copy = copyIndexByPair.get(key) ?? 0;
@@ -298,7 +305,7 @@ function distanceExtra(
   const a = ordered[0] ?? '';
   const b = ordered[distance % n] ?? '';
   const quota = quotas.find(
-    (candidate) => pairKey(candidate.left, candidate.right) === pairKey(a, b),
+    (candidate) => leaguePairKey(candidate.left, candidate.right) === leaguePairKey(a, b),
   );
   if (quota === undefined) throw new Error('rewrite schedule: distance quota missing');
   return quota.games - 2;
@@ -326,7 +333,7 @@ function buildEvenQuotas(
   if (east.length + west.length !== n) return null;
   for (const a of east) {
     for (const b of west) {
-      const key = pairKey(a, b);
+      const key = leaguePairKey(a, b);
       const [left, right] = a < b ? [a, b] : [b, a];
       quotas.set(key, { left, right, games: 2, extraHomeTeamId: null });
     }
@@ -399,7 +406,7 @@ function buildEvenQuotas(
     classes.forEach((cls, classIndex) => {
       const games = 2 + (extraByClass.get(classIndex) ?? 0);
       for (const [a, b] of cls.pairs) {
-        const key = pairKey(a, b);
+        const key = leaguePairKey(a, b);
         const [left, right] = a < b ? [a, b] : [b, a];
         quotas.set(key, { left, right, games, extraHomeTeamId: null });
       }
@@ -423,103 +430,34 @@ function buildEvenQuotas(
   return [...quotas.values()];
 }
 
-function findPerfectMatching(
-  remaining: ReadonlyMap<string, number>,
-  teams: readonly string[],
-  rng: ReturnType<typeof createRng>,
-): Array<[string, string]> | null {
-  const adjacency = new Map<string, string[]>();
-  for (const team of teams) adjacency.set(team, []);
-  for (const [key, games] of remaining) {
-    if (games <= 0) continue;
-    const [left, right] = key.split('|');
-    if (left === undefined || right === undefined) continue;
-    adjacency.get(left)?.push(right);
-    adjacency.get(right)?.push(left);
-  }
-  for (const [team, neighbours] of adjacency) {
-    const shuffled = shuffle(neighbours, rng);
-    adjacency.set(team, shuffled);
-  }
-  const used = new Set<string>();
-  const pairing: Array<[string, string]> = [];
-  const solve = (): boolean => {
-    if (used.size === teams.length) return true;
-    let chosen: string | null = null;
-    let options: string[] = [];
-    for (const team of teams) {
-      if (used.has(team)) continue;
-      const available = (adjacency.get(team) ?? []).filter((other) => !used.has(other));
-      if (available.length === 0) return false;
-      if (chosen === null || available.length < options.length) {
-        chosen = team;
-        options = available;
-      }
-      if (options.length === 1) break;
-    }
-    if (chosen === null) return true;
-    for (const other of options) {
-      used.add(chosen);
-      used.add(other);
-      pairing.push([chosen, other]);
-      if (solve()) return true;
-      pairing.pop();
-      used.delete(chosen);
-      used.delete(other);
-    }
-    return false;
-  };
-  return solve() ? pairing : null;
-}
-
 function buildEvenSchedule(scenario: RewriteScenario, runSeed: Seed): RewriteScheduleGame[] | null {
   const teamIds: string[] = scenario.teams.map((team) => team.teamId);
   const ordered = shuffle(teamIds, createRng(havocInstanceSeed(runSeed, 'rewrite-schedule-v1')));
   const quotas = buildEvenQuotas(scenario, ordered);
   if (quotas === null) return null;
-  const quotaByPair = new Map(quotas.map((quota) => [pairKey(quota.left, quota.right), quota]));
+  const quotaByPair = new Map(
+    quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota]),
+  );
   for (let attempt = 0; attempt < 40; attempt += 1) {
     const rng = createRng(havocInstanceSeed(runSeed, 'rewrite-even-schedule-v1', attempt), attempt);
-    const remaining = new Map<string, number>(
-      quotas.map((quota) => [pairKey(quota.left, quota.right), quota.games]),
+    const pairGames = new Map<string, number>(
+      quotas.map((quota) => [leaguePairKey(quota.left, quota.right), quota.games]),
     );
-    const rounds: Array<Array<[string, string]>> = [];
-    let ok = true;
-    for (let round = 0; round < 82; round += 1) {
-      const matching = findPerfectMatching(remaining, ordered, rng);
-      if (matching === null) {
-        ok = false;
-        break;
-      }
-      for (const [left, right] of matching) {
-        const key = pairKey(left, right);
-        remaining.set(key, (remaining.get(key) ?? 0) - 1);
-      }
-      rounds.push(matching);
-    }
-    if (!ok) continue;
-    for (const value of remaining.values()) {
-      if (value !== 0) {
-        ok = false;
-        break;
-      }
-    }
-    if (!ok) continue;
+    const rounds = planPerfectMatchingRounds({ pairGames, teams: ordered, rounds: 82, rng });
+    if (rounds === null) continue;
     const seen = new Map<string, number>();
     const games: RewriteScheduleGame[] = [];
     rounds.forEach((matching, roundIndex) => {
       const slot = roundIndex + 1;
       for (const [a, b] of matching) {
-        const key = pairKey(a, b);
+        const key = leaguePairKey(a, b);
         const quota = quotaByPair.get(key);
         if (quota === undefined) continue;
         const ordinal = seen.get(key) ?? 0;
         seen.set(key, ordinal + 1);
         const leftHome =
           quota.games === 3 ? (quota.extraHomeTeamId === quota.left ? 2 : 1) : quota.games / 2;
-        const leftIsHome =
-          Math.floor(((ordinal + 1) * leftHome) / quota.games) >
-          Math.floor((ordinal * leftHome) / quota.games);
+        const leftIsHome = leftIsHomeAtOrdinal(ordinal, leftHome, quota.games);
         const homeTeamId = leftIsHome ? quota.left : quota.right;
         const awayTeamId = leftIsHome ? quota.right : quota.left;
         games.push({

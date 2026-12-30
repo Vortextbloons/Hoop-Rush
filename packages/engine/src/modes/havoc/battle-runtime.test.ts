@@ -171,7 +171,7 @@ describe('havoc battle runtime', () => {
     expect(havocBattleGameTapeDigest(battle.tape)).not.toBe(havocGameTapeDigest(solo.tape));
   });
 
-  it('reuses validated battle fragments with the same digest as canonical Wasm', () => {
+  it('reuses validated battle fragments with the same digest as canonical JSON data', () => {
     const locked = immutableCanonicalSchema(havocBattleInputSchema).parse(twoSidedBattleInput());
     const input = {
       ...locked,

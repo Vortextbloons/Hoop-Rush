@@ -75,19 +75,33 @@ export function soloToBattleInputValidated(input: HavocGameInput): HavocBattleIn
   };
 }
 
+/**
+ * Battle result -> solo result for callers holding an engine-constructed,
+ * already-validated battle result: relabels rollup sides without a redundant
+ * `havocGameResultSchema.parse`. Byte-identical to {@link battleToSoloResult}
+ * on such results.
+ */
+export function battleToSoloResultValidated(
+  result: HavocBattleResult,
+  humanSide: HavocHomeAway,
+  inputDigest: string,
+): HavocGameResult {
+  const mapSide = battleToSoloSideMapper(humanSide);
+  return {
+    ...result,
+    humanSide,
+    inputDigest,
+    rollups: result.rollups.map((rollup) => ({ ...rollup, side: mapSide(rollup.side) })),
+  } as HavocGameResult;
+}
+
 /** Battle result -> solo result: adds the human side and relabels rollup sides. */
 export function battleToSoloResult(
   result: HavocBattleResult,
   humanSide: HavocHomeAway,
   inputDigest: string,
 ): HavocGameResult {
-  const mapSide = battleToSoloSideMapper(humanSide);
-  return havocGameResultSchema.parse({
-    ...result,
-    humanSide,
-    inputDigest,
-    rollups: result.rollups.map((rollup) => ({ ...rollup, side: mapSide(rollup.side) })),
-  });
+  return havocGameResultSchema.parse(battleToSoloResultValidated(result, humanSide, inputDigest));
 }
 
 /** Solo result -> battle result: maps sides using the input's human side. */
@@ -125,6 +139,18 @@ function relabeledTape(
     events: tape.events.map((event) => relabelEvent(event, mapSide)),
     scoring: tape.scoring.map((entry) => relabelScoringEntry(entry, mapSide)),
   };
+}
+
+/**
+ * Battle tape -> solo tape for engine-constructed tapes: relabels every
+ * event, offense and scoring side without a redundant whole-tape Zod
+ * `safeParse`. Identical output to {@link battleToSoloTape} on valid tapes.
+ */
+export function battleToSoloTapeValidated(
+  tape: HavocBattleTape,
+  humanSide: HavocHomeAway,
+): HavocGameTape {
+  return relabeledTape(tape, battleToSoloSideMapper(humanSide)) as unknown as HavocGameTape;
 }
 
 /** Battle tape -> solo tape: relabels every event, offense and scoring side. */

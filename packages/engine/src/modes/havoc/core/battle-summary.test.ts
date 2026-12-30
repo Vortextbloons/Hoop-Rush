@@ -7,8 +7,8 @@ import { auditHavocBattleGame } from './battle-audit.ts';
 import {
   simulateAuditedHavocBattleGame,
   simulateAuditedHavocBattleSummary,
-  simulateValidatedHavocBattleGame,
-} from './battle-game.ts';
+} from './battle-game-audited.ts';
+import { simulateValidatedHavocBattleGame } from './battle-game.ts';
 
 describe('audited battle summaries', () => {
   test('preserves results, accounting, and playback across seeded games', () => {

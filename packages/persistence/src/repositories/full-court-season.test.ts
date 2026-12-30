@@ -22,7 +22,7 @@ import type { HoopRushDatabase } from './dexie.ts';
 import {
   createFullCourtSeasonRepository,
   type DexieFullCourtSeasonRepository,
-} from './full-court-season.ts';
+} from './full-court.ts';
 
 afterEach(restoreIndexedDb);
 

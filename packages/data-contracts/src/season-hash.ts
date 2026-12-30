@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { canonicalDigestText, canonicalJsonText } from './canonical-wasm.ts';
 
 export type JsonData =
   | null
@@ -10,11 +9,20 @@ export type JsonData =
   | { readonly [key: string]: JsonData | undefined };
 
 export function canonicalJsonData(value: JsonData): string {
-  return canonicalJsonText(JSON.stringify(value));
+  // The JSON round-trip preserves the semantics the former Rust/Wasm
+  // canonicalizer received from `JSON.stringify`: `undefined`/functions/
+  // symbols are dropped from objects but become `null` in arrays, and
+  // non-finite numbers and `-0` normalize to `null`/`0`. On schema-valid
+  // `JsonData` this is byte-identical to `canonicalJson(value)`; the
+  // round-trip additionally keeps those edge cases identical.
+  return canonicalJson(JSON.parse(JSON.stringify(value)) as JsonData);
 }
 
 export function canonicalJsonDataDigest(prefix: string, value: JsonData): string {
-  return canonicalDigestText(prefix, JSON.stringify(value));
+  // Hashing `prefix + canonical` iterates the same UTF-16 code units (via
+  // `charCodeAt`) that the former Wasm digest read from its UTF-16LE prefix
+  // buffer followed by the canonical text, so digests are unchanged.
+  return seasonDigestHex(prefix + canonicalJsonData(value));
 }
 const hex32Digest = z.string().regex(/^[0-9a-f]{32}$/);
 export const seasonCheckpointDigestSchema = hex32Digest;

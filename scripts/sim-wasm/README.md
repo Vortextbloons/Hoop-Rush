@@ -24,8 +24,9 @@ Commit `packages/engine/src/sim/wasm/possession.rs` and the generated
 modules without requiring Rust. The source fingerprint test rejects stale
 artifacts. The modules are loaded synchronously from bundled bytes: no fetch,
 URL configuration, platform-specific loader, or async public API is needed.
-The build script also regenerates `packages/data-contracts/src/wasm/canonical-wasm.gen.ts`
-from `canonical.rs`; commit that pair together as well.
+Canonical JSON encoding and digesting for game data is pure TypeScript in
+`packages/data-contracts/src/season-hash.ts` (`canonicalJsonData` /
+`canonicalJsonDataDigest`); there is no canonical Wasm kernel to build.
 
 ## Possession layout
 

@@ -78,6 +78,27 @@ export const ORDINAL_ROOM_REJECTION_CODES: CommandRejectionCodes = {
   'illegal-payload': 'illegal-move',
 };
 
+/**
+ * The receipt that completes a series room, or null when completion is not
+ * allowed: the room must be in the completion phase, the receipt must be
+ * stored, and a second receipt must confirm the same result digest.
+ */
+export function pairCompletionReceipt<
+  Receipt extends { resultDigest: string; receiptDigest: string },
+>(
+  record: {
+    snapshot: { phase: string };
+    receipts: ReadonlyMap<string, Receipt>;
+  },
+  receiptId: string,
+  completionPhase: string,
+): Receipt | null {
+  if (record.snapshot.phase !== completionPhase) return null;
+  const receipt = record.receipts.get(receiptId);
+  if (!receipt || !hasMatchingReceiptPair(record.receipts, receiptId)) return null;
+  return receipt;
+}
+
 export function hasMatchingReceiptPair(
   receipts: ReadonlyMap<string, { resultDigest: string; receiptDigest: string }>,
   receiptId: string,

@@ -113,6 +113,22 @@ export function classifyAdvance<Stored, Incoming, Result>(input: {
     : { kind: 'stale', expectedHead: input.expectedHead, currentHead: input.currentHead };
 }
 
+/**
+ * Settles the replay/conflict arms of an advance decision shared by every
+ * mode commit: an exact replay returns its stored result, a reused identity
+ * throws through `onConflict`, and a `new`/`stale` decision returns null so
+ * the caller can run its own gates (pending-playback, create-shape checks,
+ * stale-head errors) before writing.
+ */
+export function settledAdvanceResult<Result>(
+  decision: AdvanceDecision<Result>,
+  onConflict: () => Error,
+): Result | null {
+  if (decision.kind === 'replayed') return decision.result;
+  if (decision.kind === 'conflict') throw onConflict();
+  return null;
+}
+
 export async function readStoredCommand<Row, Key extends string>(input: {
   table: Pick<Table<Row, Key>, 'get'>;
   commandId: Key;
