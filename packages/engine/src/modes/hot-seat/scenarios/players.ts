@@ -15,6 +15,11 @@ import {
   resolveCareerTrajectoryProfile,
 } from '../../../progression/index.ts';
 import { createRng } from '../../../sim/rng.ts';
+import {
+  careerFactsForCandidate,
+  deriveHistoricalIdentity,
+  historicalSchemaIdentityFor,
+} from '../prospect-identity.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { clamp, compareIds } from '../util.ts';
@@ -151,7 +156,7 @@ export function toHotSeatHistoricalPlayer(
   const potentialOverall = careerPotentialOverall(overall, age, profile, potentialRng);
   const patienceRng = createRng(`${input.runSeed}:star-patience:${player.playerId}`);
   const basePatience = overall >= 86 ? 88 : overall >= 80 ? 76 : overall >= 74 ? 66 : 58;
-  return {
+  const converted: HotSeatPlayer = {
     playerId: player.playerId,
     playerVersionId: playerVersionId(player.playerId, input.teamId, player.eraId, input.seasonKey),
     displayName: player.displayName,
@@ -188,6 +193,17 @@ export function toHotSeatHistoricalPlayer(
       signedSeasonKey: input.seasonKey,
     },
   };
+  // Catalog veterans diverge from drafted prospects only by lacking a
+  // persona; derive one from observable career facts so starting stars
+  // age, grow, and stay healthy as distinct people instead of blank
+  // slates. Single-row facts here — builders with a full catalog can
+  // enrich later without changing this contract.
+  const profile = deriveHistoricalIdentity(
+    converted,
+    careerFactsForCandidate(player),
+    input.runSeed,
+  );
+  return { ...converted, identity: historicalSchemaIdentityFor(profile, converted) };
 }
 
 function matchesMove(

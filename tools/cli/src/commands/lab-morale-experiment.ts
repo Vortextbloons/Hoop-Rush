@@ -5,7 +5,6 @@ import {
   type HotSeatCommand,
   type HotSeatPlayer,
   type HotSeatState,
-  type Seed,
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
@@ -76,11 +75,7 @@ function compareIds(left: string, right: string): number {
 // ---------------------------------------------------------------------------
 
 export type DemandStage =
-  | 'content'
-  | 'grumbling'
-  | 'role-pushback'
-  | 'press-leak'
-  | 'formal-demand';
+  'content' | 'grumbling' | 'role-pushback' | 'press-leak' | 'formal-demand';
 
 export const DEMAND_STAGE_ORDER: readonly DemandStage[] = [
   'content',
@@ -200,10 +195,11 @@ export function nextPersistedMood(current: number, input: PersistedMoodBlockInpu
   }
   const losingPressure = clamp((0.5 - input.blockWinPct) * 2, -1, 1);
   if (input.hasMentor && input.mentorAura >= 50) {
-    target -= losingPressure * (input.mentorAura - 50) * 0.09;
+    // LosingPressure > 0 on a slide: mentors cushion the drop.
+    target += losingPressure * (input.mentorAura - 50) * 0.09;
   }
   if (input.hasGrenade) {
-    target += losingPressure * 3;
+    target -= losingPressure * 3;
   }
   if (input.spotlightFriction) {
     target -= input.blockWinPct < 0.5 ? 6 : 2;
@@ -259,8 +255,15 @@ export function nextDemandStage(input: {
   if (input.shortMinutesBlocks >= 2 && input.mood < 50) {
     candidate = Math.max(candidate, 2);
   }
-  if (candidate === 4 && !(input.mood < 32 && input.patience < 35) && input.pressLeakBlocks < 2) {
+  const formalUnlocked =
+    (input.mood < 32 && input.patience < 35) || (input.pressLeakBlocks >= 2 && input.mood < 36);
+  if (candidate === 4 && !formalUnlocked) {
     candidate = 3;
+  }
+  // A press leak that stays unresolved for multiple blocks escalates to a
+  // formal demand even before mood/patience hit the deepest thresholds.
+  if (candidate === 3 && input.pressLeakBlocks >= 2 && input.mood < 36) {
+    candidate = 4;
   }
   const previous = severityOfStage(input.previous);
   let next = candidate;
@@ -298,7 +301,10 @@ interface RatingSnapshot {
 type BaseMap = Map<string, RatingSnapshot>;
 type AppliedDelta = Map<
   string,
-  { readonly ratings: Partial<SimulationRatings>; readonly tendencies: Partial<SimulationTendencies> }
+  {
+    readonly ratings: Partial<SimulationRatings>;
+    readonly tendencies: Partial<SimulationTendencies>;
+  }
 >;
 
 function snapshotBase(state: HotSeatState): BaseMap {
@@ -317,10 +323,7 @@ function snapshotBase(state: HotSeatState): BaseMap {
  * are (so genuine in-block mutations like injury wear survive), write
  * the true base back into the state, and return the refreshed base map.
  */
-function restoreBaseFromDelta(
-  state: HotSeatState,
-  applied: AppliedDelta,
-): BaseMap {
+function restoreBaseFromDelta(state: HotSeatState, applied: AppliedDelta): BaseMap {
   const base: BaseMap = new Map();
   for (const player of state.players) {
     const delta = applied.get(player.playerId);
@@ -457,10 +460,7 @@ function recordMoodObservation(
     audit.comebacks += 1;
     audit.meltdownActive.delete(playerId);
   }
-  audit.troughByPlayer.set(
-    playerId,
-    Math.min(audit.troughByPlayer.get(playerId) ?? mood, mood),
-  );
+  audit.troughByPlayer.set(playerId, Math.min(audit.troughByPlayer.get(playerId) ?? mood, mood));
   const previousStage = audit.previousStage.get(playerId) ?? 'content';
   if (stage === 'formal-demand' && previousStage !== 'formal-demand') {
     audit.formalEntries += 1;
@@ -494,7 +494,11 @@ interface PlayerSeasonSnapshot {
 interface ArmSeasonResult {
   readonly seasonKey: string;
   readonly championTeamId: string | null;
-  readonly standings: readonly { readonly teamId: string; readonly wins: number; readonly losses: number }[];
+  readonly standings: readonly {
+    readonly teamId: string;
+    readonly wins: number;
+    readonly losses: number;
+  }[];
 }
 
 interface ArmRunResult {
@@ -569,7 +573,9 @@ function tradeIncomingValue(
   },
   fromTeamId: string,
 ): number {
-  const overallById = new Map(state.players.map((p) => [p.playerId, p.summaryRatings.overallRating]));
+  const overallById = new Map<string, number>(
+    state.players.map((p) => [p.playerId, p.summaryRatings.overallRating]),
+  );
   const assetById = new Map(state.draftAssets.map((a) => [a.pickId, a]));
   let value = 0;
   const incomingPlayers: number[] = [];
@@ -874,9 +880,7 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
           teamId: team.teamId,
           overall: Math.round(player.summaryRatings.overallRating),
           age: player.age,
-          mood: experimental
-            ? (moodByPlayer.get(player.playerId) ?? 62)
-            : (derived?.morale ?? 62),
+          mood: experimental ? (moodByPlayer.get(player.playerId) ?? 62) : (derived?.morale ?? 62),
           stage: stageByPlayer.get(player.playerId) ?? 'content',
           gamesPlayed: games,
           minutesPerGame: games > 0 && row !== undefined ? round1(row.seconds / 60 / games) : 0,
@@ -900,8 +904,7 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
       const record = records.get(team.teamId) ?? { wins: 0, losses: 0 };
       const blockTotal = record.wins + record.losses;
       const blockWinPct = blockTotal === 0 ? 0.5 : record.wins / blockTotal;
-      const losingBlocks =
-        blockWinPct < 0.4 ? (losingBlocksByTeam.get(team.teamId) ?? 0) + 1 : 0;
+      const losingBlocks = blockWinPct < 0.4 ? (losingBlocksByTeam.get(team.teamId) ?? 0) + 1 : 0;
       losingBlocksByTeam.set(team.teamId, losingBlocks);
 
       // Identity-derived locker-room roles for this roster.
@@ -935,12 +938,10 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
         if (experimental) {
           const spotlightPeers = roster.filter((peer) => {
             const peerProfile = profiles.get(peer.playerId);
-            const spotlight =
-              (peerProfile?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
+            const spotlight = (peerProfile?.egoScore ?? 0) >= 65 || peer.tendencies.usageRate >= 27;
             return spotlight && (derivedByPlayer.get(peer.playerId)?.actualMinutes ?? 0) >= 22;
           }).length;
-          const isSpotlight =
-            (profile?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
+          const isSpotlight = (profile?.egoScore ?? 0) >= 65 || player.tendencies.usageRate >= 27;
           mood = nextPersistedMood(moodByPlayer.get(player.playerId) ?? 62, {
             derivedMorale: derived.morale,
             blockWinPct,
@@ -1069,7 +1070,7 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
   }
 
   // Resolve cooled-down / still-demanding audit outcomes.
-  const teamByPlayer = new Map(state.players.map((p) => [p.playerId, p.teamId]));
+  const teamByPlayer = new Map<string, string>(state.players.map((p) => [p.playerId, p.teamId]));
   for (const event of audit.tradeEvents) {
     if (event.outcome !== 'no-taker') continue;
     const currentTeam = teamByPlayer.get(event.playerId);
@@ -1137,8 +1138,7 @@ function runArm(options: ArmRunnerOptions): ArmRunResult {
     endedFired: state.status === 'fired',
     seasons: seasonsResult,
     auditSummary: {
-      meanSwing:
-        audit.swingSamples === 0 ? 0 : round1(audit.swingsTotal / audit.swingSamples),
+      meanSwing: audit.swingSamples === 0 ? 0 : round1(audit.swingsTotal / audit.swingSamples),
       meltdowns: audit.meltdowns,
       comebacks: audit.comebacks,
       formalDemands: audit.formalEntries,
@@ -1217,10 +1217,7 @@ function runMoodProbe(input: {
     while (slotsPlayed < input.probeSlots) {
       const slots = Math.min(BLOCK_SLOTS, input.probeSlots - slotsPlayed);
       const nudges = new Map<string, MoodNudge>([
-        [
-          focal.playerId,
-          moodNudgeFor({ mood: condition.mood, chemistry: 60 }),
-        ],
+        [focal.playerId, moodNudgeFor({ mood: condition.mood, chemistry: 60 })],
       ]);
       applied = applyNudges(state, base, nudges);
       counter += 1;
@@ -1264,9 +1261,7 @@ function runMoodProbe(input: {
       (entry) => entry.teamId === focal.teamId && entry.gamesPlayed > 0,
     );
     const ownLoad =
-      stats.games === 0
-        ? 0
-        : (stats.fga + stats.fta * 0.44 + stats.turnovers) / stats.games;
+      stats.games === 0 ? 0 : (stats.fga + stats.fta * 0.44 + stats.turnovers) / stats.games;
     const teamLoad =
       teamRows.reduce(
         (sum, entry) =>
@@ -1292,8 +1287,7 @@ function runMoodProbe(input: {
       assistToTurnover:
         stats.turnovers === 0 ? null : round1((stats.assists / stats.turnovers) * 100) / 100,
       usageSharePct: round1((ownLoad / teamLoad) * 1000) / 10,
-      threePointAttemptRatePct:
-        stats.fga === 0 ? 0 : round1((stats.tpa / stats.fga) * 1000) / 10,
+      threePointAttemptRatePct: stats.fga === 0 ? 0 : round1((stats.tpa / stats.fga) * 1000) / 10,
       freeThrowRatePct: stats.fga === 0 ? 0 : round1((stats.fta / stats.fga) * 1000) / 10,
       teamWins: teamRecord.wins,
       teamLosses: teamRecord.losses,
@@ -1447,23 +1441,17 @@ function buildSpotlightRows(input: {
       derivation: profile?.derivationNotes.join(' · ') ?? 'no profile',
       startOverall,
       endOverallBaseline:
-        finalBaseOverall !== undefined
-          ? Math.round(finalBaseOverall)
-          : (baseEnd?.overall ?? null),
+        finalBaseOverall !== undefined ? Math.round(finalBaseOverall) : (baseEnd?.overall ?? null),
       endOverallExperimental:
-        finalExpOverall !== undefined
-          ? Math.round(finalExpOverall)
-          : (expEnd?.overall ?? null),
+        finalExpOverall !== undefined ? Math.round(finalExpOverall) : (expEnd?.overall ?? null),
       moodTroughExperimental:
-        expSnapshots.length === 0
-          ? null
-          : Math.min(...expSnapshots.map((s) => s.mood)),
+        expSnapshots.length === 0 ? null : Math.min(...expSnapshots.map((s) => s.mood)),
       worstRecordExperimental: worstRecord,
       gamesBaseline: baseSnapshots.reduce((sum, s) => sum + s.gamesPlayed, 0),
       gamesExperimental: expSnapshots.reduce((sum, s) => sum + s.gamesPlayed, 0),
       menteeMoodDelta,
-      reachedFormalDemand: (input.experimental.finalStageByPlayer.get(player.playerId) ===
-        'formal-demand') ||
+      reachedFormalDemand:
+        input.experimental.finalStageByPlayer.get(player.playerId) === 'formal-demand' ||
         expSnapshots.some((s) => s.stage === 'formal-demand'),
     });
   }
@@ -1532,16 +1520,14 @@ function buildGuardrail(input: {
     return list.length === 0 ? 0 : round1(list.reduce((sum, v) => sum + v, 0) / list.length);
   };
   let verdict: GuardrailResult['verdict'] = 'ok';
-  let note =
-    'Vibes are noticeable but subordinate: mean swing stays inside the guardrail band.';
+  let note = 'Vibes are noticeable but subordinate: mean swing stays inside the guardrail band.';
   if (meanAbs >= 6 || maxAbs >= 14) {
     verdict = 'flag-eclipses-talent';
     note =
       'FLAG: chemistry swings rival roster talent — a good-vibes weak team can out-win its talent nightly. Soften nudges before shipping anything like this.';
   } else if (meanAbs < 0.75 && deltas.length > 0) {
     verdict = 'flag-invisible';
-    note =
-      'FLAG: persisted mood is effectively invisible in results — effects too small to feel.';
+    note = 'FLAG: persisted mood is effectively invisible in results — effects too small to feel.';
   }
   return {
     meanAbsWinsSwing: meanAbs,
@@ -1673,7 +1659,11 @@ export function labMoraleExperiment(args: LabMoraleExperimentArgs = {}): CliRepo
     throw new UsageError(`--probe-slots must be between 1 and 41 (got ${String(probeSlots)})`);
   }
 
-  const { state: initialState, packaged, eraId } = buildInitialHotSeatLeague({
+  const {
+    state: initialState,
+    packaged,
+    eraId,
+  } = buildInitialHotSeatLeague({
     manifest: args.manifest,
     seed,
     teamCount,
@@ -1777,7 +1767,7 @@ export function labMoraleExperiment(args: LabMoraleExperimentArgs = {}): CliRepo
   const fmtPct = (value: number): string => `${value.toFixed(1)}%`;
   const details: string[] = [
     `Morale x Identity A/B Experiment — ${String(initialState.teams.length)} teams · ${String(seasons)} season(s) requested · seed ${seed}`,
-    'Method: same seeded initial league cloned into both arms. Baseline = shipped derived morale + shipped patience, no nudges. Experimental = persisted mood/chemistry (10-slot blocks), identity-shaped inertia, <=3-point rating nudges, and a mood-driven demand pipeline feeding the shipped patience/market machinery (finder-measured return ratios report the demand leverage discount). Mood nudges are removed from true ratings after every block (injury wear kept).',
+    'Method: same seeded initial league cloned into both arms. Baseline = shipped derived morale + shipped patience, no nudges. Experimental = persisted mood/chemistry (10-slot blocks), identity-shaped inertia, <=5-point decision-rating nudges (<=2 defensive), and a mood-driven demand pipeline feeding the shipped patience/market machinery (finder-measured return ratios report the demand leverage discount). Mood nudges are removed from true ratings after every block (injury wear kept).',
     '',
     `BOX-SCORE MOOD SHIFT — ${probe.focal.displayName} (${probe.focal.teamId}, ${String(Math.round(probe.focal.summaryRatings.overallRating))} OVR), forced mood, teammates/chemistry held neutral, ${String(probeSlots)} schedule slots per condition`,
     '  Condition | Mood | G | MPG | PTS/36 | TS% | eFG% | AST/TOV | USG% | 3PA% | FTr | Team W-L',

@@ -22,7 +22,13 @@ export interface _MarketCandidate {
   readonly kind: HotSeatTradeRumorKind;
 }
 
-export function _marketCandidates(state: HotSeatState, rng: Rng): _MarketCandidate[] {
+export function _marketCandidates(
+  state: HotSeatState,
+  rng: Rng,
+  includeUserTeamAsAi = false,
+): _MarketCandidate[] {
+  const isAiTeam = (teamId: string): boolean =>
+    includeUserTeamAsAi || teamId !== state.userTeamId;
   const candidates: _MarketCandidate[] = [];
   const seen = new Set<string>();
   const add = (candidate: _MarketCandidate): void => {
@@ -32,14 +38,14 @@ export function _marketCandidates(state: HotSeatState, rng: Rng): _MarketCandida
     candidates.push(candidate);
   };
   const aiPlayers = [...state.players]
-    .filter((player) => player.teamId !== state.userTeamId)
+    .filter((player) => isAiTeam(player.teamId))
     .sort((left, right) => compareIds(left.playerId, right.playerId));
 
   const demandIds = new Set(
     buildHotSeatPatienceBoard(state)
       .players.filter(
         (player) =>
-          player.teamId !== state.userTeamId &&
+          isAiTeam(player.teamId) &&
           player.band === 'trade-demand' &&
           patienceBandFor(player.patience) === 'trade-demand',
       )
@@ -48,7 +54,7 @@ export function _marketCandidates(state: HotSeatState, rng: Rng): _MarketCandida
   // Also fold locker-room public demands (e.g. broken promises / benching)
   // so unhappy players actually spark rumors and trades.
   for (const team of state.teams) {
-    if (team.teamId === state.userTeamId) continue;
+    if (!isAiTeam(team.teamId)) continue;
     for (const assessment of evaluateHotSeatMorale(state, team.teamId).publicDemands) {
       if (assessment.overall >= 78) demandIds.add(assessment.playerId);
     }
@@ -66,7 +72,7 @@ export function _marketCandidates(state: HotSeatState, rng: Rng): _MarketCandida
   for (const team of [...state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {
-    if (team.teamId === state.userTeamId) continue;
+    if (!isAiTeam(team.teamId)) continue;
     const roster = aiPlayers.filter((player) => player.teamId === team.teamId);
     if (team.gmPersonality === 'tank-commander') {
       const vets = roster

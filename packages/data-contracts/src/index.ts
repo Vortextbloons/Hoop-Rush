@@ -33,6 +33,7 @@ export * from './eras.ts';
 export * from './fixed-five-multiplayer.ts';
 export * from './fixed-five-versions.ts';
 export * from './fixed-five-worker.ts';
+export * from './franchise-lab.ts';
 export * from './franchise.ts';
 export * from './full-court-achievements.ts';
 export * from './full-court-coaching.ts';

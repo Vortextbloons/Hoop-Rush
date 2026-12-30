@@ -1,6 +1,9 @@
 import { hasOption } from '../args.ts';
+import { labAiManagement } from '../commands/lab-ai-management.ts';
+import { labCoachingExperiment } from '../commands/lab-coaching-experiment.ts';
 import { labDraft } from '../commands/lab-draft.ts';
 import { labFreeAgency } from '../commands/lab-free-agency.ts';
+import { labFranchise } from '../commands/lab-franchise.ts';
 import { labHotSeat } from '../commands/lab-hot-seat.ts';
 import { labMoraleExperiment } from '../commands/lab-morale-experiment.ts';
 import { labProgression } from '../commands/lab-progression.ts';
@@ -13,6 +16,39 @@ import { s } from './core.ts';
 import type { CommandSpec } from './core.ts';
 
 export const labCommands: CommandSpec[] = [
+  {
+    name: 'lab coaching-experiment',
+    options: {
+      seed: 'string',
+      games: 'string',
+      era: 'string',
+      'season-teams': 'string',
+      'season-games': 'string',
+      manifest: 'string',
+    },
+    help: `  lab coaching-experiment  TEMPORARY headless A/B lab (no UI, no persistence, no
+                         shipped-default edits): Baseline vs Scheme + Prep Only vs
+                         Schemes + In-Game Levers over the same seeded games.
+                         Prints scheme/prep rock-paper-scissors matrices, style
+                         fingerprints, lever impact, clutch spotlight traces, a
+                         full-season AI coaching identity spot check, and
+                         league-wide calibration guardrails.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --games N            Sample games per arm, 20..400 (default 72)
+                         --era <eraId>        Packaged era profile (default 2020s)
+                         --season-teams N     Even stratified season league, 4..18 (default 6)
+                         --season-games N     Games per team in the round-robin season (default 82)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
+    run: (args) =>
+      labCoachingExperiment({
+        seed: s(args, 'seed'),
+        games: s(args, 'games'),
+        era: s(args, 'era'),
+        seasonTeams: s(args, 'season-teams'),
+        seasonGames: s(args, 'season-games'),
+        manifest: s(args, 'manifest'),
+      }),
+  },
   {
     name: 'lab progression',
     options: {
@@ -231,6 +267,98 @@ export const labCommands: CommandSpec[] = [
         cooldown: s(args, 'cooldown'),
         seed: s(args, 'seed'),
         'deck-manifest': s(args, 'deck-manifest'),
+      }),
+  },
+  {
+    name: 'lab ai-management',
+    options: {
+      seed: 'string',
+      teams: 'string',
+      season: 'string',
+      flags: 'string',
+      manifest: 'string',
+    },
+    help: `  lab ai-management      TEMPORARY headless A/B lab (no UI, no persistence, no
+                         shipped default changes): Generic Baseline AI vs
+                         Timeline-Aware Living AI over the same seeded league and
+                         the same 82-game regular season (+ deadline checkpoint).
+                         Prints standings/parity diff, rotation & health reality
+                         check, transaction & deadline digest with why tags,
+                         storyline density, and balance sanity flags.
+                         Experimental flags (living arm): rotations, rest,
+                         training, injury-cover, pivots, trades (default all;
+                         pass e.g. --flags rotations,rest or --flags none)
+                         --seed <n|hex>        Run seed (default 1)
+                         --teams <even 6..30>  League size (default 30)
+                         --season <year>       Snapshot season year (default latest)
+                         --flags <list|all|none>  Living-AI feature flags
+                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
+    run: (args) =>
+      labAiManagement({
+        seed: s(args, 'seed'),
+        teams: s(args, 'teams'),
+        season: s(args, 'season'),
+        flags: s(args, 'flags'),
+        manifest: s(args, 'manifest'),
+      }),
+  },
+  {
+    name: 'lab franchise',
+    options: {
+      seed: 'string',
+      teams: 'string',
+      seasons: 'string',
+      team: 'string',
+      scenario: 'string',
+      'scenario-catalog': 'string',
+      manifest: 'string',
+      coaching: 'flag',
+      'living-ai': 'flag',
+      'morale-identity': 'flag',
+      'staff-market': 'flag',
+      'crisis-roster': 'flag',
+      'era-fidelity': 'flag',
+      'era-evolution': 'flag',
+      all: 'flag',
+      baseline: 'flag',
+      compare: 'flag',
+    },
+    help: `  lab franchise          Headless six-system franchise proving ground: game-day coaching,
+                         living 82-game AI, persisted morale/identities, staff market,
+                         crisis roster, and era fidelity/evolution behind opt-in flags.
+                         All-off runs the shipped Hot Seat path untouched.
+                         Flags (combine freely; default enables all six):
+                           --coaching --living-ai --morale-identity --staff-market
+                           --crisis-roster --era-fidelity --era-evolution
+                           --all             Enable all six (add --era-evolution for drift)
+                           --baseline        Run all-off baseline only (inspection)
+                           --compare         Run baseline + selected arm and print win/guardrail deltas
+                         Other options:
+                           --seed <n|hex>    Run seed (default 1)
+                           --teams <6..30 even>  League size (default 6; scenario fixed 30)
+                           --seasons <1..5>  Seasons to run before stopping (default 2)
+                           --team <id>       User franchise for synthetic leagues
+                           --scenario <id>   okc-2012|phi-2013|bkn-2013|sas-2023
+                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)`,
+    run: (args) =>
+      labFranchise({
+        seed: s(args, 'seed'),
+        teams: s(args, 'teams'),
+        seasons: s(args, 'seasons'),
+        team: s(args, 'team'),
+        scenario: s(args, 'scenario'),
+        scenarioCatalog: s(args, 'scenario-catalog'),
+        manifest: s(args, 'manifest'),
+        coaching: hasOption(args, 'coaching'),
+        livingAi: hasOption(args, 'living-ai'),
+        moraleIdentity: hasOption(args, 'morale-identity'),
+        staffMarket: hasOption(args, 'staff-market'),
+        crisisRoster: hasOption(args, 'crisis-roster'),
+        eraFidelity: hasOption(args, 'era-fidelity'),
+        eraEvolution: hasOption(args, 'era-evolution'),
+        all: hasOption(args, 'all'),
+        baseline: hasOption(args, 'baseline'),
+        compare: hasOption(args, 'compare'),
       }),
   },
   {

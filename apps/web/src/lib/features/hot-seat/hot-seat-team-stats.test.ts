@@ -257,7 +257,14 @@ describe('buildHotSeatPlayerProduction', () => {
       productionPlayer('scorer-c', 88),
     ];
     const lines = [
-      statLine({ playerId: 'scorer-a', gamesPlayed: 2, seconds: 60 * 30 * 2, points: 44 }),
+      statLine({
+        playerId: 'scorer-a',
+        gamesPlayed: 2,
+        seconds: 60 * 30 * 2,
+        points: 44,
+        fga: 36,
+        fta: 10,
+      }),
       statLine({ playerId: 'scorer-b', gamesPlayed: 2, seconds: 60 * 36 * 2, points: 24 }),
       statLine({ playerId: 'scorer-c', gamesPlayed: 2, seconds: 60 * 20 * 2, points: 24 }),
     ];
@@ -272,7 +279,10 @@ describe('buildHotSeatPlayerProduction', () => {
     ]);
     expect(rows[0]?.line?.pointsPerGame).toBe(22);
     expect(rows[0]?.line?.minutesPerGame).toBe(30);
+    // True shooting: 44 pts on 36 FGA + 10 FTA → 44 / (2 × (36 + 0.44 × 10)).
+    expect(rows[0]?.tsPct).toBeCloseTo(44 / (2 * (36 + 0.44 * 10)));
     expect(rows.at(-1)?.line).toBeNull();
+    expect(rows.at(-1)?.tsPct).toBeNull();
   });
 
   test('falls back to overall rating when nobody has played', () => {

@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import {
   franchiseIdSchema,
+  hotSeatPlayerIdentitySchema,
   hotSeatProspectSchema,
   hotSeatStateSchema,
   playerIdSchema,
@@ -39,7 +40,15 @@ import { HOT_SEAT_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.t
 import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { createHotSeatState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
-import { injuryRiskMultiplier, workEthicGrowthMultiplier } from './prospect-identity.ts';
+import {
+  careerFactsForCandidate,
+  deriveHistoricalIdentity,
+  historicalSchemaIdentityFor,
+  injuryRiskMultiplier,
+  workEthicGrowthMultiplier,
+  type HistoricalCareerFacts,
+} from './prospect-identity.ts';
+import { toHotSeatHistoricalPlayer } from './scenarios/players.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 
@@ -1031,5 +1040,113 @@ describe('identity sim effects', () => {
     expect(relentlessHero.summaryRatings.overallRating).toBeGreaterThanOrEqual(
       lowHero.summaryRatings.overallRating,
     );
+  });
+});
+
+describe('historical identity derivation (catalog veterans)', () => {
+  const HEALTHY_FACTS: HistoricalCareerFacts = {
+    catalogSeasons: 9,
+    totalGames: 640,
+    peakMinutesPerGame: 34,
+    lowAvailabilitySeasons: 0,
+    ironSeasons: 6,
+  };
+
+  function blankVeteran(): HotSeatPlayer {
+    const playerId = playerIdSchema.parse('hist-vet-blank');
+    return createSyntheticHotSeatPlayer({
+      playerId,
+      playerVersionId: playerVersionId(playerId, franchiseIdSchema.parse('lakers'), 'hot-seat', seasonKeyForYear(2026)),
+      displayName: 'Blank Veteran',
+      teamId: franchiseIdSchema.parse('lakers'),
+      age: 24,
+      primaryPosition: 'SG',
+      playablePositions: ['SG', 'SF'],
+      overall: 86,
+      seed: testSeed('hist-vet-profile'),
+      trajectorySeed: testSeed('hist-vet-career'),
+      contract: {
+        salaryDollars: 20_000_000,
+        yearsRemaining: 3,
+        optionType: 'none',
+        rookieScale: false,
+        birdRights: true,
+      },
+      isRookie: false,
+      draftYear: null,
+    });
+  }
+
+  test('derives deterministically from career facts — fragile availability flips archetype and schema tiers', () => {
+    const veteran = blankVeteran();
+    expect(veteran.identity).toBeUndefined();
+    const healthy = deriveHistoricalIdentity(veteran, HEALTHY_FACTS, RUN_SEED);
+    expect(deriveHistoricalIdentity(veteran, HEALTHY_FACTS, RUN_SEED)).toEqual(healthy);
+    expect(healthy.injuryPronenessScore).toBeLessThanOrEqual(20);
+
+    const fragile = deriveHistoricalIdentity(
+      veteran,
+      { ...HEALTHY_FACTS, lowAvailabilitySeasons: 3, ironSeasons: 0 },
+      RUN_SEED,
+    );
+    expect(fragile.injuryPronenessScore).toBeGreaterThan(healthy.injuryPronenessScore + 30);
+    expect(fragile.archetype).toBe('fragile-high-ceiling');
+
+    const schemaIdentity = hotSeatPlayerIdentitySchema.parse(
+      historicalSchemaIdentityFor(healthy, veteran),
+    );
+    expect(schemaIdentity.workEthicScore).toBe(healthy.workEthicScore);
+    expect(new Set(schemaIdentity.traits).size).toBe(schemaIdentity.traits.length);
+    expect(schemaIdentity.traits.length).toBeLessThanOrEqual(4);
+    expect(injuryRiskMultiplier(historicalSchemaIdentityFor(fragile, veteran))).toBeGreaterThan(
+      injuryRiskMultiplier(schemaIdentity),
+    );
+  });
+
+  test('single-candidate facts read anchored availability', () => {
+    const candidate = buildSeasonDraftCandidate({ franchiseId: 'lakers', eraId: '1990s', index: 3 });
+    const anchors = must(candidate.anchors, 'fixture anchors');
+    const iron = careerFactsForCandidate({
+      ...candidate,
+      anchors: { ...anchors, gamesPlayed: 78, minutesPerGame: 34 },
+    });
+    expect(iron).toMatchObject({ catalogSeasons: 1, totalGames: 78, lowAvailabilitySeasons: 0, ironSeasons: 1 });
+    const worn = careerFactsForCandidate({
+      ...candidate,
+      anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 },
+    });
+    expect(worn.lowAvailabilitySeasons).toBe(1);
+    expect(worn.ironSeasons).toBe(0);
+  });
+
+  test('historical conversion assigns a deterministic derived identity', () => {
+    const candidate = buildSeasonDraftCandidate({ franchiseId: 'lakers', eraId: '1990s', index: 3 });
+    const anchors = must(candidate.anchors, 'fixture anchors');
+    const historical = {
+      ...candidate,
+      summaryRatings: { overallRating: 90, offenseRating: 88, defenseRating: 85 },
+      anchors: { ...anchors, gamesPlayed: 78, minutesPerGame: 34 },
+      age: 33,
+      draftYear: 2011,
+      isRookie: false,
+    };
+    const input = {
+      teamId: franchiseIdSchema.parse('lakers'),
+      seasonYear: 2026,
+      seasonKey: seasonKeyForYear(2026),
+      runSeed: RUN_SEED,
+      specs: [],
+    } as const;
+    const converted = toHotSeatHistoricalPlayer(historical, input);
+    const parsed = hotSeatPlayerIdentitySchema.parse(must(converted.identity, 'derived identity'));
+    const profile = deriveHistoricalIdentity(converted, careerFactsForCandidate(historical), RUN_SEED);
+    expect(parsed.workEthicScore).toBe(profile.workEthicScore);
+    expect(toHotSeatHistoricalPlayer(historical, input).identity).toEqual(converted.identity);
+
+    const worn = toHotSeatHistoricalPlayer(
+      { ...historical, anchors: { ...anchors, gamesPlayed: 41, minutesPerGame: 30 } },
+      input,
+    );
+    expect(injuryRiskMultiplier(worn.identity)).toBeGreaterThan(injuryRiskMultiplier(converted.identity));
   });
 });

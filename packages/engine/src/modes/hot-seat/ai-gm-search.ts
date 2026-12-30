@@ -38,6 +38,7 @@ function findStarDemandBlockbuster(
   sellerTeamId: FranchiseId,
   playerId: PlayerId,
   rng: Rng,
+  includeUserTeamAsAi = false,
 ): _FoundProposal | null {
   const index = toTradeLeagueIndex(state);
   const star = index.playerById.get(playerId);
@@ -47,7 +48,11 @@ function findStarDemandBlockbuster(
   const baseline = _baselineStandardCounts(state);
   const starSalary = star.contract.salaryDollars;
   const contenders = [...state.teams]
-    .filter((team) => team.teamId !== sellerTeamId && team.teamId !== state.userTeamId)
+    .filter(
+      (team) =>
+        team.teamId !== sellerTeamId &&
+        (includeUserTeamAsAi || team.teamId !== state.userTeamId),
+    )
     .filter((team) => !(team.gmPersonality === 'tank-commander' && star.age >= 26))
     .map((team) => {
       const teamPlayers = index.playersByTeam.get(team.teamId) ?? [];
@@ -163,14 +168,16 @@ export function _findProposalForCandidate(
   state: HotSeatState,
   candidate: _MarketCandidate,
   rng: Rng,
-  options: { readonly allowThreeTeam: boolean },
+  options: { readonly allowThreeTeam: boolean; readonly includeUserTeamAsAi?: boolean },
 ): _FoundProposal | null {
+  const includeUserTeamAsAi = options.includeUserTeamAsAi === true;
   if (candidate.kind === 'star-demand' && candidate.playerId !== null) {
     const blockbuster = findStarDemandBlockbuster(
       state,
       candidate.sellerTeamId,
       candidate.playerId,
       rng,
+      includeUserTeamAsAi,
     );
     if (blockbuster !== null) return blockbuster;
   }
@@ -189,7 +196,7 @@ export function _findProposalForCandidate(
   const viable = offers.filter(
     (offer) =>
       offer.partnerTeamId !== candidate.sellerTeamId &&
-      offer.partnerTeamId !== state.userTeamId &&
+      (includeUserTeamAsAi || offer.partnerTeamId !== state.userTeamId) &&
       _proposalPassesSafeguards(index, offer.proposal),
   );
   if (viable.length > 0) {
@@ -203,6 +210,7 @@ export function _findProposalForCandidate(
       state,
       candidate.sellerTeamId,
       candidate.playerId,
+      includeUserTeamAsAi,
     );
     if (threeTeam !== null) {
       const partner = threeTeam.sides[1];
@@ -227,6 +235,7 @@ export function findHotSeatThreeTeamProposal(
   state: HotSeatState,
   sellerTeamId: FranchiseId,
   playerId: PlayerId,
+  includeUserTeamAsAi = false,
 ): TradeProposal | null {
   const index = toTradeLeagueIndex(state);
   const target = index.playerById.get(playerId);
@@ -260,7 +269,11 @@ export function findHotSeatThreeTeamProposal(
     return [...players, ...comboItems, ...pickItems];
   };
   const partnerTeams = [...state.teams]
-    .filter((team) => team.teamId !== sellerTeamId && team.teamId !== state.userTeamId)
+    .filter(
+      (team) =>
+        team.teamId !== sellerTeamId &&
+        (includeUserTeamAsAi || team.teamId !== state.userTeamId),
+    )
     .sort((left, right) => compareIds(left.teamId, right.teamId));
   let attempts = 0;
   for (const partner of partnerTeams) {

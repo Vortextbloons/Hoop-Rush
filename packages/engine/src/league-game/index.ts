@@ -6,6 +6,8 @@ export {
 } from '../league-game/rotation.ts';
 export {
   simulateRecordedFullCourtGame,
+  type FullCourtCoachContext,
+  type FullCourtCoachDecision,
   type FullCourtGameInput,
   type FullCourtGameResult,
   type FullCourtTapeEvent,

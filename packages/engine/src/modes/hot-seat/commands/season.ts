@@ -28,6 +28,7 @@ export function handleAdvanceRegular(
   const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context, {
     record: command.record === true,
     pauseForNewOffers: command.pauseForNewOffers === true,
+    ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
   });
   return ok(
     `Your team played ${counted(simulated.userGamesSimulated, 'game')}.`,
@@ -51,6 +52,7 @@ export function handleAdvancePlayoffs(
     ...(command.maxGames === undefined ? {} : { maxGames: command.maxGames }),
     ...(command.finish === undefined ? {} : { finish: command.finish }),
     record: command.record === true,
+    ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
   });
   const playback = advanced.playback;
   const playoffNote =
@@ -126,8 +128,10 @@ export function handleAdvanceProgression(
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'progression-and-retirements');
   if (blocked !== null) return blocked;
-  const { next } = ctx;
-  const result = advanceHotSeatProgression(next);
+  const { next, env } = ctx;
+  const result = advanceHotSeatProgression(next, {
+    ...(env.experiment === undefined ? {} : { experiment: env.experiment }),
+  });
   next.phase = 'next-season-setup';
   return ok(
     `Progressed ${counted(result.progressed, 'player')}; ${counted(result.retirements.length, 'retirement')}.`,

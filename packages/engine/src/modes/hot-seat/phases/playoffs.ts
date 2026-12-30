@@ -19,6 +19,7 @@ import {
 import { ensureHotSeatAwardsLocks, lockHotSeatFinalsMvp } from '../awards.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { computeHotSeatStandings, playoffTeamsPerConferenceFor } from '../projections.ts';
+import type { HotSeatLabDriver } from '../lab-hooks.ts';
 import { simulateHotSeatGame } from './game-sim.ts';
 import { compareIds } from '../util.ts';
 
@@ -215,7 +216,12 @@ export function advanceHotSeatPlayoffs(
   state: HotSeatState,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly maxGames?: number; readonly finish?: boolean; readonly record?: boolean },
+  options?: {
+    readonly maxGames?: number;
+    readonly finish?: boolean;
+    readonly record?: boolean;
+    readonly experiment?: HotSeatLabDriver;
+  },
 ): {
   championReached: boolean;
   gamesSimulated: number;
@@ -223,7 +229,14 @@ export function advanceHotSeatPlayoffs(
   playback: HotSeatGamePlayback | null;
 } {
   if (options?.finish !== true && options?.maxGames === undefined) {
-    return advanceHotSeatPlayoffStep(state, profile, context, undefined, options?.record === true);
+    return advanceHotSeatPlayoffStep(
+      state,
+      profile,
+      context,
+      undefined,
+      options?.record === true,
+      options?.experiment,
+    );
   }
   const budget =
     options.finish === true
@@ -240,6 +253,7 @@ export function advanceHotSeatPlayoffs(
       context,
       budget === Number.POSITIVE_INFINITY ? undefined : budget - gamesSimulated,
       options.record === true,
+      options.experiment,
     );
     gamesSimulated += step.gamesSimulated;
     userGamesSimulated += step.userGamesSimulated;
@@ -256,6 +270,7 @@ function advanceHotSeatPlayoffStep(
   context: EngineContext,
   gameBudget?: number,
   record = false,
+  experiment?: HotSeatLabDriver,
 ): {
   championReached: boolean;
   gamesSimulated: number;
@@ -290,6 +305,8 @@ function advanceHotSeatPlayoffStep(
     const awayTeamId = homeTeamId === series.highTeamId ? series.lowTeamId : series.highTeamId;
     const gameId = `hs-${series.seriesId}-g${String(ordinal)}`;
     const dayOffset = 246 + (series.round - 1) * 20 + ordinal * 3;
+    const playoffSlot = series.round * 100 + ordinal;
+    experiment?.beforeSlot?.(state, playoffSlot, 'playoff');
     const simulated = simulateHotSeatGame(
       state,
       {
@@ -305,8 +322,9 @@ function advanceHotSeatPlayoffStep(
       },
       profile,
       context,
-      { record },
+      { record, ...(experiment === undefined ? {} : { experiment }) },
     );
+    experiment?.afterSlot?.(state, playoffSlot, 'playoff', { gamesSimulated: 1 });
     series.games.push({
       gameId,
       gameOrdinal: ordinal,

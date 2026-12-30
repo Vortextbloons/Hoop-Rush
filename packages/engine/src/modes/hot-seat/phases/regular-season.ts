@@ -12,6 +12,7 @@ import { maintainAiRosters, processRosterExpirations } from '../roster.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { ensureHotSeatPlayoffsSeeded } from './playoffs.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
+import type { HotSeatLabDriver } from '../lab-hooks.ts';
 import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
 
 function userWinStreak(state: HotSeatState): number {
@@ -88,7 +89,11 @@ export function advanceHotSeatRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly record?: boolean; readonly pauseForNewOffers?: boolean },
+  options?: {
+    readonly record?: boolean;
+    readonly pauseForNewOffers?: boolean;
+    readonly experiment?: HotSeatLabDriver;
+  },
 ): {
   simulatedSlots: number;
   gamesSimulated: number;
@@ -126,12 +131,18 @@ export function advanceHotSeatRegular(
   let offersCreated = 0;
   let pausedForNewOffers = false;
   let playback: HotSeatGamePlayback | null = null;
+  const experiment = options?.experiment;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
+    const slot = state.season.completedRegularSlots + 1;
+    if (experiment?.beforeSlot !== undefined) {
+      experiment.beforeSlot(state, slot, 'regular');
+      syncHotSeatCoaching(state);
+    }
     const expirations = processRosterExpirations(state);
     if (expirations.length > 0) syncHotSeatCoaching(state);
     maintainAiRosters(state);
-    const slot = state.season.completedRegularSlots + 1;
     const fixtures = bySlot.get(slot) ?? [];
+    let slotGames = 0;
     for (const fixture of fixtures) {
       const simulated = simulateHotSeatGame(
         state,
@@ -148,19 +159,27 @@ export function advanceHotSeatRegular(
         },
         profile,
         context,
-        { record: options?.record === true },
+        {
+          record: options?.record === true,
+          ...(experiment === undefined ? {} : { experiment }),
+        },
       );
       gamesSimulated += 1;
+      slotGames += 1;
       if (fixture.homeTeamId === state.userTeamId || fixture.awayTeamId === state.userTeamId) {
         userGamesSimulated += 1;
         if (simulated.playback !== null) playback = simulated.playback;
       }
     }
     state.season.completedRegularSlots = slot;
+    experiment?.afterSlot?.(state, slot, 'regular', { gamesSimulated: slotGames });
     ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
-    const market = runProactiveAiTrades(state, slot);
+    const market =
+      experiment?.skipDefaultAiMarket === true
+        ? { tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 }
+        : runProactiveAiTrades(state, slot);
     offersCreated += market.offersCreated;
     // Opt-in interactive batches stop right after the slot that produced
     // a fresh offer, so the offer's clock cannot run out later in the

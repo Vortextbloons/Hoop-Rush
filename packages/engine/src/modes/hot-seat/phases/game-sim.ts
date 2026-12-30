@@ -12,6 +12,7 @@ import type {
   PlayerId,
 } from '@hoop-rush/data-contracts';
 import {
+  FULL_COURT_MAX_ROTATION_PLAYERS,
   HOT_SEAT_TWO_WAY_GAME_LIMIT,
   hotSeatGamePlaybackSchema,
   type HotSeatGamePlayback,
@@ -63,6 +64,11 @@ import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
+import type {
+  HotSeatLabDriver,
+  HotSeatLabGameExperiment,
+  HotSeatLabRotationPlan,
+} from '../lab-hooks.ts';
 
 export function scheduleForState(state: HotSeatState): SeasonScheduleGame[] {
   return buildRoundRobinSeasonSchedule({
@@ -174,6 +180,9 @@ function selectSide(
   teamId: FranchiseId,
   isUser: boolean,
   dayOffset: number,
+  descriptor: LeagueGameDescriptor,
+  profile: EraSimulationProfile,
+  labGame: HotSeatLabGameExperiment | null,
 ): SelectedSide {
   const team = state.teams.find((entry) => entry.teamId === teamId);
   if (team === undefined) throw new Error(`hot seat: unknown team ${teamId}`);
@@ -190,7 +199,7 @@ function selectSide(
     health.minutesLimit = null;
     health.restUntilDay = null;
   };
-  if (isUser) {
+  if (isUser && labGame?.applyToUser !== true) {
     const resolution = resolveHotSeatRotation(roster, state.coaching, teamHealth, {
       phase: state.phase,
       dayOffset,
@@ -269,6 +278,78 @@ function selectSide(
     }
     eligible = extra;
   }
+  const restingAtStart = new Set(
+    roster
+      .filter((player) => hotSeatRestingForDay(teamHealth.players[player.playerId], dayOffset))
+      .map((player) => player.playerId as string),
+  );
+  const labPlan: HotSeatLabRotationPlan | null =
+    labGame?.rotationFor?.({
+      state,
+      teamId,
+      isUser,
+      roster,
+      eligible,
+      teamHealth,
+      dayOffset,
+      phase: descriptor.phase,
+      descriptor,
+      profile,
+    }) ?? null;
+  if (labPlan !== null) {
+    const customSelected = eligible
+      .filter((player) => (labPlan.minuteTargets[player.playerId] ?? 0) > 0)
+      .sort(
+        (left, right) =>
+          (labPlan.minuteTargets[right.playerId] ?? 0) -
+            (labPlan.minuteTargets[left.playerId] ?? 0) ||
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      );
+    if (customSelected.length >= 5) {
+      const cappedSelected =
+        customSelected.length > FULL_COURT_MAX_ROTATION_PLAYERS
+          ? customSelected.slice(0, FULL_COURT_MAX_ROTATION_PLAYERS)
+          : customSelected;
+      const rawTargets: Record<string, number> = {};
+      for (const player of cappedSelected) {
+        rawTargets[player.playerId] = labPlan.minuteTargets[player.playerId] ?? 0;
+      }
+      const legal = legalizeMinuteTargets(cappedSelected, rawTargets);
+      const map = new Map(
+        cappedSelected.map((player) => [player.playerId, legal[player.playerId] ?? 0]),
+      );
+      const requestedStarters = (labPlan.starters ?? []).filter((playerId) =>
+        cappedSelected.some((player) => player.playerId === playerId),
+      );
+      const starterSet = new Set(requestedStarters.slice(0, 5));
+      if (starterSet.size < 5) {
+        const rankedForStarters = [...cappedSelected].sort(
+          (left, right) =>
+            (map.get(right.playerId) ?? 0) - (map.get(left.playerId) ?? 0) ||
+            right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+            compareIds(left.playerId, right.playerId),
+        );
+        for (const playerId of pickStarters(rankedForStarters)) {
+          if (starterSet.size >= 5) break;
+          if (cappedSelected.some((player) => player.playerId === playerId)) {
+            starterSet.add(playerId);
+          }
+        }
+      }
+      applyHotSeatReturnMinuteLimits(cappedSelected, map, teamHealth, starterSet);
+      const minuteTargets: Record<string, number> = Object.fromEntries(map);
+      return {
+        teamId,
+        teamName: team.displayName,
+        selected: cappedSelected,
+        starters: [...starterSet].slice(0, 5),
+        minuteTargets,
+        injuredAtStart,
+        restingAtStart,
+      };
+    }
+  }
   const { selected, allocation } = cpuRotationFor(eligible);
   ensurePositiveMinutes(allocation);
   const rawMinuteTargets: Record<string, number> = {};
@@ -286,11 +367,6 @@ function selectSide(
       (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
       right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
       compareIds(left.playerId, right.playerId),
-  );
-  const restingAtStart = new Set(
-    roster
-      .filter((player) => hotSeatRestingForDay(teamHealth.players[player.playerId], dayOffset))
-      .map((player) => player.playerId as string),
   );
   return {
     teamId,
@@ -343,13 +419,21 @@ function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameIn
   };
 }
 
-function recoverBeforeTipoff(state: HotSeatState, teamId: string, dayOffset: number): number {
+function recoverBeforeTipoff(
+  state: HotSeatState,
+  teamId: string,
+  dayOffset: number,
+  experiment?: HotSeatLabDriver,
+): number {
   const previous = state.season.games.findLast(
     (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
   );
   const gapDays = previous === undefined ? 0 : Math.max(0, dayOffset - previous.dayOffset);
   const teamHealth = state.season.health[teamId];
-  const recoveryScale = hotSeatRecoveryScaleOf(state, teamId === state.userTeamId);
+  const teamControlled =
+    experiment?.allTeamsAi === true ? false : teamId === state.userTeamId;
+  const trainingIntensity = experiment?.trainingIntensityFor?.(teamId) ?? undefined;
+  const recoveryScale = hotSeatRecoveryScaleOf(state, teamControlled, trainingIntensity);
   for (const health of Object.values(teamHealth?.players ?? {})) {
     normalizeHotSeatPlayerHealth(health);
     health.fatigue = recoverLeagueFatigueWithProfile(health.fatigue, gapDays, false, recoveryScale);
@@ -442,9 +526,12 @@ function inGameHazardsFor(
   side: SelectedSide,
   descriptor: LeagueGameDescriptor,
   gapDays: number,
+  experiment?: HotSeatLabDriver,
 ): Record<string, number> {
   const teamHealth = ensureTeamHealth(state, side.teamId);
-  const teamControlled = side.teamId === state.userTeamId;
+  const teamControlled =
+    experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
+  const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
   const hazards: Record<string, number> = {};
   for (const player of side.selected) {
     const health = teamHealth.players[player.playerId];
@@ -460,6 +547,7 @@ function inGameHazardsFor(
       trainingLoadHigh: teamHealth.trainingLoad >= 65,
       dayOffset: descriptor.dayOffset,
       teamControlled,
+      ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
     });
     if (hazard > 0) hazards[player.playerId] = hazard;
   }
@@ -472,6 +560,7 @@ function applyInGameInjuries(
   inGameInjuries: readonly FullCourtInGameInjury[],
   sidesByTeam: ReadonlyMap<string, SelectedSide>,
   injuryRng: ReturnType<typeof createRng>,
+  experiment?: HotSeatLabDriver,
 ): Map<string, Set<string>> {
   const injuredByTeam = new Map<string, Set<string>>();
   for (const injury of inGameInjuries) {
@@ -486,12 +575,15 @@ function applyInGameInjuries(
       side.selected.find((candidate) => candidate.playerId === injury.playerId) ??
       state.players.find((candidate) => candidate.playerId === injury.playerId);
     if (player === undefined) continue;
-    const teamControlled = injury.teamId === state.userTeamId;
+    const teamControlled =
+      experiment?.allTeamsAi === true ? false : injury.teamId === state.userTeamId;
+    const trainingIntensity = experiment?.trainingIntensityFor?.(injury.teamId) ?? undefined;
     const outcome = sampleHotSeatInjury(injuryRng, {
       state,
       player,
       phase: descriptor.phase,
       teamControlled,
+      ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
     });
     applyHotSeatInjuryToHealth(health, outcome);
     applyPermanentInjuryWear(player, outcome, injuryRng);
@@ -528,6 +620,7 @@ function applyPostGameHealth(
   sides: ReadonlyArray<{ side: SelectedSide; gapDays: number }>,
   inGameInjuredByTeam: ReadonlyMap<string, ReadonlySet<string>>,
   injuryRng: ReturnType<typeof createRng>,
+  experiment?: HotSeatLabDriver,
 ): void {
   const minutesByTeamPlayer = new Map<string, Map<string, number>>();
   for (const box of [result.home, result.away]) {
@@ -540,8 +633,10 @@ function applyPostGameHealth(
     const teamHealthPlayers = teamHealth.players;
     const minutesByPlayer = minutesByTeamPlayer.get(side.teamId) ?? new Map<string, number>();
     const roster = teamRosterOf(state, side.teamId);
-    const teamControlled = side.teamId === state.userTeamId;
-    const training = hotSeatTrainingProfileOf(state, teamControlled);
+    const teamControlled =
+      experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
+    const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
+    const training = hotSeatTrainingProfileOf(state, teamControlled, trainingIntensity);
     for (const player of roster) {
       const health = teamHealthPlayers[player.playerId];
       if (health === undefined) continue;
@@ -561,7 +656,13 @@ function applyPostGameHealth(
       }
       if (wasInjured) {
         health.gamesMissed += 1;
-        advanceHotSeatInjuryAfterMissedGame(state, player, health, teamControlled);
+        advanceHotSeatInjuryAfterMissedGame(
+          state,
+          player,
+          health,
+          teamControlled,
+          trainingIntensity,
+        );
       }
       expireHotSeatRestAfterGame(health, descriptor.dayOffset);
     }
@@ -587,6 +688,7 @@ function applyPostGameHealth(
           trainingLoadHigh: teamHealth.trainingLoad >= 65,
           dayOffset: descriptor.dayOffset,
           teamControlled,
+          ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
         }) * HOT_SEAT_POST_GAME_INJURY_SHARE,
       );
       if (!injuryRng.chance(probability)) continue;
@@ -599,6 +701,7 @@ function applyPostGameHealth(
         player,
         phase: descriptor.phase,
         teamControlled,
+        ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
       });
       applyHotSeatInjuryToHealth(health, outcome);
       applyPermanentInjuryWear(player, outcome, injuryRng);
@@ -619,10 +722,19 @@ function applyPostGameHealth(
       );
     }
     const settings = hotSeatHealthSettingsOf(state);
+    const trainingControlled =
+      experiment === undefined
+        ? teamControlled
+        : experiment.allTeamsAi === true
+          ? trainingIntensity !== undefined
+          : teamControlled || trainingIntensity !== undefined;
+    const trainingIntensityForLoad =
+      trainingIntensity ??
+      (teamControlled ? hotSeatTrainingIntensityOf(state) : 'standard');
     teamHealth.trainingLoad = updateHotSeatTrainingLoadAfterGame({
       current: teamHealth.trainingLoad,
-      isUser: teamControlled,
-      intensity: teamControlled ? hotSeatTrainingIntensityOf(state) : 'standard',
+      isUser: trainingControlled,
+      intensity: trainingIntensityForLoad,
       staffQuality: teamControlled ? settings.trainingStaffQuality : 'standard',
       gapDays,
     });
@@ -712,32 +824,92 @@ export function simulateHotSeatGame(
   descriptor: LeagueGameDescriptor,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly record?: boolean },
+  options?: { readonly record?: boolean; readonly experiment?: HotSeatLabDriver },
 ): HotSeatGameSimulation {
   ensureHealthForRoster(state);
+  const experiment = options?.experiment;
+  const seed = hotSeatGameSeed(state.runSeed, state.seasonYear, descriptor.gameId);
+  const gameNumber =
+    descriptor.phase === 'regular'
+      ? descriptor.slot
+      : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
+  const labGame =
+    options?.experiment?.gameExperimentFor?.({
+      state,
+      descriptor,
+      profile,
+      gameNumber,
+    }) ?? null;
   const homeSide = selectSide(
     state,
     descriptor.homeTeamId as FranchiseId,
     descriptor.homeTeamId === state.userTeamId,
     descriptor.dayOffset,
+    descriptor,
+    profile,
+    labGame,
   );
   const awaySide = selectSide(
     state,
     descriptor.awayTeamId as FranchiseId,
     descriptor.awayTeamId === state.userTeamId,
     descriptor.dayOffset,
+    descriptor,
+    profile,
+    labGame,
   );
-  const homeGap = recoverBeforeTipoff(state, descriptor.homeTeamId, descriptor.dayOffset);
-  const awayGap = recoverBeforeTipoff(state, descriptor.awayTeamId, descriptor.dayOffset);
-  const homeInput = teamInput(state, homeSide);
-  const awayInput = teamInput(state, awaySide);
-  const homeHazards = inGameHazardsFor(state, homeSide, descriptor, homeGap);
-  const awayHazards = inGameHazardsFor(state, awaySide, descriptor, awayGap);
-  const seed = hotSeatGameSeed(state.runSeed, state.seasonYear, descriptor.gameId);
-  const gameNumber =
-    descriptor.phase === 'regular'
-      ? descriptor.slot
-      : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
+  const homeGap = recoverBeforeTipoff(
+    state,
+    descriptor.homeTeamId,
+    descriptor.dayOffset,
+    experiment,
+  );
+  const awayGap = recoverBeforeTipoff(
+    state,
+    descriptor.awayTeamId,
+    descriptor.dayOffset,
+    experiment,
+  );
+  const applyTeamPlan = (
+    input: FullCourtTeamGameInput,
+    side: 'home' | 'away',
+    selectedSide: SelectedSide,
+  ): FullCourtTeamGameInput => {
+    const plan =
+      labGame?.teamPlan?.({
+        state,
+        descriptor,
+        teamId: selectedSide.teamId,
+        isUser: selectedSide.teamId === state.userTeamId,
+        side,
+        selected: selectedSide.selected,
+        starters: selectedSide.starters,
+        minuteTargets: selectedSide.minuteTargets,
+        profile,
+        seed,
+        gameNumber,
+      }) ?? null;
+    if (plan === null) return input;
+    const selectedIds = new Set(selectedSide.selected.map((player) => player.playerId as string));
+    const closingFive =
+      plan.closingFive === undefined
+        ? undefined
+        : plan.closingFive.filter((playerId) => selectedIds.has(playerId));
+    const rotation =
+      closingFive !== undefined && new Set(closingFive).size === 5
+        ? { ...(input.rotation ?? {}), closingFive }
+        : input.rotation;
+    return {
+      ...input,
+      ...(plan.tactics === undefined ? {} : { tactics: plan.tactics }),
+      ...(plan.hierarchy === undefined ? {} : { hierarchy: plan.hierarchy }),
+      ...(rotation === undefined ? {} : { rotation }),
+    };
+  };
+  const homeInput = applyTeamPlan(teamInput(state, homeSide), 'home', homeSide);
+  const awayInput = applyTeamPlan(teamInput(state, awaySide), 'away', awaySide);
+  const homeHazards = inGameHazardsFor(state, homeSide, descriptor, homeGap, experiment);
+  const awayHazards = inGameHazardsFor(state, awaySide, descriptor, awayGap, experiment);
   const userSide =
     descriptor.homeTeamId === state.userTeamId
       ? 'home'
@@ -757,6 +929,8 @@ export function simulateHotSeatGame(
     label: 'hot seat',
     ...(record ? { record: true } : {}),
     ...(userSide === null ? {} : { lineupFacts: true }),
+    ...(labGame?.effects === undefined ? {} : { effects: labGame.effects }),
+    ...(labGame?.coach === undefined ? {} : { coach: labGame.coach }),
     inGameInjuryHazards: { home: homeHazards, away: awayHazards },
   });
   const injuryRng = createRng(
@@ -772,6 +946,7 @@ export function simulateHotSeatGame(
     inGameInjuries,
     sidesByTeam,
     injuryRng,
+    experiment,
   );
   applyPostGameHealth(
     state,
@@ -783,6 +958,7 @@ export function simulateHotSeatGame(
     ],
     inGameInjuredByTeam,
     injuryRng,
+    experiment,
   );
   if (
     descriptor.phase === 'playoff' &&

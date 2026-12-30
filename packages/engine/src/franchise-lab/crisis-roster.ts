@@ -1,0 +1,572 @@
+import type {
+  FranchiseCrisisLevel,
+  FranchiseId,
+  HotSeatPlayer,
+  HotSeatState,
+  PlayerId,
+  Seed,
+} from '@hoop-rush/data-contracts';
+import { createRng } from '../sim/rng.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
+import { createHotSeatReplacementPlayer } from '../modes/hot-seat/replacement-player.ts';
+import {
+  hotSeatVeteranMinimumDollarsForState,
+  rosterCountsForTeam,
+  signFreeAgentToTeam,
+} from '../modes/hot-seat/roster.ts';
+import { emptyHotSeatPlayerHealth, normalizeHotSeatPlayerHealth } from '../modes/hot-seat/health.ts';
+import { minutesBaselineOf } from '../league/rotation.ts';
+import type { LabEventSink } from './events.ts';
+import {
+  needForInjuredPlayer,
+  roleNeedLabel,
+  roleScore,
+  type RoleNeed,
+} from './living-ai.ts';
+import { clamp, compareIds, labSeed, round1, teamRoster } from './util.ts';
+
+export interface TeamCrisisEvaluation {
+  readonly teamId: string;
+  readonly level: FranchiseCrisisLevel;
+  readonly injuredCount: number;
+  readonly rotationInjured: number;
+  readonly availableHealthy: number;
+  readonly rosterSize: number;
+  readonly starInjured: HotSeatPlayer | null;
+  readonly disabledPlayer: {
+    readonly player: HotSeatPlayer;
+    readonly injuryLabel: string;
+    readonly gamesOut: number;
+  } | null;
+  readonly injuredPlayers: readonly HotSeatPlayer[];
+}
+
+export interface TeamCrisisState {
+  readonly teamId: string;
+  level: FranchiseCrisisLevel;
+  sinceSlot: number | null;
+  crisisGames: number;
+  hardshipSignings: number;
+  disabledExceptionPlayerId: string | null;
+  disabledExceptionAllowanceDollars: number;
+  disabledExceptionSeasonYear: number | null;
+  loadManagedGames: number;
+  crisisEpisodes: number;
+  coveredKeys: Set<string>;
+  lastSeasonYear: number;
+}
+
+export interface CrisisRosterState {
+  readonly runSeed: Seed;
+  readonly teams: Map<string, TeamCrisisState>;
+  readonly takenNames: Set<string>;
+  candidatesGenerated: number;
+  totalHardshipSignings: number;
+  totalDisabledExceptions: number;
+  totalLoadManagedGames: number;
+  totalCrisisEpisodes: number;
+}
+
+const LEVEL_SEVERITY: Readonly<Record<FranchiseCrisisLevel, number>> = {
+  stable: 0,
+  'short-handed': 1,
+  crisis: 2,
+  hardship: 3,
+};
+
+export function crisisLevelLabel(level: FranchiseCrisisLevel): string {
+  switch (level) {
+    case 'stable':
+      return 'Stable';
+    case 'short-handed':
+      return 'Short-handed';
+    case 'crisis':
+      return 'Injury crisis';
+    case 'hardship':
+      return 'Hardship';
+  }
+}
+
+export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCrisisEvaluation {
+  const roster = teamRoster(state, teamId);
+  const health = state.season.health[teamId]?.players ?? {};
+  const rotation = [...roster]
+    .sort(
+      (left, right) =>
+        minutesBaselineOf(right) - minutesBaselineOf(left) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    )
+    .slice(0, 8);
+  const rotationIds = new Set(rotation.map((player) => player.playerId));
+  const injured = roster.filter((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0);
+  const rotationInjured = injured.filter((player) => rotationIds.has(player.playerId)).length;
+  const availableHealthy = roster.filter(
+    (player) =>
+      (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0 &&
+      health[player.playerId]?.restUntilDay == null,
+  ).length;
+  const stars = [...roster].sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  );
+  const starInjured =
+    stars.slice(0, 2).find((player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) > 0) ??
+    null;
+  const disabledPlayerEntry = injured
+    .map((player) => ({
+      player,
+      label: health[player.playerId]?.injuryLabel ?? 'injury',
+      games: health[player.playerId]?.injuryGamesRemaining ?? 0,
+      severity: health[player.playerId]?.injurySeverity ?? null,
+    }))
+    .filter((entry) => entry.severity === 'season-ending' || entry.games >= 35)
+    .sort((left, right) => right.games - left.games || compareIds(left.player.playerId, right.player.playerId))[0];
+  const injuredCount = injured.length;
+  const starOutLong = (health[starInjured?.playerId ?? '']?.injuryGamesRemaining ?? 0) >= 15;
+  let level: FranchiseCrisisLevel = 'stable';
+  if (
+    injuredCount >= 4 ||
+    (roster.length >= 12 && availableHealthy <= 7) ||
+    availableHealthy < 5 ||
+    (disabledPlayerEntry !== undefined && rotationInjured >= 2)
+  ) {
+    level = 'hardship';
+  } else if (
+    injuredCount >= 3 ||
+    rotationInjured >= 2 ||
+    starOutLong ||
+    (starInjured !== null && (health[starInjured.playerId]?.injuryGamesRemaining ?? 0) >= 8)
+  ) {
+    level = 'crisis';
+  } else if (injuredCount >= 2 || rotationInjured >= 1) {
+    level = 'short-handed';
+  }
+  return {
+    teamId,
+    level,
+    injuredCount,
+    rotationInjured,
+    availableHealthy,
+    rosterSize: roster.length,
+    starInjured,
+    disabledPlayer:
+      disabledPlayerEntry === undefined
+        ? null
+        : {
+            player: disabledPlayerEntry.player,
+            injuryLabel: disabledPlayerEntry.label,
+            gamesOut: disabledPlayerEntry.games,
+          },
+    injuredPlayers: injured.sort(
+      (left, right) =>
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    ),
+  };
+}
+
+export function createCrisisRosterState(input: {
+  readonly state: HotSeatState;
+  readonly runSeed: Seed;
+}): CrisisRosterState {
+  const teams = new Map<string, TeamCrisisState>();
+  const takenNames = new Set<string>([
+    ...input.state.players.map((player) => player.displayName),
+    ...input.state.freeAgentPlayers.map((player) => player.displayName),
+  ]);
+  for (const team of input.state.teams) {
+    teams.set(team.teamId, {
+      teamId: team.teamId,
+      level: 'stable',
+      sinceSlot: null,
+      crisisGames: 0,
+      hardshipSignings: 0,
+      disabledExceptionPlayerId: null,
+      disabledExceptionAllowanceDollars: 0,
+      disabledExceptionSeasonYear: null,
+      loadManagedGames: 0,
+      crisisEpisodes: 0,
+      coveredKeys: new Set(),
+      lastSeasonYear: input.state.seasonYear,
+    });
+  }
+  return {
+    runSeed: input.runSeed,
+    teams,
+    takenNames,
+    candidatesGenerated: 0,
+    totalHardshipSignings: 0,
+    totalDisabledExceptions: 0,
+    totalLoadManagedGames: 0,
+    totalCrisisEpisodes: 0,
+  };
+}
+
+function generatedCandidate(input: {
+  readonly state: HotSeatState;
+  readonly crisisState: CrisisRosterState;
+  readonly teamId: string;
+}): HotSeatPlayer {
+  const existingIds = new Set([
+    ...input.state.players.map((player) => player.playerId as string),
+    ...input.state.freeAgentPlayers.map((player) => player.playerId as string),
+  ]);
+  let index = input.crisisState.candidatesGenerated;
+  for (let attempt = 0; attempt < 60; attempt += 1) {
+    index += 1;
+    input.crisisState.candidatesGenerated = index;
+    const playerId = `hs-lab-crisis-${String(input.state.seasonYear)}-${input.teamId}-${String(index)}` as PlayerId;
+    if (existingIds.has(playerId)) continue;
+    const generated = createHotSeatReplacementPlayer({
+      runSeed: input.state.runSeed,
+      seasonYear: input.state.seasonYear,
+      seasonKey: input.state.seasonKey,
+      teamId: input.teamId as FranchiseId,
+      index,
+      playerId,
+      takenNames: input.crisisState.takenNames,
+      baseSeasonYear: input.state.header.startedSeasonYear,
+      capSeasonYear: input.state.seasonYear,
+    });
+    input.crisisState.takenNames.add(generated.displayName);
+    return generated;
+  }
+  throw new Error(`franchise lab crisis: could not generate emergency player for ${input.teamId}`);
+}
+
+function ensureInPool(state: HotSeatState, player: HotSeatPlayer): void {
+  if (state.freeAgentPlayers.some((entry) => entry.playerId === player.playerId)) return;
+  state.freeAgentPlayers.push(player);
+  state.freeAgentPlayers.sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  );
+  if (state.freeAgentPlayers.length > 400) state.freeAgentPlayers = state.freeAgentPlayers.slice(0, 400);
+}
+
+function chooseEmergencyCandidate(input: {
+  readonly state: HotSeatState;
+  readonly crisisState: CrisisRosterState;
+  readonly teamId: string;
+  readonly need: RoleNeed;
+}): HotSeatPlayer {
+  const pool = [...input.state.freeAgentPlayers].sort(
+    (left, right) =>
+      roleScore(right, input.need) - roleScore(left, input.need) ||
+      compareIds(left.playerId, right.playerId),
+  );
+  const bestPool = pool[0];
+  if (bestPool !== undefined && roleScore(bestPool, input.need) >= 46) return bestPool;
+  let best: HotSeatPlayer | null = null;
+  let bestScore = -Infinity;
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidate = generatedCandidate(input);
+    const score = roleScore(candidate, input.need);
+    if (score > bestScore) {
+      best = candidate;
+      bestScore = score;
+    } else {
+      ensureInPool(input.state, candidate);
+    }
+  }
+  if (best === null) throw new Error('franchise lab crisis: no emergency candidate');
+  return best;
+}
+
+function directHardshipSigning(input: {
+  readonly state: HotSeatState;
+  readonly teamId: string;
+  readonly candidate: HotSeatPlayer;
+}): void {
+  const { state, teamId } = input;
+  const player = input.candidate;
+  state.freeAgentPlayers = state.freeAgentPlayers.filter(
+    (entry) => entry.playerId !== player.playerId,
+  );
+  const signed: HotSeatPlayer = {
+    ...player,
+    teamId: teamId as HotSeatPlayer['teamId'],
+    rosterSlot: 'standard',
+    tenDayExpiresAtSlot: null,
+    consecutiveTenDayStints: 0,
+    tenDayTeamId: null,
+    contract: {
+      salaryDollars: hotSeatVeteranMinimumDollarsForState(state),
+      yearsRemaining: 1,
+      optionType: 'none',
+      rookieScale: false,
+      birdRights: false,
+      contractType: 'veteran-minimum',
+      signedSeasonKey: state.seasonKey,
+    },
+  };
+  state.players.push(signed);
+  state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
+  let teamHealth = state.season.health[teamId];
+  if (teamHealth === undefined) {
+    teamHealth = { teamId: teamId as FranchiseId, players: {}, trainingLoad: 20 };
+    state.season.health[teamId] = teamHealth;
+  }
+  if (teamHealth.players[player.playerId] === undefined) {
+    teamHealth.players[player.playerId] = normalizeHotSeatPlayerHealth(
+      emptyHotSeatPlayerHealth(player.playerId as HotSeatPlayer['playerId']),
+    );
+  }
+}
+
+function resetSeasonIfNeeded(teamState: TeamCrisisState, seasonYear: number): void {
+  if (teamState.lastSeasonYear === seasonYear) return;
+  teamState.lastSeasonYear = seasonYear;
+  teamState.hardshipSignings = 0;
+  teamState.disabledExceptionPlayerId = null;
+  teamState.disabledExceptionAllowanceDollars = 0;
+  teamState.disabledExceptionSeasonYear = null;
+  teamState.coveredKeys.clear();
+}
+
+export function runCrisisManagement(input: {
+  readonly state: HotSeatState;
+  readonly crisisState: CrisisRosterState;
+  readonly slot: number;
+  readonly phase: 'regular' | 'playoff';
+  readonly emit: LabEventSink;
+}): void {
+  const { state, crisisState, slot, phase, emit } = input;
+  if (phase !== 'regular' || state.phase !== 'regular-season') return;
+  const capRules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
+  for (const team of [...state.teams].sort((left, right) =>
+    compareIds(left.teamId, right.teamId),
+  )) {
+    let teamState = crisisState.teams.get(team.teamId);
+    if (teamState === undefined) {
+      teamState = {
+        teamId: team.teamId,
+        level: 'stable',
+        sinceSlot: null,
+        crisisGames: 0,
+        hardshipSignings: 0,
+        disabledExceptionPlayerId: null,
+        disabledExceptionAllowanceDollars: 0,
+        disabledExceptionSeasonYear: null,
+        loadManagedGames: 0,
+        crisisEpisodes: 0,
+        coveredKeys: new Set(),
+        lastSeasonYear: state.seasonYear,
+      };
+      crisisState.teams.set(team.teamId, teamState);
+    }
+    resetSeasonIfNeeded(teamState, state.seasonYear);
+    const evaluation = evaluateTeamCrisis(state, team.teamId);
+    const previousLevel = teamState.level;
+    if (LEVEL_SEVERITY[evaluation.level] > LEVEL_SEVERITY[previousLevel]) {
+      if (
+        previousLevel === 'stable' ||
+        (previousLevel === 'short-handed' && LEVEL_SEVERITY[evaluation.level] >= 2)
+      ) {
+        teamState.crisisEpisodes += 1;
+        crisisState.totalCrisisEpisodes += 1;
+      }
+      if (teamState.sinceSlot === null) teamState.sinceSlot = slot;
+      if (LEVEL_SEVERITY[evaluation.level] >= 2) {
+        const names = evaluation.injuredPlayers.slice(0, 3).map((player) => player.displayName);
+        emit({
+          kind: 'crisis-level',
+          teamId: team.teamId,
+          headline: `${team.displayName} enter ${crisisLevelLabel(evaluation.level).toLowerCase()}`,
+          detail: `${String(evaluation.injuredCount)} injured (${String(evaluation.rotationInjured)} rotation) · ${String(evaluation.availableHealthy)} healthy bodies${evaluation.starInjured === null ? '' : ` · star ${evaluation.starInjured.displayName} out`}${names.length === 0 ? '' : ` · ${names.join(', ')}`}.`,
+          importance: evaluation.level === 'hardship' ? 3 : 2,
+        });
+      }
+    } else if (evaluation.level !== previousLevel) {
+      if (previousLevel !== 'stable' && LEVEL_SEVERITY[previousLevel] >= 2) {
+        emit({
+          kind: 'crisis-level',
+          teamId: team.teamId,
+          headline: `${team.displayName} crisis easing to ${crisisLevelLabel(evaluation.level).toLowerCase()}`,
+          detail: `${String(evaluation.injuredCount)} injured · ${String(evaluation.availableHealthy)} healthy; ${String(teamState.crisisGames)} games in crisis this season.`,
+          importance: 2,
+        });
+        teamState.sinceSlot = null;
+      }
+    }
+    teamState.level = evaluation.level;
+    if (LEVEL_SEVERITY[evaluation.level] >= 2) teamState.crisisGames += 1;
+
+    // Disabled Player Exception for a season-ending / long-term absence.
+    if (
+      evaluation.disabledPlayer !== null &&
+      teamState.disabledExceptionPlayerId !== evaluation.disabledPlayer.player.playerId &&
+      teamState.disabledExceptionSeasonYear !== state.seasonYear
+    ) {
+      const allowance = Math.round(capRules.fullMleDollars * 0.5);
+      teamState.disabledExceptionPlayerId = evaluation.disabledPlayer.player.playerId;
+      teamState.disabledExceptionAllowanceDollars = allowance;
+      teamState.disabledExceptionSeasonYear = state.seasonYear;
+      crisisState.totalDisabledExceptions += 1;
+      emit({
+        kind: 'crisis-disabled-exception',
+        teamId: team.teamId,
+        playerId: evaluation.disabledPlayer.player.playerId,
+        headline: `${team.displayName} granted Disabled Player Exception for ${evaluation.disabledPlayer.player.displayName}`,
+        detail: `${evaluation.disabledPlayer.player.displayName} out with ${evaluation.disabledPlayer.injuryLabel} (${String(evaluation.disabledPlayer.gamesOut)} games); exception allowance $${(allowance / 1_000_000).toFixed(1)}M and an extra hardship roster slot.`,
+        importance: 3,
+      });
+    }
+
+    const dpeActive =
+      teamState.disabledExceptionSeasonYear === state.seasonYear &&
+      teamState.disabledExceptionPlayerId !== null;
+    const needsEmergency = LEVEL_SEVERITY[evaluation.level] >= 2 || dpeActive;
+    if (needsEmergency && teamState.hardshipSignings < 2) {
+      const key = `${String(state.seasonYear)}:${evaluation.level}:${evaluation.injuredPlayers.map((player) => player.playerId).join(',')}`;
+      if (!teamState.coveredKeys.has(key)) {
+        const focusInjured =
+          evaluation.starInjured ??
+          evaluation.injuredPlayers.find((player) =>
+            evaluation.rotationInjured > 0 &&
+            [...state.players].some((entry) => entry.playerId === player.playerId),
+          ) ??
+          evaluation.injuredPlayers[0] ??
+          null;
+        const need: RoleNeed = focusInjured === null ? 'rim-protector' : needForInjuredPlayer(focusInjured);
+        const counts = rosterCountsForTeam(state, team.teamId);
+        const canSignNormally = counts.standardSlotsUsed < 15;
+        const exceptionSlot = LEVEL_SEVERITY[evaluation.level] >= 2 || dpeActive;
+        if (canSignNormally || (exceptionSlot && counts.standardSlotsUsed < 16)) {
+          const candidate = chooseEmergencyCandidate({
+            state,
+            crisisState,
+            teamId: team.teamId,
+            need,
+          });
+          ensureInPool(state, candidate);
+          let signedName = candidate.displayName;
+          let usedExceptionSlot = false;
+          if (canSignNormally) {
+            try {
+              const outcome = signFreeAgentToTeam({
+                state,
+                teamId: team.teamId,
+                playerId: candidate.playerId,
+                contractKind: 'standard-minimum',
+                years: 1,
+              });
+              signedName = outcome.playerName;
+            } catch {
+              // Fall through to the lab hardship slot below.
+              directHardshipSigning({ state, teamId: team.teamId, candidate });
+              usedExceptionSlot = true;
+            }
+          } else {
+            directHardshipSigning({ state, teamId: team.teamId, candidate });
+            usedExceptionSlot = true;
+          }
+          teamState.hardshipSignings += 1;
+          teamState.coveredKeys.add(key);
+          crisisState.totalHardshipSignings += 1;
+          emit({
+            kind: 'crisis-hardship-signing',
+            teamId: team.teamId,
+            playerId: candidate.playerId,
+            headline: `${team.displayName} use ${dpeActive ? 'DPE' : evaluation.level === 'hardship' ? 'hardship' : 'emergency'} exception to sign ${roleNeedLabel(need)} ${signedName}`,
+            detail: `${focusInjured === null ? 'Multi-injury roster crunch' : `${focusInjured.displayName} out (${evaluation.injuredPlayers.length > 0 ? 'injury list' : 'unavailable'})`}; role fit ${String(Math.round(roleScore(candidate, need)))} · ${String(counts.standardSlotsUsed)} standard slots before signing${usedExceptionSlot ? ' · hardship/DPE slot used beyond 15' : ''}.`,
+            importance: 3,
+          });
+        }
+      }
+    }
+
+    // Load management: cap heavy-load veterans so they stay available.
+    const health = state.season.health[team.teamId]?.players;
+    if (health !== undefined) {
+      const healthyPlayers = teamRoster(state, team.teamId).filter(
+        (player) => (health[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
+      );
+      for (const player of healthyPlayers) {
+        const entry = health[player.playerId];
+        if (entry === undefined) continue;
+        normalizeHotSeatPlayerHealth(entry);
+        if ((entry.returnGamesRemaining ?? 0) > 0) continue;
+        const recentLoadSeconds = (entry.recentLoads ?? [])
+          .slice(-4)
+          .reduce((sum, load) => sum + load.minutes, 0);
+        const heavyLoad =
+          entry.fatigue >= 62 ||
+          (recentLoadSeconds >= 130 && entry.fatigue >= 40) ||
+          (player.age >= 33 && entry.fatigue >= 45);
+        if (!heavyLoad) continue;
+        if (player.age < 28 && minutesBaselineOf(player) < 30) continue;
+        if (healthyPlayers.length < 9) continue;
+        const limit = player.age >= 33 ? 24 : player.age >= 30 ? 28 : 30;
+        entry.returnGamesRemaining = 1;
+        entry.minutesLimit = limit;
+        entry.returnRust = Math.min(entry.returnRust ?? 0, 15);
+        teamState.loadManagedGames += 1;
+        crisisState.totalLoadManagedGames += 1;
+        emit({
+          kind: 'crisis-load-management',
+          teamId: team.teamId,
+          playerId: player.playerId,
+          headline: `${team.displayName} cap ${player.displayName} at ${String(limit)} minutes for load management`,
+          detail: `${player.age}-year-old · fatigue ${String(round1(entry.fatigue))} · recent load ${String(Math.round(recentLoadSeconds))} min across last 4 games${evaluation.level === 'stable' ? '' : ` · crisis level ${crisisLevelLabel(evaluation.level)}`}.`,
+          importance: 1,
+        });
+      }
+    }
+  }
+}
+
+export function crisisSummary(input: {
+  readonly state: HotSeatState;
+  readonly crisisState: CrisisRosterState;
+}): {
+  teams: number;
+  totalHardshipSignings: number;
+  totalDisabledExceptions: number;
+  totalLoadManagedGames: number;
+  totalCrisisEpisodes: number;
+  activeCrises: number;
+  rows: Array<{
+    teamId: string;
+    teamName: string;
+    level: FranchiseCrisisLevel;
+    injuredCount: number;
+    rotationInjured: number;
+    availableHealthy: number;
+    hardshipSignings: number;
+    disabledException: boolean;
+    loadManagedGames: number;
+    crisisGames: number;
+  }>;
+} {
+  const rows = [...input.state.teams]
+    .sort((left, right) => compareIds(left.teamId, right.teamId))
+    .map((team) => {
+      const evaluation = evaluateTeamCrisis(input.state, team.teamId);
+      const teamState = input.crisisState.teams.get(team.teamId);
+      return {
+        teamId: team.teamId,
+        teamName: team.displayName,
+        level: evaluation.level,
+        injuredCount: evaluation.injuredCount,
+        rotationInjured: evaluation.rotationInjured,
+        availableHealthy: evaluation.availableHealthy,
+        hardshipSignings: teamState?.hardshipSignings ?? 0,
+        disabledException: teamState?.disabledExceptionSeasonYear === input.state.seasonYear,
+        loadManagedGames: teamState?.loadManagedGames ?? 0,
+        crisisGames: teamState?.crisisGames ?? 0,
+      };
+    });
+  return {
+    teams: rows.length,
+    totalHardshipSignings: input.crisisState.totalHardshipSignings,
+    totalDisabledExceptions: input.crisisState.totalDisabledExceptions,
+    totalLoadManagedGames: input.crisisState.totalLoadManagedGames,
+    totalCrisisEpisodes: input.crisisState.totalCrisisEpisodes,
+    activeCrises: rows.filter((row) => LEVEL_SEVERITY[row.level] >= 2).length,
+    rows,
+  };
+}

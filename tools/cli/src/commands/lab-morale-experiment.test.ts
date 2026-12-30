@@ -160,6 +160,16 @@ describe('persisted mood primitives', () => {
         pressLeakBlocks: 0,
       }),
     ).toBe('press-leak');
+    // ...but a sustained press leak at low mood escalates on its own.
+    expect(
+      nextDemandStage({
+        previous: 'press-leak',
+        mood: 34,
+        patience: 50,
+        shortMinutesBlocks: 0,
+        pressLeakBlocks: 3,
+      }),
+    ).toBe('formal-demand');
     expect(
       nextDemandStage({
         previous: 'formal-demand',
@@ -237,7 +247,12 @@ describe('lab morale-experiment command', () => {
     const neutral = byCondition.get('Neutral');
     expect(furious?.assistToTurnover).not.toBeNull();
     expect(neutral?.assistToTurnover).not.toBeNull();
-    if (furious != null && neutral != null && furious.assistToTurnover !== null && neutral.assistToTurnover !== null) {
+    if (
+      furious != null &&
+      neutral != null &&
+      furious.assistToTurnover !== null &&
+      neutral.assistToTurnover !== null
+    ) {
       expect(furious.assistToTurnover).toBeLessThan(neutral.assistToTurnover);
     }
     expect(payload.spotlight.length).toBeGreaterThanOrEqual(6);

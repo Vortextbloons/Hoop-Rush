@@ -24,6 +24,14 @@ export interface HotSeatTeamStatsSummary {
 export interface HotSeatPlayerProductionRow {
   readonly player: HotSeatPlayer;
   readonly line: PlayerPerGame | null;
+  /** True shooting % from season totals, or null with no recorded attempts. */
+  readonly tsPct: number | null;
+}
+
+function trueShootingPct(line: HotSeatPlayerSeasonStats | null): number | null {
+  if (line === null) return null;
+  const attempts = line.fga + 0.44 * line.fta;
+  return attempts > 0 ? line.points / (2 * attempts) : null;
 }
 
 /**
@@ -35,10 +43,14 @@ export function buildHotSeatPlayerProduction(
   players: readonly HotSeatPlayer[],
   lines: readonly HotSeatPlayerSeasonStats[],
 ): readonly HotSeatPlayerProductionRow[] {
-  const rows = players.map((player) => ({
-    player,
-    line: perGameOf(seasonLineOf(lines, player.playerId)),
-  }));
+  const rows = players.map((player) => {
+    const seasonLine = seasonLineOf(lines, player.playerId);
+    return {
+      player,
+      line: perGameOf(seasonLine),
+      tsPct: trueShootingPct(seasonLine),
+    };
+  });
   return rows.sort((left, right) => {
     if (left.line !== null && right.line !== null) {
       return (

@@ -64,6 +64,8 @@ export interface HotSeatInjuryContext {
   readonly dayOffset: number;
   /** Whether this is the user's team (staff quality + practice load apply). */
   readonly teamControlled?: boolean;
+  /** Experimental AI policy override for non-user workload profiles. */
+  readonly trainingIntensity?: HotSeatTrainingIntensity;
 }
 
 interface DurabilityTierEffect {
@@ -121,10 +123,14 @@ export function hotSeatTrainingIntensityOf(
 export function hotSeatTrainingProfileOf(
   state: Pick<HotSeatState, 'coaching' | 'healthSettings'>,
   teamControlled = true,
+  intensityOverride?: HotSeatTrainingIntensity,
 ): LeagueTrainingProfile {
   const settings = hotSeatHealthSettingsOf(state);
+  const intensity = teamControlled
+    ? hotSeatTrainingIntensityOf(state)
+    : (intensityOverride ?? 'standard');
   return leagueTrainingProfile(
-    teamControlled ? hotSeatTrainingIntensityOf(state) : 'standard',
+    intensity,
     teamControlled ? settings.trainingStaffQuality : 'standard',
   );
 }
@@ -132,8 +138,9 @@ export function hotSeatTrainingProfileOf(
 export function hotSeatRecoveryScaleOf(
   state: Pick<HotSeatState, 'coaching' | 'healthSettings'>,
   teamControlled = true,
+  intensityOverride?: HotSeatTrainingIntensity,
 ): number {
-  return hotSeatTrainingProfileOf(state, teamControlled).recoveryScale;
+  return hotSeatTrainingProfileOf(state, teamControlled, intensityOverride).recoveryScale;
 }
 
 export function hotSeatInjurySeverityFromGames(gamesRemaining: number): HotSeatInjurySeverity {
@@ -256,9 +263,10 @@ export function hotSeatInjuryModifiersFor(
   health: HotSeatPlayerHealth,
   dayOffset: number,
   teamControlled = true,
+  trainingIntensity?: HotSeatTrainingIntensity,
 ): LeagueInjuryModifiers {
   const settings = hotSeatHealthSettingsOf(state);
-  const training = hotSeatTrainingProfileOf(state, teamControlled);
+  const training = hotSeatTrainingProfileOf(state, teamControlled, trainingIntensity);
   const load = hotSeatLoadProfileFor(player, health, dayOffset);
   return {
     frequencyScale: leagueInjuryFrequencyScale(settings.injuryFrequency),
@@ -281,6 +289,7 @@ export function hotSeatInjuryProbabilityFor(input: HotSeatInjuryContext): number
       input.health,
       input.dayOffset,
       input.teamControlled !== false,
+      input.trainingIntensity,
     ),
   );
 }
@@ -301,9 +310,14 @@ export function sampleHotSeatInjury(
     readonly player: HotSeatPlayer;
     readonly phase: 'regular' | 'playoff';
     readonly teamControlled?: boolean;
+    readonly trainingIntensity?: HotSeatTrainingIntensity;
   },
 ): HotSeatInjurySample {
-  const training = hotSeatTrainingProfileOf(input.state, input.teamControlled !== false);
+  const training = hotSeatTrainingProfileOf(
+    input.state,
+    input.teamControlled !== false,
+    input.trainingIntensity,
+  );
   const durability = hotSeatDurabilityProfile(input.player);
   const outcome = sampleLeagueInjuryOutcome(rng, {
     severityScale: training.severityScale * durability.severityScale,
@@ -466,9 +480,14 @@ export function hotSeatReturnPlanFor(input: {
   readonly player: HotSeatPlayer;
   readonly severity: HotSeatInjurySeverity;
   readonly teamControlled?: boolean;
+  readonly trainingIntensity?: HotSeatTrainingIntensity;
 }): HotSeatReturnPlan {
   const base = RETURN_PLAN_BY_SEVERITY[input.severity];
-  const training = hotSeatTrainingProfileOf(input.state, input.teamControlled !== false);
+  const training = hotSeatTrainingProfileOf(
+    input.state,
+    input.teamControlled !== false,
+    input.trainingIntensity,
+  );
   const durability = hotSeatDurabilityProfile(input.player);
   const rustScale = clamp(training.rustScale * durability.rustScale, 0.55, 1.55);
   const baseline = Math.max(12, minutesBaselineOf(input.player));
@@ -487,6 +506,7 @@ export function advanceHotSeatInjuryAfterMissedGame(
   player: HotSeatPlayer,
   health: HotSeatPlayerHealth,
   teamControlled = true,
+  trainingIntensity?: HotSeatTrainingIntensity,
 ): void {
   normalizeHotSeatPlayerHealth(health);
   const before = health.injuryGamesRemaining;
@@ -496,7 +516,13 @@ export function advanceHotSeatInjuryAfterMissedGame(
   if (health.injuryGamesRemaining === 0) {
     health.injuryLabel = null;
     health.injurySeverity = null;
-    const plan = hotSeatReturnPlanFor({ state, player, severity, teamControlled });
+    const plan = hotSeatReturnPlanFor({
+      state,
+      player,
+      severity,
+      teamControlled,
+      ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
+    });
     health.returnGamesRemaining = plan.returnGamesRemaining;
     health.minutesLimit = plan.minutesLimit;
     health.returnRust = plan.returnRust;

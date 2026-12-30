@@ -23,6 +23,7 @@ import { evaluateHotSeatMorale, type PlayerMoraleAssessment } from '../morale.ts
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
+import type { HotSeatLabDriver } from '../lab-hooks.ts';
 import { clamp, compareIds } from '../util.ts';
 
 const FOCUS_FAMILY: Readonly<Record<HotSeatTrainingFocus, ProgressionSkillFamily>> = {
@@ -321,7 +322,10 @@ function controlledChaosRatingShift(input: {
   return { ratings: next as SimulationRatings, deltaApplied: shift };
 }
 
-export function advanceHotSeatProgression(state: HotSeatState): {
+export function advanceHotSeatProgression(
+  state: HotSeatState,
+  options?: { readonly experiment?: HotSeatLabDriver },
+): {
   progressed: number;
   retirements: HotSeatRetirementRecord[];
 } {
@@ -404,29 +408,52 @@ export function advanceHotSeatProgression(state: HotSeatState): {
     // Training & coaching plan (user team uses saved plan; CPU uses GM personality).
     const assessment = moraleByPlayer.get(player.playerId) ?? null;
     const userPlan = isUserTeam(player);
+    const labPlan =
+      options?.experiment?.trainingPlanFor?.({
+        state,
+        teamId: player.teamId,
+        player,
+        isUser: userPlan,
+      }) ?? null;
     const cpuPlan = userPlan ? null : aiTrainingPlanFor(state, player.teamId, player);
-    const developmentFocus = userPlan
-      ? state.coaching.developmentPlayerId === player.playerId
-      : cpuPlan?.developmentFocus === true;
+    const developmentFocus =
+      labPlan?.developmentFocus ??
+      (userPlan
+        ? state.coaching.developmentPlayerId === player.playerId
+        : cpuPlan?.developmentFocus === true);
     // Development reps are earned by playing, not by a projection: a
     // zero-appearance player gets zero development minutes, however the
     // rotation plan (or his baseline) rates him.
     const developmentMinutes =
       assessment?.minutesSource === 'actual' ? assessment.actualMinutes : 0;
-    const modifiers = hotSeatTrainingModifiers({
-      intensity: userPlan
+    const intensity =
+      labPlan?.intensity ??
+      (userPlan
         ? (state.coaching.trainingIntensity ?? 'standard')
-        : (cpuPlan?.intensity ?? 'standard'),
-      focusFamily: userPlan
-        ? state.coaching.trainingFocus !== undefined && state.coaching.trainingFocus !== null
-          ? FOCUS_FAMILY[state.coaching.trainingFocus]
-          : null
-        : (cpuPlan?.focusFamily ?? null),
+        : (cpuPlan?.intensity ?? 'standard'));
+    const focusFamily =
+      labPlan !== null && 'focusFamily' in labPlan
+        ? (labPlan.focusFamily ?? null)
+        : userPlan
+          ? state.coaching.trainingFocus !== undefined && state.coaching.trainingFocus !== null
+            ? FOCUS_FAMILY[state.coaching.trainingFocus]
+            : null
+          : (cpuPlan?.focusFamily ?? null);
+    let modifiers = hotSeatTrainingModifiers({
+      intensity,
+      focusFamily,
       offseasonProgram: userPlan ? state.coaching.offseasonProgram : undefined,
       developmentFocus,
       developmentMinutes,
       assessment,
     });
+    if (labPlan?.growthMultiplier !== undefined && labPlan.growthMultiplier !== 1) {
+      modifiers = {
+        ...modifiers,
+        growth: clamp(modifiers.growth * labPlan.growthMultiplier, 0.35, 2.4),
+        active: true,
+      };
+    }
     const trainingAdjusted = applyTrainingToRatings({
       ratings: last.ratings,
       familyDeltas: last.familyDeltas,
