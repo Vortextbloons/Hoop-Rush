@@ -93,6 +93,11 @@ const ENV: HotSeatCommandEnvironment = {
   context: createEngineContext(),
 };
 
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined)
+    throw new Error(`rotation test: expected ${label} to be defined`);
+  return value;
+}
 function userRoster(state: HotSeatState): HotSeatPlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
@@ -142,7 +147,8 @@ describe('hot seat starting five and minutes', () => {
     );
     // Keep the plan at exactly 240 minutes.
     const total = Object.values(targets).reduce((sum, minutes) => sum + minutes, 0);
-    targets[roster[6]!.playerId] = (targets[roster[6]!.playerId] ?? 0) - (total - 240);
+    const balancingPlayer = must(roster[6], 'roster[6]');
+    targets[balancingPlayer.playerId] = (targets[balancingPlayer.playerId] ?? 0) - (total - 240);
     const resolution = resolveHotSeatRotation(roster, {
       startingFive: chosenFive,
       minuteTargets: targets,
@@ -168,19 +174,24 @@ describe('hot seat starting five and minutes', () => {
   test('saved starting five persists through commands and starts in simulation', () => {
     const state = buildLeague();
     const roster = userRoster(state);
-    const chosenFive = [roster[1], roster[2], roster[3], roster[4], roster[5]].map(
-      (player) => player!.playerId,
-    );
-    const lowMinuteStarter = chosenFive[4]!;
-    const highMinuteReserve = roster[6]!.playerId;
+    const chosenFive = [
+      must(roster[1], 'roster[1]'),
+      must(roster[2], 'roster[2]'),
+      must(roster[3], 'roster[3]'),
+      must(roster[4], 'roster[4]'),
+      must(roster[5], 'roster[5]'),
+    ].map((player) => player.playerId);
+    const lowMinuteStarter = must(chosenFive[4], 'chosenFive[4]');
+    const highMinuteReserve = must(roster[6], 'roster[6]').playerId;
     const minuteTargets: Record<string, number> = {};
     for (const player of roster) {
       minuteTargets[player.playerId] =
         player.playerId === lowMinuteStarter ? 4 : player.playerId === highMinuteReserve ? 36 : 25;
     }
     const currentTotal = Object.values(minuteTargets).reduce((sum, minutes) => sum + minutes, 0);
-    minuteTargets[roster[7]!.playerId] =
-      (minuteTargets[roster[7]!.playerId] ?? 0) - (currentTotal - 240);
+    const balancingPlayer = must(roster[7], 'roster[7]');
+    minuteTargets[balancingPlayer.playerId] =
+      (minuteTargets[balancingPlayer.playerId] ?? 0) - (currentTotal - 240);
     const saved = apply(state, {
       type: 'set-hot-seat-rotation',
       startingFive: chosenFive,
@@ -235,8 +246,11 @@ describe('hot seat starting five and minutes', () => {
     const roster = userRoster(state);
     const savedFive = state.coaching.startingFive;
     if (savedFive === undefined) throw new Error('missing default five');
-    const injuredStarter = savedFive[0]!;
-    state.season.health[USER_TEAM]!.players[injuredStarter]!.injuryGamesRemaining = 2;
+    const injuredStarter = must(savedFive[0], 'savedFive[0]');
+    must(
+      must(state.season.health[USER_TEAM], 'user team health').players[injuredStarter],
+      'injured starter health',
+    ).injuryGamesRemaining = 2;
     const resolution = resolveHotSeatRotation(
       roster,
       state.coaching,
@@ -247,14 +261,18 @@ describe('hot seat starting five and minutes', () => {
     expect(resolution.minuteTargets[injuredStarter]).toBe(0);
     const projection = hotSeatRotationProjection(state);
     expect(projection.starters).toEqual([...resolution.starters]);
-    expect(projection.players.find((row) => row.playerId === injuredStarter)).toEqual(
-      expect.objectContaining({ starter: false, injured: true, projectedMinutes: 0 }),
+    const injuredRow = must(
+      projection.players.find((row) => row.playerId === injuredStarter),
+      'injured starter projection row',
     );
+    expect(injuredRow.starter).toBe(false);
+    expect(injuredRow.injured).toBe(true);
+    expect(injuredRow.projectedMinutes).toBe(0);
     expect(
       projection.warnings.some((warning) => warning.includes('Injured projected starter')),
     ).toBe(true);
 
-    const tradedAway = savedFive[1]!;
+    const tradedAway = must(savedFive[1], 'savedFive[1]');
     const balancer = roster.find((player) => player.playerId !== tradedAway);
     if (balancer === undefined) throw new Error('missing balancer');
     const fullTargets = Object.fromEntries(
@@ -287,15 +305,17 @@ describe('hot seat starting five and minutes', () => {
     const state = buildLeague();
     const roster = userRoster(state);
     const current = Object.fromEntries(roster.map((player) => [player.playerId, 20]));
-    const locked = new Set([roster[0]!.playerId, roster[1]!.playerId]);
-    current[roster[0]!.playerId] = 38;
-    current[roster[1]!.playerId] = 30;
+    const firstRosterPlayer = must(roster[0], 'roster[0]');
+    const secondRosterPlayer = must(roster[1], 'roster[1]');
+    const locked = new Set([firstRosterPlayer.playerId, secondRosterPlayer.playerId]);
+    current[firstRosterPlayer.playerId] = 38;
+    current[secondRosterPlayer.playerId] = 30;
     const balanced = rebalanceHotSeatMinuteTargets(roster, current, locked, {
       starterIds: state.coaching.startingFive ?? [],
-      lastEditedId: roster[2]!.playerId,
+      lastEditedId: must(roster[2], 'roster[2]').playerId,
     });
-    expect(balanced[roster[0]!.playerId]).toBe(38);
-    expect(balanced[roster[1]!.playerId]).toBe(30);
+    expect(balanced[firstRosterPlayer.playerId]).toBe(38);
+    expect(balanced[secondRosterPlayer.playerId]).toBe(30);
     expect(Object.values(balanced).reduce((sum, minutes) => sum + minutes, 0)).toBe(240);
     expect(Math.max(...Object.values(balanced))).toBeLessThanOrEqual(48);
     for (const playerId of state.coaching.startingFive ?? []) {
@@ -306,8 +326,8 @@ describe('hot seat starting five and minutes', () => {
   test('legacy saves with tiers and partial pin targets still load and resolve to 240 minutes', () => {
     const state = buildLeague();
     const roster = userRoster(state);
-    const star = roster[0]!;
-    const bench = roster[9]!;
+    const star = must(roster[0], 'roster[0]');
+    const bench = must(roster[9], 'roster[9]');
     const legacy = JSON.parse(JSON.stringify(state)) as Record<string, unknown>;
     legacy['coaching'] = {
       tiers: { [star.playerId]: 'star', [bench.playerId]: 'bench' },

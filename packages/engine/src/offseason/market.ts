@@ -425,7 +425,12 @@ function generateOfferFromTeam(input: {
       );
       if (birdOffer !== null) return birdOffer;
     }
-    const scale = rookieScaleDollarsFor(fa.player.overall, input.seasonYear, null, input.baseSeasonYear);
+    const scale = rookieScaleDollarsFor(
+      fa.player.overall,
+      input.seasonYear,
+      null,
+      input.baseSeasonYear,
+    );
     if (
       fa.player.age <= OFFSEASON_ROOKIE_SCALE_MAX_AGE &&
       capSheet.tier === 'under-cap' &&
@@ -435,12 +440,7 @@ function generateOfferFromTeam(input: {
       if (rookieOffer !== null) return rookieOffer;
     }
     const minYears = fa.player.age <= 25 ? 2 : 1;
-    return makeOffer(
-      'veteran-minimum',
-      rules.veteranMinimumDollars,
-      minYears,
-      'none',
-    );
+    return makeOffer('veteran-minimum', rules.veteranMinimumDollars, minYears, 'none');
   }
 
   const isIncumbentBirdRights = fa.incumbentTeamId === team.teamId && fa.birdRights;
@@ -514,7 +514,14 @@ function generateOfferFromTeam(input: {
     clampDollars(
       fa.expectedSalaryDollars * salaryMultiplier,
       rules.veteranMinimumDollars,
-      Math.min(rules.maxSalaryDollars, maxSalaryDollarsForPlayer({ age: fa.player.age, yearsOfService: serviceYears }, input.seasonYear, input.baseSeasonYear)),
+      Math.min(
+        rules.maxSalaryDollars,
+        maxSalaryDollarsForPlayer(
+          { age: fa.player.age, yearsOfService: serviceYears },
+          input.seasonYear,
+          input.baseSeasonYear,
+        ),
+      ),
     ),
   );
 
@@ -578,10 +585,7 @@ function generateOfferFromTeam(input: {
     const salary = roundToHundredThousands(
       clampDollars(targetSalary, rules.veteranMinimumDollars, tool.maxSalaryDollars),
     );
-    const years = Math.max(
-      1,
-      Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears),
-    );
+    const years = Math.max(1, Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears));
     const offer = makeOffer(tool.tool, salary, years, targetOption);
     if (offer !== null) candidates.push(offer);
   }

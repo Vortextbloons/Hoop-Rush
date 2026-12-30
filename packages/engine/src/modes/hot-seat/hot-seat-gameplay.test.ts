@@ -1071,7 +1071,10 @@ describe('hot seat free-agency negotiation', () => {
     if (signing?.teamId === target.incumbentTeamId && signing.reason.includes('matched')) {
       expect(negotiation?.status).toBe('matched');
     } else {
-      expect(['won', 'lost', 'matched']).toContain(negotiation?.status);
+      if (negotiation === undefined || negotiation === null) {
+        throw new Error('missing negotiation');
+      }
+      expect(['won', 'lost', 'matched']).toContain(negotiation.status);
     }
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
   });

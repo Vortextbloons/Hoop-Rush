@@ -522,8 +522,8 @@ export class HotSeatWorkerCore {
     );
     const pickByProspectId = new Map(draft.picks.map((pick) => [pick.prospectId, pick.pickNumber]));
     const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
-    const inviteIds = new Set(draft.summerLeagueInviteIds ?? []);
-    const signedIds = new Set(draft.udfaSignedProspectIds ?? []);
+    const inviteIds = new Set(draft.summerLeagueInviteIds);
+    const signedIds = new Set(draft.udfaSignedProspectIds);
     const currentSlot = draft.completed ? undefined : draft.order[draft.picks.length];
     const nextUserSlot = draft.order
       .slice(draft.picks.length)
@@ -544,9 +544,9 @@ export class HotSeatWorkerCore {
       ),
       order: draft.order,
       picks: draft.picks,
-      summerLeagueInviteIds: draft.summerLeagueInviteIds ?? [],
-      summerLeagueLines: draft.summerLeagueLines ?? [],
-      udfaSignedProspectIds: draft.udfaSignedProspectIds ?? [],
+      summerLeagueInviteIds: draft.summerLeagueInviteIds,
+      summerLeagueLines: draft.summerLeagueLines,
+      udfaSignedProspectIds: draft.udfaSignedProspectIds,
       userPickIds: draft.order
         .slice(draft.picks.length)
         .filter((slot) => slot.teamId === state.userTeamId)

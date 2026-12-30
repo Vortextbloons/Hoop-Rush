@@ -32,6 +32,7 @@ import {
   drainedEnergy,
   fatigueLevelOf,
   fatiguedPlayer,
+  fullCourtHardCapReached,
   planSubstitution,
   recoveredEnergy,
   type FullCourtAvailabilityEntry,
@@ -631,7 +632,15 @@ export function resolveSubstitutions(
         (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT && runtime.emergency[index] !== true,
     );
     const injured = runtime.slots.some((index) => runtime.injured[index] === true);
-    const forced = disqualified !== undefined || injured;
+    const capped = runtime.slots.some((index) =>
+      fullCourtHardCapReached(
+        runtime.plan,
+        index,
+        runtime.playedSeconds[index] ?? 0,
+        request.period,
+      ),
+    );
+    const forced = disqualified !== undefined || injured || capped;
     if (!forced && !request.legalWindow) continue;
     for (let attempt = 0; attempt < MAX_SUBSTITUTIONS_PER_BOUNDARY; attempt += 1) {
       const decision = planSubstitution(runtime.snapshot(), context);
@@ -640,7 +649,12 @@ export function resolveSubstitutions(
         runtime.emergency[decision.playerIndex] = true;
         continue;
       }
-      if (!request.legalWindow && decision.reason !== 'foul-out' && decision.reason !== 'injury') {
+      if (
+        !request.legalWindow &&
+        decision.reason !== 'foul-out' &&
+        decision.reason !== 'injury' &&
+        decision.reason !== 'minute-limit'
+      ) {
         break;
       }
       applySwap(runtime, recorder, request.globalSeconds, decision.slot, decision.inIndex);

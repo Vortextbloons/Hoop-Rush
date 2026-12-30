@@ -226,11 +226,7 @@ export function leagueLoadProfile(
   const chronicRatio = chronicMinutes / (weeklyBaseline * 4);
   let riskMultiplier =
     1 +
-    clamp(
-      Math.max(0, acuteRatio - 1) * 0.22 + Math.max(0, chronicRatio - 0.65) * 0.18,
-      0,
-      0.75,
-    );
+    clamp(Math.max(0, acuteRatio - 1) * 0.22 + Math.max(0, chronicRatio - 0.65) * 0.18, 0, 0.75);
   if (chronicMinutes > 0 && chronicMinutes >= weeklyBaseline * 1.5) {
     const spiked = (acuteMinutes * 4) / chronicMinutes;
     if (spiked > 1.4) {
@@ -262,8 +258,7 @@ export function leagueInjuryProbability(
   probability += Math.max(0, minutes - 30) * 0.0011;
   if (gapDays === 1 && minutes > 25) probability += 0.005;
   if (trainingLoadHigh) probability += 0.004;
-  const effectiveDurability =
-    player.durability.rating + (modifiers?.durabilityAdjustment ?? 0);
+  const effectiveDurability = player.durability.rating + (modifiers?.durabilityAdjustment ?? 0);
   const durabilityFactor = clamp(1 + (75 - effectiveDurability) * 0.012, 0.7, 1.45);
   const base = probability * durabilityFactor;
   if (modifiers === undefined) return clamp(base, 0, 0.04);

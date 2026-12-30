@@ -1,5 +1,4 @@
 import {
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
   playerVersionId,
   type FranchiseId,
   type HotSeatPlayer,
@@ -8,6 +7,7 @@ import {
   type SeasonKey,
   type Seed,
 } from '@hoop-rush/data-contracts';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { createSyntheticHotSeatPlayer, syntheticNameForSeed } from './player-factory.ts';
 import {
@@ -40,6 +40,12 @@ function adjacentPosition(primary: Position): Position {
  * - Position, age, and overall target are drawn from
  *   hotSeatReplacementSeed in the original order (primary, age, overall),
  *   with the same ranges and the same one-year veteran-minimum contract.
+ * - The salary is the dynamic veteran minimum from
+ *   offseasonCapRulesFor(capSeasonYear ?? seasonYear,
+ *   baseSeasonYear ?? seasonYear): callers pass the run's opening season
+ *   as baseSeasonYear so later seasons grow with the cap, while an
+ *   omitted base keeps the opening-season salary exactly as before.
+ *   Salary selection consumes no RNG draws, so seeded draws are unchanged.
  * - The display name comes from a separate seed stream
  *   (hotSeatReplacementNameSeed) over the shared synthetic name pools, so
  *   adding plausible names — and probing past names already taken across
@@ -55,35 +61,27 @@ export function createHotSeatReplacementPlayer(input: {
   readonly index: number;
   readonly playerId: PlayerId;
   readonly takenNames?: ReadonlySet<string>;
+  /** Run opening season the cap grows from; defaults to seasonYear (opening salary). */
+  readonly baseSeasonYear?: number;
+  /**
+   * Season whose cap rules price the contract. Defaults to seasonYear;
+   * next-season refills pass the signed season here while keeping
+   * seasonYear (and therefore the seeded draws) untouched.
+   */
+  readonly capSeasonYear?: number;
 }): HotSeatPlayer {
-  const seed = hotSeatReplacementSeed(
-    input.runSeed,
-    input.seasonYear,
-    input.teamId,
-    input.index,
-  );
+  const seed = hotSeatReplacementSeed(input.runSeed, input.seasonYear, input.teamId, input.index);
   const rng = createRng(seed);
-  const primary =
-    REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
+  const primary = REPLACEMENT_POSITIONS[rng.nextInt(0, REPLACEMENT_POSITIONS.length - 1)] ?? 'SF';
   const age = 24 + rng.nextInt(0, 6);
   const overall = 64 + rng.nextInt(0, 8);
   const displayName = syntheticNameForSeed({
-    seed: hotSeatReplacementNameSeed(
-      input.runSeed,
-      input.seasonYear,
-      input.teamId,
-      input.index,
-    ),
+    seed: hotSeatReplacementNameSeed(input.runSeed, input.seasonYear, input.teamId, input.index),
     takenNames: input.takenNames,
   });
   return createSyntheticHotSeatPlayer({
     playerId: input.playerId,
-    playerVersionId: playerVersionId(
-      input.playerId,
-      input.teamId,
-      'hot-seat',
-      input.seasonKey,
-    ),
+    playerVersionId: playerVersionId(input.playerId, input.teamId, 'hot-seat', input.seasonKey),
     displayName,
     teamId: input.teamId,
     age,
@@ -93,7 +91,10 @@ export function createHotSeatReplacementPlayer(input: {
     seed,
     trajectorySeed: hotSeatProgressionCareerSeed(input.runSeed, input.playerId),
     contract: {
-      salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+      salaryDollars: offseasonCapRulesFor(
+        input.capSeasonYear ?? input.seasonYear,
+        input.baseSeasonYear ?? input.seasonYear,
+      ).veteranMinimumDollars,
       yearsRemaining: 1,
       optionType: 'none',
       rookieScale: false,

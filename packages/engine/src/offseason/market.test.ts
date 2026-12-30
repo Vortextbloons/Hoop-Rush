@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'bun:test';
 import {
   OFFSEASON_MOTIVATION_TAGS,
+  offseasonContractGuaranteedDollarsFor,
+  offseasonContractTotalDollarsFor,
   seedFromString,
   seedSchema,
   type OffseasonMotivation,
@@ -269,11 +271,19 @@ describe('three-wave offseason free agency market', () => {
       expect(signing.offersConsidered).toBeGreaterThan(0);
       expect(signing.reason.length).toBeGreaterThan(0);
       expect(signing.contract.totalDollars).toBe(
-        signing.contract.firstYearSalaryDollars * signing.contract.years,
+        offseasonContractTotalDollarsFor(
+          signing.contract.firstYearSalaryDollars,
+          signing.contract.years,
+          signing.contract.raisePercent ?? 0,
+        ),
       );
       expect(signing.contract.guaranteedDollars).toBe(
-        signing.contract.firstYearSalaryDollars *
-          (signing.contract.years - (signing.contract.option === 'none' ? 0 : 1)),
+        offseasonContractGuaranteedDollarsFor(
+          signing.contract.firstYearSalaryDollars,
+          signing.contract.years,
+          signing.contract.option,
+          signing.contract.raisePercent ?? 0,
+        ),
       );
       if (signing.runnerUpTeamId !== null) {
         expect(signing.runnerUpTeamId).not.toBe(signing.teamId);

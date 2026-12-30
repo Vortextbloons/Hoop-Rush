@@ -192,9 +192,7 @@ export function hardCapForOffseasonTier(tier: OffseasonPayrollTier): OffseasonHa
 
 export type OffseasonMaxSalaryTier = '25-percent' | '30-percent' | '35-percent';
 
-export const OFFSEASON_MAX_SALARY_TIER_LABELS: Readonly<
-  Record<OffseasonMaxSalaryTier, string>
-> = {
+export const OFFSEASON_MAX_SALARY_TIER_LABELS: Readonly<Record<OffseasonMaxSalaryTier, string>> = {
   '25-percent': '25% max (0-6 years)',
   '30-percent': '30% max (7-9 years)',
   '35-percent': '35% max (10+ years)',
@@ -339,12 +337,7 @@ export function contractGuaranteedDollarsFor(
   option: OffseasonContractOption,
   raisePercent = 0,
 ): number {
-  return offseasonContractGuaranteedDollarsFor(
-    firstYearSalaryDollars,
-    years,
-    option,
-    raisePercent,
-  );
+  return offseasonContractGuaranteedDollarsFor(firstYearSalaryDollars, years, option, raisePercent);
 }
 
 export function offerGuaranteedYears(option: OffseasonContractOption, years: number): number {
@@ -821,9 +814,7 @@ export function evaluateOfferLegality(
 ): OffseasonOfferLegalityResult {
   const { capSheet, offer, player } = input;
   const baseSeasonYear =
-    input.baseSeasonYear ??
-    capSheet.baseSeasonYear ??
-    OFFSEASON_CAP_BASE_SEASON_YEAR;
+    input.baseSeasonYear ?? capSheet.baseSeasonYear ?? OFFSEASON_CAP_BASE_SEASON_YEAR;
   const rules = offseasonCapRulesFor(input.seasonYear, baseSeasonYear);
   const violations: OffseasonOfferViolation[] = [];
   const add = (code: OffseasonOfferViolationCode, message: string): void => {
@@ -846,9 +837,7 @@ export function evaluateOfferLegality(
     );
   }
   const yearsValid =
-    Number.isInteger(offer.years) &&
-    offer.years >= 1 &&
-    offer.years <= OFFSEASON_MAX_OFFER_YEARS;
+    Number.isInteger(offer.years) && offer.years >= 1 && offer.years <= OFFSEASON_MAX_OFFER_YEARS;
   if (!yearsValid) {
     add(
       'invalid-years',
@@ -870,7 +859,10 @@ export function evaluateOfferLegality(
     raisePercent,
   );
   if (offer.totalDollars !== expectedTotal || offer.guaranteedDollars !== expectedGuaranteed) {
-    add('offer-arithmetic', 'Offer total and guaranteed dollars must match the annual raise schedule.');
+    add(
+      'offer-arithmetic',
+      'Offer total and guaranteed dollars must match the annual raise schedule.',
+    );
   }
   const maxRaisePercent = maxRaisePercentForContractType(offer.contractType);
   if (raisePercent > maxRaisePercent) {

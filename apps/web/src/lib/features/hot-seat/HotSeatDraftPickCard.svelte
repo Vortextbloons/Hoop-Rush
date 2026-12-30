@@ -12,6 +12,7 @@
     abbrOf,
     canShop,
     shopLockReason = null,
+    frozen = false,
     busy = false,
     onShop,
   }: {
@@ -21,6 +22,7 @@
     abbrOf: (id: string) => string;
     canShop: boolean;
     shopLockReason?: string | null;
+    frozen?: boolean;
     busy?: boolean;
     onShop: () => void;
   } = $props();
@@ -42,7 +44,9 @@
         : 'Top-3 protected',
   );
   const accessibleLabel = $derived(
-    `${assetLabel}, ${roundLabel} round ${asset.kind === 'swap' ? 'swap' : 'pick'}, ${protectionLabel}`,
+    `${assetLabel}, ${roundLabel} round ${asset.kind === 'swap' ? 'swap' : 'pick'}, ${protectionLabel}${
+      frozen ? ', frozen by the second-apron penalty and cannot be traded' : ''
+    }`,
   );
 </script>
 
@@ -80,6 +84,12 @@
         {/if}
         {protectionLabel}
       </span>
+      {#if frozen}
+        <span class="pick-stamp pick-stamp-frozen">
+          <Lock size={10} strokeWidth={2.4} aria-hidden="true" />
+          Frozen · 2nd apron
+        </span>
+      {/if}
     </div>
   </div>
 
@@ -264,6 +274,12 @@
     line-height: 1.2;
     text-transform: uppercase;
     white-space: nowrap;
+  }
+
+  .pick-stamp-frozen {
+    border-color: rgb(120 192 240 / 0.5);
+    background: rgb(120 192 240 / 0.14);
+    color: #bfe3fb;
   }
 
   .pick-stamp[data-clean='true'] {

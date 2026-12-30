@@ -473,6 +473,9 @@ describe('HotSeatSession', () => {
         completed: false,
         lotteryRevealCount: 1,
         workoutProspectIds: ['prospect-a'],
+        summerLeagueInviteIds: [],
+        summerLeagueLines: [],
+        udfaSignedProspectIds: [],
       };
       const freeAgent = state.players[3];
       if (freeAgent === undefined) throw new Error('expected a player');

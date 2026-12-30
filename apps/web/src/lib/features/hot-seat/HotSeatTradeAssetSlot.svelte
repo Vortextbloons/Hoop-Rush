@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { HotSeatDraftAsset, HotSeatPlayer } from '@hoop-rush/data-contracts';
-  import { Check, Plus, Ticket } from '@lucide/svelte';
+  import { Check, Lock, Plus, Ticket } from '@lucide/svelte';
   import { formatMoneyForScenario, assetShortLabel } from './hot-seat-presentation.js';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
@@ -14,6 +14,7 @@
     scenarioId,
     abbrOf,
     tags = [],
+    frozen = false,
     onToggle,
   }: {
     kind: 'player' | 'pick';
@@ -23,6 +24,7 @@
     scenarioId: string;
     abbrOf: (id: string) => string;
     tags?: readonly string[];
+    frozen?: boolean;
     onToggle: () => void;
   } = $props();
 
@@ -42,7 +44,9 @@
       return `${selected ? 'Remove' : 'Add'} ${player.displayName}, ${player.positions.primary}, ${ovr ?? 0} overall, ${salary} salary`;
     }
     if (kind === 'pick' && asset !== null) {
-      return `${selected ? 'Remove' : 'Add'} ${pickLabel}, ${asset.protection}`;
+      return `${selected ? 'Remove' : 'Add'} ${pickLabel}, ${asset.protection}${
+        frozen ? ', frozen by the second-apron penalty and cannot be traded' : ''
+      }`;
     }
     return selected ? 'Remove asset' : 'Add asset';
   });
@@ -80,6 +84,12 @@
         Asset unavailable
       {/if}
     </span>
+    {#if frozen}
+      <span class="trade-slot-frozen">
+        <Lock size={11} strokeWidth={2.4} aria-hidden="true" />
+        Frozen · 2nd apron penalty
+      </span>
+    {/if}
     {#if tags.length > 0}
       <span
         class="trade-slot-tags"
@@ -222,6 +232,30 @@
     letter-spacing: 0.04em;
     line-height: 1.3;
     text-transform: uppercase;
+  }
+
+  .trade-slot-frozen {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    margin-top: 0.18rem;
+    width: fit-content;
+    padding: 0.08rem 0.38rem;
+    border: 1px solid rgb(120 192 240 / 0.5);
+    border-radius: 999px;
+    background: rgb(120 192 240 / 0.14);
+    color: #bfe3fb;
+    font-size: 0.6rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .trade-slot[aria-pressed='true'] .trade-slot-frozen {
+    border-color: rgb(21 18 4 / 0.4);
+    background: rgb(21 18 4 / 0.14);
+    color: #171204;
   }
 
   .trade-slot-tag[data-tag='untouchable'],

@@ -183,11 +183,15 @@ function prospectNameFor(input: {
 
 /**
  * Deterministic varied name from the shared synthetic name pools, on its
- * own seed stream. When takenNames is supplied the coprime strides probe
- * forward until an unused combination is found, so callers can guarantee
- * no duplicate display names across the league. The full combination
- * space is FIRST_NAMES.length * LAST_NAMES.length, far larger than any
- * league roster pool, so probing always terminates with a plausible name.
+ * own seed stream. Attempt 0 is the historical salted choice, so
+ * uncontested names (and existing saves) are unchanged. When takenNames
+ * is supplied, probing walks the full Cartesian pool — the last-name
+ * index advances every attempt and the first-name index every
+ * LAST_NAMES.length attempts — so all
+ * FIRST_NAMES.length * LAST_NAMES.length combinations are reachable
+ * before any repeat, instead of cycling after lcm(FIRST, LAST) pairs.
+ * If the entire pool is somehow taken, a deterministic numeric suffix
+ * guarantees the fallback still differs from every taken name.
  */
 export function syntheticNameForSeed(input: {
   readonly seed: Seed;
@@ -199,16 +203,21 @@ export function syntheticNameForSeed(input: {
   const attempts = FIRST_NAMES.length * LAST_NAMES.length;
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const first =
-      FIRST_NAMES[(firstSalt + attempt * 13) % FIRST_NAMES.length] ?? 'Prospect';
-    const last = LAST_NAMES[(lastSalt + attempt * 29) % LAST_NAMES.length] ?? 'Prospect';
+      FIRST_NAMES[(firstSalt + Math.floor(attempt / LAST_NAMES.length)) % FIRST_NAMES.length] ??
+      'Prospect';
+    const last = LAST_NAMES[(lastSalt + attempt) % LAST_NAMES.length] ?? 'Prospect';
     const candidate = `${first} ${last}`;
     if (input.takenNames?.has(candidate) !== true) return candidate;
   }
-  // Unreachable while the league is far smaller than the combination pool;
-  // keep a deterministic fallback rather than ever duplicating a name.
   const first = FIRST_NAMES[firstSalt % FIRST_NAMES.length] ?? 'Prospect';
   const last = LAST_NAMES[lastSalt % LAST_NAMES.length] ?? 'Prospect';
-  return `${first} ${last}`;
+  let suffix = 2;
+  let candidate = `${first} ${last} ${String(suffix)}`;
+  while (input.takenNames?.has(candidate) === true) {
+    suffix += 1;
+    candidate = `${first} ${last} ${String(suffix)}`;
+  }
+  return candidate;
 }
 
 const POSITION_BODY_RANGES: Readonly<

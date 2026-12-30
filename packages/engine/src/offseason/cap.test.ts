@@ -420,14 +420,17 @@ describe('offseason offer legality', () => {
       years: 4,
     });
     expect(
-      legality(aboveSecond, maxOffer, freeAgent({ incumbentTeamId: 'alpha', birdRights: true }))
-        .legal,
+      legality(
+        aboveSecond,
+        maxOffer,
+        freeAgent({ age: 32, incumbentTeamId: 'alpha', birdRights: true }),
+      ).legal,
     ).toBe(true);
 
     const nonOwn = legality(
       aboveSecond,
       maxOffer,
-      freeAgent({ incumbentTeamId: 'beta', birdRights: true }),
+      freeAgent({ age: 32, incumbentTeamId: 'beta', birdRights: true }),
     );
     expect(nonOwn.legal).toBe(false);
     expect(violationCodes(nonOwn)).toContain('bird-rights-ineligible');
@@ -435,7 +438,7 @@ describe('offseason offer legality', () => {
     const noRights = legality(
       aboveSecond,
       maxOffer,
-      freeAgent({ incumbentTeamId: 'alpha', birdRights: false }),
+      freeAgent({ age: 32, incumbentTeamId: 'alpha', birdRights: false }),
     );
     expect(noRights.legal).toBe(false);
     expect(violationCodes(noRights)).toContain('bird-rights-ineligible');
@@ -447,7 +450,7 @@ describe('offseason offer legality', () => {
         salaryDollars: OFFSEASON_MAX_SALARY_DOLLARS + 100_000,
         years: 4,
       }),
-      freeAgent({ incumbentTeamId: 'alpha', birdRights: true }),
+      freeAgent({ age: 32, incumbentTeamId: 'alpha', birdRights: true }),
     );
     expect(tooRich.legal).toBe(false);
     expect(violationCodes(tooRich)).toContain('salary-above-tool-max');

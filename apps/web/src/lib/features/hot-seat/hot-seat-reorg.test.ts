@@ -177,12 +177,12 @@ describe('Hot Seat navigation reorganization', () => {
     expect(advanced).toBe(true);
     expect(getState().season.completedRegularSlots).toBe(51);
     expect(dispatched).toEqual([
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 10 },
-      { type: 'advance-hot-seat-regular', slots: 1 },
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+      { type: 'advance-hot-seat-regular', slots: 1, pauseForNewOffers: true },
     ]);
     controller.setSimPreference('stepped');
   });

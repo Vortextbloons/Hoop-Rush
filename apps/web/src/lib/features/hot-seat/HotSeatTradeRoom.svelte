@@ -30,10 +30,12 @@
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
     assetShortLabel,
-    capThresholdsForScenario,
+    capPresentationForState,
     deadlineStatusOf,
     formatMoneyForScenario,
+    frozenAssetIdsOf,
     teamColorsOf,
+    teamPayrollDollarsOf,
     userRosterOf,
     userTeamOf,
   } from './hot-seat-presentation.js';
@@ -60,7 +62,13 @@
 
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const deadline = $derived(deadlineStatusOf(run));
-  const thresholds = $derived(capThresholdsForScenario(scenarioId));
+  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+  const frozenAssetIds = $derived(frozenAssetIdsOf(run));
+  const thresholds = $derived({
+    capLineDisplay: capPresentation.lines.capLineDisplay,
+    firstApronDisplay: capPresentation.lines.firstApronDisplay,
+    secondApronDisplay: capPresentation.lines.secondApronDisplay,
+  });
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const playerById = $derived(new Map(run.players.map((p) => [p.playerId, p])));
   const assetById = $derived(new Map(run.draftAssets.map((a) => [a.pickId, a])));
@@ -205,12 +213,11 @@
     }
     return userAssets[0]?.pickId ?? '';
   });
-  const currentPayrollSim = $derived(
-    userRoster.reduce((sum, p) => sum + p.contract.salaryDollars, 0),
-  );
-  const partnerPayrollSim = $derived(
-    partnerRoster.reduce((sum, p) => sum + p.contract.salaryDollars, 0),
-  );
+  // Payroll bases match the engine's trade math: roster salaries plus dead
+  // money due this season (cap summary for the user team, shared helper for
+  // partner/third). Package salary sums below stay player-only by design.
+  const currentPayrollSim = $derived(capPresentation.payrollDollars);
+  const partnerPayrollSim = $derived(teamPayrollDollarsOf(run, effectivePartnerId));
   const outgoingSalarySim = $derived(
     sendPlayerIds.reduce(
       (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
@@ -223,9 +230,7 @@
       0,
     ),
   );
-  const thirdPayrollSim = $derived(
-    thirdRoster.reduce((sum, p) => sum + p.contract.salaryDollars, 0),
-  );
+  const thirdPayrollSim = $derived(teamPayrollDollarsOf(run, effectiveThirdId));
   const thirdOutgoingSalarySim = $derived(
     thirdPlayerIds.reduce(
       (sum, id) => sum + (playerById.get(id as PlayerId)?.contract.salaryDollars ?? 0),
@@ -823,8 +828,9 @@
       <div class="trade-rumor-row">
         {#each openRumors as rumor (rumor.rumorId)}
           {@const rumorColors = teamColorsOf(rumor.teamId)}
+          {@const rumorProposal = rumor.proposal}
           {@const involvesUser =
-            rumor.proposal?.sides.some((side) => side.teamId === run.userTeamId) ?? false}
+            rumorProposal?.sides.some((side) => side.teamId === run.userTeamId) ?? false}
           <article
             class="trade-rumor-card"
             style={`--rumor-primary:${rumorColors.primary};--rumor-secondary:${rumorColors.secondary};`}
@@ -862,11 +868,11 @@
                   : 'muted'}
               ariaLabel={`Rumor heat ${String(rumor.confidence)} percent`}
             />
-            {#if involvesUser && rumor.proposal !== null}
+            {#if involvesUser && rumorProposal !== null}
               <Button
                 size="sm"
                 tone="secondary"
-                onclick={() => loadProposalIntoBuilder(rumor.proposal)}
+                onclick={() => loadProposalIntoBuilder(rumorProposal)}
               >
                 Open in builder
               </Button>
@@ -1126,6 +1132,7 @@
             thirdDeltaSim={thirdSalaryImpact.deltaSim}
             {userPlayerTagsById}
             {userAssetTagsById}
+            {frozenAssetIds}
             onTogglePlayer={toggleBuilderPlayer}
             onToggleAsset={toggleBuilderAsset}
           />

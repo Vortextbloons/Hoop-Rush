@@ -407,9 +407,7 @@ export function historicalDraftYearOf(player: HotSeatHistoricalPlayer): number |
  * 2017-18 and 2023-24 onward), so classes between snapshots (2018-2022)
  * are supported through their members' later-season versions.
  */
-export function historicalDraftYears(
-  catalog: HotSeatHistoricalCatalog,
-): readonly number[] {
+export function historicalDraftYears(catalog: HotSeatHistoricalCatalog): readonly number[] {
   const years = new Set<number>();
   for (const season of catalog.seasons) {
     for (const team of season.teams) {

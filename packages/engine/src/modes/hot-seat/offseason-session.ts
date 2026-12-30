@@ -1,10 +1,6 @@
 import {
   HOT_SEAT_MAX_ROSTER_SIZE,
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  OFFSEASON_MAX_SALARY_DOLLARS,
   OFFSEASON_ROOKIE_SCALE_MAX_AGE,
-  OFFSEASON_SECOND_APRON_DOLLARS,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
   OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
   hotSeatOffseasonBoardSchema,
   hotSeatOffseasonOfferResultSchema,
@@ -89,6 +85,16 @@ import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { hotSeatOffseasonSeed, hotSeatOffseasonSessionSeed } from './seeds.ts';
 import { syncHotSeatCoaching } from './state.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
+import {
+  activeHardCapLockForTeam,
+  applyActiveFrozenPickToCapSheet,
+  applyHardCapLockToCapSheet,
+  hotSeatHardCapViolationMessage,
+  hotSeatTeamPayrollDollars,
+  pruneHardCapLocksForOffseason,
+  signAndTradeHardCapLock,
+  upsertHardCapLock,
+} from './hard-cap.ts';
 import { clamp, compareIds, round1, seasonKeyForYear } from './util.ts';
 
 function standardSlotCountFor(state: HotSeatState, teamId: string): number {
@@ -273,7 +279,7 @@ function payscaleForTeam(state: HotSeatState, session: HotSeatOffseasonState, te
   }
   const usedTools = usedToolsForTeam(session, teamId);
   const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
-  const capSheet = buildOffseasonCapSheet({
+  const baseCapSheet = buildOffseasonCapSheet({
     teamId,
     payrollDollars,
     capHoldDollars,
@@ -283,6 +289,11 @@ function payscaleForTeam(state: HotSeatState, session: HotSeatOffseasonState, te
     baseSeasonYear: state.header.startedSeasonYear,
     deadMoneyDollars,
   });
+  const capSheet = applyActiveFrozenPickToCapSheet(
+    applyHardCapLockToCapSheet(baseCapSheet, activeHardCapLockForTeam(state, teamId)),
+    state,
+    teamId,
+  );
   return { roster, payrollDollars, capSheet, usedTools };
 }
 
@@ -334,7 +345,7 @@ function generateOfferForTeam(input: {
   const { state, session, fa, wave, teamId, personality } = input;
   const team = teamOf(state, teamId);
   const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
-  const { roster, capSheet, usedTools } = payscaleForTeam(state, session, teamId);
+  const { roster, payrollDollars, capSheet, usedTools } = payscaleForTeam(state, session, teamId);
   if (standardSlotCountFor(state, teamId) >= HOT_SEAT_MAX_ROSTER_SIZE) return null;
   const tradePlayer = toTradePlayer(freeAgentPlayerOf(fa));
   const roleRoster = rosterRolePlayers(roster);
@@ -409,7 +420,13 @@ function generateOfferForTeam(input: {
       rosterSize: standardSlotCountFor(state, teamId),
       rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
     });
-    return legality.legal ? offer : null;
+    if (!legality.legal) return null;
+    const hardCapMessage = hotSeatHardCapViolationMessage(
+      state,
+      teamId,
+      payrollDollars + offer.firstYearSalaryDollars,
+    );
+    return hardCapMessage === null ? offer : null;
   };
 
   if (wave === 'wave-3-roster-fill') {
@@ -560,10 +577,7 @@ function generateOfferForTeam(input: {
     const salary = roundToHundredThousands(
       clamp(targetSalary, rules.veteranMinimumDollars, tool.maxSalaryDollars),
     );
-    const years = Math.max(
-      1,
-      Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears),
-    );
+    const years = Math.max(1, Math.min(targetYears, tool.maxYears, rules.nonBirdMaxYears));
     const offer = makeOffer(tool.tool, salary, years, targetOption);
     if (offer !== null) candidates.push(offer);
   }
@@ -719,7 +733,9 @@ function applyExtensionRecord(
 ): void {
   session.extensions.push(extension);
   if (!extension.accepted) return;
-  const { annualRaisePercent: _droppedRaise, ...contractRest } = player.contract;
+  const contractRest = { ...player.contract };
+  delete contractRest.annualRaisePercent;
+  delete contractRest.rookieScalePick;
   const noTradeClause =
     player.contract.noTradeClause === true ||
     isNoTradeClauseEligible({
@@ -784,6 +800,7 @@ function resolveAiExtensions(
 }
 
 export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonState {
+  pruneHardCapLocksForOffseason(state);
   const existing = state.offseason;
   if (existing !== null) {
     if (existing.completed || existing.stage === 'completed') {
@@ -1371,7 +1388,7 @@ function legalityForUserOffer(
     ...(offerInput.raisePercent === undefined ? {} : { raisePercent: offerInput.raisePercent }),
     ...(offerInput.noTradeClause === undefined ? {} : { noTradeClause: offerInput.noTradeClause }),
   });
-  const { roster, capSheet, usedTools } = payscaleForTeam(state, session, state.userTeamId);
+  const { payrollDollars, capSheet, usedTools } = payscaleForTeam(state, session, state.userTeamId);
   const player = tradePlayerFromEntry(fa);
   const serviceYears = yearsOfServiceForPlayer(
     { age: player.age, yearsOfService: player.yearsOfService },
@@ -1397,7 +1414,24 @@ function legalityForUserOffer(
     rosterSize: standardSlotCountFor(state, state.userTeamId),
     rosterMaxSize: HOT_SEAT_MAX_ROSTER_SIZE,
   });
-  return { offer, legality };
+  const hardCapMessage = hotSeatHardCapViolationMessage(
+    state,
+    state.userTeamId,
+    payrollDollars + offer.firstYearSalaryDollars,
+  );
+  return {
+    offer,
+    legality:
+      hardCapMessage === null
+        ? legality
+        : {
+            legal: false,
+            violations: [
+              ...legality.violations,
+              { code: 'hard-cap-exceeded', message: hardCapMessage },
+            ],
+          },
+  };
 }
 
 export function evaluateHotSeatFreeAgentOffer(
@@ -1702,9 +1736,7 @@ function computeSignedPlayer(
         contract.years,
         contract.raisePercent ?? 0,
       ),
-      ...(contract.raisePercent === undefined
-        ? {}
-        : { annualRaisePercent: contract.raisePercent }),
+      ...(contract.raisePercent === undefined ? {} : { annualRaisePercent: contract.raisePercent }),
       ...(contract.noTradeClause === true ? { noTradeClause: true } : {}),
     },
   };
@@ -2267,7 +2299,10 @@ export function evaluateHotSeatSignAndTrade(
       'Sign-and-trades move a player from his incumbent club — just bid normally for your own free agent.',
     );
   }
-  if (session.signings.some((signing) => signing.playerId === input.playerId)) {
+  const alreadySigned =
+    session.signings.some((signing) => signing.playerId === input.playerId) ||
+    state.players.some((player) => player.playerId === input.playerId);
+  if (alreadySigned) {
     add('snt-signed', `${fa.player.displayName} has already signed.`);
   }
   if (input.option !== 'none') {
@@ -2360,7 +2395,7 @@ export function evaluateHotSeatSignAndTrade(
   const outgoingSalary = userPlayers
     .filter((player) => outgoingPlayerIds.includes(player.playerId))
     .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-  const userPayroll = userPlayers.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+  const userPayroll = hotSeatTeamPayrollDollars(state, state.userTeamId);
   const incumbentPayroll = incumbentScale.payrollDollars;
   const userPayrollAfter = userPayroll - outgoingSalary + input.firstYearSalaryDollars;
   if (userPayrollAfter > rules.firstApronDollars) {
@@ -2394,7 +2429,7 @@ export function evaluateHotSeatSignAndTrade(
 
   let consentUserScore: number | null = null;
   let consentIncumbentScore: number | null = null;
-  if (contractType !== null && incumbentOffer !== null) {
+  if (!alreadySigned && contractType !== null && incumbentOffer !== null) {
     const consentOffer = buildContractOffer({
       offerId: offerIdFor(fa.wave, state.userTeamId, fa.player.playerId, contractType),
       teamId: state.userTeamId,
@@ -2405,7 +2440,9 @@ export function evaluateHotSeatSignAndTrade(
       option: 'none',
       raisePercent: maxRaisePercentForContractType(contractType),
     });
-    const promise = promiseFromInput(state.userTeamId, input);
+    const promise =
+      promiseFromInput(state.userTeamId, input) ??
+      negotiationOf(session, fa.player.playerId)?.rolePromise;
     const player = tradePlayerFromEntry(fa);
     const evaluation = evaluateFreeAgentOffers({
       player: {
@@ -2448,12 +2485,7 @@ export function evaluateHotSeatSignAndTrade(
 
     const clone = structuredClone(state);
     clone.players.push(
-      computeSignedPlayer(
-        fa,
-        incumbentTeamId as FranchiseId,
-        incumbentOffer,
-        nextSeasonKeyOf(state),
-      ),
+      computeSignedPlayer(fa, incumbentTeamId, incumbentOffer, nextSeasonKeyOf(state)),
     );
     const proposal: TradeProposal = {
       sides: [
@@ -2463,7 +2495,7 @@ export function evaluateHotSeatSignAndTrade(
           assetIds: outgoingAssetIds,
         },
         {
-          teamId: incumbentTeamId as FranchiseId,
+          teamId: incumbentTeamId,
           playerIds: [fa.player.playerId],
           assetIds: [],
         },
@@ -2505,6 +2537,12 @@ export function executeHotSeatSignAndTrade(
   const fa = session.freeAgents.find((entry) => entry.player.playerId === input.playerId);
   if (fa === undefined)
     throw new Error(`hot seat offseason: ${input.playerId} is not a free agent`);
+  if (
+    session.signings.some((signing) => signing.playerId === fa.player.playerId) ||
+    state.players.some((player) => player.playerId === fa.player.playerId)
+  ) {
+    throw new Error(`hot seat offseason: ${fa.player.displayName} has already signed.`);
+  }
   if (evaluation.contractType === null) {
     throw new Error('hot seat offseason: sign-and-trade has no signing tool');
   }
@@ -2552,13 +2590,14 @@ export function executeHotSeatSignAndTrade(
     runnerUpTeamName: evaluation.incumbentTeamName,
     runnerUpContract: offer,
     playerScore: evaluation.consentUserScore ?? 0,
-    runnerUpScore: evaluation.consentIncumbentScore ?? null,
+    runnerUpScore: evaluation.consentIncumbentScore,
     reason: `Sign-and-trade: ${evaluation.incumbentTeamName} signed ${fa.player.displayName} to ${formatOffseasonMoneyCompact(offer.firstYearSalaryDollars)}/yr and traded him to ${teamNameOf(state, state.userTeamId)}${outgoingNames === '' ? '' : ` for ${outgoingNames}`}.`,
     offersConsidered: 2,
   });
   session.signings.push(signing);
   state.players.push(computeSignedPlayer(fa, state.userTeamId, offer, nextSeasonKeyOf(state)));
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
+  upsertHardCapLock(state, signAndTradeHardCapLock(state));
   session.dailySignings = [
     ...(session.dailySignings ?? []),
     {
@@ -2580,8 +2619,8 @@ export function executeHotSeatSignAndTrade(
     session.waveProgress.totalGuaranteedDollars += offer.guaranteedDollars;
   }
   session.userOffers = session.userOffers.filter((entry) => entry.playerId !== fa.player.playerId);
-  const promise = promiseFromInput(state.userTeamId, input);
   const existing = negotiationOf(session, fa.player.playerId);
+  const promise = promiseFromInput(state.userTeamId, input) ?? existing?.rolePromise;
   upsertNegotiation(session, {
     playerId: fa.player.playerId,
     teamId: state.userTeamId,

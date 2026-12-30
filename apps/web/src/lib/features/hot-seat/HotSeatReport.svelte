@@ -64,6 +64,10 @@
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const meta = $derived(scenarioMetaOf(scenarioId));
+  const teamPalette = $derived(teamColorsOf(team.teamId));
+  const reportStyle = $derived(
+    `--hs-report-accent:${teamPalette.primary};--hs-report-accent-2:${teamPalette.secondary};`,
+  );
   const outcome = $derived(controller.outcomeView);
   const loading = $derived(controller.queryLoading['outcome'] === true);
   const queryError = $derived(controller.queryErrors['outcome'] ?? null);
@@ -122,7 +126,7 @@
   }
 </script>
 
-<div class="hs-grid-safe grid min-w-0 gap-5">
+<div class="hs-grid-safe hs-report grid min-w-0 gap-5" style={reportStyle}>
   {#if loading && outcome === null}
     <LoadingState variant="skeleton" lines={5} title="Printing final edition" />
   {/if}
@@ -138,10 +142,8 @@
     </Alert>
   {/if}
 
-  <header class="rounded-[0.45rem] border border-[rgb(240_236_225/0.22)] bg-[#14151a] p-5 sm:p-6">
-    <div
-      class="flex flex-wrap items-center justify-between gap-2 border-y border-[rgb(240_236_225/0.2)] py-2 font-mono text-[0.6875rem] tracking-[0.12em] text-[#cfc9ba] uppercase"
-    >
+  <header class="hs-report-masthead">
+    <div class="hs-report-meta">
       <span>The Hoop Rush Chronicle · Final Edition</span>
       <span>
         {run.header.startedSeasonYear}–{frozen?.seasonYear ?? run.seasonYear}
@@ -149,23 +151,21 @@
       </span>
     </div>
 
-    <div
-      class="mt-5 grid gap-5 min-[860px]:grid-cols-[minmax(0,1fr)_auto] min-[860px]:items-center"
-    >
-      <div class="grid gap-3">
+    <div class="hs-report-hero">
+      <div class="grid min-w-0 gap-3">
         {#key report?.headline ?? 'pending'}
           <div class="hs-enter-fast grid gap-3">
             <div class="flex flex-wrap items-center gap-3.5">
-              <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="lg" eager />
+              <span class="hs-report-crest">
+                <TeamLogo team={teamIdentityOf(team)} seasonKey={run.seasonKey} size="lg" eager />
+              </span>
               <div class="min-w-0">
-                <p class="hs-kicker text-[#cfc9ba]">
+                <p class="hs-kicker text-[#d8d2c4]">
                   {isFired
                     ? 'Ownership decision · Relieved of duties'
                     : `${team.displayName} · Window closed`}
                 </p>
-                <h1
-                  class="m-0 font-display text-[clamp(2rem,5vw,3.5rem)] leading-[0.92] font-extrabold text-[#f5f2ea] uppercase"
-                >
+                <h1 class="hs-report-headline">
                   {report?.headline ?? (isFired ? `Fired by ${meta.shortName}` : 'Final Edition')}
                 </h1>
               </div>
@@ -174,7 +174,7 @@
               {report?.summary ?? 'Review your four-year window below.'}
             </p>
             {#if report?.mandateEvidence}
-              <p class="m-0 font-mono text-xs text-[#cfc9ba]">{report.mandateEvidence}</p>
+              <p class="hs-report-evidence">{report.mandateEvidence}</p>
             {/if}
             {#if report?.gradeNote}
               <p class="m-0 text-xs text-[var(--hs-muted)]">{report.gradeNote}</p>
@@ -186,13 +186,14 @@
       {#if grade !== null}
         <div
           class={[
-            'hs-fade-enter grid min-w-36 justify-items-center gap-0.5 -rotate-[1.5deg] rounded-[0.3rem] border-2 px-5 py-3.5 text-center',
+            'hs-report-stamp grid min-w-36 justify-items-center gap-0.5 text-center',
             isFired
               ? 'border-[var(--hs-bad)] bg-[rgb(239_68_68/0.12)] text-[#fca5a5]'
               : goldStamp
                 ? 'hs-gold-seal border-[var(--hs-gold)]'
                 : 'border-[rgb(240_236_225/0.35)] bg-[rgb(255_255_255/0.05)] text-[#f5f2ea]',
           ]}
+          data-tone={isFired ? 'fired' : goldStamp ? 'gold' : 'plain'}
         >
           <span class="font-mono text-[0.6875rem] tracking-[0.12em] uppercase opacity-80">
             {isFired ? 'Terminated' : 'Final grade'}
@@ -207,9 +208,7 @@
       {/if}
     </div>
 
-    <div
-      class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[rgb(240_236_225/0.14)] pt-4"
-    >
+    <div class="hs-report-actions">
       <div class="flex flex-wrap gap-2">
         {#if isContinued}
           <Button tone="primary" onclick={onReturnToHub}>
@@ -239,16 +238,14 @@
   </header>
 
   {#if report !== null && report.receipts.length > 0}
-    <section
-      class="grid gap-0 overflow-hidden rounded-[0.45rem] border border-[rgb(240_236_225/0.16)] bg-[#111318] md:grid-cols-3"
-      aria-label="Front-page receipts"
-    >
+    <section class="hs-report-receipts" aria-label="Front-page receipts">
       {#each report.receipts as receipt, index (receipt.id)}
         <article
           class={[
-            'grid gap-1.5 p-4',
+            'hs-report-receipt grid gap-1.5 p-4',
             index > 0 ? 'border-t border-[var(--hs-line)] md:border-t-0 md:border-l' : '',
           ]}
+          style={`--i:${String(index)};`}
         >
           <span class="hs-kicker">{receipt.label}</span>
           <strong class="hs-num text-3xl leading-none font-extrabold text-[var(--hs-ink)]">
@@ -283,8 +280,8 @@
   </ChampionshipClothBanner>
 
   {#if postseasonHonors.length > 0}
-    <section class="grid gap-3" aria-label="Postseason honors">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <section class="hs-report-section grid gap-3" aria-label="Postseason honors">
+      <div class="hs-report-section-head">
         <div class="flex items-center gap-2">
           <Trophy size={16} class="hs-gold-text" aria-hidden="true" />
           <h2 class="hs-heading text-[var(--hs-ink)]">Postseason honors</h2>
@@ -296,7 +293,7 @@
 
       {#if finalsMvpRows.length > 0}
         <div class="grid gap-3 min-[860px]:grid-cols-2">
-          {#each finalsMvpRows as row (row.seasonKey)}
+          {#each finalsMvpRows as row, index (row.seasonKey)}
             {#if row.finalsMvp !== null}
               {@const fmvp = row.finalsMvp}
               {@const fMeta = awardTeamMeta(fmvp.teamId, fmvp.teamName)}
@@ -305,7 +302,7 @@
               <article
                 class="hs-report-fmvp"
                 data-user={isUserMvp ? 'true' : undefined}
-                style={`--aw-color:${fMeta.colors.primary};`}
+                style={`--aw-color:${fMeta.colors.primary};--i:${String(index)};`}
               >
                 <div class="min-w-0 grid gap-1.5 content-center">
                   <div class="flex flex-wrap items-center gap-2">
@@ -373,12 +370,13 @@
   {/if}
 
   {#if badges.length > 0}
-    <section class="grid gap-2" aria-label="Earned badges">
+    <section class="hs-report-section grid gap-2" aria-label="Earned badges">
       <p class="hs-kicker">Earned honors</p>
       <div class="flex flex-wrap gap-2">
-        {#each badges as badge (`${badge.id}-${badge.earnedSeasonKey}`)}
+        {#each badges as badge, index (`${badge.id}-${badge.earnedSeasonKey}`)}
           <div
-            class="inline-flex items-center gap-2 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(255_255_255/0.05)] px-3 py-2"
+            class="hs-report-badge inline-flex items-center gap-2 rounded-[0.3rem] border border-[var(--hs-line)] bg-[rgb(255_255_255/0.05)] px-3 py-2"
+            style={`--i:${String(index)};`}
           >
             <Trophy size={14} class="hs-gold-text" aria-hidden="true" />
             <div class="leading-tight">
@@ -394,7 +392,7 @@
   {/if}
 
   {#if finalAssessment !== null}
-    <Panel as="section" padding="md" class="hs-glass grid gap-3">
+    <Panel as="section" padding="md" class="hs-report-section hs-glass grid gap-3">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div>
           <p class="hs-kicker">Ownership verdict · {finalAssessment.seasonKey}</p>
@@ -432,7 +430,11 @@
   {/if}
 
   {#if report?.scoreBreakdown && report.scoreBreakdown.length > 0}
-    <Disclosure summary="Score breakdown" meta={`${report.score.toFixed(1)} total points`}>
+    <Disclosure
+      summary="Score breakdown"
+      meta={`${report.score.toFixed(1)} total points`}
+      class="hs-report-disclosure"
+    >
       <div class="grid gap-1.5">
         {#each report.scoreBreakdown as comp (comp.id)}
           <div
@@ -462,6 +464,7 @@
       meta={finalFinancials
         ? `${formatMoneyForScenario(finalFinancials.payrollDollars, scenarioId)} · ${capTierLabel(finalFinancials.tier)}`
         : `${finalRoster.length} players`}
+      class="hs-report-disclosure"
     >
       <div class="grid gap-2">
         {#if finalFinancials !== null}
@@ -488,16 +491,18 @@
     </Disclosure>
   {/if}
 
-  <section class="grid gap-2.5" aria-label="Season by season archive">
+  <section class="hs-report-section grid gap-2.5" aria-label="Season by season archive">
     <p class="hs-kicker">Season ledger</p>
     <div class="grid gap-2.5">
-      {#each run.history as archive (archive.seasonKey)}
+      {#each run.history as archive, index (archive.seasonKey)}
         {@const archiveTeams = archiveHonorTeamsOf(archive)}
         {@const archiveAllStars = splitAllStarTeams(archiveTeams)}
         {@const archiveLeagueTeams = archiveTeams.filter(isAllLeagueTeam)}
         <Disclosure
           summary={`${archive.seasonKey} · ${archive.userRegularWins}–${archive.userRegularLosses} · ${playoffFinishLabel(archive.userPlayoffFinish)}`}
           meta={archive.championTeamName ? `Champion: ${archive.championTeamName}` : 'No champion'}
+          class="hs-report-disclosure hs-report-archive"
+          style={`--i:${String(index)};`}
         >
           <div class="grid gap-4">
             {#if archive.awards.length === 0}
@@ -573,7 +578,11 @@
   </section>
 
   {#if run.gmLedger.length > 0}
-    <Disclosure summary="Permanent GM ledger" meta={`${run.gmLedger.length} moves`}>
+    <Disclosure
+      summary="Permanent GM ledger"
+      meta={`${run.gmLedger.length} moves`}
+      class="hs-report-disclosure"
+    >
       <div class="grid gap-1.5">
         {#each [...run.gmLedger].reverse() as entry (entry.entryId)}
           <p
@@ -609,6 +618,266 @@
 </div>
 
 <style>
+  .hs-report {
+    --report-accent: var(--hs-report-accent, var(--hs-rim));
+    --report-accent-2: var(--hs-report-accent-2, var(--hs-rim-2));
+  }
+
+  .hs-report-masthead {
+    position: relative;
+    display: grid;
+    gap: 1.1rem;
+    padding: 1.15rem 1.15rem 1.05rem;
+    overflow: hidden;
+    border: 1px solid color-mix(in oklab, var(--report-accent) 30%, rgb(240 236 225 / 0.2));
+    border-radius: 0.5rem;
+    background:
+      radial-gradient(
+        58% 130% at 0% 0%,
+        color-mix(in oklab, var(--report-accent) 24%, transparent) 0%,
+        transparent 68%
+      ),
+      radial-gradient(
+        44% 110% at 100% 0%,
+        color-mix(in oklab, var(--report-accent-2) 13%, transparent) 0%,
+        transparent 66%
+      ),
+      linear-gradient(152deg, #181c24 0%, #111419 56%, #0b0d11 100%);
+    box-shadow:
+      inset 0 1px 0 rgb(243 241 235 / 0.08),
+      var(--hs-shadow-panel);
+    animation: hs-report-rise 420ms var(--hs-ease-out) backwards;
+  }
+
+  .hs-report-masthead::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(
+      90deg,
+      var(--report-accent) 0%,
+      color-mix(in oklab, var(--report-accent) 55%, #f3f1eb) 36%,
+      var(--report-accent-2) 68%,
+      var(--report-accent) 100%
+    );
+    background-size: 180% 100%;
+    animation: hs-report-stripe 9s ease-in-out infinite alternate;
+  }
+
+  .hs-report-masthead::after {
+    content: '';
+    position: absolute;
+    inset: 3px 0 auto;
+    height: 100%;
+    pointer-events: none;
+    background-image: repeating-linear-gradient(
+      -32deg,
+      rgb(243 241 235 / 0.026) 0 1px,
+      transparent 1px 18px
+    );
+    mask-image: linear-gradient(180deg, black 0%, transparent 70%);
+    -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 70%);
+  }
+
+  .hs-report-meta {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.3rem 1rem;
+    padding: 0.55rem 0;
+    border-top: 1px solid rgb(240 236 225 / 0.18);
+    border-bottom: 1px solid rgb(240 236 225 / 0.18);
+    color: #cfc9ba;
+    font-family: var(--hs-font-mono);
+    font-size: 0.6875rem;
+    letter-spacing: 0.11em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hs-report-hero {
+    position: relative;
+    z-index: 1;
+    display: grid;
+    gap: 1.15rem;
+    align-items: center;
+  }
+
+  .hs-report-crest {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 4.1rem;
+    height: 4.1rem;
+    padding: 0.45rem;
+    border: 1px solid color-mix(in oklab, var(--report-accent) 55%, rgb(243 241 235 / 0.18));
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 34% 28%,
+      color-mix(in oklab, var(--report-accent) 38%, #2b323d) 0%,
+      #151a22 64%,
+      #0b0e13 100%
+    );
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.18),
+      0 16px 30px -18px rgb(0 0 0 / 0.95);
+  }
+
+  .hs-report-headline {
+    margin: 0;
+    color: #f7f4ec;
+    font-family: var(--hs-font-display);
+    font-size: clamp(2.05rem, 5vw, 3.6rem);
+    font-weight: 800;
+    line-height: 0.9;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
+    text-wrap: balance;
+    text-shadow: 0 2px 0 rgb(0 0 0 / 0.26);
+  }
+
+  .hs-report-evidence {
+    margin: 0;
+    color: #d4cec0;
+    font-family: var(--hs-font-mono);
+    font-size: 0.75rem;
+    line-height: 1.55;
+  }
+
+  .hs-report-stamp {
+    --report-stamp-rot: -1.5deg;
+    position: relative;
+    overflow: hidden;
+    border-width: 2px;
+    border-style: solid;
+    border-radius: 0.32rem;
+    padding: 0.85rem 1.25rem;
+    transform: rotate(var(--report-stamp-rot));
+    animation: hs-report-stamp-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms backwards;
+    transition:
+      transform var(--hs-dur-panel) var(--hs-ease-out),
+      box-shadow var(--hs-dur-panel) ease;
+  }
+
+  .hs-report-stamp:hover {
+    transform: rotate(0deg) translateY(-2px);
+  }
+
+  .hs-report-stamp[data-tone='gold'] {
+    box-shadow:
+      inset 0 1px 0 rgb(247 217 137 / 0.24),
+      0 16px 32px -18px rgb(230 179 75 / 0.48);
+  }
+
+  .hs-report-stamp[data-tone='fired'] {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+  }
+
+  .hs-report-stamp[data-tone='plain'] {
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+  }
+
+  .hs-report-stamp[data-tone='gold']::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 32%,
+      rgb(255 255 255 / 0.26) 48%,
+      transparent 62%
+    );
+    transform: translateX(-120%);
+    animation: hs-report-stamp-sheen 1s ease-out 720ms both;
+    pointer-events: none;
+  }
+
+  .hs-report-actions {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-top: 0.95rem;
+    border-top: 1px solid rgb(240 236 225 / 0.14);
+  }
+
+  .hs-report-receipts {
+    display: grid;
+    gap: 0;
+    overflow: hidden;
+    border: 1px solid rgb(240 236 225 / 0.16);
+    border-radius: 0.45rem;
+    background: #111318;
+  }
+
+  .hs-report-receipt {
+    position: relative;
+    animation: hs-report-rise 380ms var(--hs-ease-out) calc(120ms + var(--i, 0) * 70ms) backwards;
+    transition: background-color var(--hs-dur-fast) ease;
+  }
+
+  .hs-report-receipt:hover {
+    background: rgb(243 241 235 / 0.035);
+  }
+
+  :global(.hs-report-section) {
+    animation: hs-report-rise 380ms var(--hs-ease-out) 80ms backwards;
+  }
+
+  .hs-report-section-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.45rem 0.9rem;
+  }
+
+  .hs-report-section-head::after {
+    content: '';
+    order: 2;
+    flex: 1 1 4rem;
+    height: 1px;
+    min-width: 2rem;
+    background: linear-gradient(90deg, var(--hs-line-strong), transparent);
+  }
+
+  .hs-report-section-head > span {
+    order: 3;
+  }
+
+  .hs-report-badge {
+    animation: hs-report-rise 320ms var(--hs-ease-out) calc(90ms + var(--i, 0) * 45ms) backwards;
+    transition:
+      border-color var(--hs-dur-fast) ease,
+      background-color var(--hs-dur-fast) ease;
+  }
+
+  .hs-report-badge:hover {
+    border-color: color-mix(in oklab, var(--hs-gold) 45%, var(--hs-line));
+    background: color-mix(in oklab, var(--hs-gold) 8%, transparent);
+  }
+
+  :global(.hs-report-disclosure) {
+    transition:
+      border-color var(--hs-dur-fast) ease,
+      background-color var(--hs-dur-fast) ease;
+  }
+
+  :global(.hs-report-disclosure:hover) {
+    border-color: var(--hs-line-strong);
+  }
+
+  :global(.hs-report-archive) {
+    animation: hs-report-rise 360ms var(--hs-ease-out) calc(60ms + var(--i, 0) * 55ms) backwards;
+  }
+
   .hs-report-fmvp {
     position: relative;
     display: grid;
@@ -629,6 +898,19 @@
       radial-gradient(48% 90% at 10% 0%, rgb(230 179 75 / 0.14) 0%, transparent 65%),
       linear-gradient(130deg, #1b1812 0%, #101218 75%);
     box-shadow: inset 0 1px 0 rgb(247 217 137 / 0.16);
+    animation: hs-report-rise 420ms var(--hs-ease-out) calc(120ms + var(--i, 0) * 80ms) backwards;
+    transition:
+      transform var(--hs-dur-base) var(--hs-ease-out),
+      border-color var(--hs-dur-base) ease,
+      box-shadow var(--hs-dur-base) ease;
+  }
+
+  .hs-report-fmvp:hover {
+    transform: translateY(-2px);
+    border-color: color-mix(in oklab, var(--hs-gold) 82%, var(--hs-line));
+    box-shadow:
+      inset 0 1px 0 rgb(247 217 137 / 0.2),
+      0 18px 38px -24px rgb(0 0 0 / 0.9);
   }
 
   .hs-report-fmvp[data-user='true'] {
@@ -646,9 +928,89 @@
     margin-bottom: -0.85rem;
     mask-image: linear-gradient(to top, transparent 0%, #000 18%, #000 100%);
     -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 18%, #000 100%);
+    transition: transform var(--hs-dur-panel) var(--hs-ease-out);
+  }
+
+  .hs-report-fmvp:hover .hs-report-fmvp-cutout {
+    transform: translateY(-3px) scale(1.03);
+  }
+
+  @keyframes hs-report-rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes hs-report-stripe {
+    from {
+      background-position: 0% 50%;
+    }
+    to {
+      background-position: 100% 50%;
+    }
+  }
+
+  @keyframes hs-report-stamp-in {
+    from {
+      opacity: 0;
+      transform: rotate(-9deg) scale(1.35);
+    }
+    to {
+      opacity: 1;
+      transform: rotate(var(--report-stamp-rot)) scale(1);
+    }
+  }
+
+  @keyframes hs-report-stamp-sheen {
+    from {
+      transform: translateX(-120%);
+    }
+    to {
+      transform: translateX(120%);
+    }
+  }
+
+  @media (min-width: 640px) {
+    .hs-report-masthead {
+      padding: 1.45rem 1.55rem 1.3rem;
+    }
+
+    .hs-report-meta {
+      font-size: 0.72rem;
+    }
+  }
+
+  @media (min-width: 860px) {
+    .hs-report-hero {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+
+    .hs-report-receipts {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
   }
 
   @media (max-width: 440px) {
+    .hs-report-masthead {
+      padding: 0.95rem 0.85rem 0.85rem;
+    }
+
+    .hs-report-meta {
+      font-size: 0.6rem;
+      letter-spacing: 0.08em;
+    }
+
+    .hs-report-crest {
+      width: 3.3rem;
+      height: 3.3rem;
+      padding: 0.35rem;
+    }
+
     .hs-report-fmvp {
       grid-template-columns: minmax(0, 1fr) 5.5rem;
       min-height: 8.4rem;
@@ -658,6 +1020,29 @@
     .hs-report-fmvp-cutout {
       height: 7rem;
       margin-bottom: -0.75rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hs-report-masthead,
+    .hs-report-masthead::before,
+    .hs-report-stamp,
+    .hs-report-stamp[data-tone='gold']::after,
+    .hs-report-receipt,
+    :global(.hs-report-section),
+    .hs-report-badge,
+    :global(.hs-report-archive),
+    .hs-report-fmvp {
+      animation: none !important;
+    }
+
+    .hs-report-stamp,
+    .hs-report-receipt,
+    .hs-report-badge,
+    :global(.hs-report-disclosure),
+    .hs-report-fmvp,
+    .hs-report-fmvp-cutout {
+      transition: none !important;
     }
   }
 

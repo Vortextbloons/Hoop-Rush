@@ -130,6 +130,17 @@ const COMP_QUALIFIERS: Record<ScoutingLevel, readonly string[]> = {
   'full-workout': ['', 'Lite ', 'Modern ', ''],
 };
 
+export function shadesOfCompsFor(primaryPosition: Position, archetype: string, rng: Rng): string[] {
+  const posPool = NBA_COMP_POOLS[primaryPosition];
+  const bucket = posPool[archetype] ?? Object.values(posPool)[0] ?? ['solid rotation pro'];
+  const clean = [...new Set(bucket.map((name) => name.replace(/-lite$/i, '')))];
+  const first = rng.pick(clean);
+  const rest = clean.filter((name) => name !== first);
+  if (rest.length === 0) return [first];
+  const second = rng.pick(rest);
+  return first === second ? [first] : [first, second];
+}
+
 function scoutedNbaCompFor(
   primaryPosition: Position,
   scoutedSkills: ProspectSkillRatings,

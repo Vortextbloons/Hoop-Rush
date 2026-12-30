@@ -403,6 +403,35 @@ function hasNewLiveOffseasonOffer(next: HotSeatState, beforeIds: ReadonlySet<str
 const LIVE_OFFSEASON_OFFER_NOTE =
   'A rival offseason offer just landed and is live in the Trade Room — answer it there, then advance again to close the offseason.';
 
+/**
+ * The completed offseason session, if any. After a live-offer hold the
+ * session is already complete, so a re-advance must close the phase from
+ * the recorded counts instead of re-running free agency or AI trades
+ * (the step/day runners throw on a completed session).
+ */
+function completedOffseason(next: HotSeatState) {
+  return next.offseason !== null &&
+    (next.offseason.completed || next.offseason.stage === 'completed')
+    ? next.offseason
+    : null;
+}
+
+function offseasonCompleteOutcome(
+  next: HotSeatState,
+  beforeOffseasonOffers: ReadonlySet<string>,
+  completed: NonNullable<HotSeatState['offseason']>,
+): { ok: true; summary: string; notes: string[] } {
+  const holdForNewOffer = hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
+  if (!holdForNewOffer) next.phase = 'progression-and-retirements';
+  return {
+    ok: true,
+    summary: `Offseason complete: ${counted(completed.signings.length, 'signing')}, ${counted(completed.optionDecisions.length, 'option decision')}.`,
+    notes: holdForNewOffer
+      ? [LIVE_OFFSEASON_OFFER_NOTE]
+      : ['Phase is now progression-and-retirements.'],
+  };
+}
+
 function respondToIncomingOffer(
   next: HotSeatState,
   offerId: string,
@@ -513,6 +542,7 @@ function dispatchCommand(
       }
       const simulated = advanceHotSeatRegular(next, command.slots, env.profile, env.context, {
         record: command.record === true,
+        pauseForNewOffers: command.pauseForNewOffers === true,
       });
       return {
         ok: true,
@@ -1059,6 +1089,10 @@ function dispatchCommand(
       }
       try {
         const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
+        const completed = completedOffseason(next);
+        if (completed !== null) {
+          return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
+        }
         const result = advanceHotSeatFreeAgencyDay(next);
         const holdForNewOffer =
           result.completed && hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);
@@ -1120,6 +1154,10 @@ function dispatchCommand(
       }
       try {
         const beforeOffseasonOffers = pendingOffseasonOfferIds(next);
+        const completed = completedOffseason(next);
+        if (completed !== null) {
+          return offseasonCompleteOutcome(next, beforeOffseasonOffers, completed);
+        }
         const result = advanceHotSeatOffseasonStep(next);
         const holdForNewOffer =
           result.completed && hasNewLiveOffseasonOffer(next, beforeOffseasonOffers);

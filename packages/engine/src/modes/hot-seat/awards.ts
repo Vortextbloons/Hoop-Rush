@@ -596,14 +596,7 @@ function finalsStatsRows(state: HotSeatState): HotSeatPlayerSeasonStats[] {
   }
   const playoffs = state.playoffs;
   if (playoffs === null) return [];
-  const totalRounds =
-    playoffs.totalRounds ??
-    Math.max(
-      0,
-      ...state.season.games
-        .filter((game) => game.phase === 'playoff')
-        .map((game) => game.round ?? 0),
-    );
+  const totalRounds = playoffs.totalRounds;
   const rows: HotSeatPlayerSeasonStats[] = [];
   for (const game of state.season.games) {
     if (game.phase !== 'playoff' || game.round !== totalRounds || game.boxScore === undefined) {

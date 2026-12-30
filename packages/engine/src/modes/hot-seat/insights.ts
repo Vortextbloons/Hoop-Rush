@@ -28,6 +28,11 @@ import {
   type HotSeatRunTotals,
   type HotSeatScenarioRule,
 } from './scenario-rules.ts';
+import {
+  activeHardCapLockForTeam,
+  frozenPenaltyYearForTeam,
+  strongestHardCap,
+} from './hard-cap.ts';
 import { deadMoneyDueThisSeason } from './roster.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
@@ -230,7 +235,33 @@ export function buildHotSeatCapSummary(state: HotSeatState): HotSeatCapSummary {
   const tier = capTierFor(payrollDollars, seasonYear, baseSeasonYear);
   const capSpaceDollars = Math.max(0, rules.salaryCapDollars - payrollDollars);
   const luxuryTax = offseasonLuxuryTaxFor(payrollDollars, seasonYear, baseSeasonYear);
-  const penalty = offseasonApronPenaltyFor(tier, seasonYear);
+  const basePenalty = offseasonApronPenaltyFor(tier, seasonYear);
+  const hardCapLock = activeHardCapLockForTeam(state, state.userTeamId);
+  const hardCappedAt = strongestHardCap(basePenalty.hardCappedAt, hardCapLock?.hardCap ?? 'none');
+  // The pick penalty follows true payroll above the second apron (or an
+  // already-assessed freeze), never a hard-cap lock on its own: a lock
+  // only lowers the spending limit shown in `hardCappedAt`. The year is
+  // the active freeze's — the next unconsumed draft — so a completed
+  // draft's spent penalty year drops out in the FA window that follows.
+  const activePenaltyYear = frozenPenaltyYearForTeam(state, state.userTeamId);
+  const lockUpgradesCap = hardCappedAt !== basePenalty.hardCappedAt;
+  const apronPenaltyNote = lockUpgradesCap
+    ? `${
+        hardCappedAt === 'second-apron'
+          ? 'Hard-capped at the second apron by transaction: spending above the second apron is blocked.'
+          : 'Hard-capped at the first apron by transaction: spending above the first apron is blocked.'
+      }${
+        activePenaltyYear !== null
+          ? ` The ${String(activePenaltyYear)} first-round pick is frozen to the end of round one and cannot be traded.`
+          : ' The frozen-pick penalty applies only when payroll is above the second apron.'
+      }`
+    : activePenaltyYear !== null
+      ? tier === 'above-second-apron'
+        ? `Hard-capped at the second apron: no MLEs, no salary aggregation in trades, and the ${String(activePenaltyYear)} first-round pick is frozen to the end of round one.`
+        : `The ${String(activePenaltyYear)} first-round pick is frozen to the end of round one and cannot be traded.`
+      : tier === 'above-second-apron'
+        ? 'Hard-capped at the second apron: no MLEs, no salary aggregation in trades.'
+        : basePenalty.description;
   return {
     payrollDollars,
     capSpaceDollars,
@@ -242,9 +273,9 @@ export function buildHotSeatCapSummary(state: HotSeatState): HotSeatCapSummary {
     secondApronDollars: rules.secondApronDollars,
     maxSalaryDollars: rules.maxSalaryDollars,
     luxuryTaxDollars: luxuryTax.billDollars,
-    hardCappedAt: penalty.hardCappedAt,
-    apronPickPenaltyYear: penalty.draftPickPenaltyYear,
-    apronPenaltyNote: penalty.description,
+    hardCappedAt,
+    apronPickPenaltyYear: activePenaltyYear,
+    apronPenaltyNote,
     deadMoneyDollars,
     contracts: roster.map((player) => {
       const yearsOfService = yearsOfServiceForPlayer(

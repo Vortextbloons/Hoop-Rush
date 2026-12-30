@@ -1,4 +1,5 @@
 import type {
+  HotSeatCapSummary,
   HotSeatGrade,
   HotSeatOffseasonProgram,
   HotSeatPhase,
@@ -20,15 +21,15 @@ import type {
   WirePersona,
 } from '@hoop-rush/data-contracts';
 import {
-  OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  OFFSEASON_SECOND_APRON_DOLLARS,
-} from '@hoop-rush/data-contracts';
-import {
   BKN_2013_SCENARIO,
+  buildHotSeatCapSummary,
+  capTierFor,
+  deadMoneyDueThisSeason,
+  frozenPickAssetIdsForState,
   getHotSeatScenarioRule,
   hotSeatDisplayDollars,
   hotSeatSimulationDollars,
+  offseasonCapRulesFor,
   OKC_2012_SCENARIO,
   PHI_2013_SCENARIO,
   SAS_2023_SCENARIO,
@@ -258,15 +259,172 @@ export function formatSignedMoneyForScenario(
   return formatMoneyForScenario(signedSimulationDollars, scenarioId);
 }
 
-export function capThresholdsForScenario(scenarioId: string | undefined): {
+export interface HotSeatSeasonCapLines {
+  readonly seasonYear: number;
+  /** Simulation dollars for the state's current season (engine rules/summary). */
+  readonly capLineDollars: number;
+  readonly taxLineDollars: number;
+  readonly firstApronDollars: number;
+  readonly secondApronDollars: number;
+  /** Scenario display dollars, converted from the sim lines exactly once. */
   readonly capLineDisplay: number;
+  readonly taxLineDisplay: number;
   readonly firstApronDisplay: number;
   readonly secondApronDisplay: number;
-} {
+}
+
+export interface HotSeatCapPresentation {
+  readonly summary: HotSeatCapSummary | null;
+  readonly lines: HotSeatSeasonCapLines;
+  /** User-team payroll in sim dollars, dead money included. */
+  readonly payrollDollars: number;
+  readonly deadMoneyDollars: number;
+  readonly tier: HotSeatCapSummary['tier'];
+}
+
+export interface HotSeatTeamCapPresentation {
+  readonly lines: HotSeatSeasonCapLines;
+  /** Team payroll in sim dollars (roster salaries + dead money due this season). */
+  readonly payrollDollars: number;
+  readonly deadMoneyDollars: number;
+  readonly tier: HotSeatCapSummary['tier'];
+}
+
+function startedSeasonYearOf(state: HotSeatState): number {
+  return state.header.startedSeasonYear;
+}
+
+/**
+ * The worker cap-summary cache for this exact season when available, else the
+ * synchronous engine projection (first paint / SSR). A summary stamped for a
+ * different season is stale and rebuilt rather than shown.
+ */
+export function capSummaryForState(
+  state: HotSeatState,
+  provided?: HotSeatCapSummary | null,
+): HotSeatCapSummary | null {
+  if (
+    provided !== null &&
+    provided !== undefined &&
+    (provided.seasonYear === undefined || provided.seasonYear === state.seasonYear)
+  ) {
+    return provided;
+  }
+  try {
+    return buildHotSeatCapSummary(state);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Season-aware cap/tax/apron lines for the state's current season. Summary
+ * fields win when present; otherwise the engine's per-season rules fill in.
+ * Every line stays in sim dollars here and is scaled to scenario display
+ * dollars once, above.
+ */
+export function seasonCapLinesFor(
+  state: HotSeatState,
+  summary?: HotSeatCapSummary | null,
+): HotSeatSeasonCapLines {
+  // Components format money with `header.scenarioId ?? 'okc-2012'`; the
+  // display lines must use the same fallback or they would be unscaled
+  // next to scaled payroll figures on scenario-less states.
+  const scenarioId = state.header.scenarioId ?? 'okc-2012';
+  let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
+  try {
+    rules = offseasonCapRulesFor(state.seasonYear, startedSeasonYearOf(state));
+  } catch {
+    rules = null;
+  }
+  const capLineDollars = summary?.capLineDollars ?? rules?.salaryCapDollars ?? 0;
+  const taxLineDollars = summary?.taxLineDollars ?? rules?.taxLineDollars ?? 0;
+  const firstApronDollars = summary?.firstApronDollars ?? rules?.firstApronDollars ?? 0;
+  const secondApronDollars = summary?.secondApronDollars ?? rules?.secondApronDollars ?? 0;
   return {
-    capLineDisplay: displayDollarsOf(OFFSEASON_CAP_LINE_DOLLARS, scenarioId),
-    firstApronDisplay: displayDollarsOf(OFFSEASON_FIRST_APRON_DOLLARS, scenarioId),
-    secondApronDisplay: displayDollarsOf(OFFSEASON_SECOND_APRON_DOLLARS, scenarioId),
+    seasonYear: state.seasonYear,
+    capLineDollars,
+    taxLineDollars,
+    firstApronDollars,
+    secondApronDollars,
+    capLineDisplay: displayDollarsOf(capLineDollars, scenarioId),
+    taxLineDisplay: displayDollarsOf(taxLineDollars, scenarioId),
+    firstApronDisplay: displayDollarsOf(firstApronDollars, scenarioId),
+    secondApronDisplay: displayDollarsOf(secondApronDollars, scenarioId),
+  };
+}
+
+/** Assets frozen by the second-apron pick penalty; the engine owns the rule. */
+export function frozenAssetIdsOf(state: HotSeatState): ReadonlySet<string> {
+  try {
+    return new Set(frozenPickAssetIdsForState(state));
+  } catch {
+    return new Set();
+  }
+}
+
+export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number {
+  if (!Array.isArray(state.buyouts)) return 0;
+  try {
+    return deadMoneyDueThisSeason(state, teamId);
+  } catch {
+    return 0;
+  }
+}
+
+/** Engine payroll definition for any team: roster salaries + dead money due this season. */
+export function teamPayrollDollarsOf(state: HotSeatState, teamId: string): number {
+  const salaries = state.players
+    .filter((player) => player.teamId === teamId)
+    .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+  return salaries + deadMoneyDollarsOf(state, teamId);
+}
+
+function tierForPayroll(
+  payrollDollars: number,
+  state: HotSeatState,
+  lines: HotSeatSeasonCapLines,
+): HotSeatCapSummary['tier'] {
+  try {
+    return capTierFor(payrollDollars, state.seasonYear, startedSeasonYearOf(state));
+  } catch {
+    if (payrollDollars <= lines.capLineDollars) return 'under-cap';
+    if (payrollDollars <= lines.firstApronDollars) return 'over-cap-below-first-apron';
+    if (payrollDollars <= lines.secondApronDollars) return 'between-aprons';
+    return 'above-second-apron';
+  }
+}
+
+/** Shared season-aware cap presentation for the user team (roster, stakes, trade room, front office). */
+export function capPresentationForState(
+  state: HotSeatState,
+  provided?: HotSeatCapSummary | null,
+): HotSeatCapPresentation {
+  const summary = capSummaryForState(state, provided);
+  const lines = seasonCapLinesFor(state, summary);
+  const deadMoneyDollars = summary?.deadMoneyDollars ?? deadMoneyDollarsOf(state, state.userTeamId);
+  const payrollDollars = summary?.payrollDollars ?? teamPayrollDollarsOf(state, state.userTeamId);
+  return {
+    summary,
+    lines,
+    payrollDollars,
+    deadMoneyDollars,
+    tier: summary?.tier ?? tierForPayroll(payrollDollars, state, lines),
+  };
+}
+
+/** Same presentation for an arbitrary team sheet (user or rival), from engine rules + dead money. */
+export function teamCapPresentationOf(
+  state: HotSeatState,
+  teamId: string,
+): HotSeatTeamCapPresentation {
+  const lines = seasonCapLinesFor(state, null);
+  const payrollDollars = teamPayrollDollarsOf(state, teamId);
+  return {
+    lines,
+    payrollDollars,
+    deadMoneyDollars: deadMoneyDollarsOf(state, teamId),
+    tier: tierForPayroll(payrollDollars, state, lines),
   };
 }
 
@@ -615,7 +773,16 @@ export function optionTypeLabel(option: OffseasonContractOption): string {
 }
 
 export function negotiationStatusLabel(
-  status: 'meeting' | 'bid-live' | 'countered' | 'offer-sheet' | 'sign-and-trade' | 'matched' | 'won' | 'lost' | 'closed',
+  status:
+    | 'meeting'
+    | 'bid-live'
+    | 'countered'
+    | 'offer-sheet'
+    | 'sign-and-trade'
+    | 'matched'
+    | 'won'
+    | 'lost'
+    | 'closed',
 ): string {
   switch (status) {
     case 'meeting':

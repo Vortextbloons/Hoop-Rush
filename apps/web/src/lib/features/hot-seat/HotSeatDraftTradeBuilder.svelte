@@ -5,6 +5,7 @@
     HotSeatDraftTradePreviewView,
     HotSeatPlayer,
     HotSeatState,
+    PlayerId,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
   import { Check, Lock, Repeat, Search, Ticket, TriangleAlert, X } from '@lucide/svelte';
@@ -109,10 +110,7 @@
       }));
     const players: Piece[] = run.players
       .filter((player) => player.teamId === teamId)
-      .sort(
-        (left, right) =>
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating,
-      )
+      .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)
       .map((player) => ({
         id: player.playerId,
         label: player.displayName,
@@ -138,30 +136,24 @@
       sides: [
         {
           teamId: run.userTeamId,
-          playerIds: sendPlayerIds.filter((id) => availableUserIds.has(id)),
+          playerIds: sendPlayerIds.filter((id): id is PlayerId => availableUserIds.has(id)),
           assetIds: sendAssetIds.filter((id) => availableUserIds.has(id)),
         },
         {
           teamId: partnerId as FranchiseId,
-          playerIds: recvPlayerIds.filter((id) => availablePartnerIds.has(id)),
+          playerIds: recvPlayerIds.filter((id): id is PlayerId => availablePartnerIds.has(id)),
           assetIds: recvAssetIds.filter((id) => availablePartnerIds.has(id)),
         },
       ],
     };
   });
 
-  const hasPieces =
-    $derived(
-      (proposal?.sides[0]?.playerIds.length ?? 0) +
-        (proposal?.sides[0]?.assetIds.length ?? 0) >
-        0,
-    );
-  const hasIncoming =
-    $derived(
-      (proposal?.sides[1]?.playerIds.length ?? 0) +
-        (proposal?.sides[1]?.assetIds.length ?? 0) >
-        0,
-    );
+  const hasPieces = $derived(
+    (proposal?.sides[0]?.playerIds.length ?? 0) + (proposal?.sides[0]?.assetIds.length ?? 0) > 0,
+  );
+  const hasIncoming = $derived(
+    (proposal?.sides[1]?.playerIds.length ?? 0) + (proposal?.sides[1]?.assetIds.length ?? 0) > 0,
+  );
   const readyToOffer = $derived(hasPieces && hasIncoming && partnerId !== null);
   const proposalKey = $derived(proposal === null ? '' : JSON.stringify(proposal));
 
@@ -266,9 +258,7 @@
 
   function labelPieces(ids: readonly string[], pieces: readonly Piece[]): string {
     if (ids.length === 0) return 'nothing';
-    return ids
-      .map((id) => pieces.find((piece) => piece.id === id)?.label ?? id)
-      .join(', ');
+    return ids.map((id) => pieces.find((piece) => piece.id === id)?.label ?? id).join(', ');
   }
 
   const sendSummary = $derived(
@@ -338,7 +328,12 @@
       bind:value={searchQuery}
     />
     {#if searchQuery !== ''}
-      <button type="button" class="hs-trade-search-clear" onclick={() => (searchQuery = '')} aria-label="Clear filter">
+      <button
+        type="button"
+        class="hs-trade-search-clear"
+        onclick={() => (searchQuery = '')}
+        aria-label="Clear filter"
+      >
         <X size={13} aria-hidden="true" />
       </button>
     {/if}
@@ -367,7 +362,11 @@
           >
             {#if piece.group === 'player' && piece.playerId !== undefined}
               <span class="hs-trade-piece-avatar">
-                <HotSeatPortrait playerId={piece.playerId} displayName={piece.label} variant="circle" />
+                <HotSeatPortrait
+                  playerId={piece.playerId}
+                  displayName={piece.label}
+                  variant="circle"
+                />
               </span>
             {:else}
               <span class="hs-trade-piece-avatar" data-pick="true" aria-hidden="true">
@@ -381,7 +380,9 @@
             {#if piece.noTrade === true}
               <span class="hs-trade-lock"><Lock size={12} aria-hidden="true" /> No-trade</span>
             {:else if selected}
-              <span class="hs-trade-check"><Check size={12} strokeWidth={3} aria-hidden="true" /></span>
+              <span class="hs-trade-check"
+                ><Check size={12} strokeWidth={3} aria-hidden="true" /></span
+              >
             {/if}
           </button>
         {:else}
@@ -414,7 +415,11 @@
           >
             {#if piece.group === 'player' && piece.playerId !== undefined}
               <span class="hs-trade-piece-avatar">
-                <HotSeatPortrait playerId={piece.playerId} displayName={piece.label} variant="circle" />
+                <HotSeatPortrait
+                  playerId={piece.playerId}
+                  displayName={piece.label}
+                  variant="circle"
+                />
               </span>
             {:else}
               <span class="hs-trade-piece-avatar" data-pick="true" aria-hidden="true">
@@ -428,7 +433,9 @@
             {#if piece.noTrade === true}
               <span class="hs-trade-lock"><Lock size={12} aria-hidden="true" /> No-trade</span>
             {:else if selected}
-              <span class="hs-trade-check"><Check size={12} strokeWidth={3} aria-hidden="true" /></span>
+              <span class="hs-trade-check"
+                ><Check size={12} strokeWidth={3} aria-hidden="true" /></span
+              >
             {/if}
           </button>
         {:else}
@@ -486,7 +493,12 @@
   </div>
 
   <div class="hs-trade-actions">
-    <Button size="sm" tone="ghost" disabled={controller.busy || (!hasPieces && !hasIncoming)} onclick={clearBuilder}>
+    <Button
+      size="sm"
+      tone="ghost"
+      disabled={controller.busy || (!hasPieces && !hasIncoming)}
+      onclick={clearBuilder}
+    >
       Clear
     </Button>
     <Button
@@ -513,7 +525,11 @@
     border: 1px solid var(--hs-line);
     border-radius: 0.55rem;
     background:
-      radial-gradient(80% 90% at 8% 0%, color-mix(in oklab, var(--hs-rim) 13%, transparent), transparent 60%),
+      radial-gradient(
+        80% 90% at 8% 0%,
+        color-mix(in oklab, var(--hs-rim) 13%, transparent),
+        transparent 60%
+      ),
       linear-gradient(180deg, rgb(19 23 31 / 0.9), rgb(10 12 17 / 0.92));
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.045);
   }

@@ -313,6 +313,10 @@ export function buildScenarioPlayers(
         index: supplementIndex,
         playerId,
         takenNames,
+        // Opening-season depth: priced at the scenario year's own cap
+        // rules, preserving the historical opening salary.
+        baseSeasonYear: definition.seasonYear,
+        capSeasonYear: definition.seasonYear,
       });
       if (seen.has(depth.playerId)) continue;
       seen.add(depth.playerId);

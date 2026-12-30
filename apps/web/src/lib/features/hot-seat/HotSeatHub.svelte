@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { HotSeatState } from '@hoop-rush/data-contracts';
+  import { tick } from 'svelte';
   import { RefreshCw } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -14,6 +15,7 @@
   import HotSeatTeam from './HotSeatTeam.svelte';
   import HotSeatWireDrawer from './HotSeatWireDrawer.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { revealTabPanel } from './hot-seat-motion.js';
   import { regularSeasonPacingOf, themeVarsForScenario } from './hot-seat-presentation.js';
 
   let {
@@ -27,6 +29,14 @@
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const pacing = $derived(regularSeasonPacingOf(run));
   const showHeaderPrimary = $derived(controller.activeTab !== 'home' || run.phase === 'playoffs');
+
+  let lastTab = controller.activeTab;
+  $effect(() => {
+    const tab = controller.activeTab;
+    if (tab === lastTab) return;
+    lastTab = tab;
+    void tick().then(() => revealTabPanel(`hs-hub-panel-${tab}`));
+  });
 
   const primaryAction = $derived.by(() => {
     switch (run.phase) {
@@ -190,7 +200,7 @@
     id={`hs-hub-panel-${controller.activeTab}`}
     role="tabpanel"
     aria-labelledby={`hs-hub-tab-${controller.activeTab}`}
-    class="min-w-0"
+    class="hs-tab-panel min-w-0"
   >
     {#key controller.activeTab}
       <div class="hs-enter min-w-0">

@@ -104,7 +104,9 @@ export function buildHotSeatTimeline(state: HotSeatState): readonly TimelineEven
     const seasonYear = event.seasonYear;
     const severity =
       event.severity ??
-      (event.seasonEnding === true ? 'season-ending' : hotSeatInjurySeverityFromGames(event.gamesOut));
+      (event.seasonEnding === true
+        ? 'season-ending'
+        : hotSeatInjurySeverityFromGames(event.gamesOut));
     const duration =
       severity === 'season-ending'
         ? 'out for the season'

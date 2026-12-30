@@ -34,6 +34,7 @@ import {
   playerTradeValue,
 } from '../../trade/valuation.ts';
 import { computeHotSeatStandings, toTradeLeagueIndex } from './projections.ts';
+import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import { rosterSlotOf } from './roster.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
 import { compareIds, round1 } from './util.ts';
@@ -357,6 +358,29 @@ function twoWayCountsAfterTrade(state: HotSeatState, proposal: TradeProposal): M
   return counts;
 }
 
+function hardCapViolationsForProposal(
+  state: HotSeatState,
+  proposal: TradeProposal,
+): HotSeatTradeViolation[] {
+  const violations: HotSeatTradeViolation[] = [];
+  const salaryOf = (playerId: string): number =>
+    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined) continue;
+    const incoming = tradeIncomingRefs(proposal, sideIndex);
+    const outgoingSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const incomingSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const projectedPayrollDollars =
+      hotSeatTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary;
+    const message = hotSeatHardCapViolationMessage(state, side.teamId, projectedPayrollDollars);
+    if (message !== null) {
+      violations.push({ code: 'hard-cap-exceeded', teamId: side.teamId, message });
+    }
+  }
+  return violations;
+}
+
 function hotSeatTradeVerdictWithIndex(
   state: HotSeatState,
   proposal: TradeProposal,
@@ -371,6 +395,7 @@ function hotSeatTradeVerdictWithIndex(
   const nameOfTeam = (teamId: string): string =>
     state.teams.find((team) => team.teamId === teamId)?.displayName ?? teamId;
   const partnerName = partnerTeamId === null ? 'Partner' : nameOfTeam(partnerTeamId);
+  const hardCapViolations = hardCapViolationsForProposal(state, proposal);
   const refsExist = proposal.sides.every(
     (side) =>
       side.playerIds.every((playerId) => index.playerById.has(playerId)) &&
@@ -441,6 +466,12 @@ function hotSeatTradeVerdictWithIndex(
       message: legality.violations[0]?.message.slice(0, 320) ?? 'Trade is not legal.',
     };
   }
+  if (rejection === null && hardCapViolations[0] !== undefined) {
+    rejection = {
+      code: hardCapViolations[0].code,
+      message: hardCapViolations[0].message.slice(0, 320),
+    };
+  }
   if (
     rejection === null &&
     (partnerAcceptances.length !== partnerSides.length || userAcceptance === null)
@@ -472,7 +503,7 @@ function hotSeatTradeVerdictWithIndex(
   if (rejection === null && twoWayViolations[0] !== undefined) {
     rejection = {
       code: 'trade-roster-invalid',
-      message: twoWayViolations[0]?.message ?? 'Trade exceeds the two-way slot limit.',
+      message: twoWayViolations[0].message,
     };
   }
 
@@ -483,6 +514,7 @@ function hotSeatTradeVerdictWithIndex(
   addReason(phaseRejection?.message ?? null);
   addReason(sidesMessage);
   for (const violation of legality.violations) addReason(violation.message);
+  for (const violation of hardCapViolations) addReason(violation.message);
   addReason(fleecedMessage);
   addReason(youngCoreMessage);
   addReason(userFleecingMessage);
@@ -495,6 +527,9 @@ function hotSeatTradeVerdictWithIndex(
     teamId: violation.teamId,
     message: violation.message.slice(0, 320),
   }));
+  for (const violation of hardCapViolations) {
+    violations.push({ ...violation, message: violation.message.slice(0, 320) });
+  }
   if (phaseRejection !== null) {
     violations.push({
       code: phaseRejection.code,
@@ -547,6 +582,7 @@ function hotSeatTradeVerdictWithIndex(
       legality.legal &&
       phaseRejection === null &&
       sidesMessage === null &&
+      hardCapViolations.length === 0 &&
       rosterViolations.length === 0 &&
       twoWayViolations.length === 0,
     genericLegal: legality.legal,
@@ -603,6 +639,7 @@ function hotSeatCandidateFilter(
   const youngReturnRatio = HOT_SEAT_YOUNG_CORE_MIN_RETURN_RATIO;
   return ({ proposal, partnerTeamId, partnerEvaluation }) => {
     if (phaseLocked) return false;
+    if (hardCapViolationsForProposal(state, proposal).length > 0) return false;
     if (options.partnerTeamId !== undefined && partnerTeamId !== options.partnerTeamId) {
       return false;
     }
@@ -1181,11 +1218,13 @@ function incomingOfferOwnershipStale(
   state: HotSeatState,
   offer: HotSeatIncomingTradeOffer,
 ): boolean {
-  const teamByPlayer = new Map(state.players.map((player) => [player.playerId as string, player.teamId]));
+  const teamByPlayer = new Map(
+    state.players.map((player) => [player.playerId as string, player.teamId]),
+  );
   const ownerByAsset = new Map(state.draftAssets.map((asset) => [asset.pickId, asset.ownerTeamId]));
   for (const side of offer.proposal.sides) {
     for (const playerId of side.playerIds) {
-      if (teamByPlayer.get(playerId as string) !== side.teamId) return true;
+      if (teamByPlayer.get(playerId) !== side.teamId) return true;
     }
     for (const assetId of side.assetIds) {
       if (ownerByAsset.get(assetId) !== side.teamId) return true;
@@ -1207,6 +1246,7 @@ function incomingOfferOwnershipStale(
 export function isHotSeatIncomingOfferExpired(
   state: HotSeatState,
   offer: HotSeatIncomingTradeOffer,
+  asOfSlot?: number,
 ): boolean {
   if (offer.status !== 'pending') return false;
   if (offer.seasonKey !== state.seasonKey) return true;
@@ -1215,8 +1255,12 @@ export function isHotSeatIncomingOfferExpired(
     return state.phase !== 'options-extensions-fa';
   }
   if (state.phase !== 'regular-season') return true;
-  if (state.season.completedRegularSlots >= state.header.tradeDeadlineSlot) return true;
-  return state.season.completedRegularSlots > offer.expiresSlot;
+  // Direct market ticks pass their tick slot: the sweep must honor the
+  // slot being ticked, not a possibly stale completedRegularSlots. In
+  // production advances the two are always equal.
+  const currentSlot = asOfSlot ?? state.season.completedRegularSlots;
+  if (currentSlot >= state.header.tradeDeadlineSlot) return true;
+  return currentSlot > offer.expiresSlot;
 }
 
 /**
@@ -1237,11 +1281,11 @@ export function fizzleLapsedHotSeatOffseasonRumors(state: HotSeatState): number 
 }
 
 /** Marks every lapsed pending offer expired. Returns how many lapsed. */
-export function expireHotSeatIncomingOffers(state: HotSeatState): number {
+export function expireHotSeatIncomingOffers(state: HotSeatState, asOfSlot?: number): number {
   fizzleLapsedHotSeatOffseasonRumors(state);
   let expired = 0;
   for (const offer of state.incomingTradeOffers) {
-    if (isHotSeatIncomingOfferExpired(state, offer)) {
+    if (isHotSeatIncomingOfferExpired(state, offer, asOfSlot)) {
       offer.status = 'expired';
       expired += 1;
     }

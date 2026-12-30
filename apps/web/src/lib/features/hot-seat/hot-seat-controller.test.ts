@@ -482,4 +482,53 @@ describe('HotSeatController game-day pacing and guards', () => {
     expect(await earlier.controller.closeDeadlineAndSim()).toBe(true);
     expect(earlier.dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 7 }]);
   });
+
+  test('quick sim chunks by ten but pauses on a fresh offer with only partial progress', async () => {
+    const { controller, dispatched, getState } = makeFakeSession(
+      makeRun({ completedRegularSlots: 0, tradeDeadlineSlot: 52 }),
+      {
+        onDispatch: (draft, current) => {
+          if (draft.type !== 'advance-hot-seat-regular') return current;
+          // The engine honoured pauseForNewOffers: it stopped the
+          // 10-game chunk after 3 slots when a fresh offer landed.
+          return {
+            ...current,
+            revision: current.revision + 1,
+            season: {
+              ...current.season,
+              completedRegularSlots: current.season.completedRegularSlots + 3,
+            },
+            incomingTradeOffers: [
+              {
+                offerId: 'fresh-offer-1',
+                partnerTeamName: 'Boston Celtics',
+                status: 'pending',
+                expiresSlot: 15,
+              } as unknown as HotSeatState['incomingTradeOffers'][number],
+            ],
+          };
+        },
+      },
+    );
+    controller.setSimPreference('quick');
+    expect(await controller.simRegularToSlot(51)).toBe(true);
+    expect(dispatched).toEqual([
+      { type: 'advance-hot-seat-regular', slots: 10, pauseForNewOffers: true },
+    ]);
+    expect(getState().season.completedRegularSlots).toBe(3);
+    expect(controller.notice?.text).toContain('simulation paused');
+    expect(controller.batchSimulating).toBe(false);
+    expect(controller.simStopRequested).toBe(false);
+  });
+
+  test('quick finishRegularSeason chunks without the offer-pause opt-in', async () => {
+    const { controller, dispatched, getState } = makeFakeSession(
+      makeRun({ completedRegularSlots: 45, tradeDeadlineSlot: 52 }),
+    );
+    controller.setSimPreference('quick');
+    await controller.finishRegularSeason();
+    expect(dispatched).toEqual([{ type: 'advance-hot-seat-regular', slots: 6 }]);
+    expect(getState().season.completedRegularSlots).toBe(51);
+    expect(controller.batchSimulating).toBe(false);
+  });
 });

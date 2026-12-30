@@ -3,6 +3,7 @@ import { labDraft } from '../commands/lab-draft.ts';
 import { labFreeAgency } from '../commands/lab-free-agency.ts';
 import { labHotSeat } from '../commands/lab-hot-seat.ts';
 import { labProgression } from '../commands/lab-progression.ts';
+import { labProspectGen } from '../commands/lab-prospect-gen.ts';
 import { labTrade } from '../commands/lab-trade.ts';
 import { labWire } from '../commands/wire.ts';
 import { s } from './core.ts';
@@ -168,6 +169,36 @@ export const labCommands: CommandSpec[] = [
         scenario: s(args, 'scenario'),
         scenarioCatalog: s(args, 'scenario-catalog'),
         manifest: s(args, 'manifest'),
+      }),
+  },
+  {
+    name: 'lab prospect-gen',
+    options: {
+      classes: 'string',
+      'class-size': 'string',
+      'start-year': 'string',
+      cooldown: 'string',
+      seed: 'string',
+      'deck-manifest': 'string',
+    },
+    help: `  lab prospect-gen       Generate consecutive headless draft classes with culturally
+                         grounded names, origin-path bios/profiles, hidden arcs, and
+                         anti-clone portrait deck assignments; print class spotlights and
+                         a variety/anti-clone scorecard.
+                         --classes N          Consecutive classes to simulate (default 20, max 40)
+                         --class-size N       Prospects per class (default 15 for 20-class deck audits; 60 for full classes)
+                         --start-year YYYY    First draft class year (default 2027; classes must end by 2049)
+                         --cooldown N         Portrait retirement cooldown in years, 20-25 (default 22)
+                         --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
+                         --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)`,
+    run: (args) =>
+      labProspectGen({
+        classes: s(args, 'classes'),
+        'class-size': s(args, 'class-size'),
+        'start-year': s(args, 'start-year'),
+        cooldown: s(args, 'cooldown'),
+        seed: s(args, 'seed'),
+        'deck-manifest': s(args, 'deck-manifest'),
       }),
   },
   {

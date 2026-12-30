@@ -6,11 +6,11 @@ import {
   seasonKeySchema,
   seedFromString,
   seedSchema,
-  type FranchiseId,
-  type PlayerId,
   type Seed,
 } from '@hoop-rush/data-contracts';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createRng } from '../../sim/rng.ts';
+import { syntheticNameForSeed } from './player-factory.ts';
 import { seasonKeyForYear } from './util.ts';
 import { createHotSeatReplacementPlayer } from './replacement-player.ts';
 import { hotSeatReplacementSeed } from './seeds.ts';
@@ -23,20 +23,26 @@ function makeReplacement(input: {
   readonly index: number;
   readonly takenNames?: ReadonlySet<string>;
   readonly playerIdPrefix?: string;
+  readonly seasonYear?: number;
+  readonly baseSeasonYear?: number;
+  readonly capSeasonYear?: number;
 }) {
-  const teamId = franchiseIdSchema.parse(input.teamId) as FranchiseId;
+  const seasonYear = input.seasonYear ?? 2030;
+  const teamId = franchiseIdSchema.parse(input.teamId);
   const prefix = input.playerIdPrefix ?? 'hs-depth';
   const playerId = playerIdSchema.parse(
-    `${prefix}-2030-${input.teamId}-${String(input.index)}`,
-  ) as PlayerId;
+    `${prefix}-${String(seasonYear)}-${input.teamId}-${String(input.index)}`,
+  );
   return createHotSeatReplacementPlayer({
     runSeed: RUN_SEED,
-    seasonYear: 2030,
-    seasonKey: seasonKeySchema.parse(seasonKeyForYear(2030)),
+    seasonYear,
+    seasonKey: seasonKeySchema.parse(seasonKeyForYear(seasonYear)),
     teamId,
     index: input.index,
     playerId,
     takenNames: input.takenNames,
+    ...(input.baseSeasonYear === undefined ? {} : { baseSeasonYear: input.baseSeasonYear }),
+    ...(input.capSeasonYear === undefined ? {} : { capSeasonYear: input.capSeasonYear }),
   });
 }
 
@@ -47,8 +53,7 @@ describe('shared hot-seat replacement factory', () => {
     // Independently replay the pre-refactor draw order from the same seed:
     // primary position, then age, then overall target.
     const rng = createRng(hotSeatReplacementSeed(RUN_SEED, 2030, 'celtics', 1));
-    const expectedPrimary =
-      POSITIONS[rng.nextInt(0, POSITIONS.length - 1)] ?? 'SF';
+    const expectedPrimary = POSITIONS[rng.nextInt(0, POSITIONS.length - 1)] ?? 'SF';
     const expectedAge = 24 + rng.nextInt(0, 6);
     rng.nextInt(0, 8);
 
@@ -107,5 +112,57 @@ describe('shared hot-seat replacement factory', () => {
       expect(takenNames.has(name)).toBe(true);
     }
     expect(takenNames.has('Kevin Durant')).toBe(true);
+  });
+
+  test('salary grows from the opening season via cap rules without shifting seeded draws', () => {
+    const opening = makeReplacement({ teamId: 'celtics', index: 5, baseSeasonYear: 2030 });
+    const grown = makeReplacement({
+      teamId: 'celtics',
+      index: 5,
+      baseSeasonYear: 2026,
+      capSeasonYear: 2030,
+    });
+    expect(opening.contract.salaryDollars).toBe(OFFSEASON_VETERAN_MINIMUM_DOLLARS);
+    expect(grown.contract.salaryDollars).toBe(
+      offseasonCapRulesFor(2030, 2026).veteranMinimumDollars,
+    );
+    expect(grown.contract.salaryDollars).toBeGreaterThan(OFFSEASON_VETERAN_MINIMUM_DOLLARS);
+    // Salary pricing consumes no RNG: position, age, ratings, and name match.
+    expect(grown.positions.primary).toBe(opening.positions.primary);
+    expect(grown.age).toBe(opening.age);
+    expect(grown.summaryRatings).toEqual(opening.summaryRatings);
+    expect(grown.displayName).toBe(opening.displayName);
+  });
+
+  test('synthetic names probe past 96 forced collisions and preserve the initial choice', () => {
+    const seed = seedSchema.parse(seedFromString('hot-seat-name-collision-test'));
+    const initial = syntheticNameForSeed({ seed });
+    expect(syntheticNameForSeed({ seed, takenNames: new Set() })).toBe(initial);
+
+    // Force collisions one by one from the same seed: the old paired
+    // strides repeated after 96 pairs and fell back to a duplicate.
+    const takenNames = new Set<string>();
+    for (let index = 0; index < 200; index += 1) {
+      const name = syntheticNameForSeed({ seed, takenNames });
+      expect(takenNames.has(name)).toBe(false);
+      takenNames.add(name);
+    }
+    expect(takenNames.has(initial)).toBe(true);
+    expect(takenNames.size).toBe(200);
+  });
+
+  test('synthetic name fallback stays unique even when the full pool is taken', () => {
+    const seed = seedSchema.parse(seedFromString('hot-seat-name-exhaustion-test'));
+    const takenNames = new Set<string>();
+    // Exhaust the Cartesian pool through the probing sequence itself:
+    // stop as soon as the suffixed fallback appears.
+    for (let index = 0; index < 5000; index += 1) {
+      const name = syntheticNameForSeed({ seed, takenNames });
+      takenNames.add(name);
+      if (/\d$/.test(name)) break;
+    }
+    const fallback = syntheticNameForSeed({ seed, takenNames });
+    expect(takenNames.has(fallback)).toBe(false);
+    expect(syntheticNameForSeed({ seed, takenNames })).toBe(fallback);
   });
 });

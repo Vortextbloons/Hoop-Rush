@@ -52,6 +52,7 @@ export type FullCourtRotationUnitInput = z.infer<typeof fullCourtRotationUnitInp
 export const fullCourtRotationPlanInputSchema = z.object({
   startingFive: z.array(z.string().min(1).max(64)).max(5).optional(),
   minuteTargets: z.record(z.string().min(1).max(64), z.number().nonnegative()).optional(),
+  minuteLimits: z.record(z.string().min(1).max(64), z.number().nonnegative()).optional(),
   substitutionPriority: z.record(z.string().min(1).max(64), z.number()).optional(),
   closingFive: z.array(z.string().min(1).max(64)).max(5).optional(),
   units: z.array(fullCourtRotationUnitInputSchema).max(20).optional(),

@@ -195,8 +195,6 @@ export function buildHotSeatCalendar(state: HotSeatState): HotSeatCalendarModel 
   return buildSeasonCalendarModel({
     entries,
     nextGameOf: (games) => games.find((game) => game.isNextGame) ?? null,
-    latestGameOf: (games) =>
-      [...games].reverse().find((game) => game.result !== null && game.result !== undefined) ??
-      null,
+    latestGameOf: (games) => [...games].reverse().find((game) => game.result !== null) ?? null,
   });
 }

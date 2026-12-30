@@ -10,6 +10,7 @@
     PlayerId,
   } from '@hoop-rush/data-contracts';
   import {
+    AlertTriangle,
     ArrowRight,
     CalendarDays,
     CheckCircle2,
@@ -19,6 +20,12 @@
     UserCheck,
     XCircle,
   } from '@lucide/svelte';
+  import {
+    contractSalaryScheduleDollars,
+    maxSalaryTierForServiceYears,
+    OFFSEASON_HARD_CAP_LABELS,
+    OFFSEASON_MAX_SALARY_TIER_LABELS,
+  } from '@hoop-rush/engine';
   import CapBar from '#lib/components/CapBar.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
@@ -44,7 +51,7 @@
   import HotSeatTradeRoom from './HotSeatTradeRoom.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
-    capThresholdsForScenario,
+    capPresentationForState,
     capTierLabel,
     capTierTone,
     contractTypeLabel,
@@ -52,7 +59,9 @@
     displayDollarYearLabel,
     displayDollarsOf,
     formatMoneyForScenario,
+    frozenAssetIdsOf,
     moodDotColor,
+    optionTypeLabel,
     PITCH_DIMENSIONS,
     motivationLabel,
     negotiationStatusLabel,
@@ -81,7 +90,6 @@
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
-  const thresholds = $derived(capThresholdsForScenario(scenarioId));
   const section = $derived(controller.frontOfficeSection);
   const deadline = $derived(deadlineStatusOf(run));
   const tradeLockReason = $derived(
@@ -103,19 +111,65 @@
     userAssets.filter((asset) => asset.protection !== 'unprotected').length,
   );
   const roster = $derived(userRosterOf(run));
-  const cap = $derived(controller.capSummary);
-  const payrollSim = $derived(
-    cap?.payrollDollars ?? roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0),
-  );
+  // Shared season-aware cap presentation: worker summary when cached for this
+  // season, sync engine projection otherwise. Sim dollars throughout;
+  // display conversion happens once at format time.
+  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+  const frozenAssetIds = $derived(frozenAssetIdsOf(run));
+  const cap = $derived(capPresentation.summary);
+  const payrollSim = $derived(capPresentation.payrollDollars);
   const payrollDisplay = $derived(displayDollarsOf(payrollSim, scenarioId));
-  const capSpaceDisplay = $derived(Math.max(0, thresholds.capLineDisplay - payrollDisplay));
   const expiringCount = $derived(
-    roster.filter((player) => player.contract.yearsRemaining === 1).length,
+    cap?.expiringPlayerIds.length ??
+      roster.filter((player) => player.contract.yearsRemaining === 1).length,
   );
-  const contractRows = $derived(
-    [...roster].sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars),
+  const capSeasonYear = $derived(capPresentation.lines.seasonYear);
+  const deadMoneySim = $derived(capPresentation.deadMoneyDollars);
+  const rosterSalariesSim = $derived(Math.max(0, payrollSim - deadMoneySim));
+  const overCapSim = $derived(Math.max(0, payrollSim - capPresentation.lines.capLineDollars));
+  const firstApronRoomSim = $derived(
+    Math.max(0, capPresentation.lines.firstApronDollars - payrollSim),
   );
+  const luxuryTaxSim = $derived(cap?.luxuryTaxDollars ?? null);
+  const contractLedger = $derived.by(() => {
+    const byId = new Map((cap?.contracts ?? []).map((entry) => [entry.playerId, entry]));
+    const sorted = [...roster].sort(
+      (left, right) => right.contract.salaryDollars - left.contract.salaryDollars,
+    );
+    return sorted.map((player) => {
+      const summary = byId.get(player.playerId) ?? null;
+      const scheduleDollars =
+        summary?.salaryScheduleDollars ?? contractSalaryScheduleDollars(player.contract);
+      return {
+        player,
+        salaryDollars: summary?.salaryDollars ?? player.contract.salaryDollars,
+        yearsRemaining: summary?.yearsRemaining ?? player.contract.yearsRemaining,
+        optionType: summary?.optionType ?? player.contract.optionType,
+        rookieScale: summary?.rookieScale ?? player.contract.rookieScale,
+        birdRights: summary?.birdRights ?? player.contract.birdRights,
+        contractType: summary?.contractType ?? player.contract.contractType ?? null,
+        raisePercent: summary?.annualRaisePercent ?? player.contract.annualRaisePercent ?? null,
+        noTradeClause: summary?.noTradeClause ?? player.contract.noTradeClause === true,
+        maxSalaryDollars: summary?.maxSalaryDollars ?? null,
+        maxTierLabel:
+          summary?.yearsOfService !== undefined
+            ? OFFSEASON_MAX_SALARY_TIER_LABELS[maxSalaryTierForServiceYears(summary.yearsOfService)]
+            : null,
+        yearsOfService: summary?.yearsOfService ?? null,
+        schedule: scheduleDollars.map((dollars, index) => ({
+          label: String((capSeasonYear + index) % 100).padStart(2, '0'),
+          dollars,
+        })),
+      };
+    });
+  });
   const transitionSteps = $derived(seasonTransitionSteps(run.phase));
+
+  function moneyOf(simulationDollars: number | null | undefined): string {
+    return simulationDollars === null || simulationDollars === undefined
+      ? '—'
+      : formatMoneyForScenario(simulationDollars, scenarioId);
+  }
 
   function originTeamOf(asset: (typeof userAssets)[number]) {
     const clubId = asset.kind === 'swap' ? asset.counterpartyTeamId : asset.originalTeamId;
@@ -193,18 +247,16 @@
       : teamColorsOf(activeFa.incumbentTeamId),
   );
   const incumbentTeam = $derived(
-    activeFa === null
-      ? null
-      : (teamById.get(activeFa.incumbentTeamId as FranchiseId) ?? null),
+    activeFa === null ? null : (teamById.get(activeFa.incumbentTeamId as FranchiseId) ?? null),
   );
   const sntOutgoingSalarySim = $derived(
     roster
       .filter((player) => sntOutPlayerIds.includes(player.playerId))
       .reduce((sum, player) => sum + player.contract.salaryDollars, 0),
   );
-  const userPayrollSimNow = $derived(
-    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0),
-  );
+  // SNT preview starts from the same engine payroll (incl. dead money) the
+  // cap sheet shows, so the preview and the headline never disagree.
+  const userPayrollSimNow = $derived(capPresentation.payrollDollars);
 
   function toggleSntPlayer(playerId: string): void {
     sntOutPlayerIds = sntOutPlayerIds.includes(playerId)
@@ -306,8 +358,7 @@
       bidYears = '1';
     }
     bidOption = 'none';
-    bidRaisePct =
-      fa.userOffer?.raisePercent !== undefined ? String(fa.userOffer.raisePercent) : '';
+    bidRaisePct = fa.userOffer?.raisePercent !== undefined ? String(fa.userOffer.raisePercent) : '';
     bidNoTrade = fa.userOffer?.noTradeClause === true;
     promiseRole = fa.rolePromise?.role ?? fa.negotiation?.role ?? 'none';
     promiseMinutes =
@@ -316,8 +367,7 @@
         : fa.negotiation?.minutes !== undefined
           ? String(fa.negotiation.minutes)
           : '';
-    const targetDisplayM2 =
-      displayDollarsOf(fa.expectedSalaryDollars, scenarioId) / 1_000_000;
+    const targetDisplayM2 = displayDollarsOf(fa.expectedSalaryDollars, scenarioId) / 1_000_000;
     sntSalaryM = Math.max(0.5, targetDisplayM2).toFixed(1);
     sntYears = String(Math.min(4, fa.age >= 32 ? 2 : 3));
     sntOutPlayerIds = [];
@@ -613,9 +663,9 @@
                   </div>
                   <CapBar
                     payrollDollars={displayDollarsOf(offseason.capSheet.payrollDollars, scenarioId)}
-                    hardLimitDollars={thresholds.secondApronDisplay}
-                    capLineDollars={thresholds.capLineDisplay}
-                    firstApronDollars={thresholds.firstApronDisplay}
+                    hardLimitDollars={capPresentation.lines.secondApronDisplay}
+                    capLineDollars={capPresentation.lines.capLineDisplay}
+                    firstApronDollars={capPresentation.lines.firstApronDisplay}
                     ariaLabel="Offseason payroll"
                     size="md"
                   />
@@ -749,7 +799,7 @@
                                 {:else}
                                   <div class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
                                     <TextField
-                                      label="$/yr (M)"
+                                      label={`$/yr (M · ${displayDollarYearLabel(scenarioId)})`}
                                       size="sm"
                                       type="number"
                                       step="0.5"
@@ -824,7 +874,8 @@
                           Market day {offseason.freeAgencyDay ?? 0}
                         </span>
                         <span class="hs-mono-num text-[0.6875rem] text-[var(--hs-muted)]">
-                          {waveLabel(offseason.currentWave)} · {offseason.waveProcessedCount ?? 0}/{offseason.waveCandidateCount ?? 0}
+                          {waveLabel(offseason.currentWave)} · {offseason.waveProcessedCount ??
+                            0}/{offseason.waveCandidateCount ?? 0}
                           processed
                         </span>
                         <span class="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -970,9 +1021,9 @@
                                           size="xs"
                                         />
                                       {/if}
-                                      <span class="font-semibold"
-                                        >{activeFa.incumbentTeamName}</span
-                                      >
+                                      <span class="font-semibold">
+                                        {activeFa.incumbentTeamName}
+                                      </span>
                                       {#if activeFa.birdRights}
                                         <Badge tone="neutral">Bird rights</Badge>
                                       {/if}
@@ -984,7 +1035,10 @@
                                 </div>
 
                                 {#if activeFa.pitch !== undefined}
-                                  <section class="fa-pitch grid gap-2" aria-label="Agent meeting pitch">
+                                  <section
+                                    class="fa-pitch grid gap-2"
+                                    aria-label="Agent meeting pitch"
+                                  >
                                     <div class="flex flex-wrap items-center justify-between gap-2">
                                       <p class="hs-kicker">Agent meeting · your pitch</p>
                                       <Button
@@ -1023,9 +1077,9 @@
                                                 : 'negative'}
                                             ariaLabel={`${dim.label} pitch ${String(activeFa.pitch[dim.key])} of 100`}
                                           />
-                                          <span class="hs-mono-num fa-pitch-value"
-                                            >{activeFa.pitch[dim.key]}</span
-                                          >
+                                          <span class="hs-mono-num fa-pitch-value">
+                                            {activeFa.pitch[dim.key]}
+                                          </span>
                                         </div>
                                       {/each}
                                     </div>
@@ -1061,7 +1115,7 @@
 
                                   <div class="grid grid-cols-3 gap-2">
                                     <TextField
-                                      label="$/yr (M)"
+                                      label={`$/yr (M · ${displayDollarYearLabel(scenarioId)})`}
                                       size="sm"
                                       type="number"
                                       step="0.5"
@@ -1175,8 +1229,8 @@
                                 {#if activeFa.restricted && activeFa.incumbentTeamId !== run.userTeamId}
                                   <p class="fa-rfa-note m-0 text-xs">
                                     <strong>Restricted offer sheet.</strong>
-                                    {activeFa.incumbentTeamName} can match before this wave closes;
-                                    a poison-pill sheet above their limit walks free.
+                                    {activeFa.incumbentTeamName} can match before this wave closes; a
+                                    poison-pill sheet above their limit walks free.
                                   </p>
                                 {/if}
 
@@ -1282,14 +1336,18 @@
                                       </p>
                                       <div class="grid grid-cols-2 gap-2">
                                         <TextField
-                                          label="New deal $/yr (M)"
+                                          label={`New deal $/yr (M · ${displayDollarYearLabel(scenarioId)})`}
                                           size="sm"
                                           type="number"
                                           step="0.5"
                                           min="0.5"
                                           bind:value={sntSalaryM}
                                         />
-                                        <Select label="New deal years" size="sm" bind:value={sntYears}>
+                                        <Select
+                                          label="New deal years"
+                                          size="sm"
+                                          bind:value={sntYears}
+                                        >
                                           <option value="1">1 yr</option>
                                           <option value="2">2 yrs</option>
                                           <option value="3">3 yrs</option>
@@ -1308,7 +1366,10 @@
                                             <span class="min-w-0 flex-1 truncate">
                                               {player.displayName}
                                               <span class="hs-mono-num text-[var(--hs-muted)]">
-                                                · {formatPositions(player.positions.playable)} · {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
+                                                · {formatPositions(player.positions.playable)} · {formatMoneyForScenario(
+                                                  player.contract.salaryDollars,
+                                                  scenarioId,
+                                                )}
                                               </span>
                                             </span>
                                           </label>
@@ -1324,15 +1385,26 @@
                                               {asset.draftYear}
                                               {asset.round === 1 ? '1st' : '2nd'}
                                               <span class="hs-mono-num text-[var(--hs-muted)]">
-                                                · {originTeamOf(asset)?.abbreviation ?? ''} {asset.kind}
+                                                · {originTeamOf(asset)?.abbreviation ?? ''}
+                                                {asset.kind}
                                               </span>
                                             </span>
                                           </label>
                                         {/each}
                                       </div>
-                                      <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
-                                        Sending {formatMoneyForScenario(sntOutgoingSalarySim, scenarioId)} ·
-                                        your payroll after: {formatMoneyForScenario(sntProjectedPayrollSim(), scenarioId)} (1st apron hard cap)
+                                      <p
+                                        class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]"
+                                      >
+                                        Sending {formatMoneyForScenario(
+                                          sntOutgoingSalarySim,
+                                          scenarioId,
+                                        )} · your payroll after: {formatMoneyForScenario(
+                                          sntProjectedPayrollSim(),
+                                          scenarioId,
+                                        )}
+                                        (1st apron line {moneyOf(
+                                          capPresentation.lines.firstApronDollars,
+                                        )} — hard cap)
                                       </p>
                                       <div>
                                         <Button
@@ -1491,71 +1563,143 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div>
                 <p class="hs-kicker">
-                  {team.abbreviation} cap sheet · {displayDollarYearLabel(scenarioId)}
+                  {team.abbreviation} cap sheet · {capSeasonYear} · {displayDollarYearLabel(
+                    scenarioId,
+                  )}
                 </p>
                 <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
                   Cap &amp; assets
                 </h2>
                 <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                  Payroll, apron position, contract commitments, and the draft cupboard.
+                  Season-aware cap lines, luxury tax, both aprons, and every contract on the books —
+                  in {displayDollarYearLabel(scenarioId)}.
                 </p>
               </div>
-              {#if cap !== null}
-                <Badge tone={capTierTone(cap.tier)}>{capTierLabel(cap.tier)}</Badge>
-              {/if}
+              <Badge tone={capTierTone(capPresentation.tier)}>
+                {capTierLabel(capPresentation.tier)}
+              </Badge>
             </div>
 
             <div class="flex flex-wrap items-baseline justify-between gap-3">
               <div>
-                <span class="hs-label">Player payroll</span>
-                <p class="hs-num m-0 text-3xl font-extrabold">
-                  {formatMoneyForScenario(payrollSim, scenarioId)}
+                <span class="hs-label">Payroll · {capSeasonYear}</span>
+                <p class="hs-num m-0 text-3xl font-extrabold">{moneyOf(payrollSim)}</p>
+                <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+                  Roster salaries {moneyOf(rosterSalariesSim)}{#if deadMoneySim > 0}
+                    · incl. {moneyOf(deadMoneySim)} dead money{/if}
                 </p>
               </div>
               <div class="text-right">
-                <span class="hs-label">Cap room</span>
-                <p class="hs-mono-num m-0 text-lg font-bold">
-                  {formatMillions(capSpaceDisplay)}
+                <span class="hs-label">{overCapSim > 0 ? 'Over cap' : 'Cap room'}</span>
+                <p
+                  class="hs-mono-num m-0 text-lg font-bold"
+                  style:color={overCapSim > 0 ? 'var(--hs-bad)' : undefined}
+                >
+                  {overCapSim > 0 ? moneyOf(overCapSim) : moneyOf(cap?.capSpaceDollars)}
+                </p>
+                <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+                  Cap line {moneyOf(capPresentation.lines.capLineDollars)}
                 </p>
               </div>
             </div>
 
-            <CapBar
-              payrollDollars={payrollDisplay}
-              hardLimitDollars={thresholds.secondApronDisplay}
-              capLineDollars={thresholds.capLineDisplay}
-              firstApronDollars={thresholds.firstApronDisplay}
-              ariaLabel="Payroll relative to cap and aprons"
-              size="lg"
-            />
-            <div class="flex justify-between font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-              <span>$0</span>
-              <span>Cap {formatMillions(thresholds.capLineDisplay)}</span>
-              <span>1st {formatMillions(thresholds.firstApronDisplay)}</span>
-              <span>2nd {formatMillions(thresholds.secondApronDisplay)}</span>
+            <div class="hs-cap-bar">
+              <CapBar
+                payrollDollars={payrollDisplay}
+                hardLimitDollars={capPresentation.lines.secondApronDisplay}
+                capLineDollars={capPresentation.lines.capLineDisplay}
+                firstApronDollars={capPresentation.lines.firstApronDisplay}
+                ariaLabel="Payroll relative to cap, tax line, and both aprons"
+                valueText={`Payroll ${moneyOf(payrollSim)} against a ${moneyOf(capPresentation.lines.capLineDollars)} cap line and ${moneyOf(capPresentation.lines.secondApronDollars)} second apron.`}
+                size="lg"
+              />
             </div>
+            <dl class="cap-lines">
+              <div>
+                <dt>Cap</dt>
+                <dd>{moneyOf(capPresentation.lines.capLineDollars)}</dd>
+              </div>
+              <div>
+                <dt>Tax</dt>
+                <dd>{moneyOf(capPresentation.lines.taxLineDollars)}</dd>
+              </div>
+              <div>
+                <dt>1st apron</dt>
+                <dd>{moneyOf(capPresentation.lines.firstApronDollars)}</dd>
+              </div>
+              <div>
+                <dt>2nd apron</dt>
+                <dd>{moneyOf(capPresentation.lines.secondApronDollars)}</dd>
+              </div>
+              <div>
+                <dt>Max · 35%</dt>
+                <dd>{moneyOf(cap?.maxSalaryDollars)}</dd>
+              </div>
+            </dl>
 
-            <StatGrid columns={3} mobile={3}>
+            <StatGrid columns={4} mobile={2}>
               <StatTile
-                label="Cap room"
+                label={overCapSim > 0 ? 'Over cap' : 'Cap room'}
                 size="sm"
                 surface="tile"
-                value={formatMillions(capSpaceDisplay)}
+                tone={overCapSim > 0 ? 'negative' : 'primary'}
+                value={overCapSim > 0 ? moneyOf(overCapSim) : moneyOf(cap?.capSpaceDollars)}
+                note={`Cap ${moneyOf(capPresentation.lines.capLineDollars)}`}
               />
               <StatTile
-                label="Expiring"
+                label="Luxury tax bill"
                 size="sm"
                 surface="tile"
-                tone={expiringCount > 0 ? 'accent' : 'default'}
-                value={String(expiringCount)}
+                tone={(luxuryTaxSim ?? 0) > 0 ? 'negative' : 'default'}
+                value={luxuryTaxSim === null
+                  ? '—'
+                  : luxuryTaxSim > 0
+                    ? moneyOf(luxuryTaxSim)
+                    : 'None'}
+                note={`Tax line ${moneyOf(capPresentation.lines.taxLineDollars)}`}
               />
               <StatTile
-                label="Draft picks"
+                label="Dead money"
                 size="sm"
                 surface="tile"
-                value={String(userAssets.length)}
+                tone={deadMoneySim > 0 ? 'accent' : 'default'}
+                value={deadMoneySim > 0 ? moneyOf(deadMoneySim) : '$0'}
+                note={`Due in ${capSeasonYear}`}
+              />
+              <StatTile
+                label="Room to 1st apron"
+                size="sm"
+                surface="tile"
+                tone={firstApronRoomSim === 0 ? 'negative' : 'default'}
+                value={firstApronRoomSim > 0 ? moneyOf(firstApronRoomSim) : 'Over'}
+                note={`1st apron ${moneyOf(capPresentation.lines.firstApronDollars)}`}
               />
             </StatGrid>
+
+            {#if (cap?.hardCappedAt !== undefined && cap.hardCappedAt !== 'none') || (cap?.apronPickPenaltyYear !== undefined && cap.apronPickPenaltyYear !== null)}
+              <div class="cap-apron-note" data-hard-cap={cap?.hardCappedAt ?? 'none'} role="note">
+                <AlertTriangle size={15} class="mt-0.5 shrink-0" aria-hidden="true" />
+                <div class="min-w-0">
+                  <strong>
+                    {cap?.hardCappedAt !== undefined
+                      ? OFFSEASON_HARD_CAP_LABELS[cap.hardCappedAt]
+                      : 'Apron penalties apply'}
+                  </strong>
+                  {#if cap?.apronPenaltyNote !== undefined}
+                    <span>{cap.apronPenaltyNote}</span>
+                  {/if}
+                  {#if cap?.apronPickPenaltyYear !== undefined && cap.apronPickPenaltyYear !== null}
+                    <span>
+                      {cap.apronPickPenaltyYear} first-rounder frozen to the end of round one.
+                    </span>
+                  {/if}
+                </div>
+              </div>
+            {:else if cap?.apronPenaltyNote !== undefined}
+              <p class="hs-mono-num m-0 text-[0.6875rem] text-[var(--hs-muted)]">
+                {cap.apronPenaltyNote}
+              </p>
+            {/if}
 
             <div class="grid gap-2">
               <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1564,43 +1708,74 @@
                   {roster.length} players · {expiringCount} expiring
                 </span>
               </div>
-              <ul class="m-0 grid list-none gap-1.5 p-0">
-                {#each contractRows as player (player.playerId)}
-                  <li
-                    class="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-[0.3rem] border border-[var(--hs-line-soft)] bg-[rgb(8_10_14/0.5)] px-2.5 py-2"
-                  >
+              <ul class="cap-contract-list m-0 grid list-none gap-1.5 p-0">
+                {#each contractLedger as row (row.player.playerId)}
+                  <li class="cap-contract-row">
                     <div class="flex min-w-0 items-center gap-2">
                       <span
                         class="h-8 w-8 shrink-0 overflow-hidden rounded-full border border-[var(--hs-line)] bg-[var(--hs-surface-2)]"
                       >
                         <HotSeatPortrait
-                          playerId={player.playerId}
-                          displayName={player.displayName}
+                          playerId={row.player.playerId}
+                          displayName={row.player.displayName}
                           variant="circle"
                         />
                       </span>
                       <div class="min-w-0">
                         <strong class="block truncate text-xs font-bold">
-                          {player.displayName}
+                          {row.player.displayName}
                         </strong>
+                        <span class="cap-contract-meta">
+                          {formatPositions(row.player.positions.playable)} · Age {row.player
+                            .age}{#if row.optionType !== 'none'}
+                            · {optionTypeLabel(row.optionType)}{/if}{#if row.birdRights}
+                            · Bird rights{/if}{#if row.rookieScale}
+                            · Rookie scale{/if}{#if row.contractType !== null}
+                            · {contractTypeLabel(row.contractType)}{/if}
+                        </span>
                         <span
-                          class="block truncate font-mono text-[0.625rem] text-[var(--hs-muted)]"
+                          class="cap-schedule"
+                          aria-label={`Salary schedule for ${row.player.displayName}`}
                         >
-                          {formatPositions(player.positions.playable)} · Age {player.age}{#if player.contract.optionType !== 'none'}
-                            · {player.contract.optionType === 'team'
-                              ? 'Team option'
-                              : 'Player option'}{/if}{#if player.contract.birdRights}
-                            · Bird rights{/if}{#if player.contract.rookieScale}
-                            · Rookie scale{/if}
+                          {#each row.schedule as year (year.label)}
+                            <span
+                              class="cap-schedule-chip"
+                              data-current={year.label ===
+                              String(capSeasonYear % 100).padStart(2, '0')
+                                ? 'true'
+                                : undefined}
+                            >
+                              <span class="cap-schedule-year">{year.label}</span>
+                              {moneyOf(year.dollars)}
+                            </span>
+                          {/each}
+                          {#if row.raisePercent !== null && row.raisePercent > 0}
+                            <span class="cap-schedule-chip" data-raise="true">
+                              +{row.raisePercent}%/yr raises
+                            </span>
+                          {/if}
                         </span>
                       </div>
                     </div>
-                    <div class="flex items-center gap-2.5">
+                    <div class="flex shrink-0 flex-wrap items-center gap-1.5">
+                      {#if row.noTradeClause}
+                        <Badge tone="accent">No-trade clause</Badge>
+                      {/if}
+                      {#if row.maxTierLabel !== null}
+                        <span
+                          class="cap-max-tier"
+                          title={row.maxSalaryDollars !== null
+                            ? `Max ${moneyOf(row.maxSalaryDollars)} · ${row.maxTierLabel}${row.yearsOfService !== null ? ` · ${row.yearsOfService} yrs service` : ''}`
+                            : row.maxTierLabel}
+                        >
+                          Max {row.maxSalaryDollars !== null ? moneyOf(row.maxSalaryDollars) : ''} · {row.maxTierLabel}
+                        </span>
+                      {/if}
                       <span class="hs-mono-num text-xs font-bold">
-                        {formatMoneyForScenario(player.contract.salaryDollars, scenarioId)}
+                        {moneyOf(row.salaryDollars)}
                       </span>
-                      <Badge tone={player.contract.yearsRemaining === 1 ? 'accent' : 'neutral'}>
-                        {player.contract.yearsRemaining}y
+                      <Badge tone={row.yearsRemaining === 1 ? 'accent' : 'neutral'}>
+                        {row.yearsRemaining}y
                       </Badge>
                     </div>
                   </li>
@@ -1628,7 +1803,7 @@
                 {/if}
               </div>
               <span class="font-mono text-[0.6875rem] text-[var(--hs-muted)]">
-                Cap {formatMillions(thresholds.capLineDisplay)}
+                Cap {formatMillions(capPresentation.lines.capLineDisplay)}
               </span>
             </div>
             {#if tradeLockReason !== null}
@@ -1665,6 +1840,7 @@
                       seasonKey={run.seasonKey}
                       {abbrOf}
                       canShop={deadline.open}
+                      frozen={frozenAssetIds.has(asset.pickId)}
                       shopLockReason={tradeLockReason}
                       busy={controller.busy}
                       onShop={() =>
@@ -1682,6 +1858,170 @@
 </div>
 
 <style>
+  /* Season-aware cap ledger: broadcast line strip, apron callout, and
+     per-contract salary schedules. All amounts arrive pre-computed from
+     capPresentationForState; these styles only lay them out. */
+  .cap-lines {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem 1rem;
+    margin: 0;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.3rem;
+    background: rgb(8 10 14 / 0.5);
+  }
+
+  .cap-lines > div {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    min-width: 0;
+  }
+
+  .cap-lines dt {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-body);
+    font-size: 0.625rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .cap-lines dd {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-body);
+    font-size: 0.75rem;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cap-apron-note {
+    display: flex;
+    gap: 0.5rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid rgb(240 168 58 / 0.45);
+    border-left: 3px solid var(--hs-warn);
+    border-radius: 0.3rem;
+    background: rgb(240 168 58 / 0.1);
+    color: var(--hs-warn);
+    font-size: 0.74rem;
+    line-height: 1.35;
+  }
+
+  .cap-apron-note[data-hard-cap='second-apron'] {
+    border-color: rgb(239 77 77 / 0.5);
+    border-left-color: var(--hs-bad);
+    background: rgb(239 77 77 / 0.1);
+    color: var(--hs-bad);
+  }
+
+  .cap-apron-note strong {
+    display: block;
+    color: var(--hs-ink);
+    font-weight: 700;
+  }
+
+  .cap-apron-note span {
+    display: block;
+    color: var(--hs-muted);
+  }
+
+  .cap-contract-row {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 0.5rem 0.75rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.3rem;
+    background: rgb(8 10 14 / 0.5);
+    padding: 0.5rem 0.65rem;
+  }
+
+  .cap-contract-meta {
+    display: block;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.625rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cap-schedule {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+    margin-top: 0.3rem;
+  }
+
+  .cap-schedule-chip {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.28rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.04);
+    padding: 0.08rem 0.45rem;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.625rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .cap-schedule-chip[data-current='true'] {
+    border-color: var(--hs-rim-border);
+    background: var(--hs-rim-soft);
+    color: var(--hs-ink);
+  }
+
+  .cap-schedule-chip[data-raise='true'] {
+    border-style: dashed;
+    color: var(--hs-rim-text);
+  }
+
+  .cap-schedule-year {
+    color: var(--hs-dim);
+    font-size: 0.5625rem;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+  }
+
+  .cap-max-tier {
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  @media (min-width: 1024px) {
+    .cap-lines {
+      gap: 0.427rem 1.22rem;
+      padding: 0.61rem 0.793rem;
+    }
+
+    .cap-lines dd {
+      font-size: 0.915rem;
+    }
+
+    .cap-contract-meta,
+    .cap-schedule-chip {
+      font-size: 0.762rem;
+    }
+
+    .cap-contract-row {
+      padding: 0.61rem 0.793rem;
+    }
+  }
+
   .pick-summary {
     color: var(--hs-muted, #a8b0be);
     font-family: var(--hs-font-mono, 'Roboto Mono', ui-monospace, monospace);

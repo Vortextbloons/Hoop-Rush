@@ -11,7 +11,7 @@
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import {
-    capThresholdsForScenario,
+    capPresentationForState,
     capTierLabel,
     capTierTone,
     displayDollarsOf,
@@ -36,11 +36,9 @@
   const progress = $derived(mandateProgressOf(run));
   const core = $derived(scenarioCoreCards(run));
   const outlook = $derived(controller.seatOutlook);
-  const cap = $derived(controller.capSummary);
-  const thresholds = $derived(capThresholdsForScenario(scenarioId));
-  const payrollDisplay = $derived(
-    cap === null ? 0 : displayDollarsOf(cap.payrollDollars, scenarioId),
-  );
+  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+  const capLines = $derived(capPresentation.lines);
+  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, scenarioId));
   const requirements = $derived(outlook?.requirements ?? []);
   const metCount = $derived(requirements.filter((requirement) => requirement.met).length);
   const openRequirement = $derived(requirements.find((requirement) => !requirement.met) ?? null);
@@ -209,32 +207,30 @@
     </div>
   </section>
 
-  {#if cap !== null}
-    <section class="hs-stakes-section hs-stakes-payroll hs-deck-band" aria-label="Payroll snapshot">
-      <div class="hs-stakes-section-head">
-        <span class="hs-label">Payroll snapshot</span>
-        <Badge tone={capTierTone(cap.tier)}>{capTierLabel(cap.tier)}</Badge>
-      </div>
-      <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <strong class="hs-score-xl text-[var(--hs-ink)]">
-          {formatMoneyForScenario(cap.payrollDollars, scenarioId)}
-        </strong>
-        <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
-          Cap {formatMillions(thresholds.capLineDisplay)}
-        </span>
-      </div>
-      <div class="hs-cap-bar">
-        <CapBar
-          payrollDollars={payrollDisplay}
-          hardLimitDollars={thresholds.secondApronDisplay}
-          capLineDollars={thresholds.capLineDisplay}
-          firstApronDollars={thresholds.firstApronDisplay}
-          ariaLabel={`${team.displayName} payroll vs aprons`}
-          size="md"
-        />
-      </div>
-    </section>
-  {/if}
+  <section class="hs-stakes-section hs-stakes-payroll hs-deck-band" aria-label="Payroll snapshot">
+    <div class="hs-stakes-section-head">
+      <span class="hs-label">Payroll snapshot · {run.seasonYear}</span>
+      <Badge tone={capTierTone(capPresentation.tier)}>{capTierLabel(capPresentation.tier)}</Badge>
+    </div>
+    <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <strong class="hs-score-xl text-[var(--hs-ink)]">
+        {formatMoneyForScenario(capPresentation.payrollDollars, scenarioId)}
+      </strong>
+      <span class="hs-mono-num text-[0.75rem] text-[var(--hs-muted)]">
+        Cap {formatMillions(capLines.capLineDisplay)}
+      </span>
+    </div>
+    <div class="hs-cap-bar">
+      <CapBar
+        payrollDollars={payrollDisplay}
+        hardLimitDollars={capLines.secondApronDisplay}
+        capLineDollars={capLines.capLineDisplay}
+        firstApronDollars={capLines.firstApronDisplay}
+        ariaLabel={`${team.displayName} payroll vs aprons`}
+        size="md"
+      />
+    </div>
+  </section>
 </aside>
 
 <style>

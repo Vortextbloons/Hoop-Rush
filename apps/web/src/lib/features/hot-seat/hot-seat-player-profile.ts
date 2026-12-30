@@ -292,12 +292,7 @@ export function playerProfileTagsOf(
   options: {
     readonly starter?: boolean | null;
     readonly injuryGamesRemaining?: number;
-    readonly injurySeverity?:
-      | 'day-to-day'
-      | 'short-term'
-      | 'long-term'
-      | 'season-ending'
-      | null;
+    readonly injurySeverity?: 'day-to-day' | 'short-term' | 'long-term' | 'season-ending' | null;
   } = {},
 ): PlayerHeroTag[] {
   const tags: PlayerHeroTag[] = [];

@@ -72,7 +72,7 @@ function saveSimPreference(value: 'stepped' | 'quick'): void {
 
 function pendingOfferIdsOf(state: HotSeatState): ReadonlySet<string> {
   return new Set(
-    (state.incomingTradeOffers ?? [])
+    state.incomingTradeOffers
       .filter((offer) => offer.status === 'pending')
       .map((offer) => offer.offerId),
   );
@@ -82,7 +82,7 @@ function newPendingOffers(
   beforeIds: ReadonlySet<string>,
   state: HotSeatState,
 ): readonly HotSeatIncomingTradeOffer[] {
-  return (state.incomingTradeOffers ?? []).filter(
+  return state.incomingTradeOffers.filter(
     (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
   );
 }
@@ -481,6 +481,9 @@ export class HotSeatController {
           { busyLabel: `Simming G${String(pacing.gamesPlayed + 1)}…`, fromBatch: true },
         );
         if (!ok) return advancedAny;
+        const stepped = this.currentRegularState();
+        if (stepped === null) break;
+        if (stepped.season.completedRegularSlots <= pacing.gamesPlayed) break;
         advancedAny = true;
         // A fresh live offer pauses the batch right away so its clock
         // never runs out mid-sim without the user seeing it. Offers are
@@ -525,27 +528,35 @@ export class HotSeatController {
         const effectiveTarget = Math.min(normalizedTarget, ceiling);
         const remaining = effectiveTarget - pacing.gamesPlayed;
         if (remaining <= 0) break;
-        // Interactive quick sims step one game at a time while the trade
-        // window is open so a fresh live offer pauses the batch before
-        // its clock can run out inside a 10-game chunk. Explicit full
-        // sims (finishRegularSeason) keep the chunked fast path.
+        // Interactive quick sims keep the efficient 10-game chunks and
+        // opt in to the engine short-circuit: the engine stops the chunk
+        // right after the slot that produced a fresh offer, then this
+        // loop pauses on it. Explicit full sims (finishRegularSeason)
+        // omit the opt-in and run every chunk to completion.
         const pauseForOffers = options.pauseForNewOffers === true && pacing.beforeDeadline;
-        const step = pauseForOffers ? 1 : Math.min(10, remaining);
+        const step = Math.min(10, remaining);
         const offersBefore = pendingOfferIdsOf(current);
         const ok = await this.dispatch(
-          { type: 'advance-hot-seat-regular', slots: step },
+          {
+            type: 'advance-hot-seat-regular',
+            slots: step,
+            ...(pauseForOffers ? { pauseForNewOffers: true } : {}),
+          },
           { busyLabel: labelFor(remaining, effectiveTarget), fromBatch: true },
         );
         if (!ok) return advancedAny;
+        const after = this.currentRegularState();
+        if (after === null) break;
+        // Only count real progress: a dispatch that advanced nothing
+        // (or an engine pause mid-chunk, which still lands partial
+        // progress) must not spin the loop or claim the target.
+        if (after.season.completedRegularSlots <= pacing.gamesPlayed) break;
         advancedAny = true;
         if (pauseForOffers) {
-          const after = this.currentRegularState();
-          if (after !== null) {
-            const freshOffers = newPendingOffers(offersBefore, after);
-            if (freshOffers.length > 0) {
-              this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
-              break;
-            }
+          const freshOffers = newPendingOffers(offersBefore, after);
+          if (freshOffers.length > 0) {
+            this.notice = { tone: 'positive', text: newOfferPauseText(freshOffers) };
+            break;
           }
         }
       }
@@ -856,9 +867,7 @@ export class HotSeatController {
     }
   }
 
-  async evaluateDraftTrade(
-    proposal: TradeProposal,
-  ): Promise<HotSeatDraftTradePreviewView | null> {
+  async evaluateDraftTrade(proposal: TradeProposal): Promise<HotSeatDraftTradePreviewView | null> {
     const state = this.run;
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('eval-draft-trade');

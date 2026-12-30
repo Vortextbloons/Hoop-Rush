@@ -154,7 +154,7 @@ function buildState(): HotSeatState {
 
 const controller = {
   busy: false,
-  dispatch: async () => true,
+  dispatch: () => Promise.resolve(true),
 } as unknown as HotSeatController;
 
 describe('hot seat roster moves panel', () => {
@@ -178,16 +178,20 @@ describe('hot seat roster moves panel', () => {
 
   test('presenter labels slots and counts ten-day games remaining', () => {
     const state = buildState();
-    const twoWay = state.players.find((p) => p.rosterSlot === 'two-way')!;
+    const twoWay = state.players.find((p) => p.rosterSlot === 'two-way');
+    const firstPlayer = state.players[0];
+    if (twoWay === undefined || firstPlayer === undefined) {
+      throw new Error('missing roster fixture players');
+    }
     expect(rosterSlotLabelOf(twoWay)).toBe('Two-Way');
-    expect(rosterSlotLabelOf(state.players[0]!)).toBe('Standard');
+    expect(rosterSlotLabelOf(firstPlayer)).toBe('Standard');
     const tenDay = {
-      ...state.players[0]!,
+      ...firstPlayer,
       rosterSlot: 'ten-day' as const,
       tenDayExpiresAtSlot: 30,
     };
     expect(rosterSlotLabelOf(tenDay)).toBe('10-Day');
     expect(tenDayGamesRemainingOf(tenDay, 24)).toBe(6);
-    expect(tenDayGamesRemainingOf(state.players[0]!, 24)).toBeNull();
+    expect(tenDayGamesRemainingOf(firstPlayer, 24)).toBeNull();
   });
 });

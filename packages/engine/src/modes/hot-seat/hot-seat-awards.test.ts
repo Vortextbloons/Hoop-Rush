@@ -420,16 +420,17 @@ describe('hot seat awards engine', () => {
       season: Record<string, unknown>;
       history: Array<Record<string, unknown>>;
     };
-    for (const key of [
+    const removedSeasonKeys = new Set([
       'regularPlayerStats',
       'priorRegularStats',
       'allStarTeams',
       'regularAwards',
       'finalsPlayerStats',
       'finalsMvp',
-    ]) {
-      delete legacyState.season[key];
-    }
+    ]);
+    legacyState.season = Object.fromEntries(
+      Object.entries(legacyState.season).filter(([key]) => !removedSeasonKeys.has(key)),
+    );
     for (const entry of legacyState.history) delete entry['honorTeams'];
     const parsedLegacy = hotSeatStateSchema.parse(legacyState);
     expect(parsedLegacy.season.regularAwards).toBeUndefined();

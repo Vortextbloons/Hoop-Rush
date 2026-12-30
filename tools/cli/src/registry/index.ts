@@ -49,6 +49,7 @@ lab draft
 lab trade
 lab free-agency
 lab hot-seat
+lab prospect-gen
 benchmark
 replay
 calibrate run

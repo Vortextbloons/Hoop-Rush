@@ -247,7 +247,7 @@ describe('hot seat roster and rotation components', () => {
       busy: false,
       error: null,
       notice: null,
-      dispatch: async () => true,
+      dispatch: () => Promise.resolve(true),
     } as unknown as HotSeatController;
     const { body } = render(HotSeatCoaching, {
       props: { controller, run: state },

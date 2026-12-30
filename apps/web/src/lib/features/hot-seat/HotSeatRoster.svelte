@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { HotSeatPlayer, HotSeatState } from '@hoop-rush/data-contracts';
   import { HOT_SEAT_MAX_ROSTER_SIZE, HOT_SEAT_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
   import { hotSeatRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
@@ -19,10 +20,11 @@
   import HotSeatTeamStats from './HotSeatTeamStats.svelte';
   import { cycleRosterIndex } from './hot-seat-roster-presenter.js';
   import { perGameOf, seasonLineOf } from './hot-seat-league.ts';
+  import { revealTabPanel } from './hot-seat-motion.js';
   import { formatMillions } from '#lib/format.js';
   import { formatPositions } from '#lib/player-positions.js';
   import {
-    capThresholdsForScenario,
+    capPresentationForState,
     capTierLabel,
     capTierTone,
     deadlineStatusOf,
@@ -52,17 +54,11 @@
         ? 'Trade deadline passed'
         : 'Trades locked during this phase',
   );
-  const cap = $derived(controller.capSummary);
+  const capPresentation = $derived(capPresentationForState(run, controller.capSummary));
+  const cap = $derived(capPresentation.summary);
   const patienceBoard = $derived(controller.patienceBoard);
-  const thresholds = $derived(capThresholdsForScenario(scenarioId));
-  const payrollDisplay = $derived(
-    cap !== null
-      ? displayDollarsOf(cap.payrollDollars, scenarioId)
-      : displayDollarsOf(
-          roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0),
-          scenarioId,
-        ),
-  );
+  const capLines = $derived(capPresentation.lines);
+  const payrollDisplay = $derived(displayDollarsOf(capPresentation.payrollDollars, scenarioId));
   const healthPlayers = $derived(run.season.health[run.userTeamId]?.players ?? {});
   const projection = $derived(hotSeatRotationProjection(run));
   const projectionByPlayerId = $derived(
@@ -80,6 +76,12 @@
   const slotCounts = $derived(rosterCountsForTeam(run, run.userTeamId));
 
   let rosterView = $state<'roster' | 'team-stats' | 'moves'>('roster');
+  let lastRosterView = rosterView;
+  $effect(() => {
+    if (rosterView === lastRosterView) return;
+    lastRosterView = rosterView;
+    void tick().then(() => revealTabPanel(`hs-roster-view-panel-${rosterView}`));
+  });
   let selectedPlayerId = $state<string | null>(null);
   let inspectedPlayerId = $state<string | null>(null);
   const selectedIndex = $derived.by(() => {
@@ -152,33 +154,32 @@
     >
       <div class="flex items-center justify-between gap-3 lg:block">
         <div>
-          <p class="hs-kicker">Player payroll ({displayDollarYearLabel(scenarioId)})</p>
+          <p class="hs-kicker">
+            Player payroll · {run.seasonYear} ({displayDollarYearLabel(scenarioId)})
+          </p>
           <p class="hs-num mt-0.5 text-3xl font-extrabold">
-            {formatMoneyForScenario(
-              cap?.payrollDollars ?? roster.reduce((s, p) => s + p.contract.salaryDollars, 0),
-              scenarioId,
-            )}
+            {formatMoneyForScenario(capPresentation.payrollDollars, scenarioId)}
           </p>
         </div>
-        {#if cap !== null}
-          <Badge tone={capTierTone(cap.tier)} class="lg:mt-1">{capTierLabel(cap.tier)}</Badge>
-        {/if}
+        <Badge tone={capTierTone(capPresentation.tier)} class="lg:mt-1">
+          {capTierLabel(capPresentation.tier)}
+        </Badge>
       </div>
 
       <div class="min-w-0">
         <CapBar
           payrollDollars={payrollDisplay}
-          hardLimitDollars={thresholds.secondApronDisplay}
-          capLineDollars={thresholds.capLineDisplay}
-          firstApronDollars={thresholds.firstApronDisplay}
+          hardLimitDollars={capLines.secondApronDisplay}
+          capLineDollars={capLines.capLineDisplay}
+          firstApronDollars={capLines.firstApronDisplay}
           ariaLabel="Payroll relative to cap and aprons"
           size="lg"
         />
         <div class="mt-1.5 flex justify-between font-mono text-[0.6875rem] text-[var(--hs-muted)]">
           <span>$0</span>
-          <span>Cap {formatMillions(thresholds.capLineDisplay)}</span>
-          <span>1st {formatMillions(thresholds.firstApronDisplay)}</span>
-          <span>2nd {formatMillions(thresholds.secondApronDisplay)}</span>
+          <span>Cap {formatMillions(capLines.capLineDisplay)}</span>
+          <span>1st {formatMillions(capLines.firstApronDisplay)}</span>
+          <span>2nd {formatMillions(capLines.secondApronDisplay)}</span>
         </div>
       </div>
 
@@ -194,7 +195,10 @@
           label="Expiring"
           size="sm"
           surface="tile"
-          value={String(roster.filter((p) => p.contract.yearsRemaining === 1).length)}
+          value={String(
+            cap?.expiringPlayerIds.length ??
+              roster.filter((p) => p.contract.yearsRemaining === 1).length,
+          )}
         />
         <StatTile
           label="Core"
@@ -229,112 +233,117 @@
     />
   </div>
 
-  {#if rosterView === 'roster'}
-    <div
-      role="tabpanel"
-      id="hs-roster-view-panel-roster"
-      aria-labelledby="hs-roster-view-tab-roster"
-      class="min-w-0"
-    >
-      <Panel as="section" padding="sm" class="hs-glass grid gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1">
-          <div>
-            <p class="hs-kicker">Roster viewer &amp; contracts</p>
-            <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
-              {team.displayName} roster
-            </h2>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <Button size="sm" tone="secondary" onclick={() => controller.openTeam('rotation')}>
-              <ClipboardList size={14} aria-hidden="true" /> Set lineup &amp; minutes
-            </Button>
-          </div>
-        </div>
-
-        {#if tradeLockReason !== null}
-          <p
-            class="m-0 flex items-center gap-1.5 px-1 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
-          >
-            <Lock size={12} class="shrink-0" aria-hidden="true" />
-            <span>Shop disabled: {tradeLockReason}.</span>
-          </p>
-        {/if}
-
-        {#if selectedPlayer !== null}
-          <div class="hs-roster-workspace">
-            <div class="grid min-w-0 content-start gap-2">
-              <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                <p class="m-0 text-xs text-[var(--hs-muted)]">
-                  Pick a row to inspect. Use arrows or ← → to cycle players.
-                </p>
-                <span
-                  class="inline-flex items-center gap-1 font-mono text-[0.625rem] font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
-                >
-                  <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
-                </span>
+  {#key rosterView}
+    <div class="hs-enter min-w-0">
+      {#if rosterView === 'roster'}
+        <div
+          role="tabpanel"
+          id="hs-roster-view-panel-roster"
+          aria-labelledby="hs-roster-view-tab-roster"
+          class="hs-tab-panel min-w-0"
+        >
+          <Panel as="section" padding="sm" class="hs-glass grid gap-3">
+            <div class="flex flex-wrap items-center justify-between gap-3 px-1 pt-1">
+              <div>
+                <p class="hs-kicker">Roster viewer &amp; contracts</p>
+                <h2 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">
+                  {team.displayName} roster
+                </h2>
               </div>
-              <HotSeatRosterList
-                players={roster}
-                {projectionByPlayerId}
-                {healthPlayers}
-                completedRegularSlots={run.season.completedRegularSlots}
-                selectedPlayerId={selectedPlayer.playerId}
-                shopEnabled={shopAvailable}
-                shopLockReason={shopDisabledReason}
-                onSelect={selectPlayer}
-                onOpenProfile={openProfile}
-                onShop={requestShopById}
-              />
+              <div class="flex flex-wrap items-center gap-2">
+                <Button size="sm" tone="secondary" onclick={() => controller.openTeam('rotation')}>
+                  <ClipboardList size={14} aria-hidden="true" /> Set lineup &amp; minutes
+                </Button>
+              </div>
             </div>
 
-            <HotSeatRosterSpotlight
-              player={selectedPlayer}
-              teamAbbreviation={team.abbreviation}
-              starter={projectionByPlayerId.get(selectedPlayer.playerId)?.starter ?? false}
-              projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)
-                ?.projectedMinutes ?? 0}
-              injured={(healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ?? 0) > 0}
-              injuryGamesRemaining={healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ??
-                0}
-              injurySeverity={healthPlayers[selectedPlayer.playerId]?.injurySeverity ?? null}
-              developmentFocus={run.coaching.developmentPlayerId === selectedPlayer.playerId}
-              patienceValue={patienceOf(selectedPlayer)?.patience ?? selectedPlayer.starPatience}
-              salaryLabel={formatMoneyForScenario(
-                selectedPlayer.contract.salaryDollars,
-                scenarioId,
-              )}
-              perGame={selectedPerGame}
-              positionLabel={formatPositions(selectedPlayer.positions.playable)}
-              cycleLabel={`${selectedIndex + 1} / ${roster.length}`}
-              canShop={shopAvailable}
-              shopLockReason={shopDisabledReason}
-              onCycle={cyclePlayer}
-              onOpenProfile={() => openProfile(selectedPlayer.playerId)}
-              onShop={() => requestShopPlayer(selectedPlayer)}
-            />
-          </div>
-        {/if}
-      </Panel>
+            {#if tradeLockReason !== null}
+              <p
+                class="m-0 flex items-center gap-1.5 px-1 font-mono text-[0.6875rem] text-[var(--hs-muted)]"
+              >
+                <Lock size={12} class="shrink-0" aria-hidden="true" />
+                <span>Shop disabled: {tradeLockReason}.</span>
+              </p>
+            {/if}
+
+            {#if selectedPlayer !== null}
+              <div class="hs-roster-workspace">
+                <div class="grid min-w-0 content-start gap-2">
+                  <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
+                    <p class="m-0 text-xs text-[var(--hs-muted)]">
+                      Pick a row to inspect. Use arrows or ← → to cycle players.
+                    </p>
+                    <span
+                      class="inline-flex items-center gap-1 font-mono text-[0.625rem] font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
+                    >
+                      <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
+                    </span>
+                  </div>
+                  <HotSeatRosterList
+                    players={roster}
+                    {projectionByPlayerId}
+                    {healthPlayers}
+                    completedRegularSlots={run.season.completedRegularSlots}
+                    selectedPlayerId={selectedPlayer.playerId}
+                    shopEnabled={shopAvailable}
+                    shopLockReason={shopDisabledReason}
+                    onSelect={selectPlayer}
+                    onOpenProfile={openProfile}
+                    onShop={requestShopById}
+                  />
+                </div>
+
+                <HotSeatRosterSpotlight
+                  player={selectedPlayer}
+                  teamAbbreviation={team.abbreviation}
+                  starter={projectionByPlayerId.get(selectedPlayer.playerId)?.starter ?? false}
+                  projectedMinutes={projectionByPlayerId.get(selectedPlayer.playerId)
+                    ?.projectedMinutes ?? 0}
+                  injured={(healthPlayers[selectedPlayer.playerId]?.injuryGamesRemaining ?? 0) > 0}
+                  injuryGamesRemaining={healthPlayers[selectedPlayer.playerId]
+                    ?.injuryGamesRemaining ?? 0}
+                  injurySeverity={healthPlayers[selectedPlayer.playerId]?.injurySeverity ?? null}
+                  developmentFocus={run.coaching.developmentPlayerId === selectedPlayer.playerId}
+                  patienceValue={patienceOf(selectedPlayer)?.patience ??
+                    selectedPlayer.starPatience}
+                  salaryLabel={formatMoneyForScenario(
+                    selectedPlayer.contract.salaryDollars,
+                    scenarioId,
+                  )}
+                  perGame={selectedPerGame}
+                  positionLabel={formatPositions(selectedPlayer.positions.playable)}
+                  cycleLabel={`${selectedIndex + 1} / ${roster.length}`}
+                  canShop={shopAvailable}
+                  shopLockReason={shopDisabledReason}
+                  onCycle={cyclePlayer}
+                  onOpenProfile={() => openProfile(selectedPlayer.playerId)}
+                  onShop={() => requestShopPlayer(selectedPlayer)}
+                />
+              </div>
+            {/if}
+          </Panel>
+        </div>
+      {:else if rosterView === 'moves'}
+        <div
+          role="tabpanel"
+          id="hs-roster-view-panel-moves"
+          aria-labelledby="hs-roster-view-tab-moves"
+          class="hs-tab-panel min-w-0"
+        >
+          <HotSeatRosterMoves {controller} {run} />
+        </div>
+      {:else}
+        <div
+          role="tabpanel"
+          id="hs-roster-view-panel-team-stats"
+          aria-labelledby="hs-roster-view-tab-team-stats"
+          class="hs-tab-panel min-w-0"
+        >
+          <HotSeatTeamStats {run} onOpenProfile={openProfile} />
+        </div>
+      {/if}
     </div>
-  {:else if rosterView === 'moves'}
-    <div
-      role="tabpanel"
-      id="hs-roster-view-panel-moves"
-      aria-labelledby="hs-roster-view-tab-moves"
-      class="min-w-0"
-    >
-      <HotSeatRosterMoves {controller} {run} />
-    </div>
-  {:else}
-    <div
-      role="tabpanel"
-      id="hs-roster-view-panel-team-stats"
-      aria-labelledby="hs-roster-view-tab-team-stats"
-      class="min-w-0"
-    >
-      <HotSeatTeamStats {run} onOpenProfile={openProfile} />
-    </div>
-  {/if}
+  {/key}
 </div>
 
 <HotSeatPlayerProfileDialog

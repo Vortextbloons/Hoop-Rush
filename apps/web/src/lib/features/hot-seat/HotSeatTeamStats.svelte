@@ -280,8 +280,7 @@
                                 {health.injurySeverity === 'season-ending'
                                   ? 'SEASON-ENDING'
                                   : `OUT ${health.injuryGamesRemaining}G`}
-                              </span
-                              >
+                              </span>
                             {/if}
                           </span>
                           <span class="hs-player-sub">

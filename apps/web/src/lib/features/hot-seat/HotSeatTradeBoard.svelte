@@ -33,6 +33,7 @@
     thirdDeltaSim = 0,
     userPlayerTagsById = undefined,
     userAssetTagsById = undefined,
+    frozenAssetIds = undefined,
     onTogglePlayer,
     onToggleAsset,
   }: {
@@ -65,6 +66,7 @@
     thirdDeltaSim?: number;
     userPlayerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     userAssetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
     onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
   } = $props();
@@ -91,6 +93,7 @@
     {abbrOf}
     playerTagsById={userPlayerTagsById}
     assetTagsById={userAssetTagsById}
+    {frozenAssetIds}
     onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
     onToggleAsset={(assetId) => onToggleAsset('user', assetId)}
   />
@@ -115,6 +118,7 @@
       projectedPayrollSim={partnerProjectedPayrollSim}
       payrollDeltaSim={partnerDeltaSim}
       {abbrOf}
+      {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
     />
@@ -144,6 +148,7 @@
       projectedPayrollSim={thirdProjectedPayrollSim}
       payrollDeltaSim={thirdDeltaSim}
       {abbrOf}
+      {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
     />

@@ -3,12 +3,7 @@ import { formatClock } from '#lib/format.js';
 
 export type GamecastMomentSide = 'user' | 'opponent';
 export type GamecastMomentKind =
-  | 'lead-change'
-  | 'tie'
-  | 'quarter'
-  | 'overtime'
-  | 'buzzer-beater'
-  | 'injury';
+  'lead-change' | 'tie' | 'quarter' | 'overtime' | 'buzzer-beater' | 'injury';
 
 export interface GamecastMoment {
   readonly id: string;

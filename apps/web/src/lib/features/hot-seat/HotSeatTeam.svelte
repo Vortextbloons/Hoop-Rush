@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type { HotSeatState } from '@hoop-rush/data-contracts';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatCoaching from './HotSeatCoaching.svelte';
   import HotSeatLockerRoom from './HotSeatLockerRoom.svelte';
   import HotSeatRoster from './HotSeatRoster.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { revealTabPanel } from './hot-seat-motion.js';
   import type { HotSeatTeamSection } from './hot-seat-presentation.js';
 
   let {
@@ -21,6 +23,14 @@
     { value: 'rotation', label: 'Rotation & Development' },
     { value: 'locker-room', label: 'Locker Room' },
   ];
+
+  let lastSection = controller.teamSection;
+  $effect(() => {
+    const next = controller.teamSection;
+    if (next === lastSection) return;
+    lastSection = next;
+    void tick().then(() => revealTabPanel(`hs-team-panel-${next}`));
+  });
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 gap-4">
@@ -40,7 +50,7 @@
     role="tabpanel"
     id={`hs-team-panel-${section}`}
     aria-labelledby={`hs-team-tab-${section}`}
-    class="min-w-0"
+    class="hs-tab-panel min-w-0"
   >
     {#key section}
       <div class="hs-enter min-w-0">

@@ -66,7 +66,11 @@ export function expectedMarketSalaryDollars(
     baseSeasonYear,
   );
   return roundToHundredThousands(
-    clampDollars(adjusted, rules.veteranMinimumDollars, Math.min(rules.maxSalaryDollars, playerMax)),
+    clampDollars(
+      adjusted,
+      rules.veteranMinimumDollars,
+      Math.min(rules.maxSalaryDollars, playerMax),
+    ),
   );
 }
 

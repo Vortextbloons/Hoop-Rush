@@ -16,6 +16,7 @@ const REASON_LABELS: Record<Substitution['reason'], string> = {
   injury: 'injury',
   fatigue: 'fatigue',
   'minute-target': 'minute target',
+  'minute-limit': 'minute limit',
   'closing-five': 'closing five',
   'coach-rule': 'coach rule',
   'emergency-continuation': 'emergency',

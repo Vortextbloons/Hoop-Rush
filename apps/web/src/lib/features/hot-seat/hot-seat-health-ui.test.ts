@@ -114,7 +114,7 @@ function fakeController(): HotSeatController {
     busy: false,
     error: null,
     notice: null,
-    dispatch: async () => false,
+    dispatch: () => Promise.resolve(false),
   } as unknown as HotSeatController;
 }
 

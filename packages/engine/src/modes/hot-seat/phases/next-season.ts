@@ -10,6 +10,7 @@ import { contractSalaryScheduleDollars } from '../../../offseason/index.ts';
 import { awardHotSeatBadge } from '../badges.ts';
 import { archiveHotSeatSeason } from '../history.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
+import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../seat.ts';
 import { addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
 import { expireHotSeatIncomingOffers } from '../trade-tools.ts';
@@ -75,6 +76,11 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
         index: counter,
         playerId: candidateId as PlayerId,
         takenNames,
+        // seasonYear above is the historical seed input and stays put;
+        // pricing uses the signed (next) season — state.seasonYear has
+        // already rolled to it — grown from the run's opening season.
+        baseSeasonYear: state.header.startedSeasonYear,
+        capSeasonYear: state.seasonYear,
       });
       takenNames.add(replacement.displayName);
       roster.push(replacement);
@@ -126,6 +132,7 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
   const nextSeasonKey = seasonKeyForYear(nextSeasonYear);
   state.seasonYear = nextSeasonYear;
   state.seasonKey = nextSeasonKey;
+  pruneHardCapLocksForSeason(state, nextSeasonKey);
   const agedPlayers: HotSeatPlayer[] = [];
   const expiredPlayers: HotSeatPlayer[] = [];
   for (const player of state.players) {
@@ -165,6 +172,10 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
     state.runSeed,
   );
   enforceRosterBounds(state, nextSeasonKey);
+  // Carry assessed freezes into the new season (last draft's freeze is
+  // now in the past and drops) and assess the new season's payroll
+  // picture against the regenerated pick horizon.
+  syncSecondApronPickFreezes(state);
   state.season = emptySeasonState(state.teams, state.players);
   if (priorRegularStats !== undefined) {
     state.season.priorRegularStats = structuredClone(priorRegularStats);

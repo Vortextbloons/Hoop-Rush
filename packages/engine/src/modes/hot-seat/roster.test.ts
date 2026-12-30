@@ -14,6 +14,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { OFFSEASON_VETERAN_MINIMUM_DOLLARS } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import {
   applyHotSeatCommand,
@@ -39,6 +40,11 @@ const NOW = '2026-01-01T00:00:00.000Z';
 const USER = franchiseIdSchema.parse('team-user');
 const OPP = franchiseIdSchema.parse('team-opp');
 
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined)
+    throw new Error(`roster test: expected ${label} to be defined`);
+  return value;
+}
 function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-roster-test:${label}`));
 }
@@ -144,7 +150,7 @@ describe('hot seat roster slots', () => {
       twoWay: 0,
       total: 14,
     });
-    expect(rosterSlotOf(state.players[0]!)).toBe('standard');
+    expect(rosterSlotOf(must(state.players[0], 'first player'))).toBe('standard');
   });
 
   test('standard-minimum signing fills a slot at the veteran minimum and respects the 15 cap', () => {
@@ -173,6 +179,59 @@ describe('hot seat roster slots', () => {
         contractKind: 'standard-minimum',
       }),
     ).toThrow('standard slots are full');
+  });
+
+  test('roster pricing grows with the cap from the opening season', () => {
+    const state = buildState(12, 12);
+    // Opening season (2026 == startedSeasonYear) keeps the static minimum.
+    const openingFa = makePlayer({ label: 'fa-opening', teamId: OPP, overall: 70 });
+    addToPool(state, openingFa);
+    const opening = signFreeAgentToTeam({
+      state,
+      teamId: USER,
+      playerId: openingFa.playerId,
+      contractKind: 'standard-minimum',
+    });
+    expect(opening.salaryDollars).toBe(OFFSEASON_VETERAN_MINIMUM_DOLLARS);
+
+    // Later seasons price standard, 10-day, and two-way deals off the
+    // dynamic minimum grown from the run's opening season.
+    state.seasonYear = 2030;
+    const minimum = offseasonCapRulesFor(2030, 2026).veteranMinimumDollars;
+    expect(minimum).toBeGreaterThan(OFFSEASON_VETERAN_MINIMUM_DOLLARS);
+
+    const standardFa = makePlayer({ label: 'fa-grown-std', teamId: OPP, overall: 70 });
+    addToPool(state, standardFa);
+    expect(
+      signFreeAgentToTeam({
+        state,
+        teamId: USER,
+        playerId: standardFa.playerId,
+        contractKind: 'standard-minimum',
+      }).salaryDollars,
+    ).toBe(minimum);
+
+    const tenDayFa = makePlayer({ label: 'fa-grown-ten', teamId: OPP, overall: 69, age: 26 });
+    addToPool(state, tenDayFa);
+    expect(
+      signFreeAgentToTeam({
+        state,
+        teamId: USER,
+        playerId: tenDayFa.playerId,
+        contractKind: 'ten-day',
+      }).salaryDollars,
+    ).toBe(Math.round((minimum * 10) / 180));
+
+    const twoWayFa = makePlayer({ label: 'fa-grown-two', teamId: OPP, overall: 68, age: 21 });
+    addToPool(state, twoWayFa);
+    expect(
+      signFreeAgentToTeam({
+        state,
+        teamId: USER,
+        playerId: twoWayFa.playerId,
+        contractKind: 'two-way',
+      }).salaryDollars,
+    ).toBe(Math.round(minimum / 2));
   });
 
   test('two-way slots cap at two and require eligibility', () => {
@@ -211,7 +270,10 @@ describe('hot seat roster slots', () => {
 
   test('two-way conversion frees a standard slot; converting back needs an open slot', () => {
     const state = buildState(15, 14);
-    const target = state.players.find((p) => p.playerId === 'player-user-13')!;
+    const target = must(
+      state.players.find((p) => p.playerId === 'player-user-13'),
+      'player-user-13',
+    );
     target.age = 22;
     const converted = convertRosterSlot({
       state,
@@ -283,7 +345,10 @@ describe('hot seat roster slots', () => {
   test('buyout accounting records dead money and counts it in payroll', () => {
     const state = buildState(13, 12);
     state.season.completedRegularSlots = 41;
-    const target = state.players.find((p) => p.playerId === 'player-user-0')!;
+    const target = must(
+      state.players.find((p) => p.playerId === 'player-user-0'),
+      'player-user-0',
+    );
     const salary = target.contract.salaryDollars;
     const years = target.contract.yearsRemaining;
     const payrollBefore = buildHotSeatCapSummary(state).payrollDollars;
@@ -298,7 +363,7 @@ describe('hot seat roster slots', () => {
     expect(next.players.some((p) => p.playerId === target.playerId)).toBe(false);
     expect(next.freeAgentPlayers.some((p) => p.playerId === target.playerId)).toBe(true);
     expect(next.buyouts).toHaveLength(1);
-    const buyout = next.buyouts[0]!;
+    const buyout = must(next.buyouts[0], 'recorded buyout');
     expect(buyout.remainingGuaranteedDollars).toBe(salary * years);
     expect(buyout.buyoutDollars).toBe(Math.round(salary * years * 0.85));
     // Half the regular season remains at slot 41 of 82.
@@ -311,7 +376,10 @@ describe('hot seat roster slots', () => {
 
   test('straight waive records full remaining guaranteed money', () => {
     const state = buildState(13, 12);
-    const target = state.players.find((p) => p.playerId === 'player-user-1')!;
+    const target = must(
+      state.players.find((p) => p.playerId === 'player-user-1'),
+      'player-user-1',
+    );
     const outcome = apply(state, {
       type: 'waive-hot-seat-player',
       playerId: target.playerId,
@@ -325,7 +393,10 @@ describe('hot seat roster slots', () => {
 
   test('two-way players lock out at 50 regular-season appearances but stay eligible in the playoffs', () => {
     const state = buildState(13, 12);
-    const twoWay = state.players.find((p) => p.playerId === 'player-user-12')!;
+    const twoWay = must(
+      state.players.find((p) => p.playerId === 'player-user-12'),
+      'player-user-12',
+    );
     twoWay.rosterSlot = 'two-way';
     const roster = state.players.filter((p) => p.teamId === USER);
     const games = new Map<string, number>([[twoWay.playerId, 50]]);
@@ -379,13 +450,17 @@ describe('hot seat roster slots', () => {
 
     const result = advanceHotSeatNextSeason(state);
     expect(result.completed).toBe(false);
-    const next = result.archive ? state : state;
+    const next = state;
     const counts = rosterCountsForTeam(next, USER);
     expect(counts.standardSlotsUsed).toBeGreaterThanOrEqual(12);
     const refills = next.players.filter((p) => p.playerId.startsWith('hs-rep-'));
     expect(refills.length).toBeGreaterThan(0);
     for (const refill of refills) {
       expect(refill.displayName).not.toMatch(/^Replacement\b/);
+      // Priced at the signed (2027) season's dynamic minimum.
+      expect(refill.contract.salaryDollars).toBe(
+        offseasonCapRulesFor(2027, 2026).veteranMinimumDollars,
+      );
     }
     const leagueNames = [...next.players, ...next.freeAgentPlayers].map((p) => p.displayName);
     expect(new Set(leagueNames).size).toBe(leagueNames.length);
@@ -403,6 +478,6 @@ describe('hot seat roster slots', () => {
     const parsed = hotSeatStateSchema.parse(raw);
     expect(parsed.buyouts).toEqual([]);
     expect(parsed.freeAgentPlayers).toEqual([]);
-    expect(rosterSlotOf(parsed.players[0]!)).toBe('standard');
+    expect(rosterSlotOf(must(parsed.players[0], 'first player'))).toBe('standard');
   });
 });

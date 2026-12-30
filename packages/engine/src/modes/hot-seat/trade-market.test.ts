@@ -20,6 +20,7 @@ import { evaluateTradeProposal } from '../../trade/gm.ts';
 import { validateTrade } from '../../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import {
+  advanceHotSeatRegular,
   createHotSeatState,
   createSyntheticHotSeatPlayer,
   executeHotSeatTrade,
@@ -217,6 +218,67 @@ describe('hot seat trade market windows', () => {
     }
     expect(hotSeatStateSchema.parse(first)).toEqual(first);
   });
+
+  test('advanceHotSeatRegular only stops mid-batch on fresh offers when opted in', () => {
+    // Probe the seeded market one slot at a time until a fresh offer
+    // lands, keeping the exact pre-offer state for both runs below.
+    const probe = buildLeague();
+    const deadline = probe.header.tradeDeadlineSlot;
+    let beforeOfferState: HotSeatState | null = null;
+    let offerSlot = -1;
+    for (let slot = 1; slot < deadline; slot += 1) {
+      const beforeIds = new Set(
+        probe.incomingTradeOffers
+          .filter((offer) => offer.status === 'pending')
+          .map((offer) => offer.offerId),
+      );
+      const snapshot = structuredClone(probe);
+      advanceHotSeatRegular(probe, 1, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+      const fresh = probe.incomingTradeOffers.some(
+        (offer) => offer.status === 'pending' && !beforeIds.has(offer.offerId),
+      );
+      if (fresh) {
+        offerSlot = slot;
+        beforeOfferState = snapshot;
+        break;
+      }
+    }
+    if (beforeOfferState === null || offerSlot < 1) {
+      throw new Error('expected a seeded fresh offer before the deadline');
+    }
+    const start: HotSeatState = beforeOfferState;
+
+    // Legacy bulk callers simulate every requested slot.
+    const bulk = structuredClone(start);
+    const bulkResult = advanceHotSeatRegular(
+      bulk,
+      10,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+    );
+    expect(bulkResult.simulatedSlots).toBe(10);
+    expect(bulkResult.pausedForNewOffers).toBe(false);
+    expect(bulk.season.completedRegularSlots).toBe(offerSlot + 9);
+
+    // The opt-in interactive batch stops right after the offer slot.
+    const paused = structuredClone(start);
+    const pausedResult = advanceHotSeatRegular(
+      paused,
+      10,
+      DEFAULT_ERA_SIM_PROFILE,
+      createEngineContext(),
+      { pauseForNewOffers: true },
+    );
+    expect(pausedResult.simulatedSlots).toBe(1);
+    expect(pausedResult.offersCreated).toBeGreaterThan(0);
+    expect(pausedResult.pausedForNewOffers).toBe(true);
+    expect(paused.season.completedRegularSlots).toBe(offerSlot);
+    expect(
+      paused.incomingTradeOffers.some(
+        (offer) => offer.status === 'pending' && offer.createdSlot === offerSlot,
+      ),
+    ).toBe(true);
+  });
 });
 
 function rumorSlotOf(rumor: { readonly slot: number | null }): number | null {
@@ -300,6 +362,21 @@ describe('hot seat incoming offer lifecycle', () => {
     });
     expect(outcome.result.status).toBe('rejected');
   });
+
+  test('market ticks after the deadline still sweep lapsed offers', () => {
+    const state = buildLeague();
+    const deadline = state.header.tradeDeadlineSlot;
+    state.season.completedRegularSlots = 10;
+    state.incomingTradeOffers = [pendingOfferFor(state, 12)];
+    expect(state.incomingTradeOffers[0]?.status).toBe('pending');
+    // A tick past the deadline runs no new market activity, but the
+    // expiry sweep still honors the tick slot even though
+    // completedRegularSlots (10) has not itself reached the deadline.
+    const tick = runProactiveAiTrades(state, deadline + 1);
+    expect(tick).toEqual({ tradesExecuted: 0, rumorsCreated: 0, offersCreated: 0 });
+    expect(state.incomingTradeOffers[0]?.status).toBe('expired');
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
+  });
 });
 
 describe('hot seat three-team deals', () => {
@@ -316,21 +393,25 @@ describe('hot seat three-team deals', () => {
       equalize(head);
       heads.push(head);
     }
+    const [firstHead, secondHead, thirdHead] = heads;
+    if (firstHead === undefined || secondHead === undefined || thirdHead === undefined) {
+      throw new Error('missing heads');
+    }
     const proposal: TradeProposal = {
       sides: [
         {
           teamId: franchiseIdSchema.parse('team-00'),
-          playerIds: [heads[0]?.playerId ?? ''],
+          playerIds: [firstHead.playerId],
           assetIds: [],
         },
         {
           teamId: franchiseIdSchema.parse('team-01'),
-          playerIds: [heads[1]?.playerId ?? ''],
+          playerIds: [secondHead.playerId],
           assetIds: [],
         },
         {
           teamId: franchiseIdSchema.parse('team-02'),
-          playerIds: [heads[2]?.playerId ?? ''],
+          playerIds: [thirdHead.playerId],
           assetIds: [],
         },
       ],
@@ -343,13 +424,19 @@ describe('hot seat three-team deals', () => {
     expect(verdict.partnerAccepted).toBe(true);
     const executed = executeHotSeatTrade(state, proposal);
     expect(executed.ok).toBe(true);
-    expect(state.players.find((p) => p.playerId === heads[0]?.playerId)?.teamId).toBe('team-01');
-    expect(state.players.find((p) => p.playerId === heads[1]?.playerId)?.teamId).toBe('team-02');
-    expect(state.players.find((p) => p.playerId === heads[2]?.playerId)?.teamId).toBe('team-00');
+    expect(state.players.find((p) => p.playerId === heads[0]?.playerId)?.teamId).toBe(
+      franchiseIdSchema.parse('team-01'),
+    );
+    expect(state.players.find((p) => p.playerId === heads[1]?.playerId)?.teamId).toBe(
+      franchiseIdSchema.parse('team-02'),
+    );
+    expect(state.players.find((p) => p.playerId === heads[2]?.playerId)?.teamId).toBe(
+      franchiseIdSchema.parse('team-00'),
+    );
     const ledgerEntry = state.gmLedger.find((entry) => entry.kind === 'trade');
     expect(ledgerEntry?.kind).toBe('trade');
     if (ledgerEntry?.kind === 'trade') {
-      expect(ledgerEntry.incomingPlayerNames).toContain(heads[2]?.displayName);
+      expect(ledgerEntry.incomingPlayerNames).toContain(thirdHead.displayName);
     }
   });
 
@@ -417,7 +504,7 @@ describe('hot seat offseason AI deals', () => {
       pendingOptions: [],
       freeAgents: [],
       userOffers: [],
-    } as HotSeatState['offseason'];
+    };
     const first = runHotSeatOffseasonAiTrades(state);
     expect(first.rumorsCreated).toBeGreaterThan(0);
     const second = runHotSeatOffseasonAiTrades(state);

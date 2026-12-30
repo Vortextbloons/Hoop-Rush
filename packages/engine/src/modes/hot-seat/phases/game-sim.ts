@@ -18,11 +18,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { createRng } from '../../../sim/rng.ts';
-import {
-  leagueGameStrain,
-  leagueInjuryProbability,
-  recoverLeagueFatigueWithProfile,
-} from '../../../league/health.ts';
+import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../../league/health.ts';
 import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../../league/rotation.ts';
 import {
   buildRoundRobinSeasonSchedule,
@@ -62,19 +58,10 @@ import {
   sampleHotSeatInjury,
   updateHotSeatTrainingLoadAfterGame,
 } from '../health.ts';
-import { injuryRiskMultiplier } from '../prospect-identity.ts';
 import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../seeds.ts';
 
-const INJURY_LABELS = [
-  'left ankle sprain',
-  'right knee soreness',
-  'hamstring strain',
-  'shoulder contusion',
-  'lower back tightness',
-  'calf strain',
-] as const;
 import { clamp, compareIds, round1, round2 } from '../util.ts';
-import { resolveHotSeatRotation } from '../rotation.ts';
+import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
 
 export function scheduleForState(state: HotSeatState): SeasonScheduleGame[] {
   return buildRoundRobinSeasonSchedule({
@@ -287,7 +274,12 @@ function selectSide(
   selected.forEach((player, index) => {
     rawMinuteTargets[player.playerId] = allocation[index] ?? 0;
   });
-  const minuteTargets = legalizeMinuteTargets(selected, rawMinuteTargets);
+  const legalTargets = legalizeMinuteTargets(selected, rawMinuteTargets);
+  const cappedMap = new Map(
+    selected.map((player) => [player.playerId, legalTargets[player.playerId] ?? 0]),
+  );
+  applyHotSeatReturnMinuteLimits(selected, cappedMap, teamHealth, new Set());
+  const minuteTargets: Record<string, number> = Object.fromEntries(cappedMap);
   const rankedByMinutes = [...selected].sort(
     (left, right) =>
       (minuteTargets[right.playerId] ?? 0) - (minuteTargets[left.playerId] ?? 0) ||
@@ -312,6 +304,18 @@ function selectSide(
 
 function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameInput {
   const teamHealth = state.season.health[side.teamId];
+  const minuteLimits: Record<string, number> = {};
+  for (const player of side.selected) {
+    const entry = teamHealth?.players[player.playerId];
+    if (
+      entry !== undefined &&
+      (entry.returnGamesRemaining ?? 0) > 0 &&
+      entry.minutesLimit !== null &&
+      entry.minutesLimit !== undefined
+    ) {
+      minuteLimits[player.playerId] = entry.minutesLimit;
+    }
+  }
   return {
     teamId: side.teamId,
     displayName: side.teamName,
@@ -322,6 +326,7 @@ function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameIn
       substitutionPriority: Object.fromEntries(
         Object.entries(side.minuteTargets).map(([playerId, minutes]) => [playerId, minutes]),
       ),
+      ...(Object.keys(minuteLimits).length > 0 ? { minuteLimits } : {}),
     },
     availability: side.selected.map((player) => {
       const entry = teamHealth?.players[player.playerId];

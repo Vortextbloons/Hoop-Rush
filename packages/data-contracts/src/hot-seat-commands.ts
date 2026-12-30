@@ -30,6 +30,11 @@ export const advanceHotSeatRegularCommandSchema = z.object({
   // Record the simmed user game(s) so the client can open the read-only
   // GameCast replay. Transient: carried on the command result, never saved.
   record: z.boolean().optional(),
+  // Interactive batches (web quick sim) opt in to stopping the batch as
+  // soon as a fresh rival offer lands, so its clock cannot run out inside
+  // a multi-slot chunk. Absent/false keeps legacy bulk callers simulating
+  // every requested slot.
+  pauseForNewOffers: z.boolean().optional(),
 });
 
 export const advanceHotSeatPlayoffsCommandSchema = z.object({

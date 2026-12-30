@@ -6,13 +6,16 @@ import type {
   HotSeatTradeMarketWindow,
   HotSeatTradeRumor,
   HotSeatTradeRumorKind,
+  PlayerId,
+  TradeOffer,
   TradeProposal,
+  TradeSide,
 } from '@hoop-rush/data-contracts';
 import { createRng, type Rng } from '../../sim/rng.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../../trade/finder.ts';
 import { evaluateTeamTradeSide, type TeamTradeEvaluation } from '../../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
-import { playerContractSurplusDollars, type TradeLeagueIndex } from '../../trade/valuation.ts';
+import type { TradeLeagueIndex } from '../../trade/valuation.ts';
 import { patienceBandFor } from '../../offseason/patience.ts';
 import { buildHotSeatPatienceBoard, hotSeatPatienceAfterTeamMove } from './patience.ts';
 import {
@@ -246,8 +249,8 @@ function executeAiTrade(
 }
 
 interface MarketCandidate {
-  readonly sellerTeamId: string;
-  readonly playerId: string | null;
+  readonly sellerTeamId: FranchiseId;
+  readonly playerId: PlayerId | null;
   readonly assetId: string | null;
   readonly kind: HotSeatTradeRumorKind;
 }
@@ -384,7 +387,7 @@ function proposalPassesSafeguards(index: TradeLeagueIndex, proposal: TradePropos
 interface FoundProposal {
   readonly proposal: TradeProposal;
   readonly reason: string;
-  readonly partnerTeamId: string;
+  readonly partnerTeamId: FranchiseId;
 }
 
 function findProposalForCandidate(
@@ -394,7 +397,7 @@ function findProposalForCandidate(
   options: { readonly allowThreeTeam: boolean },
 ): FoundProposal | null {
   const index = toTradeLeagueIndex(state);
-  let offers;
+  let offers: TradeOffer[];
   try {
     offers =
       candidate.playerId !== null
@@ -444,13 +447,16 @@ function findProposalForCandidate(
  */
 export function findHotSeatThreeTeamProposal(
   state: HotSeatState,
-  sellerTeamId: string,
-  playerId: string,
+  sellerTeamId: FranchiseId,
+  playerId: PlayerId,
 ): TradeProposal | null {
   const index = toTradeLeagueIndex(state);
   const target = index.playerById.get(playerId);
   if (target === undefined || target.teamId !== sellerTeamId) return null;
-  type Item = { readonly playerIds: readonly string[]; readonly assetIds: readonly string[] };
+  type Item = {
+    readonly playerIds: readonly PlayerId[];
+    readonly assetIds: readonly TradeSide['assetIds'][number][];
+  };
   const itemsFor = (teamId: string, minOverall: number, take: number): Item[] => {
     const players = [...(index.playersByTeam.get(teamId) ?? [])]
       .filter((player) => player.overall >= minOverall && player.playerId !== playerId)
@@ -458,12 +464,12 @@ export function findHotSeatThreeTeamProposal(
         (left, right) => right.overall - left.overall || compareIds(left.playerId, right.playerId),
       )
       .slice(0, take)
-      .map((player) => ({ playerIds: [player.playerId], assetIds: [] as string[] }));
+      .map((player) => ({ playerIds: [player.playerId], assetIds: [] }));
     const picks = [...(index.assetsByTeam.get(teamId) ?? [])]
       .filter((asset) => asset.kind === 'pick' && asset.round === 1)
       .sort((left, right) => compareIds(left.assetId, right.assetId))
       .slice(0, 2)
-      .map((asset) => ({ playerIds: [] as string[], assetIds: [asset.assetId] }));
+      .map((asset) => ({ playerIds: [], assetIds: [asset.assetId] }));
     return [...players, ...picks];
   };
   const partnerTeams = [...state.teams]
@@ -744,7 +750,7 @@ function createRumor(
     partnerTeamId,
     partnerTeamName: partnerTeamId === null ? null : teamNameOf(state, partnerTeamId),
     thirdTeamId: third?.teamId ?? null,
-    thirdTeamName: third === undefined || third === null ? null : teamNameOf(state, third.teamId),
+    thirdTeamName: third === null ? null : teamNameOf(state, third.teamId),
     headline: headline.slice(0, 160),
     detail: detail.slice(0, 320),
     confidence,
@@ -770,8 +776,11 @@ export function runProactiveAiTrades(
   if (state.phase !== 'regular-season') return zero;
   const deadline = state.header.tradeDeadlineSlot;
   // Offers lapse on the deadline even though no new market activity runs
-  // past it, so expiry sweeps before the slot guard below.
-  expireHotSeatIncomingOffers(state);
+  // past it, so expiry sweeps before the slot guard below — as of the
+  // tick slot, so ticks after the deadline still sweep lapsed offers
+  // even when completedRegularSlots has not caught up (direct tick
+  // callers).
+  expireHotSeatIncomingOffers(state, slot);
   if (slot < 1 || slot > deadline) return zero;
   const window = hotSeatTradeWindowForSlot(state, slot);
   const baseSeed = hotSeatTradeMarketSeed(state.runSeed, state.seasonYear, slot);

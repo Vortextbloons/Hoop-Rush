@@ -72,6 +72,7 @@ export const fullCourtTapeEventSchema = z.discriminatedUnion('kind', [
       'injury',
       'fatigue',
       'minute-target',
+      'minute-limit',
       'closing-five',
       'coach-rule',
       'emergency-continuation',

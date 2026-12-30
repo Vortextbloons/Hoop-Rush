@@ -64,6 +64,7 @@ function evaluation(
     violations: [],
     user: null,
     partner: null,
+    others: [],
     partnerAccepted: true,
     acceptedByAll: true,
     ...overrides,

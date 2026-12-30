@@ -10,7 +10,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import {
   CONTENT_BIRD_INCUMBENT_POLICY,
-  contractSalaryScheduleDollars,
   contractYearlySalariesFor,
   isNoTradeClauseEligible,
   runOffseasonFreeAgency,

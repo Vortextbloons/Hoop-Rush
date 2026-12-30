@@ -6,6 +6,7 @@ import {
   HOT_SEAT_TWO_WAY_MAX,
   HOT_SEAT_UDFA_POOL_SIZE,
   HOT_SEAT_UDFA_SIGN_LIMIT,
+  OFFSEASON_CAP_BASE_SEASON_YEAR,
   hotSeatDraftStateSchema,
   hotSeatLotteryResultSchema,
   hotSeatLotteryRevealViewSchema,
@@ -41,7 +42,6 @@ import { assignProgressionTrajectory } from '../../../progression/index.ts';
 import {
   contractYearlySalariesFor,
   offseasonApronPenaltyForPayroll,
-  offseasonCapRulesFor,
   rookieScaleDollarsForPick,
 } from '../../../offseason/index.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
@@ -66,11 +66,18 @@ import {
   createHotSeatUdfaProspects,
   hotSeatProspectCount,
 } from '../player-factory.ts';
+import {
+  activeFrozenFirstRoundPicks,
+  hotSeatHardCapViolationMessage,
+  hotSeatTeamPayrollDollars,
+  syncSecondApronPickFreezes,
+} from '../hard-cap.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import {
-  HOT_SEAT_TWO_WAY_SALARY_DOLLARS,
   addPlayerToFreeAgentPool,
   deadMoneyDueThisSeason,
+  hotSeatTwoWaySalaryDollarsForSeason,
+  hotSeatVeteranMinimumDollarsForSeason,
   rosterCountsForTeam,
   rosterSlotOf,
   twoWayEligibilityReason,
@@ -530,10 +537,10 @@ function buildHotSeatUdfaPool(
 ): HotSeatProspect[] {
   const draft = state.draft;
   if (draft === null) return [];
-  const signedProspectIds = new Set<string>(draft.udfaSignedProspectIds ?? []);
+  const signedProspectIds = new Set<string>(draft.udfaSignedProspectIds);
   const takenNames = new Set<string>([
     ...state.players
-      .filter((player) => !signedProspectIds.has(player.playerId as string))
+      .filter((player) => !signedProspectIds.has(player.playerId))
       .map((player) => player.displayName),
     ...generateHotSeatProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map(
       (prospect) => prospect.displayName,
@@ -606,9 +613,17 @@ export function generateHotSeatUdfaProspects(
   return draft.udfaProspects ?? buildHotSeatUdfaPool(state, historicalCatalog);
 }
 
-/** Actual veteran-minimum salary for a signing in the draft's season. */
-export function hotSeatUdfaMinimumDollars(draftYear: number): number {
-  return offseasonCapRulesFor(draftYear).veteranMinimumDollars;
+/**
+ * Actual veteran-minimum salary for a UDFA signing in the draft's
+ * season, grown from the run's opening season. Without an explicit
+ * base it falls back to the shared cap base season, matching the
+ * historical single-argument behaviour.
+ */
+export function hotSeatUdfaMinimumDollars(
+  draftYear: number,
+  baseSeasonYear: number = OFFSEASON_CAP_BASE_SEASON_YEAR,
+): number {
+  return hotSeatVeteranMinimumDollarsForSeason(draftYear, baseSeasonYear);
 }
 
 function summerLeagueLineFor(
@@ -685,7 +700,15 @@ function buildDraftOrder(
       pickNumber += 1;
     }
   }
-  const penalizedTeamIds = new Set<string>();
+  // Assess this season's freezes now and persist them: the bump below
+  // and the draft-night trade freeze share this one assessed set, so a
+  // payroll dip after the assessment cannot unfreeze the pick.
+  syncSecondApronPickFreezes(state);
+  const penalizedTeamIds = new Set<string>(
+    activeFrozenFirstRoundPicks(state)
+      .filter((entry) => entry.draftYear === draftYear)
+      .map((entry) => entry.originalTeamId),
+  );
   for (const team of state.teams) {
     const payrollDollars =
       state.players
@@ -958,11 +981,7 @@ function graduateProspect(
       birdRights: false,
       contractType: 'rookie-scale',
       signedSeasonKey: nextSeasonKey,
-      salaryScheduleDollars: contractYearlySalariesFor(
-        rookieScaleSalary,
-        4,
-        rookieRaisePercent,
-      ),
+      salaryScheduleDollars: contractYearlySalariesFor(rookieScaleSalary, 4, rookieRaisePercent),
       annualRaisePercent: rookieRaisePercent,
       rookieScalePick: pick.pickNumber,
     },
@@ -1023,6 +1042,9 @@ function completeDraft(
     }
   }
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
+  // The completed draft's freeze is spent: drop its record and assess
+  // the next unconsumed year's projection against the final rosters.
+  syncSecondApronPickFreezes(state);
 }
 
 function draftTeamsForState(state: HotSeatState, draft: HotSeatDraftState): DraftTeam[] {
@@ -1219,8 +1241,6 @@ export function inviteHotSeatSummerLeague(
   historicalCatalog?: HotSeatHistoricalCatalog,
 ): { line: HotSeatSummerLeagueLine; invitesUsed: number; invitesRemaining: number } {
   const draft = ensureHotSeatDraftStarted(state);
-  draft.summerLeagueInviteIds = draft.summerLeagueInviteIds ?? [];
-  draft.summerLeagueLines = draft.summerLeagueLines ?? [];
   if (draft.completed) freezeHotSeatUdfaPool(state, historicalCatalog);
   if (draft.summerLeagueInviteIds.includes(prospectId)) {
     throw new Error(`hot seat draft: ${prospectId} is already invited to summer league`);
@@ -1287,7 +1307,6 @@ export function signHotSeatUdfa(
   if (!draft.completed) {
     throw new Error('hot seat draft: UDFAs can only be signed after the draft completes');
   }
-  draft.udfaSignedProspectIds = draft.udfaSignedProspectIds ?? [];
   if (draft.udfaSignedProspectIds.includes(prospectId)) {
     throw new Error(`hot seat draft: ${prospectId} is already signed`);
   }
@@ -1330,7 +1349,6 @@ function signUndraftedProspect(
   prospect: HotSeatProspect,
   contractKind: HotSeatUdfaContractKind,
 ): { player: HotSeatPlayer; signedCount: number; contractKind: HotSeatUdfaContractKind } {
-  draft.udfaSignedProspectIds = draft.udfaSignedProspectIds ?? [];
   const playerId = (prospect.historicalPlayerId ?? prospect.prospectId) as PlayerId;
   if (state.players.some((player) => player.playerId === playerId)) {
     throw new Error(`hot seat draft: ${prospect.displayName} is already rostered`);
@@ -1338,12 +1356,22 @@ function signUndraftedProspect(
   const nextSeasonKey = seasonKeyForYear(draft.draftYear);
   const playable = [...new Set([prospect.primaryPosition, ...prospect.playablePositions])].sort();
   const careerSeed = hotSeatProgressionCareerSeed(state.runSeed, playerId);
-  const summerLine = (draft.summerLeagueLines ?? []).find(
+  const summerLine = draft.summerLeagueLines.find(
     (line) => line.prospectId === prospect.prospectId,
   );
   // Summer-league standouts earn a modest development bump on signing:
   // proven against pros, not a ratings rewrite.
   const showcaseBump = summerLine?.standout === true ? 2 : 0;
+  const nextSalaryDollars =
+    contractKind === 'two-way'
+      ? hotSeatTwoWaySalaryDollarsForSeason(draft.draftYear, state.header.startedSeasonYear)
+      : hotSeatUdfaMinimumDollars(draft.draftYear, state.header.startedSeasonYear);
+  const hardCapMessage = hotSeatHardCapViolationMessage(
+    state,
+    state.userTeamId,
+    hotSeatTeamPayrollDollars(state, state.userTeamId) + nextSalaryDollars,
+  );
+  if (hardCapMessage !== null) throw new Error(`hot seat draft: ${hardCapMessage}`);
   const player: HotSeatPlayer = {
     playerId,
     playerVersionId: makePlayerVersionId(playerId, state.userTeamId, 'hot-seat', nextSeasonKey),
@@ -1376,7 +1404,7 @@ function signUndraftedProspect(
     contract:
       contractKind === 'two-way'
         ? {
-            salaryDollars: HOT_SEAT_TWO_WAY_SALARY_DOLLARS,
+            salaryDollars: nextSalaryDollars,
             yearsRemaining: 1,
             optionType: 'none' as const,
             rookieScale: false,
@@ -1387,7 +1415,7 @@ function signUndraftedProspect(
             // Veteran-minimum deals must pay exactly the applicable minimum
             // for the signing season (the cap sheet rejects bumped rookie
             // scale instead).
-            salaryDollars: hotSeatUdfaMinimumDollars(draft.draftYear),
+            salaryDollars: nextSalaryDollars,
             yearsRemaining: 2,
             optionType: 'none' as const,
             rookieScale: false,
@@ -1630,6 +1658,21 @@ function prepareDraftTrade(
   const index = toTradeLeagueIndex(virtual);
   const legality = validateTrade(index.snapshot, proposal);
   const evaluation = evaluateTradeProposal(index, proposal);
+  const salaryOf = (playerId: string): number =>
+    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  for (const [side, other] of [
+    [userSide, partnerSide],
+    [partnerSide, userSide],
+  ] as const) {
+    const outgoingSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const incomingSalary = other.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const hardCapMessage = hotSeatHardCapViolationMessage(
+      state,
+      side.teamId,
+      hotSeatTeamPayrollDollars(state, side.teamId) - outgoingSalary + incomingSalary,
+    );
+    if (hardCapMessage !== null) throw new Error(`hot seat draft: ${hardCapMessage}`);
+  }
   return {
     draft,
     userSide,

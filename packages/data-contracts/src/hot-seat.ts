@@ -30,6 +30,7 @@ import {
   offseasonExtensionSchema,
   offseasonMotivationSchema,
   offseasonOptionDecisionSchema,
+  offseasonHardCapSchema,
   offseasonOptionTypeSchema,
   offseasonSigningSchema,
   offseasonWaveSchema,
@@ -1098,6 +1099,27 @@ export const hotSeatWaveProgressSchema = z.object({
 });
 export type HotSeatWaveProgress = z.infer<typeof hotSeatWaveProgressSchema>;
 
+/** Season-scoped hard-cap lock acquired outside the payroll tier (e.g. sign-and-trade). */
+export const hotSeatHardCapLockSchema = z.object({
+  teamId: franchiseIdSchema,
+  seasonKey: seasonKeySchema,
+  hardCap: offseasonHardCapSchema,
+  reason: z.string().min(1).max(240).optional(),
+});
+export type HotSeatHardCapLock = z.infer<typeof hotSeatHardCapLockSchema>;
+
+/**
+ * A first-round pick frozen by the second-apron penalty: the original
+ * team's pick for `draftYear` drops to the end of round one and cannot
+ * be traded while the freeze is active. Persisted so the freeze survives
+ * reloads and keeps applying after payroll dips below the second apron.
+ */
+export const hotSeatFrozenFirstPickSchema = z.object({
+  originalTeamId: franchiseIdSchema,
+  draftYear: z.number().int().min(1900).max(2100),
+});
+export type HotSeatFrozenFirstPick = z.infer<typeof hotSeatFrozenFirstPickSchema>;
+
 export const hotSeatOffseasonStateSchema = z.object({
   optionDecisions: z.array(offseasonOptionDecisionSchema),
   extensions: z.array(offseasonExtensionSchema),
@@ -1396,6 +1418,10 @@ export const hotSeatStateSchema = z
      * Kept disjoint from `players` so a player is never rostered twice.
      */
     freeAgentPlayers: z.array(hotSeatPlayerSchema).max(400).default([]),
+    /** Acquired hard-cap locks that stay active through their contract season. */
+    hardCapLocks: z.array(hotSeatHardCapLockSchema).max(60).default([]),
+    /** Second-apron frozen first-round picks (old saves default to none). */
+    frozenFirstRoundPicks: z.array(hotSeatFrozenFirstPickSchema).max(60).default([]),
   })
   .superRefine((state, ctx) => {
     const expectedSeasonKey = `${String(state.seasonYear)}-${String((state.seasonYear + 1) % 100).padStart(2, '0')}`;
@@ -1485,6 +1511,21 @@ export const hotSeatStateSchema = z
       } else if (!teamIds.has(asset.counterpartyTeamId)) {
         addIssue(ctx, ['draftAssets'], `swap ${asset.pickId} has unknown counterparty`);
       }
+    }
+    const frozenKeys = new Set<string>();
+    for (const frozen of state.frozenFirstRoundPicks) {
+      if (!teamIds.has(frozen.originalTeamId)) {
+        addIssue(
+          ctx,
+          ['frozenFirstRoundPicks'],
+          `frozen pick references unknown original team ${frozen.originalTeamId}`,
+        );
+      }
+      const frozenKey = `${frozen.originalTeamId}:${String(frozen.draftYear)}`;
+      if (frozenKeys.has(frozenKey)) {
+        addIssue(ctx, ['frozenFirstRoundPicks'], `duplicate frozen pick ${frozenKey}`);
+      }
+      frozenKeys.add(frozenKey);
     }
     const ledgerIds = new Set<string>();
     for (const entry of state.gmLedger) {

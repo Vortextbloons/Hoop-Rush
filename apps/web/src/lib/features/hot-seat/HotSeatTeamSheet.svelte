@@ -20,7 +20,6 @@
     formatSignedDiffPerGame,
     formatStreak,
     formatWinPct,
-    payrollOfPlayers,
     perGameOf,
     rosterOfPlayers,
     rotationAverageOverall,
@@ -32,11 +31,10 @@
   import {
     capTierLabel,
     capTierTone,
-    capThresholdsForScenario,
-    displayDollarsOf,
     formatMoneyForScenario,
     gmPersonalityLabel,
     isDarkLogoTeam,
+    teamCapPresentationOf,
     teamColorsOf,
     teamIdentityOf,
   } from './hot-seat-presentation.js';
@@ -55,7 +53,7 @@
 
   type RosterSort = 'rating' | 'scoring' | 'salary';
 
-  const scenarioId = $derived(run.header.scenarioId);
+  const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const colors = $derived(teamColorsOf(team.teamId));
   const isUserTeam = $derived(team.teamId === run.userTeamId);
   const conferenceLabel = $derived(
@@ -66,15 +64,9 @@
   const healthPlayers = $derived(run.season.health[team.teamId]?.players ?? {});
   const splits = $derived(teamSplitsOf(run.season.games, run.teams, team.teamId));
   const leaders = $derived(teamLeadersOf(roster, run.season.playerStats));
-  const payroll = $derived(payrollOfPlayers(roster));
-  const payrollDisplay = $derived(displayDollarsOf(payroll, scenarioId));
-  const thresholds = $derived(capThresholdsForScenario(scenarioId));
-  const payrollTier = $derived.by(() => {
-    if (payrollDisplay <= thresholds.capLineDisplay) return 'under-cap';
-    if (payrollDisplay <= thresholds.firstApronDisplay) return 'over-cap-below-first-apron';
-    if (payrollDisplay <= thresholds.secondApronDisplay) return 'between-aprons';
-    return 'above-second-apron';
-  });
+  const capPresentation = $derived(teamCapPresentationOf(run, team.teamId));
+  const payroll = $derived(capPresentation.payrollDollars);
+  const payrollTier = $derived(capPresentation.tier);
   const topAverage = $derived(rotationAverageOverall(roster, 8));
   const context = $derived(
     standing !== null
@@ -278,7 +270,8 @@
       <div class="hs-team-roster-title">
         <h4 class="hs-heading m-0">Roster</h4>
         <p class="m-0 mt-0.5 text-xs text-[var(--hs-muted)]">
-          {roster.length} players · Payroll {formatMoneyForScenario(payroll, scenarioId)}
+          {roster.length} players · Payroll {formatMoneyForScenario(payroll, scenarioId)} · Cap
+          {formatMoneyForScenario(capPresentation.lines.capLineDollars, scenarioId)}
         </p>
       </div>
       <div class="hs-team-roster-tools">

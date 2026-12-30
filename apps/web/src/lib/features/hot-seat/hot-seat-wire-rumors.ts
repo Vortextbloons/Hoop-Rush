@@ -116,7 +116,7 @@ function finalizeRumors(drafts: readonly RumorDraft[]): WireRumor[] {
   return drafts.map((draft, index) => {
     const ageIndex = fnv1a(`${draft.key}|${draft.text}`) % RUMOR_AGE_LABELS.length;
     return {
-      id: `${draft.key}-${index}`,
+      id: `${draft.key}-${String(index)}`,
       tag: draft.tag,
       text: draft.text,
       teamId: draft.teamId,
@@ -175,9 +175,7 @@ export function wireRumorsForState(state: HotSeatState, limit = 6): WireRumor[] 
           left.starPatience - right.starPatience ||
           right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
           left.playerId.localeCompare(right.playerId),
-      )[0] ??
-    userStar ??
-    null;
+      )[0] ?? userStar;
 
   const draftPick: HotSeatDraftPickAsset | null =
     [...state.draftAssets]

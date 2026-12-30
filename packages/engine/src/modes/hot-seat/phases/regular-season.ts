@@ -88,22 +88,31 @@ export function advanceHotSeatRegular(
   slots: number,
   profile: EraSimulationProfile,
   context: EngineContext,
-  options?: { readonly record?: boolean },
+  options?: { readonly record?: boolean; readonly pauseForNewOffers?: boolean },
 ): {
   simulatedSlots: number;
   gamesSimulated: number;
   userGamesSimulated: number;
   playback: HotSeatGamePlayback | null;
+  offersCreated: number;
+  pausedForNewOffers: boolean;
 } {
+  const empty = {
+    simulatedSlots: 0,
+    gamesSimulated: 0,
+    userGamesSimulated: 0,
+    playback: null,
+    offersCreated: 0,
+    pausedForNewOffers: false,
+  };
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatAwardsLocks(state);
     ensureHotSeatPlayoffsSeeded(state);
     expireHotSeatIncomingOffers(state);
-    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
+    return empty;
   }
   const requested = Number.isFinite(slots) ? Math.max(0, Math.min(10, Math.floor(slots))) : 0;
-  if (requested === 0)
-    return { simulatedSlots: 0, gamesSimulated: 0, userGamesSimulated: 0, playback: null };
+  if (requested === 0) return empty;
   const schedule = scheduleForState(state);
   const bySlot = new Map<number, typeof schedule>();
   for (const game of schedule) {
@@ -114,6 +123,8 @@ export function advanceHotSeatRegular(
   let simulatedSlots = 0;
   let gamesSimulated = 0;
   let userGamesSimulated = 0;
+  let offersCreated = 0;
+  let pausedForNewOffers = false;
   let playback: HotSeatGamePlayback | null = null;
   while (simulatedSlots < requested && state.season.completedRegularSlots < 82) {
     const expirations = processRosterExpirations(state);
@@ -149,7 +160,16 @@ export function advanceHotSeatRegular(
     ensureHotSeatAwardsLocks(state);
     simulatedSlots += 1;
     updateInSeasonBadge(state);
-    runProactiveAiTrades(state, slot);
+    const market = runProactiveAiTrades(state, slot);
+    offersCreated += market.offersCreated;
+    // Opt-in interactive batches stop right after the slot that produced
+    // a fresh offer, so the offer's clock cannot run out later in the
+    // same chunk. Default callers (bulk sims, legacy commands) keep
+    // simulating every requested slot.
+    if (options?.pauseForNewOffers === true && market.offersCreated > 0) {
+      pausedForNewOffers = simulatedSlots < requested && state.season.completedRegularSlots < 82;
+      break;
+    }
   }
   if (state.season.completedRegularSlots >= 82) {
     ensureHotSeatAwardsLocks(state);
@@ -158,5 +178,12 @@ export function advanceHotSeatRegular(
     state.phase = 'playoffs';
     expireHotSeatIncomingOffers(state);
   }
-  return { simulatedSlots, gamesSimulated, userGamesSimulated, playback };
+  return {
+    simulatedSlots,
+    gamesSimulated,
+    userGamesSimulated,
+    playback,
+    offersCreated,
+    pausedForNewOffers,
+  };
 }

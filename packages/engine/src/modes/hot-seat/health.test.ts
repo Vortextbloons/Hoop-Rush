@@ -39,6 +39,20 @@ function testSeed(label: string): Seed {
   return seedSchema.parse(seedFromString(`hot-seat-health-test:${label}`));
 }
 
+function must<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined)
+    throw new Error(`health test: expected ${label} to be defined`);
+  return value;
+}
+
+function healthEntry(
+  state: HotSeatState,
+  teamId: HotSeatState['userTeamId'],
+  playerId: HotSeatPlayer['playerId'],
+) {
+  return must(must(state.season.health[teamId], 'team health').players[playerId], 'health entry');
+}
+
 function buildLeague(): HotSeatState {
   const seasonYear = 2026;
   const seasonKey = seasonKeyForYear(seasonYear);
@@ -175,7 +189,7 @@ describe('hot seat health controls and depth', () => {
 
   test('rest days remove a player from the rotation and expire after the game', () => {
     const state = buildLeague();
-    const star = userRoster(state)[0]!;
+    const star = must(userRoster(state)[0], 'first user player');
     const rested = apply(state, {
       type: 'set-hot-seat-rest',
       playerId: star.playerId,
@@ -188,9 +202,9 @@ describe('hot seat health controls and depth', () => {
     const row = projection.players.find((player) => player.playerId === star.playerId);
     expect(row?.resting).toBe(true);
     expect(row?.projectedMinutes).toBe(0);
-    expect(projection.warnings.some((warning) => warning.includes('Resting projected starter'))).toBe(
-      true,
-    );
+    expect(
+      projection.warnings.some((warning) => warning.includes('Resting projected starter')),
+    ).toBe(true);
 
     const before = structuredClone(rested.state);
     const descriptor = nextUserDescriptor(before);
@@ -200,7 +214,8 @@ describe('hot seat health controls and depth', () => {
       DEFAULT_ERA_SIM_PROFILE,
       createEngineContext(),
     );
-    const box = simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
+    const box =
+      simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
     expect(box.players.some((line) => line.playerId === star.playerId && line.seconds > 0)).toBe(
       false,
     );
@@ -227,9 +242,9 @@ describe('hot seat health controls and depth', () => {
   test('injured players return with rust and minutes limits that decay over games', () => {
     const base = buildLeague();
     base.healthSettings = { injuryFrequency: 0, trainingStaffQuality: 'standard' };
-    const star = userRoster(base)[0]!;
+    const star = must(userRoster(base)[0], 'first user player');
     const state = structuredClone(base);
-    const entry = state.season.health[USER_TEAM]!.players[star.playerId]!;
+    const entry = healthEntry(state, USER_TEAM, star.playerId);
     entry.injuryGamesRemaining = 1;
     entry.injuryLabel = 'hamstring strain';
     entry.injurySeverity = 'short-term';
@@ -242,10 +257,10 @@ describe('hot seat health controls and depth', () => {
       createEngineContext(),
     );
     const firstBox = first.result.homeTeamId === USER_TEAM ? first.result.home : first.result.away;
-    expect(firstBox.players.some((line) => line.playerId === star.playerId && line.seconds > 0)).toBe(
-      false,
-    );
-    const recovered = state.season.health[USER_TEAM]!.players[star.playerId]!;
+    expect(
+      firstBox.players.some((line) => line.playerId === star.playerId && line.seconds > 0),
+    ).toBe(false);
+    const recovered = healthEntry(state, USER_TEAM, star.playerId);
     expect(recovered.injuryGamesRemaining).toBe(0);
     expect(recovered.injuryLabel).toBeNull();
     expect(recovered.injurySeverity).toBeNull();
@@ -267,7 +282,7 @@ describe('hot seat health controls and depth', () => {
     let guard = 0;
     while (
       guard < 6 &&
-      (state.season.health[USER_TEAM]!.players[star.playerId]!.returnGamesRemaining ?? 0) > 0
+      (healthEntry(state, USER_TEAM, star.playerId).returnGamesRemaining ?? 0) > 0
     ) {
       guard += 1;
       const descriptor = nextUserDescriptor(state);
@@ -277,26 +292,79 @@ describe('hot seat health controls and depth', () => {
         DEFAULT_ERA_SIM_PROFILE,
         createEngineContext(),
       );
-      const box = simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
+      const box =
+        simulated.result.homeTeamId === USER_TEAM ? simulated.result.home : simulated.result.away;
       const line = box.players.find((player) => player.playerId === star.playerId);
       if (line !== undefined && line.seconds > 0) {
-        // The game engine's closing/end-of-game rotation can nudge a player a
-        // couple of minutes past the planned target; overtime adds up to 5 more.
-        const tolerance = 4 + simulated.result.overtimePeriods * 5;
-        expect(line.seconds / 60).toBeLessThanOrEqual(limit + tolerance);
-        expect(line.seconds / 60).toBeLessThan(limit + tolerance + 0.01);
+        const overtimeAllowance = simulated.result.overtimePeriods * 5;
+        expect(line.seconds / 60).toBeLessThanOrEqual(limit + overtimeAllowance + 0.01);
       }
       state.season.completedRegularSlots = descriptor.slot;
     }
-    const settled = state.season.health[USER_TEAM]!.players[star.playerId]!;
+    const settled = healthEntry(state, USER_TEAM, star.playerId);
     expect(settled.returnGamesRemaining ?? 0).toBe(0);
     expect(settled.returnRust ?? 0).toBe(0);
     expect(settled.minutesLimit ?? null).toBeNull();
   });
 
+  test('cpu opponents also return under minutes limits', () => {
+    const base = buildLeague();
+    base.healthSettings = { injuryFrequency: 0, trainingStaffQuality: 'standard' };
+    const oppStar = must(
+      base.players
+        .filter((player) => player.teamId === OPP_TEAM)
+        .sort((left, right) => (left.playerId < right.playerId ? -1 : 1))[0],
+      'first opponent player',
+    );
+    const state = structuredClone(base);
+    const entry = healthEntry(state, OPP_TEAM, oppStar.playerId);
+    entry.injuryGamesRemaining = 1;
+    entry.injuryLabel = 'calf strain';
+    entry.injurySeverity = 'short-term';
+
+    const firstDescriptor = nextUserDescriptor(state);
+    simulateHotSeatGame(state, firstDescriptor, DEFAULT_ERA_SIM_PROFILE, createEngineContext());
+    const recovered = healthEntry(state, OPP_TEAM, oppStar.playerId);
+    expect(recovered.injuryGamesRemaining).toBe(0);
+    expect(recovered.returnGamesRemaining ?? 0).toBeGreaterThan(0);
+    const limit = recovered.minutesLimit ?? 0;
+    expect(limit).toBeGreaterThan(0);
+
+    state.season.completedRegularSlots = firstDescriptor.slot;
+    let guard = 0;
+    let sawMinutes = false;
+    while (
+      guard < 6 &&
+      (healthEntry(state, OPP_TEAM, oppStar.playerId).returnGamesRemaining ?? 0) > 0
+    ) {
+      guard += 1;
+      const descriptor = nextUserDescriptor(state);
+      const simulated = simulateHotSeatGame(
+        state,
+        descriptor,
+        DEFAULT_ERA_SIM_PROFILE,
+        createEngineContext(),
+      );
+      const box =
+        simulated.result.homeTeamId === OPP_TEAM ? simulated.result.home : simulated.result.away;
+      const line = box.players.find((player) => player.playerId === oppStar.playerId);
+      if (line !== undefined && line.seconds > 0) {
+        sawMinutes = true;
+        expect(line.seconds / 60).toBeLessThanOrEqual(
+          limit + simulated.result.overtimePeriods * 5 + 0.01,
+        );
+      }
+      state.season.completedRegularSlots = descriptor.slot;
+    }
+    expect(sawMinutes).toBe(true);
+    const settled = healthEntry(state, OPP_TEAM, oppStar.playerId);
+    expect(settled.returnGamesRemaining ?? 0).toBe(0);
+    expect(settled.minutesLimit ?? null).toBeNull();
+  });
+
   test('injury history durability, seeding, and staff/training modifiers change risk', () => {
     const state = buildLeague();
-    const basePlayer = userRoster(state)[0]!;
+    const basePlayer = must(userRoster(state)[0], 'first user player');
     const baseIdentity = buildProspectIdentity({
       primaryPosition: basePlayer.positions.primary,
       skills: {
@@ -334,7 +402,7 @@ describe('hot seat health controls and depth', () => {
     expect(fragileDurability.effectiveRating).toBeLessThan(cleanDurability.effectiveRating);
     expect(fragileDurability.severityScale).toBeGreaterThan(cleanDurability.severityScale);
 
-    const health = state.season.health[USER_TEAM]!.players[basePlayer.playerId]!;
+    const health = healthEntry(state, USER_TEAM, basePlayer.playerId);
     const context = {
       state: {
         ...state,
@@ -405,11 +473,11 @@ describe('hot seat health controls and depth', () => {
     const state = buildLeague();
     state.healthSettings = { injuryFrequency: 150, trainingStaffQuality: 'basic' };
     state.coaching.trainingIntensity = 'heavy';
-    const health = state.season.health[USER_TEAM]!;
+    const health = must(state.season.health[USER_TEAM], 'user team health');
     health.trainingLoad = 95;
     for (const player of userRoster(state)) {
       player.durability = { ...player.durability, rating: 45 };
-      const entry = health.players[player.playerId]!;
+      const entry = must(health.players[player.playerId], 'health entry');
       entry.fatigue = 90;
       entry.recentLoads = [
         { dayOffset: 1, minutes: 44 },
@@ -454,8 +522,7 @@ describe('hot seat health controls and depth', () => {
     expect(event.gamesOut).toBeGreaterThanOrEqual(1);
     expect(event.gamesOut).toBeLessThanOrEqual(82);
 
-    const box =
-      result.homeTeamId === USER_TEAM ? result.home : result.away;
+    const box = result.homeTeamId === USER_TEAM ? result.home : result.away;
     const line = box.players.find((player) => player.playerId === event.playerId);
     expect(line?.injuredInGame).toBe(true);
     expect(line?.seconds ?? 0).toBeGreaterThan(0);
@@ -480,8 +547,9 @@ describe('hot seat health controls and depth', () => {
     expect(healthAfter?.injuryGamesRemaining ?? 0).toBeGreaterThan(0);
     expect(healthAfter?.injuryLabel).toBe(event.injuryLabel);
     expect(hotSeatStateSchema.parse(found.state)).toEqual(found.state);
-    const totalPoints =
-      box.players.reduce((sum, player) => sum + player.points, 0);
-    expect(totalPoints).toBe(result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints);
+    const totalPoints = box.players.reduce((sum, player) => sum + player.points, 0);
+    expect(totalPoints).toBe(
+      result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints,
+    );
   });
 });

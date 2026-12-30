@@ -231,7 +231,7 @@
               <h3 class="hs-udfa-title">Undrafted pool</h3>
               <p class="hs-udfa-sub">
                 Invite prospects to summer league to see them against pros, then sign up to 3 UDFAs
-                — standard veteran-minimum deals or two-way slots ({udfaSignedCount}/3 signed ·{' '}
+                — standard veteran-minimum deals or two-way slots ({udfaSignedCount}/3 signed ·
                 {userTwoWayCount}/2 two-way slots used · {summerInvitesRemaining} invites left).
               </p>
             </div>
@@ -254,7 +254,7 @@
                     {s.primaryPosition} · {s.age} · {entry.report?.originLabel ?? s.compArchetype}
                   </span>
                   <span>
-                    Work ethic {scoreLabel(entry.report?.workEthicScore)} ·{' '}
+                    Work ethic {scoreLabel(entry.report?.workEthicScore)} ·
                     {entry.report?.injuryHistoryNote ?? 'Medicals pending'}
                   </span>
                   {#if line !== undefined}
@@ -373,8 +373,8 @@
         </div>
         {#if (draftBoard.historicalProspectCount ?? 0) > 0}
           <p class="hs-draft-era-badge">
-            {draftBoard.draftYear} real class · {draftBoard.historicalProspectCount} historical
-            prospects on the board
+            {draftBoard.draftYear} real class · {draftBoard.historicalProspectCount} historical prospects
+            on the board
           </p>
         {/if}
 
@@ -547,7 +547,7 @@
                     </span>
                   </div>
                   <p class="hs-scout-report-origin">
-                    {r.archetypeDetail} · {r.originLabel} ·{' '}
+                    {r.archetypeDetail} · {r.originLabel} ·
                     {s.primaryPosition} · Age {s.age}
                     {#if r.wingspanInches !== null}
                       · Wingspan {r.wingspanInches}″

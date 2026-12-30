@@ -8,6 +8,7 @@ import type {
   TradeProposal,
   TradeSide,
 } from '@hoop-rush/data-contracts';
+import { hotSeatPendingIncomingOffers } from '@hoop-rush/engine';
 import {
   assetShortLabel,
   formatMoneyForScenario,
@@ -127,40 +128,15 @@ export function incomingOfferExpiryLabel(offer: {
 }
 
 /**
- * Inbox offers that are actually live right now, mirroring the engine
- * expiry owner: same season, inside the window that created the offer,
- * inside its slot clock (never past the deadline), and still owned by
- * the teams that pitched them. Derived shop pitches are not included —
- * those live on the trade block with no clock.
+ * Inbox offers that are actually live right now. The engine owns the
+ * expiry and ownership rules (and the expiry-first ordering); derived
+ * shop pitches are not included — those live on the trade block with
+ * no clock.
  */
-export function liveHotSeatIncomingOffers(
-  run: HotSeatState,
-): readonly HotSeatIncomingTradeOffer[] {
-  const teamByPlayer = new Map(run.players.map((player) => [player.playerId as string, player.teamId]));
-  const ownerByAsset = new Map(run.draftAssets.map((asset) => [asset.pickId, asset.ownerTeamId]));
-  const ownershipStale = (offer: HotSeatIncomingTradeOffer): boolean =>
-    offer.proposal.sides.some(
-      (side) =>
-        side.playerIds.some((playerId) => teamByPlayer.get(playerId as string) !== side.teamId) ||
-        side.assetIds.some((assetId) => ownerByAsset.get(assetId) !== side.teamId),
-    );
-  return (run.incomingTradeOffers ?? [])
-    .filter((offer) => {
-      if (offer.status !== 'pending') return false;
-      if (offer.seasonKey !== run.seasonKey) return false;
-      if (ownershipStale(offer)) return false;
-      if (offer.marketWindow === 'offseason' || offer.expiresSlot === null) {
-        return run.phase === 'options-extensions-fa';
-      }
-      if (run.phase !== 'regular-season') return false;
-      if (run.season.completedRegularSlots >= run.header.tradeDeadlineSlot) return false;
-      return run.season.completedRegularSlots <= offer.expiresSlot;
-    })
-    .sort((left, right) => {
-      const leftSlot = left.expiresSlot ?? 99;
-      const rightSlot = right.expiresSlot ?? 99;
-      return leftSlot - rightSlot || left.offerId.localeCompare(right.offerId);
-    });
+export function liveHotSeatIncomingOffers(run: HotSeatState): readonly HotSeatIncomingTradeOffer[] {
+  // Legacy saves and partial test fixtures may omit the inbox entirely.
+  if (run.incomingTradeOffers.length === 0) return [];
+  return hotSeatPendingIncomingOffers(run);
 }
 
 export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {

@@ -31,6 +31,7 @@
     abbrOf,
     playerTagsById = undefined,
     assetTagsById = undefined,
+    frozenAssetIds = undefined,
     onTogglePlayer,
     onToggleAsset,
   }: {
@@ -48,6 +49,7 @@
     abbrOf: (id: string) => string;
     playerTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
     assetTagsById?: ReadonlyMap<string, readonly string[]> | undefined;
+    frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (playerId: string) => void;
     onToggleAsset: (assetId: string) => void;
   } = $props();
@@ -204,6 +206,7 @@
             {scenarioId}
             {abbrOf}
             tags={assetTagsById?.get(asset.pickId) ?? []}
+            frozen={frozenAssetIds?.has(asset.pickId) ?? false}
             onToggle={() => onToggleAsset(asset.pickId)}
           />
         {/each}

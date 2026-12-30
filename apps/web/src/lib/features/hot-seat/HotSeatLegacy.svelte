@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import type {
     HotSeatAwardWinner,
     HotSeatDraftLedgerEntry,
@@ -21,6 +22,7 @@
   import HotSeatTimeline from './HotSeatTimeline.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
   import { archiveLeaderGroups } from './hot-seat-leaders.ts';
+  import { revealTabPanel } from './hot-seat-motion.js';
   import {
     finalsMadeByUser,
     isGoldGrade,
@@ -44,6 +46,13 @@
 
   type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
   let section = $state<LegacySection>('archive');
+
+  let lastSection = section;
+  $effect(() => {
+    if (section === lastSection) return;
+    lastSection = section;
+    void tick().then(() => revealTabPanel(`hs-legacy-panel-${section}`));
+  });
 
   interface SeasonRecordRow {
     readonly seasonKey: string;
@@ -107,6 +116,21 @@
   const currentSeasonArchived = $derived(
     run.history.some((archive) => archive.seasonKey === run.seasonKey),
   );
+  const assessmentsBySeason = $derived(
+    new Map(run.seatAssessments.map((assessment) => [assessment.seasonKey, assessment])),
+  );
+
+  function archiveResultOf(archive: HotSeatState['history'][number], wonTitle: boolean): string {
+    if (wonTitle) return 'champion';
+    if (archive.userPlayoffFinish === 'finals') return 'finals';
+    if (archive.userPlayoffFinish === 'missed') return 'missed';
+    return 'playoffs';
+  }
+
+  function recordPctText(wins: number, losses: number): string {
+    const games = wins + losses;
+    return games > 0 ? winPctText(wins / games) : '—';
+  }
 
   const stretchBadges = $derived(
     run.header.stretchBadges.length > 0
@@ -329,7 +353,7 @@
     role="tabpanel"
     id={`hs-legacy-panel-${section}`}
     aria-labelledby={`hs-legacy-tab-${section}`}
-    class="min-w-0"
+    class="hs-tab-panel min-w-0"
   >
     {#key section}
       <div class="hs-enter min-w-0">
@@ -349,20 +373,34 @@
                 </div>
               </Panel>
             {:else}
-              {#each reversedHistory as archive (archive.seasonKey)}
+              {#each reversedHistory as archive, index (archive.seasonKey)}
                 {@const leaderGroups = archiveLeaderGroups(archive.leaders)}
                 {@const wonTitle = archive.championTeamId === run.userTeamId}
+                {@const assessment = assessmentsBySeason.get(archive.seasonKey) ?? null}
+                {@const archiveResult = archiveResultOf(archive, wonTitle)}
                 <Panel
                   as="article"
                   padding="md"
-                  class={`hs-glass grid gap-3${wonTitle ? ' border-l-[3px] border-l-[var(--hs-gold)]' : ''}`}
+                  class="hs-legacy-season hs-glass grid gap-3"
+                  data-result={archiveResult}
+                  style={`--i:${String(index)};`}
                 >
-                  <div class="flex flex-wrap items-center justify-between gap-2">
-                    <div class="flex flex-wrap items-baseline gap-3">
-                      <h3 class="hs-num m-0 text-2xl font-extrabold">{archive.seasonKey}</h3>
-                      <span class="hs-mono-num text-sm font-bold">
-                        {archive.userRegularWins}–{archive.userRegularLosses}
-                      </span>
+                  <div class="hs-legacy-season-head">
+                    <div class="hs-legacy-season-main">
+                      <div class="hs-legacy-season-year">
+                        <h3 class="hs-num hs-legacy-season-key">{archive.seasonKey}</h3>
+                        <span class="hs-legacy-season-record">
+                          <strong class="hs-mono-num">
+                            {archive.userRegularWins}–{archive.userRegularLosses}
+                          </strong>
+                          <small
+                            >{recordPctText(
+                              archive.userRegularWins,
+                              archive.userRegularLosses,
+                            )}</small
+                          >
+                        </span>
+                      </div>
                       <Badge
                         class={wonTitle ? 'hs-gold-seal' : undefined}
                         tone={wonTitle ? 'accent' : 'neutral'}
@@ -370,9 +408,29 @@
                         {playoffFinishLabel(archive.userPlayoffFinish)}
                       </Badge>
                     </div>
-                    <span class="font-mono text-xs text-[var(--hs-muted)]">
-                      Champion: {archive.championTeamName ?? '—'}
-                    </span>
+                    <div class="hs-legacy-season-side">
+                      {#if assessment !== null}
+                        {@const gradeGold = isGoldGrade(assessment.grade)}
+                        {@const gradeFired = assessment.fired || assessment.seatStatus === 'fired'}
+                        <span
+                          class={[
+                            'hs-legacy-season-grade',
+                            gradeGold
+                              ? 'hs-gold-seal'
+                              : gradeFired
+                                ? 'hs-legacy-season-grade-fired'
+                                : undefined,
+                          ]}
+                          title={`Ownership grade · ${assessment.score.toFixed(1)} / 100`}
+                        >
+                          <small>Grade</small>
+                          <strong class="hs-num">{assessment.grade}</strong>
+                        </span>
+                      {/if}
+                      <span class="hs-legacy-season-champ">
+                        Champion: <strong>{archive.championTeamName ?? '—'}</strong>
+                      </span>
+                    </div>
                   </div>
 
                   {#if leaderGroups.length > 0}
@@ -490,8 +548,12 @@
                 />
               {:else}
                 <div class="hs-legacy-banners">
-                  {#each titleSeasons as banner (banner.seasonKey)}
-                    <article class="hs-legacy-banner hs-gold-seal" data-tone="gold">
+                  {#each titleSeasons as banner, index (banner.seasonKey)}
+                    <article
+                      class="hs-legacy-banner hs-gold-seal"
+                      data-tone="gold"
+                      style={`--i:${String(index)};`}
+                    >
                       <span class="hs-legacy-banner-seal">
                         <Trophy size={13} aria-hidden="true" />
                         Champion
@@ -589,12 +651,13 @@
                 />
               {:else}
                 <div class="hs-legacy-reviews">
-                  {#each run.seatAssessments as assessment (assessment.assessmentId)}
+                  {#each run.seatAssessments as assessment, index (assessment.assessmentId)}
                     {@const gold = isGoldGrade(assessment.grade)}
                     {@const fired = assessment.fired || assessment.seatStatus === 'fired'}
                     <article
                       class={['hs-legacy-review', gold ? 'hs-gold-seal' : undefined]}
                       data-tone={gold ? 'gold' : fired ? 'fired' : 'cold'}
+                      style={`--i:${String(index)};`}
                     >
                       <div class="flex flex-wrap items-center justify-between gap-2">
                         <span class="hs-mono-num text-xs text-[var(--hs-muted)]">
@@ -716,7 +779,7 @@
                 />
               {:else}
                 <div class="hs-legacy-scenario-grid">
-                  {#each controller.records as record (record.scenarioId)}
+                  {#each controller.records as record, index (record.scenarioId)}
                     {@const meta = scenarioMetaOf(record.scenarioId)}
                     {@const best = record.best}
                     {@const final = record.final}
@@ -724,7 +787,7 @@
                       final === null
                         ? null
                         : (final.frozenOutcome.finalGrade ?? final.frozenOutcome.reportCard.grade)}
-                    <article class="hs-legacy-scenario-card">
+                    <article class="hs-legacy-scenario-card" style={`--i:${String(index)};`}>
                       <div class="min-w-0">
                         <p class="hs-kicker">{meta.seasonKey} · {meta.teamName}</p>
                         <h4 class="hs-heading m-0 mt-0.5">{meta.shortName}</h4>
@@ -899,6 +962,172 @@
     border-bottom: 1px solid var(--hs-line-soft);
   }
 
+  :global(.hs-legacy-season) {
+    position: relative;
+    overflow: hidden;
+    animation: hs-legacy-rise 380ms var(--hs-ease-out) calc(40ms + var(--i, 0) * 55ms) backwards;
+    transition:
+      transform var(--hs-dur-base) var(--hs-ease-out),
+      border-color var(--hs-dur-base) ease,
+      box-shadow var(--hs-dur-base) ease;
+  }
+
+  :global(.hs-legacy-season)::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--hs-line-strong);
+    opacity: 0.9;
+  }
+
+  :global(.hs-legacy-season[data-result='champion']) {
+    border-color: color-mix(in oklab, var(--hs-gold) 46%, var(--hs-line));
+    background:
+      radial-gradient(
+        72% 130% at 0% 0%,
+        color-mix(in oklab, var(--hs-gold) 14%, transparent) 0%,
+        transparent 64%
+      ),
+      linear-gradient(
+        180deg,
+        color-mix(in oklab, var(--hs-surface-2) 68%, var(--hs-surface-1)) 0%,
+        var(--hs-glass) 100%
+      );
+  }
+
+  :global(.hs-legacy-season[data-result='champion'])::before {
+    background: linear-gradient(180deg, var(--hs-gold-bright), var(--hs-gold));
+  }
+
+  :global(.hs-legacy-season[data-result='finals']) {
+    border-color: color-mix(in oklab, var(--hs-rim) 40%, var(--hs-line));
+  }
+
+  :global(.hs-legacy-season[data-result='finals'])::before,
+  :global(.hs-legacy-season[data-result='playoffs'])::before {
+    background: linear-gradient(
+      180deg,
+      var(--hs-rim),
+      color-mix(in oklab, var(--hs-rim) 55%, transparent)
+    );
+  }
+
+  :global(.hs-legacy-season[data-result='missed'])::before {
+    background: var(--hs-line-strong);
+  }
+
+  :global(.hs-legacy-season:hover) {
+    transform: translateY(-1px);
+    border-color: var(--hs-line-strong);
+    box-shadow:
+      inset 0 1px 0 rgb(243 241 235 / 0.08),
+      0 22px 44px -28px rgb(0 0 0 / 0.95);
+  }
+
+  .hs-legacy-season-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.55rem 1rem;
+  }
+
+  .hs-legacy-season-main {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.75rem;
+  }
+
+  .hs-legacy-season-year {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.3rem 0.7rem;
+  }
+
+  .hs-legacy-season-key {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 0.9;
+    font-weight: 800;
+    letter-spacing: -0.01em;
+  }
+
+  .hs-legacy-season-record {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    color: var(--hs-ink);
+    font-size: 0.92rem;
+    font-weight: 700;
+  }
+
+  .hs-legacy-season-record small {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-legacy-season-side {
+    display: flex;
+    min-width: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.45rem 0.7rem;
+  }
+
+  .hs-legacy-season-champ {
+    color: var(--hs-muted);
+    font-size: 0.72rem;
+    line-height: 1.25;
+  }
+
+  .hs-legacy-season-champ strong {
+    color: var(--hs-ink);
+    font-weight: 600;
+  }
+
+  .hs-legacy-season-grade {
+    display: inline-grid;
+    grid-template-columns: auto auto;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding: 0.28rem 0.55rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.26rem;
+    background: rgb(8 10 14 / 0.5);
+    color: var(--hs-ink);
+  }
+
+  .hs-legacy-season-grade small {
+    color: var(--hs-muted);
+    font-size: 0.6rem;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+  }
+
+  .hs-legacy-season-grade strong {
+    font-size: 1.05rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .hs-legacy-season-grade.hs-gold-seal {
+    border-color: color-mix(in oklab, var(--hs-gold) 72%, transparent);
+    color: var(--hs-gold-bright);
+  }
+
+  .hs-legacy-season-grade-fired {
+    border-color: color-mix(in oklab, var(--hs-bad) 55%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
+    color: #fca5a5;
+  }
+
   .hs-legacy-leaders {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -954,6 +1183,19 @@
       radial-gradient(130% 110% at 100% 0%, rgb(230 179 75 / 0.16) 0%, transparent 62%),
       linear-gradient(180deg, rgb(28 24 16 / 0.92) 0%, rgb(14 16 20 / 0.96) 100%);
     box-shadow: inset 0 1px 0 rgb(247 217 137 / 0.22);
+    animation: hs-legacy-rise 380ms var(--hs-ease-out) calc(40ms + var(--i, 0) * 55ms) backwards;
+    transition:
+      transform var(--hs-dur-base) var(--hs-ease-out),
+      border-color var(--hs-dur-base) ease,
+      box-shadow var(--hs-dur-base) ease;
+  }
+
+  .hs-legacy-banner:hover {
+    transform: translateY(-2px);
+    border-color: var(--hs-gold-bright);
+    box-shadow:
+      inset 0 1px 0 rgb(247 217 137 / 0.28),
+      0 18px 34px -22px rgb(230 179 75 / 0.35);
   }
 
   .hs-legacy-banner-seal {
@@ -1016,6 +1258,17 @@
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
+    animation: hs-legacy-rise 360ms var(--hs-ease-out) calc(40ms + var(--i, 0) * 55ms) backwards;
+    transition:
+      transform var(--hs-dur-base) var(--hs-ease-out),
+      border-color var(--hs-dur-base) ease,
+      box-shadow var(--hs-dur-base) ease;
+  }
+
+  .hs-legacy-review:hover {
+    transform: translateY(-1px);
+    border-color: var(--hs-line-strong);
+    box-shadow: 0 16px 30px -24px rgb(0 0 0 / 0.9);
   }
 
   .hs-legacy-review[data-tone='gold'] {
@@ -1066,6 +1319,28 @@
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
+    animation: hs-legacy-rise 360ms var(--hs-ease-out) calc(40ms + var(--i, 0) * 55ms) backwards;
+    transition:
+      transform var(--hs-dur-base) var(--hs-ease-out),
+      border-color var(--hs-dur-base) ease,
+      box-shadow var(--hs-dur-base) ease;
+  }
+
+  .hs-legacy-scenario-card:hover {
+    transform: translateY(-1px);
+    border-color: var(--hs-line-strong);
+    box-shadow: 0 16px 30px -24px rgb(0 0 0 / 0.9);
+  }
+
+  @keyframes hs-legacy-rise {
+    from {
+      opacity: 0;
+      transform: translateY(7px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
   }
 
   .hs-legacy-scenario-stats {
@@ -1097,6 +1372,15 @@
   }
 
   @media (max-width: 520px) {
+    .hs-legacy-season-head {
+      align-items: flex-start;
+    }
+
+    .hs-legacy-season-side {
+      width: 100%;
+      justify-content: space-between;
+    }
+
     .hs-legacy-leaders {
       grid-template-columns: 1fr;
     }
@@ -1119,9 +1403,28 @@
     }
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    :global(.hs-legacy-season),
+    .hs-legacy-banner,
+    .hs-legacy-review,
+    .hs-legacy-scenario-card {
+      animation: none !important;
+      transition: none !important;
+    }
+  }
+
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
+    .hs-legacy-season-key {
+      font-size: 1.85rem;
+    }
+    .hs-legacy-season-record {
+      font-size: 1.02rem;
+    }
+    .hs-legacy-season-champ {
+      font-size: 0.86rem;
+    }
     .hs-legacy-leaders {
       gap: 0.61rem;
       padding: 0.671rem 0.793rem;

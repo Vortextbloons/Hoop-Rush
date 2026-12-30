@@ -272,6 +272,7 @@ export {
 } from './modes/full-court/playoffs.ts';
 export * from './profile.ts';
 export * from './draft-lab/index.ts';
+export * from './prospect-gen/index.ts';
 export * from './trade/index.ts';
 export * from './offseason/index.ts';
 export * from './modes/hot-seat/index.ts';

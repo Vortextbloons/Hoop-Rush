@@ -12,6 +12,8 @@ import {
   type HotSeatRosterSlot,
   type HotSeatState,
 } from '@hoop-rush/data-contracts';
+import { offseasonCapRulesFor } from '../../offseason/index.ts';
+import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import { hotSeatPatienceAfterTeamMove } from './patience.ts';
 import { hotSeatLedgerEntryId } from './seeds.ts';
 import { compareIds } from './util.ts';
@@ -25,10 +27,53 @@ import { compareIds } from './util.ts';
  * 10-day, and two-way deals are exception deals by construction.
  */
 
+/**
+ * Opening-season (static minimum) reference prices. Live signings price
+ * from the dynamic per-season minimum below so later seasons grow with
+ * the cap; these constants stay for callers that need the base value.
+ */
 export const HOT_SEAT_TWO_WAY_SALARY_DOLLARS = Math.round(OFFSEASON_VETERAN_MINIMUM_DOLLARS / 2);
 export const HOT_SEAT_TEN_DAY_SALARY_DOLLARS = Math.round(
   (OFFSEASON_VETERAN_MINIMUM_DOLLARS * HOT_SEAT_TEN_DAY_SLOTS) / 180,
 );
+
+/** Dynamic veteran minimum for a season, grown from the run's opening season. */
+export function hotSeatVeteranMinimumDollarsForSeason(
+  seasonYear: number,
+  baseSeasonYear: number,
+): number {
+  return offseasonCapRulesFor(seasonYear, baseSeasonYear).veteranMinimumDollars;
+}
+
+export function hotSeatTwoWaySalaryDollarsForSeason(
+  seasonYear: number,
+  baseSeasonYear: number,
+): number {
+  return Math.round(hotSeatVeteranMinimumDollarsForSeason(seasonYear, baseSeasonYear) / 2);
+}
+
+export function hotSeatTenDaySalaryDollarsForSeason(
+  seasonYear: number,
+  baseSeasonYear: number,
+): number {
+  return Math.round(
+    (hotSeatVeteranMinimumDollarsForSeason(seasonYear, baseSeasonYear) * HOT_SEAT_TEN_DAY_SLOTS) /
+      180,
+  );
+}
+
+/** Dynamic veteran minimum for the state's season, grown from its opening season. */
+export function hotSeatVeteranMinimumDollarsForState(state: HotSeatState): number {
+  return hotSeatVeteranMinimumDollarsForSeason(state.seasonYear, state.header.startedSeasonYear);
+}
+
+export function hotSeatTwoWaySalaryDollarsForState(state: HotSeatState): number {
+  return hotSeatTwoWaySalaryDollarsForSeason(state.seasonYear, state.header.startedSeasonYear);
+}
+
+export function hotSeatTenDaySalaryDollarsForState(state: HotSeatState): number {
+  return hotSeatTenDaySalaryDollarsForSeason(state.seasonYear, state.header.startedSeasonYear);
+}
 
 export interface HotSeatRosterCounts {
   readonly standard: number;
@@ -251,6 +296,18 @@ export function signFreeAgentToTeam(input: {
   }
   const counts = rosterCountsForTeam(state, teamId);
   const previousTeamId = player.teamId;
+  const nextSalaryDollars =
+    contractKind === 'standard-minimum'
+      ? hotSeatVeteranMinimumDollarsForState(state)
+      : contractKind === 'ten-day'
+        ? hotSeatTenDaySalaryDollarsForState(state)
+        : hotSeatTwoWaySalaryDollarsForState(state);
+  const hardCapMessage = hotSeatHardCapViolationMessage(
+    state,
+    teamId,
+    hotSeatTeamPayrollDollars(state, teamId) + nextSalaryDollars,
+  );
+  if (hardCapMessage !== null) throw new Error(`hot seat roster: ${hardCapMessage}`);
   let expiresAtSlot: number | null = null;
   if (contractKind === 'standard-minimum') {
     if (counts.standardSlotsUsed >= HOT_SEAT_MAX_ROSTER_SIZE) {
@@ -260,7 +317,7 @@ export function signFreeAgentToTeam(input: {
     }
     const years = Math.max(1, Math.min(2, Math.round(input.years ?? 1)));
     player.contract = {
-      salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+      salaryDollars: nextSalaryDollars,
       yearsRemaining: years,
       optionType: 'none',
       rookieScale: false,
@@ -290,7 +347,7 @@ export function signFreeAgentToTeam(input: {
     }
     expiresAtSlot = state.season.completedRegularSlots + HOT_SEAT_TEN_DAY_SLOTS;
     player.contract = {
-      salaryDollars: HOT_SEAT_TEN_DAY_SALARY_DOLLARS,
+      salaryDollars: nextSalaryDollars,
       yearsRemaining: 1,
       optionType: 'none',
       rookieScale: false,
@@ -310,7 +367,7 @@ export function signFreeAgentToTeam(input: {
     const reason = twoWayEligibilityReason(player);
     if (reason !== null) throw new Error(`hot seat roster: ${reason}`);
     player.contract = {
-      salaryDollars: HOT_SEAT_TWO_WAY_SALARY_DOLLARS,
+      salaryDollars: nextSalaryDollars,
       yearsRemaining: 1,
       optionType: 'none',
       rookieScale: false,
@@ -370,7 +427,10 @@ export function convertRosterSlot(input: {
     if (reason !== null) throw new Error(`hot seat roster: ${reason}`);
     player.contract = {
       ...player.contract,
-      salaryDollars: Math.min(player.contract.salaryDollars, HOT_SEAT_TWO_WAY_SALARY_DOLLARS),
+      salaryDollars: Math.min(
+        player.contract.salaryDollars,
+        hotSeatTwoWaySalaryDollarsForState(state),
+      ),
       yearsRemaining: 1,
       signedSeasonKey: state.seasonKey,
     };
@@ -383,9 +443,16 @@ export function convertRosterSlot(input: {
         `hot seat roster: standard slots are full (${String(HOT_SEAT_MAX_ROSTER_SIZE)}-${String(HOT_SEAT_MAX_ROSTER_SIZE)}); waive a player first`,
       );
     }
+    const nextSalaryDollars = hotSeatVeteranMinimumDollarsForState(state);
+    const hardCapMessage = hotSeatHardCapViolationMessage(
+      state,
+      teamId,
+      hotSeatTeamPayrollDollars(state, teamId) - player.contract.salaryDollars + nextSalaryDollars,
+    );
+    if (hardCapMessage !== null) throw new Error(`hot seat roster: ${hardCapMessage}`);
     if (current === 'two-way') {
       player.contract = {
-        salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+        salaryDollars: nextSalaryDollars,
         yearsRemaining: 1,
         optionType: 'none',
         rookieScale: false,
@@ -396,7 +463,7 @@ export function convertRosterSlot(input: {
     } else {
       player.contract = {
         ...player.contract,
-        salaryDollars: OFFSEASON_VETERAN_MINIMUM_DOLLARS,
+        salaryDollars: nextSalaryDollars,
         yearsRemaining: Math.max(1, player.contract.yearsRemaining),
         contractType: 'veteran-minimum',
         signedSeasonKey: state.seasonKey,

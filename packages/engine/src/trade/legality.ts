@@ -37,6 +37,7 @@ export type TradeViolationCode =
   | 'first-apron-matching'
   | 'second-apron-matching'
   | 'second-apron-aggregation'
+  | 'second-apron-pick-frozen'
   | 'stepien-rule';
 
 export interface TradeViolation {
@@ -167,6 +168,10 @@ interface StructuralMaps {
   readonly teamById: ReadonlyMap<string, TradeLeagueSnapshot['teams'][number]>;
   readonly playerById: ReadonlyMap<string, TradePlayer>;
   readonly assetOwnerById: ReadonlyMap<string, string>;
+  readonly assetById: ReadonlyMap<
+    string,
+    TradeLeagueSnapshot['teams'][number]['draftAssets'][number]
+  >;
 }
 
 interface StructuralData extends StructuralMaps {
@@ -179,12 +184,14 @@ function buildStructuralData(snapshot: TradeLeagueSnapshot): StructuralData {
   const teamById = new Map<string, TradeLeagueSnapshot['teams'][number]>();
   const playerById = new Map<string, TradePlayer>();
   const assetOwnerById = new Map<string, string>();
+  const assetById = new Map<string, TradeLeagueSnapshot['teams'][number]['draftAssets'][number]>();
   const payrollByTeam = new Map<string, number>();
   for (const team of snapshot.teams) {
     teamById.set(team.teamId, team);
     payrollByTeam.set(team.teamId, 0);
     for (const asset of team.draftAssets) {
       assetOwnerById.set(asset.assetId, team.teamId);
+      assetById.set(asset.assetId, asset);
     }
   }
   for (const player of snapshot.players) {
@@ -196,7 +203,7 @@ function buildStructuralData(snapshot: TradeLeagueSnapshot): StructuralData {
       );
     }
   }
-  return { teamById, playerById, assetOwnerById, payrollByTeam };
+  return { teamById, playerById, assetOwnerById, assetById, payrollByTeam };
 }
 
 function structuralDataFor(snapshot: TradeLeagueSnapshot): StructuralData {
@@ -406,6 +413,24 @@ export function validateTrade(
           message: `${team.displayName} projects over the second apron and cannot aggregate ${String(outgoingPlayers.length)} outgoing salaries (${formatTradeDollars(outgoingSalaryDollars)} combined, largest single ${formatTradeDollars(largestSingleOutgoing)}) to match ${formatTradeDollars(incomingSalaryDollars)} incoming.`,
         });
       }
+    }
+
+    const frozenAssetIds = new Set(snapshot.frozenPickAssetIds ?? []);
+    for (const assetId of side.assetIds) {
+      if (!frozenAssetIds.has(assetId)) continue;
+      const asset = maps.assetById.get(assetId);
+      const yearLabel = asset === undefined ? '' : `${String(asset.year)} `;
+      const original =
+        asset?.kind === 'pick'
+          ? (maps.teamById.get(asset.originalTeamId)?.displayName ?? asset.originalTeamId)
+          : asset?.kind === 'swap'
+            ? (maps.teamById.get(asset.counterpartyTeamId)?.displayName ?? asset.counterpartyTeamId)
+            : team.displayName;
+      teamViolations.push({
+        code: 'second-apron-pick-frozen',
+        teamId: side.teamId,
+        message: `${team.displayName} cannot trade the frozen ${yearLabel}first-round pick (${original}): exceeding the second apron freezes it to the end of round one in the ${yearLabel.trim()} draft.`,
+      });
     }
 
     const outgoingAssetIds = new Set(side.assetIds);

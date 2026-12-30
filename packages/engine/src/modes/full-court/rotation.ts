@@ -145,6 +145,7 @@ export interface FullCourtRotationPlan {
   readonly stamina: readonly FullCourtStaminaProfile[];
   readonly requestedSeconds: readonly number[];
   readonly targetSeconds: readonly number[];
+  readonly hardCapSeconds?: readonly (number | null)[];
   readonly priorities: readonly number[];
   readonly startingSlots: readonly number[];
   readonly closingSlots: readonly number[];
@@ -743,6 +744,18 @@ export function resolveRotationPlan(
     });
   }
 
+  const hardCapSeconds: (number | null)[] = roster.map((player) => {
+    const minutes = input.minuteLimits?.[player.playerId];
+    if (minutes === undefined) return null;
+    if (!Number.isFinite(minutes) || minutes < 0 || minutes > FULL_COURT_MAX_PLAYER_MINUTES) {
+      throw new FullCourtSetupError(
+        'invalid-target',
+        `minute limit for ${player.playerId} must be in 0..${String(FULL_COURT_MAX_PLAYER_MINUTES)}, got ${String(minutes)}`,
+      );
+    }
+    return Math.round(minutes * 60);
+  });
+
   return {
     roster,
     playerKeys: roster.map((player) => player.playerVersionId ?? player.playerId),
@@ -751,6 +764,7 @@ export function resolveRotationPlan(
     stamina,
     requestedSeconds,
     targetSeconds,
+    hardCapSeconds,
     priorities,
     startingSlots,
     closingSlots,
@@ -795,7 +809,32 @@ export function unitNameForPlayerIds(
 }
 
 export type FullCourtSubstitutionReason =
-  'foul-out' | 'injury' | 'fatigue' | 'minute-target' | 'closing-five' | 'emergency-continuation';
+  | 'foul-out'
+  | 'injury'
+  | 'fatigue'
+  | 'minute-target'
+  | 'minute-limit'
+  | 'closing-five'
+  | 'emergency-continuation';
+
+export const FULL_COURT_HARD_CAP_BUFFER_SECONDS = 60;
+
+export function fullCourtHardCapSecondsAt(capSeconds: number, period: number): number {
+  return capSeconds + Math.max(0, period - 3) * FULL_COURT_OVERTIME_PLAYER_SECONDS;
+}
+
+export function fullCourtHardCapReached(
+  plan: FullCourtRotationPlan,
+  index: number,
+  playedSeconds: number,
+  period: number,
+): boolean {
+  const cap = plan.hardCapSeconds?.[index];
+  if (cap === undefined || cap === null || playedSeconds <= 0) return false;
+  return (
+    playedSeconds >= fullCourtHardCapSecondsAt(cap, period) - FULL_COURT_HARD_CAP_BUFFER_SECONDS
+  );
+}
 
 export interface FullCourtRotationSnapshot {
   readonly plan: FullCourtRotationPlan;
@@ -836,7 +875,10 @@ export function isClosingWindow(context: FullCourtRotationContext): boolean {
   );
 }
 
-function benchCandidates(snapshot: FullCourtRotationSnapshot): number[] {
+function benchCandidates(
+  snapshot: FullCourtRotationSnapshot,
+  excluded?: (index: number) => boolean,
+): number[] {
   const onCourt = new Set(snapshot.slots);
   const result: number[] = [];
   for (let index = 0; index < snapshot.plan.roster.length; index += 1) {
@@ -844,6 +886,7 @@ function benchCandidates(snapshot: FullCourtRotationSnapshot): number[] {
     if (snapshot.plan.available[index] !== true) continue;
     if (snapshot.injured?.[index] === true) continue;
     if ((snapshot.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT) continue;
+    if (excluded?.(index) === true) continue;
     result.push(index);
   }
   return result;
@@ -948,9 +991,10 @@ function withScorerCoverage(
   snapshot: FullCourtRotationSnapshot,
   decision: Extract<FullCourtSubstitutionDecision, { kind: 'swap' }>,
   allowedIncoming?: ReadonlySet<number>,
+  excluded?: (index: number) => boolean,
 ): FullCourtSubstitutionDecision | null {
   if (!benchesLastScorer(snapshot, decision.outIndex, decision.inIndex)) return decision;
-  const candidates = benchCandidates(snapshot).filter(
+  const candidates = benchCandidates(snapshot, excluded).filter(
     (index) =>
       snapshot.plan.scorerIndices.includes(index) &&
       (allowedIncoming === undefined || allowedIncoming.has(index)),
@@ -969,7 +1013,14 @@ export function planSubstitution(
   _retiredRuleState?: unknown,
 ): FullCourtSubstitutionDecision {
   void _retiredRuleState;
-  const bench = benchCandidates(snapshot);
+  const atHardCap = (index: number): boolean =>
+    fullCourtHardCapReached(
+      snapshot.plan,
+      index,
+      snapshot.playedSeconds[index] ?? 0,
+      context.period,
+    );
+  const bench = benchCandidates(snapshot, atHardCap);
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
     if (snapshot.injured?.[outIndex] !== true) continue;
@@ -993,6 +1044,16 @@ export function planSubstitution(
         : pickByPriority(snapshot, candidates);
     if (replacement === null) return { kind: 'emergency', playerIndex: outIndex };
     return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'foul-out' };
+  }
+
+  for (const [slot, outIndex] of snapshot.slots.entries()) {
+    if (!atHardCap(outIndex)) continue;
+    if (!mayLeave(snapshot, outIndex)) continue;
+    const candidates = slotCandidatesFor(snapshot, slot, bench);
+    const byNeed = pickHighestNeed(snapshot, candidates);
+    const replacement = byNeed ?? pickByPriority(snapshot, candidates);
+    if (replacement === null) continue;
+    return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'minute-limit' };
   }
 
   for (const [slot, outIndex] of snapshot.slots.entries()) {
@@ -1032,6 +1093,7 @@ export function planSubstitution(
         snapshot,
         { kind: 'swap', slot: outSlot, outIndex, inIndex: incoming, reason: 'closing-five' },
         new Set(closing),
+        atHardCap,
       );
       if (covered === null) break;
       return covered;
@@ -1069,13 +1131,18 @@ export function planSubstitution(
         incomingDeviation = deviation;
       }
       if (incoming !== null) {
-        const covered = withScorerCoverage(snapshot, {
-          kind: 'swap',
-          slot: outSlot,
-          outIndex,
-          inIndex: incoming,
-          reason: 'minute-target',
-        });
+        const covered = withScorerCoverage(
+          snapshot,
+          {
+            kind: 'swap',
+            slot: outSlot,
+            outIndex,
+            inIndex: incoming,
+            reason: 'minute-target',
+          },
+          undefined,
+          atHardCap,
+        );
         if (covered !== null) return covered;
       }
     }
@@ -1100,13 +1167,18 @@ export function planSubstitution(
     fresh = pickFreshest(snapshot, bench, threshold);
   }
   if (fresh === null) return { kind: 'none' };
-  const covered = withScorerCoverage(snapshot, {
-    kind: 'swap',
-    slot: tiredSlot,
-    outIndex: tiredIndex,
-    inIndex: fresh,
-    reason: 'fatigue',
-  });
+  const covered = withScorerCoverage(
+    snapshot,
+    {
+      kind: 'swap',
+      slot: tiredSlot,
+      outIndex: tiredIndex,
+      inIndex: fresh,
+      reason: 'fatigue',
+    },
+    undefined,
+    atHardCap,
+  );
   return covered ?? { kind: 'none' };
 }
 

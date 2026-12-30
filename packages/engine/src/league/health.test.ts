@@ -21,12 +21,11 @@ describe('league health depth', () => {
   test('default injury probability stays compatible while modifiers scale it', () => {
     const base = leagueInjuryProbability(PLAYER, 30, 40, 1, false);
     expect(base).toBeCloseTo(0.012, 6);
-    expect(
-      leagueInjuryProbability(PLAYER, 30, 40, 1, false, { frequencyScale: 0.55 }),
-    ).toBeCloseTo(base * 0.55, 6);
-    expect(
-      leagueInjuryProbability(PLAYER, 30, 40, 1, false, { frequencyScale: 0 }),
-    ).toBe(0);
+    expect(leagueInjuryProbability(PLAYER, 30, 40, 1, false, { frequencyScale: 0.55 })).toBeCloseTo(
+      base * 0.55,
+      6,
+    );
+    expect(leagueInjuryProbability(PLAYER, 30, 40, 1, false, { frequencyScale: 0 })).toBe(0);
     expect(
       leagueInjuryProbability(PLAYER, 30, 40, 1, false, {
         staffRiskScale: 1.3,

@@ -9,6 +9,7 @@ import {
   canonicalJson,
   fnv1a32,
   franchiseAbbreviation,
+  franchiseIdSchema,
   hex32,
   tradeOfferSchema,
 } from '@hoop-rush/data-contracts';
@@ -514,7 +515,7 @@ function considerVariant(
       });
       const offer: TradeOffer = {
         offerId: `offer-${hex32(fnv1a32(offerKey))}`,
-        shopTeamId: proposal.sides[0]?.teamId ?? shopTeamId,
+        shopTeamId: franchiseIdSchema.parse(proposal.sides[0]?.teamId ?? shopTeamId),
         partnerTeamId: proposal.sides[1]?.teamId ?? partnerTeamId,
         partnerPersonality: partnerEvaluation.personality,
         proposal,

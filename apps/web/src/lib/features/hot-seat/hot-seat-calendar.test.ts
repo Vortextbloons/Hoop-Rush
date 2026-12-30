@@ -192,7 +192,7 @@ describe('buildHotSeatCalendar', () => {
     expect(model.games[0]?.result).toBe('loss');
     expect(model.games[0]?.scoreLabel).toBe('90–120');
     expect(model.games[0]?.playedGame?.gameId).toBe('legacy-summary-id');
-    expect(model.games[0]?.detailLabel).toBe(`${opponent?.abbreviation} 1–0`);
+    expect(model.games[0]?.detailLabel).toBe(`${opponent?.abbreviation ?? ''} 1–0`);
     expect(model.games[0]?.tooltip).toContain('L 90–120');
     expect(model.games[1]?.playedGame).toBeNull();
   });

@@ -118,6 +118,15 @@ export {
 } from './seeds.ts';
 export { seasonKeyForYear } from './util.ts';
 export {
+  activeFrozenFirstRoundPicks,
+  applyActiveFrozenPickToCapSheet,
+  frozenPenaltyYearForTeam,
+  frozenPickAssetIdsForState,
+  nextUnconsumedDraftYear,
+  syncSecondApronPickFreezes,
+  type FrozenFirstRoundPick,
+} from './hard-cap.ts';
+export {
   getHotSeatScenarioRule,
   scenarioCoreStatus,
   scenarioMandateFor,

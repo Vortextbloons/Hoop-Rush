@@ -99,6 +99,8 @@ export const tradeLeagueSnapshotSchema = z
     schemaVersion: z.literal(TRADE_SCHEMA_VERSION),
     seasonYear: z.number().int().min(1900).max(2100),
     apronThresholds: tradeApronThresholdsSchema.optional(),
+    /** Draft assets frozen by the second-apron pick penalty; they cannot be traded. */
+    frozenPickAssetIds: z.array(tradeAssetIdSchema).max(64).optional(),
     teams: z.array(tradeTeamSchema).min(2).max(30),
     players: z.array(tradePlayerSchema).min(1),
   })
@@ -158,6 +160,17 @@ export const tradeLeagueSnapshotSchema = z
             `swap ${asset.assetId} references unknown counterparty ${asset.counterpartyTeamId}`,
           );
         }
+      }
+    }
+
+    const frozenSeen = new Set<string>();
+    for (const frozenId of snapshot.frozenPickAssetIds ?? []) {
+      if (frozenSeen.has(frozenId)) {
+        addIssue(ctx, `duplicate frozen pick asset ${frozenId}`);
+      }
+      frozenSeen.add(frozenId);
+      if (!assetIds.has(frozenId)) {
+        addIssue(ctx, `frozen pick asset ${frozenId} is not in the snapshot`);
       }
     }
   });

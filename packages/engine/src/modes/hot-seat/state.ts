@@ -470,6 +470,8 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
     healthSettings: { ...HOT_SEAT_DEFAULT_HEALTH_SETTINGS },
     buyouts: [],
     freeAgentPlayers: [],
+    hardCapLocks: [],
+    frozenFirstRoundPicks: [],
   };
   return hotSeatStateSchema.parse(state);
 }

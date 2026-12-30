@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { Dialog } from 'bits-ui';
   import type {
     HotSeatGameBoxScoreLine,
@@ -22,6 +23,7 @@
   import HotSeatStandings from './HotSeatStandings.svelte';
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { revealTabPanel } from './hot-seat-motion.js';
   import { regularSeasonPacingOf } from './hot-seat-presentation.js';
 
   let {
@@ -37,6 +39,13 @@
   let section = $state<LeagueSection>(
     run.playoffs !== null && run.playoffs.series.length > 0 ? 'playoffs' : 'standings',
   );
+
+  let lastSection = section;
+  $effect(() => {
+    if (section === lastSection) return;
+    lastSection = section;
+    void tick().then(() => revealTabPanel(`hs-league-panel-${section}`));
+  });
 
   const standings = $derived(controller.standings);
   const standingsLoading = $derived(controller.queryLoading['standings'] === true);
@@ -210,7 +219,7 @@
     role="tabpanel"
     id={`hs-league-panel-${section}`}
     aria-labelledby={`hs-league-tab-${section}`}
-    class="min-w-0"
+    class="hs-tab-panel min-w-0"
   >
     {#key section}
       <div class="hs-enter min-w-0">

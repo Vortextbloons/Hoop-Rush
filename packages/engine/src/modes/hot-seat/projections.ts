@@ -10,6 +10,7 @@ import {
 import { computeLeagueStandings, type LeagueStandingRow } from '../../league/season.ts';
 import { createTradeLeagueIndex, type TradeLeagueIndex } from '../../trade/valuation.ts';
 import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../../offseason/index.ts';
+import { frozenPickAssetIdsForState } from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function playoffTeamsPerConferenceFor(
@@ -122,9 +123,16 @@ export function toTradeLeagueSnapshot(state: HotSeatState): TradeLeagueSnapshot 
       },
     }));
   const rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
+  const snapshotAssetIds = new Set(
+    teams.flatMap((team) => team.draftAssets.map((asset) => asset.assetId)),
+  );
+  const frozenPickAssetIds = frozenPickAssetIdsForState(state).filter((assetId) =>
+    snapshotAssetIds.has(assetId),
+  );
   return tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear: state.seasonYear,
+    ...(frozenPickAssetIds.length > 0 ? { frozenPickAssetIds } : {}),
     apronThresholds: {
       salaryCapDollars: rules.salaryCapDollars,
       firstApronDollars: rules.firstApronDollars,

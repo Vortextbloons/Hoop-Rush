@@ -3,6 +3,7 @@ import type { SimulationPlayer } from '@hoop-rush/data-contracts';
 import {
   FULL_COURT_FOUL_LIMIT,
   FULL_COURT_FATIGUE_STEPS,
+  FULL_COURT_HARD_CAP_BUFFER_SECONDS,
   FULL_COURT_MAX_PLAYER_SECONDS,
   FULL_COURT_MAX_ROSTER,
   FULL_COURT_MIN_ROSTER,
@@ -16,6 +17,7 @@ import {
   fatigueLevelOf,
   fatiguePenaltyOf,
   fatiguedPlayer,
+  fullCourtHardCapReached,
   isClosingWindow,
   planSubstitution,
   projectFullCourtRotation,
@@ -686,6 +688,40 @@ describe('substitution decisions', () => {
     if (decision.kind !== 'swap') return;
     expect(decision.reason).toBe('minute-target');
     expect(decision.outIndex).toBe(0);
+  });
+
+  it('enforces a hard minute limit ahead of the pace target', () => {
+    const roster = fullCourtTestRoster('cap', 9);
+    const capped = roster[0];
+    if (capped === undefined) throw new Error('fixture missing');
+    const plan = resolveRotationPlan(roster, { minuteLimits: { [capped.playerId]: 22 } });
+    expect(plan.hardCapSeconds?.[0]).toBe(22 * 60);
+    expect(plan.hardCapSeconds?.[1]).toBeNull();
+
+    const playedSeconds = plan.roster.map((_player, index) => (index === 0 ? 22 * 60 - 30 : 0));
+    const decision = planSubstitution(snapshotOfPlan(plan, { playedSeconds }), EARLY);
+    expect(decision.kind).toBe('swap');
+    if (decision.kind !== 'swap') return;
+    expect(decision.reason).toBe('minute-limit');
+    expect(decision.outIndex).toBe(0);
+  });
+
+  it('allows one overtime period of grace above a hard minute limit', () => {
+    const roster = fullCourtTestRoster('capot', 9);
+    const capped = roster[0];
+    if (capped === undefined) throw new Error('fixture missing');
+    const plan = resolveRotationPlan(roster, { minuteLimits: { [capped.playerId]: 22 } });
+    const cap = 22 * 60;
+    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS - 1, 0)).toBe(
+      false,
+    );
+    expect(fullCourtHardCapReached(plan, 0, cap - FULL_COURT_HARD_CAP_BUFFER_SECONDS, 0)).toBe(
+      true,
+    );
+    expect(fullCourtHardCapReached(plan, 0, cap + 5 * 60 - 1, 4)).toBe(true);
+    expect(fullCourtHardCapReached(plan, 0, cap + 3 * 60, 4)).toBe(false);
+    expect(fullCourtHardCapReached(plan, 1, 48 * 60, 0)).toBe(false);
+    expect(fullCourtHardCapReached(plan, 0, 0, 0)).toBe(false);
   });
 
   it('never removes an emergency continuation player', () => {

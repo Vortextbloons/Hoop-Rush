@@ -239,7 +239,7 @@ export function advanceHotSeatPlayoffs(
       profile,
       context,
       budget === Number.POSITIVE_INFINITY ? undefined : budget - gamesSimulated,
-      options?.record === true,
+      options.record === true,
     );
     gamesSimulated += step.gamesSimulated;
     userGamesSimulated += step.userGamesSimulated;

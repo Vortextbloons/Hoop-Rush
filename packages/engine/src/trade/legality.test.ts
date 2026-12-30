@@ -357,16 +357,25 @@ describe('trade structure validation', () => {
     expect(codesFor(makeProposal({ firstTeamId: 'alpha', secondTeamId: 'beta' }))).toContain(
       'empty-trade',
     );
-    expect(
-      codesFor(
-        makeProposal({
-          firstTeamId: 'alpha',
-          firstPlayerIds: ['p-a'],
-          secondTeamId: 'alpha',
-          secondPlayerIds: ['p-a'],
-        }),
-      ),
-    ).toContain('same-team');
+    // The runtime proposal schema refuses duplicate teams outright, so
+    // the schema-built helper throws before legality ever runs.
+    expect(() =>
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstPlayerIds: ['p-a'],
+        secondTeamId: 'alpha',
+        secondPlayerIds: ['p-a'],
+      }),
+    ).toThrow('duplicate trade team alpha');
+    // An unparsed same-team proposal still reaches the verdict layer,
+    // which rejects it as a same-team trade.
+    const sameTeamProposal = {
+      sides: [
+        { teamId: 'alpha', playerIds: ['p-a'], assetIds: [] },
+        { teamId: 'alpha', playerIds: ['p-a'], assetIds: [] },
+      ],
+    } as unknown as ReturnType<typeof makeProposal>;
+    expect(codesFor(sameTeamProposal)).toContain('same-team');
     expect(
       codesFor(
         makeProposal({
@@ -523,5 +532,59 @@ describe('trade structure validation', () => {
       }),
     );
     expect(replaced.legal).toBe(true);
+  });
+
+  it('blocks trading a frozen first-round pick and names the penalty year', () => {
+    const frozenSnapshot = makeTradeSnapshot({
+      seasonYear: 2026,
+      frozenPickAssetIds: ['a-2027-r1'],
+      teams: [
+        {
+          teamId: 'alpha',
+          displayName: 'Alpha',
+          draftAssets: [
+            makePickAsset({ assetId: 'a-2027-r1', originalTeamId: 'alpha', year: 2027 }),
+            makePickAsset({ assetId: 'a-2028-r1', originalTeamId: 'alpha', year: 2028 }),
+            makePickAsset({ assetId: 'a-2029-r1', originalTeamId: 'alpha', year: 2029 }),
+          ],
+        },
+        {
+          teamId: 'beta',
+          displayName: 'Beta',
+          draftAssets: [
+            makePickAsset({ assetId: 'b-2027-r1', originalTeamId: 'beta', year: 2027 }),
+          ],
+        },
+      ],
+      players: [
+        { id: 'p-a', teamId: 'alpha', overall: 80, salaryDollars: 10_000_000 },
+        { id: 'p-b', teamId: 'beta', overall: 80, salaryDollars: 10_000_000 },
+      ],
+    });
+    const frozen = validateTrade(
+      frozenSnapshot,
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstAssetIds: ['a-2027-r1'],
+        secondTeamId: 'beta',
+      }),
+    );
+    expect(frozen.legal).toBe(false);
+    const violation = frozen.violations.find((entry) => entry.code === 'second-apron-pick-frozen');
+    expect(violation?.teamId).toBe('alpha');
+    expect(violation?.message).toContain('Alpha');
+    expect(violation?.message).toContain('2027');
+    expect(violation?.message).toContain('frozen');
+
+    // A different first-rounder from the same team is not frozen.
+    const unfrozen = validateTrade(
+      frozenSnapshot,
+      makeProposal({
+        firstTeamId: 'alpha',
+        firstAssetIds: ['a-2029-r1'],
+        secondTeamId: 'beta',
+      }),
+    );
+    expect(unfrozen.legal).toBe(true);
   });
 });

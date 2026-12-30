@@ -456,9 +456,7 @@ export function resolveHotSeatRotation(
   const fullPlan =
     hasTargets &&
     roster.length > 0 &&
-    roster.every(
-      (player) => storedTargets !== undefined && Object.hasOwn(storedTargets, player.playerId),
-    );
+    roster.every((player) => Object.hasOwn(storedTargets, player.playerId));
   let resolvedForAvailable: Map<string, number>;
   if (available.length === 0) {
     resolvedForAvailable = new Map();
@@ -584,7 +582,7 @@ export function hotSeatRotationProjectionFor(
     );
   }
   const restingStarters = players.filter(
-    (player) => savedStarterSet.has(player.playerId) && player.resting === true,
+    (player) => savedStarterSet.has(player.playerId) && player.resting,
   );
   if (restingStarters.length > 0) {
     warnings.push(
@@ -592,14 +590,14 @@ export function hotSeatRotationProjectionFor(
     );
   }
   const returningRestricted = players.filter(
-    (player) => (player.returnGamesRemaining ?? 0) > 0 && player.minutesLimit !== null,
+    (player) => player.returnGamesRemaining > 0 && player.minutesLimit !== null,
   );
   if (returningRestricted.length > 0) {
     warnings.push(
       `Returning from injury on minutes limits: ${returningRestricted
         .map(
           (player) =>
-            `${player.displayName} (${String(player.minutesLimit ?? 0)}m, ${String(player.returnGamesRemaining ?? 0)}G rust)`,
+            `${player.displayName} (${String(player.minutesLimit ?? 0)}m, ${String(player.returnGamesRemaining)}G rust)`,
         )
         .join(', ')}.`,
     );

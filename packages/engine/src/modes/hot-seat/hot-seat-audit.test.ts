@@ -39,6 +39,7 @@ import {
   hotSeatTradeOffersForPlayer,
   hotSeatTradeVerdict,
   hotSeatTradeOffersForUserBestPlayer,
+  isHotSeatIncomingOfferExpired,
   seasonKeyForYear,
   type HotSeatCommandEnvironment,
   type HotSeatInitialTeam,
@@ -360,7 +361,53 @@ describe('hot seat audit corrections', () => {
     expect(drafted.state.phase).toBe('options-extensions-fa');
     const offseason = apply(drafted.state, { type: 'advance-hot-seat-offseason' });
     expect(offseason.result.status).toBe('accepted');
-    const progressed = apply(offseason.state, { type: 'advance-hot-seat-progression' });
+    // A live rival offer created by that advance holds the phase instead
+    // of auto-exiting the offseason: answer it through the typed path,
+    // then advance again. The completed offseason must not re-run free
+    // agency or AI trades on that second advance.
+    let offseasonClosedState = offseason.state;
+    const liveOffer = offseason.state.incomingTradeOffers.find(
+      (offer) =>
+        offer.status === 'pending' &&
+        offer.marketWindow === 'offseason' &&
+        !isHotSeatIncomingOfferExpired(offseason.state, offer),
+    );
+    if (liveOffer !== undefined) {
+      expect(offseason.state.phase).toBe('options-extensions-fa');
+      expect(liveOffer.partnerTeamId).not.toBe(offseason.state.userTeamId);
+      expect(liveOffer.proposal.sides.map((side) => side.teamId)).toContain(
+        offseason.state.userTeamId,
+      );
+      expect(liveOffer.proposal.sides.map((side) => side.teamId)).toContain(
+        liveOffer.partnerTeamId,
+      );
+      const declined = apply(offseason.state, {
+        type: 'respond-hot-seat-incoming-offer',
+        offerId: liveOffer.offerId,
+        action: 'decline',
+      });
+      expect(declined.result.status).toBe('accepted');
+      expect(
+        declined.state.incomingTradeOffers.find((offer) => offer.offerId === liveOffer.offerId)
+          ?.status,
+      ).toBe('declined');
+      const rosterFingerprint = (state: HotSeatState) =>
+        state.players.map(
+          (player) =>
+            `${player.playerId}:${player.teamId}:${String(player.contract.salaryDollars)}`,
+        );
+      const beforeClose = declined.state;
+      const closed = apply(beforeClose, { type: 'advance-hot-seat-offseason' });
+      expect(closed.result.status).toBe('accepted');
+      expect(closed.state.phase).toBe('progression-and-retirements');
+      expect(closed.state.offseason).toEqual(beforeClose.offseason);
+      expect(rosterFingerprint(closed.state)).toEqual(rosterFingerprint(beforeClose));
+      expect(closed.state.gmLedger).toHaveLength(beforeClose.gmLedger.length);
+      expect(closed.state.leagueTransactions).toHaveLength(beforeClose.leagueTransactions.length);
+      expect(closed.state.incomingTradeOffers).toHaveLength(beforeClose.incomingTradeOffers.length);
+      offseasonClosedState = closed.state;
+    }
+    const progressed = apply(offseasonClosedState, { type: 'advance-hot-seat-progression' });
     expect(progressed.result.status).toBe('accepted');
     const rolled = apply(progressed.state, { type: 'advance-hot-seat-next-season' });
     expect(rolled.result.status).toBe('accepted');

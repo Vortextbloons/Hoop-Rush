@@ -143,6 +143,7 @@ function evaluationFixture(): HotSeatTradeEvaluationView {
       accepted: true,
       vetoes: [],
     },
+    others: [],
     partnerAccepted: true,
     acceptedByAll: true,
   };
@@ -187,6 +188,31 @@ describe('HotSeatTradeTeamColumn', () => {
     expect(body.match(/aria-pressed="false"/g)?.length).toBe(1);
     expect(body).toContain('Add Chet Holmgren, SG, 86 overall');
     expect(body).toContain('Remove Shai Gilgeous-Alexander, SG, 93 overall');
+  });
+
+  test('marks a frozen second-apron pick in its slot', () => {
+    const { body } = render(HotSeatTradeTeamColumn, {
+      props: {
+        side: 'user',
+        team: THUNDER,
+        seasonKey: '2012-13',
+        scenarioId: 'okc-2012',
+        roster: [player('p1', 'Shai Gilgeous-Alexander', 'thunder', 93, 15_000_000)],
+        assets: [pick('thunder')],
+        selectedPlayerIds: [],
+        selectedAssetIds: [],
+        currentPayrollSim: 15_000_000,
+        projectedPayrollSim: 15_000_000,
+        payrollDeltaSim: 0,
+        abbrOf: (id: string) => (id === 'celtics' ? 'BOS' : id.toUpperCase()),
+        frozenAssetIds: new Set(['pick-2026-1']),
+        onTogglePlayer: () => undefined,
+        onToggleAsset: () => undefined,
+      },
+    });
+
+    expect(body).toContain('Frozen · 2nd apron penalty');
+    expect(body).toContain('frozen by the second-apron penalty and cannot be traded');
   });
 
   test('renders partner GM identity and an empty pick cupboard message', () => {

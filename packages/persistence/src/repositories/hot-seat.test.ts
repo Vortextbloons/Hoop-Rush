@@ -200,6 +200,9 @@ function withManualDraftAndFreeAgency(base: HotSeatState): HotSeatState {
       completed: false,
       lotteryRevealCount: 1,
       workoutProspectIds: ['prospect-a'],
+      summerLeagueInviteIds: [],
+      summerLeagueLines: [],
+      udfaSignedProspectIds: [],
     };
     const freeAgentPlayer = structuredClone(state.players[3]);
     if (freeAgentPlayer === undefined) throw new Error('expected a rostered player');

@@ -20,7 +20,11 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import type { HotSeatController } from './hot-seat-controller.svelte.js';
-  import { formatMoneyForScenario, userRosterOf } from './hot-seat-presentation.js';
+  import {
+    deadMoneyDollarsOf,
+    formatMoneyForScenario,
+    userRosterOf,
+  } from './hot-seat-presentation.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
   import HotSeatOverallRing from './HotSeatOverallRing.svelte';
   import HotSeatPortrait from './HotSeatPortrait.svelte';
@@ -49,9 +53,7 @@
       (buyout) => buyout.teamId === run.userTeamId && buyout.seasonKey === run.seasonKey,
     ),
   );
-  const deadMoneyDue = $derived(
-    seasonBuyouts.reduce((sum, buyout) => sum + buyout.dueThisSeasonDollars, 0),
-  );
+  const deadMoneyDue = $derived(deadMoneyDollarsOf(run, run.userTeamId));
   const standardPct = $derived(
     Math.min(100, (counts.standardSlotsUsed / HOT_SEAT_MAX_ROSTER_SIZE) * 100),
   );
@@ -164,7 +166,7 @@
       </h2>
       <p class="m-0 mt-1 text-xs text-[var(--hs-muted)]">
         Standard slots carry 12–15 players (a 10-day deal fills one until it expires). Two-way slots
-        sit outside that count, max {HOT_SEAT_TWO_WAY_MAX}, for at most{' '}
+        sit outside that count, max {HOT_SEAT_TWO_WAY_MAX}, for at most
         {HOT_SEAT_TWO_WAY_GAME_LIMIT} regular-season appearances each.
       </p>
     </div>
@@ -298,7 +300,7 @@
               <span class="min-w-0">
                 <strong class="hs-agent-name">{player.displayName}</strong>
                 <span class="hs-agent-meta">
-                  {formatPositions(player.positions.playable)} · Age {player.age} · Last:{' '}
+                  {formatPositions(player.positions.playable)} · Age {player.age} · Last:
                   {teamNameOf(player.teamId)}
                 </span>
               </span>

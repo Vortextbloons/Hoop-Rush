@@ -110,7 +110,9 @@ export function hotSeatHealthSettingsOf(
   };
 }
 
-export function hotSeatTrainingIntensityOf(state: Pick<HotSeatState, 'coaching'>): HotSeatTrainingIntensity {
+export function hotSeatTrainingIntensityOf(
+  state: Pick<HotSeatState, 'coaching'>,
+): HotSeatTrainingIntensity {
   return state.coaching.trainingIntensity ?? 'standard';
 }
 
@@ -146,12 +148,14 @@ export function hotSeatInjurySeverityOf(
   if (health.injurySeverity !== undefined && health.injurySeverity !== null) {
     return health.injurySeverity;
   }
-  const games = fallbackGames ?? health.injuryGamesRemaining ?? 0;
+  const games = fallbackGames ?? health.injuryGamesRemaining;
   if (games <= 0) return null;
   return hotSeatInjurySeverityFromGames(games);
 }
 
-export function emptyHotSeatPlayerHealth(playerId: HotSeatPlayerHealth['playerId']): HotSeatPlayerHealth {
+export function emptyHotSeatPlayerHealth(
+  playerId: HotSeatPlayerHealth['playerId'],
+): HotSeatPlayerHealth {
   return {
     playerId,
     fatigue: 0,
@@ -194,7 +198,8 @@ export function normalizeHotSeatPlayerHealth(health: HotSeatPlayerHealth): HotSe
 export function hotSeatDurabilityProfile(player: HotSeatPlayer): HotSeatDurabilityProfile {
   const baseRating = clamp(Math.round(player.durability.rating), 45, 99);
   const historyTier = player.identity?.injuryHistoryTier ?? 'unknown';
-  const tier = DURABILITY_TIER_EFFECTS[historyTier] ?? DURABILITY_TIER_EFFECTS['unknown']!;
+  const tier = DURABILITY_TIER_EFFECTS[historyTier] ?? DURABILITY_TIER_EFFECTS['unknown'];
+  if (tier === undefined) throw new Error('missing durability tier effect');
   const historyNote = player.identity?.injuryHistoryNote ?? null;
   let adjustment = tier.adjustment;
   let severityScale = tier.severityScale;
@@ -210,7 +215,7 @@ export function hotSeatDurabilityProfile(player: HotSeatPlayer): HotSeatDurabili
     adjustment -= 1;
     severityScale *= 1.03;
   }
-  if (player.identity?.traits?.includes('iron-man') === true) {
+  if (player.identity?.traits.includes('iron-man')) {
     adjustment += 3;
     severityScale *= 0.9;
     rustScale *= 0.9;
@@ -256,6 +261,7 @@ export function hotSeatInjuryModifiersFor(
   return {
     frequencyScale: leagueInjuryFrequencyScale(settings.injuryFrequency),
     staffRiskScale: training.injuryRiskScale * injuryRiskMultiplier(player.identity),
+    durabilityAdjustment: hotSeatDurabilityProfile(player).adjustment,
     loadRiskMultiplier: load.riskMultiplier,
   };
 }
@@ -303,7 +309,7 @@ export function sampleHotSeatInjury(
     seasonEndingGames: HOT_SEAT_MAX_INJURY_GAMES,
   });
   return {
-    severity: outcome.severity as HotSeatInjurySeverity,
+    severity: outcome.severity,
     gamesOut: outcome.gamesOut,
     seasonEnding: outcome.seasonEnding,
     label: outcome.label,
@@ -323,9 +329,7 @@ export function applyHotSeatInjuryToHealth(
   health.returnRust = 0;
   health.minutesLimit = null;
   health.restUntilDay = null;
-  health.fatigue = round2(
-    clamp(health.fatigue + (INJURY_FATIGUE_BOOST[outcome.severity] ?? 6), 0, 100),
-  );
+  health.fatigue = round2(clamp(health.fatigue + INJURY_FATIGUE_BOOST[outcome.severity], 0, 100));
 }
 
 export function hotSeatReturnPlanFor(input: {
@@ -400,12 +404,13 @@ export function recordHotSeatRecentLoad(
   health.recentLoads = kept.slice(-30);
 }
 
-export function expireHotSeatRestAfterGame(
-  health: HotSeatPlayerHealth,
-  dayOffset: number,
-): void {
+export function expireHotSeatRestAfterGame(health: HotSeatPlayerHealth, dayOffset: number): void {
   normalizeHotSeatPlayerHealth(health);
-  if (health.restUntilDay !== null && health.restUntilDay !== undefined && dayOffset >= health.restUntilDay) {
+  if (
+    health.restUntilDay !== null &&
+    health.restUntilDay !== undefined &&
+    dayOffset >= health.restUntilDay
+  ) {
     health.restUntilDay = null;
   }
 }
@@ -437,11 +442,7 @@ export function updateHotSeatTrainingLoadAfterGame(input: {
 }): number {
   let load = input.current;
   const staffRecovery =
-    input.staffQuality === 'elite'
-      ? 2
-      : input.staffQuality === 'advanced'
-        ? 1
-        : 0;
+    input.staffQuality === 'elite' ? 2 : input.staffQuality === 'advanced' ? 1 : 0;
   if (input.gapDays > 1) {
     load = Math.max(0, load - (input.gapDays - 1) * (0.6 + staffRecovery * 0.35));
   }
@@ -499,10 +500,7 @@ export function createHotSeatInjuryEvent(input: {
   };
 }
 
-export function recordHotSeatInjuryEvent(
-  state: HotSeatState,
-  event: HotSeatInjuryEvent,
-): boolean {
+export function recordHotSeatInjuryEvent(state: HotSeatState, event: HotSeatInjuryEvent): boolean {
   if (state.injuryEvents.some((entry) => entry.eventId === event.eventId)) return false;
   state.injuryEvents.push(event);
   if (state.injuryEvents.length > 300) {

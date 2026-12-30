@@ -41,6 +41,7 @@ export interface TestSnapshotInput {
   readonly seasonYear?: number;
   readonly teams: readonly TestTeamInput[];
   readonly players: readonly TestPlayerInput[];
+  readonly frozenPickAssetIds?: readonly string[];
 }
 
 export function makeTradeSnapshot(input: TestSnapshotInput): TradeLeagueSnapshot {
@@ -73,6 +74,9 @@ export function makeTradeSnapshot(input: TestSnapshotInput): TradeLeagueSnapshot
   return tradeLeagueSnapshotSchema.parse({
     schemaVersion: 1,
     seasonYear,
+    ...(input.frozenPickAssetIds === undefined
+      ? {}
+      : { frozenPickAssetIds: [...input.frozenPickAssetIds] }),
     teams,
     players,
   });

@@ -131,7 +131,7 @@ function applyTrainingToRatings(input: {
         : [];
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
   for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
-    const delta = input.familyDeltas[family] ?? 0;
+    const delta = input.familyDeltas[family];
     let multiplier = delta >= 0 ? modifiers.growth : modifiers.decline;
     if (delta >= 0) {
       if (modifiers.focusFamily === family) multiplier *= modifiers.focusGrowth;
@@ -174,7 +174,7 @@ function applyIdentityToRatings(input: {
   const decline = clamp(2 - growth, 0.75, 1.25);
   const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
   for (const family of Object.keys(SKILL_FAMILY_RATINGS) as ProgressionSkillFamily[]) {
-    const delta = input.familyDeltas[family] ?? 0;
+    const delta = input.familyDeltas[family];
     const multiplier = delta >= 0 ? growth : decline;
     const extra = delta * (multiplier - 1);
     if (extra === 0) continue;

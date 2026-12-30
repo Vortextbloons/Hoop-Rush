@@ -1133,6 +1133,100 @@
   animation: hs-pop 200ms var(--hs-ease-out) backwards;
 }
 
+/* Text selection, scrollbars, and focus chrome keep every Hot Seat surface in
+   the same dark arena palette, including portal dialogs/drawers. */
+.hs-root ::selection,
+.hs-theme ::selection {
+  background: color-mix(in oklab, var(--hs-rim) 55%, transparent);
+  color: #ffffff;
+}
+
+.hs-root,
+.hs-theme {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(243 241 235 / 0.18) transparent;
+}
+
+.hs-root *::-webkit-scrollbar,
+.hs-theme *::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+.hs-root *::-webkit-scrollbar-track,
+.hs-theme *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hs-root *::-webkit-scrollbar-thumb,
+.hs-theme *::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: rgb(243 241 235 / 0.2);
+  background-clip: padding-box;
+}
+
+.hs-root *::-webkit-scrollbar-thumb:hover,
+.hs-theme *::-webkit-scrollbar-thumb:hover {
+  background: rgb(243 241 235 / 0.34);
+  background-clip: padding-box;
+}
+
+.hs-root button:focus-visible,
+.hs-root a:focus-visible,
+.hs-theme button:focus-visible,
+.hs-theme a:focus-visible {
+  outline: 2px solid var(--hs-select);
+  outline-offset: 2px;
+}
+
+/* Panels that swap content on tab changes can scroll themselves back under
+   the sticky hub header without landing underneath it. */
+.hs-tab-panel {
+  scroll-margin-top: 0.75rem;
+}
+
+@media (min-width: 1080px) {
+  .hs-tab-panel {
+    scroll-margin-top: 10.5rem;
+  }
+}
+
+/* Tab count badges (injuries, office alerts, live markers) read as proper
+   pills instead of raw inherited text. */
+.hs-root .ui-tab-badge,
+.hs-theme .ui-tab-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.2rem;
+  padding: 0.06rem 0.42rem;
+  border: 1px solid color-mix(in oklab, currentColor 22%, transparent);
+  border-radius: 999px;
+  font-family: var(--hs-font-body);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  transition:
+    background-color var(--hs-dur-fast) ease,
+    border-color var(--hs-dur-fast) ease,
+    color var(--hs-dur-fast) ease;
+}
+
+.hs-shell-nav .ui-tab[aria-selected='false'] .ui-tab-badge {
+  border-color: var(--hs-rim-border);
+  background: var(--hs-rim-soft);
+  color: var(--hs-rim-text);
+}
+
+.hs-shell-nav .ui-tab[aria-selected='true'] .ui-tab-badge {
+  border-color: transparent;
+  background: rgb(9 11 15 / 0.16);
+  color: var(--hs-select-ink);
+}
+
 /* Shared primitives inside Hot Seat: fill the gaps the base components miss.
    Each list repeats the shared component's own properties where overridden. */
 .hs-root .ui-btn,
@@ -1146,6 +1240,17 @@
     opacity 150ms ease;
 }
 
+.hs-root .ui-btn:active:not(:disabled):not([aria-disabled='true']),
+.hs-theme .ui-btn:active:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(1px) scale(0.99);
+  filter: brightness(0.97);
+}
+
+.hs-root .ui-segmented button:active:not(:disabled),
+.hs-theme .ui-segmented button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+
 .hs-root .ui-badge,
 .hs-theme .ui-badge {
   transition:
@@ -1157,6 +1262,7 @@
 .hs-root .ui-segmented button,
 .hs-theme .ui-segmented button {
   transition:
+    transform 120ms ease,
     background-color var(--hs-dur-fast) ease,
     border-color var(--hs-dur-fast) ease,
     color var(--hs-dur-fast) ease,
@@ -1165,9 +1271,14 @@
 
 .hs-root .ui-tabs .ui-tab {
   transition:
+    transform 120ms ease,
     color var(--hs-dur-fast) ease,
     background-color var(--hs-dur-fast) ease,
     border-color var(--hs-dur-fast) ease;
+}
+
+.hs-root .ui-tabs .ui-tab:active:not(:disabled) {
+  transform: translateY(1px);
 }
 
 .hs-root .ui-step {

@@ -119,7 +119,9 @@ describe('hot seat rotation draft', () => {
     expect(swapped.startingFive).toHaveLength(5);
     expect(swapped.startingFive[3]).toBe(swappedReserve.playerId);
     expect(new Set(swapped.startingFive).size).toBe(5);
-    let edited = setDraftMinutes(swapped, roster, swapped.startingFive[0]!, 3);
+    const swappedFirst = swapped.startingFive[0];
+    if (swappedFirst === undefined) throw new Error('missing swapped starter');
+    let edited = setDraftMinutes(swapped, roster, swappedFirst, 3);
     edited = setDraftMinutes(edited, roster, highMinuteReserve.playerId, 36);
     const total = Object.values(edited.minuteTargets).reduce((sum, minutes) => sum + minutes, 0);
     const donor = roster.find(
@@ -154,7 +156,8 @@ describe('hot seat rotation draft', () => {
     const state = buildState();
     const roster = userRosterOf(state);
     const draft = createHotSeatRotationDraft(roster, state.coaching);
-    const lockedId = draft.startingFive[0]!;
+    const lockedId = draft.startingFive[0];
+    if (lockedId === undefined) throw new Error('missing first starter');
     let edited = toggleDraftLock(draft, lockedId);
     edited = setDraftMinutes(edited, roster, lockedId, 38);
     expect(validateRotationDraft(edited, roster).valid).toBe(false);

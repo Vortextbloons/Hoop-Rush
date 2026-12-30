@@ -248,7 +248,9 @@
       announcement = planNotice;
     } else {
       planError =
-        controller.error ?? controller.notice?.text ?? 'Health settings could not be saved. Try again.';
+        controller.error ??
+        controller.notice?.text ??
+        'Health settings could not be saved. Try again.';
     }
   }
 
@@ -304,17 +306,12 @@
           Training room
         </h3>
         <p class="m-0 mt-1 max-w-[62ch] text-xs leading-relaxed text-[var(--hs-muted)]">
-          Tune injury frequency and medical staff quality, then manage availability, rest days,
-          and return-to-play limits for {team.displayName}.
+          Tune injury frequency and medical staff quality, then manage availability, rest days, and
+          return-to-play limits for {team.displayName}.
         </p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
-        <Button
-          size="sm"
-          tone="ghost"
-          disabled={controller.busy}
-          onclick={restoreArcadeDefaults}
-        >
+        <Button size="sm" tone="ghost" disabled={controller.busy} onclick={restoreArcadeDefaults}>
           <RotateCcw size={14} aria-hidden="true" /> Arcade default
         </Button>
         <Button
@@ -365,7 +362,13 @@
           </div>
           <div class="hs-health-dial-readout">
             <strong>{frequency}<small>%</small></strong>
-            <Badge tone={frequency <= 70 && frequency > 0 ? 'positive' : frequency > 110 ? 'negative' : 'accent'}>
+            <Badge
+              tone={frequency <= 70 && frequency > 0
+                ? 'positive'
+                : frequency > 110
+                  ? 'negative'
+                  : 'accent'}
+            >
               {frequencyBandLabel(frequency)}
             </Badge>
           </div>
@@ -389,7 +392,9 @@
         <div class="hs-health-range-ticks" aria-hidden="true">
           <span>Off</span>
           <span data-active={frequency <= 70 ? 'true' : undefined}>55 Arcade</span>
-          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}>100 Standard</span>
+          <span data-active={frequency > 70 && frequency <= 110 ? 'true' : undefined}
+            >100 Standard</span
+          >
           <span data-active={frequency > 110 ? 'true' : undefined}>150 Max</span>
         </div>
         <p class="hs-health-note">{frequencyHint(frequency)}</p>
@@ -428,7 +433,7 @@
         </div>
 
         <div class="hs-health-staff-grid" role="group" aria-label="Select training staff quality">
-          {#each HOT_SEAT_TRAINING_STAFF_QUALITIES as const as quality, index (quality)}
+          {#each HOT_SEAT_TRAINING_STAFF_QUALITIES as quality, index (quality)}
             {@const selected = staffQuality === quality}
             {@const profile = staffCardProfile(quality)}
             <button
@@ -468,7 +473,7 @@
         label="Available"
         size="lg"
         surface="tile"
-        tone={outCount > 0 ? 'default' : 'positive'}
+        tone={outCount > 0 ? 'default' : 'primary'}
         value={String(availableCount)}
         note={`${roster.length} under contract`}
       />
@@ -573,8 +578,8 @@
                   {/if}
                 </div>
                 <span class="hs-health-meta">
-                  {formatPositions(row.player.positions.playable)} · Age {row.player.age} ·
-                  Durability {row.durabilityRating}{durabilityDeltaLabel(row)}
+                  {formatPositions(row.player.positions.playable)} · Age {row.player.age} · Durability
+                  {row.durabilityRating}{durabilityDeltaLabel(row)}
                 </span>
                 <span class="hs-health-history">
                   {durabilityHistoryLabel(row.historyTier)}{#if row.historyNote !== null}
@@ -602,9 +607,7 @@
                   High fatigue — consider a rest day
                 </p>
               {:else}
-                <p class="hs-health-condition-line" data-tone="positive">
-                  Cleared to play
-                </p>
+                <p class="hs-health-condition-line" data-tone="positive">Cleared to play</p>
               {/if}
               <div class="hs-health-load-line">
                 <span>Load risk <strong>{riskScaleLabel(row.loadRisk)}</strong></span>
@@ -700,7 +703,11 @@
                   {severity === 'season-ending'
                     ? 'out for the season'
                     : `out ${String(event.gamesOut)} ${event.gamesOut === 1 ? 'game' : 'games'}`}
-                  · {event.seasonKey}{#if event.slot !== null} · slot {String(event.slot)}{/if}{#if event.period !== null && event.period !== undefined} · Q{String(event.period + 1)}{/if}
+                  · {event.seasonKey}{#if event.slot !== null}
+                    · slot {String(
+                      event.slot,
+                    )}{/if}{#if event.period !== null && event.period !== undefined}
+                    · Q{String(event.period + 1)}{/if}
                 </span>
               </div>
             </li>

@@ -40,7 +40,12 @@ function fixtureRun(): HotSeatState {
     seasonKey: '2012-13',
     phase: 'options-extensions-fa',
     userTeamId: 'thunder',
-    header: { scenarioId: 'okc-2012', clockYears: 4, startedSeasonYear: 2012, tradeDeadlineSlot: 52 },
+    header: {
+      scenarioId: 'okc-2012',
+      clockYears: 4,
+      startedSeasonYear: 2012,
+      tradeDeadlineSlot: 52,
+    },
     teams: [
       {
         teamId: 'thunder',
@@ -187,7 +192,7 @@ function fixtureBoard(): HotSeatOffseasonBoard {
         },
       },
     ],
-  } as HotSeatOffseasonBoard;
+  };
 }
 
 function fixtureController(board: HotSeatOffseasonBoard): HotSeatController {

@@ -318,7 +318,7 @@ function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
       kind: 'chaos-deck',
       dramaScore: 52,
       title:
-        transaction.teamCName === null || transaction.teamCName === undefined
+        transaction.teamCName === null
           ? `League Trade: ${transaction.teamAName} and ${transaction.teamBName}`
           : `Three-Team League Trade: ${transaction.teamAName}, ${transaction.teamBName} + ${transaction.teamCName}`,
       summary: transaction.summary,

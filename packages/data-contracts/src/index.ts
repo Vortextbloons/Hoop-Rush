@@ -123,3 +123,5 @@ export * from './hot-seat-health.ts';
 export * from './hot-seat-commands.ts';
 export * from './hot-seat-gameplay.ts';
 export * from './hot-seat-worker.ts';
+export * from './prospect-portrait.ts';
+export * from './prospect-gen.ts';
