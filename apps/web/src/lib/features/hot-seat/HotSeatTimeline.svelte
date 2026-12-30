@@ -110,7 +110,6 @@
   aria-label="Transaction and injury timeline"
   eyebrow="Franchise ledger"
   title="Transaction & injury timeline"
-  description="Trades, draft picks, free-agent moves, and injuries across your Hot Seat run."
 >
   {#snippet actions()}
     <Badge tone="neutral">{events.length} total events</Badge>

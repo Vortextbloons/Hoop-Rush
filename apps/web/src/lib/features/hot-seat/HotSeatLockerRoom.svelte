@@ -211,10 +211,6 @@
   <header class="min-w-0">
     <p class="hs-kicker">Team culture · conditioning &amp; morale</p>
     <h2 class="hs-title m-0 mt-0.5">Locker room</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      Track star patience, workload, and practice load for {team.displayName}. Keep your stars happy
-      and your rotation fresh before the next tip-off.
-    </p>
   </header>
 
   <Panel as="section" padding="md" class="hs-glass" aria-labelledby="hs-locker-summary-heading">
@@ -822,9 +818,6 @@
         >
           Recent locker-room incidents
         </h3>
-        <p class="m-0 mt-1 max-w-prose text-xs leading-relaxed text-[var(--hs-muted)]">
-          The latest mood swings, extension refusals, and trade chatter from around the league.
-        </p>
       </div>
       {#if run.patienceEvents.length > 0}
         <Badge tone="neutral">{run.patienceEvents.length} logged</Badge>

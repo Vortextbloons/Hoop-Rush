@@ -115,6 +115,20 @@ function shiftTimeline(timeline: FranchiseTimeline, delta: number): FranchiseTim
   return TIMELINE_ORDER[next] ?? timeline;
 }
 
+export function chaosGmPanicEligible(input: {
+  readonly recentWins: number;
+  readonly recentLosses: number;
+  readonly recent4Wins: number;
+  readonly recent4Losses: number;
+}): boolean {
+  const recentTotal = input.recentWins + input.recentLosses;
+  const recentPct = recentTotal === 0 ? 0.5 : input.recentWins / recentTotal;
+  const recent4Total = input.recent4Wins + input.recent4Losses;
+  const fourGameSkid = recent4Total >= 4 && input.recent4Losses >= 4;
+  const sub500Slump = recentTotal >= 4 && recentPct < 0.5;
+  return fourGameSkid || sub500Slump;
+}
+
 export function inferInitialTimelines(state: HotSeatState): Map<string, FranchiseTimeline> {
   const ranked = [...state.teams]
     .map((team) => {
@@ -477,10 +491,10 @@ export function roleNeedLabel(need: RoleNeed): string {
 
 export function roleScore(player: HotSeatPlayer, need: RoleNeed): number {
   const r = player.detailedRatings;
-  const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard =
-    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
-  const wing = player.positions.playable.includes('SF') || player.positions.playable.includes('SG');
+  const primary = player.positions.primary;
+  const big = primary === 'C' || primary === 'PF';
+  const guard = primary === 'PG' || primary === 'SG';
+  const wing = primary === 'SF' || primary === 'SG';
   switch (need) {
     case 'rim-protector':
       return (
@@ -532,9 +546,9 @@ export function roleScore(player: HotSeatPlayer, need: RoleNeed): number {
 
 export function needForInjuredPlayer(player: HotSeatPlayer): RoleNeed {
   const r = player.detailedRatings;
-  const big = player.positions.playable.includes('C') || player.positions.playable.includes('PF');
-  const guard =
-    player.positions.playable.includes('PG') || player.positions.playable.includes('SG');
+  const primary = player.positions.primary;
+  const big = primary === 'C' || primary === 'PF';
+  const guard = primary === 'PG' || primary === 'SG';
   if (big) {
     return r.block >= 66 || r.interiorDefense >= 68 ? 'rim-protector' : 'rebounder';
   }
@@ -971,6 +985,47 @@ export function livingRotationForTeam(
 // Timeline pivots & deadline drama
 // ---------------------------------------------------------------------------
 
+export function deadlineBuyerOverpays(input: {
+  readonly buyerTeamId: string;
+  readonly proposal: TradeProposal;
+  readonly target: {
+    readonly overall: number;
+    readonly age: number;
+    readonly contract: { readonly yearsRemaining: number };
+  };
+  readonly state: HotSeatState;
+}): boolean {
+  const side = input.proposal.sides.find((entry) => entry.teamId === input.buyerTeamId);
+  if (side === undefined) return true;
+  if (input.target.overall >= 82) return false;
+  const outgoingPlayers = side.playerIds
+    .map((playerId) => input.state.players.find((player) => player.playerId === playerId))
+    .filter((player): player is HotSeatPlayer => player !== undefined);
+  const bestOutgoingOverall = outgoingPlayers.reduce(
+    (best, player) => Math.max(best, player.summaryRatings.overallRating),
+    0,
+  );
+  const givesComparableOrBetter = outgoingPlayers.some(
+    (player) =>
+      player.summaryRatings.overallRating >= input.target.overall - 1 &&
+      player.age <= input.target.age + 1 &&
+      player.contract.yearsRemaining >= input.target.contract.yearsRemaining,
+  );
+  const givesStarterPlusExtras =
+    outgoingPlayers.some(
+      (player) => player.summaryRatings.overallRating >= 72 && player.age <= 29,
+    ) &&
+    (side.assetIds.length > 0 || outgoingPlayers.length > 1);
+  const tradeForRental = input.target.contract.yearsRemaining <= 1;
+  const attachedPicksToComparablePlayer =
+    side.assetIds.length > 0 && bestOutgoingOverall >= input.target.overall - 2;
+  return (
+    givesComparableOrBetter ||
+    (tradeForRental && givesStarterPlusExtras) ||
+    attachedPicksToComparablePlayer
+  );
+}
+
 function executeDeadlineTrade(input: {
   readonly state: HotSeatState;
   readonly livingState: LivingAiState;
@@ -1059,6 +1114,20 @@ function executeDeadlineTrade(input: {
       // Ensure the buying team is actually the one paying (not selling).
       const buyerSide = buyerOffer.proposal.sides.find((side) => side.teamId === teamId);
       if (buyerSide === undefined || buyerSide.playerIds.includes(target.playerId)) continue;
+      if (
+        deadlineBuyerOverpays({
+          buyerTeamId: teamId,
+          proposal: buyerOffer.proposal,
+          target: {
+            overall: target.overall,
+            age: target.age,
+            contract: { yearsRemaining: target.contract.yearsRemaining },
+          },
+          state,
+        })
+      ) {
+        continue;
+      }
       proposal = buyerOffer.proposal;
       reason =
         mode === 'panic-overpay'
@@ -1097,6 +1166,20 @@ function executeDeadlineTrade(input: {
         if (found === null) continue;
         const teamSide = found.proposal.sides.find((side) => side.teamId === teamId);
         if (teamSide === undefined || teamSide.playerIds.includes(target.playerId)) continue;
+        if (
+          deadlineBuyerOverpays({
+            buyerTeamId: teamId,
+            proposal: found.proposal,
+            target: {
+              overall: target.overall,
+              age: target.age,
+              contract: { yearsRemaining: target.contract.yearsRemaining },
+            },
+            state,
+          })
+        ) {
+          continue;
+        }
         proposal = found.proposal;
         reason = `${teamName} explores the rental market for ${target.displayName} (${found.reason})`;
         break;
@@ -1228,9 +1311,17 @@ export function livingAfterSlot(input: {
       const rng = createRng(
         labSeed(state.runSeed, 'chaos-pivot', state.seasonYear, team.teamId, slot),
       );
-      if (total >= 15 && slot - teamState.lastPivotSlot >= 20 && rng.chance(0.08)) {
-        nextTimeline = shiftTimeline(current, recentPct >= 0.5 ? 1 : -1);
-        pivotReason = `volatile GM ${team.gmPersonality} panics after recent ${String(recent.wins)}-${String(recent.losses)} form`;
+      const recent4 = recentTeamRecord(state, team.teamId, 4);
+      const panicking = chaosGmPanicEligible({
+        recentWins: recent.wins,
+        recentLosses: recent.losses,
+        recent4Wins: recent4.wins,
+        recent4Losses: recent4.losses,
+      });
+      if (total >= 15 && slot - teamState.lastPivotSlot >= 20 && panicking && rng.chance(0.1)) {
+        nextTimeline = shiftTimeline(current, 1);
+        const fourGameSkid = recent4.wins + recent4.losses >= 4 && recent4.losses >= 4;
+        pivotReason = `volatile GM ${team.gmPersonality} panics after recent ${String(recent.wins)}-${String(recent.losses)} form${fourGameSkid ? ' (4-game skid)' : ''}`;
       }
     }
     if (nextTimeline !== null && nextTimeline !== current && slot - teamState.lastPivotSlot >= 12) {

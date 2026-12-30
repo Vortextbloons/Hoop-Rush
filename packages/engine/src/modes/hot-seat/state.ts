@@ -36,6 +36,7 @@ import { hotSeatGmSeed, hotSeatScheduleSeed } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';
 import { emptyPersistedMoraleStore } from './persisted-morale.ts';
+import { recommendedHotSeatScheme } from './game-plan.ts';
 
 export interface HotSeatInitialTeam {
   readonly teamId: FranchiseId;
@@ -296,6 +297,7 @@ export function createDefaultCoaching(
   return {
     startingFive: defaultHotSeatStartingFive(roster),
     trainingIntensity: 'standard',
+    schemeId: recommendedHotSeatScheme(roster),
   };
 }
 
@@ -352,6 +354,8 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
     ...(coaching.offseasonProgram === undefined || coaching.offseasonProgram === null
       ? {}
       : { offseasonProgram: coaching.offseasonProgram }),
+    ...(coaching.schemeId === undefined ? {} : { schemeId: coaching.schemeId }),
+    ...(coaching.prepId === undefined ? {} : { prepId: coaching.prepId }),
   };
   // Promises follow the player only while they remain on the promising team.
   if (state.rolePromises !== undefined) {

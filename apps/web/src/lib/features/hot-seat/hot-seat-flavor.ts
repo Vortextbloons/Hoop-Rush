@@ -691,7 +691,7 @@ export function recordBookLinesOf(state: HotSeatState): RecordBookLine[] {
     const game = book.largestBlowout;
     lines.push({
       label: 'Largest blowout',
-      text: `Won by ${String(game.value)} vs ${game.opponentAbbreviation} (${String(game.userPoints)}–${String(game.opponentPoints)})`,
+      text: `Won by ${String(game.value)} vs ${game.opponentAbbreviation}`,
     });
   }
   if (book.longestWinStreak !== null && book.longestWinStreak.value >= 3) {
@@ -704,7 +704,7 @@ export function recordBookLinesOf(state: HotSeatState): RecordBookLine[] {
     const game = book.mostPoints;
     lines.push({
       label: 'Most points',
-      text: `${String(game.value)} vs ${game.opponentAbbreviation} (${String(game.userPoints)}–${String(game.opponentPoints)}${overtimeSuffix(game.overtimePeriods)})`,
+      text: `${String(game.value)} vs ${game.opponentAbbreviation}${overtimeSuffix(game.overtimePeriods)}`,
     });
   }
   if (book.fewestPointsAllowed !== null && lines.length < 4) {

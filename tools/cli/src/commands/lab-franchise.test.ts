@@ -120,6 +120,36 @@ describe('lab franchise', () => {
     expect(text).toContain('Guardrail verdict:');
   }, 120_000);
 
+  test('stress drama forces DPE and formal trade demand and reports cleanly', () => {
+    const report = labFranchise({
+      seed: '7',
+      teams: '6',
+      seasons: '1',
+      all: true,
+      stressDrama: true,
+    });
+    expect(report.ok).toBe(true);
+    expect(report.failures).toEqual([]);
+    const payload = labFranchisePayloadSchema.parse(report.payload);
+    expect(payload.stressDrama).toBe(true);
+    const crisis = payload.crisisRoster as {
+      totalDisabledExceptions: number;
+      totalHardshipSignings: number;
+    };
+    expect(crisis.totalDisabledExceptions).toBeGreaterThanOrEqual(1);
+    expect(crisis.totalHardshipSignings).toBeGreaterThanOrEqual(1);
+    const morale = payload.moraleIdentity as { stats: { formalEntries: number } };
+    expect(morale.stats.formalEntries).toBeGreaterThanOrEqual(1);
+    const kinds = new Set(payload.events.map((event) => event.kind));
+    expect(kinds.has('crisis-disabled-exception')).toBe(true);
+    expect(kinds.has('crisis-hardship-signing')).toBe(true);
+    expect(kinds.has('morale-demand')).toBe(true);
+    expect(kinds.has('morale-trade-demand')).toBe(true);
+    const text = report.details.join('\n');
+    expect(text).toContain('STRESS DRAMA');
+    expect(text).toContain('forced DPE injury crunch');
+  }, 120_000);
+
   test('rejects incompatible baseline/flag combinations', () => {
     expect(() =>
       labFranchise({ seed: '7', teams: '6', seasons: '1', baseline: true, coaching: true }),
@@ -127,5 +157,27 @@ describe('lab franchise', () => {
     expect(() => labFranchise({ seed: '7', teams: '5', seasons: '1', all: true })).toThrow(
       UsageError,
     );
+    expect(() =>
+      labFranchise({ seed: '7', teams: '6', seasons: '1', baseline: true, stressDrama: true }),
+    ).toThrow(UsageError);
+    expect(() =>
+      labFranchise({
+        seed: '7',
+        teams: '6',
+        seasons: '1',
+        all: true,
+        compare: true,
+        stressDrama: true,
+      }),
+    ).toThrow(UsageError);
+    expect(() =>
+      labFranchise({
+        seed: '7',
+        teams: '6',
+        seasons: '1',
+        coaching: true,
+        stressDrama: true,
+      }),
+    ).toThrow(UsageError);
   });
 });

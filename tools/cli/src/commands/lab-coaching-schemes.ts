@@ -750,15 +750,15 @@ function applyOpponentPrepToDraft(draft: MutablePlayerDraft, prep: LabPrepId): v
     }
     case 'pack-the-paint': {
       tiltShotProfile(draft, {
-        rim: 0.975,
+        rim: 0.97,
         shortMid: 0.98,
         longMid: 0.995,
-        cornerThree: 1.02,
-        aboveBreakThree: 1.02,
-        threePointRate: 1.01,
-        anchorThree: 1,
-        reconstructedThree: 1,
-        postUp: 0.94,
+        cornerThree: 1.05,
+        aboveBreakThree: 1.06,
+        threePointRate: 1.03,
+        anchorThree: 1.02,
+        reconstructedThree: 1.02,
+        postUp: 0.93,
       });
       break;
     }
@@ -875,7 +875,7 @@ function blitzPotency(scheme: LabSchemeId | null): number {
     case 'motion':
       return 0.45;
     case 'grit-and-grind':
-      return 0.5;
+      return 0.2;
     default:
       return 0.55;
   }
@@ -969,9 +969,9 @@ function sideEffects(offense: LabTeamProfile, defense: LabTeamProfile): SideEffe
         break;
       case 'attack-weak-link':
         if (isTopScorer) {
-          make += roundInt(14_000 * defense.weakLinkExposure);
+          make += roundInt(11_500 * defense.weakLinkExposure);
         }
-        turnover -= 2_000;
+        turnover -= 1_600;
         break;
     }
 
@@ -980,50 +980,54 @@ function sideEffects(offense: LabTeamProfile, defense: LabTeamProfile): SideEffe
       case 'blitz-the-alpha': {
         const potency = blitzPotency(offense.scheme);
         if (isAlpha) {
-          make -= roundInt(24_000 * potency);
-          turnover += roundInt(24_000 * potency);
+          make -= roundInt(20_000 * potency);
+          turnover += roundInt(20_000 * potency);
         } else {
-          make += roundInt(5_000 * potency);
-          turnover += roundInt(1_000 * potency);
+          make += roundInt(4_000 * potency);
+          turnover += roundInt(800 * potency);
         }
         if (offense.scheme === 'heliocentric') {
-          make -= 6_000;
-          turnover += 2_000;
+          make -= 5_000;
+          turnover += 1_600;
         }
         break;
       }
       case 'stay-home-on-shooters': {
         if (offense.scheme === 'pace-and-space' || offense.scheme === 'motion') {
-          make -= 6_000;
-        } else if (offense.scheme === 'inside-out' || offense.scheme === 'grit-and-grind') {
-          make += 8_000;
+          make -= 5_000;
+        } else if (offense.scheme === 'inside-out') {
+          make += 6_500;
+        } else if (offense.scheme === 'grit-and-grind') {
+          make += 3_500;
         } else if (offense.scheme === 'heliocentric') {
-          make += 5_000;
+          make += 4_500;
         } else if (style === 'perimeter') {
-          make -= 3_000;
+          make -= 2_500;
         } else if (style === 'interior') {
-          make += 3_000;
+          make += 2_500;
         }
         break;
       }
       case 'pack-the-paint': {
         if (offense.scheme === 'inside-out' || offense.scheme === 'grit-and-grind') {
-          make -= 13_000;
-        } else if (offense.scheme === 'pace-and-space' || offense.scheme === 'motion') {
-          make += 6_000;
+          make -= 13_500;
+        } else if (offense.scheme === 'pace-and-space') {
+          make += 16_000;
+        } else if (offense.scheme === 'motion') {
+          make += 9_000;
         } else if (offense.scheme === 'heliocentric') {
-          make -= 2_000;
+          make -= 1_500;
         }
         if (style === 'interior') {
-          make -= 2_000;
-          turnover += 1_000;
+          make -= 1_600;
+          turnover += 800;
         } else if (style === 'perimeter') {
           make += 1_500;
         }
         break;
       }
       case 'attack-weak-link':
-        make += 1_500;
+        make += 1_200;
         break;
     }
 

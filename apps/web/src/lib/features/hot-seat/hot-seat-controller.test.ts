@@ -91,6 +91,7 @@ function makeFakeSession(
       current: HotSeatState,
       controllerRef: { current: HotSeatController | null },
     ) => Promise<HotSeatState> | HotSeatState;
+    onQuery?: (key: string, queryState: HotSeatState) => Promise<unknown> | unknown;
   } = {},
 ) {
   let state = initial;
@@ -102,6 +103,7 @@ function makeFakeSession(
   const slotNames = new Map<string, string>([[initial.runId, 'Opening Save']]);
   const slotKinds = new Map<string, MyNbaSaveSummary['kind']>([[initial.runId, 'hot-seat']]);
   const catalogCalls = { startingSeasons: 0, draftPlayers: 0, historical: 0 };
+  const queryKeys: string[] = [];
 
   function summaries(): MyNbaSaveSummary[] {
     return [...slotStates.keys()].map((runId) => {
@@ -243,6 +245,12 @@ function makeFakeSession(
       },
     },
     transport: {
+      query: (key: string, queryState: HotSeatState) => {
+        queryKeys.push(key);
+        return options.onQuery
+          ? Promise.resolve(options.onQuery(key, queryState))
+          : Promise.reject(new Error('skip'));
+      },
       capSummary: () => Promise.reject(new Error('skip')),
       seatOutlook: () => Promise.reject(new Error('skip')),
       standings: () => Promise.reject(new Error('skip')),
@@ -254,7 +262,7 @@ function makeFakeSession(
   const controller = new HotSeatController(browserSession);
   controllerRef.current = controller;
   controller.run = initial;
-  return { controller, dispatched, catalogCalls, getState: () => state };
+  return { controller, dispatched, catalogCalls, queryKeys, getState: () => state };
 }
 
 function makePlayoffRun(winners: readonly string[]): HotSeatState {
@@ -760,5 +768,77 @@ describe('HotSeatController MyNBA slots and catalogs', () => {
     // Switching back to the Hot Seat slot re-adopts its scenario.
     expect(await controller.selectSlot('run-mynba-1')).toBe(true);
     expect(controller.selectedScenarioId).toBe('sas-2023');
+  });
+});
+
+describe('HotSeatController query loading', () => {
+  const emptyStandings = { east: [], west: [] };
+
+  test('concurrent ensure calls share one in-flight query instead of restarting it', async () => {
+    const releases: Array<(value: unknown) => void> = [];
+    const { controller, queryKeys } = makeFakeSession(makeRun({}), {
+      onQuery: () =>
+        new Promise((resolve) => {
+          releases.push(resolve);
+        }),
+    });
+
+    const first = controller.ensureStandings();
+    const errorsWhileLoading = controller.queryErrors;
+    // The shell header's $effect re-invokes ensure while standings is null;
+    // those repeats must join the running load, not abort and restart it.
+    const second = controller.ensureStandings();
+    const forced = controller.ensureStandings(true);
+
+    expect(second).toBe(first);
+    expect(forced).toBe(first);
+    expect(queryKeys).toEqual(['standings']);
+    expect(controller.queryLoading['standings']).toBe(true);
+    expect(controller.queryErrors).toBe(errorsWhileLoading);
+
+    releases[0]?.(emptyStandings);
+    await first;
+    expect(controller.standings).toEqual(emptyStandings);
+    expect(controller.queryLoading['standings']).toBe(false);
+    expect(controller.queryErrors['standings'] ?? null).toBeNull();
+
+    // Cached for this revision: no further transport query.
+    await controller.ensureStandings();
+    expect(queryKeys).toEqual(['standings']);
+
+    // A new revision starts a fresh load, but clearing the (already null)
+    // error must not replace the errors record — effects reading it should
+    // not be re-triggered by a no-op write.
+    controller.run = { ...controller.run!, revision: controller.run!.revision + 1 };
+    const errorsBeforeReload = controller.queryErrors;
+    const reload = controller.ensureStandings();
+    expect(controller.queryErrors).toBe(errorsBeforeReload);
+    expect(controller.queryLoading['standings']).toBe(true);
+    releases[1]?.(emptyStandings);
+    await reload;
+    expect(queryKeys).toEqual(['standings', 'standings']);
+  });
+
+  test('a failed query records the error and a later retry can still succeed', async () => {
+    let attempts = 0;
+    const { controller, queryKeys } = makeFakeSession(makeRun({}), {
+      onQuery: () => {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.reject(new Error('standings unavailable'))
+          : Promise.resolve(emptyStandings);
+      },
+    });
+
+    await controller.ensureStandings();
+    expect(controller.queryErrors['standings']).toContain('standings unavailable');
+    expect(controller.queryLoading['standings']).toBe(false);
+    expect(controller.standings).toBeNull();
+
+    await controller.ensureStandings(true);
+    expect(attempts).toBe(2);
+    expect(queryKeys).toEqual(['standings', 'standings']);
+    expect(controller.standings).toEqual(emptyStandings);
+    expect(controller.queryErrors['standings'] ?? null).toBeNull();
   });
 });

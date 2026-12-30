@@ -61,7 +61,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'PTS',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Scoring average across the regular season.',
+    blurb: '',
   },
   rebounds: {
     key: 'rebounds',
@@ -71,7 +71,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'REB',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Total boards pulled down per game.',
+    blurb: '',
   },
   assists: {
     key: 'assists',
@@ -81,7 +81,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'AST',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Passing production per game.',
+    blurb: '',
   },
   steals: {
     key: 'steals',
@@ -91,7 +91,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'STL',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Takeaways created per game.',
+    blurb: '',
   },
   blocks: {
     key: 'blocks',
@@ -101,7 +101,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: 'BLK',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Shots rejected per game.',
+    blurb: '',
   },
   threes: {
     key: 'threes',
@@ -111,7 +111,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: '3PM',
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Threes made per game.',
+    blurb: '',
   },
   fgPct: {
     key: 'fgPct',
@@ -213,7 +213,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Best single-season scoring averages in franchise record-book history.',
+    blurb: '',
   },
   seasonRebounds: {
     key: 'seasonRebounds',
@@ -223,7 +223,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Best single-season rebounding averages in franchise record-book history.',
+    blurb: '',
   },
   seasonAssists: {
     key: 'seasonAssists',
@@ -233,7 +233,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Best single-season assist averages in franchise record-book history.',
+    blurb: '',
   },
   gamePoints: {
     key: 'gamePoints',
@@ -243,7 +243,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Highest single-game scoring marks across recorded box scores.',
+    blurb: '',
   },
   gameRebounds: {
     key: 'gameRebounds',
@@ -253,7 +253,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Highest single-game rebound totals across recorded box scores.',
+    blurb: '',
   },
   gameAssists: {
     key: 'gameAssists',
@@ -263,7 +263,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Highest single-game assist totals across recorded box scores.',
+    blurb: '',
   },
   gameSteals: {
     key: 'gameSteals',
@@ -273,7 +273,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Highest single-game steal totals across recorded box scores.',
+    blurb: '',
   },
   gameBlocks: {
     key: 'gameBlocks',
@@ -283,7 +283,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Highest single-game block totals across recorded box scores.',
+    blurb: '',
   },
   gameThrees: {
     key: 'gameThrees',
@@ -293,7 +293,7 @@ export const LEADER_CATEGORY_META: Readonly<Record<LeaderCategory, LeaderCategor
     totalsUnit: null,
     percentage: false,
     lowerIsBetter: false,
-    blurb: 'Most threes made in a single recorded game.',
+    blurb: '',
   },
 };
 

@@ -68,9 +68,6 @@
         <h3 class="m-0 font-display text-xl leading-none font-extrabold uppercase">
           Progression watchlist
         </h3>
-        <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-          Who is most likely to decline, break out, or hang them up when progression runs.
-        </p>
       </div>
       <Badge tone={watchlist.length > 0 ? 'accent' : 'neutral'}>
         {watchlist.length} flagged
@@ -120,10 +117,6 @@
         <h3 class="m-0 font-display text-xl leading-none font-extrabold uppercase">
           Progression recap
         </h3>
-        <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-          Overall movement from this offseason — training, minutes, mentorship, and aging wrote
-          these numbers.
-        </p>
       </div>
       <Badge tone={retiredCount > 0 ? 'accent' : 'neutral'}>
         {retiredCount} retirement{retiredCount === 1 ? '' : 's'}

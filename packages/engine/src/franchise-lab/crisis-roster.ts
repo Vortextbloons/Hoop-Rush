@@ -47,6 +47,7 @@ export interface TeamCrisisState {
   disabledExceptionPlayerId: string | null;
   disabledExceptionAllowanceDollars: number;
   disabledExceptionSeasonYear: number | null;
+  disabledExceptionUsed: boolean;
   loadManagedGames: number;
   crisisEpisodes: number;
   coveredKeys: Set<string>;
@@ -57,6 +58,10 @@ export interface CrisisRosterState {
   readonly runSeed: Seed;
   readonly teams: Map<string, TeamCrisisState>;
   readonly takenNames: Set<string>;
+  /** Team that owned each currently injured player when the injury occurred. */
+  readonly injuryOwnerByPlayer: Map<string, string>;
+  /** `${seasonYear}:${playerId}` -> team granted the season's DPE for that injury. */
+  readonly disabledExceptionByPlayer: Map<string, string>;
   candidatesGenerated: number;
   totalHardshipSignings: number;
   totalDisabledExceptions: number;
@@ -128,12 +133,7 @@ export function evaluateTeamCrisis(state: HotSeatState, teamId: string): TeamCri
   const injuredCount = injured.length;
   const starOutLong = (health[starInjured?.playerId ?? '']?.injuryGamesRemaining ?? 0) >= 15;
   let level: FranchiseCrisisLevel = 'stable';
-  if (
-    injuredCount >= 4 ||
-    (roster.length >= 12 && availableHealthy <= 7) ||
-    availableHealthy < 5 ||
-    (disabledPlayerEntry !== undefined && rotationInjured >= 2)
-  ) {
+  if (injuredCount >= 4 || (roster.length >= 12 && availableHealthy <= 7) || availableHealthy < 5) {
     level = 'hardship';
   } else if (
     injuredCount >= 3 ||
@@ -188,6 +188,7 @@ export function createCrisisRosterState(input: {
       disabledExceptionPlayerId: null,
       disabledExceptionAllowanceDollars: 0,
       disabledExceptionSeasonYear: null,
+      disabledExceptionUsed: false,
       loadManagedGames: 0,
       crisisEpisodes: 0,
       coveredKeys: new Set(),
@@ -198,6 +199,8 @@ export function createCrisisRosterState(input: {
     runSeed: input.runSeed,
     teams,
     takenNames,
+    injuryOwnerByPlayer: new Map(),
+    disabledExceptionByPlayer: new Map(),
     candidatesGenerated: 0,
     totalHardshipSignings: 0,
     totalDisabledExceptions: 0,
@@ -263,13 +266,20 @@ function chooseEmergencyCandidate(input: {
       compareIds(left.playerId, right.playerId),
   );
   const bestPool = pool[0];
-  if (bestPool !== undefined && roleScore(bestPool, input.need) >= 46) return bestPool;
-  let best: HotSeatPlayer | null = null;
-  let bestScore = -Infinity;
-  for (let attempt = 0; attempt < 5; attempt += 1) {
+  let best: HotSeatPlayer | null = bestPool ?? null;
+  let bestScore = bestPool === undefined ? -Infinity : roleScore(bestPool, input.need);
+  if (best !== null && bestScore >= 52) return best;
+  for (let attempt = 0; attempt < 8; attempt += 1) {
     const candidate = generatedCandidate(input);
     const score = roleScore(candidate, input.need);
     if (score > bestScore) {
+      const previousBest = best;
+      if (
+        previousBest !== null &&
+        !input.state.freeAgentPlayers.some((player) => player.playerId === previousBest.playerId)
+      ) {
+        ensureInPool(input.state, previousBest);
+      }
       best = candidate;
       bestScore = score;
     } else {
@@ -328,6 +338,7 @@ function resetSeasonIfNeeded(teamState: TeamCrisisState, seasonYear: number): vo
   teamState.disabledExceptionPlayerId = null;
   teamState.disabledExceptionAllowanceDollars = 0;
   teamState.disabledExceptionSeasonYear = null;
+  teamState.disabledExceptionUsed = false;
   teamState.coveredKeys.clear();
 }
 
@@ -341,6 +352,17 @@ export function runCrisisManagement(input: {
   const { state, crisisState, slot, phase, emit } = input;
   if (phase !== 'regular' || state.phase !== 'regular-season') return;
   const capRules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
+  const injuredPlayerIds = new Set(
+    state.players
+      .filter((player) => {
+        const health = state.season.health[player.teamId]?.players[player.playerId];
+        return (health?.injuryGamesRemaining ?? 0) > 0;
+      })
+      .map((player) => player.playerId as string),
+  );
+  for (const playerId of [...crisisState.injuryOwnerByPlayer.keys()]) {
+    if (!injuredPlayerIds.has(playerId)) crisisState.injuryOwnerByPlayer.delete(playerId);
+  }
   for (const team of [...state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {
@@ -355,6 +377,7 @@ export function runCrisisManagement(input: {
         disabledExceptionPlayerId: null,
         disabledExceptionAllowanceDollars: 0,
         disabledExceptionSeasonYear: null,
+        disabledExceptionUsed: false,
         loadManagedGames: 0,
         crisisEpisodes: 0,
         coveredKeys: new Set(),
@@ -364,6 +387,16 @@ export function runCrisisManagement(input: {
     }
     resetSeasonIfNeeded(teamState, state.seasonYear);
     const evaluation = evaluateTeamCrisis(state, team.teamId);
+    for (const injured of evaluation.injuredPlayers) {
+      const latestInjuryEvent = state.injuryEvents.findLast(
+        (event) => event.playerId === injured.playerId && event.seasonYear === state.seasonYear,
+      );
+      if (latestInjuryEvent !== undefined) {
+        crisisState.injuryOwnerByPlayer.set(injured.playerId, latestInjuryEvent.teamId);
+      } else if (!crisisState.injuryOwnerByPlayer.has(injured.playerId)) {
+        crisisState.injuryOwnerByPlayer.set(injured.playerId, team.teamId);
+      }
+    }
     const previousLevel = teamState.level;
     if (LEVEL_SEVERITY[evaluation.level] > LEVEL_SEVERITY[previousLevel]) {
       if (
@@ -400,30 +433,44 @@ export function runCrisisManagement(input: {
     if (LEVEL_SEVERITY[evaluation.level] >= 2) teamState.crisisGames += 1;
 
     // Disabled Player Exception for a season-ending / long-term absence.
-    if (
-      evaluation.disabledPlayer !== null &&
-      teamState.disabledExceptionPlayerId !== evaluation.disabledPlayer.player.playerId &&
-      teamState.disabledExceptionSeasonYear !== state.seasonYear
-    ) {
-      const allowance = Math.round(capRules.fullMleDollars * 0.5);
-      teamState.disabledExceptionPlayerId = evaluation.disabledPlayer.player.playerId;
-      teamState.disabledExceptionAllowanceDollars = allowance;
-      teamState.disabledExceptionSeasonYear = state.seasonYear;
-      crisisState.totalDisabledExceptions += 1;
-      emit({
-        kind: 'crisis-disabled-exception',
-        teamId: team.teamId,
-        playerId: evaluation.disabledPlayer.player.playerId,
-        headline: `${team.displayName} granted Disabled Player Exception for ${evaluation.disabledPlayer.player.displayName}`,
-        detail: `${evaluation.disabledPlayer.player.displayName} out with ${evaluation.disabledPlayer.injuryLabel} (${String(evaluation.disabledPlayer.gamesOut)} games); exception allowance $${(allowance / 1_000_000).toFixed(1)}M and an extra hardship roster slot.`,
-        importance: 3,
-      });
+    // Only the team that owned the player when injured can file, and the
+    // exception covers one contract before expiring.
+    if (evaluation.disabledPlayer !== null) {
+      const disabled = evaluation.disabledPlayer.player;
+      const ownerTeamId = crisisState.injuryOwnerByPlayer.get(disabled.playerId) ?? team.teamId;
+      const dpeKey = `${String(state.seasonYear)}:${disabled.playerId}`;
+      const alreadyGranted = crisisState.disabledExceptionByPlayer.has(dpeKey);
+      if (
+        ownerTeamId === team.teamId &&
+        !alreadyGranted &&
+        teamState.disabledExceptionPlayerId !== disabled.playerId &&
+        teamState.disabledExceptionSeasonYear !== state.seasonYear
+      ) {
+        const allowance = Math.round(
+          Math.min(disabled.contract.salaryDollars * 0.5, capRules.fullMleDollars),
+        );
+        teamState.disabledExceptionPlayerId = disabled.playerId;
+        teamState.disabledExceptionAllowanceDollars = allowance;
+        teamState.disabledExceptionSeasonYear = state.seasonYear;
+        teamState.disabledExceptionUsed = false;
+        crisisState.disabledExceptionByPlayer.set(dpeKey, team.teamId);
+        crisisState.totalDisabledExceptions += 1;
+        emit({
+          kind: 'crisis-disabled-exception',
+          teamId: team.teamId,
+          playerId: disabled.playerId,
+          headline: `${team.displayName} granted Disabled Player Exception for ${disabled.displayName}`,
+          detail: `${disabled.displayName} out with ${evaluation.disabledPlayer.injuryLabel} (${String(evaluation.disabledPlayer.gamesOut)} games); exception allowance $${(allowance / 1_000_000).toFixed(1)}M (lesser of 50% of salary and the non-taxpayer MLE; one contract only).`,
+          importance: 3,
+        });
+      }
     }
 
     const dpeActive =
       teamState.disabledExceptionSeasonYear === state.seasonYear &&
-      teamState.disabledExceptionPlayerId !== null;
-    const needsEmergency = LEVEL_SEVERITY[evaluation.level] >= 2 || dpeActive;
+      teamState.disabledExceptionPlayerId !== null &&
+      !teamState.disabledExceptionUsed;
+    const needsEmergency = evaluation.level === 'hardship' || dpeActive;
     if (needsEmergency && teamState.hardshipSignings < 2) {
       const key = `${String(state.seasonYear)}:${evaluation.level}:${evaluation.injuredPlayers.map((player) => player.playerId).join(',')}`;
       if (!teamState.coveredKeys.has(key)) {
@@ -440,7 +487,7 @@ export function runCrisisManagement(input: {
           focusInjured === null ? 'rim-protector' : needForInjuredPlayer(focusInjured);
         const counts = rosterCountsForTeam(state, team.teamId);
         const canSignNormally = counts.standardSlotsUsed < 15;
-        const exceptionSlot = LEVEL_SEVERITY[evaluation.level] >= 2 || dpeActive;
+        const exceptionSlot = evaluation.level === 'hardship';
         if (canSignNormally || (exceptionSlot && counts.standardSlotsUsed < 16)) {
           const candidate = chooseEmergencyCandidate({
             state,
@@ -470,6 +517,8 @@ export function runCrisisManagement(input: {
             directHardshipSigning({ state, teamId: team.teamId, candidate });
             usedExceptionSlot = true;
           }
+          const usedDpe = dpeActive;
+          if (usedDpe) teamState.disabledExceptionUsed = true;
           teamState.hardshipSignings += 1;
           teamState.coveredKeys.add(key);
           crisisState.totalHardshipSignings += 1;
@@ -477,8 +526,8 @@ export function runCrisisManagement(input: {
             kind: 'crisis-hardship-signing',
             teamId: team.teamId,
             playerId: candidate.playerId,
-            headline: `${team.displayName} use ${dpeActive ? 'DPE' : evaluation.level === 'hardship' ? 'hardship' : 'emergency'} exception to sign ${roleNeedLabel(need)} ${signedName}`,
-            detail: `${focusInjured === null ? 'Multi-injury roster crunch' : `${focusInjured.displayName} out (${evaluation.injuredPlayers.length > 0 ? 'injury list' : 'unavailable'})`}; role fit ${String(Math.round(roleScore(candidate, need)))} · ${String(counts.standardSlotsUsed)} standard slots before signing${usedExceptionSlot ? ' · hardship/DPE slot used beyond 15' : ''}.`,
+            headline: `${team.displayName} use ${usedDpe ? 'DPE' : evaluation.level === 'hardship' ? 'hardship' : 'emergency'} exception to sign ${roleNeedLabel(need)} ${signedName}`,
+            detail: `${focusInjured === null ? 'Multi-injury roster crunch' : `${focusInjured.displayName} out (${evaluation.injuredPlayers.length > 0 ? 'injury list' : 'unavailable'})`}; role fit ${String(Math.round(roleScore(candidate, need)))} · ${String(counts.standardSlotsUsed)} standard slots before signing${usedExceptionSlot && !usedDpe ? ' · hardship roster slot used beyond 15' : ''}.`,
             importance: 3,
           });
         }
@@ -580,7 +629,9 @@ export function crisisSummary(input: {
         rotationInjured: evaluation.rotationInjured,
         availableHealthy: evaluation.availableHealthy,
         hardshipSignings: teamState?.hardshipSignings ?? 0,
-        disabledException: teamState?.disabledExceptionSeasonYear === input.state.seasonYear,
+        disabledException:
+          teamState?.disabledExceptionSeasonYear != null &&
+          teamState.disabledExceptionSeasonYear === teamState.lastSeasonYear,
         loadManagedGames: teamState?.loadManagedGames ?? 0,
         crisisGames: teamState?.crisisGames ?? 0,
       };

@@ -66,6 +66,8 @@ export interface HotSeatInjuryContext {
   readonly teamControlled?: boolean;
   /** Experimental AI policy override for non-user workload profiles. */
   readonly trainingIntensity?: HotSeatTrainingIntensity;
+  /** Experimental sports-science / load-management risk multiplier. */
+  readonly injuryRiskScale?: number;
 }
 
 interface DurabilityTierEffect {
@@ -264,13 +266,17 @@ export function hotSeatInjuryModifiersFor(
   dayOffset: number,
   teamControlled = true,
   trainingIntensity?: HotSeatTrainingIntensity,
+  injuryRiskScale = 1,
 ): LeagueInjuryModifiers {
   const settings = hotSeatHealthSettingsOf(state);
   const training = hotSeatTrainingProfileOf(state, teamControlled, trainingIntensity);
   const load = hotSeatLoadProfileFor(player, health, dayOffset);
   return {
     frequencyScale: leagueInjuryFrequencyScale(settings.injuryFrequency),
-    staffRiskScale: training.injuryRiskScale * injuryRiskMultiplier(player.identity),
+    staffRiskScale:
+      training.injuryRiskScale *
+      injuryRiskMultiplier(player.identity) *
+      Math.max(0.25, Math.min(1.5, injuryRiskScale)),
     durabilityAdjustment: hotSeatDurabilityProfile(player).adjustment,
     loadRiskMultiplier: load.riskMultiplier,
   };
@@ -290,6 +296,7 @@ export function hotSeatInjuryProbabilityFor(input: HotSeatInjuryContext): number
       input.dayOffset,
       input.teamControlled !== false,
       input.trainingIntensity,
+      input.injuryRiskScale ?? 1,
     ),
   );
 }

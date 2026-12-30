@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { _idString } from './hot-seat-core.ts';
+import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './franchise-lab.ts';
 
 export const hotSeatTrainingIntensitySchema = z.enum(['light', 'standard', 'heavy']);
 export type HotSeatTrainingIntensity = z.infer<typeof hotSeatTrainingIntensitySchema>;
@@ -53,6 +54,10 @@ export const hotSeatCoachingSchema = z
     trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
     trainingFocus: hotSeatTrainingFocusSchema.nullable().optional(),
     offseasonProgram: hotSeatOffseasonProgramSchema.nullable().optional(),
+    /** Installed team system; omitted on legacy saves until the user saves a plan. */
+    schemeId: franchiseSchemeIdSchema.optional(),
+    /** Pre-game opponent prep; omitted means the staff chooses automatically. */
+    prepId: franchisePrepIdSchema.optional(),
   })
   .superRefine((coaching, ctx) => {
     if (

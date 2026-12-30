@@ -61,6 +61,10 @@ import type {
 export class HotSeatController {
   private readonly browserSession: BrowserHotSeatSession;
   private readonly controllers = new Map<string, AbortController>();
+  private readonly queryInFlight = new Map<
+    HotSeatQueryKey,
+    { revision: number; promise: Promise<void> }
+  >();
   private disposed = false;
   private batchActive = false;
   private pendingShopTarget: HotSeatTradeShopTarget | null = null;
@@ -1224,10 +1228,35 @@ export class HotSeatController {
     return this.ensureQuery('wireFeed', force);
   }
 
-  private async ensureQuery(key: HotSeatQueryKey, force: boolean): Promise<void> {
+  private ensureQuery(key: HotSeatQueryKey, force: boolean): Promise<void> {
     const state = this.run;
-    if (this.isDisposed() || state === null) return;
-    if (!force && this.queryCache[key]?.revision === state.revision) return;
+    if (this.isDisposed() || state === null) return Promise.resolve();
+    if (!force && this.queryCache[key]?.revision === state.revision) return Promise.resolve();
+    const inFlight = this.queryInFlight.get(key);
+    if (inFlight !== undefined && inFlight.revision === state.revision) {
+      // A load for this revision is already running. Share it instead of
+      // aborting and restarting: restarting rewrites loading/error state,
+      // which re-triggers any effect that read that state to call ensure
+      // again, looping until Svelte's update-depth guard throws (and the
+      // aborted query would never land). A forced retry while a load is
+      // in flight also lands here — that load is already fetching fresh
+      // data for this revision.
+      return inFlight.promise;
+    }
+    const promise = this.runQuery(key, state);
+    this.queryInFlight.set(key, { revision: state.revision, promise });
+    void promise.then(
+      () => this.clearQueryInFlight(key, promise),
+      () => this.clearQueryInFlight(key, promise),
+    );
+    return promise;
+  }
+
+  private clearQueryInFlight(key: HotSeatQueryKey, promise: Promise<void>): void {
+    if (this.queryInFlight.get(key)?.promise === promise) this.queryInFlight.delete(key);
+  }
+
+  private async runQuery(key: HotSeatQueryKey, state: HotSeatState): Promise<void> {
     const controller = this.replaceController(key);
     this.setQueryLoading(key, true);
     this.setQueryError(key, null);
@@ -1256,10 +1285,14 @@ export class HotSeatController {
   }
 
   private setQueryLoading(key: string, value: boolean): void {
+    // Skip redundant writes: a fresh object identity would re-trigger
+    // every effect/derived that read this record, even when nothing changed.
+    if (this.queryLoading[key] === value) return;
     this.queryLoading = { ...this.queryLoading, [key]: value };
   }
 
   private setQueryError(key: string, value: string | null): void {
+    if ((this.queryErrors[key] ?? null) === value) return;
     this.queryErrors = { ...this.queryErrors, [key]: value };
   }
 
@@ -1273,6 +1306,9 @@ export class HotSeatController {
   private abortAllQueries(): void {
     for (const controller of this.controllers.values()) controller.abort();
     this.controllers.clear();
+    // Aborted loads must not satisfy dedupe for the next run/revision;
+    // their identity-checked cleanup becomes a no-op once replaced.
+    this.queryInFlight.clear();
   }
 
   private clearCaches(): void {

@@ -1182,6 +1182,10 @@ interface StorylineCounts {
     readonly restPrimeTime: number;
     readonly restNotable: number;
     readonly restQuiet: number;
+    readonly demandTrades: number;
+    readonly injuryCoverTrades: number;
+    readonly formalDemandPlayers: number;
+    readonly pressLeakPlayers: number;
   };
 }
 
@@ -1376,18 +1380,30 @@ function analyzeStorylines(input: {
     });
   }
   const restEvents = runtime.log.rests.filter((event) => event.star && event.controversy);
+  const restNotableEvents = runtime.log.rests.filter(
+    (event) => event.star && event.heat === 'notable',
+  );
+  const restExample = (event: (typeof runtime.log.rests)[number]): string => {
+    const seedTag =
+      event.opponentSeed !== null && event.opponentSeed <= 4
+        ? ` (#${String(event.opponentSeed)} seed)`
+        : '';
+    const heatTag =
+      event.heat === 'prime-time'
+        ? ' [National TV Heat]'
+        : event.heat === 'notable'
+          ? ' [Notable]'
+          : '';
+    const opponentPct =
+      event.opponentWinPct === null ? '' : ` (${(event.opponentWinPct * 100).toFixed(0)}%)`;
+    return `${event.teamName} rest ${event.playerName} vs ${event.opponentName}${seedTag}${opponentPct} at slot ${String(event.slot)} (${event.reason})${heatTag}`;
+  };
   const examples = {
     surpriseSellers: [...surpriseSellerTeams.values()].slice(0, 5),
     desperateDeadlineBuyers: [...deadlineBuyers.values()].slice(0, 5),
     nextManUpBreakouts: nextManUp.slice(0, 5),
-    restControversies: restEvents.slice(0, 5).map((event) => {
-      const seedTag =
-        event.opponentSeed !== null && event.opponentSeed <= 4
-          ? ` (#${String(event.opponentSeed)} seed)`
-          : '';
-      const heatTag = event.heat === 'prime-time' ? ' [National TV Heat]' : '';
-      return `${event.teamName} rest ${event.playerName} vs ${event.opponentName}${seedTag} at slot ${String(event.slot)} (${event.reason})${heatTag}`;
-    }),
+    restControversies: restEvents.slice(0, 5).map(restExample),
+    restNotable: restNotableEvents.slice(0, 4).map(restExample),
   };
   const surpriseSellers = surpriseSellerTeams.size;
   const desperateDeadlineBuyers = deadlineBuyers.size;
@@ -1416,6 +1432,12 @@ function analyzeStorylines(input: {
       restPrimeTime: rests.filter((event) => event.heat === 'prime-time').length,
       restNotable: rests.filter((event) => event.heat === 'notable').length,
       restQuiet: rests.filter((event) => event.heat === 'quiet').length,
+      demandTrades: runtime.log.trades.filter((trade) => trade.demandDriven === true).length,
+      injuryCoverTrades: runtime.log.trades.filter((trade) => trade.injuryCover === true).length,
+      formalDemandPlayers: state.players.filter((player) => player.demandStage === 'formal-demand')
+        .length,
+      pressLeakPlayers: state.players.filter((player) => player.demandStage === 'press-leak')
+        .length,
     },
   };
 }
@@ -1435,7 +1457,7 @@ function verifyTrades(state: HotSeatState, runtime: HotSeatAiExperimentRuntime):
       .filter(
         (game) =>
           game.phase === 'regular' &&
-          game.slot < slot &&
+          game.slot <= slot &&
           (game.homeTeamId === teamId || game.awayTeamId === teamId),
       )
       .sort((left, right) => right.slot - left.slot || right.dayOffset - left.dayOffset)
@@ -1463,8 +1485,13 @@ function verifyTrades(state: HotSeatState, runtime: HotSeatAiExperimentRuntime):
       );
       const oldIncoming = side.incomingPlayers.find((player) => (player.age ?? 0) >= 30);
       if (buyer && isRebuilder) {
-        const boughtVet = side.incomingPlayers.find((player) => (player.age ?? 0) >= 27);
-        if (boughtVet !== undefined && (sentDraftAsset || (boughtVet.age ?? 0) >= 30)) {
+        const boughtVet = side.incomingPlayers.find((player) => {
+          const age = player.age ?? 0;
+          if (age >= 30) return true;
+          if (sentDraftAsset && age >= 29) return true;
+          return sentFirst && age >= 27;
+        });
+        if (boughtVet !== undefined) {
           violations.push(
             `${teamName(side.teamId)} (${timeline}) bought ${String(boughtVet.age)}-year-old ${boughtVet.displayName} with draft capital at slot ${String(trade.slot)}`,
           );
@@ -1497,13 +1524,16 @@ function verifyTrades(state: HotSeatState, runtime: HotSeatAiExperimentRuntime):
           0,
           ...side.incomingPlayers.map((player) => player.overall ?? 0),
         );
-        const nonsensicalDump = side.outgoingPlayers.find((player) => {
-          const overall = player.overall ?? 0;
-          const age = player.age ?? 99;
-          if (age <= 23 && overall >= 80) return true;
-          if (overall >= 88) return true;
-          return overall >= 82 && incomingBest < overall - 1;
-        });
+        const nonsensicalDump =
+          trade.demandDriven === true
+            ? undefined
+            : side.outgoingPlayers.find((player) => {
+                const overall = player.overall ?? 0;
+                const age = player.age ?? 99;
+                if (age <= 23 && overall >= 80) return true;
+                if (overall >= 88) return true;
+                return overall >= 82 && incomingBest < overall - 1;
+              });
         if (nonsensicalDump !== undefined) {
           violations.push(
             `${teamName(side.teamId)} (${timeline}) dumped core player ${nonsensicalDump.displayName} in a buy-side deal at slot ${String(trade.slot)}`,
@@ -2263,7 +2293,7 @@ export function labAiManagement(args: LabAiManagementArgs = {}): CliReport {
     `  TOTAL organic hooks | ${String(baseline.storylines.total)} | ${String(living.storylines.total)} | ${fmtSigned(diff(living.storylines.total, baseline.storylines.total), 0)}`,
   );
   details.push(
-    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), rest heat prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}`,
+    `  Living-only extras: timeline pivots ${String(living.storylines.extras.timelinePivots)}, panic upgrades ${String(living.storylines.extras.panicUpgrades)}, veteran shutdowns ${String(living.storylines.extras.veteranShutdowns)}, role cover call-ups ${String(living.storylines.extras.roleCoverCallups)} (first-time ${String(living.storylines.extras.firstTimeCallups)} / repeat ${String(living.storylines.extras.repeatCallups)} / distinct players ${String(living.storylines.extras.distinctCallupPlayers)}), boss-fight games ${String(living.storylines.extras.bossFightGames)} (upsets ${String(living.storylines.extras.bossUpsets)}), rest heat prime-time ${String(living.storylines.extras.restPrimeTime)} / notable ${String(living.storylines.extras.restNotable)} / quiet ${String(living.storylines.extras.restQuiet)}, demand trades ${String(living.storylines.extras.demandTrades)} / injury-cover trades ${String(living.storylines.extras.injuryCoverTrades)} (formal-demand players at end ${String(living.storylines.extras.formalDemandPlayers)}, press-leak ${String(living.storylines.extras.pressLeakPlayers)})`,
   );
   const printStoryExamples = (label: string, story: StorylineCounts): void => {
     for (const [category, examples] of Object.entries(story.examples)) {

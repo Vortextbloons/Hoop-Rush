@@ -8,6 +8,8 @@ import {
   waivePlayerFromTeam,
 } from '../roster.ts';
 import { syncHotSeatCoaching } from '../state.ts';
+import { prepLabel } from '../../../franchise-lab/coaching.ts';
+import { SCHEME_DEFINITIONS } from '../../../franchise-lab/schemes.ts';
 import {
   counted,
   guard,
@@ -120,13 +122,32 @@ export function handleSetCoaching(
     if (command.offseasonProgram === null) delete next.coaching.offseasonProgram;
     else next.coaching.offseasonProgram = command.offseasonProgram;
   }
-  return ok(
-    `Coaching updated${command.trainingIntensity === undefined ? '' : ` (${command.trainingIntensity} training)`}.`,
-    [
-      ...(command.trainingFocus ? [`Training focus: ${command.trainingFocus}.`] : []),
-      ...(command.offseasonProgram ? [`Offseason program: ${command.offseasonProgram}.`] : []),
-    ],
-  );
+  if (command.schemeId !== undefined) {
+    if (command.schemeId === null) delete next.coaching.schemeId;
+    else next.coaching.schemeId = command.schemeId;
+  }
+  if (command.prepId !== undefined) {
+    if (command.prepId === null) delete next.coaching.prepId;
+    else next.coaching.prepId = command.prepId;
+  }
+  const schemeNote =
+    command.schemeId === undefined
+      ? []
+      : [command.schemeId === null ? 'Scheme cleared.' : `System: ${SCHEME_DEFINITIONS[command.schemeId].label}.`];
+  const prepNote =
+    command.prepId === undefined
+      ? []
+      : [command.prepId === null ? 'Prep set to auto.' : `Prep: ${prepLabel(command.prepId)}.`];
+  const headline =
+    command.schemeId !== undefined || command.prepId !== undefined
+      ? `Coaching updated${command.schemeId && command.schemeId !== null ? ` (${SCHEME_DEFINITIONS[command.schemeId].label})` : command.prepId && command.prepId !== null ? ` (${prepLabel(command.prepId)})` : ''}.`
+      : `Coaching updated${command.trainingIntensity === undefined ? '' : ` (${command.trainingIntensity} training)`}.`;
+  return ok(headline, [
+    ...schemeNote,
+    ...prepNote,
+    ...(command.trainingFocus ? [`Training focus: ${command.trainingFocus}.`] : []),
+    ...(command.offseasonProgram ? [`Offseason program: ${command.offseasonProgram}.`] : []),
+  ]);
 }
 
 export function handleSetHealthSettings(

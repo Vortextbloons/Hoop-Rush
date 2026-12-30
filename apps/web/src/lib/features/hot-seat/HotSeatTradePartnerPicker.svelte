@@ -10,8 +10,8 @@
     selectedTeamId,
     seasonKey,
     onSelect,
-    title = '',
-    note = '',
+    title = 'Trade partner',
+    note = 'Pick the front office across the table. Switching teams clears the incoming package.',
   }: {
     teams: readonly HotSeatTeam[];
     selectedTeamId: string;

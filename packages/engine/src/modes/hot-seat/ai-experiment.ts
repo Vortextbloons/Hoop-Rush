@@ -263,6 +263,8 @@ export interface HotSeatExperimentTradeEvent {
   readonly proposal: TradeProposal | null;
   readonly legal: boolean;
   readonly panicUpgrade: boolean;
+  readonly demandDriven?: boolean;
+  readonly injuryCover?: boolean;
 }
 
 export interface HotSeatExperimentLog {
@@ -312,6 +314,7 @@ export interface HotSeatAiExperimentRuntime extends HotSeatLabDriver {
     teamHealth: HotSeatTeamHealth,
   ): HotSeatExperimentalRotationPlan | null;
   trainingIntensityFor(teamId: string): HotSeatTrainingIntensity | null;
+  injuryRiskScaleFor(teamId: string): number | null;
   teamPlanFor(teamId: string): HotSeatTeamSeasonPlan | null;
 }
 
@@ -656,16 +659,26 @@ function chooseTrainingFocusForTeam(input: {
     avg.isolationRate >= input.profile.tendencyMean.isolationRate * 1.04 ||
     avg.transitionRate <= input.profile.tendencyMean.transitionRate * 0.92;
   if (avgAge >= 25.5 && halfCourtTeam) scores.iq += 0.32;
-  if (avgAge <= 24.5) scores.athleticism += 0.45;
+  const contenderLike =
+    input.timeline === 'all-in-contender' || input.timeline === 'playoff-hopeful';
+  if (avgAge <= 24.5) scores.athleticism += contenderLike ? 0.2 : 0.45;
   if (input.timeline === 'full-tank' || input.timeline === 'soft-retool') {
     scores.shooting += 0.25;
-    scores.playmaking += 0.15;
-    scores.athleticism += 0.15;
+    scores.playmaking += 0.2;
+    scores.athleticism += 0.22;
+    scores.defense -= 0.05;
+    scores.iq -= 0.08;
   } else if (input.timeline === 'all-in-contender') {
-    if (scores.defense > 0.2) scores.defense += 0.2;
-    if (scores.iq > 0.2) scores.iq += 0.2;
+    scores.shooting += 0.32;
+    scores.defense += 0.32;
+    scores.iq += 0.42;
+    scores.athleticism -= 0.2;
+    scores.playmaking -= 0.05;
   } else if (input.timeline === 'playoff-hopeful') {
-    if (scores.defense > 0.2) scores.defense += 0.12;
+    scores.shooting += 0.24;
+    scores.defense += 0.26;
+    scores.iq += 0.34;
+    scores.athleticism -= 0.12;
   }
   if (input.gmPersonality === 'tank-commander') {
     scores.shooting += 0.18;
@@ -890,20 +903,28 @@ function teamRecordFromGames(
 }
 
 function recentFormByTeam(state: HotSeatState): Map<string, { wins: number; games: number }> {
-  const form = new Map<string, { wins: number; games: number }>();
+  const byTeam = new Map<string, Array<{ slot: number; dayOffset: number; won: boolean }>>();
   for (const game of state.season.games) {
     if (game.phase !== 'regular') continue;
     const homeWon = game.homePoints > game.awayPoints;
-    const update = (teamId: string, won: boolean): void => {
-      const entry = form.get(teamId) ?? { wins: 0, games: 0 };
-      if (entry.games < 10) {
-        entry.games += 1;
-        if (won) entry.wins += 1;
-      }
-      form.set(teamId, entry);
-    };
-    update(game.homeTeamId, homeWon);
-    update(game.awayTeamId, !homeWon);
+    const entries: Array<[string, boolean]> = [
+      [game.homeTeamId, homeWon],
+      [game.awayTeamId, !homeWon],
+    ];
+    for (const [teamId, won] of entries) {
+      const list = byTeam.get(teamId) ?? [];
+      list.push({ slot: game.slot, dayOffset: game.dayOffset, won });
+      byTeam.set(teamId, list);
+    }
+  }
+  const form = new Map<string, { wins: number; games: number }>();
+  for (const [teamId, games] of byTeam) {
+    games.sort((left, right) => left.slot - right.slot || left.dayOffset - right.dayOffset);
+    const window = games.slice(-10);
+    form.set(teamId, {
+      wins: window.filter((game) => game.won).length,
+      games: window.length,
+    });
   }
   return form;
 }
@@ -1489,27 +1510,31 @@ export function createHotSeatAiExperiment(
       ).length;
       const taxed = avgFatigue >= 44 || highFatigueCount >= 2 || injuredRotationCount >= 3;
       const freshForHeavy = avgFatigue < 34 && injuredRotationCount === 0;
-      const earlyRamp = slot <= 8 && freshForHeavy && avgAge <= 26.5;
+      const contenderLike = timeline === 'all-in-contender' || timeline === 'playoff-hopeful';
+      const agingCore =
+        avgAge >= 27 ||
+        rotationPlayers
+          .slice(0, 4)
+          .some((player) => player.age >= 30 && player.summaryRatings.overallRating >= 76);
+      const earlyRamp =
+        slot <= 8 && freshForHeavy && avgAge <= 26.5 && !(contenderLike && agingCore);
       const playoffSafe =
-        (timeline === 'all-in-contender' || timeline === 'playoff-hopeful') &&
-        row.qualified &&
-        row.seed <= 6 &&
-        row.winPct >= 0.57 &&
-        slot >= 40;
+        contenderLike && row.qualified && row.seed <= 6 && row.winPct >= 0.57 && slot >= 40;
+      const contenderMaintenance = contenderLike && agingCore;
       let intensity: HotSeatTrainingIntensity = 'standard';
       if (flags.training) {
         if (taxed) {
           intensity = 'light';
         } else if (earlyRamp) {
           intensity = 'heavy';
+        } else if (contenderLike) {
+          intensity = contenderMaintenance || playoffSafe ? 'light' : 'standard';
         } else if (timeline === 'full-tank') {
           intensity = slot <= 40 && freshForHeavy ? 'heavy' : 'standard';
         } else if (timeline === 'soft-retool') {
           intensity = avgAge <= 24 && slot <= 32 && freshForHeavy ? 'heavy' : 'standard';
-        } else if (timeline === 'stuck-in-the-middle') {
-          intensity = 'standard';
         } else {
-          intensity = playoffSafe ? 'light' : 'standard';
+          intensity = 'standard';
         }
         if (gm === 'analytics-lab' && taxed) intensity = 'light';
         if (gm === 'chaos-gm' && !taxed) {
@@ -1584,19 +1609,7 @@ export function createHotSeatAiExperiment(
           developmentPlayerId = young.playerId;
         }
       }
-      const seedingTight =
-        timeline === 'all-in-contender' &&
-        (slot >= 55 ||
-          Math.abs(row.winPct - 0.5) < 0.12 ||
-          (row.wins + row.losses >= 40 && row.winPct >= 0.52));
-      let rotationSize = 10;
-      if (timeline === 'all-in-contender') rotationSize = seedingTight ? 9 : 10;
-      else if (timeline === 'playoff-hopeful') rotationSize = 10;
-      else if (timeline === 'stuck-in-the-middle') rotationSize = 10;
-      else if (timeline === 'soft-retool') rotationSize = 10;
-      else rotationSize = 11;
-      if (gm === 'win-now-desperate' && rotationSize > 9) rotationSize = 9;
-      if (gm === 'tank-commander' && timeline === 'full-tank') rotationSize = 11;
+      const rotationSize = timeline === 'full-tank' ? 11 : 10;
 
       const seller =
         timeline === 'full-tank' ||
@@ -1669,9 +1682,11 @@ export function createHotSeatAiExperiment(
             developmentPlayerName: devPlayer?.displayName ?? null,
             why: taxed
               ? `Fatigue load (avg ${avgFatigue.toFixed(0)}); backs off to ${intensity} training`
-              : playoffSafe
-                ? `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]} playoff spot secure: ${intensity} maintenance with ${focus ?? 'balanced'} focus`
-                : `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]} plan: ${intensity} ${focus ?? 'balanced'} work${devPlayer === null ? '' : `, development focus ${devPlayer.displayName}`}`,
+              : contenderMaintenance
+                ? `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]} load management${agingCore ? ' (aging core)' : ''}: ${intensity} maintenance with ${focus ?? 'balanced'} focus`
+                : playoffSafe
+                  ? `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]} playoff spot secure: ${intensity} maintenance with ${focus ?? 'balanced'} focus`
+                  : `${HOT_SEAT_TEAM_TIMELINE_LABELS[timeline]} plan: ${intensity} ${focus ?? 'balanced'} work${devPlayer === null ? '' : `, development focus ${devPlayer.displayName}`}`,
           });
         }
       }
@@ -1896,11 +1911,9 @@ export function createHotSeatAiExperiment(
         addReplacement(team.teamId, injury.player.playerId, candidate.playerId);
         const priorCallups = callupCountByPlayer.get(candidate.playerId) ?? 0;
         const wasSigned = signedPlayerIds.has(candidate.playerId);
-        const isRepeat = priorCallups > 0 || wasSigned;
+        const isRepeat = priorCallups > 0;
         const repeatReason = isRepeat
-          ? wasSigned && priorCallups === 0
-            ? 'signed earlier this season, now promoted for a new injury'
-            : `repeat promotion (#${String(priorCallups + 1)}) for a new injury`
+          ? `repeat promotion (#${String(priorCallups + 1)}) for a new injury`
           : null;
         callupCountByPlayer.set(candidate.playerId, priorCallups + 1);
         if (isRepeat) log.repeatCallups += 1;
@@ -1923,7 +1936,7 @@ export function createHotSeatAiExperiment(
           gmPersonality: gm,
           isRepeat,
           repeatReason,
-          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) ${isRepeat ? 're-promotes' : 'promotes'} ${candidate.displayName} (${HOT_SEAT_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) to cover ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) instead of a generic minimum filler${repeatReason === null ? '' : ` [repeat: ${repeatReason}]`}`,
+          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gm)}) ${isRepeat ? 're-promotes' : 'promotes'} ${candidate.displayName} (${HOT_SEAT_PLAYER_ROLE_LABELS[need]} fit ${candidateScore.toFixed(0)}) to cover ${injury.player.displayName} (${injury.label ?? 'injury'}, ${String(injury.gamesOut)}G) instead of a generic minimum filler${wasSigned && !isRepeat ? ' [midseason signing]' : ''}${repeatReason === null ? '' : ` [repeat: ${repeatReason}]`}`,
         });
       };
       if (preferInternal && bestInternal !== undefined) {
@@ -2044,6 +2057,33 @@ export function createHotSeatAiExperiment(
     const rowByTeam = new Map(
       [...standings.east, ...standings.west].map((row) => [row.teamId, row] as const),
     );
+    const recentGamesByTeam = new Map<
+      string,
+      Array<{ slot: number; dayOffset: number; won: boolean }>
+    >();
+    for (const game of state.season.games) {
+      if (game.phase !== 'regular') continue;
+      const homeWon = game.homePoints > game.awayPoints;
+      const entries: Array<[string, boolean]> = [
+        [game.homeTeamId, homeWon],
+        [game.awayTeamId, !homeWon],
+      ];
+      for (const [teamId, won] of entries) {
+        const list = recentGamesByTeam.get(teamId) ?? [];
+        list.push({ slot: game.slot, dayOffset: game.dayOffset, won });
+        recentGamesByTeam.set(teamId, list);
+      }
+    }
+    const losingStreakByTeam = new Map<string, number>();
+    for (const [teamId, list] of recentGamesByTeam) {
+      list.sort((left, right) => right.slot - left.slot || right.dayOffset - left.dayOffset);
+      let streak = 0;
+      for (const game of list) {
+        if (game.won) break;
+        streak += 1;
+      }
+      losingStreakByTeam.set(teamId, streak);
+    }
     for (const team of teams) {
       const plan = plans.get(team.teamId);
       if (plan === undefined) continue;
@@ -2061,6 +2101,12 @@ export function createHotSeatAiExperiment(
         opponentIsBoss ||
         areBloodRivals(team.teamId, opponentTeamId) ||
         (opponentRow !== undefined && opponentRow.seed <= 4 && opponentGames >= 10);
+      const opponentPlayoffContender =
+        opponentRow !== undefined &&
+        opponentGames >= 10 &&
+        (opponentRow.qualified || opponentRow.winPct >= 0.5);
+      const teamOnSkid = (losingStreakByTeam.get(team.teamId) ?? 0) >= 2;
+      const notableStarRest = !marquee && (opponentPlayoffContender || teamOnSkid);
       const facingBoss = bossOpponentByTeam.has(team.teamId);
       const roster = teamRoster(state, team.teamId);
       const ranked = sortedByOverall(roster);
@@ -2271,10 +2317,17 @@ export function createHotSeatAiExperiment(
         const heat: HotSeatExperimentRestEvent['heat'] = isStarRest
           ? controversy
             ? 'prime-time'
-            : 'quiet'
+            : notableStarRest
+              ? 'notable'
+              : 'quiet'
           : target.star && marquee
             ? 'notable'
             : 'quiet';
+        const heatTag = marquee
+          ? ` [national TV${opponentIsBoss ? ' / boss fight' : ''}]`
+          : isStarRest && heat === 'notable'
+            ? ` [notable${opponentPlayoffContender ? ' / playoff contender' : ''}${teamOnSkid ? ' / 2-game skid' : ''}]`
+            : '';
         const opponentName = teamNameOf(state, opponentTeamId);
         log.rests.push({
           kind: target.kind,
@@ -2299,7 +2352,7 @@ export function createHotSeatAiExperiment(
           heat,
           timeline: plan.timeline,
           gmPersonality: gmOf(state, team.teamId),
-          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gmOf(state, team.teamId))}): ${target.reason} vs ${opponentName}${marquee ? ` [national TV${opponentIsBoss ? ' / boss fight' : ''}]` : ''}`,
+          why: `${HOT_SEAT_TEAM_TIMELINE_LABELS[plan.timeline]} (${gmLabel(gmOf(state, team.teamId))}): ${target.reason} vs ${opponentName}${heatTag}`,
         });
       }
     }
@@ -2426,11 +2479,11 @@ export function createHotSeatAiExperiment(
     if (!flags.trades || !checkpoints.has(slot)) return;
     const window = tradeWindowForSlot(slot, deadline);
     const maxPerSlot = window === 'early' ? 1 : window === 'ramp-up' ? 1 : 2;
-    const totalCap = 14;
+    const totalCap = 16;
     const rng = createRng(
       `${state.runSeed}:living-ai-trade:${String(state.seasonYear)}:${String(slot)}`,
     );
-    const attemptsBudget = window === 'deadline-day' ? 7 : window === 'deadline-week' ? 4 : 3;
+    const attemptsBudget = window === 'deadline-day' ? 9 : window === 'deadline-week' ? 6 : 4;
     const maxAttemptsPerTrade = window === 'deadline-day' ? 4 : window === 'deadline-week' ? 3 : 2;
     let attempts = 0;
     for (let tradeNumber = 0; tradeNumber < maxPerSlot; tradeNumber += 1) {
@@ -2439,22 +2492,68 @@ export function createHotSeatAiExperiment(
       if (tradeNumber > 0) refreshPlans(state, slot);
       const index = toTradeLeagueIndex(state);
       const plansNow = plans;
+      const injuryTradeNeedByTeam = new Map<
+        string,
+        { player: HotSeatPlayer; gamesOut: number; role: HotSeatPlayerRole }
+      >();
+      for (const team of state.teams) {
+        const ranked = sortedByOverall(teamRoster(state, team.teamId));
+        const rotationIds = new Set(ranked.slice(0, 8).map((player) => player.playerId));
+        const hurt = ranked.find((player) => {
+          if (!rotationIds.has(player.playerId)) return false;
+          const health = injuryEntry(state, team.teamId, player.playerId);
+          return (health?.injuryGamesRemaining ?? 0) >= 3;
+        });
+        if (hurt === undefined) continue;
+        const health = injuryEntry(state, team.teamId, hurt.playerId);
+        injuryTradeNeedByTeam.set(team.teamId, {
+          player: hurt,
+          gamesOut: health?.injuryGamesRemaining ?? 0,
+          role: roleNeedForHotSeatPlayer(hurt),
+        });
+      }
       const buyers = new Map<string, HotSeatTeamSeasonPlan>();
       const sellers: Array<{ plan: HotSeatTeamSeasonPlan; gm: TradeGmPersonality }> = [];
       for (const team of state.teams) {
         const plan = plansNow.get(team.teamId);
         if (plan === undefined) continue;
         const tradeCount = teamTradeCounts.get(team.teamId) ?? 0;
-        const isBuyer =
-          plan.buyer &&
-          tradeCount <
-            (team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm'
-              ? 3
-              : 2);
-        if (isBuyer) buyers.set(team.teamId, plan);
+        const buyerCap =
+          team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm' ? 3 : 2;
+        const isNormalBuyer = plan.buyer && tradeCount < buyerCap;
+        const injury = injuryTradeNeedByTeam.get(team.teamId) ?? null;
+        const isDesperateInjuryBuyer =
+          !plan.seller &&
+          injury !== null &&
+          tradeCount < buyerCap + 1 &&
+          (plan.timeline === 'all-in-contender' ||
+            plan.timeline === 'playoff-hopeful' ||
+            (plan.timeline === 'stuck-in-the-middle' && plan.winPct >= 0.45));
+        if (isNormalBuyer || isDesperateInjuryBuyer) buyers.set(team.teamId, plan);
         if (plan.seller && tradeCount < 2) sellers.push({ plan, gm: team.gmPersonality });
       }
-      if (buyers.size === 0 || sellers.length === 0) break;
+      if (buyers.size === 0) break;
+      const injuredBuyerNeeds = new Set<HotSeatPlayerRole>();
+      for (const buyerId of buyers.keys()) {
+        const injury = injuryTradeNeedByTeam.get(buyerId);
+        if (injury !== undefined) injuredBuyerNeeds.add(injury.role);
+      }
+      const demandStars: Array<{ player: HotSeatPlayer; teamId: string }> = [];
+      for (const team of state.teams) {
+        if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
+        for (const player of teamRoster(state, team.teamId)) {
+          const isFormalDemand = player.demandStage === 'formal-demand';
+          const isPressLeak = player.demandStage === 'press-leak' && player.starPatience <= 22;
+          if (!isFormalDemand && !isPressLeak) continue;
+          if (player.summaryRatings.overallRating < (isFormalDemand ? 78 : 80)) continue;
+          if (acquiredPlayerIds.has(player.playerId)) continue;
+          if (player.contract.noTradeClause === true) continue;
+          const health = injuryEntry(state, team.teamId, player.playerId);
+          if ((health?.injuryGamesRemaining ?? 0) > 2) continue;
+          demandStars.push({ player, teamId: team.teamId });
+        }
+      }
+      if (sellers.length === 0 && demandStars.length === 0) break;
       sellers.sort(
         (left, right) =>
           timelineIndex(right.plan.timeline) - timelineIndex(left.plan.timeline) ||
@@ -2464,6 +2563,7 @@ export function createHotSeatAiExperiment(
         seller: HotSeatTeamSeasonPlan;
         player: HotSeatPlayer;
         priority: number;
+        demandDriven: boolean;
       }> = [];
       for (const seller of sellers) {
         const roster = teamRoster(state, seller.plan.teamId);
@@ -2501,17 +2601,41 @@ export function createHotSeatAiExperiment(
           })
           .slice(0, 3);
         for (const player of sellable) {
+          const injuryNeedBoost = injuredBuyerNeeds.has(classifyHotSeatPlayerRole(player))
+            ? 2.5
+            : 0;
           const priority =
             (seller.plan.timeline === 'full-tank'
               ? 3
               : seller.plan.timeline === 'soft-retool'
                 ? 2
                 : 1) +
+            injuryNeedBoost +
             (player.contract.yearsRemaining === 1 ? 2 : 0) +
             (player.age >= 30 ? 1 : 0) +
             rng.next() * 1.5;
-          targetCandidates.push({ seller: seller.plan, player, priority });
+          targetCandidates.push({
+            seller: seller.plan,
+            player,
+            priority,
+            demandDriven: false,
+          });
         }
+      }
+      const rankedDemandStars = [...demandStars].sort(
+        (left, right) =>
+          right.player.summaryRatings.overallRating - left.player.summaryRatings.overallRating ||
+          compareIds(left.player.playerId, right.player.playerId),
+      );
+      for (const demand of rankedDemandStars.slice(0, 2)) {
+        const sellerPlan = plansNow.get(demand.teamId);
+        if (sellerPlan === undefined) continue;
+        targetCandidates.push({
+          seller: sellerPlan,
+          player: demand.player,
+          priority: 9 + rng.next() * 1.5,
+          demandDriven: true,
+        });
       }
       targetCandidates.sort(
         (left, right) =>
@@ -2522,7 +2646,7 @@ export function createHotSeatAiExperiment(
       const attemptsForThisTrade = Math.min(
         attemptsBudget - attempts,
         targetCandidates.length,
-        maxAttemptsPerTrade,
+        maxAttemptsPerTrade + (rankedDemandStars.length > 0 ? 1 : 0),
       );
       let executed = false;
       for (let targetIndex = 0; targetIndex < attemptsForThisTrade; targetIndex += 1) {
@@ -2532,6 +2656,7 @@ export function createHotSeatAiExperiment(
         const sellerTeamId = target.seller.teamId;
         const sellerPlan = target.seller;
         const sellerGm = gmOf(state, sellerTeamId);
+        const isDemandDeal = target.demandDriven;
         const buyable = buyers;
         const filterCandidate = (input: {
           readonly proposal: TradeProposal;
@@ -2558,10 +2683,11 @@ export function createHotSeatAiExperiment(
           if (targetPlayer === undefined) return false;
           const buyerGm = buyerPlan.gmPersonality;
           const buyerTimeline = buyerPlan.timeline;
-          const maxAge =
-            buyerTimeline === 'all-in-contender' ||
-            buyerGm === 'win-now-desperate' ||
-            buyerGm === 'chaos-gm'
+          const maxAge = isDemandDeal
+            ? 35
+            : buyerTimeline === 'all-in-contender' ||
+                buyerGm === 'win-now-desperate' ||
+                buyerGm === 'chaos-gm'
               ? 34
               : 32;
           if (targetPlayer.age > maxAge) return false;
@@ -2579,13 +2705,11 @@ export function createHotSeatAiExperiment(
             const outgoing = index.playerById.get(playerId);
             if (outgoing === undefined) return false;
             if (acquiredPlayerIds.has(playerId)) return false;
-            if (
+            const outgoingCore =
               outgoing.overall >= 80 ||
               (outgoing.age <= 23 && outgoing.overall >= 78) ||
-              outgoing.overall >= 82
-            ) {
-              return false;
-            }
+              outgoing.overall >= 82;
+            if (outgoingCore && !(isDemandDeal && targetPlayer.overall >= 82)) return false;
             const outgoingState = state.players.find((player) => player.playerId === playerId);
             if (
               outgoingState !== undefined &&
@@ -2615,6 +2739,7 @@ export function createHotSeatAiExperiment(
             return asset !== undefined && asset.kind === 'pick' && asset.round === 1;
           });
           const allowedFirst =
+            isDemandDeal ||
             buyerTimeline === 'all-in-contender' ||
             buyerGm === 'win-now-desperate' ||
             buyerGm === 'chaos-gm';
@@ -2676,9 +2801,8 @@ export function createHotSeatAiExperiment(
             const pairKey = [sellerTeamId, buyerId].sort().join('|');
             if (tradePairs.has(pairKey)) return null;
             if (proposalKeys.has(proposalKey(proposal))) return null;
-            const injuredNeed = keyInjuriesForTeam(state, buyerId)[0];
-            const needRole =
-              injuredNeed === undefined ? null : roleNeedForHotSeatPlayer(injuredNeed.player);
+            const injuredNeed = injuryTradeNeedByTeam.get(buyerId);
+            const needRole = injuredNeed?.role ?? null;
             const fit =
               needRole === null
                 ? 0
@@ -2698,7 +2822,9 @@ export function createHotSeatAiExperiment(
               target.player.summaryRatings.overallRating +
               fit * 0.35 +
               (buyerPlan.timeline === 'all-in-contender' ? 8 : 0) +
-              (buyerPlan.gmPersonality === 'win-now-desperate' ? 6 : 0) -
+              (buyerPlan.gmPersonality === 'win-now-desperate' ? 6 : 0) +
+              (isDemandDeal ? 6 : 0) +
+              (injuredNeed !== undefined ? 6 : 0) -
               pickValue * 0.15 +
               rng.next() * 5;
             return { offer, buyerId, buyerPlan, score };
@@ -2759,14 +2885,15 @@ export function createHotSeatAiExperiment(
         });
         const buyerIncomingAssets = sellerSide.assetIds.map((assetId) => assetId);
         const returnDesc = describeReturn(buyerOutgoingPlayers, sellerIncomingAssets);
-        const injuredNeed = keyInjuriesForTeam(state, buyerId)[0];
+        const injuredNeed = injuryTradeNeedByTeam.get(buyerId);
         const incomingRole = classifyHotSeatPlayerRole(targetFull);
         const buyerRoleNote =
           injuredNeed !== undefined
-            ? `fills ${HOT_SEAT_PLAYER_ROLE_LABELS[incomingRole]} need after ${injuredNeed.player.displayName} injury`
+            ? `fills ${HOT_SEAT_PLAYER_ROLE_LABELS[incomingRole]} need after ${injuredNeed.player.displayName} injury (${String(injuredNeed.gamesOut)}G)`
             : `${HOT_SEAT_TEAM_TIMELINE_LABELS[buyerPlan.timeline]} adds ${HOT_SEAT_PLAYER_ROLE_LABELS[incomingRole]} for ${window === 'early' ? 'season push' : 'stretch run'}`;
-        const sellerRoleNote =
-          sellerPlan.timeline === 'full-tank'
+        const sellerRoleNote = isDemandDeal
+          ? `${targetFull.demandStage === 'press-leak' ? 'Star trade pressure (leaked)' : 'Star trade demand'} (${gmLabel(sellerGm)}): ${targetFull.displayName} ${targetFull.demandStage === 'press-leak' ? 'trade request leaked' : 'asked out'}; cashes out for ${returnDesc}`
+          : sellerPlan.timeline === 'full-tank'
             ? `Full Tank (${gmLabel(sellerGm)}) cashes out ${String(targetFull.age)}-year-old for ${returnDesc}`
             : sellerPlan.timeline === 'soft-retool'
               ? `Soft Retool (${gmLabel(sellerGm)}) moves veteran for ${returnDesc}`
@@ -2779,8 +2906,9 @@ export function createHotSeatAiExperiment(
           (buyerRecord.wins / Math.max(1, buyerRecord.wins + buyerRecord.losses) < 0.58 ||
             injuredNeed !== undefined ||
             buyerPlan.timeline === 'stuck-in-the-middle');
+        const tradeTags = `${isDemandDeal ? '[STAR TRADE DEMAND] ' : ''}${injuredNeed !== undefined ? '[INJURY COVER] ' : ''}`;
         const why =
-          `${sellerRoleNote}; ${buyerRoleNote}${panicUpgrade ? ' (PANIC UPGRADE)' : ''}`.slice(
+          `${tradeTags}${sellerRoleNote}; ${buyerRoleNote}${panicUpgrade ? ' (PANIC UPGRADE)' : ''}`.slice(
             0,
             320,
           );
@@ -2788,12 +2916,13 @@ export function createHotSeatAiExperiment(
           .map((player) => player.displayName)
           .join(' + ')} to ${teamNameOf(state, buyerId)} for ${returnDesc}`.slice(0, 320);
         const applied = _executeAiTrade(state, proposal, slot, summary, {
-          demandDriven: false,
+          demandDriven: isDemandDeal,
         });
         if (!applied) continue;
         const pairKey = [sellerTeamId, buyerId].sort().join('|');
         tradePairs.add(pairKey);
         proposalKeys.add(proposalKey(proposal));
+        for (const playerId of sellerSide.playerIds) acquiredPlayerIds.add(playerId);
         for (const playerId of buyerSide.playerIds) acquiredPlayerIds.add(playerId);
         teamTradeCounts.set(sellerTeamId, (teamTradeCounts.get(sellerTeamId) ?? 0) + 1);
         teamTradeCounts.set(buyerId, (teamTradeCounts.get(buyerId) ?? 0) + 1);
@@ -2835,6 +2964,8 @@ export function createHotSeatAiExperiment(
           proposal,
           legal: true,
           panicUpgrade,
+          demandDriven: isDemandDeal,
+          injuryCover: injuredNeed !== undefined,
         });
         executed = true;
         break;
@@ -3205,6 +3336,14 @@ export function createHotSeatAiExperiment(
     trainingIntensityFor(teamId) {
       if (mode !== 'living' || !flags.training) return null;
       return plans.get(teamId)?.trainingIntensity ?? null;
+    },
+    injuryRiskScaleFor(teamId) {
+      if (mode !== 'living' || !flags.rest) return null;
+      const plan = plans.get(teamId);
+      if (plan === undefined) return null;
+      return plan.timeline === 'all-in-contender' || plan.timeline === 'playoff-hopeful'
+        ? 0.74
+        : null;
     },
     teamPlanFor(teamId) {
       return plans.get(teamId) ?? null;

@@ -34,7 +34,7 @@ export const labCommands: CommandSpec[] = [
                          full-season AI coaching identity spot check, and
                          league-wide calibration guardrails.
                          --seed <n|hex>       Run seed (folder default 1)
-                         --games N            Sample games per arm, 20..400 (default 100)
+                         --games N            Sample games per arm, 20..400 (default 400)
                          --era <eraId>        Packaged era profile (default 2020s)
                          --season-teams N     Even stratified season league, 4..18 (default 6)
                          --season-games N     Games per team in the round-robin season (default 82)

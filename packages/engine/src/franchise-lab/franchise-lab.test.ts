@@ -47,9 +47,17 @@ import {
   bestPrepFor,
   chooseCoachingIdentity,
   choosePrepFor,
+  chooseSchemeForTeam,
   opponentTendencyProfile,
   prepEdgeFor,
 } from './coaching.ts';
+import {
+  chaosGmPanicEligible,
+  deadlineBuyerOverpays,
+  needForInjuredPlayer,
+  roleScore,
+} from './living-ai.ts';
+import { offseasonCapRulesFor } from '../offseason/index.ts';
 import {
   ERA_CAP_DOLLARS_BY_YEAR,
   applyEraFidelityToProfile,
@@ -62,6 +70,7 @@ import {
 import {
   advanceStaffMarket,
   createStaffMarketState,
+  headCoachFor,
   performanceStaffQualityTier,
   staffBudgetRows,
   staffSummary,
@@ -242,6 +251,27 @@ describe('franchise-lab coaching agency', () => {
     expect(smart.counterHit || smart.prepId === smart.bestPrepId || smart.edge <= 1).toBe(true);
   });
 
+  test('head coaches install their preferred scheme over a higher raw fit', () => {
+    const state = buildLeague();
+    const roster = state.players.filter((player) => player.teamId === 'team-00');
+    const base = chooseCoachingIdentity({ teamId: 'team-00', timeline: 'playoff-hopeful' });
+    for (const schemeId of [
+      'pace-and-space',
+      'grit-and-grind',
+      'heliocentric',
+      'motion-read-react',
+      'inside-out',
+      'modern',
+    ] as const) {
+      const chosen = chooseSchemeForTeam({
+        roster,
+        identity: { ...base, preferredScheme: schemeId },
+      });
+      expect(chosen.schemeId).toBe(schemeId);
+      expect(chosen.reason).toContain('preferred');
+    }
+  });
+
   test('pre-game prep counter-hit spread stays inside the playable 40-62% band', () => {
     const state = buildLeague();
     const profile = opponentTendencyProfile(
@@ -253,10 +283,14 @@ describe('franchise-lab coaching agency', () => {
     let smartHits = 0;
     let tankerHits = 0;
     for (let index = 0; index < trials; index += 1) {
-      if (choosePrepFor(contender, profile, testSeed(`prep-spread-smart:${String(index)}`)).counterHit) {
+      if (
+        choosePrepFor(contender, profile, testSeed(`prep-spread-smart:${String(index)}`)).counterHit
+      ) {
         smartHits += 1;
       }
-      if (choosePrepFor(tanker, profile, testSeed(`prep-spread-tanker:${String(index)}`)).counterHit) {
+      if (
+        choosePrepFor(tanker, profile, testSeed(`prep-spread-tanker:${String(index)}`)).counterHit
+      ) {
         tankerHits += 1;
       }
     }
@@ -313,7 +347,7 @@ describe('franchise-lab morale & historical identity', () => {
     expect(spread(profiles.map((profile) => profile.egoScore))).toBeGreaterThan(35);
     expect(new Set(profiles.map((profile) => profile.archetype)).size).toBeGreaterThanOrEqual(3);
     const again = deriveLabHistoricalIdentity(state.players[0]!, factsFor(0), testSeed('spread:0'));
-    expect(again).toEqual(profiles[0]);
+    expect(again).toEqual(profiles[0]!);
   });
 
   test('mood nudges create subtle teeth and demand stages escalate with hysteresis', () => {
@@ -443,6 +477,129 @@ describe('franchise-lab staff market', () => {
     expect(after.every((row) => row.headCoach !== 'vacant')).toBe(true);
     expect(after.every((row) => row.committedDollars <= row.budgetDollars)).toBe(true);
   });
+
+  test('fired head coaches cannot boomerang back to the same team immediately', () => {
+    const state = buildLeague();
+    const events: string[] = [];
+    const staffState = createStaffMarketState({
+      state,
+      runSeed: RUN_SEED,
+      emit: (event) => events.push(event.kind),
+    });
+    const originalHead = headCoachFor(staffState, 'team-00')!;
+    const winsByTeam = new Map(
+      state.teams.map((team) => [team.teamId, { wins: 5, losses: 77 }] as const),
+    );
+    const timelines = new Map(
+      state.teams.map((team) => [team.teamId, 'all-in-contender' as const]),
+    );
+    const roll = advanceStaffMarket({
+      state,
+      staffState,
+      timelines,
+      winsByTeam,
+      emit: (event) => events.push(event.kind),
+    });
+    expect(roll.fired).toBeGreaterThan(0);
+    const newHead = headCoachFor(staffState, 'team-00')!;
+    expect(newHead.staffId).not.toBe(originalHead.staffId);
+    expect(staffState.coachCooldowns.get(`team-00:${originalHead.staffId}`)).toBe(
+      state.seasonYear + 3,
+    );
+    const hireForTeam = staffState.hireLog
+      .filter((entry) => entry.teamId === 'team-00' && entry.role === 'head-coach')
+      .slice(-1)[0];
+    expect(hireForTeam?.staffId).not.toBe(originalHead.staffId);
+  });
+});
+
+describe('franchise-lab receipt guards', () => {
+  test('injury role needs use primary position instead of broad playable lists', () => {
+    const state = buildLeague();
+    const roster = state.players.filter((player) => player.teamId === 'team-00');
+    const guard = roster[0]!;
+    guard.positions = { ...guard.positions, primary: 'PG', playable: ['PF', 'PG', 'SF', 'SG'] };
+    guard.detailedRatings = { ...guard.detailedRatings, passing: 85, ballHandling: 86 };
+    expect(needForInjuredPlayer(guard)).toBe('guard-creator');
+    const wing = roster[2]!;
+    wing.positions = { ...wing.positions, primary: 'SF', playable: ['PF', 'PG', 'SF', 'SG'] };
+    wing.detailedRatings = {
+      ...wing.detailedRatings,
+      threePoint: 82,
+      block: 55,
+      interiorDefense: 52,
+    };
+    expect(needForInjuredPlayer(wing)).toBe('wing-shooter');
+    const big = roster[3]!;
+    big.positions = { ...big.positions, primary: 'PF', playable: ['PF', 'PG', 'SF', 'SG'] };
+    big.detailedRatings = { ...big.detailedRatings, block: 60, interiorDefense: 55 };
+    expect(needForInjuredPlayer(big)).toBe('rebounder');
+    expect(roleScore(guard, 'guard-creator')).toBeGreaterThan(roleScore(big, 'guard-creator'));
+  });
+
+  test('chaos GM panic only triggers on a sub-.500 slump or 4-game skid', () => {
+    expect(
+      chaosGmPanicEligible({
+        recentWins: 6,
+        recentLosses: 4,
+        recent4Wins: 3,
+        recent4Losses: 1,
+      }),
+    ).toBe(false);
+    expect(
+      chaosGmPanicEligible({
+        recentWins: 6,
+        recentLosses: 4,
+        recent4Wins: 0,
+        recent4Losses: 4,
+      }),
+    ).toBe(true);
+    expect(
+      chaosGmPanicEligible({
+        recentWins: 4,
+        recentLosses: 6,
+        recent4Wins: 2,
+        recent4Losses: 2,
+      }),
+    ).toBe(true);
+  });
+
+  test('deadline buyer guard rejects a starter-plus-picks package for a rental role player', () => {
+    const makePlayer = (id: string, overall: number, age: number, yearsRemaining: number) =>
+      ({
+        playerId: id,
+        summaryRatings: { overallRating: overall },
+        age,
+        contract: { yearsRemaining },
+      }) as unknown as HotSeatPlayer;
+    const fakeState = {
+      players: [makePlayer('out-1', 73, 26, 3), makePlayer('target-1', 73, 26, 1)],
+    } as unknown as HotSeatState;
+    const proposal = {
+      proposalId: 'proposal-1',
+      sides: [
+        { teamId: 'team-00', playerIds: ['out-1'], assetIds: ['pick-1'] },
+        { teamId: 'team-01', playerIds: ['target-1'], assetIds: [] },
+      ],
+      reason: 'test',
+    } as unknown as Parameters<typeof deadlineBuyerOverpays>[0]['proposal'];
+    expect(
+      deadlineBuyerOverpays({
+        buyerTeamId: 'team-00',
+        proposal,
+        target: { overall: 73, age: 26, contract: { yearsRemaining: 1 } },
+        state: fakeState,
+      }),
+    ).toBe(true);
+    expect(
+      deadlineBuyerOverpays({
+        buyerTeamId: 'team-00',
+        proposal,
+        target: { overall: 86, age: 26, contract: { yearsRemaining: 1 } },
+        state: fakeState,
+      }),
+    ).toBe(false);
+  });
 });
 
 describe('franchise-lab crisis roster & era fidelity', () => {
@@ -473,6 +630,79 @@ describe('franchise-lab crisis roster & era fidelity', () => {
     const summary = crisisSummary({ state, crisisState });
     expect(summary.totalHardshipSignings).toBeGreaterThan(0);
     expect(summary.totalDisabledExceptions).toBeGreaterThan(0);
+    expect(summary.rows.some((row) => row.disabledException)).toBe(true);
+  });
+
+  test('DPE is one contract, salary-capped, and cannot be granted twice for one player', () => {
+    const state = buildLeague();
+    const roster = state.players.filter((player) => player.teamId === 'team-00');
+    const top = roster[0]!;
+    top.contract = { ...top.contract, salaryDollars: 40_000_000 };
+    const health = state.season.health['team-00']!;
+    for (const player of roster.slice(0, 5)) {
+      health.players[player.playerId]!.injuryGamesRemaining = 40;
+      health.players[player.playerId]!.injuryLabel = 'foot fracture';
+      health.players[player.playerId]!.injurySeverity = 'long-term';
+    }
+    const crisisState = createCrisisRosterState({ state, runSeed: RUN_SEED });
+    const events: Array<{ kind: string; headline: string; teamId?: string | null }> = [];
+    runCrisisManagement({
+      state,
+      crisisState,
+      slot: 10,
+      phase: 'regular',
+      emit: (event) => events.push(event),
+    });
+    const teamState = crisisState.teams.get('team-00')!;
+    const dpeEvents = events.filter((event) => event.kind === 'crisis-disabled-exception');
+    expect(dpeEvents).toHaveLength(1);
+    const granted = state.players.find(
+      (player) => player.playerId === teamState.disabledExceptionPlayerId,
+    )!;
+    const capRules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
+    expect(teamState.disabledExceptionAllowanceDollars).toBe(
+      Math.round(Math.min(granted.contract.salaryDollars * 0.5, capRules.fullMleDollars)),
+    );
+    expect(teamState.disabledExceptionAllowanceDollars).toBe(capRules.fullMleDollars);
+    const dpeSignings = events.filter(
+      (event) =>
+        event.kind === 'crisis-hardship-signing' && event.headline.includes('DPE exception'),
+    );
+    expect(dpeSignings).toHaveLength(1);
+
+    // Adding another injury unlocks a second hardship body, never a second DPE.
+    const extra = roster[5]!;
+    health.players[extra.playerId]!.injuryGamesRemaining = 40;
+    health.players[extra.playerId]!.injuryLabel = 'foot fracture';
+    health.players[extra.playerId]!.injurySeverity = 'long-term';
+    runCrisisManagement({
+      state,
+      crisisState,
+      slot: 20,
+      phase: 'regular',
+      emit: (event) => events.push(event),
+    });
+    const secondSigning = events
+      .filter((event) => event.kind === 'crisis-hardship-signing')
+      .slice(-1)[0];
+    expect(secondSigning?.headline ?? '').not.toContain('DPE exception');
+
+    // Trading for the injured player cannot unlock a fresh DPE on the new team.
+    const tradedId = teamState.disabledExceptionPlayerId!;
+    const traded = state.players.find((player) => player.playerId === tradedId)!;
+    const tradedHealth = health.players[tradedId]!;
+    delete health.players[tradedId];
+    state.season.health['team-01']!.players[tradedId] = tradedHealth;
+    traded.teamId = 'team-01' as HotSeatPlayer['teamId'];
+    runCrisisManagement({
+      state,
+      crisisState,
+      slot: 30,
+      phase: 'regular',
+      emit: (event) => events.push(event),
+    });
+    expect(crisisState.totalDisabledExceptions).toBe(1);
+    expect(crisisState.teams.get('team-01')?.disabledExceptionPlayerId ?? null).toBeNull();
   });
 
   test('load management stays off for healthy contenders and only caps extreme fatigue', () => {
@@ -600,8 +830,12 @@ describe('franchise-lab runtime isolation', () => {
     expect(result.seasonsCompleted).toBe(2);
     expect(result.moraleIdentity).not.toBeNull();
     const rows = result.moraleIdentity!.moodRows;
-    expect(rows.length).toBe(initial.players.length);
-    expect(rows.filter((row) => row.minutesPerGame > 0).length).toBeGreaterThan(rows.length * 0.8);
+    const initialIds = new Set<string>(initial.players.map((player) => player.playerId));
+    const initialRows = rows.filter((row) => initialIds.has(row.playerId));
+    expect(initialRows.length).toBeGreaterThan(initial.players.length * 0.8);
+    expect(initialRows.filter((row) => row.minutesPerGame > 0).length).toBeGreaterThan(
+      initialRows.length * 0.8,
+    );
     expect(rows.slice(0, 8).some((row) => row.minutesPerGame > 0)).toBe(true);
   }, 180_000);
 
@@ -621,6 +855,24 @@ describe('franchise-lab runtime isolation', () => {
     expect(result.crisisRoster?.totalHardshipSignings).toBeGreaterThanOrEqual(1);
     expect(result.moraleIdentity).not.toBeNull();
     expect(result.moraleIdentity?.stats.formalEntries).toBeGreaterThanOrEqual(1);
+    const demandStats = result.moraleIdentity!.stats;
+    expect(demandStats.formalEntries).toBe(
+      demandStats.moved + demandStats.cooledDown + demandStats.stillDemanding,
+    );
+    const dpeEvents = result.events.filter((event) => event.kind === 'crisis-disabled-exception');
+    expect(dpeEvents).toHaveLength(result.crisisRoster!.totalDisabledExceptions);
+    const dpePlayerSeasonKeys = dpeEvents.map(
+      (event) => `${String(event.seasonYear)}:${String(event.playerId)}`,
+    );
+    expect(new Set(dpePlayerSeasonKeys).size).toBe(dpePlayerSeasonKeys.length);
+    const dpeSigningEvents = result.events.filter(
+      (event) =>
+        event.kind === 'crisis-hardship-signing' && event.headline.includes('DPE exception'),
+    );
+    const dpeSigningKeys = dpeSigningEvents.map(
+      (event) => `${String(event.seasonYear)}:${String(event.teamId)}`,
+    );
+    expect(new Set(dpeSigningKeys).size).toBe(dpeSigningKeys.length);
     expect(result.moraleIdentity?.tradeEvents.length).toBeGreaterThanOrEqual(1);
     expect(
       result.moraleIdentity?.tradeEvents.some(

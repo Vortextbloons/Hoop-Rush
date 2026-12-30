@@ -127,6 +127,14 @@ export interface FullCourtCoachContext {
   readonly homeRoster: readonly FullCourtCoachRosterEntry[];
   readonly awayRoster: readonly FullCourtCoachRosterEntry[];
   readonly deadBall: boolean;
+  /** Side that had the ball on the trip that just ended. */
+  readonly offenseSide?: 0 | 1;
+}
+
+export interface FullCourtCoachChallengeDecision {
+  readonly playerId?: string;
+  readonly upheld: boolean;
+  readonly kind?: 'foul' | 'out-of-bounds';
 }
 
 export interface FullCourtCoachDecision {
@@ -134,8 +142,8 @@ export interface FullCourtCoachDecision {
   readonly awayClosingFive?: readonly string[];
   readonly homeTimeout?: boolean;
   readonly awayTimeout?: boolean;
-  readonly homeChallenge?: { readonly playerId: string; readonly upheld: boolean };
-  readonly awayChallenge?: { readonly playerId: string; readonly upheld: boolean };
+  readonly homeChallenge?: FullCourtCoachChallengeDecision;
+  readonly awayChallenge?: FullCourtCoachChallengeDecision;
 }
 
 export interface FullCourtGameOptions {

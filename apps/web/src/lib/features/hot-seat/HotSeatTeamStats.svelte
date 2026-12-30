@@ -257,7 +257,7 @@
         title="Player stats"
         description={playerView === 'impact'
           ? 'Points added or lost per 100 possessions versus an average rotation player, built from recorded lineup pairs.'
-          : 'Per-game averages in rotation order — most minutes first. Tap a column to sort, tap a player for their full profile.'}
+          : null}
       >
         {#snippet actions()}
           <SegmentedControl
@@ -360,36 +360,37 @@
                             </span>
                             <span class="hs-stat-card-pts">
                               <span>PTS</span>
-                              <strong>{line === null ? '—' : oneDecimal(line.pointsPerGame)}</strong
-                              >
+                              <strong>
+                                {line === null ? '—' : oneDecimal(line.pointsPerGame)}
+                              </strong>
                             </span>
                           </span>
                           <span class="hs-stat-card-grid">
-                            <span
-                              ><em>MIN</em><strong
-                                >{line === null ? '—' : oneDecimal(line.minutesPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>REB</em><strong
-                                >{line === null ? '—' : oneDecimal(line.reboundsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>AST</em><strong
-                                >{line === null ? '—' : oneDecimal(line.assistsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>STL</em><strong
-                                >{line === null ? '—' : oneDecimal(line.stealsPerGame)}</strong
-                              ></span
-                            >
-                            <span
-                              ><em>BLK</em><strong
-                                >{line === null ? '—' : oneDecimal(line.blocksPerGame)}</strong
-                              ></span
-                            >
+                            <span>
+                              <em>MIN</em><strong>
+                                {line === null ? '—' : oneDecimal(line.minutesPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>REB</em><strong>
+                                {line === null ? '—' : oneDecimal(line.reboundsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>AST</em><strong>
+                                {line === null ? '—' : oneDecimal(line.assistsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>STL</em><strong>
+                                {line === null ? '—' : oneDecimal(line.stealsPerGame)}
+                              </strong>
+                            </span>
+                            <span>
+                              <em>BLK</em><strong>
+                                {line === null ? '—' : oneDecimal(line.blocksPerGame)}
+                              </strong>
+                            </span>
                             <span><em>TS%</em><strong>{pctText(row.tsPct)}</strong></span>
                           </span>
                         </button>
@@ -500,8 +501,7 @@
             {/each}
           </ul>
           <p class="hs-team-stats-footnote">
-            Provisional rows are below {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions. Tap a
-            player for the model breakdown, box-score percentiles, and game-by-game net rating.
+            Provisional = under {PLAYER_IMPACT_MIN_POSSESSIONS} independent possessions.
           </p>
         {/if}
       </HotSeatSectionPanel>
@@ -511,7 +511,6 @@
         aria-label="Team stats"
         eyebrow="Team totals"
         title="Team stats"
-        description="How the team as a whole is playing. Player lines are above."
       >
         {#snippet actions()}
           <span class="text-xs text-[var(--hs-muted)]">Per game · regular season</span>

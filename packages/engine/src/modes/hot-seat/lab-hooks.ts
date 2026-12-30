@@ -106,6 +106,8 @@ export interface HotSeatLabDriver {
   }): HotSeatLabGameExperiment | null;
   /** Lab-only in-season training load override for non-user AI health profiles. */
   trainingIntensityFor?(teamId: string): HotSeatTrainingIntensity | null;
+  /** Lab-only sports-science / load-management injury risk multiplier for AI teams. */
+  injuryRiskScaleFor?(teamId: string): number | null;
   trainingPlanFor?(request: HotSeatLabProgressionRequest): HotSeatLabProgressionPlan | null;
 }
 

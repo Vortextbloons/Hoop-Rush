@@ -170,6 +170,8 @@ export interface StaffMarketState {
     readonly seasonYear: number;
     readonly kind: 'hire' | 'fire';
   }>;
+  /** Fired coaches cannot return to the same team until this season year. */
+  readonly coachCooldowns: Map<string, number>;
   nextStaffIndex: number;
 }
 
@@ -583,6 +585,7 @@ export function createStaffMarketState(input: {
     takenNames,
     history: [],
     hireLog: [],
+    coachCooldowns: new Map(),
     nextStaffIndex: staffIndex + 1,
   };
   for (const team of input.state.teams) {
@@ -682,6 +685,9 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
         const wasContractExpiry = !failed;
         teamState.staff['head-coach'] = null;
         staffState.freeAgents.push({ ...head, teamId: null });
+        if (!wasContractExpiry) {
+          staffState.coachCooldowns.set(`${team.teamId}:${head.staffId}`, nextSeasonYear + 2);
+        }
         fired += 1;
         if (!wasContractExpiry) expired += 1;
         staffState.hireLog.push({
@@ -783,7 +789,14 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
       const affordable = Math.max(0, remainingAfterOthers - reserveForLater);
       const candidates = staffState.freeAgents
         .filter(
-          (candidate) => candidate.role === role && candidate.salaryDollars <= remainingAfterOthers,
+          (candidate) =>
+            candidate.role === role &&
+            candidate.salaryDollars <= remainingAfterOthers &&
+            !(
+              role === 'head-coach' &&
+              (staffState.coachCooldowns.get(`${team.teamId}:${candidate.staffId}`) ?? 0) >
+                nextSeasonYear
+            ),
         )
         .sort(
           (left, right) =>

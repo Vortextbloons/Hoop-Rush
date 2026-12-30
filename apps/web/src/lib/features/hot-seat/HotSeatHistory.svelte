@@ -45,15 +45,6 @@
 </script>
 
 <div class="hs-grid-safe grid w-full min-w-0 max-w-full gap-4">
-  <header class="min-w-0">
-    <p class="hs-kicker">Franchise history · {run.seasonKey}</p>
-    <h2 class="hs-title m-0 mt-0.5">History</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      Every honor, banner, and front-office move of this era — awards night, archived seasons, the
-      transaction timeline, and the record book in one place.
-    </p>
-  </header>
-
   <div class="hs-history-tabs">
     <Tabs
       label="History view"

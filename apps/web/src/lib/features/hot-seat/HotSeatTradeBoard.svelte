@@ -1,10 +1,16 @@
 <script lang="ts">
-  import type { HotSeatDraftAsset, HotSeatPlayer, HotSeatTeam } from '@hoop-rush/data-contracts';
+  import type {
+    HotSeatDraftAsset,
+    HotSeatPlayer,
+    HotSeatState,
+    HotSeatTeam,
+  } from '@hoop-rush/data-contracts';
   import { ArrowLeftRight } from '@lucide/svelte';
   import HotSeatTradeTeamColumn from './HotSeatTradeTeamColumn.svelte';
   import type { HotSeatPlayerFlavor } from './hot-seat-flavor.js';
 
   let {
+    run,
     userTeam,
     partnerTeam,
     seasonKey,
@@ -38,7 +44,9 @@
     frozenAssetIds = undefined,
     onTogglePlayer,
     onToggleAsset,
+    onViewPlayer = null,
   }: {
+    run: HotSeatState;
     userTeam: HotSeatTeam;
     partnerTeam: HotSeatTeam | null;
     seasonKey: string;
@@ -72,6 +80,8 @@
     frozenAssetIds?: ReadonlySet<string> | undefined;
     onTogglePlayer: (side: 'user' | 'partner' | 'third', playerId: string) => void;
     onToggleAsset: (side: 'user' | 'partner' | 'third', assetId: string) => void;
+    /** Opens the player profile pop-up from a column's headline portrait. */
+    onViewPlayer?: ((player: HotSeatPlayer) => void) | null;
   } = $props();
 </script>
 
@@ -82,6 +92,7 @@
   aria-label={thirdTeam === null ? 'Two-sided trade builder' : 'Three-team trade builder'}
 >
   <HotSeatTradeTeamColumn
+    {run}
     side="user"
     team={userTeam}
     {seasonKey}
@@ -100,6 +111,7 @@
     {frozenAssetIds}
     onTogglePlayer={(playerId) => onTogglePlayer('user', playerId)}
     onToggleAsset={(assetId) => onToggleAsset('user', assetId)}
+    {onViewPlayer}
   />
 
   <div class="trade-spine" aria-hidden="true">
@@ -110,6 +122,7 @@
 
   {#if partnerTeam !== null}
     <HotSeatTradeTeamColumn
+      {run}
       side="partner"
       team={partnerTeam}
       {seasonKey}
@@ -126,6 +139,7 @@
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('partner', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('partner', assetId)}
+      {onViewPlayer}
     />
   {:else}
     <div class="trade-board-empty">
@@ -141,6 +155,7 @@
       <span class="trade-spine-line"></span>
     </div>
     <HotSeatTradeTeamColumn
+      {run}
       side="third"
       team={thirdTeam}
       {seasonKey}
@@ -157,6 +172,7 @@
       {frozenAssetIds}
       onTogglePlayer={(playerId) => onTogglePlayer('third', playerId)}
       onToggleAsset={(assetId) => onToggleAsset('third', assetId)}
+      {onViewPlayer}
     />
   {/if}
 </div>

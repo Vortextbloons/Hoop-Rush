@@ -241,11 +241,11 @@ export function choosePrepFor(
     'pack-the-paint',
     'attack-weak-link',
   ] as const;
-  // Keep the counter-hit spread playable: smart staff land ~55-62%, weaker
-  // staff ~40-48%, tanker experiments floor near 40% rather than 25%.
-  const baseChance = clamp(0.5 + (identity.prepSkill - 55) * 0.0035, 0.42, 0.62);
+  // Keep the counter-hit spread playable: smart staff land ~56-60%, weaker
+  // staff ~44-50%, tanker experiments floor near 42-45% rather than 25%.
+  const baseChance = clamp(0.5 + (identity.prepSkill - 55) * 0.003, 0.44, 0.6);
   const bestChance =
-    identity.experimentation >= 0.6 ? clamp(baseChance - 0.05, 0.4, 0.56) : baseChance;
+    identity.experimentation >= 0.6 ? clamp(baseChance - 0.03, 0.42, 0.56) : baseChance;
   if (rng.chance(bestChance)) {
     return toPrepSelection(best.prepId, profile, best.prepId);
   }
@@ -393,7 +393,10 @@ export function chooseSchemeForTeam(input: {
     let score = fit.fit;
     const preferred = input.identity.preferredScheme === schemeId;
     if (preferred) {
-      const comfort = 12 + input.identity.prepSkill / 20;
+      // A head coach installs his own system; roster fit only decides when
+      // there is no preferred scheme. Strong comfort keeps identity visible
+      // even when the roster fit is rough.
+      const comfort = 28 + input.identity.prepSkill * 0.12 + input.identity.ego * 0.12;
       score += comfort;
     }
     if (schemeId === 'modern' && !preferred) {
@@ -402,9 +405,6 @@ export function chooseSchemeForTeam(input: {
       else if (input.identity.archetype === 'development-whisperer') {
         score += 2 + youngCount * 0.3;
       }
-    }
-    if (input.identity.ego >= 75 && input.identity.preferredScheme === schemeId) {
-      score += 18; // stubborn star coach sticks to his system
     }
     return { schemeId, fit: fit.fit, score };
   }).sort((left, right) => right.score - left.score || compareIds(left.schemeId, right.schemeId));
@@ -434,6 +434,8 @@ export interface CoachingGameInput {
   readonly awayTeamId: string;
   readonly homeCoaching: TeamCoachingState;
   readonly awayCoaching: TeamCoachingState;
+  readonly homePrepId?: FranchisePrepId;
+  readonly awayPrepId?: FranchisePrepId;
   readonly emit: LabEventSink;
   readonly stats: CoachingRuntimeStats;
 }
@@ -570,8 +572,16 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
     input.awayTeamId,
     input.gameNumber,
   );
-  const homePrep = choosePrepFor(input.homeCoaching.identity, awayProfile, prepRngSeed);
-  const awayPrep = choosePrepFor(input.awayCoaching.identity, homeProfile, prepRngSeed);
+  const homeBest = bestPrepFor(awayProfile).prepId;
+  const awayBest = bestPrepFor(homeProfile).prepId;
+  const homePrep =
+    input.homePrepId === undefined
+      ? choosePrepFor(input.homeCoaching.identity, awayProfile, prepRngSeed)
+      : toPrepSelection(input.homePrepId, awayProfile, homeBest);
+  const awayPrep =
+    input.awayPrepId === undefined
+      ? choosePrepFor(input.awayCoaching.identity, homeProfile, prepRngSeed)
+      : toPrepSelection(input.awayPrepId, homeProfile, awayBest);
   const homeTeamName =
     input.state.teams.find((team) => team.teamId === input.homeTeamId)?.displayName ??
     input.homeTeamId;
@@ -673,6 +683,10 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
     home: null,
     away: null,
   };
+  const lastClosingSwitchSeconds: Record<'home' | 'away', number> = {
+    home: -999,
+    away: -999,
+  };
   const lastTimeoutCallIndex: Record<'home' | 'away', number> = { home: -99, away: -99 };
   let coachCallIndex = 0;
   let lastHomePoints = 0;
@@ -697,16 +711,16 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
       const shooterId = playerIdOfKey(facts.shooterVersion);
       const shooterFit = fitOf(offenseSide, shooterId);
       const playerFactor = clamp((shooterFit - 55) / 45, -1, 1);
-      let delta = (offense.offenseMakeScale - 1) * 0.028;
-      delta += playerFactor * 0.006;
+      let delta = (offense.offenseMakeScale - 1) * 0.019;
+      delta += playerFactor * 0.004;
       if (shooterId !== null && offense.starId === shooterId) {
-        delta += offense.starMakeBonus * 0.012;
+        delta += offense.starMakeBonus * 0.008;
       }
-      delta -= (defense.defenseMakeScale - 1) * 0.03;
-      delta -= prepBySide[prepOpponentOf(offenseSide)].edge * 0.016;
-      if (currentGlobalSeconds < composureUntilSeconds[offenseKey]) delta += 0.008;
-      if (currentGlobalSeconds < challengeBoostUntil[offenseKey]) delta += 0.004;
-      return millionths(clamp(delta, -0.045, 0.045));
+      delta -= (defense.defenseMakeScale - 1) * 0.02;
+      delta -= prepBySide[prepOpponentOf(offenseSide)].edge * 0.013;
+      if (currentGlobalSeconds < composureUntilSeconds[offenseKey]) delta += 0.006;
+      if (currentGlobalSeconds < challengeBoostUntil[offenseKey]) delta += 0.003;
+      return millionths(clamp(delta, -0.03, 0.03));
     },
     turnoverAdjustment(facts) {
       const side = facts.offenseSide;
@@ -715,19 +729,19 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
       const handlerId = playerIdOfKey(facts.handlerVersion);
       const handlerFit = fitOf(side, handlerId);
       const playerFactor = clamp((handlerFit - 55) / 45, -1, 1);
-      let delta = (offense.turnoverScale - 1) * 0.025;
-      delta -= playerFactor * 0.004;
-      delta += prepBySide[prepOpponentOf(side)].edge * 0.012;
-      if (currentGlobalSeconds < composureUntilSeconds[key]) delta -= 0.008;
-      return millionths(clamp(delta, -0.04, 0.04));
+      let delta = (offense.turnoverScale - 1) * 0.017;
+      delta -= playerFactor * 0.003;
+      delta += prepBySide[prepOpponentOf(side)].edge * 0.009;
+      if (currentGlobalSeconds < composureUntilSeconds[key]) delta -= 0.006;
+      return millionths(clamp(delta, -0.028, 0.028));
     },
     assistAdjustment(facts) {
       const side = facts.offenseSide;
       const key = sideOf(side);
       const offense = schemeOf(side);
-      let delta = (offense.assistScale - 1) * 0.03;
-      if (currentGlobalSeconds < composureUntilSeconds[key]) delta += 0.006;
-      return millionths(clamp(delta, -0.05, 0.05));
+      let delta = (offense.assistScale - 1) * 0.02;
+      if (currentGlobalSeconds < composureUntilSeconds[key]) delta += 0.004;
+      return millionths(clamp(delta, -0.035, 0.035));
     },
     setActiveUnits() {},
     recordStintSeconds() {},
@@ -887,11 +901,18 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
         const sideKey = sideOf(side);
         const style = pickStyleForLive(side, context);
         if (currentClosingStyle[sideKey] === style) continue;
+        if (
+          currentClosingStyle[sideKey] !== null &&
+          context.globalSeconds - lastClosingSwitchSeconds[sideKey] < 120
+        ) {
+          continue;
+        }
         const available = rosterForContext(context, side);
         if (available.length < 5) continue;
         const closing = pickClosingFive(available, style);
         if (closing.length !== 5) continue;
         currentClosingStyle[sideKey] = style;
+        lastClosingSwitchSeconds[sideKey] = context.globalSeconds;
         input.stats.closingSwitches += 1;
         if (side === 0) decision.homeClosingFive = closing;
         else decision.awayClosingFive = closing;

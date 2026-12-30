@@ -6,7 +6,6 @@
     HotSeatIncomingTradeOffer,
     HotSeatPlayer,
     HotSeatState,
-    HotSeatTeam,
     HotSeatTradeCounter,
     HotSeatTradeEvaluationView,
     HotSeatTradeShopTarget,
@@ -14,11 +13,11 @@
     TradeOffer,
     TradeProposal,
   } from '@hoop-rush/data-contracts';
-  import { ArrowLeftRight, Lock, RefreshCw, Sparkles, Users } from '@lucide/svelte';
+  import { ArrowLeftRight, ChevronDown, Lock, RefreshCw, Sparkles, Users } from '@lucide/svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
-  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
+  import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -27,7 +26,6 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
-  import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import HotSeatTradeAssetPicker from './HotSeatTradeAssetPicker.svelte';
   import HotSeatTradeBoard from './HotSeatTradeBoard.svelte';
@@ -71,11 +69,14 @@
     view: viewProp = null,
     onViewChange = null,
     onPartnerChange = null,
+    focusPlayerRequest = null,
   }: {
     run: HotSeatState;
     view?: HotSeatTradeRoomView | null;
     onViewChange?: ((view: HotSeatTradeRoomView) => void) | null;
     onPartnerChange?: ((teamId: string) => void) | null;
+    /** Front Office hero deep link: preselect one of your players in the builder. */
+    focusPlayerRequest?: { readonly playerId: string; readonly nonce: number } | null;
   } = $props();
 
   const controller = useHotSeatController();
@@ -122,6 +123,21 @@
       onPartnerChange?.(teamId);
       setView('builder');
     }
+  });
+
+  // Front Office hero deep link: a top-piece chip preselects that player on
+  // the sending side. Applied once per nonce (never toggles back off), so
+  // re-clicking a chip after clearing the builder re-adds the piece.
+  let appliedFocusNonce = 0;
+  $effect(() => {
+    const request = focusPlayerRequest;
+    if (request === null || request.nonce === appliedFocusNonce) return;
+    appliedFocusNonce = request.nonce;
+    if (!userRoster.some((player) => player.playerId === request.playerId)) return;
+    if (!sendPlayerIds.includes(request.playerId)) {
+      toggleBuilderPlayer('user', request.playerId);
+    }
+    setView('builder');
   });
 
   const scenarioId = $derived(run.header.scenarioId);
@@ -238,50 +254,8 @@
       .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating),
   );
 
-  // Player & team browsers (pop-up tabs)
-  let playerSide = $state<'all' | 'user' | 'partner'>('all');
-  let playerSort = $state<'overall' | 'salary' | 'age'>('overall');
-  let teamConference = $state<'all' | 'east' | 'west'>('all');
-  let teamSort = $state<'overall' | 'name'>('overall');
+  // Player profile pop-up, opened from builder headline portraits.
   let profilePlayer = $state<HotSeatPlayer | null>(null);
-  let scoutingTeam = $state<HotSeatTeam | null>(null);
-
-  const playerCards = $derived.by(() => {
-    const rows: { player: HotSeatPlayer; side: 'user' | 'partner' }[] = [];
-    if (playerSide !== 'partner') {
-      for (const player of userRoster) rows.push({ player, side: 'user' });
-    }
-    if (playerSide !== 'user') {
-      for (const player of partnerRoster) rows.push({ player, side: 'partner' });
-    }
-    return rows.sort((a, b) => {
-      if (playerSort === 'salary') {
-        return b.player.contract.salaryDollars - a.player.contract.salaryDollars;
-      }
-      if (playerSort === 'age') return a.player.age - b.player.age;
-      return b.player.summaryRatings.overallRating - a.player.summaryRatings.overallRating;
-    });
-  });
-
-  const teamCards = $derived.by(() => {
-    return [...run.teams]
-      .filter((team) => team.teamId !== run.userTeamId)
-      .filter((team) => teamConference === 'all' || team.conference === teamConference)
-      .map((team) => ({
-        team,
-        star:
-          run.players
-            .filter((player) => player.teamId === team.teamId)
-            .sort((a, b) => b.summaryRatings.overallRating - a.summaryRatings.overallRating)[0] ??
-          null,
-      }))
-      .sort((a, b) =>
-        teamSort === 'name'
-          ? a.team.displayName.localeCompare(b.team.displayName)
-          : (b.star?.summaryRatings.overallRating ?? 0) -
-            (a.star?.summaryRatings.overallRating ?? 0),
-      );
-  });
   const partnerAssets = $derived(
     run.draftAssets
       .filter((a) => a.ownerTeamId === effectivePartnerId)
@@ -439,6 +413,25 @@
       busy: controller.busy,
     }),
   );
+
+  const sendLabels = $derived([
+    ...sendPlayerIds.map(nameOfPlayer),
+    ...sendAssetIds.map(labelOfAsset),
+  ]);
+  const recvLabels = $derived([
+    ...recvPlayerIds.map(nameOfPlayer),
+    ...recvAssetIds.map(labelOfAsset),
+  ]);
+  const verdictBadgeTone = $derived<'positive' | 'negative' | 'accent' | 'neutral'>(
+    verdict.tone === 'approved'
+      ? 'positive'
+      : verdict.tone === 'illegal' || verdict.tone === 'declined' || verdict.tone === 'error'
+        ? 'negative'
+        : verdict.tone === 'pending' || verdict.tone === 'incomplete'
+          ? 'accent'
+          : 'neutral',
+  );
+  let partnerDialogMode = $state<'partner' | 'third' | null>(null);
 
   function abbrOf(id: string): string {
     return teamById.get(id as FranchiseId)?.abbreviation ?? id.toUpperCase();
@@ -872,78 +865,6 @@
     </Panel>
   {/if}
 
-  {#if openRumors.length > 0}
-    <Panel
-      as="section"
-      padding="md"
-      class="hs-glass trade-rumors grid min-w-0 gap-3"
-      aria-label="Trade rumors"
-    >
-      <div class="flex min-w-0 flex-wrap items-end justify-between gap-2">
-        <div class="min-w-0">
-          <p class="hs-kicker">On the wire · pre-deal buzz</p>
-          <h3 class="trade-section-title trade-section-title-sm">Rumors with real frameworks</h3>
-        </div>
-        <span class="trade-results-note">{marketWindow.detail}</span>
-      </div>
-      <div class="trade-rumor-row">
-        {#each openRumors as rumor (rumor.rumorId)}
-          {@const rumorColors = teamColorsOf(rumor.teamId)}
-          {@const rumorProposal = rumor.proposal}
-          {@const involvesUser =
-            rumorProposal?.sides.some((side) => side.teamId === run.userTeamId) ?? false}
-          <article
-            class="trade-rumor-card"
-            style={`--rumor-primary:${rumorColors.primary};--rumor-secondary:${rumorColors.secondary};`}
-          >
-            <div class="trade-rumor-head">
-              <span class="trade-rumor-abbr" aria-hidden="true">{abbrOf(rumor.teamId)}</span>
-              <Badge tone={rumor.kind === 'three-team' ? 'accent' : 'neutral'}>
-                {rumor.kind.replaceAll('-', ' ')}
-              </Badge>
-              <span class="trade-rumor-heat">{rumor.confidence}% heat</span>
-            </div>
-            <strong class="trade-rumor-title">{rumor.headline}</strong>
-            <p class="trade-rumor-detail">{rumor.detail}</p>
-            <div class="trade-rumor-foot">
-              <span class="trade-rumor-teams">
-                {abbrOf(rumor.teamId)}{#if rumor.partnerTeamId !== null}
-                  → {abbrOf(rumor.partnerTeamId)}{/if}{#if rumor.thirdTeamId !== null}
-                  → {abbrOf(rumor.thirdTeamId)}{/if}
-              </span>
-              <span class="trade-rumor-when">
-                {rumor.resolveSlot === null
-                  ? 'Offseason wire'
-                  : `Closes around G${String(rumor.resolveSlot)}`}
-              </span>
-            </div>
-            <Meter
-              value={rumor.confidence}
-              min={0}
-              max={100}
-              size="sm"
-              tone={rumor.confidence >= 70
-                ? 'negative'
-                : rumor.confidence >= 50
-                  ? 'primary'
-                  : 'muted'}
-              ariaLabel={`Rumor heat ${String(rumor.confidence)} percent`}
-            />
-            {#if involvesUser && rumorProposal !== null}
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => loadProposalIntoBuilder(rumorProposal)}
-              >
-                Open in builder
-              </Button>
-            {/if}
-          </article>
-        {/each}
-      </div>
-    </Panel>
-  {/if}
-
   {#key view}
     <div class="hs-enter min-w-0">
       {#if view === 'shop'}
@@ -1103,13 +1024,18 @@
             </div>
 
             <div class="trade-builder-controls grid min-w-0 gap-3">
-              <HotSeatTradePartnerPicker
-                teams={partnerTeams}
-                selectedTeamId={effectivePartnerId}
-                seasonKey={run.seasonKey}
-                onSelect={changePartner}
-              />
               <div class="flex flex-wrap items-center gap-2">
+                <Button size="sm" tone="secondary" onclick={() => (partnerDialogMode = 'partner')}>
+                  {#if partnerTeam !== null}
+                    <TeamLogo
+                      team={teamIdentityOf(partnerTeam)}
+                      seasonKey={run.seasonKey}
+                      size="xs"
+                    />
+                  {/if}
+                  Across the table: {partnerTeam?.displayName ?? 'No partner'}
+                  <ChevronDown size={13} aria-hidden="true" />
+                </Button>
                 <Button
                   size="sm"
                   tone={thirdEnabled ? 'primary' : 'secondary'}
@@ -1118,6 +1044,19 @@
                   <Users size={13} aria-hidden="true" />
                   {thirdEnabled ? 'Remove third team' : 'Add third team'}
                 </Button>
+                {#if thirdEnabled}
+                  <Button size="sm" tone="secondary" onclick={() => (partnerDialogMode = 'third')}>
+                    {#if thirdTeam !== null}
+                      <TeamLogo
+                        team={teamIdentityOf(thirdTeam)}
+                        seasonKey={run.seasonKey}
+                        size="xs"
+                      />
+                    {/if}
+                    Broker: {thirdTeam?.displayName ?? 'Pick a broker'}
+                    <ChevronDown size={13} aria-hidden="true" />
+                  </Button>
+                {/if}
                 <span class="trade-builder-hint">
                   <span class="trade-builder-hint-dot" aria-hidden="true"></span>
                   <span>
@@ -1130,16 +1069,6 @@
                   </span>
                 </span>
               </div>
-              {#if thirdEnabled}
-                <HotSeatTradePartnerPicker
-                  teams={thirdTeamOptions}
-                  selectedTeamId={effectiveThirdId}
-                  seasonKey={run.seasonKey}
-                  onSelect={changeThirdPartner}
-                  title="Third team"
-                  note="The broker across the table. Switching teams clears the third package; pieces cycle back to you."
-                />
-              {/if}
               {#if editingOfferId !== null}
                 <Alert tone="warning" title="Counter in progress">
                   Editing a live rival offer — executing sends your counter instead of a fresh
@@ -1154,7 +1083,40 @@
             </div>
           </Panel>
 
+          <Panel as="section" padding="sm" class="hs-glass trade-dealbar" aria-label="Deal summary">
+            <div class="trade-dealbar-side">
+              <span class="hs-kicker">
+                You send · {formatMoneyForScenario(outgoingSalarySim, scenarioId)}
+              </span>
+              <span class="trade-dealbar-pieces" title={sendLabels.join(', ')}>
+                {sendLabels.length > 0 ? sendLabels.join(' · ') : 'Nothing yet'}
+              </span>
+            </div>
+            <ArrowLeftRight size={16} class="trade-dealbar-swap" aria-hidden="true" />
+            <div class="trade-dealbar-side">
+              <span class="hs-kicker">
+                {partnerTeam?.abbreviation ?? 'Partner'} sends · {formatMoneyForScenario(
+                  incomingSalarySim,
+                  scenarioId,
+                )}
+              </span>
+              <span class="trade-dealbar-pieces" title={recvLabels.join(', ')}>
+                {recvLabels.length > 0 ? recvLabels.join(' · ') : 'Nothing yet'}
+              </span>
+            </div>
+            <Badge tone={verdictBadgeTone} title={verdict.detail}>{verdict.label}</Badge>
+            <Button
+              size="sm"
+              tone="primary"
+              disabled={!verdict.canExecute || controller.busy}
+              onclick={requestExecuteBuilder}
+            >
+              {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+            </Button>
+          </Panel>
+
           <HotSeatTradeBoard
+            {run}
             {userTeam}
             {partnerTeam}
             seasonKey={run.seasonKey}
@@ -1188,6 +1150,7 @@
             {frozenAssetIds}
             onTogglePlayer={toggleBuilderPlayer}
             onToggleAsset={toggleBuilderAsset}
+            onViewPlayer={(player) => (profilePlayer = player)}
           />
 
           <HotSeatTradeReview
@@ -1294,6 +1257,79 @@
             </Panel>
           {/if}
         </div>
+        {#if openRumors.length > 0}
+          <Panel
+            as="section"
+            padding="md"
+            class="hs-glass trade-rumors grid min-w-0 gap-3"
+            aria-label="Trade rumors"
+          >
+            <div class="flex min-w-0 flex-wrap items-end justify-between gap-2">
+              <div class="min-w-0">
+                <p class="hs-kicker">On the wire · pre-deal buzz</p>
+                <h3 class="trade-section-title trade-section-title-sm">
+                  Rumors with real frameworks
+                </h3>
+              </div>
+              <span class="trade-results-note">{marketWindow.detail}</span>
+            </div>
+            <div class="trade-rumor-row">
+              {#each openRumors as rumor (rumor.rumorId)}
+                {@const rumorColors = teamColorsOf(rumor.teamId)}
+                {@const rumorProposal = rumor.proposal}
+                {@const involvesUser =
+                  rumorProposal?.sides.some((side) => side.teamId === run.userTeamId) ?? false}
+                <article
+                  class="trade-rumor-card"
+                  style={`--rumor-primary:${rumorColors.primary};--rumor-secondary:${rumorColors.secondary};`}
+                >
+                  <div class="trade-rumor-head">
+                    <span class="trade-rumor-abbr" aria-hidden="true">{abbrOf(rumor.teamId)}</span>
+                    <Badge tone={rumor.kind === 'three-team' ? 'accent' : 'neutral'}>
+                      {rumor.kind.replaceAll('-', ' ')}
+                    </Badge>
+                    <span class="trade-rumor-heat">{rumor.confidence}% heat</span>
+                  </div>
+                  <strong class="trade-rumor-title">{rumor.headline}</strong>
+                  <p class="trade-rumor-detail">{rumor.detail}</p>
+                  <div class="trade-rumor-foot">
+                    <span class="trade-rumor-teams">
+                      {abbrOf(rumor.teamId)}{#if rumor.partnerTeamId !== null}
+                        → {abbrOf(rumor.partnerTeamId)}{/if}{#if rumor.thirdTeamId !== null}
+                        → {abbrOf(rumor.thirdTeamId)}{/if}
+                    </span>
+                    <span class="trade-rumor-when">
+                      {rumor.resolveSlot === null
+                        ? 'Offseason wire'
+                        : `Closes around G${String(rumor.resolveSlot)}`}
+                    </span>
+                  </div>
+                  <Meter
+                    value={rumor.confidence}
+                    min={0}
+                    max={100}
+                    size="sm"
+                    tone={rumor.confidence >= 70
+                      ? 'negative'
+                      : rumor.confidence >= 50
+                        ? 'primary'
+                        : 'muted'}
+                    ariaLabel={`Rumor heat ${String(rumor.confidence)} percent`}
+                  />
+                  {#if involvesUser && rumorProposal !== null}
+                    <Button
+                      size="sm"
+                      tone="secondary"
+                      onclick={() => loadProposalIntoBuilder(rumorProposal)}
+                    >
+                      Open in builder
+                    </Button>
+                  {/if}
+                </article>
+              {/each}
+            </div>
+          </Panel>
+        {/if}
       {:else}
         <Panel as="section" padding="md" class="hs-glass trade-inbox grid min-w-0 gap-4">
           <div class="flex flex-wrap items-end justify-between gap-3">
@@ -1427,6 +1463,50 @@
   {/key}
 </div>
 
+<HotSeatPlayerProfileDialog
+  {run}
+  player={profilePlayer}
+  zLayer="top"
+  onClose={() => (profilePlayer = null)}
+/>
+
+<DialogShell
+  open={partnerDialogMode !== null}
+  onOpenChange={(open) => {
+    if (!open) partnerDialogMode = null;
+  }}
+  size="xl"
+  layout="center"
+  zLayer="top"
+  closeLabel="Close trade partner picker"
+  contentClass="hs-root hs-theme"
+  overlayClass="hs-dialog-overlay"
+>
+  {#snippet header()}
+    <div class="pr-8">
+      <Dialog.Title class="hs-heading m-0">
+        {partnerDialogMode === 'third' ? 'Third team — the broker' : 'Trade partner'}
+      </Dialog.Title>
+      <Dialog.Description class="m-0 mt-0.5 text-xs text-[var(--hs-muted)]">
+        {partnerDialogMode === 'third'
+          ? 'Pieces cycle you → partner → broker → you. Switching clears the broker package.'
+          : 'Pick the front office across the table. Switching clears the incoming package.'}
+      </Dialog.Description>
+    </div>
+  {/snippet}
+
+  <HotSeatTradePartnerPicker
+    teams={partnerDialogMode === 'third' ? thirdTeamOptions : partnerTeams}
+    selectedTeamId={partnerDialogMode === 'third' ? effectiveThirdId : effectivePartnerId}
+    seasonKey={run.seasonKey}
+    onSelect={(teamId) => {
+      if (partnerDialogMode === 'third') changeThirdPartner(teamId);
+      else changePartner(teamId);
+      partnerDialogMode = null;
+    }}
+  />
+</DialogShell>
+
 <ConfirmDialog
   open={pendingProposal !== null}
   onOpenChange={(open) => {
@@ -1457,11 +1537,6 @@
 
   :global(.hs-root .hs-trade-room .ui-segmented button:focus-visible) {
     outline-color: var(--trade-gold);
-  }
-
-  :global(.trade-view-switch) {
-    flex-wrap: wrap;
-    max-width: 100%;
   }
 
   .trade-section-title {
@@ -1747,16 +1822,6 @@
     color: var(--hs-muted, #a8b0be);
   }
 
-  @media (max-width: 639px) {
-    :global(.trade-view-switch) {
-      width: 100%;
-    }
-
-    :global(.trade-view-switch button) {
-      flex: 1 1 auto;
-    }
-  }
-
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
@@ -1807,5 +1872,34 @@
     .trade-counter-reason {
       font-size: 0.9271rem;
     }
+  }
+
+  .trade-dealbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 0.9rem;
+    border-color: color-mix(in oklab, var(--trade-gold) 35%, var(--hs-line));
+  }
+
+  .trade-dealbar-side {
+    display: grid;
+    flex: 1 1 12rem;
+    min-width: 0;
+    gap: 0.1rem;
+  }
+
+  .trade-dealbar-pieces {
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-size: 0.78rem;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .trade-dealbar-swap {
+    flex: none;
+    color: var(--trade-gold);
   }
 </style>

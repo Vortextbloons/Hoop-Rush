@@ -6,6 +6,7 @@ import {
   labCoachingExperimentPayloadSchema,
   resolveCoachingLabSeed,
 } from './lab-coaching-experiment.ts';
+import { LAB_PREP_COUNTERS, selectPrepForIdentity } from './lab-coaching-schemes.ts';
 
 describe('lab coaching-experiment', () => {
   test('registers behind the lab registry with experimental flags', () => {
@@ -36,6 +37,33 @@ describe('lab coaching-experiment', () => {
     expect(() => labCoachingExperiment({ seasonTeams: '5' })).toThrow('--season-teams');
     expect(() => labCoachingExperiment({ seasonGames: '1' })).toThrow('--season-games');
     expect(() => labCoachingExperiment({ era: 'nonexistent-era' })).toThrow('--era');
+  });
+
+  test('caps smart coach prep counter rates and avoids a perfect scouting oracle', () => {
+    const schemes = Object.keys(LAB_PREP_COUNTERS) as (keyof typeof LAB_PREP_COUNTERS)[];
+    const rateFor = (identity: 'contender' | 'balanced' | 'tanker'): number => {
+      let counters = 0;
+      const total = 1200;
+      for (let index = 0; index < total; index += 1) {
+        const opponentScheme = schemes[index % schemes.length] as keyof typeof LAB_PREP_COUNTERS;
+        const prep = selectPrepForIdentity({
+          identity,
+          opponentScheme,
+          seedMaterial: `prep-rate:${String(index)}`,
+        });
+        if (prep === LAB_PREP_COUNTERS[opponentScheme]) counters += 1;
+      }
+      return counters / total;
+    };
+    const contender = rateFor('contender');
+    const balanced = rateFor('balanced');
+    const tanker = rateFor('tanker');
+    expect(contender).toBeGreaterThanOrEqual(0.55);
+    expect(contender).toBeLessThanOrEqual(0.68);
+    expect(balanced).toBeGreaterThan(0.38);
+    expect(balanced).toBeLessThan(0.55);
+    expect(tanker).toBeGreaterThan(0.15);
+    expect(tanker).toBeLessThan(0.3);
   });
 
   test('runs a seeded A/B with RPS matrices, fingerprints, levers, spotlights, season check, and guardrails', () => {
@@ -83,6 +111,21 @@ describe('lab coaching-experiment', () => {
     expect(payload.levers.challenges.attempts).toBe(
       payload.levers.challenges.wins + payload.levers.challenges.losses,
     );
+    expect(payload.levers.challenges.outOfBoundsChallenges).toBeGreaterThan(0);
+    expect(payload.levers.challenges.lateCloseChallenges).toBeGreaterThan(
+      payload.levers.challenges.starFoulTroubleChallenges,
+    );
+    expect(
+      payload.levers.challenges.starFoulTroubleChallenges +
+        payload.levers.challenges.lateCloseChallenges +
+        payload.levers.challenges.outOfBoundsChallenges +
+        payload.levers.challenges.otherFoulChallenges,
+    ).toBe(payload.levers.challenges.attempts);
+    expect(payload.fingerprint.schemes.every((row) => row.topUsageShare > 0)).toBe(true);
+    expect(payload.fingerprint.schemes.every((row) => row.isolationShare > 0)).toBe(true);
+    expect(payload.levers.closingByRole.contender.swaps).toBeGreaterThanOrEqual(0);
+    expect(payload.levers.closingByRole.balanced.swaps).toBeGreaterThanOrEqual(0);
+    expect(payload.levers.closingByRole.tanker.swaps).toBeGreaterThanOrEqual(0);
 
     expect(payload.spotlights.length).toBeGreaterThanOrEqual(1);
     expect(payload.spotlights.length).toBeLessThanOrEqual(2);
@@ -98,9 +141,20 @@ describe('lab coaching-experiment', () => {
       'balanced',
       'tanker',
     ]);
-    expect(
-      payload.season.identities.find((row) => row.identity === 'contender')?.leversPrepCounterRate,
-    ).toBe(1);
+    const contenderCounterRate = payload.season.identities.find(
+      (row) => row.identity === 'contender',
+    )?.leversPrepCounterRate;
+    expect(contenderCounterRate).toBeDefined();
+    expect(contenderCounterRate).toBeGreaterThanOrEqual(0);
+    expect(contenderCounterRate).toBeLessThanOrEqual(1);
+    for (const recordKey of ['baselineRecord', 'schemePrepRecord', 'leversRecord'] as const) {
+      const totalWins = payload.season.teams.reduce((sum, row) => {
+        const wins = Number(row[recordKey].split('-')[0] ?? 0);
+        return sum + wins;
+      }, 0);
+      const totalGames = (payload.seasonTeams * payload.seasonGamesPerTeam) / 2;
+      expect(totalWins).toBe(totalGames);
+    }
 
     for (const arm of payload.guardrails.arms) {
       expect(arm.violations).toEqual([]);

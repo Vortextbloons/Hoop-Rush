@@ -204,6 +204,7 @@ export interface FranchiseLabMoraleSummary {
     meltdowns: number;
     comebacks: number;
     formalEntries: number;
+    formalPlayers: number;
     cooledDown: number;
     moved: number;
     stillDemanding: number;
@@ -312,6 +313,7 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
   let coachingAnnounceAll = true;
   let lastCoachingTimelineSignature = '';
   let stressApplied = false;
+  let stressStarPlayerId: string | null = null;
 
   const ensureMoraleProfiles = (target: HotSeatState): void => {
     if (moraleState === null) return;
@@ -495,14 +497,9 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         beforeSlot(target, slot, phase) {
           activeStateRef = target;
           currentSlot = phase === 'regular' && slot <= 200 ? slot : null;
-          if (
-            input.stressDrama === true &&
-            !stressApplied &&
-            phase === 'regular' &&
-            slot === 1
-          ) {
+          if (input.stressDrama === true && !stressApplied && phase === 'regular' && slot === 1) {
             stressApplied = true;
-            applyStressDrama(target, moraleState, config);
+            stressStarPlayerId = applyStressDrama(target, moraleState, config);
           }
           if (config.moraleIdentity) ensureMoraleProfiles(target);
           if (config.livingAi && livingState !== null && phase === 'regular') {
@@ -768,6 +765,18 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
           currentSlot = state.season.completedRegularSlots;
           const blockGames = state.season.games.slice(gamesBefore);
           if (blockGames.length > 0) {
+            if (
+              input.stressDrama === true &&
+              stressStarPlayerId !== null &&
+              !moraleState.everFormalTeam.has(stressStarPlayerId)
+            ) {
+              const stressedStar = state.players.find(
+                (player) => player.playerId === stressStarPlayerId,
+              );
+              if (stressedStar !== undefined) {
+                armStressStarDemand(state, moraleState, stressedStar);
+              }
+            }
             updateMoraleAfterBlock(state, moraleState, {
               games: blockGames,
               slot: state.season.completedRegularSlots,
@@ -1076,6 +1085,7 @@ export function runFranchiseLab(input: FranchiseLabRunInput): FranchiseLabRunRes
         meltdowns: moraleState.meltdowns,
         comebacks: moraleState.comebacks,
         formalEntries: moraleState.formalEntries,
+        formalPlayers: moraleState.everFormalTeam.size,
         cooledDown: moraleState.cooledDown,
         moved: moraleState.tradeEvents.filter((event) => event.outcome === 'moved').length,
         stillDemanding: moraleState.tradeEvents.filter(
@@ -1145,13 +1155,42 @@ function labTeamTalentScore(state: HotSeatState, teamId: string): number {
  * (press-leak, 20-game promise mismatch, zero patience) to exercise the
  * formal trade-demand path inside the first block.
  */
+function armStressStarDemand(
+  state: HotSeatState,
+  moraleState: MoraleRuntimeState,
+  star: HotSeatPlayer,
+): void {
+  star.starPatience = 0;
+  ensureMoralePlayer(moraleState, star);
+  ensureMoraleTeam(moraleState, star.teamId);
+  moraleState.moodByPlayer.set(
+    star.playerId,
+    Math.min(moraleState.moodByPlayer.get(star.playerId) ?? 2, 2),
+  );
+  moraleState.stageByPlayer.set(star.playerId, 'press-leak');
+  moraleState.pressBlocks.set(star.playerId, 2);
+  moraleState.formalBlocks.set(star.playerId, 1);
+  if (state.rolePromises?.[star.playerId]?.teamId !== star.teamId) {
+    state.rolePromises = {
+      ...(state.rolePromises ?? {}),
+      [star.playerId]: { teamId: star.teamId, role: 'star', minutes: 40 },
+    };
+  }
+  if (state.persistedMorale !== undefined) {
+    state.persistedMorale.pressLeakBlocks[star.playerId] = 2;
+    star.persistedMood = 5;
+    star.demandStage = 'formal-demand';
+    star.moodSeasonYear = state.seasonYear;
+  }
+}
+
 function applyStressDrama(
   state: HotSeatState,
   moraleState: MoraleRuntimeState | null,
   config: FranchiseLabConfig,
-): void {
+): string | null {
   const teams = [...state.teams].sort((left, right) => compareIds(left.teamId, right.teamId));
-  if (teams.length === 0) return;
+  if (teams.length === 0) return null;
   let crisisTeamId: string | null = null;
 
   if (config.crisisRoster) {
@@ -1160,8 +1199,7 @@ function applyStressDrama(
     const nonUser = pool.filter((team) => team.teamId !== state.userTeamId);
     const candidates = nonUser.length > 0 ? nonUser : pool;
     const crisisTeam = [...candidates].sort((left, right) => {
-      const diff =
-        labTeamTalentScore(state, right.teamId) - labTeamTalentScore(state, left.teamId);
+      const diff = labTeamTalentScore(state, right.teamId) - labTeamTalentScore(state, left.teamId);
       return diff !== 0 ? diff : compareIds(left.teamId, right.teamId);
     })[0]!;
     crisisTeamId = crisisTeam.teamId;
@@ -1210,8 +1248,7 @@ function applyStressDrama(
     );
     const pool = others.length > 0 ? others : teams.filter((team) => team.teamId !== crisisTeamId);
     const ranked = [...pool].sort((left, right) => {
-      const diff =
-        labTeamTalentScore(state, left.teamId) - labTeamTalentScore(state, right.teamId);
+      const diff = labTeamTalentScore(state, left.teamId) - labTeamTalentScore(state, right.teamId);
       return diff !== 0 ? diff : compareIds(left.teamId, right.teamId);
     });
     let star: HotSeatPlayer | null = null;
@@ -1237,25 +1274,11 @@ function applyStressDrama(
           )[0] ?? null;
     }
     if (star !== null) {
-      star.starPatience = 0;
-      ensureMoralePlayer(moraleState, star);
-      ensureMoraleTeam(moraleState, star.teamId);
-      moraleState.moodByPlayer.set(star.playerId, 2);
-      moraleState.stageByPlayer.set(star.playerId, 'press-leak');
-      moraleState.pressBlocks.set(star.playerId, 2);
-      moraleState.formalBlocks.set(star.playerId, 1);
-      state.rolePromises = {
-        ...(state.rolePromises ?? {}),
-        [star.playerId]: { teamId: star.teamId, role: 'star', minutes: 40 },
-      };
-      if (state.persistedMorale !== undefined) {
-        state.persistedMorale.pressLeakBlocks[star.playerId] = 2;
-        star.persistedMood = 5;
-        star.demandStage = 'formal-demand';
-        star.moodSeasonYear = state.seasonYear;
-      }
+      armStressStarDemand(state, moraleState, star);
+      return star.playerId;
     }
   }
+  return null;
 }
 
 function labGameSeed(state: HotSeatState, gameId: string): Seed {

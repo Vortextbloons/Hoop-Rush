@@ -600,7 +600,7 @@ export function labFranchise(args: LabFranchiseArgs = {}): CliReport {
     details.push(
       '',
       'PERSISTED MORALE, CHEMISTRY & HISTORICAL IDENTITIES',
-      `  Profiles ${String(selected.moraleIdentity.profileCount)} · injected schema identities ${String(selected.moraleIdentity.identitiesInjected)} · mean block mood swing ${selected.moraleIdentity.stats.meanMoodSwing.toFixed(1)} · meltdowns ${String(selected.moraleIdentity.stats.meltdowns)} · comebacks ${String(selected.moraleIdentity.stats.comebacks)} · formal demands ${String(selected.moraleIdentity.stats.formalEntries)} · cooled ${String(selected.moraleIdentity.stats.cooledDown)} · moved ${String(selected.moraleIdentity.stats.moved)} · no-taker ${String(selected.moraleIdentity.stats.noTaker)}`,
+      `  Profiles ${String(selected.moraleIdentity.profileCount)} · injected schema identities ${String(selected.moraleIdentity.identitiesInjected)} · mean block mood swing ${selected.moraleIdentity.stats.meanMoodSwing.toFixed(1)} · meltdowns ${String(selected.moraleIdentity.stats.meltdowns)} · comebacks ${String(selected.moraleIdentity.stats.comebacks)} · formal demands ${String(selected.moraleIdentity.stats.formalEntries)} entries across ${String(selected.moraleIdentity.stats.formalPlayers)} player(s) · moved ${String(selected.moraleIdentity.stats.moved)} · no-taker ${String(selected.moraleIdentity.stats.noTaker)} · cooled unmoved ${String(selected.moraleIdentity.stats.cooledDown)} · still demanding ${String(selected.moraleIdentity.stats.stillDemanding)}`,
       `  Demand stages: ${Object.entries(selected.moraleIdentity.stageCounts)
         .map(([stage, count]) => `${stage} ${String(count)}`)
         .join(' · ')}`,

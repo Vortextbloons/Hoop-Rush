@@ -65,6 +65,11 @@ import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
 import { moodAdjustedRatings } from '../persisted-morale.ts';
+import {
+  createCoachingGameExperiment,
+  createCoachingRuntimeStats,
+} from '../../../franchise-lab/coaching.ts';
+import { hotSeatGamePlanIsActive, hotSeatTeamCoachingFor } from '../game-plan.ts';
 import type {
   HotSeatLabDriver,
   HotSeatLabGameExperiment,
@@ -537,6 +542,7 @@ function inGameHazardsFor(
   const teamHealth = ensureTeamHealth(state, side.teamId);
   const teamControlled = experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
   const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
+  const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
   const hazards: Record<string, number> = {};
   for (const player of side.selected) {
     const health = teamHealth.players[player.playerId];
@@ -553,6 +559,7 @@ function inGameHazardsFor(
       dayOffset: descriptor.dayOffset,
       teamControlled,
       ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
+      ...(injuryRiskScale === undefined ? {} : { injuryRiskScale }),
     });
     if (hazard > 0) hazards[player.playerId] = hazard;
   }
@@ -641,6 +648,7 @@ function applyPostGameHealth(
     const teamControlled =
       experiment?.allTeamsAi === true ? false : side.teamId === state.userTeamId;
     const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
+    const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
     const training = hotSeatTrainingProfileOf(state, teamControlled, trainingIntensity);
     for (const player of roster) {
       const health = teamHealthPlayers[player.playerId];
@@ -694,6 +702,7 @@ function applyPostGameHealth(
           dayOffset: descriptor.dayOffset,
           teamControlled,
           ...(trainingIntensity === undefined ? {} : { trainingIntensity }),
+          ...(injuryRiskScale === undefined ? {} : { injuryRiskScale }),
         }) * HOT_SEAT_POST_GAME_INJURY_SHARE,
       );
       if (!injuryRng.chance(probability)) continue;
@@ -837,13 +846,35 @@ export function simulateHotSeatGame(
     descriptor.phase === 'regular'
       ? descriptor.slot
       : 100 + (descriptor.round ?? 1) * 10 + (descriptor.gameOrdinal ?? 1);
-  const labGame =
+  const externalLabGame =
     options?.experiment?.gameExperimentFor?.({
       state,
       descriptor,
       profile,
       gameNumber,
     }) ?? null;
+  const labGame =
+    externalLabGame ??
+    (hotSeatGamePlanIsActive(state)
+      ? createCoachingGameExperiment({
+          state,
+          descriptor,
+          seed,
+          gameNumber,
+          homeTeamId: descriptor.homeTeamId,
+          awayTeamId: descriptor.awayTeamId,
+          homeCoaching: hotSeatTeamCoachingFor(state, descriptor.homeTeamId),
+          awayCoaching: hotSeatTeamCoachingFor(state, descriptor.awayTeamId),
+          ...(state.coaching.prepId !== undefined && descriptor.homeTeamId === state.userTeamId
+            ? { homePrepId: state.coaching.prepId }
+            : {}),
+          ...(state.coaching.prepId !== undefined && descriptor.awayTeamId === state.userTeamId
+            ? { awayPrepId: state.coaching.prepId }
+            : {}),
+          emit: () => {},
+          stats: createCoachingRuntimeStats(),
+        })
+      : null);
   const homeSide = selectSide(
     state,
     descriptor.homeTeamId as FranchiseId,

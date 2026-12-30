@@ -435,9 +435,6 @@
   <header class="min-w-0">
     <p class="hs-kicker">Team &amp; game plan</p>
     <h2 class="hs-title m-0 mt-0.5">Rotation &amp; development</h2>
-    <p class="m-0 mt-1 max-w-prose text-sm text-[var(--hs-muted)]">
-      Set the rotation the sim runs, then shape practice load and player development.
-    </p>
   </header>
 
   <div class="hs-coaching-tabs min-w-0">

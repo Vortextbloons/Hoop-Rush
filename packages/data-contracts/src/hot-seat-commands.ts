@@ -20,6 +20,7 @@ import {
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
+import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './franchise-lab.ts';
 
 export const HOT_SEAT_COMMAND_SCHEMA_VERSION = 1 as const;
 
@@ -127,6 +128,8 @@ export const setHotSeatCoachingCommandSchema = z.object({
   trainingIntensity: hotSeatTrainingIntensitySchema.optional(),
   trainingFocus: hotSeatTrainingFocusSchema.nullable().optional(),
   offseasonProgram: hotSeatOffseasonProgramSchema.nullable().optional(),
+  schemeId: franchiseSchemeIdSchema.nullable().optional(),
+  prepId: franchisePrepIdSchema.nullable().optional(),
 });
 
 export const hotSeatRosterMoveKindSchema = z.enum(['standard-minimum', 'ten-day', 'two-way']);
