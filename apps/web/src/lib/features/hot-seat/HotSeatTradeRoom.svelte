@@ -27,7 +27,7 @@
   import HotSeatTradePackage from './HotSeatTradePackage.svelte';
   import HotSeatTradePartnerPicker from './HotSeatTradePartnerPicker.svelte';
   import HotSeatTradeReview from './HotSeatTradeReview.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     assetShortLabel,
     capPresentationForState,
@@ -51,12 +51,12 @@
   } from './hot-seat-trade.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   type RoomView = 'shop' | 'builder' | 'incoming';
 

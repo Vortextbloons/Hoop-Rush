@@ -8,6 +8,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { contractSalaryScheduleDollars } from '../../../offseason/index.ts';
 import { awardHotSeatBadge } from '../badges.ts';
+import { carryOverHotSeatHealthForNewSeason } from '../health.ts';
 import { archiveHotSeatSeason } from '../history.ts';
 import { createHotSeatReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
@@ -176,7 +177,21 @@ function rollHotSeatToNextSeason(state: HotSeatState): void {
   // now in the past and drops) and assess the new season's payroll
   // picture against the regenerated pick horizon.
   syncSecondApronPickFreezes(state);
+  const previousHealth = state.season.health;
   state.season = emptySeasonState(state.teams, state.players);
+  for (const team of state.teams) {
+    const teamPrev = previousHealth[team.teamId]?.players;
+    const teamNext = state.season.health[team.teamId]?.players;
+    if (teamPrev === undefined || teamNext === undefined) continue;
+    for (const playerId of Object.keys(teamNext)) {
+      const prior = teamPrev[playerId];
+      if (prior === undefined) continue;
+      teamNext[playerId] = carryOverHotSeatHealthForNewSeason(
+        prior,
+        playerId as PlayerId,
+      );
+    }
+  }
   if (priorRegularStats !== undefined) {
     state.season.priorRegularStats = structuredClone(priorRegularStats);
   }

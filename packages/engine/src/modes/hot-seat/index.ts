@@ -118,6 +118,19 @@ export {
 } from './seeds.ts';
 export { seasonKeyForYear } from './util.ts';
 export {
+  defaultFrontOfficeSectionFor,
+  hotSeatPhaseCommands,
+  hotSeatPhaseDescriptor,
+  HOT_SEAT_PHASE_DESCRIPTORS,
+  phaseLabel,
+  seasonLoopSteps,
+  seasonTransitionSteps,
+  type HotSeatPhaseDescriptor,
+  type HotSeatPhaseStep,
+  type HotSeatPrimaryActionKind,
+  type HotSeatWorkspaceSection,
+} from './phase-machine.ts';
+export {
   activeFrozenFirstRoundPicks,
   applyActiveFrozenPickToCapSheet,
   frozenPenaltyYearForTeam,
@@ -240,7 +253,24 @@ export {
   type HotSeatSignAndTradeEvaluation,
   type HotSeatSignAndTradeInput,
 } from './offseason-session.ts';
-export { hotSeatRotationProjection, hotSeatRosterSummary } from './views.ts';
+export {
+  capPresentationForState,
+  capSummaryForState,
+  deadlineStatusOf,
+  deadMoneyDollarsOf,
+  hotSeatContractLedger,
+  hotSeatRosterSummary,
+  hotSeatRotationProjection,
+  offseasonPrimaryActionOf,
+  regularSeasonPacingOf,
+  seasonCapLinesFor,
+  teamCapPresentationOf,
+  teamPayrollDollarsOf,
+  type HotSeatCapPresentation,
+  type HotSeatOffseasonPrimaryAction,
+  type HotSeatSeasonCapLines,
+  type HotSeatTeamCapPresentation,
+} from './views.ts';
 export {
   HOT_SEAT_TEN_DAY_SALARY_DOLLARS,
   HOT_SEAT_TWO_WAY_SALARY_DOLLARS,

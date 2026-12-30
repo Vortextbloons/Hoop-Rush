@@ -6,7 +6,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     buildHotSeatRecordBookView,
     recentGameLabel,
@@ -99,7 +99,7 @@
       aria-haspopup="dialog"
       onclick={() => openPlayer(entry.record.playerId)}
     >
-      <HotSeatPortrait
+      <PlayerPortrait
         playerId={entry.record.playerId}
         displayName={entry.record.displayName}
         variant="circle"
@@ -107,7 +107,7 @@
     </button>
   {:else}
     <span class="hs-record-player">
-      <HotSeatPortrait
+      <PlayerPortrait
         playerId={entry.record.playerId}
         displayName={entry.record.displayName}
         variant="circle"
@@ -430,545 +430,300 @@
 
 <style>
   .hs-record-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 0.6rem 1rem;
+    display: grid;
+    gap: 0.25rem;
   }
-
   .hs-record-wall {
-    border-top: 2px solid color-mix(in oklab, var(--hs-rim) 74%, var(--hs-gold));
-    background:
-      radial-gradient(
-        50% 120% at 8% 0%,
-        color-mix(in oklab, var(--hs-rim) 16%, transparent) 0%,
-        transparent 62%
-      ),
-      radial-gradient(
-        46% 110% at 94% 4%,
-        color-mix(in oklab, var(--hs-gold) 12%, transparent) 0%,
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 100%);
+    display: grid;
+    gap: 0.55rem;
+    min-width: 0;
   }
-
   .hs-record-wall-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12.5rem), 1fr));
-    gap: 0.7rem;
-    margin-top: 0.85rem;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0.45rem;
   }
-
   .hs-record-card {
     display: grid;
-    align-content: start;
-    gap: 0.15rem;
-    min-width: 0;
-    padding: 0.8rem 0.85rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius);
-    background: linear-gradient(160deg, rgb(22 26 34 / 0.9) 0%, rgb(9 12 17 / 0.85) 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+    gap: 0.2rem;
+    padding: 0.55rem 0.6rem;
+    border: 1px solid var(--hs-line);
+    border-radius: var(--hs-radius-sm);
+    background: linear-gradient(150deg, rgb(23 28 38 / 0.92), rgb(10 13 18 / 0.94));
   }
-
   .hs-record-card[data-empty='true'] {
-    border-style: dashed;
-    background: var(--hs-surface-well);
+    opacity: 0.72;
   }
-
   .hs-record-card-top {
     display: flex;
     align-items: center;
-    gap: 0.45rem;
-    min-width: 0;
+    justify-content: space-between;
+    gap: 0.35rem;
   }
-
   .hs-record-icon {
-    display: grid;
+    display: inline-grid;
     place-items: center;
-    width: 1.85rem;
-    height: 1.85rem;
-    flex: none;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.32rem;
-    background: var(--hs-surface-well);
-    color: var(--hs-gold-bright);
+    width: 1.7rem;
+    height: 1.7rem;
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.06);
+    color: var(--hs-muted);
   }
-
   .hs-record-icon[data-tone='comeback'] {
-    color: var(--hs-good);
+    background: rgb(46 201 113 / 0.14);
+    color: #86efac;
   }
-
   .hs-record-icon[data-tone='skid'] {
-    color: var(--hs-bad);
+    background: rgb(239 77 77 / 0.14);
+    color: #fca5a5;
   }
-
   .hs-record-value {
-    margin-top: 0.35rem;
-    color: var(--hs-gold-bright);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.9rem, 3.2vw, 2.55rem);
+    font-size: 1.65rem;
     font-weight: 800;
-    line-height: 0.86;
-    letter-spacing: -0.02em;
+    line-height: 0.9;
     font-variant-numeric: tabular-nums;
   }
-
   .hs-record-card[data-empty='true'] .hs-record-value {
     color: var(--hs-dim);
   }
-
   .hs-record-unit {
     color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
+    font-size: 0.58rem;
+    font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-
   .hs-record-detail {
-    margin: 0.2rem 0 0;
     color: var(--hs-muted);
-    font-size: 0.7rem;
-    line-height: 1.4;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.62rem;
+    line-height: 1.35;
   }
-
   .hs-record-columns {
     display: grid;
-    min-width: 0;
-    align-items: start;
-    gap: 1rem;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 0.65rem;
   }
-
-  @media (min-width: 1000px) {
-    .hs-record-columns {
-      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.35fr);
-    }
-  }
-
   .hs-record-line {
-    padding: 0.6rem 0.7rem;
-    border: 1px solid var(--hs-line-soft);
-    border-left: 3px solid color-mix(in oklab, var(--hs-rim) 62%, var(--hs-line));
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    display: grid;
+    gap: 0.2rem;
   }
-
   .hs-record-line[data-empty='true'] {
-    border-left-color: var(--hs-line);
-    opacity: 0.75;
+    opacity: 0.7;
   }
-
   .hs-record-line-main {
     display: flex;
+    flex-wrap: wrap;
     align-items: baseline;
     justify-content: space-between;
-    gap: 0.75rem;
+    gap: 0.35rem;
+    padding-bottom: 0.25rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    color: var(--hs-muted);
+    font-size: 0.64rem;
   }
-
   .hs-record-line-main strong {
     color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.85rem;
-    font-weight: 800;
-    line-height: 0.95;
-    font-variant-numeric: tabular-nums;
   }
-
   .hs-record-season-grid {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 0.7rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
   }
-
   .hs-record-season-col {
+    display: grid;
+    gap: 0.25rem;
     min-width: 0;
-    padding: 0.55rem 0.55rem 0.35rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
   }
-
   .hs-record-season-col-head {
     display: flex;
     align-items: baseline;
     justify-content: space-between;
     gap: 0.35rem;
-    padding-bottom: 0.35rem;
-    border-bottom: 1px solid var(--hs-line-soft);
+    color: var(--hs-muted);
+    font-size: 0.6rem;
   }
-
   .hs-record-season-col-head span:last-child {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
-    font-weight: 700;
+    font-size: 0.54rem;
   }
-
   .hs-record-season-list {
     display: grid;
-    margin: 0.25rem 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
-
   .hs-record-season-list li {
     border-bottom: 1px solid var(--hs-line-soft);
   }
-
   .hs-record-season-list li:last-child {
     border-bottom: 0;
   }
-
   .hs-record-season-row {
     display: grid;
-    grid-template-columns: 1.1rem minmax(0, 1fr) auto;
+    grid-template-columns: 1.4rem minmax(0, 1fr) auto;
     align-items: center;
     gap: 0.4rem;
     width: 100%;
-    min-width: 0;
-    padding: 0.42rem 0.15rem;
+    padding: 0.3rem 0.2rem;
     border: 0;
     background: transparent;
     color: var(--hs-ink);
     font: inherit;
     text-align: left;
-    touch-action: manipulation;
   }
-
   button.hs-record-season-row {
     cursor: pointer;
-    border-radius: var(--hs-radius-sm);
   }
-
   button.hs-record-season-row:hover {
-    background: color-mix(in oklab, var(--hs-rim) 10%, transparent);
+    background: rgb(243 241 235 / 0.04);
   }
-
-  button.hs-record-season-row:focus-visible,
-  .hs-record-player:focus-visible,
   .hs-record-link:focus-visible {
     outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
+    outline-offset: 1px;
   }
-
   .hs-record-season-row[data-user='true'] {
-    box-shadow: inset 2px 0 0 var(--hs-rim);
-    background: color-mix(in oklab, var(--hs-rim) 10%, transparent);
+    background: color-mix(in oklab, var(--hs-select) 8%, transparent);
   }
-
   .hs-record-season-rank {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 700;
-    text-align: center;
+    font-size: 0.58rem;
   }
-
   .hs-record-season-id {
     display: grid;
-    gap: 0.08rem;
+    gap: 0.04rem;
     min-width: 0;
   }
-
   .hs-record-season-id strong {
     overflow: hidden;
-    font-size: 0.78rem;
-    font-weight: 700;
-    line-height: 1.2;
+    font-size: 0.68rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-record-season-id span {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.65rem;
+    font-size: 0.56rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-record-season-value {
-    color: var(--hs-rim-text);
-    font-family: var(--hs-font-display);
-    font-size: 1.1rem;
-    font-weight: 800;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
+    text-align: right;
     font-variant-numeric: tabular-nums;
   }
-
   .hs-record-player-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
-    gap: 0.7rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
   }
-
   .hs-record-player-card {
     display: grid;
-    gap: 0.4rem;
+    gap: 0.25rem;
     min-width: 0;
-    padding: 0.75rem 0.8rem;
+    padding: 0.5rem;
     border: 1px solid var(--hs-line-soft);
-    border-top: 2px solid color-mix(in oklab, var(--hs-rim) 58%, var(--hs-line));
-    border-radius: var(--hs-radius);
-    background: linear-gradient(170deg, rgb(21 25 33 / 0.82) 0%, rgb(10 13 18 / 0.86) 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
-  }
-
-  .hs-record-player-card[data-empty='true'] {
-    border-top-color: var(--hs-line);
-    border-style: dashed;
+    border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
   }
-
+  .hs-record-player-card[data-empty='true'] {
+    opacity: 0.7;
+  }
   .hs-record-player-top {
     display: flex;
-    align-items: baseline;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem;
+    gap: 0.35rem;
+    color: var(--hs-muted);
+    font-size: 0.6rem;
   }
-
   .hs-record-player-unit {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.62rem;
-    font-weight: 700;
+    font-size: 0.54rem;
   }
-
   .hs-record-player-main {
     display: flex;
-    align-items: center;
-    gap: 0.6rem;
-    min-width: 0;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.4rem;
   }
-
   .hs-record-player {
     display: grid;
-    place-items: center;
-    width: 2.7rem;
-    height: 2.7rem;
-    flex: none;
-    overflow: hidden;
-    padding: 0;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
-    background: radial-gradient(circle at 50% 25%, #2a3040 0%, #12151d 85%);
+    gap: 0.06rem;
+    min-width: 0;
+    border: 0;
+    background: transparent;
     color: var(--hs-ink);
+    font: inherit;
+    text-align: left;
   }
-
   button.hs-record-player {
     cursor: pointer;
   }
-
   .hs-record-player-value {
-    display: flex;
-    align-items: baseline;
-    gap: 0.25rem;
-    margin: 0;
-    color: var(--hs-gold-bright);
+    color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.85rem;
+    font-size: 1.35rem;
     font-weight: 800;
-    line-height: 0.95;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
   }
-
   .hs-record-player-value small {
     color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.64rem;
-    font-weight: 700;
+    font-family: var(--hs-font-mono);
+    font-size: 0.56rem;
+    font-weight: 500;
   }
-
   .hs-record-player-card[data-empty='true'] .hs-record-player-value {
     color: var(--hs-dim);
   }
-
   .hs-record-player-name {
-    display: block;
+    display: flex;
+    align-items: center;
+    gap: 0.28rem;
     overflow: hidden;
-    max-width: 100%;
-    margin: 0.1rem 0 0;
-    color: var(--hs-ink);
-    font-size: 0.82rem;
+    font-size: 0.7rem;
     font-weight: 700;
-    line-height: 1.2;
-    text-align: left;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-record-link {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    font: inherit;
-    cursor: pointer;
+    color: var(--hs-ink);
+    text-decoration: none;
   }
-
   .hs-record-link:hover {
-    color: var(--hs-rim-text);
     text-decoration: underline;
   }
-
   .hs-record-player-meta {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-    margin-top: 0.18rem;
     color: var(--hs-muted);
-    font-size: 0.66rem;
-    line-height: 1.35;
+    font-size: 0.58rem;
   }
-
   .hs-record-player-logo {
     display: inline-grid;
     place-items: center;
-    width: 1.15rem;
-    height: 1.15rem;
-    flex: none;
+    width: 1.2rem;
+    height: 1.2rem;
   }
-
   .hs-record-empty {
     margin: 0;
-    color: var(--hs-dim);
-    font-size: 0.72rem;
-    line-height: 1.4;
+    color: var(--hs-muted);
+    font-size: 0.66rem;
   }
-
-  @media (max-width: 680px) {
-    .hs-record-season-grid {
-      grid-template-columns: 1fr;
-    }
-
+  @media (max-width: 760px) {
     .hs-record-wall-grid {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
-
-  @media (max-width: 400px) {
-    .hs-record-wall-grid {
-      grid-template-columns: 1fr;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hs-record-season-row {
-      transition: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-record-head {
-      gap: 0.732rem 1.22rem;
-    }
-    .hs-record-wall-grid {
-      gap: 0.854rem;
-    }
-    .hs-record-card {
-      gap: 0.183rem;
-      padding: 0.976rem 1.037rem;
-    }
-    .hs-record-card-top {
-      gap: 0.549rem;
-    }
-    .hs-record-icon {
-      width: 2.294rem;
-      height: 2.294rem;
-    }
-    .hs-record-unit {
-      font-size: 0.8636rem;
-    }
-    .hs-record-detail {
-      font-size: 0.889rem;
-    }
-    .hs-record-columns {
-      gap: 1.22rem;
-    }
-    .hs-record-line {
-      padding: 0.732rem 0.854rem;
-    }
-    .hs-record-line-main {
-      gap: 0.915rem;
-    }
-    .hs-record-line-main strong {
-      font-size: 1.9795rem;
-    }
-    .hs-record-season-grid {
-      gap: 0.854rem;
-    }
-    .hs-record-season-col {
-      padding: 0.671rem 0.671rem 0.427rem;
-    }
-    .hs-record-season-col-head {
-      gap: 0.427rem;
-      padding-bottom: 0.427rem;
-    }
-    .hs-record-season-col-head span:last-child {
-      font-size: 0.8128rem;
-    }
-    .hs-record-season-row {
-      gap: 0.488rem;
-      padding: 0.5124rem 0.183rem;
-    }
-    .hs-record-season-rank {
-      font-size: 0.8636rem;
-    }
-    .hs-record-season-id {
-      gap: 0.0976rem;
-    }
-    .hs-record-season-id strong {
-      font-size: 0.9516rem;
-    }
-    .hs-record-season-id span {
-      font-size: 0.8255rem;
-    }
-    .hs-record-season-value {
-      font-size: 1.232rem;
-    }
+    .hs-record-columns,
+    .hs-record-season-grid,
     .hs-record-player-grid {
-      gap: 0.854rem;
-    }
-    .hs-record-player-card {
-      gap: 0.488rem;
-      padding: 0.915rem 0.976rem;
-    }
-    .hs-record-player-top {
-      gap: 0.61rem;
-    }
-    .hs-record-player-unit {
-      font-size: 0.8184rem;
-    }
-    .hs-record-player-main {
-      gap: 0.732rem;
-    }
-    .hs-record-player {
-      width: 3.348rem;
-      height: 3.348rem;
-    }
-    .hs-record-player-value {
-      gap: 0.305rem;
-      font-size: 1.9795rem;
-    }
-    .hs-record-player-value small {
-      font-size: 0.8128rem;
-    }
-    .hs-record-player-name {
-      font-size: 1.0004rem;
-    }
-    .hs-record-player-meta {
-      gap: 0.366rem;
-      font-size: 0.8382rem;
-    }
-    .hs-record-player-logo {
-      width: 1.426rem;
-      height: 1.426rem;
-    }
-    .hs-record-empty {
-      font-size: 0.9144rem;
+      grid-template-columns: minmax(0, 1fr);
     }
   }
 </style>

@@ -343,20 +343,39 @@ export function applyHotSeatReturnMinuteLimits(
     const target = Math.max(floor, cap);
     let excess = current - target;
     minutes.set(player.playerId, target);
-    const receivers = ordered
-      .filter(
-        (candidate) =>
-          candidate.playerId !== player.playerId &&
-          !(health?.players[candidate.playerId]?.returnGamesRemaining ?? 0) &&
-          (minutes.get(candidate.playerId) ?? 0) < HOT_SEAT_MAX_PLAYER_MINUTES,
-      )
-      .sort(
-        (left, right) =>
-          Number(starterIds.has(right.playerId)) - Number(starterIds.has(left.playerId)) ||
-          (minutes.get(left.playerId) ?? 0) - (minutes.get(right.playerId) ?? 0) ||
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-          compareIds(left.playerId, right.playerId),
-      );
+    const activeRotation = ordered.filter(
+      (candidate) =>
+        candidate.playerId !== player.playerId &&
+        !(health?.players[candidate.playerId]?.returnGamesRemaining ?? 0) &&
+        (minutes.get(candidate.playerId) ?? 0) > 0 &&
+        (minutes.get(candidate.playerId) ?? 0) < HOT_SEAT_MAX_PLAYER_MINUTES,
+    );
+    const activeCount = ordered.filter((candidate) => (minutes.get(candidate.playerId) ?? 0) > 0)
+      .length;
+    const benchSlotsLeft = Math.max(0, 12 - activeCount);
+    const benchFill =
+      benchSlotsLeft > 0
+        ? ordered
+            .filter(
+              (candidate) =>
+                candidate.playerId !== player.playerId &&
+                !(health?.players[candidate.playerId]?.returnGamesRemaining ?? 0) &&
+                (minutes.get(candidate.playerId) ?? 0) === 0,
+            )
+            .sort(
+              (left, right) =>
+                right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+                compareIds(left.playerId, right.playerId),
+            )
+            .slice(0, benchSlotsLeft)
+        : [];
+    const receivers = [...activeRotation, ...benchFill].sort(
+      (left, right) =>
+        Number(starterIds.has(right.playerId)) - Number(starterIds.has(left.playerId)) ||
+        (minutes.get(right.playerId) ?? 0) - (minutes.get(left.playerId) ?? 0) ||
+        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+        compareIds(left.playerId, right.playerId),
+    );
     let guard = 0;
     while (excess > 0 && receivers.length > 0 && guard < 2000) {
       let changed = false;

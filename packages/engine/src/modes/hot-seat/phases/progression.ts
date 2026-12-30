@@ -15,6 +15,7 @@ import {
   progressionSummaryOf,
   simulatePlayerProgression,
 } from '../../../progression/index.ts';
+import { createRng } from '../../../sim/rng.ts';
 import { minutesBaselineOf } from '../../../league/rotation.ts';
 import { ensureHotSeatAwardsLocks } from '../awards.ts';
 import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
@@ -206,6 +207,134 @@ function mentorshipFor(state: HotSeatState, player: HotSeatPlayer): ProgressionM
   return 'none';
 }
 
+function aiTrainingPlanFor(
+  state: HotSeatState,
+  teamId: string,
+  player: HotSeatPlayer,
+): {
+  intensity: HotSeatTrainingIntensity;
+  focusFamily: ProgressionSkillFamily | null;
+  developmentFocus: boolean;
+} {
+  const team = state.teams.find((entry) => entry.teamId === teamId);
+  const personality = team?.gmPersonality ?? 'balanced';
+  if (personality === 'tank-commander') {
+    const youngTop = [...state.players]
+      .filter((entry) => entry.teamId === teamId && entry.age <= 22)
+      .sort(
+        (left, right) =>
+          right.potentialOverall - left.potentialOverall ||
+          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+          compareIds(left.playerId, right.playerId),
+      )[0];
+    return {
+      intensity: 'standard',
+      focusFamily: player.age <= 23 ? 'shooting' : null,
+      developmentFocus: youngTop?.playerId === player.playerId,
+    };
+  }
+  if (personality === 'win-now-desperate') {
+    return { intensity: 'heavy', focusFamily: null, developmentFocus: false };
+  }
+  if (personality === 'analytics-lab') {
+    return {
+      intensity: 'standard',
+      focusFamily: player.age <= 25 ? 'defense' : 'shooting',
+      developmentFocus: false,
+    };
+  }
+  if (personality === 'chaos-gm') {
+    const rng = createRng(`${state.runSeed}:ai-train:${teamId}:${String(state.seasonYear)}`);
+    const intensity = rng.pick(['light', 'standard', 'heavy'] as const);
+    return { intensity, focusFamily: null, developmentFocus: false };
+  }
+  return { intensity: 'standard', focusFamily: null, developmentFocus: false };
+}
+
+/**
+ * Controlled-chaos season shift applied on top of baseline progression so
+ * leagues experience genuine breakout leaps, sophomore slumps, aging cliffs,
+ * and rare late-career bounces without destroying determinism.
+ */
+function controlledChaosRatingShift(input: {
+  readonly state: HotSeatState;
+  readonly seasonIndex: number;
+  readonly player: HotSeatPlayer;
+  readonly ratings: SimulationRatings;
+  readonly minutesPerGame: number;
+  readonly overall: number;
+}): { ratings: SimulationRatings; deltaApplied: number } {
+  const rng = createRng(
+    `${hotSeatProgressionCareerSeed(input.state.runSeed, input.player.playerId)}:hs-chaos:${String(input.seasonIndex)}`,
+  );
+  const { player, minutesPerGame } = input;
+  const age = player.age + 1;
+  const workEthic = player.identity?.workEthicScore ?? 60;
+  let shift = 0;
+
+  if (age <= 25 && minutesPerGame >= 12) {
+    let breakoutChance = 0.045;
+    if (player.trajectory === 'Prodigy') breakoutChance += 0.05;
+    else if (player.trajectory === 'Boom-or-Bust') breakoutChance += 0.055;
+    else if (player.trajectory === 'Late Bloomer' && age >= 22) breakoutChance += 0.05;
+    if (workEthic >= 75) breakoutChance += 0.03;
+    if (minutesPerGame >= 26) breakoutChance += 0.025;
+    const slumpChance =
+      player.trajectory === 'Boom-or-Bust'
+        ? 0.065
+        : workEthic < 42
+          ? 0.06
+          : 0.025;
+    const roll = rng.next();
+    if (roll < breakoutChance) {
+      shift = rng.nextInt(3, 6);
+    } else if (roll < breakoutChance + slumpChance) {
+      shift = -rng.nextInt(2, 5);
+    }
+  } else if (age >= 32) {
+    // Realistic mid-30s aging slide + occasional cliff year; Ageless Ironmen
+    // resist the worst of it, low durability / bigs feel it sooner.
+    const isIronman =
+      player.trajectory === 'Ageless Ironman' ||
+      player.identity?.traits.includes('iron-man') === true;
+    const isBig =
+      player.positions.primary === 'C' || player.positions.primary === 'PF';
+    const baseSlide = age >= 37 ? 2.6 : age >= 35 ? 1.8 : age >= 33 ? 1.1 : 0.5;
+    const durabilityFactor = player.durability.rating < 60 ? 1.35 : 1;
+    const scaledSlide = baseSlide * durabilityFactor * (isIronman ? 0.45 : isBig ? 1.15 : 1);
+    const cliffChance =
+      (age >= 36 ? 0.24 : age >= 34 ? 0.14 : 0.07) *
+      (isIronman ? 0.4 : 1) *
+      durabilityFactor;
+    const renaissanceChance = age <= 34 ? 0.03 : 0.015;
+    const roll = rng.next();
+    if (roll < cliffChance) {
+      shift = -rng.nextInt(3, 6);
+    } else if (roll < cliffChance + renaissanceChance) {
+      shift = rng.nextInt(1, 2);
+    } else {
+      shift = -Math.round(scaledSlide * (0.6 + rng.next() * 0.8));
+    }
+  }
+
+  if (shift === 0) return { ratings: input.ratings, deltaApplied: 0 };
+  const next: Record<string, number> = { ...(input.ratings as Record<string, number>) };
+  for (const key of Object.keys(next)) {
+    const isAthletic = key === 'speed' || key === 'vertical' || key === 'strength';
+    const isIq = key === 'offensiveIq' || key === 'defensiveIq' || key === 'passing';
+    const weight =
+      shift < 0 && age >= 32
+        ? isAthletic
+          ? 1.35
+          : isIq
+            ? 0.45
+            : 0.9
+        : 1;
+    next[key] = clamp(Math.round((next[key] ?? 0) + shift * weight), 20, 99);
+  }
+  return { ratings: next as SimulationRatings, deltaApplied: shift };
+}
+
 export function advanceHotSeatProgression(state: HotSeatState): {
   progressed: number;
   retirements: HotSeatRetirementRecord[];
@@ -230,6 +359,20 @@ export function advanceHotSeatProgression(state: HotSeatState): {
   for (const player of [...state.players].sort((left, right) =>
     compareIds(left.playerId, right.playerId),
   )) {
+    const healthEntry = state.season.health[player.teamId]?.players[player.playerId];
+    if (healthEntry?.careerEnding === true) {
+      const label = healthEntry.injuryLabel ?? 'catastrophic injury';
+      retirements.push({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: Math.min(60, player.age),
+        overall: Math.round(player.summaryRatings.overallRating),
+        seasonKey: state.seasonKey,
+        reason: `Career-ending ${label}`.slice(0, 120),
+      });
+      continue;
+    }
     const isNewlyDrafted =
       player.isRookie && player.draftYear !== null && player.draftYear === state.seasonYear + 1;
     if (isNewlyDrafted) {
@@ -271,38 +414,28 @@ export function advanceHotSeatProgression(state: HotSeatState): {
       nextPlayers.push(player);
       continue;
     }
-    const peakDrop = Math.max(0, result.peakOverall - last.overall);
-    const stillEliteStarter =
-      last.overall >= 82 && last.age <= 36 && peakDrop <= 5 && minutesPerGame >= 24;
-    if ((result.retirement !== null && !stillEliteStarter) || last.age > 45) {
-      retirements.push({
-        playerId: player.playerId,
-        displayName: player.displayName,
-        teamId: player.teamId,
-        age: Math.min(60, last.age),
-        overall: Math.round(last.overall),
-        seasonKey: state.seasonKey,
-      });
-      continue;
-    }
 
-    // Training & coaching plan (user team only; CPU teams train standard).
+    // Training & coaching plan (user team uses saved plan; CPU uses GM personality).
     const assessment = moraleByPlayer.get(player.playerId) ?? null;
     const userPlan = isUserTeam(player);
-    const developmentFocus = userPlan && state.coaching.developmentPlayerId === player.playerId;
+    const cpuPlan = userPlan ? null : aiTrainingPlanFor(state, player.teamId, player);
+    const developmentFocus = userPlan
+      ? state.coaching.developmentPlayerId === player.playerId
+      : cpuPlan?.developmentFocus === true;
     // Development reps are earned by playing, not by a projection: a
     // zero-appearance player gets zero development minutes, however the
     // rotation plan (or his baseline) rates him.
     const developmentMinutes =
       assessment?.minutesSource === 'actual' ? assessment.actualMinutes : 0;
     const modifiers = hotSeatTrainingModifiers({
-      intensity: userPlan ? (state.coaching.trainingIntensity ?? 'standard') : 'standard',
-      focusFamily:
-        userPlan &&
-        state.coaching.trainingFocus !== undefined &&
-        state.coaching.trainingFocus !== null
+      intensity: userPlan
+        ? (state.coaching.trainingIntensity ?? 'standard')
+        : (cpuPlan?.intensity ?? 'standard'),
+      focusFamily: userPlan
+        ? state.coaching.trainingFocus !== undefined && state.coaching.trainingFocus !== null
           ? FOCUS_FAMILY[state.coaching.trainingFocus]
-          : null,
+          : null
+        : (cpuPlan?.focusFamily ?? null),
       offseasonProgram: userPlan ? state.coaching.offseasonProgram : undefined,
       developmentFocus,
       developmentMinutes,
@@ -317,12 +450,21 @@ export function advanceHotSeatProgression(state: HotSeatState): {
       developmentMinutes,
       age: player.age,
     });
-    const adjustedRatings = applyIdentityToRatings({
+    const identityRatings = applyIdentityToRatings({
       ratings: trainingAdjusted,
       familyDeltas: last.familyDeltas,
       identity: player.identity,
     });
-    // Keep the seeded baseline anchoring: apply only the training delta
+    const chaos = controlledChaosRatingShift({
+      state,
+      seasonIndex,
+      player,
+      ratings: identityRatings,
+      minutesPerGame,
+      overall: last.overall,
+    });
+    const adjustedRatings = chaos.ratings;
+    // Keep the seeded baseline anchoring: apply only the training/chaos delta
     // between the raw summaries to the anchored seeded summary.
     const summary =
       adjustedRatings === last.ratings
@@ -339,11 +481,35 @@ export function advanceHotSeatProgression(state: HotSeatState): {
               player.positions.playable,
             );
             return {
-              overall: clamp(last.overall + (after.overall - before.overall), 0, 100),
-              offense: clamp(last.offense + (after.offense - before.offense), 0, 100),
-              defense: clamp(last.defense + (after.defense - before.defense), 0, 100),
+              overall: clamp(last.overall + (after.overall - before.overall), 40, 99),
+              offense: clamp(last.offense + (after.offense - before.offense), 40, 99),
+              defense: clamp(last.defense + (after.defense - before.defense), 40, 99),
             };
           })();
+
+    const finalOverall = Math.round(summary.overall);
+    const peakDrop = Math.max(0, result.peakOverall - finalOverall);
+    const stillEliteStarter =
+      finalOverall >= 84 && last.age <= 38 && peakDrop <= 8 && minutesPerGame >= 22;
+    if ((result.retirement !== null && !stillEliteStarter) || last.age > 45) {
+      retirements.push({
+        playerId: player.playerId,
+        displayName: player.displayName,
+        teamId: player.teamId,
+        age: Math.min(60, last.age),
+        overall: finalOverall,
+        seasonKey: state.seasonKey,
+      });
+      continue;
+    }
+
+    const isIronman = player.identity?.traits.includes('iron-man') === true;
+    const durabilityLoss =
+      last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0;
+    const nextDurability = {
+      ...player.durability,
+      rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95),
+    };
 
     progressed += 1;
     nextPlayers.push({
@@ -351,13 +517,14 @@ export function advanceHotSeatProgression(state: HotSeatState): {
       age: clamp(last.age, 18, 45),
       detailedRatings: adjustedRatings,
       tendencies: last.tendencies,
+      durability: nextDurability,
       summaryRatings: {
-        overallRating: Math.round(summary.overall),
+        overallRating: finalOverall,
         offenseRating: Math.round(summary.offense),
         defenseRating: Math.round(summary.defense),
       },
-      peakOverall: Math.max(player.peakOverall, result.peakOverall, Math.round(summary.overall)),
-      potentialOverall: result.potentialOverall,
+      peakOverall: Math.max(player.peakOverall, result.peakOverall, finalOverall),
+      potentialOverall: Math.max(result.potentialOverall, finalOverall),
       trajectory: result.trajectory,
     });
   }

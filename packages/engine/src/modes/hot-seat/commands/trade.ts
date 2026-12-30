@@ -107,8 +107,16 @@ function applyTradeMutation(
         next.seasonYear,
         `${String(next.revision + 1)}:${next.userTeamId}:${String(outgoingNames.length)}:${String(incomingNames.length)}:${partnerSides.map((side) => side.teamId).join('+')}`,
       );
-      const incomingSummary = describeTradePieces(incomingNames, incomingAssets, 'no players or picks');
-      const outgoingSummary = describeTradePieces(outgoingNames, outgoingAssets, 'no players or picks');
+      const incomingSummary = describeTradePieces(
+        incomingNames,
+        incomingAssets,
+        'no players or picks',
+      );
+      const outgoingSummary = describeTradePieces(
+        outgoingNames,
+        outgoingAssets,
+        'no players or picks',
+      );
       const partnerNames = partnerSides
         .map(
           (side) =>
@@ -181,11 +189,16 @@ type TradeDispatchOutcome = CommandHandlerResult;
 function resolveIncomingOffer(
   next: HotSeatState,
   offerId: string,
-): { readonly ok: true; readonly offer: HotSeatState['incomingTradeOffers'][number] } | { readonly ok: false; readonly rejection: HotSeatCommandRejection } {
+):
+  | { readonly ok: true; readonly offer: HotSeatState['incomingTradeOffers'][number] }
+  | { readonly ok: false; readonly rejection: HotSeatCommandRejection } {
   expireHotSeatIncomingOffers(next);
   const offer = next.incomingTradeOffers.find((entry) => entry.offerId === offerId);
   if (offer === undefined) {
-    return { ok: false, rejection: { code: 'incoming-offer-not-found', message: `No incoming offer ${offerId}.` } };
+    return {
+      ok: false,
+      rejection: { code: 'incoming-offer-not-found', message: `No incoming offer ${offerId}.` },
+    };
   }
   if (offer.status !== 'pending' || isHotSeatIncomingOfferExpired(next, offer)) {
     return {
@@ -200,7 +213,12 @@ function resolveIncomingOffer(
 }
 
 export function handleRespondIncomingOffer(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'respond-hot-seat-incoming-offer' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'respond-hot-seat-incoming-offer' }
+    >
+  >,
 ): TradeDispatchOutcome {
   const { next, command } = ctx;
   const resolved = resolveIncomingOffer(next, command.offerId);
@@ -221,7 +239,12 @@ export function handleRespondIncomingOffer(
 }
 
 export function handleEditIncomingOffer(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'edit-hot-seat-incoming-offer' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'edit-hot-seat-incoming-offer' }
+    >
+  >,
 ): TradeDispatchOutcome {
   const { next, command } = ctx;
   const resolved = resolveIncomingOffer(next, command.offerId);
@@ -249,11 +272,16 @@ export function handleEditIncomingOffer(
   offer.edited = true;
   offer.status = 'accepted';
   offer.resolvedSlot = next.phase === 'regular-season' ? next.season.completedRegularSlots : null;
-  return ok(`Counter accepted: executed edited deal with ${offer.partnerTeamName}.`, executed.notes);
+  return ok(
+    `Counter accepted: executed edited deal with ${offer.partnerTeamName}.`,
+    executed.notes,
+  );
 }
 
 export function handleExecuteTrade(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'execute-hot-seat-trade' }>>,
+  ctx: CommandContext<
+    Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'execute-hot-seat-trade' }>
+  >,
 ): TradeDispatchOutcome {
   return executeHotSeatTrade(ctx.next, ctx.command.proposal);
 }

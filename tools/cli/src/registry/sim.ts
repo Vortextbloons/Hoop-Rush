@@ -97,12 +97,17 @@ export const simCommands: CommandSpec[] = [
       profile: 'string',
       baseline: 'string',
       'write-baseline': 'string',
+      'device-profile': 'string',
+      'cpu-load-threads': 'string',
+      'memory-pressure-mb': 'string',
+      'storage-latency-ms': 'string',
     },
     help: `  benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N
                          --baseline <path> Compare matched fingerprints at 125% + noise.
-                         --write-baseline <path> Write a versioned JSON baseline.`,
+                         --write-baseline <path> Write a versioned JSON baseline.
+                         (Prefer: perf engine — canonical perf namespace, same measurement.)`,
     run: (args) =>
       benchmark({
         fixture: s(args, 'fixture'),
@@ -113,6 +118,10 @@ export const simCommands: CommandSpec[] = [
         profile: s(args, 'profile'),
         baseline: s(args, 'baseline'),
         'write-baseline': s(args, 'write-baseline'),
+        'device-profile': s(args, 'device-profile'),
+        'cpu-load-threads': s(args, 'cpu-load-threads'),
+        'memory-pressure-mb': s(args, 'memory-pressure-mb'),
+        'storage-latency-ms': s(args, 'storage-latency-ms'),
       }),
   },
   {

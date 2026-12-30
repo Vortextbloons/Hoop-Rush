@@ -1,10 +1,7 @@
 import type {
-  HotSeatCapSummary,
   HotSeatGrade,
   HotSeatOffseasonProgram,
-  HotSeatPhase,
   HotSeatPlayer,
-  HotSeatRoleExpectation,
   HotSeatScenarioId,
   HotSeatSeatStatus,
   HotSeatState,
@@ -22,19 +19,31 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   BKN_2013_SCENARIO,
-  buildHotSeatCapSummary,
-  capTierFor,
-  deadMoneyDueThisSeason,
   frozenPickAssetIdsForState,
   getHotSeatScenarioRule,
   hotSeatDisplayDollars,
   hotSeatSimulationDollars,
-  offseasonCapRulesFor,
   OKC_2012_SCENARIO,
+  roleExpectationLabel,
+  userRosterOf,
   PHI_2013_SCENARIO,
   SAS_2023_SCENARIO,
 } from '@hoop-rush/engine';
-import type { StepItem } from '#lib/components/ui/StepIndicator.svelte';
+export {
+  capPresentationForState,
+  capSummaryForState,
+  deadlineStatusOf,
+  deadMoneyDollarsOf,
+  offseasonPrimaryActionOf,
+  regularSeasonPacingOf,
+  seasonCapLinesFor,
+  teamCapPresentationOf,
+  teamPayrollDollarsOf,
+  type HotSeatCapPresentation,
+  type HotSeatOffseasonPrimaryAction,
+  type HotSeatSeasonCapLines,
+  type HotSeatTeamCapPresentation,
+} from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
 
 export type HotSeatHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
@@ -217,7 +226,7 @@ export function teamColorsOf(teamId: string): {
 
 export function themeVarsForScenario(scenarioId: string | undefined): string {
   const meta = scenarioMetaOf(scenarioId);
-  return `--hs-rim:${meta.rim};--hs-rim-2:${meta.rimSecondary};`;
+  return `--hs-rim:${meta.rim};--hs-rim-2:${meta.rimSecondary};--ui-accent:${meta.rim};--ui-accent-2:${meta.rimSecondary};--ui-accent-ink:var(--hs-rim-ink);--ui-accent-text:var(--hs-rim-text);--ui-accent-soft:color-mix(in oklab, ${meta.rim} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${meta.rim} 52%, transparent);`;
 }
 
 export function teamIdentityOf(team: Pick<HotSeatTeam, 'teamId' | 'abbreviation'>) {
@@ -259,173 +268,12 @@ export function formatSignedMoneyForScenario(
   return formatMoneyForScenario(signedSimulationDollars, scenarioId);
 }
 
-export interface HotSeatSeasonCapLines {
-  readonly seasonYear: number;
-  /** Simulation dollars for the state's current season (engine rules/summary). */
-  readonly capLineDollars: number;
-  readonly taxLineDollars: number;
-  readonly firstApronDollars: number;
-  readonly secondApronDollars: number;
-  /** Scenario display dollars, converted from the sim lines exactly once. */
-  readonly capLineDisplay: number;
-  readonly taxLineDisplay: number;
-  readonly firstApronDisplay: number;
-  readonly secondApronDisplay: number;
-}
-
-export interface HotSeatCapPresentation {
-  readonly summary: HotSeatCapSummary | null;
-  readonly lines: HotSeatSeasonCapLines;
-  /** User-team payroll in sim dollars, dead money included. */
-  readonly payrollDollars: number;
-  readonly deadMoneyDollars: number;
-  readonly tier: HotSeatCapSummary['tier'];
-}
-
-export interface HotSeatTeamCapPresentation {
-  readonly lines: HotSeatSeasonCapLines;
-  /** Team payroll in sim dollars (roster salaries + dead money due this season). */
-  readonly payrollDollars: number;
-  readonly deadMoneyDollars: number;
-  readonly tier: HotSeatCapSummary['tier'];
-}
-
-function startedSeasonYearOf(state: HotSeatState): number {
-  return state.header.startedSeasonYear;
-}
-
-/**
- * The worker cap-summary cache for this exact season when available, else the
- * synchronous engine projection (first paint / SSR). A summary stamped for a
- * different season is stale and rebuilt rather than shown.
- */
-export function capSummaryForState(
-  state: HotSeatState,
-  provided?: HotSeatCapSummary | null,
-): HotSeatCapSummary | null {
-  if (
-    provided !== null &&
-    provided !== undefined &&
-    (provided.seasonYear === undefined || provided.seasonYear === state.seasonYear)
-  ) {
-    return provided;
-  }
-  try {
-    return buildHotSeatCapSummary(state);
-  } catch {
-    return null;
-  }
-}
-
-/**
- * Season-aware cap/tax/apron lines for the state's current season. Summary
- * fields win when present; otherwise the engine's per-season rules fill in.
- * Every line stays in sim dollars here and is scaled to scenario display
- * dollars once, above.
- */
-export function seasonCapLinesFor(
-  state: HotSeatState,
-  summary?: HotSeatCapSummary | null,
-): HotSeatSeasonCapLines {
-  // Components format money with `header.scenarioId ?? 'okc-2012'`; the
-  // display lines must use the same fallback or they would be unscaled
-  // next to scaled payroll figures on scenario-less states.
-  const scenarioId = state.header.scenarioId ?? 'okc-2012';
-  let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
-  try {
-    rules = offseasonCapRulesFor(state.seasonYear, startedSeasonYearOf(state));
-  } catch {
-    rules = null;
-  }
-  const capLineDollars = summary?.capLineDollars ?? rules?.salaryCapDollars ?? 0;
-  const taxLineDollars = summary?.taxLineDollars ?? rules?.taxLineDollars ?? 0;
-  const firstApronDollars = summary?.firstApronDollars ?? rules?.firstApronDollars ?? 0;
-  const secondApronDollars = summary?.secondApronDollars ?? rules?.secondApronDollars ?? 0;
-  return {
-    seasonYear: state.seasonYear,
-    capLineDollars,
-    taxLineDollars,
-    firstApronDollars,
-    secondApronDollars,
-    capLineDisplay: displayDollarsOf(capLineDollars, scenarioId),
-    taxLineDisplay: displayDollarsOf(taxLineDollars, scenarioId),
-    firstApronDisplay: displayDollarsOf(firstApronDollars, scenarioId),
-    secondApronDisplay: displayDollarsOf(secondApronDollars, scenarioId),
-  };
-}
-
-/** Assets frozen by the second-apron pick penalty; the engine owns the rule. */
 export function frozenAssetIdsOf(state: HotSeatState): ReadonlySet<string> {
   try {
     return new Set(frozenPickAssetIdsForState(state));
   } catch {
     return new Set();
   }
-}
-
-export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number {
-  if (!Array.isArray(state.buyouts)) return 0;
-  try {
-    return deadMoneyDueThisSeason(state, teamId);
-  } catch {
-    return 0;
-  }
-}
-
-/** Engine payroll definition for any team: roster salaries + dead money due this season. */
-export function teamPayrollDollarsOf(state: HotSeatState, teamId: string): number {
-  const salaries = state.players
-    .filter((player) => player.teamId === teamId)
-    .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-  return salaries + deadMoneyDollarsOf(state, teamId);
-}
-
-function tierForPayroll(
-  payrollDollars: number,
-  state: HotSeatState,
-  lines: HotSeatSeasonCapLines,
-): HotSeatCapSummary['tier'] {
-  try {
-    return capTierFor(payrollDollars, state.seasonYear, startedSeasonYearOf(state));
-  } catch {
-    if (payrollDollars <= lines.capLineDollars) return 'under-cap';
-    if (payrollDollars <= lines.firstApronDollars) return 'over-cap-below-first-apron';
-    if (payrollDollars <= lines.secondApronDollars) return 'between-aprons';
-    return 'above-second-apron';
-  }
-}
-
-/** Shared season-aware cap presentation for the user team (roster, stakes, trade room, front office). */
-export function capPresentationForState(
-  state: HotSeatState,
-  provided?: HotSeatCapSummary | null,
-): HotSeatCapPresentation {
-  const summary = capSummaryForState(state, provided);
-  const lines = seasonCapLinesFor(state, summary);
-  const deadMoneyDollars = summary?.deadMoneyDollars ?? deadMoneyDollarsOf(state, state.userTeamId);
-  const payrollDollars = summary?.payrollDollars ?? teamPayrollDollarsOf(state, state.userTeamId);
-  return {
-    summary,
-    lines,
-    payrollDollars,
-    deadMoneyDollars,
-    tier: summary?.tier ?? tierForPayroll(payrollDollars, state, lines),
-  };
-}
-
-/** Same presentation for an arbitrary team sheet (user or rival), from engine rules + dead money. */
-export function teamCapPresentationOf(
-  state: HotSeatState,
-  teamId: string,
-): HotSeatTeamCapPresentation {
-  const lines = seasonCapLinesFor(state, null);
-  const payrollDollars = teamPayrollDollarsOf(state, teamId);
-  return {
-    lines,
-    payrollDollars,
-    deadMoneyDollars: deadMoneyDollarsOf(state, teamId),
-    tier: tierForPayroll(payrollDollars, state, lines),
-  };
 }
 
 export function displayDollarYearLabel(scenarioId: string | undefined): string {
@@ -462,65 +310,12 @@ export function capTierTone(tier: string): 'positive' | 'accent' | 'negative' | 
   }
 }
 
-export function phaseLabel(phase: HotSeatPhase): string {
-  switch (phase) {
-    case 'regular-season':
-      return 'Regular season';
-    case 'playoffs':
-      return 'Playoffs';
-    case 'lottery-and-draft':
-      return 'Lottery & Draft';
-    case 'options-extensions-fa':
-      return 'Offseason';
-    case 'progression-and-retirements':
-      return 'Progression';
-    case 'next-season-setup':
-      return 'Next season';
-  }
-}
-
-export function seasonLoopSteps(phase: HotSeatPhase): readonly StepItem[] {
-  const order: readonly { readonly id: HotSeatPhase; readonly label: string }[] = [
-    { id: 'regular-season', label: 'Season' },
-    { id: 'playoffs', label: 'Playoffs' },
-    { id: 'lottery-and-draft', label: 'Draft' },
-    { id: 'options-extensions-fa', label: 'Offseason' },
-    { id: 'progression-and-retirements', label: 'Progress' },
-    { id: 'next-season-setup', label: 'Roll' },
-  ];
-  const currentIdx = order.findIndex((entry) => entry.id === phase);
-  return order.map((entry, idx) => ({
-    id: entry.id,
-    label: entry.label,
-    state: idx < currentIdx ? 'complete' : idx === currentIdx ? 'current' : 'upcoming',
-  }));
-}
-
-export function seasonTransitionSteps(phase: HotSeatPhase): readonly {
-  readonly id: string;
-  readonly label: string;
-  readonly state: 'complete' | 'current' | 'upcoming';
-}[] {
-  const order: readonly { readonly id: HotSeatPhase; readonly label: string }[] = [
-    { id: 'lottery-and-draft', label: 'Lottery & Draft' },
-    { id: 'options-extensions-fa', label: 'Offseason' },
-    { id: 'progression-and-retirements', label: 'Progression' },
-    { id: 'next-season-setup', label: 'Rollover' },
-  ];
-  const currentIndex = order.findIndex((entry) => entry.id === phase);
-  return order.map((entry, index) => ({
-    id: entry.id,
-    label: entry.label,
-    state:
-      currentIndex < 0
-        ? 'upcoming'
-        : index < currentIndex
-          ? 'complete'
-          : index === currentIndex
-            ? 'current'
-            : 'upcoming',
-  }));
-}
+export {
+  defaultFrontOfficeSectionFor,
+  phaseLabel,
+  seasonLoopSteps,
+  seasonTransitionSteps,
+} from '@hoop-rush/engine';
 
 export function seatStatusLabel(status: HotSeatSeatStatus): string {
   switch (status) {
@@ -659,20 +454,7 @@ export function trainingIntensityHint(intensity: HotSeatTrainingIntensity): stri
   }
 }
 
-export function roleExpectationLabel(role: HotSeatRoleExpectation): string {
-  switch (role) {
-    case 'star':
-      return 'Star';
-    case 'starter':
-      return 'Starter';
-    case 'sixth-man':
-      return 'Sixth man';
-    case 'rotation':
-      return 'Rotation';
-    case 'development':
-      return 'Development';
-  }
-}
+export { roleExpectationLabel, userRosterOf };
 
 export function moraleTone(morale: number): 'positive' | 'accent' | 'negative' {
   if (morale >= 65) return 'positive';
@@ -955,12 +737,6 @@ export function userTeamOf(state: HotSeatState): HotSeatTeam {
   );
 }
 
-export function userRosterOf(state: HotSeatState): readonly HotSeatPlayer[] {
-  return [...state.players]
-    .filter((player) => player.teamId === state.userTeamId)
-    .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating);
-}
-
 export function seasonIndexOf(state: HotSeatState): number {
   return state.seasonYear - state.header.startedSeasonYear + 1;
 }
@@ -1143,94 +919,6 @@ export function seatHeatMeta(
 
 export function isDarkLogoTeam(teamId: string): boolean {
   return teamId === 'spurs' || teamId === 'nets';
-}
-
-export function regularSeasonPacingOf(state: HotSeatState): {
-  readonly gamesPlayed: number;
-  readonly totalGames: number;
-  readonly deadlineGame: number;
-  readonly lastOpenTradeGame: number;
-  readonly gamesLeftToLastChance: number;
-  readonly gamesLeftToSeasonEnd: number;
-  readonly beforeDeadline: boolean;
-  readonly atLastChance: boolean;
-  readonly afterDeadline: boolean;
-  readonly simTenStep: number;
-} {
-  const totalGames = 82;
-  const gamesPlayed = state.season.completedRegularSlots;
-  const deadlineGame = state.header.tradeDeadlineSlot;
-  const lastOpenTradeGame = Math.max(0, deadlineGame - 1);
-  const gamesLeftToLastChance = Math.max(0, lastOpenTradeGame - gamesPlayed);
-  const gamesLeftToSeasonEnd = Math.max(0, totalGames - gamesPlayed);
-  const isRegular = state.phase === 'regular-season';
-  const beforeDeadline = isRegular && gamesPlayed < lastOpenTradeGame;
-  const atLastChance = isRegular && gamesPlayed === lastOpenTradeGame;
-  const afterDeadline = isRegular && gamesPlayed >= deadlineGame;
-  const simTenStep = beforeDeadline
-    ? Math.min(10, gamesLeftToLastChance)
-    : afterDeadline
-      ? Math.min(10, gamesLeftToSeasonEnd)
-      : 0;
-  return {
-    gamesPlayed,
-    totalGames,
-    deadlineGame,
-    lastOpenTradeGame,
-    gamesLeftToLastChance,
-    gamesLeftToSeasonEnd,
-    beforeDeadline,
-    atLastChance,
-    afterDeadline,
-    simTenStep,
-  };
-}
-
-export function deadlineStatusOf(state: HotSeatState): {
-  readonly label: string;
-  readonly value: string;
-  readonly urgent: boolean;
-  readonly open: boolean;
-  readonly lastChance: boolean;
-} {
-  if (state.phase === 'options-extensions-fa') {
-    return { label: 'Trade window', value: 'Open', urgent: false, open: true, lastChance: false };
-  }
-  if (state.phase !== 'regular-season') {
-    return {
-      label: 'Trade window',
-      value: 'Locked',
-      urgent: false,
-      open: false,
-      lastChance: false,
-    };
-  }
-  const pacing = regularSeasonPacingOf(state);
-  if (pacing.afterDeadline) {
-    return {
-      label: 'Trade deadline',
-      value: 'Passed',
-      urgent: false,
-      open: false,
-      lastChance: false,
-    };
-  }
-  if (pacing.atLastChance) {
-    return {
-      label: 'Trade deadline',
-      value: 'Last chance',
-      urgent: true,
-      open: true,
-      lastChance: true,
-    };
-  }
-  return {
-    label: 'Deadline',
-    value: `${String(pacing.gamesLeftToLastChance)}G left`,
-    urgent: pacing.gamesLeftToLastChance <= 10,
-    open: true,
-    lastChance: false,
-  };
 }
 
 export function formatPlayerStatsShort(state: HotSeatState, playerId: string): string {

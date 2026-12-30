@@ -42,6 +42,7 @@ import {
   advanceHotSeatInjuryAfterMissedGame,
   advanceHotSeatReturnAfterGame,
   applyHotSeatInjuryToHealth,
+  applyPermanentInjuryWear,
   createHotSeatInjuryEvent,
   emptyHotSeatPlayerHealth,
   expireHotSeatRestAfterGame,
@@ -493,6 +494,7 @@ function applyInGameInjuries(
       teamControlled,
     });
     applyHotSeatInjuryToHealth(health, outcome);
+    applyPermanentInjuryWear(player, outcome, injuryRng);
     recordHotSeatInjuryEvent(
       state,
       createHotSeatInjuryEvent({
@@ -599,6 +601,7 @@ function applyPostGameHealth(
         teamControlled,
       });
       applyHotSeatInjuryToHealth(health, outcome);
+      applyPermanentInjuryWear(player, outcome, injuryRng);
       recordHotSeatInjuryEvent(
         state,
         createHotSeatInjuryEvent({

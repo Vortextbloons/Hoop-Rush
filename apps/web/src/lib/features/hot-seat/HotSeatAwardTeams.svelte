@@ -4,7 +4,7 @@
   import { flip } from 'svelte/animate';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     compactStatLine,
     slotLabelForHonorTeam,
@@ -113,7 +113,7 @@
                       >{['G', 'G', 'F', 'F', 'C'][i] ?? 'S'}</span
                     >
                     <div class="hs-face-sm">
-                      <HotSeatPortrait
+                      <PlayerPortrait
                         playerId={player.playerId ?? ''}
                         displayName={player.displayName ?? 'Player'}
                         variant="circle"
@@ -158,7 +158,7 @@
                   >
                     <span class="hs-slot-chip" data-tier="reserve">R</span>
                     <div class="hs-face-sm">
-                      <HotSeatPortrait
+                      <PlayerPortrait
                         playerId={player.playerId ?? ''}
                         displayName={player.displayName ?? 'Player'}
                         variant="circle"
@@ -253,7 +253,7 @@
                     {slotLabelForHonorTeam(team, i)}
                   </span>
                   <div class="hs-face-sm">
-                    <HotSeatPortrait
+                    <PlayerPortrait
                       playerId={player.playerId ?? ''}
                       displayName={player.displayName ?? 'Player'}
                       variant="circle"

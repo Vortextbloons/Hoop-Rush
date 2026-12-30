@@ -78,7 +78,26 @@ export function repositoriesFor(db: HoopRushDatabase): Persistence {
   };
 }
 
-export async function seedCompletedDraft(db: HoopRushDatabase) {
+type CompletedDraftSeed = {
+  readonly runId: ReturnType<typeof idSchema.parse>;
+  readonly draft: NonNullable<Awaited<ReturnType<DexieFullCourtDraftRepository['load']>>>;
+  readonly assets: {
+    readonly catalog: SeasonDraftCatalog;
+    readonly catalogSource: ReturnType<typeof capRushTestCatalogSource>;
+    readonly catalogAssetHash: string;
+    readonly field: CapRushLeagueField[];
+    readonly profile: typeof DEFAULT_ERA_SIM_PROFILE;
+  };
+  readonly lock: FullCourtSeasonLock;
+};
+
+type CachedCompletedDraft = CompletedDraftSeed & {
+  readonly tableRows: ReadonlyArray<readonly [string, unknown[]]>;
+};
+
+let cachedCompletedDraftPromise: Promise<CachedCompletedDraft> | null = null;
+
+async function buildCompletedDraftTemplate(): Promise<CachedCompletedDraft> {
   const field: CapRushLeagueField[] = CAP_RUSH_FRANCHISE_ALIGNMENT.map(({ franchiseId }) => ({
     teamId: franchiseId,
     displayName: franchiseId,
@@ -96,81 +115,141 @@ export async function seedCompletedDraft(db: HoopRushDatabase) {
   };
   const catalogSource = capRushTestCatalogSource(catalog);
   const index = fullCourtDraftIndexOf(catalog, catalogSource);
-  const repository = new DexieFullCourtDraftRepository(db);
-  const runId = idSchema.parse('full-court-controller-replay-run');
-  await submitFullCourtDraftCommand(
-    fullCourtCreateDraftCommandSchema.parse({
-      command: 'create-full-court-draft',
-      commandId: commandIdSchema.parse('fc-create'),
-      runId,
-      runSeed: seedSchema.parse('a'.repeat(32)),
-      variant: 'standard',
-      catalog: catalogSource,
-      money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
-    }),
-    { repository, index },
-  );
-  let draft = await repository.load(runId);
-  if (draft === null) throw new Error('Missing created draft');
-  const poolIds =
-    draft.pool?.playerVersionIds ??
-    base.candidates
-      .filter((player) => player.positions.primary === 'PG')
-      .map((player) => player.playerVersionId);
-  if (poolIds.length < 6) throw new Error('Full Court controller test needs a six-player pool');
-  for (const [pickIndex, playerVersionIdValue] of poolIds.slice(0, 6).entries()) {
+
+  const templateDb = new HoopRushDatabase('fc-controller-seed-template');
+  try {
+    const repository = new DexieFullCourtDraftRepository(templateDb);
+    const runId = idSchema.parse('full-court-controller-replay-run');
+    await submitFullCourtDraftCommand(
+      fullCourtCreateDraftCommandSchema.parse({
+        command: 'create-full-court-draft',
+        commandId: commandIdSchema.parse('fc-create'),
+        runId,
+        runSeed: seedSchema.parse('a'.repeat(32)),
+        variant: 'standard',
+        catalog: catalogSource,
+        money: { ...FULL_COURT_DEFAULT_MONEY, capLineDollars: 0, firstApronDollars: 0 },
+      }),
+      { repository, index },
+    );
+    let draft = await repository.load(runId);
+    if (draft === null) throw new Error('Missing created draft');
+    const poolIds =
+      draft.pool?.playerVersionIds ??
+      base.candidates
+        .filter((player) => player.positions.primary === 'PG')
+        .map((player) => player.playerVersionId);
+    if (poolIds.length < 6) throw new Error('Full Court controller test needs a six-player pool');
+    for (const [pickIndex, playerVersionIdValue] of poolIds.slice(0, 6).entries()) {
+      await submitFullCourtDraftCommand(
+        {
+          command: 'pick-full-court-player',
+          commandId: commandIdSchema.parse(
+            `fc-pick-${String(pickIndex)}-${String(draft.revision)}`,
+          ),
+          runId: draft.runId,
+          expectedRevision: draft.revision,
+          playerVersionId: playerVersionIdValue,
+        },
+        { repository, index },
+      );
+      draft = await repository.load(runId);
+      if (draft === null) throw new Error('Missing draft after pick');
+    }
     await submitFullCourtDraftCommand(
       {
-        command: 'pick-full-court-player',
-        commandId: commandIdSchema.parse(`fc-pick-${String(pickIndex)}-${String(draft.revision)}`),
+        command: 'finish-full-court-draft',
+        commandId: commandIdSchema.parse('fc-finish'),
         runId: draft.runId,
         expectedRevision: draft.revision,
-        playerVersionId: playerVersionIdValue,
       },
       { repository, index },
     );
     draft = await repository.load(runId);
-    if (draft === null) throw new Error('Missing draft after pick');
-  }
-  await submitFullCourtDraftCommand(
-    {
-      command: 'finish-full-court-draft',
-      commandId: commandIdSchema.parse('fc-finish'),
-      runId: draft.runId,
-      expectedRevision: draft.revision,
-    },
-    { repository, index },
-  );
-  draft = await repository.load(runId);
-  if (draft === null) throw new Error('Missing finished draft');
+    if (draft === null) throw new Error('Missing finished draft');
 
-  await repository.saveActiveRunId(runId);
-  const assets = {
-    catalog,
-    catalogSource,
-    catalogAssetHash: '0'.repeat(64),
-    field,
-    profile: DEFAULT_ERA_SIM_PROFILE,
-  };
-  const lock = lockFullCourtRegularSeason(buildFullCourtRegularSeason({ ...assets, draft }));
-  await createFullCourtSeasonRepository(db).create(createFullCourtSeasonCheckpoint(lock));
-  return { runId, draft, assets, lock };
+    await repository.saveActiveRunId(runId);
+    const assets = {
+      catalog,
+      catalogSource,
+      catalogAssetHash: '0'.repeat(64),
+      field,
+      profile: DEFAULT_ERA_SIM_PROFILE,
+    };
+    const lock = lockFullCourtRegularSeason(buildFullCourtRegularSeason({ ...assets, draft }));
+    await createFullCourtSeasonRepository(templateDb).create(createFullCourtSeasonCheckpoint(lock));
+
+    const tableRows: Array<[string, unknown[]]> = [];
+    for (const table of templateDb.tables) {
+      const rows = await table.toArray();
+      if (rows.length > 0) tableRows.push([table.name, rows]);
+    }
+    return { runId, draft, assets, lock, tableRows };
+  } finally {
+    await templateDb.delete();
+  }
 }
 
-type FullCourtTestAssets = Awaited<ReturnType<typeof seedCompletedDraft>>['assets'];
+function getCompletedDraftTemplate(): Promise<CachedCompletedDraft> {
+  if (cachedCompletedDraftPromise === null) {
+    cachedCompletedDraftPromise = buildCompletedDraftTemplate();
+  }
+  return cachedCompletedDraftPromise;
+}
 
-export async function seedPlayoffReadyDraft(
-  db: HoopRushDatabase,
-  mode: 'mid-seed' | 'miss-playoffs' = 'mid-seed',
-): Promise<Awaited<ReturnType<typeof seedCompletedDraft>>> {
-  const seeded = await seedCompletedDraft(db);
-  const { lock } = seeded;
+export async function seedCompletedDraft(db: HoopRushDatabase): Promise<CompletedDraftSeed> {
+  const template = await getCompletedDraftTemplate();
+  for (const [tableName, rows] of template.tableRows) {
+    await db.table(tableName).bulkPut(structuredClone(rows));
+  }
+  return {
+    runId: template.runId,
+    draft: structuredClone(template.draft),
+    assets: template.assets,
+    lock: structuredClone(template.lock),
+  };
+}
+
+export type PlayoffSeedMode = 'mid-seed' | 'miss-playoffs' | 'user-away-loses';
+
+type CachedPlayoffSeason = {
+  readonly checkpointRow: {
+    readonly saveSchemaVersion: typeof FULL_COURT_SEASON_SAVE_SCHEMA_VERSION;
+    readonly runId: FullCourtSeasonLock['season']['runId'];
+    readonly checkpoint: {
+      readonly schemaVersion: typeof FULL_COURT_SEASON_SAVE_SCHEMA_VERSION;
+      readonly runId: FullCourtSeasonLock['season']['runId'];
+      readonly lockDigest: FullCourtSeasonLock['digest'];
+      readonly completedThroughSlot: number;
+      readonly healthByTeam: ReturnType<typeof createFullCourtSeasonCheckpoint>['healthByTeam'];
+    };
+  };
+  readonly scoreRows: ReadonlyArray<{
+    readonly saveSchemaVersion: typeof FULL_COURT_SEASON_SAVE_SCHEMA_VERSION;
+    readonly runId: FullCourtSeasonLock['season']['runId'];
+    readonly gameId: FullCourtSeasonScore['gameId'];
+    readonly score: FullCourtSeasonScore;
+  }>;
+};
+
+const cachedPlayoffSeasons = new Map<PlayoffSeedMode, CachedPlayoffSeason>();
+
+function getPlayoffSeasonTemplate(
+  lock: FullCourtSeasonLock,
+  mode: PlayoffSeedMode,
+): CachedPlayoffSeason {
+  const existing = cachedPlayoffSeasons.get(mode);
+  if (existing !== undefined) return existing;
+
   const userTeamId = lock.season.userTeamId;
-  const seasonRepo = createFullCourtSeasonRepository(db);
   const initial = createFullCourtSeasonCheckpoint(lock);
-  await seasonRepo.create(initial);
   const slot82Health = { ...initial.healthByTeam };
-  const allScores: FullCourtSeasonScore[] = [];
+  const scoreRows: Array<{
+    saveSchemaVersion: typeof FULL_COURT_SEASON_SAVE_SCHEMA_VERSION;
+    runId: FullCourtSeasonLock['season']['runId'];
+    gameId: FullCourtSeasonScore['gameId'];
+    score: FullCourtSeasonScore;
+  }> = [];
   for (const fixture of lock.season.games) {
     if (fixture.slot === CAP_RUSH_CONFERENCE_GAMES_PER_TEAM) {
       for (const teamId of [fixture.homeTeamId, fixture.awayTeamId]) {
@@ -184,43 +263,66 @@ export async function seedPlayoffReadyDraft(
     }
     const userInGame = fixture.homeTeamId === userTeamId || fixture.awayTeamId === userTeamId;
     const homeWins =
-      mode === 'miss-playoffs'
-        ? userInGame
-          ? fixture.homeTeamId !== userTeamId
-          : fixture.homeTeamId < fixture.awayTeamId
-        : userInGame
-          ? fixture.slot % 4 !== 0
-            ? fixture.homeTeamId === userTeamId
-            : fixture.awayTeamId === userTeamId
-          : fixture.homeTeamId < fixture.awayTeamId;
-    allScores.push({
+      mode === 'user-away-loses'
+        ? fixture.awayTeamId !== userTeamId
+        : mode === 'miss-playoffs'
+          ? userInGame
+            ? fixture.homeTeamId !== userTeamId
+            : fixture.homeTeamId < fixture.awayTeamId
+          : userInGame
+            ? fixture.slot % 4 !== 0
+              ? fixture.homeTeamId === userTeamId
+              : fixture.awayTeamId === userTeamId
+            : fixture.homeTeamId < fixture.awayTeamId;
+    const score: FullCourtSeasonScore = {
       ...fixture,
       outcome: {
         kind: 'played',
         homePoints: homeWins ? 100 : 90,
         awayPoints: homeWins ? 90 : 100,
       },
-    });
-  }
-  await db.fullCourtSeasonCheckpoints.put({
-    saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-    runId: lock.season.runId,
-    checkpoint: {
-      schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
-      runId: lock.season.runId,
-      lockDigest: lock.digest,
-      completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-      healthByTeam: slot82Health,
-    },
-  });
-  await db.fullCourtSeasonScores.bulkPut(
-    allScores.map((score) => ({
+    };
+    scoreRows.push({
       saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
       runId: lock.season.runId,
       gameId: score.gameId,
       score,
-    })),
-  );
+    });
+  }
+  const built: CachedPlayoffSeason = {
+    checkpointRow: {
+      saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
+      runId: lock.season.runId,
+      checkpoint: {
+        schemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
+        runId: lock.season.runId,
+        lockDigest: lock.digest,
+        completedThroughSlot: CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
+        healthByTeam: slot82Health,
+      },
+    },
+    scoreRows,
+  };
+  cachedPlayoffSeasons.set(mode, built);
+  return built;
+}
+
+export async function seedPlayoffSeasonRows(
+  db: HoopRushDatabase,
+  lock: FullCourtSeasonLock,
+  mode: PlayoffSeedMode = 'mid-seed',
+): Promise<void> {
+  const template = getPlayoffSeasonTemplate(lock, mode);
+  await db.fullCourtSeasonCheckpoints.put(structuredClone(template.checkpointRow));
+  await db.fullCourtSeasonScores.bulkPut(structuredClone(template.scoreRows));
+}
+
+export async function seedPlayoffReadyDraft(
+  db: HoopRushDatabase,
+  mode: PlayoffSeedMode = 'mid-seed',
+): Promise<CompletedDraftSeed> {
+  const seeded = await seedCompletedDraft(db);
+  await seedPlayoffSeasonRows(db, seeded.lock, mode);
   return seeded;
 }
 
@@ -267,7 +369,7 @@ type FullCourtTestWorker = ReturnType<typeof createFullCourtTestWorker>;
 
 export function createFullCourtTestController(options: {
   readonly db: HoopRushDatabase;
-  readonly assets: FullCourtTestAssets;
+  readonly assets: CompletedDraftSeed['assets'];
   readonly worker?: FullCourtTestWorker;
   readonly repositories?: Persistence;
 }): FullCourtController {

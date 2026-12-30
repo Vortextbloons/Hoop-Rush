@@ -224,11 +224,20 @@ const benchmarkRegressionSchema = z.object({
   currentMs: z.number().nonnegative(),
   noiseAllowanceMs: z.number().nonnegative(),
 });
+const benchmarkDeltaSchema = z.object({
+  metric: z.enum(['medianMs', 'p95Ms']),
+  measurement: z.string().min(1).max(64),
+  label: z.string().min(1).max(64),
+  baselineMs: z.number().nonnegative(),
+  currentMs: z.number().nonnegative(),
+  deltaPct: z.number(),
+});
 const benchmarkBaselineComparisonSchema = z.object({
   status: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed']),
   fingerprintMatched: z.boolean(),
   baselineFingerprint: z.string().nullable(),
   regressions: z.array(benchmarkRegressionSchema),
+  deltas: z.array(benchmarkDeltaSchema).default([]),
 });
 const timingStatsSchema = z.object({
   sampleCount: z.number().int().nonnegative(),
@@ -259,6 +268,18 @@ export const benchmarkReportSchema = z.object({
   poolCached: timingStatsSchema,
   singleGame: timingStatsSchema,
   challenge82: timingStatsSchema,
+  calibrationOpsPerSec: z.number().nonnegative().default(0),
+  deviceProfile: z.string().min(1).max(64).default('desktop'),
+  constraints: z
+    .object({
+      cpuLoadThreads: z.number().int().nonnegative(),
+      memoryPressureMb: z.number().int().nonnegative(),
+      storageLatencyMs: z.number().nonnegative(),
+    })
+    .default({ cpuLoadThreads: 0, memoryPressureMb: 0, storageLatencyMs: 0 }),
+  singleGameOps: z.number().nonnegative().default(0),
+  challenge82Ops: z.number().nonnegative().default(0),
+  rssMb: z.number().nonnegative().default(0),
   heapUsedMb: z.number().nonnegative(),
   heap: z.object({
     beforeMb: z.number().nonnegative(),
@@ -329,3 +350,225 @@ export const capRushBenchmarkReportSchema = z.object({
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
 export type CapRushBenchmarkReport = z.infer<typeof capRushBenchmarkReportSchema>;
+
+const modeAuditPickSchema = z.object({
+  round: z.number().int().min(1).max(5),
+  playerId: z.string().min(1).max(64),
+  slotIndex: z.number().int().min(0).max(4),
+});
+export const classicAuditReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('classic audit'),
+  dataVersion: z.string().min(1).max(64),
+  catalogEntries: z.number().int().nonnegative(),
+  poolsChecked: z.number().int().nonnegative(),
+  minSlotCoverage: z.number().int().nonnegative(),
+  rolls: z.array(
+    z.object({
+      round: z.number().int().min(1).max(5),
+      franchiseId: z.string().min(1).max(64),
+      eraId: z.string().min(1).max(64),
+    }),
+  ),
+  picks: z.array(modeAuditPickSchema),
+  deterministic: z.boolean(),
+  pass: z.boolean(),
+});
+export type ClassicAuditReport = z.infer<typeof classicAuditReportSchema>;
+
+export const sandboxAuditReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('sandbox audit'),
+  dataVersion: z.string().min(1).max(64),
+  poolsChecked: z.number().int().nonnegative(),
+  playersChecked: z.number().int().nonnegative(),
+  failures: z.number().int().nonnegative(),
+  worstPools: z.array(
+    z.object({
+      pool: z.string().min(1).max(128),
+      failures: z.number().int().nonnegative(),
+    }),
+  ),
+  pass: z.boolean(),
+});
+export type SandboxAuditReport = z.infer<typeof sandboxAuditReportSchema>;
+
+export const rewriteAuditReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('rewrite audit'),
+  dataVersion: z.string().min(1).max(64),
+  slotsPerScenario: z.number().int().nonnegative(),
+  scenarios: z.array(
+    z.object({
+      scenarioId: z.string().min(1).max(64),
+      eraId: z.string().min(1).max(64),
+      gamesSimulated: z.number().int().nonnegative(),
+      userGames: z.number().int().nonnegative(),
+      wins: z.number().int().nonnegative(),
+      losses: z.number().int().nonnegative(),
+      deterministic: z.boolean(),
+    }),
+  ),
+  pass: z.boolean(),
+});
+export type RewriteAuditReport = z.infer<typeof rewriteAuditReportSchema>;
+
+export const fullCourtAuditReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('full-court audit'),
+  dataVersion: z.string().min(1).max(64),
+  catalogVersion: z.string().min(1).max(64),
+  candidates: z.number().int().nonnegative(),
+  positionCoverage: z.record(z.string(), z.number().int().nonnegative()),
+  healthCohorts: z.number().int().nonnegative(),
+  healthPlayers: z.number().int().nonnegative(),
+  draftPoolSize: z.number().int().nonnegative(),
+  deterministic: z.boolean(),
+  pass: z.boolean(),
+});
+export type FullCourtAuditReport = z.infer<typeof fullCourtAuditReportSchema>;
+
+const perfSectionSchema = z.object({
+  id: z.string().min(1).max(64),
+  ok: z.boolean(),
+  headline: z.string().min(1).max(256),
+  baselineStatus: z
+    .enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed', 'unavailable'])
+    .nullable(),
+});
+export const perfReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('perf report'),
+  engineVersion: z.string().min(1).max(64),
+  dataVersion: z.string().min(1).max(64),
+  samples: z.number().int().nonnegative(),
+  sections: z.array(perfSectionSchema),
+  latency: z.object({
+    available: z.boolean(),
+    generatedAt: z.string().nullable(),
+    detail: z.string().min(1).max(256),
+    tracks: z.array(
+      z.object({
+        transport: z.string().min(1).max(64),
+        roomPairs: z.number().int().nonnegative(),
+        clientToClientMedianMs: z.number().nonnegative(),
+        clientToClientP95Ms: z.number().nonnegative(),
+      }),
+    ),
+  }),
+  pass: z.boolean(),
+});
+export type PerfReport = z.infer<typeof perfReportSchema>;
+
+export const perfLatencyReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('perf latency'),
+  generatedAt: z.string().nullable(),
+  detail: z.string().min(1).max(256),
+  tracks: z.array(
+    z.object({
+      transport: z.string().min(1).max(64),
+      roomPairs: z.number().int().nonnegative(),
+      clientToClientMedianMs: z.number().nonnegative(),
+      clientToClientP95Ms: z.number().nonnegative(),
+    }),
+  ),
+  pass: z.boolean(),
+});
+export type PerfLatencyReport = z.infer<typeof perfLatencyReportSchema>;
+
+const harnessTimingDeltaSchema = z.object({
+  metric: z.string().min(1).max(64),
+  label: z.string().min(1).max(128),
+  baselineMs: z.number().nonnegative(),
+  currentMs: z.number().nonnegative(),
+  deltaMs: z.number(),
+  deltaPct: z.number(),
+});
+const harnessBaselineComparisonSchema = z.object({
+  status: z.enum(['not-requested', 'matched', 'skipped-fingerprint', 'regressed']),
+  fingerprintMatched: z.boolean(),
+  baselineFingerprint: z.string().nullable(),
+  regressions: z.array(harnessTimingDeltaSchema),
+  deltas: z.array(harnessTimingDeltaSchema),
+});
+export const perfHarnessReportSchema = z.object({
+  schemaVersion: z.literal(1),
+  command: z.literal('perf harness'),
+  environment: z.object({
+    runtime: z.string().min(1).max(64),
+    platform: z.string().min(1).max(64),
+    arch: z.string().min(1).max(64),
+    cpus: z.number().int().positive(),
+    fingerprint: z.string().min(1).max(256),
+  }),
+  source: z.object({
+    path: z.string().min(1).max(512),
+    available: z.boolean(),
+    detail: z.string().min(1).max(256),
+    base: z.string().nullable(),
+    mode: z.object({
+      all: z.boolean(),
+      fast: z.boolean(),
+      fix: z.boolean(),
+      typeLint: z.boolean(),
+    }),
+    wallMs: z.number().nonnegative(),
+    criticalPathSource: z.enum(['measured-wall', 'measured-offsets', 'estimated', 'unavailable']),
+  }),
+  totals: z.object({
+    taskMs: z.number().nonnegative(),
+    criticalPathMs: z.number().nonnegative(),
+    taskCount: z.number().int().nonnegative(),
+    passed: z.number().int().nonnegative(),
+    failed: z.number().int().nonnegative(),
+  }),
+  phases: z.array(
+    z.object({
+      id: z.string().min(1).max(32),
+      taskMs: z.number().nonnegative(),
+      sharePct: z.number().nonnegative(),
+      taskCount: z.number().int().nonnegative(),
+      failures: z.number().int().nonnegative(),
+    }),
+  ),
+  packages: z.array(
+    z.object({
+      dir: z.string().min(1).max(128),
+      taskMs: z.number().nonnegative(),
+      testMs: z.number().nonnegative(),
+      checkMs: z.number().nonnegative(),
+      lintMs: z.number().nonnegative(),
+      failures: z.number().int().nonnegative(),
+      slowestTaskLabel: z.string().min(1).max(256).nullable(),
+      slowestTaskMs: z.number().nonnegative(),
+      eslintCache: z.boolean(),
+      typeLintCache: z.boolean(),
+      tsbuildinfo: z.boolean(),
+      timingsFiles: z.number().int().nonnegative(),
+      slowestTestFile: z.string().min(1).max(512).nullable(),
+      slowestTestFileMs: z.number().nonnegative(),
+    }),
+  ),
+  slowestTasks: z.array(
+    z.object({
+      label: z.string().min(1).max(256),
+      ms: z.number().nonnegative(),
+      ok: z.boolean(),
+      phase: z.string().min(1).max(32),
+    }),
+  ),
+  slowestTestFiles: z.array(
+    z.object({
+      packageDir: z.string().min(1).max(128),
+      file: z.string().min(1).max(512),
+      ms: z.number().nonnegative(),
+    }),
+  ),
+  recommendations: z.array(z.string().min(1).max(384)),
+  baselineComparison: harnessBaselineComparisonSchema,
+  // Pass = the audit itself succeeded (report readable, no baseline regression).
+  // Verify's own pass/fail lives in totals.failed; verify gates that separately.
+  pass: z.boolean(),
+});
+export type PerfHarnessReport = z.infer<typeof perfHarnessReportSchema>;

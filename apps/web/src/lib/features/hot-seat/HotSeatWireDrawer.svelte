@@ -8,7 +8,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import SegmentedControl from '#lib/components/ui/SegmentedControl.svelte';
   import HotSeatWirePost from './HotSeatWirePost.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     moodDotColor,
     patienceBandLabel,
@@ -17,19 +17,15 @@
   } from './hot-seat-presentation.js';
   import { findWireTeam } from './hot-seat-wire-social.js';
 
-  let {
-    controller,
-  }: {
-    controller: HotSeatController;
-  } = $props();
+  const controller = useHotSeatController();
 
   type WireFilter = 'all' | 'wire' | 'rumors' | 'ledger' | 'patience';
   let filter = $state<WireFilter>('all');
 
   const run = $derived(controller.run);
   const feed = $derived(controller.wireFeed);
-  const loading = $derived(controller.queryLoading['wire'] === true);
-  const error = $derived(controller.queryErrors['wire'] ?? null);
+  const loading = $derived(controller.queryLoading['wireFeed'] === true);
+  const error = $derived(controller.queryErrors['wireFeed'] ?? null);
   const ledger = $derived(run === null ? [] : [...run.gmLedger].reverse());
   const patienceEvents = $derived(run === null ? [] : [...run.patienceEvents].reverse());
   const aiTrades = $derived(run === null ? [] : [...run.leagueTransactions].reverse());

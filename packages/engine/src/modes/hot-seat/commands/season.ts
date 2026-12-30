@@ -14,7 +14,12 @@ import {
 } from './command-support.ts';
 
 export function handleAdvanceRegular(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-regular' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'advance-hot-seat-regular' }
+    >
+  >,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'regular-season');
   if (blocked !== null) return blocked;
@@ -31,7 +36,12 @@ export function handleAdvanceRegular(
 }
 
 export function handleAdvancePlayoffs(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-playoffs' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'advance-hot-seat-playoffs' }
+    >
+  >,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'playoffs');
   if (blocked !== null) return blocked;
@@ -103,7 +113,12 @@ export function handleAdvancePlayoffs(
 }
 
 export function handleAdvanceProgression(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-progression' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'advance-hot-seat-progression' }
+    >
+  >,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'progression-and-retirements');
   if (blocked !== null) return blocked;
@@ -117,7 +132,12 @@ export function handleAdvanceProgression(
 }
 
 export function handleAdvanceNextSeason(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'advance-hot-seat-next-season' }>>,
+  ctx: CommandContext<
+    Extract<
+      import('@hoop-rush/data-contracts').HotSeatCommand,
+      { type: 'advance-hot-seat-next-season' }
+    >
+  >,
 ): CommandHandlerResult {
   const blocked = requirePhase(ctx, 'next-season-setup');
   if (blocked !== null) return blocked;
@@ -137,11 +157,16 @@ export function handleAdvanceNextSeason(
 }
 
 export function handleContinueRun(
-  ctx: CommandContext<Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'continue-hot-seat-run' }>>,
+  ctx: CommandContext<
+    Extract<import('@hoop-rush/data-contracts').HotSeatCommand, { type: 'continue-hot-seat-run' }>
+  >,
 ): CommandHandlerResult {
   const { next } = ctx;
   if (next.status === 'active' || next.status === 'continued') {
-    return reject('run-not-finished', 'Continue is only available after a run is completed or fired.');
+    return reject(
+      'run-not-finished',
+      'Continue is only available after a run is completed or fired.',
+    );
   }
   const continued = continueHotSeatRunState(next);
   return ok(

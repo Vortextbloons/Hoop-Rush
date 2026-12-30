@@ -4,6 +4,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const runStartedAt = Date.now();
 const args = process.argv.slice(2);
 const all = args.includes('--all');
 const fast = args.includes('--fast');
@@ -140,6 +141,7 @@ function compactFailureLines(text) {
 function runAsync(label, argv, cwd, rerunHint) {
   return new Promise((resolveTask) => {
     const started = Date.now();
+    const startOffsetMs = started - runStartedAt;
     const child = spawn(argv[0], argv.slice(1), {
       cwd,
       stdio: ['ignore', 'pipe', 'pipe'],
@@ -156,6 +158,8 @@ function runAsync(label, argv, cwd, rerunHint) {
         ok,
         ms,
         status,
+        startOffsetMs,
+        endOffsetMs: Date.now() - runStartedAt,
         output: ok ? '' : text,
         rerun: ok ? '' : rerunHint,
       });
@@ -248,27 +252,49 @@ if (fix) {
   }
   await Promise.all(staticTasks);
 
-  for (const pkg of ordered) {
-    const dir = join(root, pkg.dir);
-    const scripts = pkg.scripts ?? {};
-    if (!scripts['test:run']) continue;
-    const flags = testFlagsFor(pkg);
-    const argv = all
-      ? ['bun', 'test', ...flags]
-      : ['bun', 'test', `--changed=${baseRef}`, ...flags];
-    const label = `${pkg.dir}:${all ? 'test:run' : 'test:changed'}`;
-    await runAsync(label, argv, dir, `cd ${pkg.dir} && ${argv.join(' ')}`);
-  }
+  const testPackages = ordered.filter((pkg) => pkg.scripts?.['test:run']);
+  let nextTest = 0;
+  const testWorker = async () => {
+    while (nextTest < testPackages.length) {
+      const pkg = testPackages[nextTest];
+      nextTest += 1;
+      if (pkg === undefined) return;
+      const dir = join(root, pkg.dir);
+      const flags = testFlagsFor(pkg);
+      const argv = all
+        ? ['bun', 'test', ...flags]
+        : ['bun', 'test', `--changed=${baseRef}`, ...flags];
+      const label = `${pkg.dir}:${all ? 'test:run' : 'test:changed'}`;
+      await runAsync(label, argv, dir, `cd ${pkg.dir} && ${argv.join(' ')}`);
+    }
+  };
+  const testConcurrency = Math.min(3, testPackages.length);
+  await Promise.all(Array.from({ length: testConcurrency }, () => testWorker()));
 }
 
 const failures = results.filter((entry) => !entry.ok);
+const wallMs = Date.now() - runStartedAt;
 if (jsonPath) {
   writeFileSync(
     jsonPath,
-    JSON.stringify({ base: baseRef, all, fast, fix, typeLint, results, failures }, null, 2),
+    JSON.stringify(
+      {
+        base: baseRef,
+        all,
+        fast,
+        fix,
+        typeLint,
+        wallMs,
+        generatedAt: new Date().toISOString(),
+        results,
+        failures,
+      },
+      null,
+      2,
+    ),
   );
 }
 process.stdout.write(
-  `verify: ${String(results.length - failures.length)}/${String(results.length)} passed, ${String(failures.length)} failed\n`,
+  `verify: ${String(results.length - failures.length)}/${String(results.length)} passed, ${String(failures.length)} failed (${String(wallMs)} ms wall)\n`,
 );
 process.exit(failures.length === 0 ? 0 : 1);

@@ -88,6 +88,7 @@ export const projectionCommands: CommandSpec[] = [
   },
   {
     name: 'projection benchmark',
+    help: `  projection benchmark   Projection scoring timings. (Prefer: perf projection.)`,
     options: { manifest: 'string', model: 'string', era: 'string', samples: 'string' },
     run: (args) =>
       projectionBenchmark({

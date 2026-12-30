@@ -5,7 +5,7 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
   let { run }: { run: HotSeatState } = $props();
@@ -336,7 +336,7 @@
             <span class="hs-theater-portrait-ring" aria-hidden="true"></span>
             <span class="hs-theater-portrait-glow" aria-hidden="true"></span>
             <div class="hs-theater-portrait">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={pick.historicalPlayerId ?? pick.prospectId}
                 displayName={pick.prospectName}
                 variant="cutout"
@@ -378,7 +378,6 @@
     background: rgb(3 5 9 / 0.88) !important;
     backdrop-filter: blur(10px);
   }
-
   :global(.ui-dialog-center.hs-draft-theater-dialog) {
     width: min(62rem, calc(100vw - 2rem)) !important;
     max-width: min(62rem, calc(100vw - 2rem)) !important;
@@ -393,610 +392,321 @@
       0 44px 120px -30px rgb(0 0 0 / 0.98),
       0 0 0 1px rgb(255 255 255 / 0.04);
   }
-
   :global(.hs-draft-theater-header) {
     margin: 0 !important;
     padding: 0.72rem 1rem 0.7rem;
     border-bottom: 1px solid rgb(243 241 235 / 0.11);
     background: rgb(9 11 16 / 0.92);
   }
-
   .hs-theater-topbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 0.8rem;
   }
-
   .hs-theater-topbar-left,
   .hs-theater-topbar-right {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 0.55rem;
-    min-width: 0;
   }
-
+  .hs-theater-topbar-meta {
+    color: var(--hs-muted);
+    font-size: 0.68rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
   .hs-theater-live {
     display: inline-flex;
     align-items: center;
     gap: 0.36rem;
     color: #f4f6fb;
     font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.045em;
+    font-weight: 800;
+    letter-spacing: 0.07em;
     text-transform: uppercase;
-    white-space: nowrap;
   }
-
   .hs-theater-live-dot {
-    width: 0.42rem;
-    height: 0.42rem;
+    width: 0.4rem;
+    height: 0.4rem;
     border-radius: 999px;
     background: #ff4d4d;
-    animation: hs-theater-pulse 1.8s ease-out infinite;
+    box-shadow: 0 0 0 3px rgb(255 77 77 / 0.16);
   }
-
-  .hs-theater-topbar-meta {
-    overflow: hidden;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 600;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
   .hs-theater-progress-label {
     color: var(--hs-muted);
-    font-size: 0.68rem;
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
     font-weight: 600;
-    white-space: nowrap;
   }
-
   .hs-theater-progress-dots {
     display: inline-flex;
     align-items: center;
     gap: 0.18rem;
   }
-
   .hs-theater-progress-dots i {
-    width: 0.34rem;
-    height: 0.34rem;
+    width: 0.4rem;
+    height: 0.4rem;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.18);
+    background: rgb(243 241 235 / 0.16);
   }
-
   .hs-theater-progress-dots i[data-state='done'] {
-    background: color-mix(in oklab, var(--hs-rim) 64%, #ffffff);
+    background: var(--hs-muted);
   }
-
   .hs-theater-progress-dots i[data-state='current'] {
-    width: 0.86rem;
     background: var(--hs-select);
+    box-shadow: 0 0 0 3px rgb(255 218 70 / 0.16);
   }
-
   .hs-theater-stage {
     position: relative;
-    display: flex;
-    flex-direction: column;
-    min-height: 29rem;
+    min-height: 33rem;
     overflow: hidden;
     background:
       radial-gradient(
-        76% 96% at 82% 12%,
-        color-mix(in oklab, var(--pick-primary) 64%, transparent) 0%,
-        transparent 62%
+        72% 92% at 82% 16%,
+        color-mix(in oklab, var(--pick-primary) 52%, transparent) 0%,
+        transparent 64%
       ),
       radial-gradient(
-        52% 72% at 2% 100%,
-        color-mix(in oklab, var(--pick-secondary) 38%, transparent) 0%,
+        58% 74% at 6% 100%,
+        color-mix(in oklab, var(--pick-secondary) 32%, transparent) 0%,
         transparent 68%
       ),
-      linear-gradient(150deg, #1a202d 0%, #0b0e15 56%, #07090d 100%);
-    isolation: isolate;
+      linear-gradient(150deg, #171d29 0%, #0a0d13 60%, #07090d 100%);
   }
-
   .hs-theater-stage::before {
     content: '';
     position: absolute;
-    inset: 0;
-    background-image:
-      linear-gradient(rgb(255 255 255 / 0.036) 1px, transparent 1px),
-      linear-gradient(90deg, rgb(255 255 255 / 0.036) 1px, transparent 1px);
-    background-size:
-      100% 2.6rem,
-      2.6rem 100%;
-    mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), transparent 74%);
-    -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.6), transparent 74%);
-    pointer-events: none;
-    z-index: -1;
+    inset: 0 0 auto;
+    height: 3px;
+    background: linear-gradient(90deg, var(--pick-primary), var(--pick-secondary));
   }
-
   .hs-theater-fx {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 0;
+    display: none;
   }
-
-  .hs-theater-watermark {
-    position: absolute;
-    top: -4rem;
-    right: -1.3rem;
-    color: rgb(255 255 255 / 0.075);
-    font-family: var(--hs-font-display);
-    font-size: clamp(17rem, 34vw, 28rem);
-    font-weight: 800;
-    line-height: 0.8;
-    letter-spacing: -0.06em;
-    text-shadow: 0 0 80px color-mix(in oklab, var(--pick-primary) 40%, transparent);
-    user-select: none;
-    animation: hs-theater-watermark-in 720ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .hs-theater-orb {
-    position: absolute;
-    top: -24%;
-    right: -6%;
-    width: 30rem;
-    height: 30rem;
-    border-radius: 999px;
-    background: radial-gradient(
-      circle,
-      color-mix(in oklab, var(--pick-primary) 62%, transparent) 0%,
-      transparent 68%
-    );
-    filter: blur(10px);
-    opacity: 0.76;
-  }
-
-  .hs-theater-beam {
-    position: absolute;
-    top: -24%;
-    bottom: -24%;
-    left: -42%;
-    width: 38%;
-    transform: skewX(-14deg);
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(255 255 255 / 0.2) 48%,
-      transparent 100%
-    );
-    animation: hs-theater-beam 1100ms cubic-bezier(0.2, 0.8, 0.3, 1) 120ms both;
-  }
-
-  .hs-theater-spark {
-    position: absolute;
-    top: 34%;
-    right: 24%;
-    width: 0.46rem;
-    height: 0.86rem;
-    border-radius: 2px;
-    opacity: 0;
-    background: #ffffff;
-    animation: hs-theater-spark var(--spark-dur) cubic-bezier(0.14, 0.72, 0.3, 1) var(--spark-delay)
-      both;
-  }
-
-  .hs-theater-spark[data-tone='gold'] {
-    background: var(--hs-gold-bright);
-  }
-
-  .hs-theater-spark[data-tone='team'] {
-    background: var(--pick-secondary);
-  }
-
   .hs-theater-reveal {
     position: relative;
     z-index: 1;
     display: grid;
-    flex: 1 1 auto;
-    grid-template-columns: minmax(0, 1.15fr) minmax(13rem, 0.85fr);
-    align-items: center;
-    gap: 0.8rem 1.2rem;
-    min-width: 0;
-    padding: 1.4rem 1.6rem 1.2rem;
-    animation: hs-theater-reveal-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    grid-template-columns: minmax(0, 1fr) minmax(12rem, 17rem);
+    align-items: end;
+    gap: 1rem;
+    min-height: 29rem;
+    padding: 1.6rem 1.6rem 1.2rem;
   }
-
   .hs-theater-copy {
     display: grid;
     align-content: center;
     gap: 0.55rem;
     min-width: 0;
   }
-
   .hs-theater-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
-    animation: hs-theater-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   }
-
   .hs-theater-tag {
     display: inline-flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 0.22rem 0.52rem;
-    border: 1px solid rgb(255 255 255 / 0.2);
+    gap: 0.28rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
     border-radius: 999px;
-    background: rgb(8 10 15 / 0.5);
+    background: rgb(8 10 15 / 0.45);
     color: #eef1f7;
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     font-weight: 700;
     line-height: 1.2;
-    letter-spacing: 0.02em;
-    backdrop-filter: blur(6px);
   }
-
   .hs-theater-tag[data-tone='live'] {
-    border-color: rgb(255 255 255 / 0.34);
-    background: rgb(255 255 255 / 0.13);
-    color: #ffffff;
+    border-color: color-mix(in oklab, var(--hs-select) 55%, transparent);
+    color: var(--hs-select);
   }
-
   .hs-theater-tag[data-tone='you'] {
-    border-color: color-mix(in oklab, var(--hs-select) 70%, #ffffff);
+    border-color: transparent;
     background: var(--hs-select);
     color: var(--hs-select-ink);
   }
-
   .hs-theater-teamline {
     display: flex;
     align-items: center;
     gap: 0.65rem;
     min-width: 0;
-    margin-top: 0.2rem;
-    animation: hs-theater-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 130ms both;
+    margin-top: 0.15rem;
   }
-
   .hs-theater-team-logo {
-    display: inline-flex;
+    display: inline-grid;
     flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 3.35rem;
-    height: 3.35rem;
-    padding: 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.26);
+    place-items: center;
+    width: 3.4rem;
+    height: 3.4rem;
+    padding: 0.35rem;
+    border: 1px solid rgb(255 255 255 / 0.22);
     border-radius: 999px;
-    background: rgb(8 10 15 / 0.52);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.24),
-      0 12px 24px -12px rgb(0 0 0 / 0.85);
-    animation: hs-theater-logo-in 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms both;
+    background: rgb(8 10 15 / 0.55);
   }
-
   .hs-theater-team-kicker {
     margin: 0;
-    color: rgb(244 246 251 / 0.6);
-    font-size: 0.66rem;
-    font-weight: 600;
-    letter-spacing: 0.028em;
-    line-height: 1.2;
+    color: rgb(240 243 249 / 0.62);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-
   .hs-theater-team-name {
     margin: 0.1rem 0 0;
-    overflow: hidden;
-    color: #ffffff;
+    color: #fff;
     font-family: var(--hs-font-display);
-    font-size: clamp(1.25rem, 2.1vw, 1.55rem);
+    font-size: clamp(1.5rem, 3vw, 2.2rem);
     font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0.015em;
-    text-overflow: ellipsis;
+    line-height: 0.95;
     text-transform: uppercase;
-    white-space: nowrap;
   }
-
   .hs-theater-selects {
     margin: 0.45rem 0 0;
-    color: rgb(238 242 249 / 0.78);
-    font-size: 0.8rem;
-    font-weight: 500;
-    line-height: 1.4;
-    animation: hs-theater-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) 200ms both;
+    color: rgb(240 243 249 / 0.7);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
   }
-
   .hs-theater-prospect {
     margin: 0;
-    color: #ffffff;
+    color: #fff;
     font-family: var(--hs-font-display);
-    font-size: clamp(2.7rem, 5.4vw, 4.25rem);
+    font-size: clamp(2.4rem, 5.2vw, 4.3rem);
     font-weight: 800;
     line-height: 0.86;
-    letter-spacing: -0.018em;
-    text-transform: uppercase;
+    letter-spacing: -0.02em;
     text-wrap: balance;
-    text-shadow: 0 12px 32px rgb(0 0 0 / 0.58);
-    animation: hs-theater-name-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 220ms both;
+    text-transform: uppercase;
+    text-shadow: 0 12px 30px rgb(0 0 0 / 0.5);
   }
-
   .hs-theater-facts {
     display: flex;
     flex-wrap: wrap;
     gap: 0.45rem;
-    margin-top: 0.55rem;
-    animation: hs-theater-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+    margin-top: 0.35rem;
   }
-
   .hs-theater-fact {
-    display: grid;
-    min-width: 4rem;
-    gap: 0.08rem;
-    padding: 0.44rem 0.65rem 0.42rem;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 0.38rem;
-    background: rgb(8 10 15 / 0.54);
-    line-height: 1;
-    backdrop-filter: blur(8px);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.35rem;
+    padding: 0.3rem 0.55rem;
+    border: 1px solid rgb(255 255 255 / 0.14);
+    border-radius: 0.3rem;
+    background: rgb(8 10 15 / 0.44);
+    color: #f4f6fb;
   }
-
   .hs-theater-fact em {
-    color: rgb(244 246 251 / 0.58);
-    font-size: 0.58rem;
+    color: rgb(240 243 249 / 0.62);
+    font-size: 0.6rem;
     font-style: normal;
     font-weight: 700;
-    letter-spacing: 0.055em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
-
   .hs-theater-fact strong {
-    color: #ffffff;
-    font-family: var(--hs-font-display);
-    font-size: 1.3rem;
-    font-weight: 800;
-    letter-spacing: 0.01em;
+    font-family: var(--hs-font-mono);
+    font-size: 0.76rem;
     font-variant-numeric: tabular-nums;
   }
-
   .hs-theater-fact[data-emphasis='true'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 52%, transparent);
-    background: color-mix(in oklab, var(--hs-gold) 14%, rgb(8 10 15 / 0.62));
+    border-color: var(--hs-select);
+    color: var(--hs-select);
   }
-
-  .hs-theater-fact[data-emphasis='true'] strong {
-    color: var(--hs-gold-bright);
-  }
-
   .hs-theater-portrait-wrap {
     position: relative;
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    align-self: stretch;
-    min-height: 23rem;
-    margin: -0.5rem -0.5rem -1.2rem 0;
+    height: 22rem;
+    min-width: 0;
   }
-
-  .hs-theater-portrait-glow {
-    position: absolute;
-    right: 8%;
-    bottom: 12%;
-    left: 8%;
-    height: 62%;
-    border-radius: 999px;
-    background: radial-gradient(
-      ellipse at center,
-      color-mix(in oklab, var(--pick-primary) 72%, transparent) 0%,
-      transparent 70%
-    );
-    filter: blur(22px);
-    opacity: 0.72;
-    animation: hs-theater-glow-in 900ms ease-out 180ms both;
-  }
-
   .hs-theater-portrait-ring {
     position: absolute;
-    top: 6%;
-    left: 50%;
-    width: 15.5rem;
-    height: 15.5rem;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 999px;
-    transform: translateX(-50%);
-    box-shadow:
-      0 0 0 1.15rem rgb(255 255 255 / 0.035),
-      0 0 0 2.4rem rgb(255 255 255 / 0.018);
-    animation: hs-theater-ring-in 760ms cubic-bezier(0.16, 1, 0.3, 1) 160ms both;
+    inset: 1.2rem 0 0;
+    border: 1px solid color-mix(in oklab, var(--pick-primary) 44%, transparent);
+    border-radius: 50%;
+    opacity: 0.55;
   }
-
+  .hs-theater-portrait-glow {
+    position: absolute;
+    inset: 2rem 0 0;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--pick-primary) 32%, transparent),
+      transparent 68%
+    );
+    filter: blur(10px);
+  }
   .hs-theater-portrait {
     position: relative;
     z-index: 1;
-    width: clamp(14rem, 22vw, 17.5rem);
-    height: clamp(19rem, 30vw, 24rem);
-    animation: hs-theater-portrait-in 700ms cubic-bezier(0.16, 1, 0.3, 1) 170ms both;
+    width: 100%;
+    height: 100%;
   }
-
+  .hs-theater-portrait :global(.hs-portrait) {
+    width: 100%;
+    height: 100%;
+  }
   .hs-theater-footer {
-    position: relative;
-    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.65rem 1rem;
-    padding: 0.72rem 1.1rem 0.82rem;
-    border-top: 1px solid rgb(255 255 255 / 0.12);
-    background: rgb(6 8 12 / 0.66);
-    backdrop-filter: blur(10px);
+    gap: 0.7rem;
+    padding: 0.75rem 1rem;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(5 7 11 / 0.72);
   }
-
   .hs-theater-timer {
     display: grid;
-    flex: 1 1 10rem;
-    gap: 0.3rem;
-    max-width: 16rem;
+    gap: 0.28rem;
+    min-width: 8rem;
   }
-
   .hs-theater-timer-label {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    color: rgb(243 241 235 / 0.62);
-    font-size: 0.66rem;
-    font-weight: 600;
-    letter-spacing: 0.025em;
-    line-height: 1.2;
+    color: var(--hs-muted);
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
   }
-
   .hs-theater-timer-dot {
-    width: 0.34rem;
-    height: 0.34rem;
+    width: 0.36rem;
+    height: 0.36rem;
     border-radius: 999px;
     background: var(--hs-select);
   }
-
   .hs-theater-timer-track {
     display: block;
-    height: 0.2rem;
+    width: 9rem;
+    max-width: 100%;
+    height: 0.22rem;
     overflow: hidden;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.13);
+    background: rgb(255 255 255 / 0.12);
   }
-
   .hs-theater-timer-track i {
     display: block;
     height: 100%;
+    width: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--hs-rim) 0%, var(--hs-select) 100%);
+    background: var(--hs-select);
     transform-origin: left center;
-    animation: hs-theater-timer var(--pick-hold, 3200ms) linear both;
+    animation: hs-theater-timer var(--pick-hold) linear both;
   }
-
   .hs-theater-controls {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
   }
-
-  @keyframes hs-theater-reveal-in {
-    from {
-      opacity: 0;
-      transform: translateY(14px) scale(0.985);
-      filter: blur(4px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
-    }
-  }
-
-  @keyframes hs-theater-watermark-in {
-    from {
-      opacity: 0;
-      transform: translateX(50px) scale(1.12);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
-  }
-
-  @keyframes hs-theater-beam {
-    0% {
-      left: -44%;
-      opacity: 0;
-    }
-    16% {
-      opacity: 1;
-    }
-    100% {
-      left: 116%;
-      opacity: 0;
-    }
-  }
-
-  @keyframes hs-theater-spark {
-    0% {
-      opacity: 0;
-      transform: translate(0, 0) scale(0.3) rotate(0deg);
-    }
-    12% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(var(--spark-sx), var(--spark-sy)) scale(0.9) rotate(var(--spark-rot));
-    }
-  }
-
-  @keyframes hs-theater-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes hs-theater-name-in {
-    from {
-      opacity: 0;
-      transform: translateY(22px) scale(0.96);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  @keyframes hs-theater-logo-in {
-    from {
-      opacity: 0;
-      transform: scale(0.6) rotate(-8deg);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1) rotate(0deg);
-    }
-  }
-
-  @keyframes hs-theater-portrait-in {
-    from {
-      opacity: 0;
-      transform: translateY(34px) scale(0.9);
-      filter: blur(5px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
-    }
-  }
-
-  @keyframes hs-theater-ring-in {
-    from {
-      opacity: 0;
-      transform: translateX(-50%) scale(0.7);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(-50%) scale(1);
-    }
-  }
-
-  @keyframes hs-theater-glow-in {
-    from {
-      opacity: 0;
-      transform: scale(0.8);
-    }
-    to {
-      opacity: 0.72;
-      transform: scale(1);
-    }
-  }
-
   @keyframes hs-theater-timer {
     from {
       transform: scaleX(1);
@@ -1005,188 +715,40 @@
       transform: scaleX(0);
     }
   }
-
-  @keyframes hs-theater-pulse {
-    0% {
-      box-shadow: 0 0 0 0 rgb(255 77 77 / 0.55);
-    }
-    70% {
-      box-shadow: 0 0 0 0.42rem rgb(255 77 77 / 0);
-    }
-    100% {
-      box-shadow: 0 0 0 0 rgb(255 77 77 / 0);
-    }
-  }
-
   @media (max-width: 760px) {
     :global(.ui-dialog-center.hs-draft-theater-dialog) {
       width: calc(100vw - 1rem) !important;
       max-width: calc(100vw - 1rem) !important;
     }
-
-    .hs-theater-reveal {
-      grid-template-columns: minmax(0, 1fr);
-      gap: 0.4rem;
-      padding: 1rem 1rem 0.8rem;
-      text-align: left;
-    }
-
-    .hs-theater-portrait-wrap {
-      order: -1;
-      min-height: 13.5rem;
-      margin: -0.7rem 0 -0.4rem;
-    }
-
-    .hs-theater-portrait {
-      width: 11.5rem;
-      height: 15rem;
-    }
-
-    .hs-theater-portrait-ring {
-      top: 4%;
-      width: 11rem;
-      height: 11rem;
-    }
-
-    .hs-theater-prospect {
-      font-size: clamp(2.3rem, 11vw, 3.2rem);
-    }
-
     .hs-theater-stage {
       min-height: 0;
     }
-
-    .hs-theater-footer {
-      padding: 0.7rem 0.85rem 0.8rem;
+    .hs-theater-reveal {
+      grid-template-columns: minmax(0, 1fr);
+      min-height: 0;
+      gap: 0.4rem;
+      padding: 1rem 1rem 0.8rem;
     }
-
-    .hs-theater-timer {
-      max-width: none;
+    .hs-theater-portrait-wrap {
+      order: -1;
+      height: 12rem;
     }
-
-    .hs-theater-controls {
-      width: 100%;
-    }
-
     .hs-theater-controls :global(.ui-btn) {
       flex: 1 1 auto;
     }
   }
-
   @media (max-width: 460px) {
-    .hs-theater-topbar-meta {
-      display: none;
-    }
-
+    .hs-theater-topbar-meta,
     .hs-theater-progress-dots {
       display: none;
     }
+    .hs-theater-prospect {
+      font-size: 2.2rem;
+    }
   }
-
   @media (prefers-reduced-motion: reduce) {
-    .hs-theater-reveal,
-    .hs-theater-watermark,
-    .hs-theater-beam,
-    .hs-theater-tags,
-    .hs-theater-teamline,
-    .hs-theater-team-logo,
-    .hs-theater-selects,
-    .hs-theater-prospect,
-    .hs-theater-facts,
-    .hs-theater-portrait,
-    .hs-theater-portrait-ring,
-    .hs-theater-portrait-glow,
-    .hs-theater-timer-track i,
-    .hs-theater-live-dot {
+    .hs-theater-timer-track i {
       animation: none;
-    }
-
-    .hs-theater-spark {
-      display: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    :global(.hs-draft-theater-header) {
-      padding: 0.8784rem 1.22rem 0.854rem;
-    }
-    .hs-theater-topbar {
-      gap: 0.976rem;
-    }
-    .hs-theater-topbar-left,
-    .hs-theater-topbar-right {
-      gap: 0.671rem;
-    }
-    .hs-theater-live {
-      gap: 0.4392rem;
-      font-size: 0.8636rem;
-    }
-    .hs-theater-topbar-meta {
-      font-size: 0.8636rem;
-    }
-    .hs-theater-progress-label {
-      font-size: 0.8636rem;
-    }
-    .hs-theater-progress-dots {
-      gap: 0.2196rem;
-    }
-    .hs-theater-reveal {
-      gap: 0.976rem 1.464rem;
-      padding: 1.708rem 1.952rem 1.464rem;
-    }
-    .hs-theater-copy {
-      gap: 0.671rem;
-    }
-    .hs-theater-tags {
-      gap: 0.427rem;
-    }
-    .hs-theater-tag {
-      gap: 0.366rem;
-      padding: 0.2684rem 0.6344rem;
-      font-size: 0.8636rem;
-    }
-    .hs-theater-teamline {
-      gap: 0.793rem;
-    }
-    .hs-theater-team-logo {
-      width: 4.154rem;
-      height: 4.154rem;
-      padding: 0.5124rem;
-    }
-    .hs-theater-team-kicker {
-      font-size: 0.8382rem;
-    }
-    .hs-theater-selects {
-      font-size: 0.976rem;
-    }
-    .hs-theater-facts {
-      gap: 0.549rem;
-    }
-    .hs-theater-fact {
-      gap: 0.0976rem;
-      padding: 0.5368rem 0.793rem 0.5124rem;
-    }
-    .hs-theater-fact em {
-      font-size: 0.7656rem;
-    }
-    .hs-theater-fact strong {
-      font-size: 1.456rem;
-    }
-    .hs-theater-footer {
-      gap: 0.793rem 1.22rem;
-      padding: 0.8784rem 1.342rem 1.0004rem;
-    }
-    .hs-theater-timer {
-      gap: 0.366rem;
-    }
-    .hs-theater-timer-label {
-      gap: 0.427rem;
-      font-size: 0.8382rem;
-    }
-    .hs-theater-controls {
-      gap: 0.488rem;
     }
   }
 </style>

@@ -148,10 +148,10 @@ function defensiveScore(candidate: AwardRow): number {
       : (player.detailedRatings.perimeterDefense + player.detailedRatings.interiorDefense) / 2;
   const defensiveRebounds = Math.max(0, candidate.stats.rebounds - candidate.stats.offRebounds);
   return (
-    perGame(candidate.stats, candidate.stats.steals) * 4.5 +
-    perGame(candidate.stats, candidate.stats.blocks) * 4.5 +
-    perGame(candidate.stats, defensiveRebounds) * 0.8 +
-    defenseRating * 0.14 +
+    perGame(candidate.stats, candidate.stats.steals) * 4.8 +
+    perGame(candidate.stats, candidate.stats.blocks) * 4.8 +
+    perGame(candidate.stats, defensiveRebounds) * 0.85 +
+    defenseRating * 0.08 +
     candidate.winPct * 6
   );
 }

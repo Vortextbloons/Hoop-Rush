@@ -1,6 +1,297 @@
-import type { HotSeatRotationProjection, HotSeatState } from '@hoop-rush/data-contracts';
+import type {
+  HotSeatCapSummary,
+  HotSeatRotationProjection,
+  HotSeatState,
+} from '@hoop-rush/data-contracts';
+import {
+  contractSalaryScheduleDollars,
+  maxSalaryTierForServiceYears,
+  OFFSEASON_MAX_SALARY_TIER_LABELS,
+  offseasonCapRulesFor,
+} from '../../offseason/cap.ts';
+import { buildHotSeatCapSummary, capTierFor } from './insights.ts';
+import { deadMoneyDueThisSeason } from './roster.ts';
 import { hotSeatRotationProjectionFor } from './rotation.ts';
+import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import { compareIds } from './util.ts';
+
+export interface HotSeatSeasonCapLines {
+  readonly seasonYear: number;
+  readonly capLineDollars: number;
+  readonly taxLineDollars: number;
+  readonly firstApronDollars: number;
+  readonly secondApronDollars: number;
+  readonly capLineDisplay: number;
+  readonly taxLineDisplay: number;
+  readonly firstApronDisplay: number;
+  readonly secondApronDisplay: number;
+}
+
+export interface HotSeatCapPresentation {
+  readonly summary: HotSeatCapSummary | null;
+  readonly lines: HotSeatSeasonCapLines;
+  readonly payrollDollars: number;
+  readonly deadMoneyDollars: number;
+  readonly tier: HotSeatCapSummary['tier'];
+}
+
+export interface HotSeatTeamCapPresentation {
+  readonly lines: HotSeatSeasonCapLines;
+  readonly payrollDollars: number;
+  readonly deadMoneyDollars: number;
+  readonly tier: HotSeatCapSummary['tier'];
+}
+
+export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number {
+  if (!Array.isArray(state.buyouts)) return 0;
+  try {
+    return deadMoneyDueThisSeason(state, teamId);
+  } catch {
+    return 0;
+  }
+}
+
+export function teamPayrollDollarsOf(state: HotSeatState, teamId: string): number {
+  const salaries = state.players
+    .filter((player) => player.teamId === teamId)
+    .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
+  return salaries + deadMoneyDollarsOf(state, teamId);
+}
+
+export function capSummaryForState(
+  state: HotSeatState,
+  provided?: HotSeatCapSummary | null,
+): HotSeatCapSummary | null {
+  if (
+    provided !== null &&
+    provided !== undefined &&
+    (provided.seasonYear === undefined || provided.seasonYear === state.seasonYear)
+  ) {
+    return provided;
+  }
+  try {
+    return buildHotSeatCapSummary(state);
+  } catch {
+    return null;
+  }
+}
+
+export function seasonCapLinesFor(
+  state: HotSeatState,
+  summary?: HotSeatCapSummary | null,
+): HotSeatSeasonCapLines {
+  const scenarioId = state.header.scenarioId ?? 'okc-2012';
+  let rules: ReturnType<typeof offseasonCapRulesFor> | null = null;
+  try {
+    rules = offseasonCapRulesFor(state.seasonYear, state.header.startedSeasonYear);
+  } catch {
+    rules = null;
+  }
+  const capLineDollars = summary?.capLineDollars ?? rules?.salaryCapDollars ?? 0;
+  const taxLineDollars = summary?.taxLineDollars ?? rules?.taxLineDollars ?? 0;
+  const firstApronDollars = summary?.firstApronDollars ?? rules?.firstApronDollars ?? 0;
+  const secondApronDollars = summary?.secondApronDollars ?? rules?.secondApronDollars ?? 0;
+  return {
+    seasonYear: state.seasonYear,
+    capLineDollars,
+    taxLineDollars,
+    firstApronDollars,
+    secondApronDollars,
+    capLineDisplay: hotSeatDisplayDollars(capLineDollars, scenarioId),
+    taxLineDisplay: hotSeatDisplayDollars(taxLineDollars, scenarioId),
+    firstApronDisplay: hotSeatDisplayDollars(firstApronDollars, scenarioId),
+    secondApronDisplay: hotSeatDisplayDollars(secondApronDollars, scenarioId),
+  };
+}
+
+function tierForPayroll(
+  payrollDollars: number,
+  state: HotSeatState,
+  lines: HotSeatSeasonCapLines,
+): HotSeatCapSummary['tier'] {
+  try {
+    return capTierFor(payrollDollars, state.seasonYear, state.header.startedSeasonYear);
+  } catch {
+    if (payrollDollars <= lines.capLineDollars) return 'under-cap';
+    if (payrollDollars <= lines.firstApronDollars) return 'over-cap-below-first-apron';
+    if (payrollDollars <= lines.secondApronDollars) return 'between-aprons';
+    return 'above-second-apron';
+  }
+}
+
+export function capPresentationForState(
+  state: HotSeatState,
+  provided?: HotSeatCapSummary | null,
+): HotSeatCapPresentation {
+  const summary = capSummaryForState(state, provided);
+  const lines = seasonCapLinesFor(state, summary);
+  const deadMoneyDollars = summary?.deadMoneyDollars ?? deadMoneyDollarsOf(state, state.userTeamId);
+  const payrollDollars = summary?.payrollDollars ?? teamPayrollDollarsOf(state, state.userTeamId);
+  return {
+    summary,
+    lines,
+    payrollDollars,
+    deadMoneyDollars,
+    tier: summary?.tier ?? tierForPayroll(payrollDollars, state, lines),
+  };
+}
+
+export function teamCapPresentationOf(
+  state: HotSeatState,
+  teamId: string,
+): HotSeatTeamCapPresentation {
+  const lines = seasonCapLinesFor(state, null);
+  const payrollDollars = teamPayrollDollarsOf(state, teamId);
+  return {
+    lines,
+    payrollDollars,
+    deadMoneyDollars: deadMoneyDollarsOf(state, teamId),
+    tier: tierForPayroll(payrollDollars, state, lines),
+  };
+}
+
+export function hotSeatContractLedger(state: HotSeatState, summary: HotSeatCapSummary | null) {
+  const roster = state.players
+    .filter((player) => player.teamId === state.userTeamId)
+    .sort((left, right) => right.contract.salaryDollars - left.contract.salaryDollars);
+  const byId = new Map((summary?.contracts ?? []).map((entry) => [entry.playerId, entry]));
+  return roster.map((player) => {
+    const capEntry = byId.get(player.playerId) ?? null;
+    const scheduleDollars =
+      capEntry?.salaryScheduleDollars ?? contractSalaryScheduleDollars(player.contract);
+    return {
+      player,
+      salaryDollars: capEntry?.salaryDollars ?? player.contract.salaryDollars,
+      yearsRemaining: capEntry?.yearsRemaining ?? player.contract.yearsRemaining,
+      optionType: capEntry?.optionType ?? player.contract.optionType,
+      rookieScale: capEntry?.rookieScale ?? player.contract.rookieScale,
+      birdRights: capEntry?.birdRights ?? player.contract.birdRights,
+      contractType: capEntry?.contractType ?? player.contract.contractType ?? null,
+      raisePercent: capEntry?.annualRaisePercent ?? player.contract.annualRaisePercent ?? null,
+      noTradeClause: capEntry?.noTradeClause ?? player.contract.noTradeClause === true,
+      maxSalaryDollars: capEntry?.maxSalaryDollars ?? null,
+      maxTierLabel:
+        capEntry?.yearsOfService !== undefined
+          ? OFFSEASON_MAX_SALARY_TIER_LABELS[maxSalaryTierForServiceYears(capEntry.yearsOfService)]
+          : null,
+      yearsOfService: capEntry?.yearsOfService ?? null,
+      schedule: scheduleDollars.map((dollars, index) => ({
+        label: String((state.seasonYear + index) % 100).padStart(2, '0'),
+        dollars,
+      })),
+    };
+  });
+}
+
+export function regularSeasonPacingOf(state: HotSeatState): {
+  readonly gamesPlayed: number;
+  readonly totalGames: number;
+  readonly deadlineGame: number;
+  readonly lastOpenTradeGame: number;
+  readonly gamesLeftToLastChance: number;
+  readonly gamesLeftToSeasonEnd: number;
+  readonly beforeDeadline: boolean;
+  readonly atLastChance: boolean;
+  readonly afterDeadline: boolean;
+  readonly simTenStep: number;
+} {
+  const totalGames = 82;
+  const gamesPlayed = state.season.completedRegularSlots;
+  const deadlineGame = state.header.tradeDeadlineSlot;
+  const lastOpenTradeGame = Math.max(0, deadlineGame - 1);
+  const gamesLeftToLastChance = Math.max(0, lastOpenTradeGame - gamesPlayed);
+  const gamesLeftToSeasonEnd = Math.max(0, totalGames - gamesPlayed);
+  const isRegular = state.phase === 'regular-season';
+  const beforeDeadline = isRegular && gamesPlayed < lastOpenTradeGame;
+  const atLastChance = isRegular && gamesPlayed === lastOpenTradeGame;
+  const afterDeadline = isRegular && gamesPlayed >= deadlineGame;
+  const simTenStep = beforeDeadline
+    ? Math.min(10, gamesLeftToLastChance)
+    : afterDeadline
+      ? Math.min(10, gamesLeftToSeasonEnd)
+      : 0;
+  return {
+    gamesPlayed,
+    totalGames,
+    deadlineGame,
+    lastOpenTradeGame,
+    gamesLeftToLastChance,
+    gamesLeftToSeasonEnd,
+    beforeDeadline,
+    atLastChance,
+    afterDeadline,
+    simTenStep,
+  };
+}
+
+export function deadlineStatusOf(state: HotSeatState): {
+  readonly label: string;
+  readonly value: string;
+  readonly urgent: boolean;
+  readonly open: boolean;
+  readonly lastChance: boolean;
+} {
+  if (state.phase === 'options-extensions-fa') {
+    return { label: 'Trade window', value: 'Open', urgent: false, open: true, lastChance: false };
+  }
+  if (state.phase !== 'regular-season') {
+    return {
+      label: 'Trade window',
+      value: 'Locked',
+      urgent: false,
+      open: false,
+      lastChance: false,
+    };
+  }
+  const pacing = regularSeasonPacingOf(state);
+  if (pacing.afterDeadline) {
+    return {
+      label: 'Trade deadline',
+      value: 'Passed',
+      urgent: false,
+      open: false,
+      lastChance: false,
+    };
+  }
+  if (pacing.atLastChance) {
+    return {
+      label: 'Trade deadline',
+      value: 'Last chance',
+      urgent: true,
+      open: true,
+      lastChance: true,
+    };
+  }
+  return {
+    label: 'Deadline',
+    value: `${String(pacing.gamesLeftToLastChance)}G left`,
+    urgent: pacing.gamesLeftToLastChance <= 10,
+    open: true,
+    lastChance: false,
+  };
+}
+
+export type HotSeatOffseasonPrimaryAction =
+  | { readonly kind: 'review-live-offers'; readonly count: number }
+  | { readonly kind: 'continue-to-progression' }
+  | { readonly kind: 'open-offseason' }
+  | { readonly kind: 'start-offseason' }
+  | { readonly kind: 'auto-complete' };
+
+export function offseasonPrimaryActionOf(input: {
+  readonly offseasonCompleted: boolean;
+  readonly offseasonStarted: boolean;
+  readonly liveOfferCount: number;
+  readonly inOffseasonView: boolean;
+}): HotSeatOffseasonPrimaryAction {
+  if (input.liveOfferCount > 0) {
+    return { kind: 'review-live-offers', count: input.liveOfferCount };
+  }
+  if (input.offseasonCompleted) return { kind: 'continue-to-progression' };
+  if (!input.inOffseasonView) return { kind: 'open-offseason' };
+  if (!input.offseasonStarted) return { kind: 'start-offseason' };
+  return { kind: 'auto-complete' };
+}
 
 export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationProjection {
   const roster = state.players

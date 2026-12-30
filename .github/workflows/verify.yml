@@ -15,7 +15,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo
@@ -37,6 +37,27 @@ jobs:
             verify-cache-${{ runner.os }}-${{ hashFiles('bun.lock', 'eslint.base.config.js', 'apps/web/eslint.config.js', 'tsconfig.base.json') }}-
             verify-cache-${{ runner.os }}-
       - run: bun run verify:ci
+      - name: Upload verify report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verify-report
+          path: .verify-report.json
+          retention-days: 30
+          if-no-files-found: ignore
+      - name: Harness perf audit
+        if: always()
+        run: |
+          bun run hoop-rush perf harness --format json > harness-report.json
+          cat harness-report.json
+      - name: Upload harness report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-report
+          path: harness-report.json
+          retention-days: 30
+          if-no-files-found: ignore
 
   verify-deep:
     runs-on: ubuntu-latest

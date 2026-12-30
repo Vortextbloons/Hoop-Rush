@@ -310,17 +310,30 @@ function buildRumorSparks(state: HotSeatState): StorySpark[] {
 }
 
 function buildAiTradeSparks(state: HotSeatState): StorySpark[] {
-  const transactions = state.leagueTransactions.slice(-3).reverse();
+  const transactions = state.leagueTransactions.slice(-4).reverse();
   const sparks: StorySpark[] = [];
   for (const transaction of transactions) {
+    const movedNames = [
+      ...transaction.teamAOutgoingPlayerNames,
+      ...transaction.teamBOutgoingPlayerNames,
+      ...transaction.teamCOutgoingPlayerNames,
+    ];
+    const maxOvr = movedNames.reduce((best, name) => {
+      const player = state.players.find((entry) => entry.displayName === name);
+      return Math.max(best, player?.summaryRatings.overallRating ?? 0);
+    }, 0);
+    const threeTeamBonus = transaction.teamCName === null ? 0 : 6;
+    const baseDrama =
+      maxOvr >= 90 ? 92 : maxOvr >= 85 ? 84 : maxOvr >= 80 ? 70 : 54;
+    const isBlockbuster = maxOvr >= 85;
     const spark = makeSpark({
       sparkId: `hot-seat:league-trade:${transaction.transactionId}`,
       kind: 'chaos-deck',
-      dramaScore: 52,
+      dramaScore: Math.min(98, baseDrama + threeTeamBonus),
       title:
         transaction.teamCName === null
-          ? `League Trade: ${transaction.teamAName} and ${transaction.teamBName}`
-          : `Three-Team League Trade: ${transaction.teamAName}, ${transaction.teamBName} + ${transaction.teamCName}`,
+          ? `${isBlockbuster ? 'Blockbuster Trade' : 'League Trade'}: ${transaction.teamAName} and ${transaction.teamBName}`
+          : `${isBlockbuster ? 'Three-Team Blockbuster' : 'Three-Team League Trade'}: ${transaction.teamAName}, ${transaction.teamBName} + ${transaction.teamCName}`,
       summary: transaction.summary,
       teamId: transaction.teamAId,
       teamName: transaction.teamAName,
@@ -397,26 +410,85 @@ function buildOffseasonSparks(state: HotSeatState): StorySpark[] {
     if (spark !== null) sparks.push(spark);
   }
   const retirements = (state.progression?.retirements ?? [])
-    .filter((entry) => entry.overall >= 78)
-    .slice(-3)
+    .filter((entry) => entry.overall >= 78 || entry.reason !== undefined)
+    .slice(-4)
     .reverse();
   for (const retirement of retirements) {
     const retirementTeamId = retirement.teamId ?? state.userTeamId;
+    const isInjuryRetirement = retirement.reason?.toLowerCase().includes('career-ending') === true;
     const spark = makeSpark({
       sparkId: `hot-seat:retirement:${retirement.playerId}:${retirement.seasonKey}`,
       kind: 'timeline-divergence',
-      dramaScore: retirement.overall >= 85 ? 88 : 72,
-      title: `${retirement.displayName} retires at ${String(retirement.age)}`,
-      summary: `${retirement.displayName} (${String(retirement.overall)} overall) announced his retirement after ${retirement.seasonKey} with ${teamName(state, retirementTeamId)}.`,
+      dramaScore: isInjuryRetirement ? 96 : retirement.overall >= 85 ? 88 : 72,
+      title: isInjuryRetirement
+        ? `${retirement.displayName} forced to retire at ${String(retirement.age)}`
+        : `${retirement.displayName} retires at ${String(retirement.age)}`,
+      summary: isInjuryRetirement
+        ? `${retirement.displayName} (${String(retirement.overall)} overall) retired with ${teamName(state, retirementTeamId)} — ${retirement.reason}.`
+        : `${retirement.displayName} (${String(retirement.overall)} overall) announced his retirement after ${retirement.seasonKey} with ${teamName(state, retirementTeamId)}.`,
       playerId: retirement.playerId,
       playerName: retirement.displayName,
       teamId: retirementTeamId,
       teamName: teamName(state, retirementTeamId),
       gameId: `hot-seat:retirement:${retirement.playerId}`,
       facts: {
-        flavorNote: `Retirement wire: ${retirement.displayName} hung them up after ${retirement.seasonKey}.`,
+        flavorNote: isInjuryRetirement
+          ? `Shock retirement: ${retirement.displayName} forced off the court — ${retirement.reason}.`
+          : `Retirement wire: ${retirement.displayName} hung them up after ${retirement.seasonKey}.`,
         overall: retirement.overall,
         age: retirement.age,
+      },
+    });
+    if (spark !== null) sparks.push(spark);
+  }
+  return sparks;
+}
+
+function buildInjurySparks(state: HotSeatState): StorySpark[] {
+  const recent = state.injuryEvents
+    .filter(
+      (event) =>
+        event.seasonKey === state.seasonKey &&
+        (event.careerEnding === true ||
+          event.seasonEnding === true ||
+          event.severity === 'long-term'),
+    )
+    .slice(-6)
+    .reverse();
+  const sparks: StorySpark[] = [];
+  for (const event of recent) {
+    const player = state.players.find((entry) => entry.playerId === event.playerId);
+    const overall = player?.summaryRatings.overallRating ?? 75;
+    if (event.careerEnding !== true && event.seasonEnding !== true && overall < 84) continue;
+    const isCareer = event.careerEnding === true;
+    const isSeason = event.seasonEnding === true;
+    const dramaScore = isCareer ? 96 : isSeason ? (overall >= 85 ? 86 : 74) : 66;
+    const headline = isCareer
+      ? `Career-ending injury: ${event.displayName} (${event.injuryLabel})`
+      : isSeason
+        ? `Season over: ${event.displayName} out with ${event.injuryLabel}`
+        : `Injury alert: ${event.displayName} out ${String(event.gamesOut)} games`;
+    const spark = makeSpark({
+      sparkId: `hot-seat:injury:${event.eventId}`,
+      kind: 'chaos-deck',
+      dramaScore,
+      title: headline,
+      summary: isCareer
+        ? `${event.displayName} of ${teamName(state, event.teamId)} suffered a catastrophic ${event.injuryLabel} and is expected to retire.`
+        : isSeason
+          ? `${event.displayName} (${teamName(state, event.teamId)}) is done for the season with a ${event.injuryLabel}.`
+          : `${event.displayName} (${teamName(state, event.teamId)}) will miss ${String(event.gamesOut)} games with a ${event.injuryLabel}.`,
+      playerId: event.playerId,
+      playerName: event.displayName,
+      teamId: event.teamId,
+      teamName: teamName(state, event.teamId),
+      gameId: `hot-seat:injury:${event.eventId}`,
+      facts: {
+        flavorNote: isCareer
+          ? `League stunned after ${event.displayName}'s ${event.injuryLabel}.`
+          : `Medical update: ${event.displayName} sidelined (${event.injuryLabel}).`,
+        gamesOut: event.gamesOut,
+        seasonEnding: isSeason,
       },
     });
     if (spark !== null) sparks.push(spark);
@@ -463,6 +535,7 @@ export function projectHotSeatStorySparks(
     ...buildPatienceSparks(state),
     ...buildSeatAndBadgeSparks(state),
     ...buildRumorSparks(state),
+    ...buildInjurySparks(state),
     ...buildAiTradeSparks(state),
     ...buildOffseasonSparks(state),
   );

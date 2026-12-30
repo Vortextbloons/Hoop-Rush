@@ -1002,9 +1002,13 @@ export function offerHotSeatExtension(
   return { extension, playerName: player.displayName };
 }
 
-export function setHotSeatOffseasonDelegation(state: HotSeatState, delegated: boolean): void {
-  const session = ensureSession(state);
-  session.delegated = delegated;
+export function setHotSeatOffseasonDelegation(
+  state: HotSeatState,
+  delegated: boolean,
+): HotSeatState {
+  const next = structuredClone(state);
+  ensureSession(next).delegated = delegated;
+  return next;
 }
 
 function currentWaveOf(session: HotSeatOffseasonState): OffseasonWave | null {

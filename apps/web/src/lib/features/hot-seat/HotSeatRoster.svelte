@@ -12,7 +12,7 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
   import HotSeatRosterList from './HotSeatRosterList.svelte';
   import HotSeatRosterMoves from './HotSeatRosterMoves.svelte';
@@ -36,12 +36,12 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
@@ -330,7 +330,7 @@
           aria-labelledby="hs-roster-view-tab-moves"
           class="hs-tab-panel min-w-0"
         >
-          <HotSeatRosterMoves {controller} {run} />
+          <HotSeatRosterMoves {run} />
         </div>
       {:else}
         <div

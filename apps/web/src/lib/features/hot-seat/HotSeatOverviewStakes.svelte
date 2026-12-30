@@ -6,10 +6,10 @@
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import { formatMillions } from '#lib/format.js';
-  import HotSeatOverallRing from './HotSeatOverallRing.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     capPresentationForState,
     capTierLabel,
@@ -24,12 +24,12 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
@@ -165,7 +165,7 @@
                 ? 'var(--hs-bad)'
                 : 'var(--hs-line)'}
           >
-            <HotSeatPortrait
+            <PlayerPortrait
               playerId={member.player?.playerId ?? ''}
               displayName={member.name}
               variant="circle"
@@ -180,10 +180,7 @@
                   style:background={moodDotColor(member.player.starPatience)}
                   aria-hidden="true"
                 ></span>
-                <HotSeatOverallRing
-                  overall={member.player.summaryRatings.overallRating}
-                  size="xs"
-                />
+                <RatingRing overall={member.player.summaryRatings.overallRating} size="xs" />
                 <span>Patience {member.player.starPatience}</span>
               </span>
             {:else}

@@ -22,6 +22,7 @@ import {
   type LeagueTrainingProfile,
 } from '../../league/health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
+import { progressionSummaryOf } from '../../progression/index.ts';
 import type { Rng } from '../../sim/rng.ts';
 import { injuryRiskMultiplier } from './prospect-identity.ts';
 import { clamp, round2 } from './util.ts';
@@ -43,6 +44,7 @@ export interface HotSeatInjurySample {
   readonly severity: HotSeatInjurySeverity;
   readonly gamesOut: number;
   readonly seasonEnding: boolean;
+  readonly careerEnding?: boolean;
   readonly label: string;
 }
 
@@ -308,12 +310,137 @@ export function sampleHotSeatInjury(
     durationScale: training.durationScale,
     seasonEndingGames: HOT_SEAT_MAX_INJURY_GAMES,
   });
+  let careerEnding = false;
+  if (outcome.seasonEnding) {
+    let chance = 0.06;
+    if (input.player.age >= 36) chance += 0.24;
+    else if (input.player.age >= 33) chance += 0.12;
+    else if (input.player.age >= 30) chance += 0.04;
+    else if (input.player.age <= 24) chance *= 0.45;
+    if (durability.historyTier === 'major-red-flag') chance += 0.08;
+    else if (durability.historyTier === 'recurrent') chance += 0.04;
+    if (durability.effectiveRating < 55) chance += 0.06;
+    if ((input.player.identity?.injuryGamesMissed ?? 0) >= 120) chance += 0.05;
+    if (input.player.identity?.traits.includes('iron-man')) chance *= 0.4;
+    const isCatastrophicLabel = /achilles|acl/i.test(outcome.label);
+    if (isCatastrophicLabel) chance *= 1.4;
+    careerEnding = rng.chance(clamp(chance, 0.01, 0.5));
+  }
   return {
     severity: outcome.severity,
     gamesOut: outcome.gamesOut,
     seasonEnding: outcome.seasonEnding,
+    ...(careerEnding ? { careerEnding: true } : {}),
     label: outcome.label,
   };
+}
+
+/**
+ * Permanent wear from serious injuries: long-term knocks shave durability,
+ * while season-ending tears can cost a step of speed/vertical and accelerate
+ * long-term fragility (older players and Achilles/ACL tears feel it most).
+ */
+export function applyPermanentInjuryWear(
+  player: HotSeatPlayer,
+  outcome: HotSeatInjurySample,
+  rng: Rng,
+): void {
+  if (outcome.severity === 'day-to-day' || outcome.severity === 'short-term') return;
+  if (outcome.careerEnding === true) {
+    player.durability = {
+      ...player.durability,
+      rating: 45,
+    };
+    return;
+  }
+  const durabilityDrop =
+    outcome.severity === 'season-ending'
+      ? rng.nextInt(3, 5)
+      : rng.chance(0.55)
+        ? rng.nextInt(1, 2)
+        : 1;
+  player.durability = {
+    ...player.durability,
+    rating: clamp(Math.round(player.durability.rating - durabilityDrop), 45, 95),
+  };
+  if (outcome.severity !== 'season-ending') return;
+  const ageScale = player.age >= 32 ? 1.5 : player.age >= 28 ? 1.15 : 0.75;
+  const isLowerLegTear = /achilles|acl|meniscus|ankle|foot/i.test(outcome.label);
+  const speedLoss = Math.max(
+    1,
+    Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale),
+  );
+  const verticalLoss = Math.max(
+    1,
+    Math.round((isLowerLegTear ? rng.nextInt(1, 4) : rng.nextInt(0, 2)) * ageScale),
+  );
+  const before = progressionSummaryOf(
+    player.detailedRatings,
+    player.tendencies,
+    player.positions.playable,
+  );
+  const nextRatings = {
+    ...player.detailedRatings,
+    speed: clamp(player.detailedRatings.speed - speedLoss, 20, 99),
+    vertical: clamp(player.detailedRatings.vertical - verticalLoss, 20, 99),
+  };
+  const after = progressionSummaryOf(nextRatings, player.tendencies, player.positions.playable);
+  player.detailedRatings = nextRatings;
+  const overallDelta = after.overall - before.overall;
+  const offenseDelta = after.offense - before.offense;
+  const defenseDelta = after.defense - before.defense;
+  player.summaryRatings = {
+    overallRating: clamp(Math.round(player.summaryRatings.overallRating + overallDelta), 40, 99),
+    offenseRating: clamp(Math.round(player.summaryRatings.offenseRating + offenseDelta), 40, 99),
+    defenseRating: clamp(Math.round(player.summaryRatings.defenseRating + defenseDelta), 40, 99),
+  };
+}
+
+/**
+ * Offseason rehab carryover: severe late-season injuries don't magically vanish
+ * on opening night. Subtracts ~48 games worth of summer recovery; players
+ * who finish rehab over the summer still open camp with light rust.
+ */
+export function carryOverHotSeatHealthForNewSeason(
+  previous: HotSeatPlayerHealth | undefined,
+  playerId: HotSeatPlayerHealth['playerId'],
+  offseasonRecoveryGames = 48,
+): HotSeatPlayerHealth {
+  const fresh = emptyHotSeatPlayerHealth(playerId);
+  if (previous === undefined) return fresh;
+  normalizeHotSeatPlayerHealth(previous);
+  if (previous.careerEnding === true) {
+    return {
+      ...fresh,
+      injuryGamesRemaining: HOT_SEAT_MAX_INJURY_GAMES,
+      injuryLabel: previous.injuryLabel,
+      injurySeverity: 'season-ending',
+      careerEnding: true,
+    };
+  }
+  if (previous.injuryGamesRemaining <= 0) return fresh;
+  const remaining = previous.injuryGamesRemaining - offseasonRecoveryGames;
+  if (remaining > 0) {
+    return {
+      ...fresh,
+      injuryGamesRemaining: clamp(Math.round(remaining), 1, HOT_SEAT_MAX_INJURY_GAMES),
+      injuryLabel: previous.injuryLabel,
+      injurySeverity:
+        previous.injurySeverity ?? hotSeatInjurySeverityFromGames(Math.round(remaining)),
+    };
+  }
+  // Recovered over the summer, but severe injuries leave opening-night rust.
+  if (previous.injurySeverity === 'season-ending' || previous.injurySeverity === 'long-term') {
+    const games = previous.injurySeverity === 'season-ending' ? 3 : 1;
+    const rust = previous.injurySeverity === 'season-ending' ? 24 : 10;
+    return {
+      ...fresh,
+      returnGamesRemaining: games,
+      returnRust: rust,
+      minutesLimit: null,
+    };
+  }
+  return fresh;
 }
 
 export function applyHotSeatInjuryToHealth(
@@ -325,6 +452,8 @@ export function applyHotSeatInjuryToHealth(
   health.injuryGamesRemaining = outcome.seasonEnding ? HOT_SEAT_MAX_INJURY_GAMES : gamesOut;
   health.injuryLabel = outcome.label;
   health.injurySeverity = outcome.severity;
+  if (outcome.careerEnding === true) health.careerEnding = true;
+  else delete health.careerEnding;
   health.returnGamesRemaining = 0;
   health.returnRust = 0;
   health.minutesLimit = null;
@@ -497,6 +626,7 @@ export function createHotSeatInjuryEvent(input: {
     period: inGame?.period ?? null,
     clockSeconds: inGame?.clockSeconds ?? null,
     seasonEnding: input.outcome.seasonEnding,
+    ...(input.outcome.careerEnding === true ? { careerEnding: true } : {}),
   };
 }
 

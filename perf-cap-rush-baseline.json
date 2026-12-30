@@ -1,0 +1,257 @@
+{
+  "schemaVersion": 1,
+  "command": "cap-rush benchmark",
+  "environment": {
+    "node": "v26.12.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 12,
+    "fingerprint": "v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|m3-2010s-v1|8bb72b1ae0d114e6b830ac87c2d736d70fecc05b874264c313bcf4d120e7e3c8"
+  },
+  "engineVersion": "m3-engine-v30",
+  "dataVersion": "m26-ratings-v7.1",
+  "profileVersion": "m3-2010s-v1",
+  "bracketHash": "8bb72b1ae0d114e6b830ac87c2d736d70fecc05b874264c313bcf4d120e7e3c8",
+  "fixture": "packaged-2010s-v1",
+  "samples": 20,
+  "policies": [
+    {
+      "policy": "balanced",
+      "payrollDollars": 119324000,
+      "payrollStatus": "under-cap",
+      "counts": {
+        "userSeasonGames": 82,
+        "leagueGames": 1148,
+        "standingsGames": 1230,
+        "postseasonUserGames": 12,
+        "postseasonAiGames": 73,
+        "postseasonSteps": 28,
+        "postseasonRounds": 4
+      },
+      "phases": {
+        "seasonSimulate": {
+          "sampleCount": 20,
+          "medianMs": 175.05,
+          "p95Ms": 211.5,
+          "minMs": 151.46,
+          "maxMs": 218.41
+        },
+        "seasonAccept": {
+          "sampleCount": 20,
+          "medianMs": 24.08,
+          "p95Ms": 32.09,
+          "minMs": 19.06,
+          "maxMs": 34.34
+        },
+        "leagueSimulate": {
+          "sampleCount": 20,
+          "medianMs": 624.76,
+          "p95Ms": 686.39,
+          "minMs": 559.61,
+          "maxMs": 764.96
+        },
+        "leagueAccept": {
+          "sampleCount": 20,
+          "medianMs": 24.71,
+          "p95Ms": 33.84,
+          "minMs": 19.71,
+          "maxMs": 35.94
+        },
+        "seasonFinalize": {
+          "sampleCount": 20,
+          "medianMs": 0.31,
+          "p95Ms": 0.59,
+          "minMs": 0.23,
+          "maxMs": 1.45
+        },
+        "standings": {
+          "sampleCount": 20,
+          "medianMs": 6,
+          "p95Ms": 8.24,
+          "minMs": 3.92,
+          "maxMs": 8.51
+        },
+        "postseasonStep": {
+          "sampleCount": 20,
+          "medianMs": 0.25,
+          "p95Ms": 0.64,
+          "minMs": 0.19,
+          "maxMs": 0.66
+        },
+        "postseasonSimulate": {
+          "sampleCount": 20,
+          "medianMs": 124.49,
+          "p95Ms": 144.45,
+          "minMs": 102.78,
+          "maxMs": 167.14
+        },
+        "postseasonAccept": {
+          "sampleCount": 20,
+          "medianMs": 81.62,
+          "p95Ms": 106.47,
+          "minMs": 74.05,
+          "maxMs": 108.42
+        },
+        "postseasonFinalize": {
+          "sampleCount": 20,
+          "medianMs": 1.4,
+          "p95Ms": 1.88,
+          "minMs": 1.25,
+          "maxMs": 2.15
+        },
+        "seasonTotal": {
+          "sampleCount": 20,
+          "medianMs": 872.01,
+          "p95Ms": 948.04,
+          "minMs": 754.52,
+          "maxMs": 1046.61
+        },
+        "postseasonTotal": {
+          "sampleCount": 20,
+          "medianMs": 210.26,
+          "p95Ms": 248.08,
+          "minMs": 178.39,
+          "maxMs": 257.69
+        },
+        "total": {
+          "sampleCount": 20,
+          "medianMs": 1076.48,
+          "p95Ms": 1166.52,
+          "minMs": 939.38,
+          "maxMs": 1284.67
+        }
+      },
+      "markers": {
+        "championTeamId": "cavaliers",
+        "userOutcome": "eliminated",
+        "seasonLastResultDigest": "3277eb07c36d46db9bccc96dc4355477",
+        "isolations": 0,
+        "strikes": 0,
+        "consistentAcrossSamples": true
+      },
+      "auditFailures": 0
+    },
+    {
+      "policy": "premium",
+      "payrollDollars": 174659000,
+      "payrollStatus": "second-apron",
+      "counts": {
+        "userSeasonGames": 82,
+        "leagueGames": 1148,
+        "standingsGames": 1230,
+        "postseasonUserGames": 22,
+        "postseasonAiGames": 71,
+        "postseasonSteps": 27,
+        "postseasonRounds": 4
+      },
+      "phases": {
+        "seasonSimulate": {
+          "sampleCount": 20,
+          "medianMs": 205.27,
+          "p95Ms": 257.69,
+          "minMs": 168.48,
+          "maxMs": 295.34
+        },
+        "seasonAccept": {
+          "sampleCount": 20,
+          "medianMs": 32.54,
+          "p95Ms": 48.9,
+          "minMs": 24.65,
+          "maxMs": 52.56
+        },
+        "leagueSimulate": {
+          "sampleCount": 20,
+          "medianMs": 728.89,
+          "p95Ms": 942.35,
+          "minMs": 583.2,
+          "maxMs": 1008.15
+        },
+        "leagueAccept": {
+          "sampleCount": 20,
+          "medianMs": 36.03,
+          "p95Ms": 60.71,
+          "minMs": 25.92,
+          "maxMs": 62.6
+        },
+        "seasonFinalize": {
+          "sampleCount": 20,
+          "medianMs": 0.35,
+          "p95Ms": 0.51,
+          "minMs": 0.29,
+          "maxMs": 0.56
+        },
+        "standings": {
+          "sampleCount": 20,
+          "medianMs": 5.18,
+          "p95Ms": 6.63,
+          "minMs": 4.58,
+          "maxMs": 7.81
+        },
+        "postseasonStep": {
+          "sampleCount": 20,
+          "medianMs": 0.26,
+          "p95Ms": 0.44,
+          "minMs": 0.21,
+          "maxMs": 0.46
+        },
+        "postseasonSimulate": {
+          "sampleCount": 20,
+          "medianMs": 156.53,
+          "p95Ms": 251.06,
+          "minMs": 125.08,
+          "maxMs": 268.49
+        },
+        "postseasonAccept": {
+          "sampleCount": 20,
+          "medianMs": 103,
+          "p95Ms": 144.67,
+          "minMs": 91.91,
+          "maxMs": 237.82
+        },
+        "postseasonFinalize": {
+          "sampleCount": 20,
+          "medianMs": 1.6,
+          "p95Ms": 2.31,
+          "minMs": 1.41,
+          "maxMs": 2.51
+        },
+        "seasonTotal": {
+          "sampleCount": 20,
+          "medianMs": 1016.97,
+          "p95Ms": 1315.05,
+          "minMs": 807.51,
+          "maxMs": 1425.76
+        },
+        "postseasonTotal": {
+          "sampleCount": 20,
+          "medianMs": 291.69,
+          "p95Ms": 393.76,
+          "minMs": 218.7,
+          "maxMs": 479.85
+        },
+        "total": {
+          "sampleCount": 20,
+          "medianMs": 1345.59,
+          "p95Ms": 1708.8,
+          "minMs": 1053.75,
+          "maxMs": 1745.62
+        }
+      },
+      "markers": {
+        "championTeamId": "blazers",
+        "userOutcome": "champion",
+        "seasonLastResultDigest": "6267cb2f6b13293bc304cdbd5a39843f",
+        "isolations": 0,
+        "strikes": 658,
+        "consistentAcrossSamples": true
+      },
+      "auditFailures": 0
+    }
+  ],
+  "baselineComparison": {
+    "status": "not-requested",
+    "fingerprintMatched": false,
+    "baselineFingerprint": null,
+    "regressions": []
+  }
+}

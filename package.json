@@ -23,7 +23,7 @@
     "static": "bun run check && bun run lint",
     "verify": "bun scripts/verify-agent.mjs",
     "verify:fast": "bun scripts/verify-agent.mjs --fast",
-    "verify:ci": "bun run static && bun run test:run",
+    "verify:ci": "bun scripts/verify-agent.mjs --all --json",
     "check:watch:web": "bun run --filter @hoop-rush/web check:watch",
     "test:watch:web": "bun run --filter @hoop-rush/web test",
     "test:watch:engine": "bun run --filter @hoop-rush/engine test",

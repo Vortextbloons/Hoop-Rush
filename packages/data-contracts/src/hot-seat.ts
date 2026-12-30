@@ -702,6 +702,7 @@ export const hotSeatInjuryEventSchema = z.object({
   period: z.number().int().min(0).max(12).nullable().optional(),
   clockSeconds: z.number().min(0).max(720).nullable().optional(),
   seasonEnding: z.boolean().optional(),
+  careerEnding: z.boolean().optional(),
 });
 export type HotSeatInjuryEvent = z.infer<typeof hotSeatInjuryEventSchema>;
 
@@ -868,6 +869,7 @@ export const hotSeatPlayerHealthSchema = z.object({
   injuryGamesRemaining: nonnegativeInt.max(HOT_SEAT_MAX_INJURY_GAMES),
   injuryLabel: z.string().min(1).max(64).nullable(),
   injurySeverity: hotSeatInjurySeveritySchema.nullable().optional(),
+  careerEnding: z.boolean().optional(),
   gamesMissed: nonnegativeInt,
   totalMinutes: z.number().min(0),
   gamesPlayed: nonnegativeInt,
@@ -1148,6 +1150,7 @@ export const hotSeatRetirementRecordSchema = z.object({
   age: z.number().int().min(16).max(60),
   overall: z.number().int().min(0).max(100),
   seasonKey: seasonKeySchema,
+  reason: z.string().min(1).max(120).optional(),
 });
 export type HotSeatRetirementRecord = z.infer<typeof hotSeatRetirementRecordSchema>;
 

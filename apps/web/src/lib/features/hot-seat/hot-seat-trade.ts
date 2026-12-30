@@ -139,35 +139,7 @@ export function liveHotSeatIncomingOffers(run: HotSeatState): readonly HotSeatIn
   return hotSeatPendingIncomingOffers(run);
 }
 
-export type HotSeatOffseasonPrimaryAction =
-  | { readonly kind: 'review-live-offers'; readonly count: number }
-  | { readonly kind: 'continue-to-progression' }
-  | { readonly kind: 'open-offseason' }
-  | { readonly kind: 'start-offseason' }
-  | { readonly kind: 'auto-complete' };
-
-/**
- * Primary action for the options/extensions/free-agency phase. A completed
- * offseason can be held open by a just-landed live offer: while one is
- * live the only primary move is reviewing it (advancing first forfeits
- * it in the engine). Once it is answered — accepted, declined, or edited
- * into a settled counter — the completed session continues straight to
- * progression, wherever the user is standing in the hub.
- */
-export function offseasonPrimaryActionOf(input: {
-  readonly offseasonCompleted: boolean;
-  readonly offseasonStarted: boolean;
-  readonly liveOfferCount: number;
-  readonly inOffseasonView: boolean;
-}): HotSeatOffseasonPrimaryAction {
-  if (input.liveOfferCount > 0) {
-    return { kind: 'review-live-offers', count: input.liveOfferCount };
-  }
-  if (input.offseasonCompleted) return { kind: 'continue-to-progression' };
-  if (!input.inOffseasonView) return { kind: 'open-offseason' };
-  if (!input.offseasonStarted) return { kind: 'start-offseason' };
-  return { kind: 'auto-complete' };
-}
+export { offseasonPrimaryActionOf, type HotSeatOffseasonPrimaryAction } from '@hoop-rush/engine';
 
 export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
   untouchable: 'Untouchable',

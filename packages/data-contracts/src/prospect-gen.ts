@@ -103,11 +103,11 @@ export const bloodlineParentSchema = z
     displayName: z.string().min(1).max(96),
     surname: z.string().min(1).max(48),
     region: prospectRegionSchema,
-    heritage: portraitHeritageBucketSchema,
+    regionBucket: portraitHeritageBucketSchema,
     primaryPosition: positionSchema,
     signatureTrait: z.string().min(1).max(64),
     eraLabel: z.string().min(1).max(48),
-    lookFamily: z.string().min(1).max(48).nullable(),
+    familyPoolTag: z.string().min(1).max(48).nullable(),
     portraitId: z.string().min(1).max(64).nullable(),
   })
   .strict();

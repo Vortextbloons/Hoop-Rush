@@ -1,23 +1,12 @@
 import type {
-  EraSimulationProfile,
   HotSeatCommand,
   HotSeatCommandRejection,
   HotSeatGamePlayback,
   HotSeatState,
 } from '@hoop-rush/data-contracts';
-import type { EngineContext } from '../../../sim/kernel.ts';
+import type { HotSeatCommandEnvironment, HotSeatCommandOutcome } from '../command-results.ts';
 
-export interface HotSeatCommandEnvironment {
-  readonly nowIso: string;
-  readonly profile: EraSimulationProfile;
-  readonly context: EngineContext;
-  readonly historicalCatalog?: import('../scenarios/types.ts').HotSeatHistoricalCatalog;
-}
-
-export interface HotSeatCommandOutcome {
-  readonly state: HotSeatState;
-  readonly result: import('@hoop-rush/data-contracts').HotSeatCommandResult;
-}
+export type { HotSeatCommandEnvironment, HotSeatCommandOutcome };
 
 export interface CommandSuccess {
   readonly ok: true;

@@ -40,9 +40,7 @@ Commands:
                           --mentorship <none|standard|elite>  Veteran mentorship boost (default standard)
                           --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)
                           --verbose             Include hidden potential ceilings and source metadata
-  cap-rush benchmark
-                        --samples --policy --baseline --write-baseline --format --verbose
-                        (no help entry yet)
+  cap-rush benchmark     Cap Rush phase timings. (Prefer: perf cap-rush.)
   sim game               Simulate one game from a fixture with an explicit seed.
                           --input <fixture-id>   equal|strong-medium|strong-weak (default none)
                           --seed <hex>           Explicit game seed (required)
@@ -90,6 +88,24 @@ Commands:
                          strength percentiles and median, schedule counts and repeats,
                          and schedule regeneration.
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)
+  classic audit          Validate the classic draft catalog and a seeded draft.
+                          --seed <hex>          Draft seed (default derived)
+                          --samples N         Pools to coverage-check (default all)
+                          --manifest <path>     Manifest path
+  sandbox audit          Convert every packaged pool player via the sandbox
+                          adapter and schema-validate the simulation player.
+                          --samples N         Pools to check (default all)
+                          --manifest <path>     Manifest path
+  rewrite audit          Create a seeded run per scenario, advance slots,
+                          and check schedule accounting + determinism.
+                          --seed <hex>          Base seed (default derived per scenario)
+                          --slots N           Regular slots per scenario (default 1, max 10)
+                          --samples N         Scenarios to check (default all)
+                          --manifest <path>     Manifest path
+  full-court audit       Validate draft catalog coverage, health profiles,
+                          and a seeded draft-pool draw.
+                          --seed <hex>          Draft seed (default derived)
+                          --manifest <path>     Manifest path
   lab draft              Simulate a seeded two-round draft night from the
                          packaged draft catalog for a rookie class year.
                          --class <year>       Rookie class year (default 2024)
@@ -106,11 +122,85 @@ Commands:
                          motivation tags, and the star patience stress test.
                          --season <year>      Starting season year, 2002-2026 (default 2026)
                          --seed <n|hex>       Run seed; integers derive a hex seed
+  lab hot-seat           Run a headless multi-year Hot Seat clock through all six
+                         phases (regular season, playoffs, lottery/draft, options/
+                         extensions/free agency, progression/retirements, next season)
+                         and print the mandate header, GM ledger, and A+..F report card.
+                         --seed <n|hex>       Run seed (folder default 1)
+                         --years <4|5>        Hot Seat clock length (default 4; scenarios fix it at 4)
+                         --teams <even 6..30> League size for smoke/lab runs (default 30)
+                         --team <franchiseId> User franchise (default first selected team)
+                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
+                         --scenario <id>      Historical run: okc-2012|phi-2013|bkn-2013|sas-2023
+                                              (30-team league, scenario user team/mandate/clock,
+                                              era profile by season year, featured core players
+                                              are never shopped by the hands-off auto GM)
+                         --scenario-catalog <path>
+                                              Historical catalog JSON (default
+                                              apps/web/static/data/hot-seat/catalog.json)
+                         Hands-off audit sweep (5 seeds per scenario, deterministic):
+                           for s in 1 2 3 4 5; do
+                             bun run hoop-rush lab hot-seat --scenario okc-2012 --seed $s --format json
+                           done
+                         (repeat with phi-2013, bkn-2013, sas-2023; a fired outcome is a
+                         legitimate terminal result, not a lab failure)
+  lab prospect-gen       Generate consecutive headless draft classes with culturally
+                         grounded names, origin-path bios/profiles, hidden arcs, and
+                         anti-clone portrait deck assignments; print class spotlights and
+                         a variety/anti-clone scorecard.
+                         --classes N          Consecutive classes to simulate (default 20, max 40)
+                         --class-size N       Prospects per class (default 15 for 20-class deck audits; 60 for full classes)
+                         --start-year YYYY    First draft class year (default 2027; classes must end by 2049)
+                         --cooldown N         Portrait retirement cooldown in years, 20-25 (default 22)
+                         --seed <n|hex>       Seed: nonnegative integer or 16-64 char hex (default 1)
+                         --deck-manifest <path>  Optional portrait deck manifest JSON (default built-in mock deck)
   benchmark              Measure pool cold/cached, warm single-game, and 82-game throughput.
                          --fixture <id> (default equal) --samples N (default 50)
                          --seed-from N --workers N
                          --baseline <path> Compare matched fingerprints at 125% + noise.
                          --write-baseline <path> Write a versioned JSON baseline.
+                         (Prefer: perf engine — canonical perf namespace, same measurement.)
+  perf report            Unified perf dashboard: engine + cap-rush benchmarks
+                          (optional --projection, --harness), plus recorded latency tracks.
+                          --samples N           Engine samples (default 50; cap-rush capped at 20)
+                          --projection          Also run the projection benchmark section
+                          --harness             Also audit the recorded harness report (.verify-report.json)
+                          --baseline <path>     Engine baseline (default ./perf-baseline.json if present)
+                          --write-baseline <p>  Write engine baseline JSON
+                          --cap-rush-baseline <p> Cap Rush baseline (default ./perf-cap-rush-baseline.json if present)
+                          --latency-path <p>    Latency latest.json (default tools/latency-harness/results/latest.json)
+                          --device-profile desktop|low-end
+                          --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
+                          (low-end simulates a weak device on this machine: CPU oversubscription,
+                          1 GB held RAM, added storage latency; calibration ops/s and work
+                          units (ops) in the output are device-independent for projection.) (device flags apply to the engine section)
+  perf engine            Engine timings (pool cold/cached, single game, 82-game).
+                          --samples N (default 50) --baseline <path> --write-baseline <path>
+                          --device-profile desktop|low-end
+                          --cpu-load-threads N --memory-pressure-mb N --storage-latency-ms N
+                          (low-end simulates a weak device on this machine: CPU oversubscription,
+                          1 GB held RAM, added storage latency; calibration ops/s and work
+                          units (ops) in the output are device-independent for projection.)
+                          (Canonical home of the former top-level 'benchmark'.)
+  perf cap-rush          Cap Rush draft/season/postseason phase timings.
+                          --samples N --cap-rush-baseline <path> --write-baseline <path> --policy <name>
+                          (Canonical home of the former 'cap-rush benchmark'.)
+  perf projection        Projection model lineup scoring timings.
+                          --samples N (default 500) --era <eraId> --model <path> --manifest <path>
+                          (Canonical home of the former 'projection benchmark'.)
+  perf latency           Summarize recorded multiplayer latency tracks.
+                          --run               Run the Docker latency harness first (needs local Supabase)
+                          --latency-path <p>  Results latest.json path
+  perf harness           Audit the test/verify harness itself from the last verify run:
+                          phase shares (format/check/lint/test), slowest tasks & test files
+                          (bun .bun-test-timings.json), cache warmth, and baseline regressions.
+                          --run                 Run bun verify --all --json first (takes minutes)
+                          --verify-report <p>   Verify report path (default ./.verify-report.json)
+                          --baseline <p>        Harness baseline (default ./perf-harness-baseline.json if present)
+                          --write-baseline <p>  Write current timings as the baseline JSON
+                          --top N               Slowest tasks / test files listed (default 10)
+                          Pass = audit succeeded (report readable, no baseline regression);
+                          verify pass/fail itself is in totals.failed.
   replay                 Reproduce a saved game input and compare with an expected result.
                          --input <game-input.json> --expected <game-result.json>
   calibrate run          Compare seeded batches against the frozen era profile targets.
@@ -133,9 +223,7 @@ Commands:
   projection validate
                         --manifest --model --samples --era --out --validate --write-model --format --verbose
                         (no help entry yet)
-  projection benchmark
-                        --manifest --model --era --samples --format --verbose
-                        (no help entry yet)
+  projection benchmark   Projection scoring timings. (Prefer: perf projection.)
   import ratings         Derive ratings/tendencies/traits/contracts from fetched
                          raw-data roster + season-stats (Python stays the fetch
                          layer only). --seasons 2024-25,2023-24 (comma-separated)

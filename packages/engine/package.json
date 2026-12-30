@@ -15,10 +15,10 @@
     "lint:type": "ESLINT_TYPE_CHECK=1 eslint --quiet --cache --cache-location .eslintcache.typecheck .",
     "lint:fix": "eslint --fix .",
     "test": "bun test --watch --isolate --timeout 45000 --retry 1",
-    "test:run": "bun test --parallel=4 --only-failures --dots --timeout 45000 --retry 1",
-    "test:changed": "bun test --changed=origin/main --parallel=4 --only-failures --dots --timeout 45000 --retry 1",
+    "test:run": "bun test --timings=.bun-test-timings.json --update-timings --parallel=4 --only-failures --dots --timeout 45000 --retry 1",
+    "test:changed": "bun test --timings=.bun-test-timings.json --update-timings --changed=origin/main --parallel=4 --only-failures --dots --timeout 45000 --retry 1",
     "test:slow": "bun test --only-failures --dots --timeout 120000 ./src/modes/cap-rush/multiplayer/shared-league.slow-test.ts",
-    "test:coverage": "bun test --coverage --parallel=4 --only-failures --dots --timeout 45000 --retry 1"
+    "test:coverage": "bun test --timings=.bun-test-timings.json --update-timings --coverage --parallel=4 --only-failures --dots --timeout 45000 --retry 1"
   },
   "dependencies": {
     "@hoop-rush/data-contracts": "workspace:*"

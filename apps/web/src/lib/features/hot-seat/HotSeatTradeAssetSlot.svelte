@@ -2,8 +2,8 @@
   import type { HotSeatDraftAsset, HotSeatPlayer } from '@hoop-rush/data-contracts';
   import { Check, Lock, Plus, Ticket } from '@lucide/svelte';
   import { formatMoneyForScenario, assetShortLabel } from './hot-seat-presentation.js';
-  import HotSeatOverallRing from './HotSeatOverallRing.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { tradeBlockTagLabel } from './hot-seat-trade.js';
 
   let {
@@ -61,7 +61,7 @@
 >
   <span class="trade-slot-avatar" aria-hidden="true">
     {#if kind === 'player' && player !== null}
-      <HotSeatPortrait
+      <PlayerPortrait
         playerId={player.playerId}
         displayName={player.displayName}
         variant="circle"
@@ -104,7 +104,7 @@
 
   <span class="trade-slot-trailing">
     {#if kind === 'player' && ovr !== null}
-      <HotSeatOverallRing overall={ovr} size="sm" />
+      <RatingRing overall={ovr} size="sm" />
     {/if}
     <span class="trade-slot-action" aria-hidden="true">
       {#if selected}

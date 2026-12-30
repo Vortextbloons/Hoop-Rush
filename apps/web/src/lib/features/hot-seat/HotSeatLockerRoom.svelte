@@ -19,8 +19,8 @@
   import { PROMISE_OPPORTUNITY_GAMES, evaluateUserMoraleBoard } from '@hoop-rush/engine';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatHealthControls from './HotSeatHealthControls.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     moodDotColor,
     moraleTone,
@@ -41,12 +41,12 @@
   const RECENT_INCIDENT_LIMIT = 8;
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   type AlertTone = 'info' | 'warning' | 'danger';
   type MeterTone = 'positive' | 'warning' | 'negative';
@@ -65,8 +65,8 @@
   const healthPlayers = $derived(teamHealth?.players ?? {});
 
   const patienceBoard = $derived(controller.patienceBoard);
-  const patienceLoading = $derived(controller.queryLoading['patience'] === true);
-  const patienceError = $derived(controller.queryErrors['patience'] ?? null);
+  const patienceLoading = $derived(controller.queryLoading['patienceBoard'] === true);
+  const patienceError = $derived(controller.queryErrors['patienceBoard'] ?? null);
   const userPatience = $derived(
     (patienceBoard?.players.filter((player) => player.teamId === run.userTeamId) ?? []).sort(
       (left, right) => left.patience - right.patience,
@@ -222,7 +222,7 @@
     </div>
   </Panel>
 
-  <HotSeatHealthControls {controller} {run} />
+  <HotSeatHealthControls {run} />
 
   <Panel
     as="section"
@@ -275,7 +275,7 @@
           {@const overall = Math.round(developmentPlayer.summaryRatings.overallRating)}
           <div class="flex min-w-0 items-center gap-2.5">
             <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={developmentPlayer.playerId}
                 displayName={developmentPlayer.displayName}
                 variant="circle"
@@ -407,7 +407,7 @@
           <div class="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <span class="inline-flex min-w-0 items-center gap-2">
               <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={row.playerId}
                   displayName={row.displayName}
                   variant="circle"
@@ -557,7 +557,7 @@
                 <span
                   class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]"
                 >
-                  <HotSeatPortrait
+                  <PlayerPortrait
                     playerId={player.playerId}
                     displayName={player.displayName}
                     variant="circle"
@@ -689,7 +689,7 @@
           <li class="hs-locker-workload-row" data-injured={row.injured ? 'true' : undefined}>
             <div class="flex min-w-0 items-center gap-2.5">
               <span class="h-9 w-9 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={row.player.playerId}
                   displayName={row.player.displayName}
                   variant="circle"

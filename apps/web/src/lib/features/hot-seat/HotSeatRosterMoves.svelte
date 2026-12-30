@@ -19,23 +19,23 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import { formatPositions } from '#lib/player-positions.js';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     deadMoneyDollarsOf,
     formatMoneyForScenario,
     userRosterOf,
   } from './hot-seat-presentation.js';
   import { rosterSlotLabelOf, tenDayGamesRemainingOf } from './hot-seat-roster-presenter.js';
-  import HotSeatOverallRing from './HotSeatOverallRing.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
   const counts = $derived(rosterCountsForTeam(run, run.userTeamId));
@@ -291,7 +291,7 @@
               <span
                 class="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]"
               >
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={player.playerId}
                   displayName={player.displayName}
                   variant="circle"
@@ -305,7 +305,7 @@
                 </span>
               </span>
             </span>
-            <HotSeatOverallRing
+            <RatingRing
               overall={Math.max(0, Math.min(100, Math.round(player.summaryRatings.overallRating)))}
               size="sm"
             />
@@ -407,7 +407,7 @@
         <li class="hs-agent-row">
           <span class="hs-agent-main">
             <span class="h-10 w-10 shrink-0 overflow-hidden rounded-full bg-[var(--hs-surface-2)]">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={player.playerId}
                 displayName={player.displayName}
                 variant="circle"

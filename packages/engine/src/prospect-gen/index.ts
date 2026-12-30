@@ -43,6 +43,8 @@ export {
 } from './dynasty.ts';
 export {
   MOCK_HERO_PORTRAITS_PER_HERITAGE,
+  MOCK_HERO_PORTRAITS_PER_REGION,
+  MOCK_PORTRAIT_DECK_ID,
   MOCK_STANDARD_PORTRAIT_COUNTS,
   createMockPortraitDeckManifest,
 } from './mock-deck.ts';
@@ -68,9 +70,11 @@ export {
 } from './names.ts';
 export {
   HERITAGE_FALLBACK_ORDER,
+  REGION_BUCKET_FALLBACK_ORDER,
   countPortraitDeckTags,
   createPortraitDeckState,
   dealClassPortraits,
+  lotteryPickCountFor,
   retirePortraitDealsBeforeYear,
   rollPortraitRecipe,
   type DealClassPortraitsInput,
@@ -78,7 +82,14 @@ export {
   type PortraitDealCandidate,
   type PortraitDealRecord,
   type PortraitDeckState,
+  type PortraitFallbackEvent,
 } from './portrait-deck.ts';
+export {
+  DEFAULT_PORTRAIT_BLUEPRINT_HEADROOM_PCT,
+  buildPortraitGenerationBlueprint,
+  fillPortraitPromptTemplate,
+  type BuildPortraitGenerationBlueprintInput,
+} from './portrait-blueprint.ts';
 export {
   POSITION_ORDER,
   draftSkillsOf,

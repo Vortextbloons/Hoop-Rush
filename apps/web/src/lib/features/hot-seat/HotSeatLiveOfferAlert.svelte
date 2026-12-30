@@ -3,7 +3,7 @@
   import { ArrowLeftRight, ArrowRight, Clock } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
   import {
     incomingOfferExpiryLabel,
@@ -12,12 +12,12 @@
   } from './hot-seat-trade.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const inTradeRoom = $derived(
     controller.activeTab === 'office' && controller.frontOfficeSection === 'trade',

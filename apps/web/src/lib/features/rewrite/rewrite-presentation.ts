@@ -40,13 +40,6 @@ export function formatRewriteShortDate(seasonKey: string, dayOffset: number): st
   return formatSeasonShortDateFromDate(rewriteCalendarDate(seasonKey, dayOffset));
 }
 
-export function overallRingColor(ovr: number): string {
-  if (ovr >= 90) return '#d4f536';
-  if (ovr >= 82) return '#4ade80';
-  if (ovr >= 74) return '#f5b82e';
-  return '#94a3b8';
-}
-
 export type RewriteAwardBoard = ReturnType<typeof rewriteAwards>['awards'][number];
 export type RewriteTeamStats = ReturnType<typeof rewriteTeamStats>;
 
@@ -178,7 +171,9 @@ export function scenarioYearParts(seasonKey: string): {
 }
 
 export function themeVars(scenario: Pick<RewriteScenario, 'colors'>): string {
-  return `--rw-accent:${scenario.colors.primary};--rw-accent-2:${scenario.colors.secondary};`;
+  const primary = scenario.colors.primary;
+  const secondary = scenario.colors.secondary;
+  return `--rw-accent:${primary};--rw-accent-2:${secondary};--ui-accent:${primary};--ui-accent-2:${secondary};--ui-accent-ink:#f8f9fb;--ui-accent-text:color-mix(in oklab, ${primary} 58%, #f8f9fb);--ui-accent-soft:color-mix(in oklab, ${primary} 16%, transparent);--ui-accent-border:color-mix(in oklab, ${primary} 52%, transparent);`;
 }
 
 export function teamOf(scenario: RewriteScenario, teamId: string): RewriteTeam {

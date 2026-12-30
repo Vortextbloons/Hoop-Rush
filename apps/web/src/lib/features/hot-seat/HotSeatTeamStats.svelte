@@ -11,7 +11,7 @@
   import StatGrid from '#lib/components/ui/StatGrid.svelte';
   import StatTile from '#lib/components/ui/StatTile.svelte';
   import { formatImpact } from '#lib/player-impact.js';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { buildHotSeatPlayerProduction, buildHotSeatTeamStats } from './hot-seat-team-stats.ts';
   import {
     teamColorsOf,
@@ -266,7 +266,7 @@
                     >
                       <span class="hs-player-cell-name">
                         <span class="hs-player-face">
-                          <HotSeatPortrait
+                          <PlayerPortrait
                             playerId={player.playerId}
                             displayName={player.displayName}
                             variant="circle"
@@ -337,7 +337,7 @@
                     onclick={() => (selectedPlayerId = player.playerId)}
                   >
                     <span class="hs-impact-face">
-                      <HotSeatPortrait
+                      <PlayerPortrait
                         playerId={player.playerId}
                         displayName={player.displayName}
                         variant="circle"
@@ -408,7 +408,7 @@
   >
     {#snippet portrait()}
       <span class="hs-impact-dialog-portrait">
-        <HotSeatPortrait
+        <PlayerPortrait
           playerId={selectedPlayer.playerId}
           displayName={selectedPlayer.displayName}
           variant="circle"
@@ -419,641 +419,334 @@
 {/if}
 
 <style>
-  .hs-team-stats-hero {
-    border-top: 2px solid color-mix(in oklab, var(--team-primary) 82%, var(--hs-ink));
-    background:
-      radial-gradient(
-        62% 130% at 6% 0%,
-        color-mix(in oklab, var(--team-primary) 22%, transparent) 0%,
-        transparent 62%
-      ),
-      linear-gradient(180deg, var(--hs-surface-2) 0%, var(--hs-surface-1) 100%);
-  }
-
-  .hs-team-stats-hero-top {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
-  }
-
-  .hs-team-stats-logo {
-    display: grid;
-    place-items: center;
-    flex: none;
-    padding: 0.35rem;
-  }
-
-  .hs-team-stats-footnote {
-    margin: 0.7rem 0 0;
-    color: var(--hs-dim);
-    font-size: 0.72rem;
-    line-height: 1.4;
-  }
-
+  .hs-team-stats-hero,
   .hs-team-stats-main {
     display: grid;
+    gap: 0.65rem;
     min-width: 0;
-    align-items: start;
-    gap: 1rem;
   }
-
-  @media (min-width: 1100px) {
-    .hs-team-stats-main {
-      grid-template-columns: minmax(19rem, 0.85fr) minmax(0, 1.35fr);
-    }
+  .hs-team-stats-hero-top {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
   }
-
+  .hs-team-stats-logo {
+    display: inline-grid;
+    place-items: center;
+    width: 2.4rem;
+    height: 2.4rem;
+    padding: 0.25rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    background: rgb(243 241 235 / 0.05);
+  }
+  .hs-team-stats-footnote {
+    margin: 0;
+    color: var(--hs-muted);
+    font-size: 0.64rem;
+    line-height: 1.4;
+  }
   .hs-headline-strip {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.35rem;
-    margin-top: 0.85rem;
+    gap: 0.4rem;
   }
-
   .hs-headline-cell {
     display: grid;
     gap: 0.08rem;
-    min-width: 0;
-    padding: 0.45rem 0.6rem;
+    padding: 0.45rem 0.5rem;
     border: 1px solid var(--hs-line-soft);
     border-radius: var(--hs-radius-sm);
     background: var(--hs-surface-well);
   }
-
   .hs-headline-cell span {
-    overflow: hidden;
     color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.58rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
-    text-overflow: ellipsis;
     text-transform: uppercase;
-    white-space: nowrap;
   }
-
   .hs-headline-cell strong {
     color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.35rem;
-    font-weight: 800;
-    line-height: 0.95;
+    font-family: var(--hs-font-mono);
+    font-size: 0.78rem;
     font-variant-numeric: tabular-nums;
   }
-
-  .hs-headline-cell strong.is-positive {
-    color: var(--hs-good);
+  .hs-headline-cell strong.is-positive,
+  .hs-impact-stat strong.is-positive {
+    color: #86efac;
   }
-
-  .hs-headline-cell strong.is-negative {
-    color: var(--hs-bad);
+  .hs-headline-cell strong.is-negative,
+  .hs-impact-stat strong.is-negative {
+    color: #fca5a5;
   }
-
   .hs-headline-cell em {
-    overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.625rem;
+    font-size: 0.56rem;
     font-style: normal;
-    line-height: 1.2;
-    text-overflow: ellipsis;
-    white-space: nowrap;
   }
-
   .hs-team-stats-subhead {
-    margin: 0.95rem 0 0.5rem;
-    color: var(--hs-dim);
-    font-family: var(--hs-font-mono);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.07em;
-    text-transform: uppercase;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
   }
-
   .hs-player-impact-tools {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.5rem;
-    margin-top: 0.8rem;
+    gap: 0.4rem;
   }
-
   .hs-team-stats-panel {
+    display: grid;
+    gap: 0.55rem;
     min-width: 0;
   }
-
   .hs-team-stats-panel-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
-    gap: 0.5rem 0.9rem;
+    gap: 0.5rem;
   }
-
-  .hs-player-table {
-    margin-top: 0.8rem;
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.35rem;
-    background: rgb(8 10 14 / 0.55);
-    /* Player, GP, MIN, PPG, RPG, APG, FG%, chevron — one track per cell. */
-    --hs-player-cols: minmax(0, 1fr) 2.4rem 2.9rem 3rem 3rem 3rem 3.6rem 1.25rem;
-  }
-
   .hs-player-table-head,
   .hs-player-row {
     display: grid;
-    grid-template-columns: var(--hs-player-cols);
+    grid-template-columns: minmax(0, 1.7fr) 3.2rem 3.2rem 3.2rem 3.2rem 3.2rem 2.6rem 1rem;
     align-items: center;
     gap: 0.4rem;
-    min-width: 0;
   }
-
   .hs-player-table-head {
-    padding: 0.38rem 0.55rem;
-    border-bottom: 1px solid var(--hs-line);
-    background: rgb(10 12 17 / 0.92);
-    color: var(--hs-muted);
+    padding: 0 0.5rem;
+    color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.5625rem;
+    font-size: 0.54rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-
-  .hs-player-table-head .num,
-  .hs-player-row .num {
-    text-align: right;
-  }
-
   .hs-player-list {
     display: grid;
+    gap: 0.2rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-
   .hs-player-row-item {
-    border-bottom: 1px solid var(--hs-line-soft);
+    min-width: 0;
   }
-
-  .hs-player-row-item:last-child {
-    border-bottom: 0;
-  }
-
   .hs-player-row {
     width: 100%;
-    min-height: 2.65rem;
-    padding: 0.3rem 0.55rem;
-    border: 0;
-    background: transparent;
+    padding: 0.42rem 0.5rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
     color: var(--hs-ink);
     font: inherit;
     text-align: left;
+  }
+  .hs-player-row .num {
+    text-align: right;
+  }
+  .hs-player-row:not(:disabled) {
     cursor: pointer;
-    touch-action: manipulation;
-    transition: background-color 120ms ease;
   }
-
   .hs-player-row:not(:disabled):hover {
-    background: color-mix(in oklab, var(--team-primary) 9%, transparent);
+    border-color: color-mix(in oklab, var(--hs-rim) 45%, var(--hs-line));
+    background: color-mix(in oklab, var(--hs-rim) 8%, transparent);
   }
-
   .hs-player-row:focus-visible {
-    outline: 2px solid var(--hs-rim);
-    outline-offset: -2px;
+    outline: 2px solid var(--hs-select);
+    outline-offset: 1px;
   }
-
   .hs-player-row:disabled {
-    cursor: default;
+    opacity: 0.72;
   }
-
   .hs-player-cell-name {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
     min-width: 0;
   }
-
   .hs-player-face {
-    display: block;
-    width: 2.05rem;
-    height: 2.05rem;
+    display: inline-grid;
     flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
     overflow: hidden;
-    border: 1px solid var(--hs-line);
     border-radius: 999px;
-    background: var(--hs-surface-2);
+    background: rgb(18 21 30 / 0.9);
   }
-
   .hs-player-copy {
     display: grid;
+    gap: 0.04rem;
     min-width: 0;
-    gap: 0.06rem;
   }
-
   .hs-player-name-line {
     display: flex;
-    min-width: 0;
     align-items: center;
-    gap: 0.35rem;
+    gap: 0.28rem;
+    min-width: 0;
   }
-
   .hs-player-name {
     overflow: hidden;
-    font-size: 0.82rem;
+    font-size: 0.73rem;
     font-weight: 700;
-    line-height: 1.15;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-injury-badge {
     flex: none;
+    padding: 0.04rem 0.22rem;
     border-radius: 0.16rem;
     background: rgb(239 77 77 / 0.18);
-    padding: 0.06rem 0.28rem;
     color: #fca5a5;
-    font-size: 0.5625rem;
-    font-weight: 800;
-    letter-spacing: 0.03em;
-    white-space: nowrap;
+    font-size: 0.5rem;
+    font-weight: 700;
   }
-
   .hs-player-sub {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.65rem;
-    line-height: 1.2;
+    font-size: 0.58rem;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-variant-numeric: tabular-nums;
   }
-
-  .hs-player-cell {
-    min-width: 0;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-  }
-
+  .hs-player-cell,
   .hs-player-stat {
-    font-weight: 700;
+    min-width: 0;
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
   }
-
   .hs-player-chevron {
-    display: grid;
-    place-items: center;
+    justify-self: end;
     color: var(--hs-dim);
-    transition:
-      color 120ms ease,
-      transform 120ms ease;
   }
-
   .hs-player-row:hover .hs-player-chevron {
     color: var(--hs-ink);
-    transform: translateX(2px);
   }
-
+  .hs-cell-min {
+    color: var(--hs-muted);
+  }
   .hs-impact-list {
     display: grid;
-    margin: 0.8rem 0 0;
+    gap: 0.25rem;
+    margin: 0;
     padding: 0;
     list-style: none;
   }
-
   .hs-impact-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 4rem 4rem 4rem 1rem;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.45rem;
+    padding: 0.42rem 0.5rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+  .hs-impact-row:last-child {
     border-bottom: 1px solid var(--hs-line-soft);
   }
-
-  .hs-impact-row:last-child {
-    border-bottom: 0;
-  }
-
+  .hs-impact-profile,
   .hs-impact-main {
-    display: grid;
-    grid-template-columns: 2.35rem minmax(0, 1fr) repeat(4, auto) 1rem;
+    display: flex;
     align-items: center;
-    gap: 0.65rem;
-    flex: 1 1 auto;
+    gap: 0.45rem;
     min-width: 0;
-    padding: 0.55rem 0.4rem;
     border: 0;
-    border-radius: var(--hs-radius-sm);
     background: transparent;
-    color: var(--hs-ink);
+    color: inherit;
     font: inherit;
     text-align: left;
     cursor: pointer;
-    touch-action: manipulation;
-    transition: background-color 120ms ease;
   }
-
-  .hs-impact-main:hover {
-    background: color-mix(in oklab, var(--team-primary) 10%, transparent);
+  .hs-impact-main:hover,
+  .hs-impact-profile:hover {
+    color: var(--hs-ink);
   }
-
-  .hs-impact-main:focus-visible,
-  .hs-impact-profile:focus-visible {
+  .hs-impact-profile:focus-visible,
+  .hs-impact-main:focus-visible {
     outline: 2px solid var(--hs-select);
-    outline-offset: -2px;
+    outline-offset: 2px;
   }
-
   .hs-impact-face {
-    width: 2.35rem;
-    height: 2.35rem;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
     overflow: hidden;
-    border: 1px solid var(--hs-line);
     border-radius: 999px;
-    background: var(--hs-surface-2);
+    background: rgb(18 21 30 / 0.9);
   }
-
   .hs-impact-id {
     display: grid;
-    gap: 0.1rem;
+    gap: 0.05rem;
     min-width: 0;
   }
-
   .hs-impact-id strong {
     overflow: hidden;
-    font-size: 0.9rem;
+    font-size: 0.72rem;
     font-weight: 700;
-    line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-impact-id span {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-variant-numeric: tabular-nums;
+    font-size: 0.58rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-impact-stat {
     display: grid;
     justify-items: end;
-    gap: 0.08rem;
-    min-width: 3.2rem;
-    line-height: 1;
-  }
-
-  .hs-impact-stat span {
-    color: var(--hs-dim);
-    font-size: 0.6rem;
-    font-weight: 600;
-    letter-spacing: 0.02em;
-  }
-
-  .hs-impact-stat strong {
-    font-family: var(--hs-font-display);
-    font-size: 1.05rem;
-    font-weight: 800;
+    gap: 0.05rem;
+    font-family: var(--hs-font-mono);
     font-variant-numeric: tabular-nums;
   }
-
+  .hs-impact-stat span {
+    color: var(--hs-dim);
+    font-size: 0.52rem;
+    text-transform: uppercase;
+  }
+  .hs-impact-stat strong {
+    color: var(--hs-ink);
+    font-size: 0.68rem;
+  }
   .hs-impact-stat--primary strong {
-    font-size: 1.2rem;
+    font-size: 0.8rem;
   }
-
-  .hs-impact-stat strong.is-positive {
-    color: var(--hs-good);
+  .hs-impact-stat--optional {
+    color: var(--hs-muted);
   }
-
-  .hs-impact-stat strong.is-negative {
-    color: var(--hs-bad);
-  }
-
   .hs-impact-chevron {
     color: var(--hs-dim);
   }
-
-  .hs-impact-profile {
-    flex: none;
-    padding: 0.3rem 0.55rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: transparent;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .hs-impact-profile:hover {
-    color: var(--hs-ink);
-    border-color: var(--hs-line-strong);
-  }
-
   .hs-impact-dialog-portrait {
-    display: block;
-    width: 2.75rem;
-    height: 2.75rem;
-    flex: none;
-    overflow: hidden;
-    border: 1px solid var(--hs-line);
-    border-radius: 999px;
+    display: grid;
+    place-items: center;
+    width: 4rem;
+    height: 4rem;
   }
-
+  .hs-cell-fg {
+    color: var(--hs-muted);
+  }
   @media (max-width: 760px) {
-    .hs-impact-main {
-      grid-template-columns: 2.25rem minmax(0, 1fr) auto 1rem;
-      gap: 0.5rem;
-    }
-
-    .hs-impact-stat--optional {
+    .hs-player-table-head {
       display: none;
     }
-
-    /* MIN and FG% hidden: Player, GP, PPG, RPG, APG, chevron. */
-    .hs-player-table {
-      --hs-player-cols: minmax(0, 1fr) 2.6rem 2.8rem 2.8rem 2.8rem 1.25rem;
+    .hs-player-row {
+      grid-template-columns: minmax(0, 1fr) auto;
     }
-
-    .hs-cell-min,
-    .hs-cell-fg {
+    .hs-player-row .hs-player-cell:not(.hs-player-cell-name),
+    .hs-player-row .hs-player-stat {
       display: none;
     }
-  }
-
-  @media (max-width: 560px) {
     .hs-headline-strip {
       grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-
-  @media (max-width: 480px) {
-    .hs-player-table {
-      --hs-player-cols: minmax(0, 1fr) 2.3rem 2.3rem 2.3rem 2.3rem 1rem;
-    }
-
-    .hs-player-table-head,
-    .hs-player-row {
-      gap: 0.3rem;
-      padding-inline: 0.42rem;
-    }
-
-    .hs-player-cell {
-      font-size: 0.62rem;
-    }
-
-    .hs-player-table-head {
-      font-size: 0.5rem;
-      letter-spacing: 0.04em;
-    }
-
-    .hs-player-face {
-      width: 1.8rem;
-      height: 1.8rem;
-    }
-
-    .hs-player-name {
-      font-size: 0.76rem;
-    }
-
-    .hs-player-sub {
-      font-size: 0.6rem;
-    }
-  }
-
-  @media (max-width: 440px) {
-    .hs-impact-profile {
-      display: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hs-impact-main,
-    .hs-player-row,
-    .hs-player-chevron {
-      transition: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-team-stats-hero-top {
-      gap: 0.915rem;
-    }
-    .hs-team-stats-logo {
-      padding: 0.427rem;
-    }
-    .hs-team-stats-footnote {
-      font-size: 0.9144rem;
-    }
-    .hs-team-stats-main {
-      gap: 1.22rem;
-    }
-    .hs-headline-strip {
-      gap: 0.427rem;
-    }
-    .hs-headline-cell {
-      gap: 0.0976rem;
-      padding: 0.549rem 0.732rem;
-    }
-    .hs-headline-cell span {
-      font-size: 0.7425rem;
-    }
-    .hs-headline-cell strong {
-      font-size: 1.512rem;
-    }
-    .hs-headline-cell em {
-      font-size: 0.7937rem;
-    }
-    .hs-team-stats-subhead {
-      font-size: 0.7937rem;
-    }
-    .hs-player-impact-tools {
-      gap: 0.61rem;
-    }
-    .hs-team-stats-panel-head {
-      gap: 0.61rem 1.098rem;
-    }
-    .hs-player-table-head,
-    .hs-player-row {
-      gap: 0.488rem;
-    }
-    .hs-player-table-head {
-      padding: 0.4636rem 0.671rem;
-      font-size: 0.7425rem;
-    }
-    .hs-player-row {
-      padding: 0.366rem 0.671rem;
-    }
-    .hs-player-cell-name {
-      gap: 0.61rem;
-    }
-    .hs-player-face {
-      width: 2.542rem;
-      height: 2.542rem;
-    }
-    .hs-player-copy {
-      gap: 0.0732rem;
-    }
-    .hs-player-name-line {
-      gap: 0.427rem;
-    }
-    .hs-player-name {
-      font-size: 1.0004rem;
-    }
-    .hs-injury-badge {
-      padding: 0.0732rem 0.3416rem;
-      font-size: 0.7425rem;
-    }
-    .hs-player-sub {
-      font-size: 0.8255rem;
-    }
-    .hs-player-cell {
-      font-size: 0.8636rem;
-    }
-    .hs-impact-row {
-      gap: 0.61rem;
-    }
-    .hs-impact-main {
-      gap: 0.793rem;
-      padding: 0.671rem 0.488rem;
-    }
-    .hs-impact-face {
-      width: 2.914rem;
-      height: 2.914rem;
-    }
-    .hs-impact-id {
-      gap: 0.122rem;
-    }
-    .hs-impact-id strong {
-      font-size: 1.062rem;
-    }
-    .hs-impact-id span {
-      font-size: 0.9144rem;
-    }
-    .hs-impact-stat {
-      gap: 0.0976rem;
-    }
-    .hs-impact-stat span {
-      font-size: 0.792rem;
-    }
-    .hs-impact-stat strong {
-      font-size: 1.239rem;
-    }
-    .hs-impact-stat--primary strong {
-      font-size: 1.344rem;
-    }
-    .hs-impact-profile {
-      padding: 0.366rem 0.671rem;
-      font-size: 0.889rem;
-    }
-    .hs-impact-dialog-portrait {
-      width: 3.41rem;
-      height: 3.41rem;
     }
   }
 </style>

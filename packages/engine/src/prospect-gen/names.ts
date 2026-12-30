@@ -108,7 +108,7 @@ export function generateProspectName(input: GenerateNameInput): GeneratedProspec
       suffix,
       displayName,
       region: input.region,
-      heritageBucket: parent.heritage,
+      heritageBucket: parent.regionBucket,
       hometown,
       country,
     };

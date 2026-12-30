@@ -1,4 +1,5 @@
 import {
+  PORTRAIT_FALLBACK_REASONS,
   PROSPECT_CLASS_THEMES,
   PROSPECT_HIDDEN_ARCS,
   PROSPECT_ORIGIN_PATHS,
@@ -6,6 +7,7 @@ import {
   seasonDigestHex,
   type BloodlineParent,
   type PortraitDeckManifest,
+  type PortraitFallbackReason,
   type Position,
   type ProspectClassTheme,
   type ProspectDraftClass,
@@ -73,10 +75,16 @@ export interface ProspectDynastyAudit {
     readonly cooldownYears: number;
   };
   readonly portraitTagFallbacks: {
-    readonly build: number;
-    readonly heritage: number;
-    readonly age: number;
+    readonly buildVibe: number;
+    readonly regionBucket: number;
+    readonly ageLook: number;
+    readonly exhaustion: number;
+    readonly lookalikeGuardRelaxed: number;
+    readonly cooldownRelaxed: number;
+    readonly activeCollisionForced: number;
   };
+  readonly portraitFallbackCounts: Readonly<Record<PortraitFallbackReason, number>>;
+  readonly bloodlineLookalikeMatches: number;
   readonly determinismDigest: string;
 }
 
@@ -305,9 +313,16 @@ export function simulateProspectDynasty(
   const classes: ProspectDraftClass[] = [];
   const profileById = new Map<string, ProspectProfile>();
   const recentClasses: ProspectDraftClass[] = [];
-  let buildFallbacks = 0;
-  let heritageFallbacks = 0;
-  let ageFallbacks = 0;
+  let buildVibeFallbacks = 0;
+  let regionBucketFallbacks = 0;
+  let ageLookFallbacks = 0;
+  let exhaustionFallbacks = 0;
+  let lookalikeGuardRelaxed = 0;
+  let cooldownRelaxed = 0;
+  let activeCollisionForced = 0;
+  let bloodlineLookalikeMatches = 0;
+  const fallbackCounts = {} as Record<PortraitFallbackReason, number>;
+  for (const reason of PORTRAIT_FALLBACK_REASONS) fallbackCounts[reason] = 0;
 
   for (let offset = 0; offset < input.classes; offset += 1) {
     const classYear = startYear + offset;
@@ -323,11 +338,11 @@ export function simulateProspectDynasty(
         displayName: profile.displayName,
         surname: profile.lastName,
         region: profile.region,
-        heritage: profile.heritageBucket,
+        regionBucket: profile.portrait.regionBucket,
         primaryPosition: profile.primaryPosition,
         signatureTrait: signatureTraitFor(profile),
         eraLabel: `${String(Math.floor(profile.classYear / 10) * 10)}s`,
-        lookFamily: profile.portrait.lookFamily,
+        familyPoolTag: profile.portrait.familyPoolTag,
         portraitId: profile.portrait.portraitId,
       });
     }
@@ -358,9 +373,17 @@ export function simulateProspectDynasty(
       recentNicknames,
     });
     deckState = generated.nextDeckState;
-    buildFallbacks += generated.buildFallbacks;
-    heritageFallbacks += generated.heritageFallbacks;
-    ageFallbacks += generated.ageFallbacks;
+    buildVibeFallbacks += generated.buildVibeFallbacks;
+    regionBucketFallbacks += generated.regionBucketFallbacks;
+    ageLookFallbacks += generated.ageLookFallbacks;
+    exhaustionFallbacks += generated.exhaustionFallbacks;
+    cooldownRelaxed += generated.cooldownRelaxedDeals;
+    activeCollisionForced += generated.activeCollisionForcedDeals;
+    bloodlineLookalikeMatches += generated.bloodlineLookalikeMatches;
+    for (const reason of PORTRAIT_FALLBACK_REASONS) {
+      fallbackCounts[reason] += generated.fallbackCounts[reason];
+    }
+    lookalikeGuardRelaxed += generated.fallbackCounts['lookalike-guard-relaxed'];
     classes.push(generated.draftClass);
     recentClasses.push(generated.draftClass);
     for (const prospect of generated.draftClass.prospects) {
@@ -475,10 +498,10 @@ export function simulateProspectDynasty(
     const seenFamilies = new Set<string>();
     const seenPortraits = new Set<string>();
     for (const deal of lotteryDeals) {
-      if (seenFamilies.has(deal.lookFamily) || seenPortraits.has(deal.portraitId)) {
+      if (seenFamilies.has(deal.familyPoolTag) || seenPortraits.has(deal.portraitId)) {
         sameClassLotteryRepeatCount += 1;
       }
-      seenFamilies.add(deal.lookFamily);
+      seenFamilies.add(deal.familyPoolTag);
       seenPortraits.add(deal.portraitId);
     }
   }
@@ -495,7 +518,7 @@ export function simulateProspectDynasty(
       const rightEnd = right.retiredYear ?? right.retireAtYear;
       const overlap = Math.max(left.classYear, right.classYear) < Math.min(leftEnd, rightEnd);
       if (!overlap) continue;
-      if (left.lookFamily === right.lookFamily || left.portraitId === right.portraitId) {
+      if (left.familyPoolTag === right.familyPoolTag || left.portraitId === right.portraitId) {
         sameDivisionStarterTwinCount += 1;
       }
     }
@@ -556,10 +579,16 @@ export function simulateProspectDynasty(
       cooldownYears,
     },
     portraitTagFallbacks: {
-      build: buildFallbacks,
-      heritage: heritageFallbacks,
-      age: ageFallbacks,
+      buildVibe: buildVibeFallbacks,
+      regionBucket: regionBucketFallbacks,
+      ageLook: ageLookFallbacks,
+      exhaustion: exhaustionFallbacks,
+      lookalikeGuardRelaxed,
+      cooldownRelaxed,
+      activeCollisionForced,
     },
+    portraitFallbackCounts: fallbackCounts,
+    bloodlineLookalikeMatches,
     determinismDigest: digest,
   };
 

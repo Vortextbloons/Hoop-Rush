@@ -90,13 +90,13 @@ const FIRST_NAMES = [
   'Isaiah',
   'Jalen',
   'Kofi',
-  'Luka',
+  'Landon',
   'Marcus',
   'Noah',
   'Oscar',
-  'Paolo',
+  'Parker',
   'Quentin',
-  'Rjay',
+  'Devon',
   'Stefan',
   'Tobias',
   'Usman',
@@ -104,13 +104,13 @@ const FIRST_NAMES = [
   'Wendell',
   'Xavier',
   'Yannick',
-  'Zaccharie',
+  'Zachary',
   'Andre',
-  'Bogdan',
-  'Chet',
-  'Deni',
+  'Braden',
+  'Caleb',
+  'Derrick',
   'Evan',
-  'Franz',
+  'Malik',
 ] as const;
 const LAST_NAMES = [
   'Adair',
@@ -119,10 +119,10 @@ const LAST_NAMES = [
   'Dawson',
   'Ellis',
   'Foster',
-  'Grimes',
+  'Gentry',
   'Hayes',
   'Iversen',
-  'Jokić',
+  'Jankovic',
   'Keller',
   'Lowe',
   'Maldonado',
@@ -130,23 +130,23 @@ const LAST_NAMES = [
   'Okonkwo',
   'Petrov',
   'Quintero',
-  'Ristic',
-  'Sarr',
+  'Radovic',
+  'Sorensen',
   'Thompson',
   'Umarov',
-  'Vucevic',
+  'Valdez',
   'Williams',
-  'Xu',
+  'Xiong',
   'Yilmaz',
-  'Zubac',
+  'Zander',
   'Adeyemi',
-  'Bamba',
+  'Bauer',
   'Cisse',
-  'Diallo',
+  'Diaz',
   'Eze',
   'Fofana',
   'Garba',
-  'Hachimura',
+  'Hendricks',
   'Ivanov',
   'Jaiteh',
   'Kouyate',
@@ -154,13 +154,13 @@ const LAST_NAMES = [
   'Mensah',
   'Ndiaye',
   'Ozkan',
-  'Papa',
+  'Peralta',
   'Rancic',
   'Sissoko',
   'Traore',
   'Vesely',
-  'Watanabe',
-  'Yao',
+  'Whitaker',
+  'Yates',
 ] as const;
 
 /**
@@ -475,7 +475,30 @@ export function createHotSeatProspect(input: {
     classSeed: input.classSeed,
     draftYear: input.draftYear,
   });
-  const targetOverall = Math.round(clamp(82 - input.index * 0.45 + (rng.next() * 4 - 2), 52, 88));
+  // Calibrated to match historical draft classes (~64-65 mean OVR) while
+  // preserving lottery studs, generational outliers, mid-round steals, and busts.
+  const baseBySlot =
+    input.index === 0
+      ? 77
+      : input.index < 5
+        ? 75 - input.index * 0.6
+        : input.index < 14
+          ? 71.5 - (input.index - 5) * 0.45
+          : input.index < 30
+            ? 66.5 - (input.index - 14) * 0.32
+            : 60.5 - (input.index - 30) * 0.22;
+  const surpriseRoll = rng.next();
+  const surprise =
+    input.index < 3 && surpriseRoll < 0.25
+      ? rng.nextInt(3, 7)
+      : input.index >= 18 && input.index < 50 && surpriseRoll < 0.09
+        ? rng.nextInt(5, 9)
+        : input.index >= 5 && input.index < 18 && surpriseRoll > 0.88
+          ? -rng.nextInt(4, 7)
+          : 0;
+  const targetOverall = Math.round(
+    clamp(baseBySlot + (rng.next() * 4 - 2) + surprise, 52, 86),
+  );
   const builtRatings = buildRatings({
     overall: targetOverall,
     primary: primaryPosition,

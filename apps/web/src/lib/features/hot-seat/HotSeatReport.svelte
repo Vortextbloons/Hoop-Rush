@@ -21,7 +21,7 @@
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
     collectPostseasonHonors,
@@ -32,7 +32,7 @@
     splitAllStarTeams,
     teamLookupOf,
   } from './hot-seat-awards.js';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     capTierLabel,
     formatMoneyForScenario,
@@ -48,18 +48,18 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
     onBackToShelf,
     onReplay,
     onReturnToHub,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
     onBackToShelf: () => void;
     onReplay: () => void;
     onReturnToHub: () => void;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
   const scenarioId = $derived(run.header.scenarioId ?? 'okc-2012');
@@ -69,8 +69,8 @@
     `--hs-report-accent:${teamPalette.primary};--hs-report-accent-2:${teamPalette.secondary};`,
   );
   const outcome = $derived(controller.outcomeView);
-  const loading = $derived(controller.queryLoading['outcome'] === true);
-  const queryError = $derived(controller.queryErrors['outcome'] ?? null);
+  const loading = $derived(controller.queryLoading['outcomeView'] === true);
+  const queryError = $derived(controller.queryErrors['outcomeView'] ?? null);
   const report = $derived(outcome?.reportCard ?? run.frozenOutcome?.reportCard ?? null);
   const frozen = $derived(outcome?.frozenOutcome ?? run.frozenOutcome);
   const finalAssessment = $derived(
@@ -349,7 +349,7 @@
                   {/if}
                 </div>
                 <div class="hs-report-fmvp-cutout" aria-hidden="true">
-                  <HotSeatPortrait
+                  <PlayerPortrait
                     playerId={fmvp.playerId ?? ''}
                     displayName={fmvp.displayName ?? 'Finals MVP'}
                     variant="cutout"
@@ -525,7 +525,7 @@
                   >
                     <div class="mt-2.5 flex items-center gap-2.5">
                       <div class="h-10 w-10 shrink-0">
-                        <HotSeatPortrait
+                        <PlayerPortrait
                           playerId={award.playerId ?? ''}
                           displayName={award.displayName ?? 'Player'}
                           variant="circle"
@@ -619,439 +619,244 @@
 
 <style>
   .hs-report {
-    --report-accent: var(--hs-report-accent, var(--hs-rim));
-    --report-accent-2: var(--hs-report-accent-2, var(--hs-rim-2));
+    display: grid;
+    gap: 0.85rem;
+    min-width: 0;
+    color: var(--hs-ink);
   }
-
   .hs-report-masthead {
     position: relative;
     display: grid;
-    gap: 1.1rem;
-    padding: 1.15rem 1.15rem 1.05rem;
+    gap: 0.65rem;
     overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--report-accent) 30%, rgb(240 236 225 / 0.2));
-    border-radius: 0.5rem;
+    padding: 1rem 1.1rem 0.9rem;
+    border: 1px solid var(--hs-line);
+    border-radius: var(--hs-radius);
     background:
       radial-gradient(
-        58% 130% at 0% 0%,
-        color-mix(in oklab, var(--report-accent) 24%, transparent) 0%,
-        transparent 68%
+        60% 120% at 88% 0%,
+        color-mix(in oklab, var(--hs-rim) 28%, transparent),
+        transparent 65%
       ),
-      radial-gradient(
-        44% 110% at 100% 0%,
-        color-mix(in oklab, var(--report-accent-2) 13%, transparent) 0%,
-        transparent 66%
-      ),
-      linear-gradient(152deg, #181c24 0%, #111419 56%, #0b0d11 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(243 241 235 / 0.08),
-      var(--hs-shadow-panel);
-    animation: hs-report-rise 420ms var(--hs-ease-out) backwards;
+      linear-gradient(155deg, #171d28, #0a0d13);
   }
-
   .hs-report-masthead::before {
     content: '';
     position: absolute;
     inset: 0 0 auto;
     height: 3px;
-    background: linear-gradient(
-      90deg,
-      var(--report-accent) 0%,
-      color-mix(in oklab, var(--report-accent) 55%, #f3f1eb) 36%,
-      var(--report-accent-2) 68%,
-      var(--report-accent) 100%
-    );
-    background-size: 180% 100%;
-    animation: hs-report-stripe 9s ease-in-out infinite alternate;
+    background: linear-gradient(90deg, var(--hs-rim), var(--hs-gold));
   }
-
   .hs-report-masthead::after {
     content: '';
     position: absolute;
-    inset: 3px 0 auto;
-    height: 100%;
+    inset: 0;
+    background-image:
+      linear-gradient(rgb(243 241 235 / 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(243 241 235 / 0.025) 1px, transparent 1px);
+    background-size: 1.4rem 1.4rem;
     pointer-events: none;
-    background-image: repeating-linear-gradient(
-      -32deg,
-      rgb(243 241 235 / 0.026) 0 1px,
-      transparent 1px 18px
-    );
-    mask-image: linear-gradient(180deg, black 0%, transparent 70%);
-    -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 70%);
   }
-
   .hs-report-meta {
     position: relative;
     z-index: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.3rem 1rem;
-    padding: 0.55rem 0;
-    border-top: 1px solid rgb(240 236 225 / 0.18);
-    border-bottom: 1px solid rgb(240 236 225 / 0.18);
-    color: #cfc9ba;
+    gap: 0.4rem;
+    color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.6875rem;
-    letter-spacing: 0.11em;
-    line-height: 1.3;
-    text-transform: uppercase;
+    font-size: 0.6rem;
   }
-
   .hs-report-hero {
     position: relative;
     z-index: 1;
     display: grid;
-    gap: 1.15rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
+    gap: 0.8rem;
   }
-
   .hs-report-crest {
     display: inline-grid;
-    flex: none;
     place-items: center;
-    width: 4.1rem;
-    height: 4.1rem;
-    padding: 0.45rem;
-    border: 1px solid color-mix(in oklab, var(--report-accent) 55%, rgb(243 241 235 / 0.18));
+    width: 4rem;
+    height: 4rem;
+    padding: 0.25rem;
+    border: 1px solid var(--hs-line);
     border-radius: 999px;
-    background: radial-gradient(
-      circle at 34% 28%,
-      color-mix(in oklab, var(--report-accent) 38%, #2b323d) 0%,
-      #151a22 64%,
-      #0b0e13 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.18),
-      0 16px 30px -18px rgb(0 0 0 / 0.95);
+    background: rgb(243 241 235 / 0.05);
   }
-
   .hs-report-headline {
     margin: 0;
-    color: #f7f4ec;
+    color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(2.05rem, 5vw, 3.6rem);
+    font-size: clamp(1.7rem, 3.4vw, 2.5rem);
     font-weight: 800;
     line-height: 0.9;
-    letter-spacing: 0.005em;
     text-transform: uppercase;
-    text-wrap: balance;
-    text-shadow: 0 2px 0 rgb(0 0 0 / 0.26);
   }
-
   .hs-report-evidence {
-    margin: 0;
-    color: #d4cec0;
-    font-family: var(--hs-font-mono);
-    font-size: 0.75rem;
-    line-height: 1.55;
+    margin: 0.25rem 0 0;
+    color: var(--hs-muted);
+    font-size: 0.68rem;
+    line-height: 1.4;
   }
-
   .hs-report-stamp {
-    --report-stamp-rot: -1.5deg;
     position: relative;
-    overflow: hidden;
-    border-width: 2px;
-    border-style: solid;
-    border-radius: 0.32rem;
-    padding: 0.85rem 1.25rem;
-    transform: rotate(var(--report-stamp-rot));
-    animation: hs-report-stamp-in 560ms cubic-bezier(0.34, 1.56, 0.64, 1) 140ms backwards;
-    transition:
-      transform var(--hs-dur-panel) var(--hs-ease-out),
-      box-shadow var(--hs-dur-panel) ease;
+    display: grid;
+    justify-items: center;
+    gap: 0.08rem;
+    min-width: 5rem;
+    padding: 0.5rem 0.65rem;
+    border: 2px solid var(--hs-line);
+    border-radius: 0.3rem;
+    background: rgb(9 11 15 / 0.55);
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-weight: 800;
+    text-align: center;
+    transform: rotate(-2deg);
   }
-
   .hs-report-stamp:hover {
-    transform: rotate(0deg) translateY(-2px);
+    transform: rotate(0);
   }
-
   .hs-report-stamp[data-tone='gold'] {
-    box-shadow:
-      inset 0 1px 0 rgb(247 217 137 / 0.24),
-      0 16px 32px -18px rgb(230 179 75 / 0.48);
+    border-color: var(--hs-gold);
+    background: color-mix(in oklab, var(--hs-gold) 16%, transparent);
+    color: var(--hs-gold-bright);
   }
-
   .hs-report-stamp[data-tone='fired'] {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12);
+    border-color: var(--hs-bad);
+    background: rgb(239 77 77 / 0.12);
+    color: #fca5a5;
   }
-
   .hs-report-stamp[data-tone='plain'] {
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1);
+    color: var(--hs-muted);
   }
-
-  .hs-report-stamp[data-tone='gold']::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(
-      115deg,
-      transparent 32%,
-      rgb(255 255 255 / 0.26) 48%,
-      transparent 62%
-    );
-    transform: translateX(-120%);
-    animation: hs-report-stamp-sheen 1s ease-out 720ms both;
-    pointer-events: none;
-  }
-
   .hs-report-actions {
     position: relative;
     z-index: 1;
     display: flex;
     flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.75rem;
-    padding-top: 0.95rem;
-    border-top: 1px solid rgb(240 236 225 / 0.14);
+    gap: 0.4rem;
   }
-
   .hs-report-receipts {
-    display: grid;
-    gap: 0;
-    overflow: hidden;
-    border: 1px solid rgb(240 236 225 / 0.16);
-    border-radius: 0.45rem;
-    background: #111318;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
   }
-
   .hs-report-receipt {
-    position: relative;
-    animation: hs-report-rise 380ms var(--hs-ease-out) calc(120ms + var(--i, 0) * 70ms) backwards;
-    transition: background-color var(--hs-dur-fast) ease;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.3rem;
+    padding: 0.25rem 0.45rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: rgb(243 241 235 / 0.03);
+    color: var(--hs-muted);
+    font-size: 0.6rem;
   }
-
   .hs-report-receipt:hover {
-    background: rgb(243 241 235 / 0.035);
+    border-color: var(--hs-line);
+    color: var(--hs-ink);
   }
-
   :global(.hs-report-section) {
-    animation: hs-report-rise 380ms var(--hs-ease-out) 80ms backwards;
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+    padding: 0.75rem;
+    border: 1px solid var(--hs-line);
+    border-radius: var(--hs-radius);
+    background: var(--hs-surface-1);
   }
-
   .hs-report-section-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.45rem 0.9rem;
+    gap: 0.45rem;
+    padding-bottom: 0.4rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.05rem;
+    font-weight: 800;
+    text-transform: uppercase;
   }
-
   .hs-report-section-head::after {
     content: '';
-    order: 2;
-    flex: 1 1 4rem;
+    flex: 1;
     height: 1px;
-    min-width: 2rem;
-    background: linear-gradient(90deg, var(--hs-line-strong), transparent);
+    background: linear-gradient(90deg, var(--hs-line), transparent);
   }
-
   .hs-report-section-head > span {
-    order: 3;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.58rem;
+    font-weight: 600;
   }
-
   .hs-report-badge {
-    animation: hs-report-rise 320ms var(--hs-ease-out) calc(90ms + var(--i, 0) * 45ms) backwards;
-    transition:
-      border-color var(--hs-dur-fast) ease,
-      background-color var(--hs-dur-fast) ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.22rem 0.45rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 999px;
+    color: var(--hs-muted);
+    font-size: 0.6rem;
   }
-
   .hs-report-badge:hover {
-    border-color: color-mix(in oklab, var(--hs-gold) 45%, var(--hs-line));
-    background: color-mix(in oklab, var(--hs-gold) 8%, transparent);
-  }
-
-  :global(.hs-report-disclosure) {
-    transition:
-      border-color var(--hs-dur-fast) ease,
-      background-color var(--hs-dur-fast) ease;
-  }
-
-  :global(.hs-report-disclosure:hover) {
     border-color: var(--hs-line-strong);
+    color: var(--hs-ink);
   }
-
+  :global(.hs-report-disclosure) {
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
+  }
+  :global(.hs-report-disclosure:hover) {
+    border-color: var(--hs-line);
+  }
   :global(.hs-report-archive) {
-    animation: hs-report-rise 360ms var(--hs-ease-out) calc(60ms + var(--i, 0) * 55ms) backwards;
+    min-width: 0;
   }
-
   .hs-report-fmvp {
-    position: relative;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 7.5rem;
-    align-items: end;
-    gap: 0.75rem;
-    min-height: 9.25rem;
-    padding: 0.95rem 0.9rem 0.85rem 1.05rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--hs-gold) 58%, var(--hs-line));
-    border-radius: var(--hs-radius);
-    background:
-      radial-gradient(
-        64% 96% at 88% 82%,
-        color-mix(in oklab, var(--aw-color, #e6b34b) 38%, transparent) 0%,
-        transparent 72%
-      ),
-      radial-gradient(48% 90% at 10% 0%, rgb(230 179 75 / 0.14) 0%, transparent 65%),
-      linear-gradient(130deg, #1b1812 0%, #101218 75%);
-    box-shadow: inset 0 1px 0 rgb(247 217 137 / 0.16);
-    animation: hs-report-rise 420ms var(--hs-ease-out) calc(120ms + var(--i, 0) * 80ms) backwards;
-    transition:
-      transform var(--hs-dur-base) var(--hs-ease-out),
-      border-color var(--hs-dur-base) ease,
-      box-shadow var(--hs-dur-base) ease;
-  }
-
-  .hs-report-fmvp:hover {
-    transform: translateY(-2px);
-    border-color: color-mix(in oklab, var(--hs-gold) 82%, var(--hs-line));
-    box-shadow:
-      inset 0 1px 0 rgb(247 217 137 / 0.2),
-      0 18px 38px -24px rgb(0 0 0 / 0.9);
-  }
-
-  .hs-report-fmvp[data-user='true'] {
-    box-shadow:
-      inset 0 1px 0 rgb(247 217 137 / 0.2),
-      0 0 0 1px color-mix(in oklab, var(--hs-rim) 52%, transparent);
-  }
-
-  .hs-report-fmvp-cutout {
-    position: relative;
     display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    height: 8.2rem;
-    margin-bottom: -0.85rem;
-    mask-image: linear-gradient(to top, transparent 0%, #000 18%, #000 100%);
-    -webkit-mask-image: linear-gradient(to top, transparent 0%, #000 18%, #000 100%);
-    transition: transform var(--hs-dur-panel) var(--hs-ease-out);
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.45rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
   }
-
+  .hs-report-fmvp:hover {
+    border-color: var(--hs-line);
+  }
+  .hs-report-fmvp[data-user='true'] {
+    border-color: color-mix(in oklab, var(--hs-select) 45%, var(--hs-line));
+  }
+  .hs-report-fmvp-cutout {
+    width: 3rem;
+    height: 3rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: rgb(18 21 30 / 0.9);
+  }
   .hs-report-fmvp:hover .hs-report-fmvp-cutout {
-    transform: translateY(-3px) scale(1.03);
+    transform: scale(1.04);
   }
-
-  @keyframes hs-report-rise {
-    from {
-      opacity: 0;
-      transform: translateY(8px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes hs-report-stripe {
-    from {
-      background-position: 0% 50%;
-    }
-    to {
-      background-position: 100% 50%;
-    }
-  }
-
-  @keyframes hs-report-stamp-in {
-    from {
-      opacity: 0;
-      transform: rotate(-9deg) scale(1.35);
-    }
-    to {
-      opacity: 1;
-      transform: rotate(var(--report-stamp-rot)) scale(1);
-    }
-  }
-
-  @keyframes hs-report-stamp-sheen {
-    from {
-      transform: translateX(-120%);
-    }
-    to {
-      transform: translateX(120%);
-    }
-  }
-
-  @media (min-width: 640px) {
-    .hs-report-masthead {
-      padding: 1.45rem 1.55rem 1.3rem;
-    }
-
-    .hs-report-meta {
-      font-size: 0.72rem;
-    }
-  }
-
-  @media (min-width: 860px) {
-    .hs-report-hero {
-      grid-template-columns: minmax(0, 1fr) auto;
-    }
-
-    .hs-report-receipts {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-
   @media (max-width: 440px) {
-    .hs-report-masthead {
-      padding: 0.95rem 0.85rem 0.85rem;
+    .hs-report-hero {
+      grid-template-columns: auto minmax(0, 1fr);
     }
-
-    .hs-report-meta {
-      font-size: 0.6rem;
-      letter-spacing: 0.08em;
-    }
-
-    .hs-report-crest {
-      width: 3.3rem;
-      height: 3.3rem;
-      padding: 0.35rem;
-    }
-
-    .hs-report-fmvp {
-      grid-template-columns: minmax(0, 1fr) 5.5rem;
-      min-height: 8.4rem;
-      padding: 0.85rem 0.7rem 0.75rem 0.85rem;
-    }
-
-    .hs-report-fmvp-cutout {
-      height: 7rem;
-      margin-bottom: -0.75rem;
+    .hs-report-stamp {
+      grid-column: 1 / -1;
+      justify-self: start;
     }
   }
-
   @media (prefers-reduced-motion: reduce) {
-    .hs-report-masthead,
-    .hs-report-masthead::before,
     .hs-report-stamp,
-    .hs-report-stamp[data-tone='gold']::after,
-    .hs-report-receipt,
-    :global(.hs-report-section),
-    .hs-report-badge,
-    :global(.hs-report-archive),
-    .hs-report-fmvp {
-      animation: none !important;
-    }
-
-    .hs-report-stamp,
-    .hs-report-receipt,
-    .hs-report-badge,
-    :global(.hs-report-disclosure),
-    .hs-report-fmvp,
     .hs-report-fmvp-cutout {
-      transition: none !important;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-report-fmvp {
-      gap: 0.915rem;
-      padding: 1.159rem 1.098rem 1.037rem 1.281rem;
+      transition: none;
     }
   }
 </style>

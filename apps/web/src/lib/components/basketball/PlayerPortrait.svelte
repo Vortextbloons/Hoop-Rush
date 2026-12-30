@@ -120,7 +120,7 @@
 </script>
 
 <span
-  class={['hs-portrait', className]}
+  class={['player-portrait hs-portrait', className]}
   data-variant={variant}
   data-frame={frame}
   data-legacy={src !== '' && !isNba ? 'true' : undefined}
@@ -230,12 +230,12 @@
     object-fit: cover;
     object-position: center 14%;
     border-radius: 0.9rem;
-    border: 2px solid color-mix(in oklab, var(--hs-rim, #64748b) 62%, rgb(243 241 235 / 0.3));
+    border: 2px solid color-mix(in oklab, var(--ui-accent, #64748b) 62%, rgb(243 241 235 / 0.3));
     background: #141821;
     filter: contrast(1.06) saturate(0.94) brightness(0.92);
     box-shadow:
       0 22px 44px -16px rgb(0 0 0 / 0.88),
-      0 0 0 6px color-mix(in oklab, var(--hs-rim, #64748b) 16%, transparent),
+      0 0 0 6px color-mix(in oklab, var(--ui-accent, #64748b) 16%, transparent),
       inset 0 1px 0 rgb(255 255 255 / 0.2);
   }
 
@@ -251,7 +251,7 @@
     background: linear-gradient(
       180deg,
       transparent 48%,
-      color-mix(in oklab, var(--hs-rim, #64748b) 20%, rgb(9 11 15 / 0.72)) 100%
+      color-mix(in oklab, var(--ui-accent, #64748b) 20%, rgb(9 11 15 / 0.72)) 100%
     );
     pointer-events: none;
   }
@@ -266,7 +266,7 @@
     border: 2px solid
       color-mix(
         in oklab,
-        var(--scenario-accent, var(--hs-rim, #64748b)) 58%,
+        var(--scenario-accent, var(--ui-accent, #64748b)) 58%,
         rgb(243 241 235 / 0.26)
       );
     background: #141821;
@@ -340,12 +340,12 @@
     border: 1.5px solid
       color-mix(
         in oklab,
-        var(--scenario-accent, var(--hs-rim, #64748b)) 42%,
+        var(--scenario-accent, var(--ui-accent, #64748b)) 42%,
         rgb(243 241 235 / 0.16)
       );
     background: radial-gradient(
       75% 75% at 50% 25%,
-      color-mix(in oklab, var(--scenario-accent, var(--hs-rim, #64748b)) 26%, #1f2532) 0%,
+      color-mix(in oklab, var(--scenario-accent, var(--ui-accent, #64748b)) 26%, #1f2532) 0%,
       rgb(12 15 21 / 0.86) 80%
     );
     box-shadow:
@@ -368,7 +368,7 @@
   }
 
   .hs-portrait-crest-initials {
-    font-family: var(--hs-font-display, var(--font-display));
+    font-family: var(--ui-font-display, var(--font-display));
     font-weight: 800;
     line-height: 1;
     letter-spacing: 0.03em;
@@ -389,16 +389,16 @@
     inset: 0;
     display: grid;
     place-items: center;
-    font-family: var(--hs-font-display, var(--font-display));
+    font-family: var(--ui-font-display, var(--font-display));
     font-size: clamp(0.8rem, 40cqw, 2.25rem);
     font-weight: 800;
     letter-spacing: 0.04em;
-    color: var(--hs-muted, #a8b0be);
+    color: var(--ui-muted, #a8b0be);
   }
 
   .hs-portrait-fallback,
   .hs-portrait-crest {
-    animation: hs-fade-in 180ms ease backwards;
+    animation: ui-fade-in 180ms ease backwards;
   }
 
   @media (prefers-reduced-motion: reduce) {

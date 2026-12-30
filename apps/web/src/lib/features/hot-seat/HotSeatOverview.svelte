@@ -9,7 +9,7 @@
   import HotSeatOverviewSchedule from './HotSeatOverviewSchedule.svelte';
   import HotSeatOverviewStakes from './HotSeatOverviewStakes.svelte';
   import HotSeatPhaseDesk from './HotSeatPhaseDesk.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     isGoldGrade,
     moodDotColor,
@@ -23,12 +23,12 @@
   const flipDuration = flipDurationMs();
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const patience = $derived(controller.patienceBoard);
   const riskyPlayers = $derived(
@@ -46,20 +46,20 @@
       {#key run.phase}
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
-            <HotSeatOverviewMarquee {controller} {run} />
-            <HotSeatOverviewSchedule {controller} {run} />
+            <HotSeatOverviewMarquee {run} />
+            <HotSeatOverviewSchedule {run} />
           {:else if run.phase === 'playoffs'}
             <div class="hs-overview-playoffs">
-              <HotSeatGameDay {controller} {run} />
+              <HotSeatGameDay {run} />
             </div>
           {:else}
-            <HotSeatPhaseDesk {controller} {run} />
+            <HotSeatPhaseDesk {run} />
           {/if}
         </div>
       {/key}
     </div>
 
-    <HotSeatOverviewStakes {controller} {run} />
+    <HotSeatOverviewStakes {run} />
   </div>
 
   {#if riskyPlayers.length > 0}

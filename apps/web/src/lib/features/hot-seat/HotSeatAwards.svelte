@@ -9,7 +9,7 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import Select from '#lib/components/ui/Select.svelte';
   import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveHonorTeamsOf,
     archiveToAwardsView,
@@ -223,7 +223,7 @@
           {#each categorized.userHighlights.slice(0, 6) as item (item.key)}
             <div class="hs-user-pill" data-locked={item.isLocked ? 'true' : undefined}>
               <div class="hs-user-pill-face">
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={item.playerId ?? ''}
                   displayName={item.displayName}
                   variant="circle"
@@ -351,7 +351,7 @@
             </div>
 
             <div class="hs-finals-cutout" aria-hidden="true">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={fmvp.playerId ?? ''}
                 displayName={fmvp.displayName ?? 'Finals MVP'}
                 variant="cutout"
@@ -516,7 +516,7 @@
 
                     {#if hero !== null && hero.displayName}
                       <div class="hs-aw-cutout" aria-hidden="true">
-                        <HotSeatPortrait
+                        <PlayerPortrait
                           playerId={hero.playerId ?? ''}
                           displayName={hero.displayName}
                           variant="cutout"
@@ -537,7 +537,7 @@
                         >
                           <span class="hs-runner-rank">{i + 2}</span>
                           <div class="hs-runner-face">
-                            <HotSeatPortrait
+                            <PlayerPortrait
                               playerId={cand.playerId ?? ''}
                               displayName={cand.displayName ?? 'Player'}
                               variant="circle"

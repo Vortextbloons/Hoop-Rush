@@ -87,6 +87,33 @@
   --ui-panel-padding-sm: 0.78rem 0.88rem;
   --ui-panel-padding-md: 1.05rem 1.1rem;
 
+  /* Shared arena semantic layer bridge for compositions inside the broadcast frame. */
+  --ui-accent: var(--bcast-accent);
+  --ui-accent-2: var(--bcast-accent-2);
+  --ui-accent-ink: var(--bcast-accent-ink);
+  --ui-accent-text: color-mix(in oklab, var(--bcast-accent) 58%, var(--bcast-ink));
+  --ui-accent-soft: var(--bcast-accent-soft);
+  --ui-accent-border: color-mix(in oklab, var(--bcast-accent) 52%, transparent);
+  --ui-select-bg: var(--bcast-signal, #d4f536);
+  --ui-select-fg: var(--bcast-signal-ink, #0b0d10);
+  --ui-surface-1: var(--bcast-bg-elev, #16171d);
+  --ui-surface-2: var(--bcast-bg-panel, #1c1e26);
+  --ui-surface-3: #252833;
+  --ui-surface-well: color-mix(in oklab, var(--bcast-bg, #0c0d11) 62%, var(--bcast-bg-elev, #16171d));
+  --ui-glass: color-mix(in oklab, var(--bcast-bg-elev, #16171d) 86%, transparent);
+  --ui-ink: var(--bcast-ink, #f8f9fb);
+  --ui-muted: var(--bcast-muted, #9ca3b0);
+  --ui-dim: var(--bcast-dim, #6e7584);
+  --ui-line: var(--bcast-line, rgb(255 255 255 / 0.11));
+  --ui-line-soft: var(--bcast-line-soft, rgb(255 255 255 / 0.06));
+  --ui-line-strong: var(--bcast-line-strong, rgb(255 255 255 / 0.2));
+  --ui-good: var(--bcast-good, #22c55e);
+  --ui-warn: var(--bcast-warn, #f59e0b);
+  --ui-bad: var(--bcast-bad, #ef4444);
+  --ui-radius-sm: 0.18rem;
+  --ui-radius: 0.25rem;
+  --ui-radius-lg: 0.35rem;
+
   background:
     radial-gradient(
       65% 42% at 12% 0%,

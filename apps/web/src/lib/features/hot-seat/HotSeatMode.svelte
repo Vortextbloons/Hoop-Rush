@@ -15,10 +15,16 @@
   import HotSeatHub from './HotSeatHub.svelte';
   import HotSeatReport from './HotSeatReport.svelte';
   import { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { provideHotSeatController } from './hot-seat-context.js';
   import { themeVarsForScenario } from './hot-seat-presentation.js';
   import './hot-seat.css';
 
   let controller = $state.raw<HotSeatController | null>(null);
+
+  provideHotSeatController(() => {
+    if (controller === null) throw new Error('Hot Seat controller is not ready');
+    return controller;
+  });
   let startupError = $state<string | null>(null);
 
   onMount(() => {
@@ -108,7 +114,6 @@
           </Alert>
         {:else if controller.viewMode === 'report' && activeRun !== null}
           <HotSeatReport
-            {controller}
             run={activeRun}
             onBackToShelf={() => controller?.backToShelf()}
             onReplay={() =>
@@ -120,7 +125,7 @@
             onReturnToHub={() => controller?.openActiveRun()}
           />
         {:else if controller.viewMode === 'hub' && activeRun !== null}
-          <HotSeatHub {controller} run={activeRun} />
+          <HotSeatHub run={activeRun} />
           <HotSeatAwardsNight run={activeRun} />
           {#if playback !== null}
             <DialogShell

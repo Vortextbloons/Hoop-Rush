@@ -6,6 +6,8 @@ import { labCommands } from './lab.ts';
 import { simCommands } from './sim.ts';
 import { projectionCommands } from './projection.ts';
 import { importCommands } from './import.ts';
+import { modeAuditCommands } from './audit.ts';
+import { perfCommands } from './perf.ts';
 import { helpReport, type CommandSpec } from './core.ts';
 
 export { buildHelpText, declaredOptions, helpReport, makeCommandArgs, usageError } from './core.ts';
@@ -21,6 +23,8 @@ for (const commands of [
   simCommands,
   projectionCommands,
   importCommands,
+  modeAuditCommands,
+  perfCommands,
 ]) {
   for (const command of commands) {
     if (AREA_COMMANDS[command.name] !== undefined) {
@@ -45,12 +49,23 @@ sim season
 sim challenge
 lab wire
 bracket audit
+classic audit
+sandbox audit
+rewrite audit
+full-court audit
 lab draft
 lab trade
 lab free-agency
 lab hot-seat
 lab prospect-gen
+lab portrait-deck
 benchmark
+perf report
+perf engine
+perf cap-rush
+perf projection
+perf latency
+perf harness
 replay
 calibrate run
 calibrate sensitivity

@@ -1,21 +1,13 @@
 import type { HotSeatCommandDraft, HotSeatScenarioRecord } from '@hoop-rush/application/hot-seat';
+import type { HotSeatQueryKey, HotSeatQueryResult } from './hot-seat-queries.js';
 import type {
-  HotSeatCapSummary,
-  HotSeatDraftBoardView,
   HotSeatDraftTradePreviewView,
+  HotSeatGamePlayback,
   HotSeatIncomingTradeOffer,
-  HotSeatLotteryRevealView,
-  HotSeatOffseasonBoard,
   HotSeatOffseasonOfferResult,
-  HotSeatOutcomeView,
-  HotSeatPatienceBoard,
   HotSeatRoleExpectation,
-  HotSeatRotationProjection,
   HotSeatScenarioId,
-  HotSeatSeatOutlook,
-  HotSeatStandingRowView,
   HotSeatState,
-  HotSeatTradeBlock,
   HotSeatTradeCounter,
   HotSeatTradeEvaluationView,
   HotSeatTradeShopTarget,
@@ -24,20 +16,21 @@ import type {
   RewritePlayoffSeries,
   TradeOffer,
   TradeProposal,
-  WireFeed,
 } from '@hoop-rush/data-contracts';
 import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
-import { seriesWinnerOf } from '@hoop-rush/engine';
+import {
+  defaultFrontOfficeSectionFor,
+  regularSeasonPacingOf,
+  seriesWinnerOf,
+} from '@hoop-rush/engine';
 import { createBrowserHotSeatSession, type BrowserHotSeatSession } from './hot-seat-session.js';
 import {
   friendlyErrorMessage,
-  regularSeasonPacingOf,
   scenarioMetaOf,
   type HotSeatFrontOfficeSection,
   type HotSeatHubTab,
   type HotSeatTeamSection,
 } from './hot-seat-presentation.js';
-import type { HotSeatGamePlayback } from '@hoop-rush/data-contracts';
 
 interface RevisionCache<T> {
   readonly revision: number;
@@ -139,20 +132,7 @@ export class HotSeatController {
   run = $state.raw<HotSeatState | null>(null);
   records = $state.raw<readonly HotSeatScenarioRecord[]>([]);
 
-  capCache = $state.raw<RevisionCache<HotSeatCapSummary> | null>(null);
-  rotationCache = $state.raw<RevisionCache<HotSeatRotationProjection> | null>(null);
-  outlookCache = $state.raw<RevisionCache<HotSeatSeatOutlook> | null>(null);
-  outcomeCache = $state.raw<RevisionCache<HotSeatOutcomeView> | null>(null);
-  standingsCache = $state.raw<RevisionCache<{
-    readonly east: readonly HotSeatStandingRowView[];
-    readonly west: readonly HotSeatStandingRowView[];
-  }> | null>(null);
-  patienceCache = $state.raw<RevisionCache<HotSeatPatienceBoard> | null>(null);
-  lotteryCache = $state.raw<RevisionCache<HotSeatLotteryRevealView | null> | null>(null);
-  draftCache = $state.raw<RevisionCache<HotSeatDraftBoardView | null> | null>(null);
-  offseasonCache = $state.raw<RevisionCache<HotSeatOffseasonBoard | null> | null>(null);
-  tradeBlockCache = $state.raw<RevisionCache<HotSeatTradeBlock> | null>(null);
-  wireCache = $state.raw<RevisionCache<WireFeed> | null>(null);
+  queryCache = $state.raw<Partial<Record<HotSeatQueryKey, RevisionCache<unknown>>>>({});
 
   queryLoading = $state<Readonly<Record<string, boolean>>>({});
   queryErrors = $state<Readonly<Record<string, string | null>>>({});
@@ -165,41 +145,24 @@ export class HotSeatController {
     return this.records.find((record) => record.scenarioId === scenarioId) ?? null;
   }
 
-  private currentIfRev<T>(cache: RevisionCache<T> | null): T | null {
+  private currentQuery<K extends HotSeatQueryKey>(key: K): HotSeatQueryResult<K> | null {
     const state = this.run;
-    if (state === null || cache === null || cache.revision !== state.revision) return null;
+    const cache = this.queryCache[key] as RevisionCache<HotSeatQueryResult<K>> | undefined;
+    if (state === null || cache === undefined || cache.revision !== state.revision) return null;
     return cache.value;
   }
 
-  readonly capSummary = $derived(this.currentIfRev(this.capCache));
-  readonly rotationProjection = $derived(this.currentIfRev(this.rotationCache));
-  readonly seatOutlook = $derived(this.currentIfRev(this.outlookCache));
-  readonly outcomeView = $derived(this.currentIfRev(this.outcomeCache));
-  readonly standings = $derived(this.currentIfRev(this.standingsCache));
-  readonly patienceBoard = $derived(this.currentIfRev(this.patienceCache));
-  readonly lotteryView = $derived(this.currentIfRev(this.lotteryCache));
-  readonly draftBoard = $derived(this.currentIfRev(this.draftCache));
-  readonly offseasonBoard = $derived(this.currentIfRev(this.offseasonCache));
-  readonly tradeBlock = $derived(this.currentIfRev(this.tradeBlockCache));
-  readonly wireFeed = $derived(this.currentIfRev(this.wireCache));
-
-  private defaultFrontOfficeSectionFor(state: HotSeatState): HotSeatFrontOfficeSection {
-    if (
-      state.phase === 'lottery-and-draft' ||
-      state.phase === 'options-extensions-fa' ||
-      state.phase === 'progression-and-retirements' ||
-      state.phase === 'next-season-setup'
-    ) {
-      return 'transition';
-    }
-    if (
-      state.phase === 'regular-season' &&
-      state.season.completedRegularSlots < state.header.tradeDeadlineSlot
-    ) {
-      return 'trade';
-    }
-    return 'assets';
-  }
+  readonly capSummary = $derived(this.currentQuery('capSummary'));
+  readonly rotationProjection = $derived(this.currentQuery('rotation'));
+  readonly seatOutlook = $derived(this.currentQuery('seatOutlook'));
+  readonly outcomeView = $derived(this.currentQuery('outcomeView'));
+  readonly standings = $derived(this.currentQuery('standings'));
+  readonly patienceBoard = $derived(this.currentQuery('patienceBoard'));
+  readonly lotteryView = $derived(this.currentQuery('lotteryView'));
+  readonly draftBoard = $derived(this.currentQuery('draftBoard'));
+  readonly offseasonBoard = $derived(this.currentQuery('offseasonBoard'));
+  readonly tradeBlock = $derived(this.currentQuery('tradeBlock'));
+  readonly wireFeed = $derived(this.currentQuery('wireFeed'));
 
   private prewarmWorker(seasonYear: number, loadCatalog = false): void {
     const transport = this.browserSession.transport as {
@@ -229,7 +192,7 @@ export class HotSeatController {
         if (snapshot.state.header.scenarioId) {
           this.selectedScenarioId = snapshot.state.header.scenarioId as HotSeatScenarioId;
         }
-        this.frontOfficeSection = this.defaultFrontOfficeSectionFor(snapshot.state);
+        this.frontOfficeSection = defaultFrontOfficeSectionFor(snapshot.state);
         if (snapshot.state.status === 'completed' || snapshot.state.status === 'fired') {
           this.viewMode = 'report';
           void this.ensureOutcome();
@@ -282,7 +245,7 @@ export class HotSeatController {
       this.viewMode = 'hub';
       this.activeTab = 'home';
       this.teamSection = 'roster';
-      this.frontOfficeSection = this.defaultFrontOfficeSectionFor(state);
+      this.frontOfficeSection = defaultFrontOfficeSectionFor(state);
       this.saveStatus = 'saved';
       this.notice = {
         tone: 'positive',
@@ -360,7 +323,7 @@ export class HotSeatController {
     if (section !== undefined) {
       this.frontOfficeSection = section;
     } else if (this.run !== null) {
-      this.frontOfficeSection = this.defaultFrontOfficeSectionFor(this.run);
+      this.frontOfficeSection = defaultFrontOfficeSectionFor(this.run);
     }
     this.error = null;
     void this.loadVisibleQueries();
@@ -803,7 +766,7 @@ export class HotSeatController {
         };
       }
       if (outcome.state.phase !== prevPhase && this.activeTab === 'office') {
-        this.frontOfficeSection = this.defaultFrontOfficeSectionFor(outcome.state);
+        this.frontOfficeSection = defaultFrontOfficeSectionFor(outcome.state);
       }
       if (
         (outcome.state.status === 'completed' || outcome.state.status === 'fired') &&
@@ -834,7 +797,7 @@ export class HotSeatController {
   }
 
   async previewOffseasonOffer(
-    playerId: string,
+    playerId: HotSeatState['players'][number]['playerId'],
     offer: {
       readonly contractType: OffseasonContractType;
       readonly firstYearSalaryDollars: number;
@@ -850,9 +813,10 @@ export class HotSeatController {
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('offer-preview');
     try {
-      const result = await this.browserSession.transport.offseasonOfferPreview(
+      const result = await this.browserSession.transport.query(
+        'offseasonOfferPreview',
         state,
-        { playerId, ...offer },
+        { playerId, offer },
         { signal: controller.signal, expectedRevision: state.revision },
       );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
@@ -868,9 +832,10 @@ export class HotSeatController {
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('shop-trade');
     try {
-      const offers = await this.browserSession.transport.shopTrade(
+      const offers = await this.browserSession.transport.query(
+        'shopTrade',
         state,
-        { teamId: state.userTeamId, target, maxOffers },
+        { shopRequest: { teamId: state.userTeamId, target, maxOffers } },
         { signal: controller.signal, expectedRevision: state.revision },
       );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
@@ -886,10 +851,15 @@ export class HotSeatController {
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('eval-draft-trade');
     try {
-      const preview = await this.browserSession.transport.draftTradePreview(state, proposal, {
-        signal: controller.signal,
-        expectedRevision: state.revision,
-      });
+      const preview = await this.browserSession.transport.query(
+        'draftTradePreview',
+        state,
+        { proposal },
+        {
+          signal: controller.signal,
+          expectedRevision: state.revision,
+        },
+      );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return preview;
     } catch (cause) {
@@ -903,10 +873,15 @@ export class HotSeatController {
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('eval-trade');
     try {
-      const evaluation = await this.browserSession.transport.evaluateTrade(state, proposal, {
-        signal: controller.signal,
-        expectedRevision: state.revision,
-      });
+      const evaluation = await this.browserSession.transport.query(
+        'evaluateTrade',
+        state,
+        { proposal },
+        {
+          signal: controller.signal,
+          expectedRevision: state.revision,
+        },
+      );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return evaluation;
     } catch (cause) {
@@ -923,11 +898,12 @@ export class HotSeatController {
     if (this.isDisposed() || state === null) return null;
     const controller = this.replaceController('trade-counters');
     try {
-      const counters = await this.browserSession.transport.tradeCounters(state, proposal, {
-        maxCounters,
-        signal: controller.signal,
-        expectedRevision: state.revision,
-      });
+      const counters = await this.browserSession.transport.query(
+        'tradeCounters',
+        state,
+        { proposal, maxCounters },
+        { signal: controller.signal, expectedRevision: state.revision },
+      );
       if (this.isDisposed() || this.run?.revision !== state.revision) return null;
       return counters;
     } catch (cause) {
@@ -975,177 +951,64 @@ export class HotSeatController {
   }
 
   ensureCap(force = false): Promise<void> {
-    return this.runQuery(
-      'cap',
-      () => this.capCache,
-      (v) => (this.capCache = v),
-      (state, signal) =>
-        this.browserSession.transport.capSummary(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('capSummary', force);
   }
 
   ensureRotation(force = false): Promise<void> {
-    return this.runQuery(
-      'rotation',
-      () => this.rotationCache,
-      (v) => (this.rotationCache = v),
-      (state, signal) =>
-        this.browserSession.transport.rotation(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('rotation', force);
   }
 
   ensureOutlook(force = false): Promise<void> {
-    return this.runQuery(
-      'outlook',
-      () => this.outlookCache,
-      (v) => (this.outlookCache = v),
-      (state, signal) =>
-        this.browserSession.transport.seatOutlook(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('seatOutlook', force);
   }
 
   ensureOutcome(force = false): Promise<void> {
-    return this.runQuery(
-      'outcome',
-      () => this.outcomeCache,
-      (v) => (this.outcomeCache = v),
-      (state, signal) =>
-        this.browserSession.transport.outcomeView(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('outcomeView', force);
   }
 
   ensureStandings(force = false): Promise<void> {
-    return this.runQuery(
-      'standings',
-      () => this.standingsCache,
-      (v) => (this.standingsCache = v),
-      (state, signal) =>
-        this.browserSession.transport.standings(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('standings', force);
   }
 
   ensurePatience(force = false): Promise<void> {
-    return this.runQuery(
-      'patience',
-      () => this.patienceCache,
-      (v) => (this.patienceCache = v),
-      (state, signal) =>
-        this.browserSession.transport.patienceBoard(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('patienceBoard', force);
   }
 
   ensureLottery(force = false): Promise<void> {
-    return this.runQuery(
-      'lottery',
-      () => this.lotteryCache,
-      (v) => (this.lotteryCache = v),
-      (state, signal) =>
-        this.browserSession.transport.lotteryView(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('lotteryView', force);
   }
 
   ensureDraftBoard(force = false): Promise<void> {
-    return this.runQuery(
-      'draft',
-      () => this.draftCache,
-      (v) => (this.draftCache = v),
-      (state, signal) =>
-        this.browserSession.transport.draftBoard(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('draftBoard', force);
   }
 
   ensureOffseasonBoard(force = false): Promise<void> {
-    return this.runQuery(
-      'offseason',
-      () => this.offseasonCache,
-      (v) => (this.offseasonCache = v),
-      (state, signal) =>
-        this.browserSession.transport.offseasonBoard(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('offseasonBoard', force);
   }
 
   ensureTradeBlock(force = false): Promise<void> {
-    return this.runQuery(
-      'tradeBlock',
-      () => this.tradeBlockCache,
-      (v) => (this.tradeBlockCache = v),
-      (state, signal) =>
-        this.browserSession.transport.tradeBlock(state, {
-          signal,
-          expectedRevision: state.revision,
-        }),
-      force,
-    );
+    return this.ensureQuery('tradeBlock', force);
   }
 
   ensureWire(force = false): Promise<void> {
-    return this.runQuery(
-      'wire',
-      () => this.wireCache,
-      (v) => (this.wireCache = v),
-      (state, signal) =>
-        this.browserSession.transport.wireFeed(state, {
-          signal,
-          expectedRevision: state.revision,
-          maxSparks: 6,
-        }),
-      force,
-    );
+    return this.ensureQuery('wireFeed', force);
   }
 
-  private async runQuery<T>(
-    key: string,
-    getCache: () => RevisionCache<T> | null,
-    setCache: (next: RevisionCache<T>) => void,
-    fetcher: (state: HotSeatState, signal: AbortSignal) => Promise<T>,
-    force: boolean,
-  ): Promise<void> {
+  private async ensureQuery<K extends HotSeatQueryKey>(key: K, force: boolean): Promise<void> {
     const state = this.run;
     if (this.isDisposed() || state === null) return;
-    if (!force && getCache()?.revision === state.revision) return;
+    if (!force && this.queryCache[key]?.revision === state.revision) return;
     const controller = this.replaceController(key);
     this.setQueryLoading(key, true);
     this.setQueryError(key, null);
     try {
-      const value = await fetcher(state, controller.signal);
+      const params = (key === 'wireFeed' ? { maxSparks: 6 } : undefined) as never;
+      const value = await this.browserSession.transport.query(key, state, params, {
+        signal: controller.signal,
+        expectedRevision: state.revision,
+      });
       if (this.isDisposed() || this.run?.revision !== state.revision) return;
-      setCache({ revision: state.revision, value });
+      this.queryCache = { ...this.queryCache, [key]: { revision: state.revision, value } };
     } catch (cause) {
       if (this.isDisposed() || this.isCancelled(cause)) return;
       if (this.run?.revision === state.revision) {
@@ -1180,17 +1043,7 @@ export class HotSeatController {
   }
 
   private clearCaches(): void {
-    this.capCache = null;
-    this.rotationCache = null;
-    this.outlookCache = null;
-    this.outcomeCache = null;
-    this.standingsCache = null;
-    this.patienceCache = null;
-    this.lotteryCache = null;
-    this.draftCache = null;
-    this.offseasonCache = null;
-    this.tradeBlockCache = null;
-    this.wireCache = null;
+    this.queryCache = {};
     this.queryLoading = {};
     this.queryErrors = {};
   }

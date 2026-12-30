@@ -45,6 +45,8 @@ import {
   type HotSeatHistoricalCatalog,
 } from '@hoop-rush/engine';
 
+import type { HotSeatQueryRequestType } from './hot-seat-queries.ts';
+
 export interface HotSeatWorkerCoreDeps {
   /** Raw bytes for an asset URL. Defaults to `fetch` with an ok check. */
   fetchBytes?: (url: string) => Promise<ArrayBuffer>;
@@ -346,91 +348,98 @@ export class HotSeatWorkerCore {
     }
 
     const state = this.stateFor(request);
-    switch (request.type) {
-      case 'hot-seat-dispatch': {
-        return this.dispatch(request, state);
-      }
-      case 'hot-seat-draft-board-query': {
-        return { type: 'hot-seat-draft-board', board: await this.draftBoard(request, state) };
-      }
-      case 'hot-seat-lottery-view-query': {
-        return { type: 'hot-seat-lottery-view', view: hotSeatLotteryRevealView(state) };
-      }
-      case 'hot-seat-trade-block-query': {
-        return { type: 'hot-seat-trade-block', block: hotSeatTradeBlock(state) };
-      }
-      case 'hot-seat-shop-trade-query': {
-        const { shopRequest } = request;
-        if (shopRequest.teamId !== state.userTeamId) {
+    if (request.type === 'hot-seat-dispatch') return this.dispatch(request, state);
+    const handlers: {
+      [K in HotSeatQueryRequestType]: (
+        request: Extract<import('@hoop-rush/data-contracts').HotSeatWorkerRequest, { type: K }>,
+        state: HotSeatState,
+      ) => Promise<ResponseFields> | ResponseFields;
+    } = {
+      'hot-seat-draft-board-query': async (query, current) => ({
+        type: 'hot-seat-draft-board',
+        board: await this.draftBoard(query, current),
+      }),
+      'hot-seat-lottery-view-query': (_query, current) => ({
+        type: 'hot-seat-lottery-view',
+        view: hotSeatLotteryRevealView(current),
+      }),
+      'hot-seat-trade-block-query': (_query, current) => ({
+        type: 'hot-seat-trade-block',
+        block: hotSeatTradeBlock(current),
+      }),
+      'hot-seat-shop-trade-query': (query, current) => {
+        const { shopRequest } = query;
+        if (shopRequest.teamId !== current.userTeamId) {
           throw new HotSeatWorkerRequestError(
             'invalid-query',
-            `hot seat trade shop team ${shopRequest.teamId} is not the user team ${state.userTeamId}`,
+            `hot seat trade shop team ${shopRequest.teamId} is not the user team ${current.userTeamId}`,
           );
         }
         return {
           type: 'hot-seat-shop-trade',
-          offers: hotSeatShopTradeTarget(state, shopRequest.target, {
+          offers: hotSeatShopTradeTarget(current, shopRequest.target, {
             maxOffers: shopRequest.maxOffers ?? 5,
           }),
         };
-      }
-      case 'hot-seat-trade-evaluation-query': {
-        return {
-          type: 'hot-seat-trade-evaluation',
-          evaluation: this.tradeEvaluation(state, request.proposal),
-        };
-      }
-      case 'hot-seat-draft-trade-preview-query': {
-        return {
-          type: 'hot-seat-draft-trade-preview',
-          preview: evaluateHotSeatDraftTrade(state, request.proposal),
-        };
-      }
-      case 'hot-seat-trade-counters-query': {
-        return {
-          type: 'hot-seat-trade-counters',
-          counters: hotSeatLegalTradeCounters(state, request.proposal, {
-            maxCounters: request.maxCounters ?? 5,
-          }),
-        };
-      }
-      case 'hot-seat-rotation-query': {
-        return { type: 'hot-seat-rotation', projection: hotSeatRotationProjection(state) };
-      }
-      case 'hot-seat-cap-summary-query': {
-        return { type: 'hot-seat-cap-summary', summary: buildHotSeatCapSummary(state) };
-      }
-      case 'hot-seat-standings-query': {
-        const standings = computeHotSeatStandings(state);
+      },
+      'hot-seat-trade-evaluation-query': (query, current) => ({
+        type: 'hot-seat-trade-evaluation',
+        evaluation: this.tradeEvaluation(current, query.proposal),
+      }),
+      'hot-seat-draft-trade-preview-query': (query, current) => ({
+        type: 'hot-seat-draft-trade-preview',
+        preview: evaluateHotSeatDraftTrade(current, query.proposal),
+      }),
+      'hot-seat-trade-counters-query': (query, current) => ({
+        type: 'hot-seat-trade-counters',
+        counters: hotSeatLegalTradeCounters(current, query.proposal, {
+          maxCounters: query.maxCounters ?? 5,
+        }),
+      }),
+      'hot-seat-rotation-query': (_query, current) => ({
+        type: 'hot-seat-rotation',
+        projection: hotSeatRotationProjection(current),
+      }),
+      'hot-seat-cap-summary-query': (_query, current) => ({
+        type: 'hot-seat-cap-summary',
+        summary: buildHotSeatCapSummary(current),
+      }),
+      'hot-seat-standings-query': (_query, current) => {
+        const standings = computeHotSeatStandings(current);
         return { type: 'hot-seat-standings', east: standings.east, west: standings.west };
-      }
-      case 'hot-seat-offseason-board-query': {
-        return { type: 'hot-seat-offseason-board', board: hotSeatOffseasonBoard(state) };
-      }
-      case 'hot-seat-offseason-offer-preview-query': {
-        return {
-          type: 'hot-seat-offseason-offer-preview',
-          result: hotSeatOffseasonOfferPreview(state, request.playerId, request.offer),
-        };
-      }
-      case 'hot-seat-patience-board-query': {
-        return { type: 'hot-seat-patience-board', board: buildHotSeatPatienceBoard(state) };
-      }
-      case 'hot-seat-seat-outlook-query': {
-        return { type: 'hot-seat-seat-outlook', outlook: buildHotSeatSeatOutlook(state) };
-      }
-      case 'hot-seat-outcome-view-query': {
-        return { type: 'hot-seat-outcome-view', view: buildHotSeatOutcomeView(state) };
-      }
-      case 'hot-seat-wire-feed-query': {
-        return {
-          type: 'hot-seat-wire-feed',
-          feed: buildHotSeatWireFeed(state, {
-            ...(request.maxSparks === undefined ? {} : { maxSparks: request.maxSparks }),
-          }),
-        };
-      }
-    }
+      },
+      'hot-seat-offseason-board-query': (_query, current) => ({
+        type: 'hot-seat-offseason-board',
+        board: hotSeatOffseasonBoard(current),
+      }),
+      'hot-seat-offseason-offer-preview-query': (query, current) => ({
+        type: 'hot-seat-offseason-offer-preview',
+        result: hotSeatOffseasonOfferPreview(current, query.playerId, query.offer),
+      }),
+      'hot-seat-patience-board-query': (_query, current) => ({
+        type: 'hot-seat-patience-board',
+        board: buildHotSeatPatienceBoard(current),
+      }),
+      'hot-seat-seat-outlook-query': (_query, current) => ({
+        type: 'hot-seat-seat-outlook',
+        outlook: buildHotSeatSeatOutlook(current),
+      }),
+      'hot-seat-outcome-view-query': (_query, current) => ({
+        type: 'hot-seat-outcome-view',
+        view: buildHotSeatOutcomeView(current),
+      }),
+      'hot-seat-wire-feed-query': (query, current) => ({
+        type: 'hot-seat-wire-feed',
+        feed: buildHotSeatWireFeed(current, {
+          ...(query.maxSparks === undefined ? {} : { maxSparks: query.maxSparks }),
+        }),
+      }),
+    };
+    const handler = handlers[request.type] as (
+      query: typeof request,
+      current: HotSeatState,
+    ) => Promise<ResponseFields> | ResponseFields;
+    return handler(request, state);
   }
 
   private async dispatch(

@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 2,
+  "command": "benchmark",
+  "environment": {
+    "node": "v26.12.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 12,
+    "fingerprint": "v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|m3-1990s-v1|bracket-m3-v8|schedule-v1"
+  },
+  "engineVersion": "m3-engine-v30",
+  "dataVersion": "m26-ratings-v7.1",
+  "profileVersion": "m3-1990s-v1",
+  "bracketVersion": "bracket-m3-v8",
+  "scheduleVersion": "schedule-v1",
+  "fixture": "equal",
+  "samples": 100,
+  "workers": 1,
+  "poolCold": {
+    "sampleCount": 100,
+    "medianMs": 3.823599999999999,
+    "p95Ms": 7.091000000000008,
+    "minMs": 3.4417000000000257,
+    "maxMs": 16.8339
+  },
+  "poolCached": {
+    "sampleCount": 100,
+    "medianMs": 0.00009999999997489795,
+    "p95Ms": 0.0003000000000383807,
+    "minMs": 0,
+    "maxMs": 0.007799999999974716
+  },
+  "singleGame": {
+    "sampleCount": 100,
+    "medianMs": 0.3887999999999465,
+    "p95Ms": 0.7788000000000466,
+    "minMs": 0.3140999999999394,
+    "maxMs": 2.24350000000004
+  },
+  "challenge82": {
+    "sampleCount": 100,
+    "medianMs": 20.561300000000074,
+    "p95Ms": 24.983200000000124,
+    "minMs": 20.049099999999953,
+    "maxMs": 31.103200000000015
+  },
+  "heapUsedMb": 107.4,
+  "heap": {
+    "beforeMb": 37.48,
+    "afterMb": 107.4,
+    "deltaMb": 69.92066287994385
+  },
+  "baselineComparison": {
+    "status": "not-requested",
+    "fingerprintMatched": false,
+    "baselineFingerprint": null,
+    "regressions": []
+  }
+}

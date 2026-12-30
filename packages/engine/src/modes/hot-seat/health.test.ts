@@ -27,6 +27,11 @@ import {
   type HotSeatCommandEnvironment,
 } from './index.ts';
 import { scheduleForState, simulateHotSeatGame } from './phases/game-sim.ts';
+import { advanceHotSeatProgression } from './phases/progression.ts';
+import {
+  applyPermanentInjuryWear,
+  carryOverHotSeatHealthForNewSeason,
+} from './health.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
 import { seasonKeyForYear } from './util.ts';
 
@@ -551,5 +556,72 @@ describe('hot seat health controls and depth', () => {
     expect(totalPoints).toBe(
       result.homeTeamId === USER_TEAM ? result.homePoints : result.awayPoints,
     );
+  });
+
+  test('offseason rehab carries over severe injuries, preserves schema bounds, and retires career-enders', () => {
+    const state = buildLeague();
+    const roster = userRoster(state);
+    const star = must(roster[0], 'star');
+    const vet = must(roster[1], 'vet');
+    const initialDurability = star.durability.rating;
+    applyPermanentInjuryWear(
+      star,
+      { severity: 'season-ending', gamesOut: 82, seasonEnding: true, label: 'torn Achilles' },
+      createRng('wear-test'),
+    );
+    expect(star.durability.rating).toBeLessThanOrEqual(initialDurability);
+    expect(star.durability.rating).toBeGreaterThanOrEqual(45);
+    expect(star.durability.rating).toBeLessThanOrEqual(95);
+
+    const lateSeason = carryOverHotSeatHealthForNewSeason(
+      {
+        playerId: star.playerId,
+        fatigue: 80,
+        injuryGamesRemaining: 70,
+        injuryLabel: 'torn Achilles',
+        injurySeverity: 'season-ending',
+        gamesMissed: 12,
+        totalMinutes: 300,
+        gamesPlayed: 10,
+      },
+      star.playerId,
+    );
+    expect(lateSeason.injuryGamesRemaining).toBe(22);
+    expect(lateSeason.injurySeverity).toBe('season-ending');
+
+    const recovered = carryOverHotSeatHealthForNewSeason(
+      {
+        playerId: star.playerId,
+        fatigue: 40,
+        injuryGamesRemaining: 20,
+        injuryLabel: 'torn ACL',
+        injurySeverity: 'season-ending',
+        gamesMissed: 62,
+        totalMinutes: 0,
+        gamesPlayed: 0,
+      },
+      star.playerId,
+    );
+    expect(recovered.injuryGamesRemaining).toBe(0);
+    expect(recovered.returnGamesRemaining).toBeGreaterThan(0);
+    expect(recovered.returnRust).toBeGreaterThan(0);
+
+    const teamHealth = must(state.season.health[USER_TEAM], 'user team health');
+    teamHealth.players[vet.playerId] = {
+      playerId: vet.playerId,
+      fatigue: 20,
+      injuryGamesRemaining: 82,
+      injuryLabel: 'torn Achilles',
+      injurySeverity: 'season-ending',
+      careerEnding: true,
+      gamesMissed: 10,
+      totalMinutes: 100,
+      gamesPlayed: 5,
+    };
+    const { retirements } = advanceHotSeatProgression(state);
+    const forced = retirements.find((entry) => entry.playerId === vet.playerId);
+    expect(forced).toBeDefined();
+    expect(forced?.reason).toContain('Career-ending');
+    expect(hotSeatStateSchema.parse(state)).toEqual(state);
   });
 });

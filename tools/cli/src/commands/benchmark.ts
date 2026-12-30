@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { isAbsolute, resolve } from 'node:path';
+import { Worker } from 'node:worker_threads';
 import { createChallenge, createEngineContext, simulateChallenge } from '@hoop-rush/engine';
 import { eraIdSchema, franchiseIdSchema, idSchema } from '@hoop-rush/data-contracts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
@@ -9,12 +10,93 @@ import { compareTimedBaselines, timingStats, type TimedMetric } from '../benchma
 import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';
 import { lineupForTeam, resolveUserTeam } from './challenge.ts';
 import { buildInput, chunkRange, fixtureSeed, loadFixture, runSingleGame } from './sim.ts';
-import { parseCount } from '../args.ts';
+import { parseCount, UsageError } from '../args.ts';
 function resolveBaselinePath(value: string): string {
   return isAbsolute(value) ? value : resolve(REPO_ROOT, value);
 }
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
+}
+
+export interface DeviceProfileSpec {
+  name: string;
+  cpuLoadThreads: number;
+  memoryPressureMb: number;
+  storageLatencyMs: number;
+}
+
+export function resolveDeviceProfile(args: {
+  'device-profile'?: string;
+  'cpu-load-threads'?: string;
+  'memory-pressure-mb'?: string;
+  'storage-latency-ms'?: string;
+}): DeviceProfileSpec {
+  const name = args['device-profile'] ?? 'desktop';
+  if (name !== 'desktop' && name !== 'low-end') {
+    throw new UsageError(`unknown --device-profile "${name}" (valid: desktop, low-end)`);
+  }
+  const base =
+    name === 'low-end'
+      ? { cpuLoadThreads: cpus().length, memoryPressureMb: 1024, storageLatencyMs: 8 }
+      : { cpuLoadThreads: 0, memoryPressureMb: 0, storageLatencyMs: 0 };
+  return {
+    name,
+    cpuLoadThreads: parseCount(args['cpu-load-threads'], '--cpu-load-threads', base.cpuLoadThreads),
+    memoryPressureMb: parseCount(
+      args['memory-pressure-mb'],
+      '--memory-pressure-mb',
+      base.memoryPressureMb,
+    ),
+    storageLatencyMs: parseCount(
+      args['storage-latency-ms'],
+      '--storage-latency-ms',
+      base.storageLatencyMs,
+    ),
+  };
+}
+
+function calibrateOpsPerSec(): number {
+  let iterations = 0;
+  let sink = 0;
+  const start = performance.now();
+  while (performance.now() - start < 120) {
+    for (let i = 0; i < 20000; i += 1) {
+      sink += Math.sqrt(i + (sink % 97));
+      iterations += 1;
+    }
+  }
+  const elapsedMs = performance.now() - start;
+  if (sink === Number.NEGATIVE_INFINITY) process.stdout.write('');
+  return elapsedMs > 0 ? iterations / (elapsedMs / 1000) : 0;
+}
+
+function sleepMs(ms: number): void {
+  if (ms <= 0) return;
+  try {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  } catch {
+    const end = performance.now() + ms;
+    while (performance.now() < end) {
+      // Simulated storage latency fallback.
+    }
+  }
+}
+
+function startConstraints(spec: DeviceProfileSpec): () => void {
+  const workers: Worker[] = [];
+  for (let i = 0; i < spec.cpuLoadThreads; i += 1) {
+    const worker = new Worker('while (true) {}', { eval: true });
+    worker.unref();
+    workers.push(worker);
+  }
+  let pressure: Buffer | null = null;
+  if (spec.memoryPressureMb > 0) {
+    pressure = Buffer.alloc(spec.memoryPressureMb * 1024 * 1024, 1);
+  }
+  return () => {
+    for (const worker of workers) void worker.terminate();
+    pressure = null;
+  };
 }
 export function benchmark(args: {
   fixture?: string;
@@ -25,21 +107,29 @@ export function benchmark(args: {
   profile?: string;
   baseline?: string;
   'write-baseline'?: string;
+  'device-profile'?: string;
+  'cpu-load-threads'?: string;
+  'memory-pressure-mb'?: string;
+  'storage-latency-ms'?: string;
 }): CliReport {
   const fixtureId = args.fixture ?? 'equal';
   const samples = parseCount(args.samples, '--samples', 50);
   const seedFrom = parseCount(args['seed-from'], '--seed-from', 0);
   const workers = Math.max(1, parseCount(args.workers, '--workers', 1));
+  const deviceProfile = resolveDeviceProfile(args);
   const context = createEngineContext();
   const data = createPackagedData();
   const profile = data.eraProfile();
   const bracket = data.bracket();
   const fixture = loadFixture(fixtureId);
+  const stopConstraints = startConstraints(deviceProfile);
+  const calibrationOpsPerSec = calibrateOpsPerSec();
   const heapBeforeMb = process.memoryUsage().heapUsed / 1024 / 1024;
   const poolColdSamples: number[] = [];
   for (let i = 0; i < samples; i += 1) {
     const coldData = new PackagedData(data.manifest, data.dir);
     const started = performance.now();
+    sleepMs(deviceProfile.storageLatencyMs);
     coldData.pool('lakers', '1990s');
     poolColdSamples.push(performance.now() - started);
   }
@@ -106,6 +196,12 @@ export function benchmark(args: {
   const single = timingStats(singleSamples);
   const challenge = timingStats(challengeSamples);
   const heapAfterMb = process.memoryUsage().heapUsed / 1024 / 1024;
+  const rssMb = process.memoryUsage().rss / 1024 / 1024;
+  const constrained =
+    deviceProfile.name !== 'desktop' ||
+    deviceProfile.cpuLoadThreads > 0 ||
+    deviceProfile.memoryPressureMb > 0 ||
+    deviceProfile.storageLatencyMs > 0;
   const fingerprint = [
     process.version,
     process.platform,
@@ -116,7 +212,16 @@ export function benchmark(args: {
     profile.profileVersion,
     bracket.bracketVersion,
     bracket.scheduleVersion,
+    ...(constrained
+      ? [
+          `device:${deviceProfile.name}`,
+          `cpuload:${String(deviceProfile.cpuLoadThreads)}`,
+          `mem:${String(deviceProfile.memoryPressureMb)}`,
+          `disk:${String(deviceProfile.storageLatencyMs)}`,
+        ]
+      : []),
   ].join('|');
+  const opsOf = (medianMs: number) => (calibrationOpsPerSec * medianMs) / 1000;
   const payload = benchmarkReportSchema.parse({
     schemaVersion: 2,
     command: 'benchmark',
@@ -139,6 +244,16 @@ export function benchmark(args: {
     poolCached: timingStats(poolCachedSamples),
     singleGame: single,
     challenge82: challenge,
+    calibrationOpsPerSec: Math.round(calibrationOpsPerSec),
+    deviceProfile: deviceProfile.name,
+    constraints: {
+      cpuLoadThreads: deviceProfile.cpuLoadThreads,
+      memoryPressureMb: deviceProfile.memoryPressureMb,
+      storageLatencyMs: deviceProfile.storageLatencyMs,
+    },
+    singleGameOps: Math.round(opsOf(single.medianMs)),
+    challenge82Ops: Math.round(opsOf(challenge.medianMs)),
+    rssMb: Math.round(rssMb * 100) / 100,
     heapUsedMb: Math.round(heapAfterMb * 100) / 100,
     heap: {
       beforeMb: Math.round(heapBeforeMb * 100) / 100,
@@ -150,6 +265,7 @@ export function benchmark(args: {
       fingerprintMatched: false,
       baselineFingerprint: null,
       regressions: [],
+      deltas: [],
     },
   });
   const details = [
@@ -160,7 +276,13 @@ export function benchmark(args: {
     `pool cached (${String(samples)} samples): median ${payload.poolCached.medianMs.toFixed(2)} ms · p95 ${payload.poolCached.p95Ms.toFixed(2)} ms`,
     `single game (${String(samples)} warm samples): median ${single.medianMs.toFixed(2)} ms · p95 ${single.p95Ms.toFixed(2)} ms · min ${single.minMs.toFixed(2)} · max ${single.maxMs.toFixed(2)}`,
     `82-game run (${String(samples)} samples): median ${challenge.medianMs.toFixed(2)} ms · p95 ${challenge.p95Ms.toFixed(2)} ms · min ${challenge.minMs.toFixed(2)} · max ${challenge.maxMs.toFixed(2)}`,
-    `heap used ${String(payload.heapUsedMb)} MB · delta ${payload.heap.deltaMb.toFixed(2)} MB`,
+    `heap used ${String(payload.heapUsedMb)} MB · delta ${payload.heap.deltaMb.toFixed(2)} MB · rss ${payload.rssMb.toFixed(2)} MB`,
+    `calibration: ${payload.calibrationOpsPerSec.toLocaleString('en-US')} ops/s · single game ≈ ${payload.singleGameOps.toLocaleString('en-US')} ops · 82-game ≈ ${payload.challenge82Ops.toLocaleString('en-US')} ops (work units are device-independent; estimate other hardware as ops ÷ its ops/s)`,
+    ...(constrained
+      ? [
+          `device profile: ${deviceProfile.name} (simulated) · cpu-load threads ${String(deviceProfile.cpuLoadThreads)} · memory pressure ${String(deviceProfile.memoryPressureMb)} MB · storage latency ${String(deviceProfile.storageLatencyMs)} ms/load`,
+        ]
+      : []),
   ];
   if (args['write-baseline']) {
     const path = resolveBaselinePath(args['write-baseline']);
@@ -168,6 +290,7 @@ export function benchmark(args: {
       writeFileSync(path, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
       details.push(`baseline written to ${path}`);
     } catch (error) {
+      stopConstraints();
       return makeReport(
         'benchmark',
         { fixture: fixtureId, samples, workers },
@@ -193,7 +316,8 @@ export function benchmark(args: {
         current: payload as unknown as Record<string, TimedMetric>,
         baseline: baseline as unknown as Record<string, TimedMetric>,
         metrics: [
-          { id: 'poolCold', label: 'pool cold', noiseMs: 2 },
+          // Disk/OS-cache sensitive: cross-process p95 varies by ~5 ms at equal code cost.
+          { id: 'poolCold', label: 'pool cold', noiseMs: 10 },
           { id: 'poolCached', label: 'pool cached', noiseMs: 2 },
           { id: 'singleGame', label: 'warm single game', noiseMs: 2 },
           { id: 'challenge82', label: '82-game run', noiseMs: 50 },
@@ -203,6 +327,7 @@ export function benchmark(args: {
       payload.baselineComparison = comparison.comparison;
       failures = comparison.failures;
     } catch (error) {
+      stopConstraints();
       return makeReport(
         'benchmark',
         { fixture: fixtureId, samples, workers, baseline: path },
@@ -225,6 +350,7 @@ export function benchmark(args: {
       `warm single game p95 ${payload.singleGame.p95Ms.toFixed(2)} ms exceeds the 40 ms contention guard`,
     );
   }
+  stopConstraints();
   return makeReport(
     'benchmark',
     { fixture: fixtureId, samples, workers, ...(args.baseline ? { baseline: args.baseline } : {}) },

@@ -10,8 +10,8 @@ import {
   spotlightForClass,
 } from '@hoop-rush/engine';
 import {
+  PORTRAIT_REGION_BUCKETS,
   PROSPECT_REGIONS,
-  PORTRAIT_HERITAGE_BUCKETS,
   portraitDeckManifestSchema,
   prospectClassThemeSchema,
   prospectDraftClassSchema,
@@ -46,7 +46,7 @@ const ORIGIN_LABELS: Record<string, string> = {
   bloodline: ORIGIN_PATH_DEFINITIONS.bloodline.label,
 };
 
-function parseIntegerOption(
+export function parseIntegerOption(
   raw: string | undefined,
   option: string,
   fallback: number,
@@ -106,10 +106,10 @@ function recipeLine(prospect: ProspectProfile): string {
     `collar ${recipe.collarVibe}`,
     `light ${recipe.lightingMood}`,
     `era ${recipe.eraFilter}`,
-    `gear ${recipe.gear ?? 'none'}`,
-    `agingPair ${recipe.agingPairId ?? 'none'}`,
+    `faceGear ${recipe.faceGear}`,
+    `rimTint ${recipe.rimTintTeamId ?? 'none'}`,
   ];
-  return `${portrait.portraitId} [${portrait.tier} · ${portrait.build}/${portrait.ageLook}/${portrait.heritage} · family ${portrait.lookFamily}] ${parts.join(' · ')}${portrait.bloodlinePoolTag === null ? '' : ` · ${portrait.bloodlinePoolTag}`}`;
+  return `${portrait.portraitId} [${portrait.tier} · ${portrait.buildVibe}/${portrait.ageLook}/${portrait.regionBucket} · style ${portrait.styleTag ?? 'none'} · family ${portrait.familyPoolTag} · source ${portrait.source.kind} · sym ${portrait.symmetrical ? 'yes' : 'no'} · faceGear ${portrait.supportsFaceGear ? 'ready' : 'off'}] ${parts.join(' · ')}${portrait.bloodlinePoolTag === null ? '' : ` · ${portrait.bloodlinePoolTag}`}`;
 }
 
 function formatProspectBlock(label: string, prospect: ProspectProfile): string[] {
@@ -162,9 +162,12 @@ function formatScorecard(result: ReturnType<typeof simulateProspectDynasty>): st
     `Deck usage: ${String(deck.uniqueStandardPortraitsUsed)}/${String(deck.standardSlots)} standard slots used (${String(deck.standardDeals)} deals) · ${String(deck.uniqueHeroPortraitsUsed)}/${String(deck.heroSlots)} hero slots used (${String(deck.heroDeals)} deals) · ${String(deck.freeStandardSlotsAtEnd)} free standard slots · peak active ${String(deck.peakActivePlayers)} · active at end ${String(deck.activeAtEnd)} · retired ${String(deck.retiredAtEnd)}`,
   );
   const totalProspects = Math.max(1, audit.totalProspects);
-  const matches = totalProspects - audit.portraitTagFallbacks.build;
+  const matches = totalProspects - audit.portraitTagFallbacks.buildVibe;
   lines.push(
-    `Portrait tag fit: ${String(matches)}/${String(totalProspects)} exact build (${((100 * matches) / totalProspects).toFixed(1)}%) · ${String(audit.portraitTagFallbacks.build)} build fallbacks · ${String(audit.portraitTagFallbacks.heritage)} heritage fallbacks · ${String(audit.portraitTagFallbacks.age)} age-look fallbacks`,
+    `Portrait tag fit: ${String(matches)}/${String(totalProspects)} exact build (${((100 * matches) / totalProspects).toFixed(1)}%) · ${String(audit.portraitTagFallbacks.buildVibe)} build-vibe fallbacks · ${String(audit.portraitTagFallbacks.regionBucket)} region fallbacks · ${String(audit.portraitTagFallbacks.ageLook)} age-look fallbacks · ${String(audit.portraitTagFallbacks.exhaustion)} exhaustion fallbacks`,
+  );
+  lines.push(
+    `Portrait fallback diagnostics: lookalike-guard ${String(audit.portraitTagFallbacks.lookalikeGuardRelaxed)} · cooldown-relaxed ${String(audit.portraitTagFallbacks.cooldownRelaxed)} · active-collision-forced ${String(audit.portraitTagFallbacks.activeCollisionForced)} · Bloodline lookalike matches ${String(audit.bloodlineLookalikeMatches)}`,
   );
   lines.push(
     `Region mix: ${sortedCounts(
@@ -256,7 +259,7 @@ function formatSpotlights(result: ReturnType<typeof simulateProspectDynasty>): s
   return lines;
 }
 
-const auditSchema = z.object({
+export const auditSchema = z.object({
   classesSimulated: z.number().int(),
   totalProspects: z.number().int(),
   duplicateNameSameClassCount: z.number().int(),
@@ -300,10 +303,16 @@ const auditSchema = z.object({
     cooldownYears: z.number().int(),
   }),
   portraitTagFallbacks: z.object({
-    build: z.number().int(),
-    heritage: z.number().int(),
-    age: z.number().int(),
+    buildVibe: z.number().int(),
+    regionBucket: z.number().int(),
+    ageLook: z.number().int(),
+    exhaustion: z.number().int(),
+    lookalikeGuardRelaxed: z.number().int(),
+    cooldownRelaxed: z.number().int(),
+    activeCollisionForced: z.number().int(),
   }),
+  portraitFallbackCounts: z.record(z.string(), z.number().int()),
+  bloodlineLookalikeMatches: z.number().int(),
   determinismDigest: z.string(),
 });
 
@@ -316,19 +325,24 @@ const labProspectGenPayloadSchema = z.object({
   startYear: z.number().int(),
   cooldownYears: z.number().int(),
   deck: z.object({
-    schemaVersion: z.literal(1),
+    schemaVersion: z.literal(2),
     manifestVersion: z.string(),
     styleSpec: z.string(),
+    heroFramingSpec: z.string(),
     standardCount: z.number().int(),
     heroCount: z.number().int(),
     tagCounts: z.object({
       standard: z.number().int(),
       hero: z.number().int(),
-      byBuild: z.record(z.string(), z.number()),
+      byBuildVibe: z.record(z.string(), z.number()),
       byAgeLook: z.record(z.string(), z.number()),
-      byHeritage: z.record(z.string(), z.number()),
-      gearSlots: z.number().int(),
-      agingPairs: z.number().int(),
+      byRegionBucket: z.record(z.string(), z.number()),
+      byStyleTag: z.record(z.string(), z.number()),
+      bySourceKind: z.record(z.string(), z.number()),
+      symmetricalSlots: z.number().int(),
+      supportsFaceGearSlots: z.number().int(),
+      compatibleFaceGearSlots: z.number().int(),
+      familyPoolTags: z.number().int(),
     }),
   }),
   spotlightYears: z.array(z.number().int()),
@@ -435,7 +449,7 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
     `Deck: ${manifest.manifestVersion} · ${String(manifest.standardCount)} standard / ${String(manifest.heroCount)} hero slots · ${manifest.styleSpec}`,
   );
   details.push(
-    `Deck tags: builds ${sortedCounts(tagCounts.byBuild)} · ages ${sortedCounts(tagCounts.byAgeLook)} · heritage ${sortedCounts(tagCounts.byHeritage)} · gear-compatible slots ${String(tagCounts.gearSlots)} · aging pairs ${String(tagCounts.agingPairs)}`,
+    `Deck tags: builds ${sortedCounts(tagCounts.byBuildVibe)} · ages ${sortedCounts(tagCounts.byAgeLook)} · regions ${sortedCounts(tagCounts.byRegionBucket)} · symmetrical ${String(tagCounts.symmetricalSlots)} · hero face-gear slots ${String(tagCounts.supportsFaceGearSlots)} · style tags ${sortedCounts(tagCounts.byStyleTag)} · family pools ${String(tagCounts.familyPoolTags)}`,
   );
   details.push(...formatSpotlights(first));
   details.push(...formatScorecard(first));
@@ -455,16 +469,21 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
       schemaVersion: manifest.schemaVersion,
       manifestVersion: manifest.manifestVersion,
       styleSpec: manifest.styleSpec,
+      heroFramingSpec: manifest.heroFramingSpec,
       standardCount: manifest.standardCount,
       heroCount: manifest.heroCount,
       tagCounts: {
         standard: tagCounts.standard,
         hero: tagCounts.hero,
-        byBuild: tagCounts.byBuild,
+        byBuildVibe: tagCounts.byBuildVibe,
         byAgeLook: tagCounts.byAgeLook,
-        byHeritage: tagCounts.byHeritage,
-        gearSlots: tagCounts.gearSlots,
-        agingPairs: tagCounts.agingPairs,
+        byRegionBucket: tagCounts.byRegionBucket,
+        byStyleTag: tagCounts.byStyleTag,
+        bySourceKind: tagCounts.bySourceKind,
+        symmetricalSlots: tagCounts.symmetricalSlots,
+        supportsFaceGearSlots: tagCounts.supportsFaceGearSlots,
+        compatibleFaceGearSlots: tagCounts.compatibleFaceGearSlots,
+        familyPoolTags: tagCounts.familyPoolTags,
       },
     },
     spotlightYears: [...first.spotlightYears],
@@ -482,7 +501,7 @@ export function labProspectGen(args: LabProspectGenArgs): CliReport {
       cooldownYears,
       seed,
       manifestVersion: manifest.manifestVersion,
-      portraitHeritageBuckets: [...PORTRAIT_HERITAGE_BUCKETS],
+      portraitRegionBuckets: [...PORTRAIT_REGION_BUCKETS],
       themes: prospectClassThemeSchema.options,
     },
     { details, failures, payload },

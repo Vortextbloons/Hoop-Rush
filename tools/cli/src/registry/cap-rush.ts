@@ -6,6 +6,7 @@ import type { CommandSpec } from './core.ts';
 export const capRushCommands: CommandSpec[] = [
   {
     name: 'cap-rush benchmark',
+    help: `  cap-rush benchmark     Cap Rush phase timings. (Prefer: perf cap-rush.)`,
     options: {
       samples: 'string',
       policy: 'string',

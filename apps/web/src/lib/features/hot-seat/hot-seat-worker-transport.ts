@@ -2,25 +2,11 @@ import {
   HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
   hotSeatWorkerMessageSchema,
   hotSeatWorkerRequestSchema,
-  type HotSeatCapSummary,
-  type HotSeatDraftBoardView,
-  type HotSeatDraftTradePreviewView,
-  type HotSeatLotteryRevealView,
-  type HotSeatOffseasonBoard,
-  type HotSeatOffseasonOfferResult,
-  type HotSeatOutcomeView,
-  type HotSeatPatienceBoard,
-  type HotSeatRotationProjection,
-  type HotSeatSeatOutlook,
+  type HotSeatOffseasonOfferPreviewQuery,
   type HotSeatState,
-  type HotSeatTradeBlock,
-  type HotSeatTradeCounter,
-  type HotSeatTradeEvaluationView,
   type HotSeatTradeShopRequest,
   type HotSeatWorkerMessage,
-  type TradeOffer,
   type TradeProposal,
-  type WireFeed,
 } from '@hoop-rush/data-contracts';
 import type {
   HotSeatCreateRunRequest,
@@ -30,7 +16,12 @@ import type {
 } from '@hoop-rush/application/hot-seat';
 import { resolveAssetUrl } from '#lib/asset-url.js';
 import { newRequestId } from '#lib/ids.js';
-import type { HotSeatOffseasonOfferPreviewQuery } from '@hoop-rush/data-contracts';
+import {
+  HOT_SEAT_QUERY_SPECS,
+  type HotSeatQueryInput,
+  type HotSeatQueryKey,
+  type HotSeatQueryResult,
+} from './hot-seat-queries.js';
 
 export interface HotSeatWorkerLike {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;
@@ -104,8 +95,6 @@ function absolutizeWithLocation(url: string): string {
     return url;
   }
 }
-
-type MessageOf<TType extends AnyWorkerMessage['type']> = Extract<AnyWorkerMessage, { type: TType }>;
 
 /**
  * Typed main-thread transport for the Hot Seat worker.
@@ -224,175 +213,109 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     return { state: message.state, result: message.result };
   }
 
-  async draftBoard(
+  async query<K extends HotSeatQueryKey>(
+    key: K,
     state: HotSeatState,
+    params?: HotSeatQueryInput<K>,
     options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatDraftBoardView | null> {
-    const message = await this.call({ type: 'hot-seat-draft-board-query' }, options, state);
-    return expectType(message, 'hot-seat-draft-board').board;
+  ): Promise<HotSeatQueryResult<K>> {
+    const spec = HOT_SEAT_QUERY_SPECS[key];
+    const message = await this.call(
+      { type: spec.requestType, ...(params === undefined ? {} : params) },
+      options,
+      state,
+    );
+    return spec.pick(message) as HotSeatQueryResult<K>;
   }
 
-  async lotteryView(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatLotteryRevealView | null> {
-    const message = await this.call({ type: 'hot-seat-lottery-view-query' }, options, state);
-    return expectType(message, 'hot-seat-lottery-view').view;
+  draftBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('draftBoard', state, undefined, options);
   }
 
-  async tradeBlock(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatTradeBlock> {
-    const message = await this.call({ type: 'hot-seat-trade-block-query' }, options, state);
-    return expectType(message, 'hot-seat-trade-block').block;
+  lotteryView(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('lotteryView', state, undefined, options);
   }
 
-  async shopTrade(
+  tradeBlock(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('tradeBlock', state, undefined, options);
+  }
+
+  shopTrade(
     state: HotSeatState,
     shopRequest: HotSeatTradeShopRequest,
     options: HotSeatQueryOptions = {},
-  ): Promise<TradeOffer[]> {
-    const message = await this.call(
-      { type: 'hot-seat-shop-trade-query', shopRequest },
-      options,
-      state,
-    );
-    return expectType(message, 'hot-seat-shop-trade').offers;
+  ) {
+    return this.query('shopTrade', state, { shopRequest }, options);
   }
 
-  async evaluateTrade(
+  evaluateTrade(state: HotSeatState, proposal: TradeProposal, options: HotSeatQueryOptions = {}) {
+    return this.query('evaluateTrade', state, { proposal }, options);
+  }
+
+  draftTradePreview(
     state: HotSeatState,
     proposal: TradeProposal,
     options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatTradeEvaluationView> {
-    const message = await this.call(
-      { type: 'hot-seat-trade-evaluation-query', proposal },
-      options,
-      state,
-    );
-    return expectType(message, 'hot-seat-trade-evaluation').evaluation;
+  ) {
+    return this.query('draftTradePreview', state, { proposal }, options);
   }
 
-  async draftTradePreview(
-    state: HotSeatState,
-    proposal: TradeProposal,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatDraftTradePreviewView> {
-    const message = await this.call(
-      { type: 'hot-seat-draft-trade-preview-query', proposal },
-      options,
-      state,
-    );
-    return expectType(message, 'hot-seat-draft-trade-preview').preview;
-  }
-
-  async tradeCounters(
+  tradeCounters(
     state: HotSeatState,
     proposal: TradeProposal,
     input: { readonly maxCounters?: number } & HotSeatQueryOptions = {},
-  ): Promise<HotSeatTradeCounter[]> {
+  ) {
     const { maxCounters, ...options } = input;
-    const message = await this.call(
-      {
-        type: 'hot-seat-trade-counters-query',
-        proposal,
-        ...(maxCounters === undefined ? {} : { maxCounters }),
-      },
-      options,
+    return this.query(
+      'tradeCounters',
       state,
+      { proposal, ...(maxCounters === undefined ? {} : { maxCounters }) },
+      options,
     );
-    return expectType(message, 'hot-seat-trade-counters').counters;
   }
 
-  async rotation(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatRotationProjection> {
-    const message = await this.call({ type: 'hot-seat-rotation-query' }, options, state);
-    return expectType(message, 'hot-seat-rotation').projection;
+  rotation(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('rotation', state, undefined, options);
   }
 
-  async capSummary(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatCapSummary> {
-    const message = await this.call({ type: 'hot-seat-cap-summary-query' }, options, state);
-    return expectType(message, 'hot-seat-cap-summary').summary;
+  capSummary(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('capSummary', state, undefined, options);
   }
 
-  async standings(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<{
-    readonly east: MessageOf<'hot-seat-standings'>['east'];
-    readonly west: MessageOf<'hot-seat-standings'>['west'];
-  }> {
-    const message = await this.call({ type: 'hot-seat-standings-query' }, options, state);
-    const standings = expectType(message, 'hot-seat-standings');
-    return { east: standings.east, west: standings.west };
+  standings(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('standings', state, undefined, options);
   }
 
-  async offseasonBoard(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatOffseasonBoard | null> {
-    const message = await this.call({ type: 'hot-seat-offseason-board-query' }, options, state);
-    return expectType(message, 'hot-seat-offseason-board').board;
+  offseasonBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('offseasonBoard', state, undefined, options);
   }
 
-  async offseasonOfferPreview(
+  offseasonOfferPreview(
     state: HotSeatState,
-    query: HotSeatOffseasonOfferPreviewQuery['offer'] & { readonly playerId: string },
+    query: HotSeatOffseasonOfferPreviewQuery['offer'] & {
+      readonly playerId: HotSeatOffseasonOfferPreviewQuery['playerId'];
+    },
     options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatOffseasonOfferResult> {
+  ) {
     const { playerId, ...offer } = query;
-    const message = await this.call(
-      { type: 'hot-seat-offseason-offer-preview-query', playerId, offer },
-      options,
-      state,
-    );
-    return expectType(message, 'hot-seat-offseason-offer-preview').result;
+    return this.query('offseasonOfferPreview', state, { playerId, offer }, options);
   }
 
-  async patienceBoard(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatPatienceBoard> {
-    const message = await this.call({ type: 'hot-seat-patience-board-query' }, options, state);
-    return expectType(message, 'hot-seat-patience-board').board;
+  patienceBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('patienceBoard', state, undefined, options);
   }
 
-  async seatOutlook(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatSeatOutlook> {
-    const message = await this.call({ type: 'hot-seat-seat-outlook-query' }, options, state);
-    return expectType(message, 'hot-seat-seat-outlook').outlook;
+  seatOutlook(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('seatOutlook', state, undefined, options);
   }
 
-  async outcomeView(
-    state: HotSeatState,
-    options: HotSeatQueryOptions = {},
-  ): Promise<HotSeatOutcomeView> {
-    const message = await this.call({ type: 'hot-seat-outcome-view-query' }, options, state);
-    return expectType(message, 'hot-seat-outcome-view').view;
+  outcomeView(state: HotSeatState, options: HotSeatQueryOptions = {}) {
+    return this.query('outcomeView', state, undefined, options);
   }
 
-  async wireFeed(
-    state: HotSeatState,
-    input: { readonly maxSparks?: number } & HotSeatQueryOptions = {},
-  ): Promise<WireFeed> {
+  wireFeed(state: HotSeatState, input: { readonly maxSparks?: number } & HotSeatQueryOptions = {}) {
     const { maxSparks, ...options } = input;
-    const message = await this.call(
-      {
-        type: 'hot-seat-wire-feed-query',
-        ...(maxSparks === undefined ? {} : { maxSparks }),
-      },
-      options,
-      state,
-    );
-    return expectType(message, 'hot-seat-wire-feed').feed;
+    return this.query('wireFeed', state, maxSparks === undefined ? {} : { maxSparks }, options);
   }
 
   /** Cancel one in-flight request by id (also rejects its promise). */
@@ -579,14 +502,4 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
       // The worker is gone; pending promises still settle locally.
     }
   }
-}
-
-function expectType<TType extends AnyWorkerMessage['type']>(
-  message: AnyWorkerMessage,
-  type: TType,
-): MessageOf<TType> {
-  if (message.type !== type) {
-    throw new Error(`hot seat worker returned ${message.type}, expected ${type}`);
-  }
-  return message as MessageOf<TType>;
 }

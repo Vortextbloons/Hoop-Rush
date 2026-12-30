@@ -3,7 +3,7 @@
   import { ArrowRight } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     phaseLabel,
     seasonIndexOf,
@@ -12,12 +12,12 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
   const steps = $derived(seasonLoopSteps(run.phase));

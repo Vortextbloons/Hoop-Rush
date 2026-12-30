@@ -10,19 +10,19 @@
   } from '@hoop-rush/data-contracts';
   import { Check, Lock, Repeat, Search, Ticket, TriangleAlert, X } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { assetShortLabel, formatMoneyForScenario } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
     draftBoard,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
     draftBoard: HotSeatDraftBoardView;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const abbrOf = (teamId: string): string =>
@@ -362,7 +362,7 @@
           >
             {#if piece.group === 'player' && piece.playerId !== undefined}
               <span class="hs-trade-piece-avatar">
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={piece.playerId}
                   displayName={piece.label}
                   variant="circle"
@@ -415,7 +415,7 @@
           >
             {#if piece.group === 'player' && piece.playerId !== undefined}
               <span class="hs-trade-piece-avatar">
-                <HotSeatPortrait
+                <PlayerPortrait
                   playerId={piece.playerId}
                   displayName={piece.label}
                   variant="circle"

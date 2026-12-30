@@ -11,16 +11,16 @@
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatDraftBoard from './HotSeatDraftBoard.svelte';
   import HotSeatLotteryStage from './HotSeatLotteryStage.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { userTeamOf } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   // Keep the last rendered lottery / board alive while the worker answers a new
   // revision so reveals animate in place instead of unmounting behind a skeleton.
@@ -44,10 +44,11 @@
   const lottery = $derived(controller.lotteryView ?? retainedLottery);
   const draftBoard = $derived(controller.draftBoard ?? retainedDraftBoard);
   const draftLoading = $derived(
-    controller.queryLoading['draft'] === true || controller.queryLoading['lottery'] === true,
+    controller.queryLoading['draftBoard'] === true ||
+      controller.queryLoading['lotteryView'] === true,
   );
   const draftError = $derived(
-    controller.queryErrors['draft'] ?? controller.queryErrors['lottery'] ?? null,
+    controller.queryErrors['draftBoard'] ?? controller.queryErrors['lotteryView'] ?? null,
   );
   const initialLoading = $derived(draftLoading && lottery === null && draftBoard === null);
   const retryableError = $derived(draftError !== null && lottery === null && draftBoard === null);
@@ -93,7 +94,7 @@
 
   $effect(() => {
     if (revealPending === null) return;
-    const error = controller.queryErrors['lottery'] ?? null;
+    const error = controller.queryErrors['lotteryView'] ?? null;
     const current = lottery;
     if (error !== null) {
       revealPending = null;
@@ -252,7 +253,7 @@
           <span>Draft board unlocked</span>
         </div>
         <div class="hs-enter min-w-0">
-          <HotSeatDraftBoard {controller} {run} {draftBoard} />
+          <HotSeatDraftBoard {run} {draftBoard} />
         </div>
       {/if}
     </div>

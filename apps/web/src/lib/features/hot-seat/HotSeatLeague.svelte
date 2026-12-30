@@ -22,17 +22,17 @@
   import HotSeatLeaders from './HotSeatLeaders.svelte';
   import HotSeatStandings from './HotSeatStandings.svelte';
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { revealTabPanel } from './hot-seat-motion.js';
   import { regularSeasonPacingOf } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   type LeagueSection = 'standings' | 'leaders' | 'playoffs';
   // Open on the bracket when this season's playoffs are seeded; otherwise standings.

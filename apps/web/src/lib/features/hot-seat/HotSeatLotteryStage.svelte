@@ -492,7 +492,6 @@
   .hs-lottery {
     min-width: 0;
   }
-
   .hs-lottery-grid {
     display: grid;
     grid-template-columns: minmax(0, 1.18fr) minmax(18.5rem, 0.82fr);
@@ -500,7 +499,6 @@
     align-items: stretch;
     min-width: 0;
   }
-
   .hs-lottery-stage {
     position: relative;
     display: flex;
@@ -513,12 +511,12 @@
     background:
       radial-gradient(
         86% 92% at 84% 12%,
-        color-mix(in oklab, var(--pick-primary) 62%, transparent) 0%,
+        color-mix(in oklab, var(--pick-primary) 54%, transparent) 0%,
         transparent 64%
       ),
       radial-gradient(
         62% 72% at 5% 100%,
-        color-mix(in oklab, var(--pick-secondary) 42%, transparent) 0%,
+        color-mix(in oklab, var(--pick-secondary) 34%, transparent) 0%,
         transparent 68%
       ),
       linear-gradient(152deg, #1a202d 0%, #0b0e15 58%, #07090d 100%);
@@ -527,11 +525,12 @@
       0 26px 60px -34px rgb(0 0 0 / 0.96);
     isolation: isolate;
   }
-
   .hs-lottery-stage::before {
     content: '';
     position: absolute;
     inset: 0;
+    z-index: -1;
+    pointer-events: none;
     background-image:
       linear-gradient(rgb(255 255 255 / 0.035) 1px, transparent 1px),
       linear-gradient(90deg, rgb(255 255 255 / 0.035) 1px, transparent 1px);
@@ -539,96 +538,10 @@
       100% 2.4rem,
       2.4rem 100%;
     mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.55), transparent 72%);
-    -webkit-mask-image: linear-gradient(180deg, rgb(0 0 0 / 0.55), transparent 72%);
-    pointer-events: none;
-    z-index: -1;
   }
-
   .hs-lottery-fx {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 0;
+    display: none;
   }
-
-  .hs-lottery-watermark {
-    position: absolute;
-    top: -3.6rem;
-    right: -0.6rem;
-    font-family: var(--hs-font-display);
-    font-size: clamp(14rem, 24vw, 21rem);
-    font-weight: 800;
-    line-height: 0.8;
-    letter-spacing: -0.06em;
-    color: rgb(255 255 255 / 0.075);
-    text-shadow: 0 0 70px color-mix(in oklab, var(--pick-primary) 35%, transparent);
-    user-select: none;
-    animation: hs-lottery-watermark-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
-  }
-
-  .hs-lottery-watermark::before {
-    content: '#';
-    margin-right: 0.04em;
-    font-size: 0.46em;
-    vertical-align: top;
-    opacity: 0.72;
-  }
-
-  .hs-lottery-orb {
-    position: absolute;
-    top: -18%;
-    right: -8%;
-    width: 24rem;
-    height: 24rem;
-    border-radius: 999px;
-    background: radial-gradient(
-      circle,
-      color-mix(in oklab, var(--pick-primary) 58%, transparent) 0%,
-      transparent 68%
-    );
-    filter: blur(8px);
-    opacity: 0.72;
-    animation: hs-lottery-orb-in 800ms ease-out both;
-  }
-
-  .hs-lottery-sweep {
-    position: absolute;
-    top: -20%;
-    bottom: -20%;
-    left: -35%;
-    width: 36%;
-    transform: skewX(-15deg);
-    background: linear-gradient(
-      90deg,
-      transparent 0%,
-      rgb(255 255 255 / 0.16) 48%,
-      transparent 100%
-    );
-    animation: hs-lottery-sweep 920ms cubic-bezier(0.2, 0.8, 0.3, 1) 80ms both;
-  }
-
-  .hs-lottery-spark {
-    position: absolute;
-    top: 31%;
-    left: 23%;
-    width: 0.42rem;
-    height: 0.78rem;
-    border-radius: 2px;
-    opacity: 0;
-    background: #ffffff;
-    animation: hs-lottery-spark var(--spark-dur) cubic-bezier(0.14, 0.72, 0.3, 1) var(--spark-delay)
-      both;
-  }
-
-  .hs-lottery-spark[data-tone='gold'] {
-    background: var(--hs-gold-bright);
-  }
-
-  .hs-lottery-spark[data-tone='team'] {
-    background: var(--pick-secondary);
-  }
-
   .hs-lottery-card {
     position: relative;
     z-index: 1;
@@ -638,18 +551,17 @@
     gap: 1.1rem;
     min-width: 0;
     padding: 1.15rem 1.25rem 1.2rem;
-    animation: hs-lottery-card-in 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-
+  .hs-lottery-card[data-complete='true'] {
+    gap: 0.9rem;
+  }
   .hs-lottery-card-head {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 0.55rem;
-    animation: hs-lottery-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   }
-
   .hs-lottery-live {
     display: inline-flex;
     align-items: center;
@@ -660,23 +572,19 @@
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
-
   .hs-lottery-live-dot {
     width: 0.46rem;
     height: 0.46rem;
     border-radius: 999px;
     background: #ff4d4d;
-    box-shadow: 0 0 0 0 rgb(255 77 77 / 0.55);
-    animation: hs-lottery-live-pulse 1.8s ease-out infinite;
+    box-shadow: 0 0 0 3px rgb(255 77 77 / 0.18);
   }
-
   .hs-lottery-tags {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 0.35rem;
   }
-
   .hs-lottery-tag {
     display: inline-flex;
     align-items: center;
@@ -689,22 +597,17 @@
     font-size: 0.67rem;
     font-weight: 700;
     line-height: 1.2;
-    letter-spacing: 0.015em;
-    backdrop-filter: blur(6px);
   }
-
   .hs-lottery-tag[data-tone='gold'] {
     border-color: color-mix(in oklab, var(--hs-gold) 72%, transparent);
     background: color-mix(in oklab, var(--hs-gold) 22%, rgb(8 10 15 / 0.72));
     color: var(--hs-gold-bright);
   }
-
   .hs-lottery-tag[data-tone='you'] {
-    border-color: color-mix(in oklab, var(--hs-rim) 76%, #ffffff);
+    border-color: color-mix(in oklab, var(--hs-rim) 76%, #fff);
     background: var(--hs-rim);
     color: var(--hs-rim-ink);
   }
-
   .hs-lottery-hero {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -713,15 +616,12 @@
     margin-top: auto;
     min-width: 0;
   }
-
   .hs-lottery-pickline {
     display: flex;
     align-items: flex-start;
     gap: 0.35rem;
     min-width: 0;
-    animation: hs-lottery-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
   }
-
   .hs-lottery-pickword {
     padding-top: 0.5rem;
     color: rgb(244 246 251 / 0.68);
@@ -732,27 +632,22 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
   }
-
   .hs-lottery-picknum {
-    color: #ffffff;
+    color: #fff;
     font-family: var(--hs-font-display);
     font-size: clamp(4.6rem, 9.5vw, 7.1rem);
     font-weight: 800;
     line-height: 0.78;
     letter-spacing: -0.035em;
     text-shadow: 0 14px 34px rgb(0 0 0 / 0.55);
-    animation: hs-lottery-number-in 640ms cubic-bezier(0.16, 1, 0.3, 1) 30ms both;
   }
-
   .hs-lottery-team {
     display: flex;
     align-items: center;
     gap: 0.7rem;
     min-width: 0;
     margin-top: 0.55rem;
-    animation: hs-lottery-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) 210ms both;
   }
-
   .hs-lottery-team-logo {
     display: inline-flex;
     flex: none;
@@ -763,18 +658,14 @@
     padding: 0.45rem;
     border: 1px solid rgb(255 255 255 / 0.28);
     border-radius: 999px;
-    background:
-      radial-gradient(circle at 36% 28%, rgb(255 255 255 / 0.3) 0%, rgb(255 255 255 / 0.06) 62%),
-      rgb(8 10 15 / 0.52);
+    background: rgb(8 10 15 / 0.52);
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.28),
       0 14px 28px -14px rgb(0 0 0 / 0.8);
-    animation: hs-lottery-logo-in 620ms cubic-bezier(0.34, 1.56, 0.64, 1) 100ms both;
   }
-
   .hs-lottery-team-name {
     margin: 0;
-    color: #ffffff;
+    color: #fff;
     font-family: var(--hs-font-display);
     font-size: clamp(1.7rem, 3.2vw, 2.5rem);
     font-weight: 800;
@@ -782,922 +673,347 @@
     letter-spacing: -0.01em;
     text-transform: uppercase;
     text-wrap: balance;
-    text-shadow: 0 8px 22px rgb(0 0 0 / 0.5);
   }
-
   .hs-lottery-team-note {
     margin: 0.28rem 0 0;
     color: rgb(240 243 249 / 0.78);
     font-size: 0.75rem;
     font-weight: 600;
-    line-height: 1.3;
   }
-
   .hs-lottery-odds {
     display: grid;
-    gap: 0.34rem;
-    width: 8.4rem;
-    padding: 0.62rem 0.7rem 0.66rem;
-    border: 1px solid rgb(255 255 255 / 0.16);
-    border-radius: 0.45rem;
-    background: rgb(7 9 14 / 0.62);
-    backdrop-filter: blur(8px);
-    animation: hs-lottery-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 260ms both;
+    gap: 0.32rem;
+    min-width: 7.5rem;
+    text-align: right;
   }
-
   .hs-lottery-odds-row {
     display: flex;
-    align-items: baseline;
     justify-content: space-between;
-    gap: 0.5rem;
-    color: rgb(244 246 251 / 0.62);
-    font-size: 0.68rem;
-    font-weight: 600;
-    white-space: nowrap;
+    gap: 0.6rem;
+    color: rgb(240 243 249 / 0.72);
+    font-size: 0.65rem;
   }
-
   .hs-lottery-odds-row strong {
-    color: #ffffff;
-    font-family: var(--hs-font-display);
-    font-size: 1.25rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: 0;
+    color: #fff;
+    font-family: var(--hs-font-mono);
     font-variant-numeric: tabular-nums;
   }
-
   .hs-lottery-odds-track {
-    height: 0.28rem;
+    height: 0.3rem;
     overflow: hidden;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.12);
+    background: rgb(255 255 255 / 0.1);
   }
-
   .hs-lottery-odds-track span {
     display: block;
     height: 100%;
     border-radius: inherit;
-    background: linear-gradient(90deg, var(--hs-gold) 0%, var(--hs-gold-bright) 100%);
-    transform-origin: left center;
-    animation: hs-lottery-bar-in 680ms cubic-bezier(0.16, 1, 0.3, 1) 340ms both;
+    background: var(--pick-primary);
   }
-
   .hs-lottery-card-foot {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.6rem 1rem;
-    padding-top: 0.85rem;
-    border-top: 1px solid rgb(255 255 255 / 0.14);
-    animation: hs-lottery-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) 320ms both;
+    gap: 0.6rem;
+    padding-top: 0.7rem;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
   }
-
   .hs-lottery-move {
-    display: flex;
+    display: inline-flex;
     align-items: center;
-    gap: 0.55rem;
-    min-width: 0;
-    color: #f4f6fb;
+    gap: 0.5rem;
+    color: #e5e9f2;
+    font-size: 0.75rem;
   }
-
+  .hs-lottery-move[data-dir='up'] {
+    color: #7ee2a8;
+  }
+  .hs-lottery-move[data-dir='down'] {
+    color: #fca5a5;
+  }
   .hs-lottery-move-icon {
     display: inline-grid;
-    flex: none;
     place-items: center;
     width: 2rem;
     height: 2rem;
-    border: 1px solid rgb(255 255 255 / 0.2);
     border-radius: 999px;
-    background: rgb(8 10 15 / 0.5);
+    border: 1px solid currentColor;
+    background: rgb(8 10 15 / 0.35);
   }
-
-  .hs-lottery-move[data-dir='up'] .hs-lottery-move-icon {
-    border-color: color-mix(in oklab, var(--hs-good) 72%, transparent);
-    background: color-mix(in oklab, var(--hs-good) 24%, rgb(8 10 15 / 0.6));
-    color: #b9f7d2;
-  }
-
-  .hs-lottery-move[data-dir='down'] .hs-lottery-move-icon {
-    border-color: rgb(255 255 255 / 0.3);
-    background: rgb(8 10 15 / 0.56);
-    color: #ffffff;
-  }
-
   .hs-lottery-move-copy {
     display: grid;
-    gap: 0.05rem;
-    min-width: 0;
-    line-height: 1.15;
+    gap: 0.08rem;
   }
-
   .hs-lottery-move-copy strong {
-    font-size: 0.82rem;
-    font-weight: 700;
+    font-size: 0.78rem;
   }
-
   .hs-lottery-move-copy span {
-    color: rgb(240 243 249 / 0.64);
-    font-size: 0.69rem;
-    font-weight: 500;
+    color: rgb(240 243 249 / 0.68);
+    font-size: 0.66rem;
   }
-
   .hs-lottery-owner {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    min-width: 0;
-    color: #f4f6fb;
-    font-size: 0.74rem;
+    color: #eef1f7;
+    font-size: 0.7rem;
   }
-
   .hs-lottery-owner-label {
-    color: rgb(244 246 251 / 0.58);
-    font-size: 0.67rem;
-    font-weight: 600;
+    color: rgb(240 243 249 / 0.62);
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
   }
-
   .hs-lottery-owner-logo {
     display: inline-flex;
-    flex: none;
-    width: 1.45rem;
-    height: 1.45rem;
-    padding: 0.12rem;
-    border-radius: 999px;
-    background: rgb(255 255 255 / 0.12);
+    width: 1.5rem;
+    height: 1.5rem;
   }
-
-  .hs-lottery-owner strong {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .hs-lottery-idle {
+    justify-content: space-between;
   }
-
   .hs-lottery-idle-body {
     display: grid;
-    flex: 1 1 auto;
     align-content: center;
-    gap: 0.6rem;
-    max-width: 30rem;
-    padding: 1.2rem 0 1.6rem;
+    gap: 0.55rem;
+    flex: 1;
+    padding: 1rem 0;
   }
-
   .hs-lottery-idle-kicker {
     margin: 0;
-    color: var(--hs-gold-bright);
-    font-size: 0.74rem;
+    color: var(--pick-primary);
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.045em;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
-
   .hs-lottery-idle-title {
     margin: 0;
-    color: #ffffff;
+    color: #fff;
     font-family: var(--hs-font-display);
-    font-size: clamp(2.5rem, 5.2vw, 3.7rem);
+    font-size: clamp(2rem, 4vw, 3rem);
     font-weight: 800;
-    line-height: 0.88;
-    letter-spacing: -0.015em;
+    line-height: 0.94;
     text-transform: uppercase;
-    text-wrap: balance;
-    animation: hs-lottery-rise 560ms cubic-bezier(0.16, 1, 0.3, 1) 80ms both;
   }
-
   .hs-lottery-idle-title span {
-    color: color-mix(in oklab, var(--pick-primary) 46%, #ffffff);
+    color: var(--hs-muted);
   }
-
   .hs-lottery-idle-copy {
-    margin: 0.25rem 0 0;
-    max-width: 26rem;
-    color: rgb(240 243 249 / 0.72);
-    font-size: 0.84rem;
-    line-height: 1.55;
-    animation: hs-lottery-rise 520ms cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
+    margin: 0;
+    max-width: 44ch;
+    color: rgb(240 243 249 / 0.74);
+    font-size: 0.8rem;
+    line-height: 1.5;
   }
-
   .hs-lottery-actions {
-    position: relative;
-    z-index: 2;
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.7rem 1rem;
-    padding: 0.85rem 1.25rem 0.95rem;
-    border-top: 1px solid rgb(255 255 255 / 0.12);
-    background: rgb(6 8 12 / 0.62);
-    backdrop-filter: blur(10px);
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border-top: 1px solid rgb(255 255 255 / 0.1);
+    background: rgb(4 6 10 / 0.45);
   }
-
   .hs-lottery-actions-copy {
     display: grid;
-    gap: 0.1rem;
-    min-width: 0;
+    gap: 0.12rem;
   }
-
   .hs-lottery-actions-label {
     color: #f4f6fb;
-    font-size: 0.8rem;
+    font-size: 0.74rem;
     font-weight: 700;
-    line-height: 1.25;
   }
-
   .hs-lottery-actions-hint {
-    color: rgb(240 243 249 / 0.6);
-    font-size: 0.7rem;
-    font-weight: 500;
-    line-height: 1.3;
+    color: rgb(240 243 249 / 0.64);
+    font-size: 0.68rem;
   }
-
   .hs-lottery-actions-buttons {
     display: flex;
     flex-wrap: wrap;
     gap: 0.5rem;
   }
-
   .hs-lottery-done-chip {
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.4rem 0.7rem;
-    border: 1px solid color-mix(in oklab, var(--hs-good) 58%, transparent);
+    padding: 0.35rem 0.65rem;
+    border: 1px solid rgb(46 201 113 / 0.45);
     border-radius: 999px;
-    background: color-mix(in oklab, var(--hs-good) 18%, rgb(6 8 12 / 0.6));
-    color: #c8f8dd;
-    font-size: 0.74rem;
+    background: rgb(46 201 113 / 0.12);
+    color: #86efac;
+    font-size: 0.72rem;
     font-weight: 700;
-    white-space: nowrap;
   }
-
   .hs-lottery-board {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    align-content: start;
     gap: 0.6rem;
     min-width: 0;
-    padding: 0.8rem 0.75rem 0.75rem;
+    padding: 0.9rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.55rem;
-    background: linear-gradient(180deg, rgb(20 24 32 / 0.9) 0%, rgb(10 12 17 / 0.92) 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+    border-radius: var(--hs-radius);
+    background: var(--hs-surface-1);
   }
-
   .hs-lottery-board-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: flex-end;
     justify-content: space-between;
-    gap: 0.8rem;
-    padding: 0 0.2rem 0.15rem;
+    gap: 0.6rem;
   }
-
   .hs-lottery-board-kicker {
     display: block;
     color: var(--hs-muted);
-    font-size: 0.68rem;
+    font-size: 0.65rem;
     font-weight: 700;
-    letter-spacing: 0.045em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-
   .hs-lottery-board-count {
     display: block;
-    margin-top: 0.12rem;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.55rem;
+    font-size: 1.6rem;
     font-weight: 800;
     line-height: 1;
-    font-variant-numeric: tabular-nums;
   }
-
   .hs-lottery-board-count span {
     color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.68rem;
+    font-size: 0.8rem;
     font-weight: 600;
   }
-
   .hs-lottery-progress {
-    display: grid;
-    flex: 1 1 7rem;
-    grid-template-columns: repeat(14, minmax(0, 1fr));
-    gap: 0.16rem;
-    max-width: 9.5rem;
-    padding-bottom: 0.18rem;
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 0.18rem;
   }
-
   .hs-lottery-progress span {
-    height: 0.3rem;
+    width: 0.45rem;
+    height: 0.45rem;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.13);
-    transition: background-color 240ms ease;
+    background: var(--hs-surface-3);
   }
-
   .hs-lottery-progress span[data-filled='true'] {
-    background: linear-gradient(90deg, var(--hs-rim) 0%, var(--hs-gold-bright) 100%);
+    background: var(--hs-select);
   }
-
   .hs-lottery-board-list {
     display: grid;
-    flex: 1 1 auto;
-    align-content: start;
-    gap: 0.2rem;
+    gap: 0.32rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-
   .hs-lottery-row {
-    position: relative;
-    display: flex;
+    display: grid;
+    grid-template-columns: 2rem 1.8rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.42rem;
+    gap: 0.45rem;
     min-width: 0;
-    min-height: 2.08rem;
-    padding: 0.25rem 0.48rem 0.25rem 0.35rem;
-    overflow: hidden;
+    padding: 0.42rem 0.5rem;
     border: 1px solid var(--hs-line-soft);
-    border-radius: 0.3rem;
-    background: rgb(9 11 15 / 0.66);
+    border-radius: var(--hs-radius-sm);
+    background: var(--hs-surface-well);
     color: var(--hs-ink);
-    animation: hs-lottery-row-in 440ms cubic-bezier(0.16, 1, 0.3, 1) both;
   }
-
-  .hs-lottery-row[data-sealed='true'] {
-    border-style: dashed;
-    border-color: rgb(243 241 235 / 0.11);
-    background:
-      linear-gradient(100deg, transparent 0%, rgb(243 241 235 / 0.055) 44%, transparent 70%),
-      rgb(8 10 14 / 0.48);
-    background-size: 240% 100%;
-    animation: hs-lottery-sealed-shimmer 3.2s ease-in-out infinite;
+  .hs-lottery-row[data-top='true'] {
+    border-color: color-mix(in oklab, var(--hs-gold) 36%, var(--hs-line));
   }
-
-  .hs-lottery-row[data-top='true']:not([data-sealed='true'])::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 2px;
-    background: var(--hs-gold);
-  }
-
   .hs-lottery-row[data-user='true'] {
-    border-color: color-mix(in oklab, var(--row-primary, var(--hs-rim)) 68%, #ffffff);
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--row-primary, var(--hs-rim)) 34%, transparent) 0%,
-        color-mix(in oklab, var(--row-secondary, var(--hs-rim-2)) 12%, transparent) 100%
-      ),
-      rgb(10 13 19 / 0.82);
-    box-shadow: inset 0 0 0 1px
-      color-mix(in oklab, var(--row-primary, var(--hs-rim)) 26%, transparent);
+    border-color: color-mix(in oklab, var(--hs-select) 55%, var(--hs-line));
   }
-
-  .hs-lottery-row[data-user='true'] .hs-lottery-row-pick {
-    color: #ffffff;
+  .hs-lottery-row[data-sealed='true'] {
+    color: var(--hs-muted);
   }
-
   .hs-lottery-row-pick {
-    flex: none;
-    width: 1.8rem;
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: 1.15rem;
-    font-weight: 800;
-    line-height: 1;
-    letter-spacing: -0.01em;
-    font-variant-numeric: tabular-nums;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.68rem;
+    font-weight: 700;
+    text-align: center;
   }
-
-  .hs-lottery-row[data-sealed='true'] .hs-lottery-row-pick {
-    color: rgb(243 241 235 / 0.36);
-  }
-
-  .hs-lottery-row-logo {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    padding: 0.12rem;
-    border: 1px solid rgb(243 241 235 / 0.12);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.07);
-  }
-
+  .hs-lottery-row-logo,
   .hs-lottery-row-lock {
     display: inline-grid;
-    flex: none;
     place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border: 1px solid rgb(243 241 235 / 0.1);
+    width: 1.8rem;
+    height: 1.8rem;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.04);
-    color: rgb(243 241 235 / 0.4);
+    background: rgb(243 241 235 / 0.05);
   }
-
   .hs-lottery-row-copy {
     display: grid;
-    flex: 1 1 auto;
-    gap: 0.04rem;
+    gap: 0.06rem;
     min-width: 0;
-    line-height: 1.15;
   }
-
   .hs-lottery-row-copy strong {
     overflow: hidden;
-    color: var(--hs-ink);
-    font-size: 0.76rem;
+    font-size: 0.74rem;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
   .hs-lottery-row-copy span {
     overflow: hidden;
     color: var(--hs-muted);
     font-size: 0.64rem;
-    font-weight: 500;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
-
-  .hs-lottery-row[data-sealed='true'] .hs-lottery-row-copy strong {
-    color: rgb(243 241 235 / 0.5);
-    font-weight: 600;
-  }
-
-  .hs-lottery-row[data-sealed='true'] .hs-lottery-row-copy span {
-    color: rgb(243 241 235 / 0.3);
-  }
-
   .hs-lottery-row-move {
     display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 0.05rem;
-    padding: 0.16rem 0.32rem;
-    border-radius: 0.25rem;
-    font-family: var(--hs-font-display);
-    font-size: 0.86rem;
-    font-weight: 800;
-    line-height: 1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hs-lottery-row-move[data-dir='up'] {
-    background: color-mix(in oklab, var(--hs-good) 18%, transparent);
-    color: #7de3a7;
-  }
-
-  .hs-lottery-row-move[data-dir='down'] {
-    background: rgb(243 241 235 / 0.07);
-    color: #d3d9e4;
-  }
-
-  .hs-lottery-row-move[data-dir='flat'] {
-    background: transparent;
-    color: rgb(243 241 235 / 0.42);
-  }
-
-  .hs-lottery-row-dots {
-    display: inline-flex;
-    flex: none;
     align-items: center;
     gap: 0.16rem;
-    padding-right: 0.15rem;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.64rem;
+    font-weight: 700;
   }
-
+  .hs-lottery-row-move[data-dir='up'] {
+    color: #7ee2a8;
+  }
+  .hs-lottery-row-move[data-dir='down'] {
+    color: #fca5a5;
+  }
+  .hs-lottery-row-dots {
+    display: inline-flex;
+    gap: 0.16rem;
+  }
   .hs-lottery-row-dots i {
-    width: 0.26rem;
-    height: 0.26rem;
+    width: 0.28rem;
+    height: 0.28rem;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.22);
-    animation: hs-lottery-dot 1.5s ease-in-out infinite;
+    background: var(--hs-line-strong);
   }
-
-  .hs-lottery-row-dots i:nth-child(2) {
-    animation-delay: 160ms;
+  .hs-lottery-notes {
+    min-width: 0;
   }
-
-  .hs-lottery-row-dots i:nth-child(3) {
-    animation-delay: 320ms;
-  }
-
-  .hs-lottery-board :global(.hs-lottery-notes) {
-    margin-top: 0.15rem;
-  }
-
-  @keyframes hs-lottery-row-in {
-    from {
-      opacity: 0;
-      transform: translateX(14px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
-  @keyframes hs-lottery-card-in {
-    from {
-      opacity: 0;
-      transform: translateY(16px) scale(0.975);
-      filter: blur(5px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-      filter: blur(0);
-    }
-  }
-
-  @keyframes hs-lottery-watermark-in {
-    from {
-      opacity: 0;
-      transform: translateX(42px) scale(1.16);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0) scale(1);
-    }
-  }
-
-  @keyframes hs-lottery-orb-in {
-    from {
-      opacity: 0;
-      transform: scale(0.7);
-    }
-    to {
-      opacity: 0.72;
-      transform: scale(1);
-    }
-  }
-
-  @keyframes hs-lottery-sweep {
-    0% {
-      left: -38%;
-      opacity: 0;
-    }
-    18% {
-      opacity: 1;
-    }
-    100% {
-      left: 112%;
-      opacity: 0;
-    }
-  }
-
-  @keyframes hs-lottery-spark {
-    0% {
-      opacity: 0;
-      transform: translate(0, 0) scale(0.3) rotate(0deg);
-    }
-    12% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate(var(--spark-sx), var(--spark-sy)) scale(0.9) rotate(var(--spark-rot));
-    }
-  }
-
-  @keyframes hs-lottery-rise {
-    from {
-      opacity: 0;
-      transform: translateY(14px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-
-  @keyframes hs-lottery-number-in {
-    from {
-      opacity: 0;
-      transform: translateY(26px) scale(0.9);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
-  @keyframes hs-lottery-logo-in {
-    from {
-      opacity: 0;
-      transform: scale(0.55) rotate(-10deg);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1) rotate(0deg);
-    }
-  }
-
-  @keyframes hs-lottery-bar-in {
-    from {
-      transform: scaleX(0);
-    }
-    to {
-      transform: scaleX(1);
-    }
-  }
-
-  @keyframes hs-lottery-live-pulse {
-    0% {
-      box-shadow: 0 0 0 0 rgb(255 77 77 / 0.55);
-    }
-    70% {
-      box-shadow: 0 0 0 0.45rem rgb(255 77 77 / 0);
-    }
-    100% {
-      box-shadow: 0 0 0 0 rgb(255 77 77 / 0);
-    }
-  }
-
-  @keyframes hs-lottery-sealed-shimmer {
-    0%,
-    100% {
-      background-position: 140% 0;
-    }
-    50% {
-      background-position: -40% 0;
-    }
-  }
-
-  @keyframes hs-lottery-dot {
-    0%,
-    100% {
-      opacity: 0.28;
-    }
-    50% {
-      opacity: 0.85;
-    }
-  }
-
   @media (max-width: 960px) {
     .hs-lottery-grid {
       grid-template-columns: minmax(0, 1fr);
     }
-
     .hs-lottery-stage {
-      min-height: 25rem;
-    }
-
-    .hs-lottery-board {
-      max-height: none;
+      min-height: 26rem;
     }
   }
-
   @media (max-width: 560px) {
-    .hs-lottery-card {
-      padding: 1rem 0.95rem 1.05rem;
-    }
-
     .hs-lottery-hero {
       grid-template-columns: minmax(0, 1fr);
-      align-items: start;
     }
-
     .hs-lottery-odds {
-      grid-template-columns: 1fr 1fr;
-      width: 100%;
+      min-width: 0;
+      text-align: left;
     }
-
-    .hs-lottery-odds-track {
-      grid-column: 1 / -1;
-    }
-
     .hs-lottery-actions {
-      padding: 0.8rem 0.95rem 0.9rem;
-    }
-
-    .hs-lottery-actions-buttons {
-      width: 100%;
-    }
-
-    .hs-lottery-actions-buttons :global(.ui-btn) {
-      flex: 1 1 auto;
-    }
-
-    .hs-lottery-idle-title {
-      font-size: clamp(2.15rem, 11vw, 2.9rem);
-    }
-
-    .hs-lottery-board {
-      padding: 0.7rem 0.6rem;
+      align-items: flex-start;
     }
   }
-
   @media (prefers-reduced-motion: reduce) {
-    .hs-lottery-row[data-sealed='true'],
-    .hs-lottery-live-dot,
-    .hs-lottery-row-dots i {
-      animation: none;
-    }
-
-    .hs-lottery-spark {
-      display: none;
-    }
-
-    .hs-lottery-row,
-    .hs-lottery-card,
-    .hs-lottery-watermark,
-    .hs-lottery-orb,
-    .hs-lottery-sweep,
-    .hs-lottery-card-head,
-    .hs-lottery-pickline,
-    .hs-lottery-picknum,
-    .hs-lottery-team,
-    .hs-lottery-team-logo,
-    .hs-lottery-odds,
-    .hs-lottery-odds-track span,
-    .hs-lottery-card-foot {
-      animation: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-lottery-grid {
-      gap: 1.098rem;
-    }
+    .hs-lottery-stage,
     .hs-lottery-card {
-      gap: 1.342rem;
-      padding: 1.403rem 1.525rem 1.464rem;
-    }
-    .hs-lottery-card-head {
-      gap: 0.671rem;
-    }
-    .hs-lottery-live {
-      gap: 0.5124rem;
-      font-size: 0.9144rem;
-    }
-    .hs-lottery-tags {
-      gap: 0.427rem;
-    }
-    .hs-lottery-tag {
-      gap: 0.366rem;
-      padding: 0.244rem 0.61rem;
-      font-size: 0.8509rem;
-    }
-    .hs-lottery-hero {
-      gap: 1.098rem 1.22rem;
-    }
-    .hs-lottery-pickline {
-      gap: 0.427rem;
-    }
-    .hs-lottery-pickword {
-      padding-top: 0.61rem;
-    }
-    .hs-lottery-team {
-      gap: 0.854rem;
-    }
-    .hs-lottery-team-logo {
-      width: 5.146rem;
-      height: 5.146rem;
-      padding: 0.549rem;
-    }
-    .hs-lottery-team-note {
-      font-size: 0.915rem;
-    }
-    .hs-lottery-odds {
-      gap: 0.4148rem;
-      padding: 0.7564rem 0.854rem 0.8052rem;
-    }
-    .hs-lottery-odds-row {
-      gap: 0.61rem;
-      font-size: 0.8636rem;
-    }
-    .hs-lottery-odds-row strong {
-      font-size: 1.4rem;
-    }
-    .hs-lottery-card-foot {
-      gap: 0.732rem 1.22rem;
-      padding-top: 1.037rem;
-    }
-    .hs-lottery-move {
-      gap: 0.671rem;
-    }
-    .hs-lottery-move-icon {
-      width: 2.48rem;
-      height: 2.48rem;
-    }
-    .hs-lottery-move-copy {
-      gap: 0.061rem;
-    }
-    .hs-lottery-move-copy strong {
-      font-size: 1.0004rem;
-    }
-    .hs-lottery-move-copy span {
-      font-size: 0.8763rem;
-    }
-    .hs-lottery-owner {
-      gap: 0.488rem;
-      font-size: 0.9398rem;
-    }
-    .hs-lottery-owner-label {
-      font-size: 0.8509rem;
-    }
-    .hs-lottery-owner-logo {
-      width: 1.798rem;
-      height: 1.798rem;
-      padding: 0.1464rem;
-    }
-    .hs-lottery-idle-body {
-      gap: 0.732rem;
-      padding: 1.464rem 0 1.952rem;
-    }
-    .hs-lottery-idle-kicker {
-      font-size: 0.9398rem;
-    }
-    .hs-lottery-idle-copy {
-      font-size: 1.0248rem;
-    }
-    .hs-lottery-actions {
-      gap: 0.854rem 1.22rem;
-      padding: 1.037rem 1.525rem 1.159rem;
-    }
-    .hs-lottery-actions-copy {
-      gap: 0.122rem;
-    }
-    .hs-lottery-actions-label {
-      font-size: 0.976rem;
-    }
-    .hs-lottery-actions-hint {
-      font-size: 0.889rem;
-    }
-    .hs-lottery-actions-buttons {
-      gap: 0.61rem;
-    }
-    .hs-lottery-done-chip {
-      gap: 0.488rem;
-      padding: 0.488rem 0.854rem;
-      font-size: 0.9398rem;
-    }
-    .hs-lottery-board {
-      gap: 0.732rem;
-      padding: 0.976rem 0.915rem 0.915rem;
-    }
-    .hs-lottery-board-head {
-      gap: 0.976rem;
-      padding: 0 0.244rem 0.183rem;
-    }
-    .hs-lottery-board-kicker {
-      font-size: 0.8636rem;
-    }
-    .hs-lottery-board-count {
-      font-size: 1.6585rem;
-    }
-    .hs-lottery-board-count span {
-      font-size: 0.8636rem;
-    }
-    .hs-lottery-progress {
-      gap: 0.1952rem;
-      padding-bottom: 0.2196rem;
-    }
-    .hs-lottery-board-list {
-      gap: 0.244rem;
-    }
-    .hs-lottery-row {
-      gap: 0.5124rem;
-      padding: 0.305rem 0.5856rem 0.305rem 0.427rem;
-    }
-    .hs-lottery-row-pick {
-      font-size: 1.288rem;
-    }
-    .hs-lottery-row-logo {
-      width: 1.984rem;
-      height: 1.984rem;
-      padding: 0.1464rem;
-    }
-    .hs-lottery-row-lock {
-      width: 1.984rem;
-      height: 1.984rem;
-    }
-    .hs-lottery-row-copy {
-      gap: 0.0488rem;
-    }
-    .hs-lottery-row-copy strong {
-      font-size: 0.9272rem;
-    }
-    .hs-lottery-row-copy span {
-      font-size: 0.8128rem;
-    }
-    .hs-lottery-row-move {
-      gap: 0.061rem;
-      padding: 0.1952rem 0.3904rem;
-      font-size: 1.0492rem;
-    }
-    .hs-lottery-row-dots {
-      gap: 0.1952rem;
-      padding-right: 0.183rem;
+      animation: none;
     }
   }
 </style>

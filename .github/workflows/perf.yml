@@ -19,30 +19,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-repo
-      - name: Engine benchmark
+      - name: Unified perf report
         run: |
-          bun run hoop-rush benchmark --samples 50 --write-baseline perf-engine-baseline.json --format json > perf-engine.json
-          cat perf-engine.json
-      - name: Engine benchmark vs committed baseline (if present)
-        run: |
-          if [ -f perf-baseline.json ]; then
-            bun run hoop-rush benchmark --samples 50 --baseline perf-baseline.json --format json > perf-engine-compare.json
-            cat perf-engine-compare.json
-          else
-            echo "No committed perf-baseline.json yet; upload artifact is the record."
-          fi
-      - name: Cap Rush benchmark
-        run: |
-          bun run hoop-rush cap-rush benchmark --samples 20 --format json > perf-cap-rush.json
-          cat perf-cap-rush.json
+          bun run hoop-rush perf report --samples 50 --write-baseline perf-engine-baseline.json --format json > perf-report.json
+          cat perf-report.json
       - name: Upload perf results
         uses: actions/upload-artifact@v4
         with:
           name: perf-${{ github.run_id }}
           path: |
-            perf-engine.json
+            perf-report.json
             perf-engine-baseline.json
-            perf-engine-compare.json
-            perf-cap-rush.json
           retention-days: 90
           if-no-files-found: ignore

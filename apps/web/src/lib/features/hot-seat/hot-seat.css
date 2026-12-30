@@ -131,6 +131,53 @@
   --ui-panel-padding-sm: 0.9rem 1rem;
   --ui-panel-padding-md: 1.15rem 1.25rem;
 
+  /* Shared arena semantic layer bridge: shared compositions consume these. */
+  --ui-accent: var(--hs-rim);
+  --ui-accent-2: var(--hs-rim-2);
+  --ui-accent-ink: var(--hs-rim-ink);
+  --ui-accent-text: var(--hs-rim-text);
+  --ui-accent-soft: var(--hs-rim-soft);
+  --ui-accent-border: var(--hs-rim-border);
+  --ui-select-bg: var(--hs-select);
+  --ui-select-fg: var(--hs-select-ink);
+  --ui-surface-1: var(--hs-surface-1);
+  --ui-surface-2: var(--hs-surface-2);
+  --ui-surface-3: var(--hs-surface-3);
+  --ui-surface-well: var(--hs-surface-well);
+  --ui-glass: var(--hs-glass);
+  --ui-ink: var(--hs-ink);
+  --ui-muted: var(--hs-muted);
+  --ui-dim: var(--hs-dim);
+  --ui-line: var(--hs-line);
+  --ui-line-soft: var(--hs-line-soft);
+  --ui-line-strong: var(--hs-line-strong);
+  --ui-good: var(--hs-good);
+  --ui-warn: var(--hs-warn);
+  --ui-bad: var(--hs-bad);
+  --ui-radius: var(--hs-radius);
+  --ui-radius-sm: var(--hs-radius-sm);
+  --ui-radius-lg: var(--hs-radius-lg);
+  --ui-shadow-panel: var(--hs-shadow-panel);
+  --ui-shadow-stage: var(--hs-shadow-stage);
+  --ui-font-display: var(--hs-font-display);
+  --ui-font-body: var(--hs-font-body);
+  --ui-font-mono: var(--hs-font-mono);
+  --ui-text-hero: var(--hs-text-hero);
+  --ui-text-year: var(--hs-text-year);
+  --ui-text-stat-xl: var(--hs-text-stat-xl);
+  --ui-text-stat-lg: var(--hs-text-stat-lg);
+  --ui-text-title: var(--hs-text-title);
+  --ui-text-heading: var(--hs-text-heading);
+  --ui-text-subhead: var(--hs-text-subhead);
+  --ui-text-body: var(--hs-text-body);
+  --ui-text-ui: var(--hs-text-ui);
+  --ui-text-label: var(--hs-text-label);
+  --ui-text-micro: var(--hs-text-micro);
+  --ui-dur-fast: var(--hs-dur-fast);
+  --ui-dur-base: var(--hs-dur-base);
+  --ui-dur-panel: var(--hs-dur-panel);
+  --ui-ease-out: var(--hs-ease-out);
+
   /* Compatibility aliases for shared Rewrite/broadcast widgets */
   --rw-accent: var(--hs-rim);
   --rw-accent-2: var(--hs-rim-2);

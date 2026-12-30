@@ -5,7 +5,7 @@
   import EmptyState from '#lib/components/ui/EmptyState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatPlayerProfileDialog from './HotSeatPlayerProfileDialog.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     buildHotSeatDraftRecap,
     type DraftPickStatus,
@@ -142,7 +142,7 @@
     data-inactive={pick.status === 'not-in-league' ? 'true' : undefined}
   >
     {#if pick.currentPlayerId !== null}
-      <HotSeatPortrait
+      <PlayerPortrait
         playerId={pick.currentPlayerId}
         displayName={pick.prospectName}
         variant="circle"

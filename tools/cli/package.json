@@ -11,9 +11,9 @@
     "lint:type": "ESLINT_TYPE_CHECK=1 eslint --quiet --cache --cache-location .eslintcache.typecheck src eslint.config.js",
     "lint:fix": "eslint --fix src eslint.config.js",
     "test": "bun test --watch --isolate --timeout 30000",
-    "test:run": "bun test --parallel=2 --only-failures --dots --timeout 30000",
-    "test:changed": "bun test --changed=origin/main --parallel=2 --only-failures --dots --timeout 30000",
-    "test:coverage": "bun test --coverage --parallel=2 --only-failures --dots --timeout 30000",
+    "test:run": "bun test --timings=.bun-test-timings.json --update-timings --parallel=2 --only-failures --dots --timeout 30000",
+    "test:changed": "bun test --timings=.bun-test-timings.json --update-timings --changed=origin/main --parallel=2 --only-failures --dots --timeout 30000",
+    "test:coverage": "bun test --timings=.bun-test-timings.json --update-timings --coverage --parallel=2 --only-failures --dots --timeout 30000",
     "hoop-rush": "bun src/index.ts",
     "gen-fixtures": "bun src/gen-fixtures.ts",
     "gen-collection-catalog": "bun src/gen-collection-catalog.ts"

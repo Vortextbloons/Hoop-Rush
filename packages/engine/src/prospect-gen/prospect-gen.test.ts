@@ -180,6 +180,20 @@ describe('full basketball profile validity and background effects', () => {
       expect(prospect.nickname === null || prospect.nickname.length > 0).toBe(true);
       expect(prospect.scoutingBio.toLowerCase()).not.toContain('ovr');
       expect(prospect.scoutingBio.toLowerCase()).not.toContain('baseline');
+      expect(prospect.portrait.source.kind).toBe('deck');
+      expect(prospect.portrait.styleTag).not.toBeNull();
+      expect(prospect.portrait.recipe.rimTintTeamId).toBeNull();
+      expect('agingPairId' in prospect.portrait.recipe).toBe(false);
+      if (prospect.portrait.recipe.mirror) {
+        expect(prospect.portrait.symmetrical).toBe(true);
+      }
+      if (prospect.portrait.recipe.faceGear !== 'none') {
+        expect(prospect.portrait.supportsFaceGear).toBe(true);
+      }
+      if (!prospect.isGenerationalUnicorn) {
+        expect(prospect.portrait.tier).toBe('standard');
+        expect(prospect.portrait.recipe.faceGear).toBe('none');
+      }
     }
   });
 
@@ -286,11 +300,11 @@ describe('bloodline hooks', () => {
       displayName: 'LeBron James',
       surname: 'James',
       region: 'us-south',
-      heritage: 'north-american',
+      regionBucket: 'north-american',
       primaryPosition: 'SF',
       signatureTrait: 'uncanny court vision',
       eraLabel: '2020s',
-      lookFamily: 'na-w-01',
+      familyPoolTag: 'na-w-01',
       portraitId: null,
     });
     let found = null;
@@ -324,11 +338,11 @@ describe('bloodline hooks', () => {
       displayName: 'Andre Beaumont',
       surname: 'Beaumont',
       region: 'us-south',
-      heritage: 'north-american',
+      regionBucket: 'north-american',
       primaryPosition: 'SF',
       signatureTrait: 'silky shooting touch',
       eraLabel: '2010s',
-      lookFamily: 'na-w-01',
+      familyPoolTag: 'na-w-01',
       portraitId: null,
     });
     const core = generateProspectCore({

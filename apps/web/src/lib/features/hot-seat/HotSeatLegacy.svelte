@@ -17,10 +17,10 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatBracket from './HotSeatBracket.svelte';
   import HotSeatDraftRecap from './HotSeatDraftRecap.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatRecordBook from './HotSeatRecordBook.svelte';
   import HotSeatTimeline from './HotSeatTimeline.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { archiveLeaderGroups } from './hot-seat-leaders.ts';
   import { revealTabPanel } from './hot-seat-motion.js';
   import {
@@ -37,12 +37,12 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   type LegacySection = 'archive' | 'honors' | 'moves' | 'records';
   let section = $state<LegacySection>('archive');
@@ -476,7 +476,7 @@
                           >
                             <div class="mt-2 flex items-center gap-2">
                               <div class="h-9 w-9 shrink-0">
-                                <HotSeatPortrait
+                                <PlayerPortrait
                                   playerId={award.playerId ?? ''}
                                   displayName={award.displayName ?? 'Player'}
                                   variant="circle"
@@ -735,7 +735,7 @@
                     >
                       <div class="mt-2.5 flex items-center gap-2.5">
                         <div class="h-10 w-10 shrink-0">
-                          <HotSeatPortrait
+                          <PlayerPortrait
                             playerId={row.award.playerId ?? ''}
                             displayName={row.award.displayName ?? 'Player'}
                             variant="circle"

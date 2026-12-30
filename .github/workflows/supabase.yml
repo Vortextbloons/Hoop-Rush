@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.117.0
       - run: supabase start
       - run: supabase test db --db-url postgresql://postgres:postgres@localhost:54322/postgres
       - run: supabase db lint

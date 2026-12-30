@@ -20,7 +20,7 @@
   } from '#lib/features/full-court/full-court-gamecast.js';
   import { formatClock } from '#lib/format.js';
   import { onMount, untrack } from 'svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { buildHotSeatGamecastTimeline } from './hot-seat-gamecast-moments.js';
   import { isDarkLogoTeam, teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
 
@@ -359,7 +359,7 @@
         <GamecastLivePanels {sides}>
           {#snippet avatar(row)}
             <span class="hs-gc-avatar">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={row.playerId}
                 displayName={row.displayName}
                 variant="circle"
@@ -388,437 +388,251 @@
   .hs-gc-team {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 0.5rem;
     min-width: 0;
-    font-size: 12px;
-    font-weight: 600;
-    color: var(--color-muted-foreground);
   }
-
-  /* Fixed-size avatar well: HotSeatPortrait fills its wrapper, and the
-     broadcast row's flex identity cell would otherwise stretch it. */
   .hs-gc-avatar {
-    display: inline-flex;
-    width: 2.75rem;
-    height: 2.75rem;
-    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 2.2rem;
+    height: 2.2rem;
     overflow: hidden;
     border-radius: 999px;
+    background: rgb(18 21 30 / 0.9);
   }
-
   .hs-gc-avatar :global(.hs-portrait) {
     width: 100%;
     height: 100%;
   }
-
   .hs-gc :global(.bc-name) {
-    font-size: 15px;
+    overflow: hidden;
+    font-weight: 700;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-
   .hs-gc :global(.bc-ident) {
-    gap: 8px;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-mono);
+    font-size: 0.58rem;
   }
-
   .hs-gc-ticker {
     position: relative;
     display: grid;
-    align-items: center;
-    min-height: 3.15rem;
+    gap: 0.2rem;
+    padding: 0.55rem 0.65rem 0.55rem 0.85rem;
     overflow: hidden;
-    padding: 0.5rem 0.85rem 0.5rem 1.05rem;
     border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 14%, transparent) 0%,
-        transparent 48%
-      ),
-      rgb(10 13 18 / 0.82);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+    border-radius: var(--hs-radius-sm);
+    background: linear-gradient(135deg, rgb(22 27 37 / 0.95), rgb(10 13 18 / 0.95));
   }
-
   .hs-gc-ticker::before {
     content: '';
     position: absolute;
     inset: 0 auto 0 0;
-    width: 4px;
-    background: var(--hs-gc-accent, var(--hs-rim));
+    width: 3px;
+    background: var(--hs-rim);
   }
-
   .hs-gc-ticker-row {
-    position: relative;
-    z-index: 1;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
-    gap: 0.2rem 0.65rem;
-    min-width: 0;
+    justify-content: space-between;
+    gap: 0.4rem;
   }
-
   .hs-gc-ticker-kicker {
-    flex: none;
-    padding: 0.13rem 0.42rem;
-    border: 1px solid color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 40%, transparent);
-    border-radius: 0.2rem;
-    background: color-mix(in oklab, var(--hs-gc-accent, var(--hs-rim)) 15%, transparent);
-    color: var(--hs-gc-accent, var(--hs-rim));
-    font-family: var(--hs-font-body);
-    font-size: 0.66rem;
+    color: var(--hs-rim-text);
+    font-family: var(--hs-font-mono);
+    font-size: 0.56rem;
     font-weight: 700;
     letter-spacing: 0.05em;
-    line-height: 1.3;
     text-transform: uppercase;
   }
-
   .hs-gc-ticker-title {
-    min-width: 0;
+    margin: 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.02rem, 1.7vw, 1.32rem);
+    font-size: 1.05rem;
     font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 1.05;
+    line-height: 1;
     text-transform: uppercase;
   }
-
   .hs-gc-ticker-detail {
-    margin-left: auto;
     color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.72rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
+    font-size: 0.62rem;
+    line-height: 1.35;
   }
-
   .hs-gc-ticker[data-kind='run'] {
-    border-color: color-mix(in oklab, var(--hs-gc-accent) 34%, var(--hs-line));
+    border-color: color-mix(in oklab, var(--hs-warn) 38%, var(--hs-line));
   }
-
   .hs-gc-ticker[data-emphasis='true'] {
-    border-color: color-mix(in oklab, var(--hs-gc-accent) 55%, var(--hs-line));
-    background:
-      linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--hs-gc-accent) 26%, transparent) 0%,
-        transparent 72%
-      ),
-      rgb(10 13 18 / 0.92);
+    border-color: color-mix(in oklab, var(--hs-select) 55%, var(--hs-line));
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, var(--hs-select) 12%, #141923),
+      #0a0d13
+    );
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--hs-select) 25%, transparent);
   }
-
   .hs-gc-ticker[data-emphasis='true']::after {
     content: '';
     position: absolute;
     inset: 0;
-    pointer-events: none;
     background: linear-gradient(
-      100deg,
-      transparent 18%,
-      color-mix(in oklab, var(--hs-gc-accent) 38%, transparent) 46%,
-      transparent 74%
+      115deg,
+      transparent 30%,
+      rgb(255 255 255 / 0.1) 48%,
+      transparent 66%
     );
-    transform: translateX(-115%);
-    animation: hs-gc-sweep 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: hs-gc-sweep 1.6s ease-out both;
   }
-
   .hs-gc-ticker[data-emphasis='true'] .hs-gc-ticker-row {
-    animation: hs-gc-lower-third-in 360ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    position: relative;
+    z-index: 1;
   }
-
   .hs-gc-ticker[data-kind='injury'] {
-    border-color: color-mix(in oklab, var(--hs-bad) 55%, var(--hs-line));
+    border-color: rgb(239 77 77 / 0.42);
   }
-
   .hs-gc-ticker[data-kind='injury'] .hs-gc-ticker-kicker {
-    border-color: color-mix(in oklab, var(--hs-bad) 55%, transparent);
-    background: color-mix(in oklab, var(--hs-bad) 18%, transparent);
     color: #fca5a5;
   }
-
   .hs-gc-ticker[data-kind='buzzer-beater'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 60%, var(--hs-line));
+    border-color: color-mix(in oklab, var(--hs-gold) 50%, var(--hs-line));
   }
-
   .hs-gc-ticker[data-kind='buzzer-beater'] .hs-gc-ticker-kicker {
-    border-color: color-mix(in oklab, var(--hs-gold) 55%, transparent);
-    background: color-mix(in oklab, var(--hs-gold) 20%, transparent);
     color: var(--hs-gold-bright);
   }
-
   .hs-gc-final {
     position: relative;
-    display: flex;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    justify-content: space-between;
-    gap: 0.6rem 1.5rem;
-    min-height: 5.4rem;
+    gap: 0.65rem;
+    padding: 0.75rem 0.85rem;
     overflow: hidden;
-    padding: 0.85rem 1.15rem;
-    border: 1px solid color-mix(in oklab, var(--hs-rim) 58%, var(--hs-line));
-    border-radius: 0.45rem;
+    border: 1px solid color-mix(in oklab, var(--hs-good) 38%, var(--hs-line));
+    border-radius: var(--hs-radius);
     background:
       radial-gradient(
-        120% 160% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 30%, transparent) 0%,
-        transparent 58%
+        60% 90% at 88% 30%,
+        color-mix(in oklab, var(--hs-rim) 26%, transparent),
+        transparent 65%
       ),
-      radial-gradient(
-        90% 140% at 100% 100%,
-        color-mix(in oklab, var(--hs-gc-opp, var(--hs-rim-2)) 14%, transparent) 0%,
-        transparent 62%
-      ),
-      linear-gradient(135deg, #161b24 0%, #0b0e14 100%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.1),
-      0 18px 36px -26px color-mix(in oklab, var(--hs-rim) 60%, transparent);
-    animation: hs-gc-final-in 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+      linear-gradient(145deg, #171d28, #0a0d13);
   }
-
   .hs-gc-final[data-outcome='loss'] {
-    border-color: color-mix(in oklab, var(--hs-bad) 45%, var(--hs-line));
-    background:
-      radial-gradient(
-        120% 160% at 0% 0%,
-        color-mix(in oklab, var(--hs-bad) 18%, transparent) 0%,
-        transparent 58%
-      ),
-      linear-gradient(135deg, #16181f 0%, #0b0e14 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    border-color: rgb(239 77 77 / 0.36);
   }
-
   .hs-gc-final::after {
     content: '';
     position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: linear-gradient(
-      100deg,
-      transparent 22%,
-      color-mix(in oklab, var(--hs-ink) 20%, transparent) 46%,
-      transparent 72%
-    );
-    transform: translateX(-115%);
-    animation: hs-gc-sweep 920ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+    inset: 0 0 auto;
+    height: 2px;
+    background: linear-gradient(90deg, var(--hs-rim), var(--hs-gold));
   }
-
   .hs-gc-final-copy {
-    position: relative;
-    z-index: 1;
     display: grid;
     gap: 0.12rem;
     min-width: 0;
   }
-
   .hs-gc-final-kicker {
+    margin: 0;
     color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: 0.66rem;
+    font-family: var(--hs-font-mono);
+    font-size: 0.56rem;
     font-weight: 700;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
     text-transform: uppercase;
   }
-
   .hs-gc-final-title {
+    margin: 0.1rem 0 0;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.9rem, 4vw, 2.65rem);
+    font-size: 1.65rem;
     font-weight: 800;
-    letter-spacing: 0.01em;
-    line-height: 0.86;
+    line-height: 0.9;
     text-transform: uppercase;
   }
-
   .hs-gc-final[data-outcome='win'] .hs-gc-final-title {
-    color: var(--hs-rim-text);
-    text-shadow: 0 0 28px color-mix(in oklab, var(--hs-rim) 58%, transparent);
+    color: #86efac;
   }
-
   .hs-gc-final[data-outcome='loss'] .hs-gc-final-title {
     color: #fca5a5;
   }
-
   .hs-gc-final-notes {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.3rem;
-    margin-top: 0.1rem;
+    margin: 0.15rem 0 0;
+    color: var(--hs-muted);
+    font-size: 0.62rem;
+    line-height: 1.4;
   }
-
   .hs-gc-final-notes em {
-    padding: 0.1rem 0.45rem;
-    border: 1px solid color-mix(in oklab, var(--hs-gold) 55%, transparent);
-    border-radius: 0.2rem;
-    background: color-mix(in oklab, var(--hs-gold) 18%, transparent);
-    color: var(--hs-gold-bright);
-    font-family: var(--hs-font-body);
-    font-size: 0.65rem;
+    color: var(--hs-ink);
     font-style: normal;
     font-weight: 700;
-    letter-spacing: 0.05em;
-    text-transform: uppercase;
   }
-
   .hs-gc-final-score {
-    position: relative;
-    z-index: 1;
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(2.1rem, 4.6vw, 3rem);
+    font-size: 2rem;
     font-weight: 800;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
-    line-height: 0.9;
+    white-space: nowrap;
   }
-
   .hs-gc-final-confetti {
     position: absolute;
     inset: 0;
     overflow: hidden;
     pointer-events: none;
   }
-
   .hs-gc-final-confetti i {
     position: absolute;
-    top: -0.9rem;
-    left: var(--x);
-    width: 0.4rem;
-    height: 0.82rem;
+    top: -0.6rem;
+    width: 0.32rem;
+    height: 0.6rem;
     border-radius: 1px;
-    opacity: 0;
-    animation: hs-gc-confetti-fall var(--dur) cubic-bezier(0.2, 0.6, 0.35, 1) var(--delay) forwards;
+    background: var(--hs-ink);
+    opacity: 0.75;
+    animation: hs-gc-confetti-fall 1.8s ease-in both;
   }
-
   .hs-gc-final-confetti i[data-tone='gold'] {
     background: var(--hs-gold-bright);
   }
-
   .hs-gc-final-confetti i[data-tone='team'] {
     background: var(--hs-rim);
   }
-
   .hs-gc-final-confetti i[data-tone='ink'] {
-    background: var(--hs-ink);
+    background: var(--hs-muted);
   }
-
-  @keyframes hs-gc-lower-third-in {
-    from {
-      opacity: 0;
-      transform: translateX(-18px);
-    }
-    to {
-      opacity: 1;
-      transform: translateX(0);
-    }
-  }
-
   @keyframes hs-gc-sweep {
     from {
-      opacity: 0.9;
-      transform: translateX(-115%);
+      transform: translateX(-100%);
     }
     to {
-      opacity: 0;
-      transform: translateX(115%);
+      transform: translateX(100%);
     }
   }
-
-  @keyframes hs-gc-final-in {
-    from {
-      opacity: 0;
-      transform: translateY(-8px) scale(0.985);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0) scale(1);
-    }
-  }
-
   @keyframes hs-gc-confetti-fall {
-    0% {
+    from {
+      transform: translateY(0) rotate(0);
+      opacity: 0.8;
+    }
+    to {
+      transform: translateY(14rem) rotate(280deg);
       opacity: 0;
-      transform: translate3d(0, 0, 0) rotate(0deg);
-    }
-    12% {
-      opacity: 1;
-    }
-    78% {
-      opacity: 1;
-    }
-    100% {
-      opacity: 0;
-      transform: translate3d(var(--drift), 8.5rem, 0) rotate(var(--rot));
     }
   }
-
   @media (max-width: 520px) {
-    .hs-gc-ticker-detail {
-      margin-left: 0;
-      width: 100%;
+    .hs-gc-final {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .hs-gc-final-score {
+      justify-self: start;
     }
   }
-
   @media (prefers-reduced-motion: reduce) {
     .hs-gc-ticker[data-emphasis='true']::after,
-    .hs-gc-ticker[data-emphasis='true'] .hs-gc-ticker-row,
-    .hs-gc-final,
-    .hs-gc-final::after,
     .hs-gc-final-confetti i {
-      animation: none !important;
-    }
-
-    .hs-gc-final-confetti {
-      display: none;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-gc-team {
-      gap: 0.61rem;
-      font-size: 0.915rem;
-    }
-    .hs-gc-avatar {
-      width: 3.41rem;
-      height: 3.41rem;
-    }
-    .hs-gc :global(.bc-name) {
-      font-size: 1.1062rem;
-    }
-    .hs-gc :global(.bc-ident) {
-      gap: 0.61rem;
-    }
-    .hs-gc-ticker {
-      padding: 0.61rem 1.037rem 0.61rem 1.281rem;
-    }
-    .hs-gc-ticker-row {
-      gap: 0.244rem 0.793rem;
-    }
-    .hs-gc-ticker-kicker {
-      padding: 0.1586rem 0.5124rem;
-      font-size: 0.8382rem;
-    }
-    .hs-gc-ticker-detail {
-      font-size: 0.9144rem;
-    }
-    .hs-gc-final {
-      gap: 0.732rem 1.83rem;
-      padding: 1.037rem 1.403rem;
-    }
-    .hs-gc-final-copy {
-      gap: 0.1464rem;
-    }
-    .hs-gc-final-kicker {
-      font-size: 0.8382rem;
-    }
-    .hs-gc-final-notes {
-      gap: 0.366rem;
-    }
-    .hs-gc-final-notes em {
-      padding: 0.122rem 0.549rem;
-      font-size: 0.8255rem;
+      animation: none;
     }
   }
 </style>

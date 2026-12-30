@@ -15,9 +15,15 @@ import { createRng, type Rng } from '../../sim/rng.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../../trade/finder.ts';
 import { evaluateTeamTradeSide, type TeamTradeEvaluation } from '../../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../../trade/legality.ts';
-import type { TradeLeagueIndex } from '../../trade/valuation.ts';
+import {
+  draftAssetTradeValue,
+  playerTradeValue,
+  type TradeLeagueIndex,
+} from '../../trade/valuation.ts';
 import { patienceBandFor } from '../../offseason/patience.ts';
+import { evaluateHotSeatMorale } from './morale.ts';
 import { buildHotSeatPatienceBoard, hotSeatPatienceAfterTeamMove } from './patience.ts';
+import { hotSeatHardCapViolationMessage, hotSeatTeamPayrollDollars } from './hard-cap.ts';
 import {
   expireHotSeatIncomingOffers,
   hotSeatPendingIncomingOffers,
@@ -172,15 +178,43 @@ function teamNameOf(state: HotSeatState, teamId: string): string {
  * legality, Hot Seat roster bounds, every side's GM acceptance, and the
  * anti-fleecing/young-core safeguards all pass on the live state.
  */
+function proposalTotalPlayers(proposal: TradeProposal): number {
+  return proposal.sides.reduce((sum, side) => sum + side.playerIds.length, 0);
+}
+
+function proposalHardCapLegal(state: HotSeatState, proposal: TradeProposal): boolean {
+  const salaryOf = (playerId: string): number =>
+    state.players.find((player) => player.playerId === playerId)?.contract.salaryDollars ?? 0;
+  for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
+    const side = proposal.sides[sideIndex];
+    if (side === undefined) return false;
+    const incoming = tradeIncomingRefs(proposal, sideIndex);
+    const outSalary = side.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const inSalary = incoming.playerIds.reduce((sum, id) => sum + salaryOf(id), 0);
+    const projected = hotSeatTeamPayrollDollars(state, side.teamId) - outSalary + inSalary;
+    if (hotSeatHardCapViolationMessage(state, side.teamId, projected) !== null) return false;
+  }
+  return true;
+}
+
+/**
+ * Check whether an AI trade moves at least one player and passes every
+ * legality/roster/hard-cap gate. When `demandDriven` is true (a star has
+ * formally requested a trade), the seller accepts a realistic multi-pick
+ * + player haul without the strict diminishing-returns deadlock.
+ */
 function executeAiTrade(
   state: HotSeatState,
   proposal: TradeProposal,
   slot: number | null,
   summary: string,
+  options: { readonly demandDriven?: boolean } = {},
 ): boolean {
+  if (proposalTotalPlayers(proposal) === 0) return false;
   const index = toTradeLeagueIndex(state);
   const legality = validateTrade(index.snapshot, proposal);
   if (!legality.legal) return false;
+  if (!proposalHardCapLegal(state, proposal)) return false;
   const rosterBounds = hotSeatTradeRosterBoundsForPhase(state.phase);
   const baseline = baselineStandardCounts(state);
   for (const [teamId, count] of rosterCountsAfter(state, proposal)) {
@@ -188,12 +222,23 @@ function executeAiTrade(
     if (count < effectiveMin || count > rosterBounds.max) return false;
   }
   const evaluations: TeamTradeEvaluation[] = [];
+  const demandDriven = options.demandDriven === true;
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) return false;
     const acceptance = hotSeatTeamTradeAcceptance(state, proposal, side.teamId);
-    if (
-      acceptance === null ||
+    if (acceptance === null) return false;
+    if (demandDriven) {
+      // For a formal trade demand, the seller (side 0) accepts a realistic
+      // haul (raw return >= 0.58x of outgoing) and buyers must still pass
+      // normal acceptance (never fleeced).
+      const isSeller = sideIndex === 0;
+      if (isSeller) {
+        if (acceptance.gainRatio !== null && acceptance.gainRatio < 0.58) return false;
+      } else if (!acceptance.accepted || acceptance.fleeced || acceptance.youngCoreBlocked) {
+        return false;
+      }
+    } else if (
       !acceptance.accepted ||
       acceptance.fleecing ||
       acceptance.fleeced ||
@@ -278,6 +323,14 @@ function marketCandidates(state: HotSeatState, rng: Rng): MarketCandidate[] {
       )
       .map((player) => player.playerId as string),
   );
+  // Also fold locker-room public demands (e.g. broken promises / benching)
+  // so unhappy players actually spark rumors and trades.
+  for (const team of state.teams) {
+    if (team.teamId === state.userTeamId) continue;
+    for (const assessment of evaluateHotSeatMorale(state, team.teamId).publicDemands) {
+      if (assessment.overall >= 78) demandIds.add(assessment.playerId);
+    }
+  }
   for (const player of aiPlayers) {
     if (demandIds.has(player.playerId) && player.summaryRatings.overallRating >= 78) {
       add({
@@ -340,24 +393,28 @@ function marketCandidates(state: HotSeatState, rng: Rng): MarketCandidate[] {
         });
       }
     }
-    const picks = state.draftAssets
-      .filter(
-        (asset) =>
-          asset.ownerTeamId === team.teamId &&
-          asset.kind === 'pick' &&
-          asset.round === 1 &&
-          asset.draftYear > state.seasonYear &&
-          asset.protection !== 'lottery',
-      )
-      .sort((left, right) => compareIds(left.pickId, right.pickId));
-    const pick = picks[0];
-    if (pick !== undefined) {
-      add({
-        sellerTeamId: team.teamId,
-        playerId: null,
-        assetId: pick.pickId,
-        kind: 'pick-shopping',
-      });
+    // Only win-now / chaos front offices actively dangle future firsts
+    // mid-season, cutting down on empty pick-for-pick churn.
+    if (team.gmPersonality === 'win-now-desperate' || team.gmPersonality === 'chaos-gm') {
+      const picks = state.draftAssets
+        .filter(
+          (asset) =>
+            asset.ownerTeamId === team.teamId &&
+            asset.kind === 'pick' &&
+            asset.round === 1 &&
+            asset.draftYear > state.seasonYear &&
+            asset.protection !== 'lottery',
+        )
+        .sort((left, right) => compareIds(left.pickId, right.pickId));
+      const pick = picks[0];
+      if (pick !== undefined) {
+        add({
+          sellerTeamId: team.teamId,
+          playerId: null,
+          assetId: pick.pickId,
+          kind: 'pick-shopping',
+        });
+      }
     }
   }
   return candidates.sort((left, right) => {
@@ -368,6 +425,7 @@ function marketCandidates(state: HotSeatState, rng: Rng): MarketCandidate[] {
 }
 
 function proposalPassesSafeguards(index: TradeLeagueIndex, proposal: TradeProposal): boolean {
+  if (proposalTotalPlayers(proposal) === 0) return false;
   if (!validateTrade(index.snapshot, proposal).legal) return false;
   for (const side of proposal.sides) {
     const acceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
@@ -388,6 +446,137 @@ interface FoundProposal {
   readonly proposal: TradeProposal;
   readonly reason: string;
   readonly partnerTeamId: FranchiseId;
+  readonly demandDriven?: boolean;
+}
+
+/**
+ * Dedicated blockbuster package builder for players formally demanding a
+ * trade. Unlike the standard 3-item `shopTradePlayer` search (which stalls
+ * under package diminishing returns), this builds realistic NBA star-demand
+ * hauls: 1-2 salary-matching players (young pieces or starters) plus up to
+ * 3-4 first-round picks, checking salary legality, roster bounds, hard caps,
+ * and buyer willingness.
+ */
+function findStarDemandBlockbuster(
+  state: HotSeatState,
+  sellerTeamId: FranchiseId,
+  playerId: PlayerId,
+  rng: Rng,
+): FoundProposal | null {
+  const index = toTradeLeagueIndex(state);
+  const star = index.playerById.get(playerId);
+  if (star === undefined || star.teamId !== sellerTeamId) return null;
+  const starValue = playerTradeValue(index, playerId, sellerTeamId);
+  const bounds = hotSeatTradeRosterBoundsForPhase(state.phase);
+  const baseline = baselineStandardCounts(state);
+  const starSalary = star.contract.salaryDollars;
+  const contenders = [...state.teams]
+    .filter((team) => team.teamId !== sellerTeamId && team.teamId !== state.userTeamId)
+    .filter((team) => !(team.gmPersonality === 'tank-commander' && star.age >= 26))
+    .map((team) => {
+      const teamPlayers = index.playersByTeam.get(team.teamId) ?? [];
+      const avgOvr =
+        teamPlayers.length === 0
+          ? 65
+          : [...teamPlayers]
+              .sort((a, b) => b.overall - a.overall)
+              .slice(0, 5)
+              .reduce((sum, p) => sum + p.overall, 0) / Math.min(5, teamPlayers.length);
+      const personalityBoost =
+        team.gmPersonality === 'win-now-desperate'
+          ? 8
+          : team.gmPersonality === 'chaos-gm'
+            ? 6
+            : team.gmPersonality === 'balanced'
+              ? 2
+              : 0;
+      return { team, score: avgOvr + personalityBoost + rng.next() * 4 };
+    })
+    .sort((left, right) => right.score - left.score || compareIds(left.team.teamId, right.team.teamId));
+
+  for (const { team: buyer } of contenders.slice(0, 12)) {
+    const buyerPlayers = [...(index.playersByTeam.get(buyer.teamId) ?? [])].sort(
+      (left, right) =>
+        Math.abs(left.contract.salaryDollars - starSalary) -
+          Math.abs(right.contract.salaryDollars - starSalary) ||
+        right.overall - left.overall ||
+        compareIds(left.playerId, right.playerId),
+    );
+    const matchingPlayers = buyerPlayers.filter((player) => player.overall >= 72);
+    const firstRoundPicks = [...(index.assetsByTeam.get(buyer.teamId) ?? [])]
+      .filter((asset) => asset.kind === 'pick' && asset.round === 1 && asset.year > state.seasonYear)
+      .sort((left, right) => left.year - right.year || compareIds(left.assetId, right.assetId));
+
+    const playerBundles: PlayerId[][] = [];
+    for (const headliner of matchingPlayers.slice(0, 4)) {
+      playerBundles.push([headliner.playerId as PlayerId]);
+    }
+    for (let i = 0; i < Math.min(3, matchingPlayers.length); i += 1) {
+      for (let j = i + 1; j < Math.min(5, matchingPlayers.length); j += 1) {
+        const first = matchingPlayers[i];
+        const second = matchingPlayers[j];
+        if (first === undefined || second === undefined) continue;
+        playerBundles.push([first.playerId as PlayerId, second.playerId as PlayerId]);
+      }
+    }
+
+    for (const outgoingPlayers of playerBundles) {
+      const playerRawValue = outgoingPlayers.reduce(
+        (sum, id) => sum + playerTradeValue(index, id, sellerTeamId),
+        0,
+      );
+      const maxPicksToTry = Math.min(4, firstRoundPicks.length);
+      for (let pickCount = 0; pickCount <= maxPicksToTry; pickCount += 1) {
+        const assetIds = firstRoundPicks.slice(0, pickCount).map((asset) => asset.assetId);
+        const pickRawValue = assetIds.reduce(
+          (sum, id) => sum + draftAssetTradeValue(index, id, sellerTeamId),
+          0,
+        );
+        const totalSellerRaw = playerRawValue + pickRawValue;
+        // Seller accepts a realistic star-demand haul (at least 0.58x raw).
+        if (starValue > 0 && totalSellerRaw < starValue * 0.58) continue;
+        if (starValue > 0 && totalSellerRaw > starValue * 1.45) continue;
+        const proposal: TradeProposal = {
+          sides: [
+            { teamId: sellerTeamId, playerIds: [playerId], assetIds: [] },
+            { teamId: buyer.teamId, playerIds: outgoingPlayers, assetIds },
+          ],
+        };
+        if (!validateTrade(index.snapshot, proposal).legal) continue;
+        if (!proposalHardCapLegal(state, proposal)) continue;
+        let withinBounds = true;
+        for (const [teamId, count] of rosterCountsAfter(state, proposal)) {
+          const effectiveMin = Math.min(bounds.min, baseline.get(teamId) ?? bounds.min);
+          if (count < effectiveMin || count > bounds.max) withinBounds = false;
+        }
+        if (!withinBounds) continue;
+        const buyerAcceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, buyer.teamId);
+        if (
+          buyerAcceptance === null ||
+          buyerAcceptance.fleeced ||
+          buyerAcceptance.youngCoreBlocked
+        ) {
+          continue;
+        }
+        // Buyer jumps at acquiring a demanding star if raw value is fair
+        // (even if diminishing weights penalize outgoing pick stacks).
+        const buyerStarValue = playerTradeValue(index, playerId, buyer.teamId);
+        const buyerOutgoingRaw = buyerAcceptance.outgoingRawValue;
+        if (buyerOutgoingRaw > 0 && buyerStarValue / buyerOutgoingRaw < 0.85) continue;
+        const pickNote =
+          assetIds.length === 0
+            ? ''
+            : ` + ${String(assetIds.length)} future 1st${assetIds.length === 1 ? '' : 's'}`;
+        return {
+          proposal,
+          partnerTeamId: buyer.teamId,
+          demandDriven: true,
+          reason: `Blockbuster demand deal: ${teamNameOf(state, sellerTeamId)} grants ${star.displayName}'s trade request to ${buyer.displayName} for ${String(outgoingPlayers.length)} player${outgoingPlayers.length === 1 ? '' : 's'}${pickNote}.`,
+        };
+      }
+    }
+  }
+  return null;
 }
 
 function findProposalForCandidate(
@@ -396,6 +585,15 @@ function findProposalForCandidate(
   rng: Rng,
   options: { readonly allowThreeTeam: boolean },
 ): FoundProposal | null {
+  if (candidate.kind === 'star-demand' && candidate.playerId !== null) {
+    const blockbuster = findStarDemandBlockbuster(
+      state,
+      candidate.sellerTeamId,
+      candidate.playerId,
+      rng,
+    );
+    if (blockbuster !== null) return blockbuster;
+  }
   const index = toTradeLeagueIndex(state);
   let offers: TradeOffer[];
   try {
@@ -468,9 +666,18 @@ export function findHotSeatThreeTeamProposal(
     const picks = [...(index.assetsByTeam.get(teamId) ?? [])]
       .filter((asset) => asset.kind === 'pick' && asset.round === 1)
       .sort((left, right) => compareIds(left.assetId, right.assetId))
-      .slice(0, 2)
-      .map((asset) => ({ playerIds: [], assetIds: [asset.assetId] }));
-    return [...players, ...picks];
+      .slice(0, 2);
+    const pickItems = picks.map((asset) => ({ playerIds: [], assetIds: [asset.assetId] }));
+    const comboItems: Item[] = [];
+    const leadPlayer = players[0];
+    const leadPick = picks[0];
+    if (leadPlayer !== undefined && leadPick !== undefined) {
+      comboItems.push({
+        playerIds: [...leadPlayer.playerIds],
+        assetIds: [leadPick.assetId],
+      });
+    }
+    return [...players, ...comboItems, ...pickItems];
   };
   const partnerTeams = [...state.teams]
     .filter((team) => team.teamId !== sellerTeamId && team.teamId !== state.userTeamId)
@@ -485,7 +692,7 @@ export function findHotSeatThreeTeamProposal(
       for (const partnerItem of partnerItems) {
         for (const thirdItem of thirdItems) {
           attempts += 1;
-          if (attempts > 600) return null;
+          if (attempts > 1200) return null;
           const proposal: TradeProposal = {
             sides: [
               { teamId: sellerTeamId, playerIds: [playerId], assetIds: [] },
@@ -801,7 +1008,10 @@ export function runProactiveAiTrades(
   if ((slot === deadline || rumorRng.chance(rumorChance)) && openCount < openCap) {
     const candidates = marketCandidates(state, rumorRng);
     if (candidates.length > 0) {
-      const candidate = candidates[rumorRng.nextInt(0, candidates.length - 1)];
+      const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
+      const useDemand = demandCandidates.length > 0 && rumorRng.chance(0.55);
+      const pool = useDemand ? demandCandidates : candidates;
+      const candidate = pool[rumorRng.nextInt(0, pool.length - 1)];
       if (candidate !== undefined) {
         const allowThree =
           window !== 'quiet-early' && (window === 'deadline-week' || rumorRng.chance(0.5));
@@ -836,6 +1046,7 @@ export function runProactiveAiTrades(
           rumor.proposal,
           slot,
           dealSummary(state, rumor.proposal, rumor.detail),
+          { demandDriven: rumor.kind === 'star-demand' },
         );
         rumor.status = applied ? 'executed' : 'fizzled';
         if (applied) tradesExecuted += 1;
@@ -851,18 +1062,33 @@ export function runProactiveAiTrades(
   const seasonDeals = state.leagueTransactions.filter(
     (entry) => entry.seasonKey === state.seasonKey && entry.slot !== null,
   ).length;
-  const directChance = window === 'deadline-week' ? 0.38 : window === 'ramp-up' ? 0.18 : 0;
+  const directChance = window === 'deadline-week' ? 0.45 : window === 'ramp-up' ? 0.24 : 0.06;
   const shouldTryDirect =
     (slot === deadline && tradesExecuted === 0) ||
     (directChance > 0 && dealRng.chance(directChance));
-  if (shouldTryDirect && tradesExecuted < dailyCap && seasonDeals < 9) {
+  if (shouldTryDirect && tradesExecuted < dailyCap && seasonDeals < 14) {
     const candidates = marketCandidates(state, dealRng);
-    for (let attempt = 0; attempt < Math.min(3, candidates.length); attempt += 1) {
+    const demandCandidates = candidates.filter((entry) => entry.kind === 'star-demand');
+    const playerCandidates = candidates.filter((entry) => entry.playerId !== null);
+    const maxAttempts =
+      slot === deadline && tradesExecuted === 0
+        ? Math.min(10, Math.max(playerCandidates.length, candidates.length))
+        : Math.min(3, candidates.length);
+    for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
       if (tradesExecuted >= dailyCap) break;
-      const candidate = candidates[dealRng.nextInt(0, candidates.length - 1)];
+      const pool =
+        attempt === 0 && demandCandidates.length > 0 && dealRng.chance(0.65)
+          ? demandCandidates
+          : playerCandidates.length > 0
+            ? playerCandidates
+            : candidates;
+      const candidate =
+        slot === deadline && tradesExecuted === 0 && attempt < pool.length
+          ? pool[attempt]
+          : pool[dealRng.nextInt(0, pool.length - 1)];
       if (candidate === undefined) break;
       const found = findProposalForCandidate(state, candidate, dealRng, {
-        allowThreeTeam: window === 'deadline-week',
+        allowThreeTeam: window === 'deadline-week' || candidate.kind === 'star-demand',
       });
       if (found === null) continue;
       const applied = executeAiTrade(
@@ -870,6 +1096,7 @@ export function runProactiveAiTrades(
         found.proposal,
         slot,
         dealSummary(state, found.proposal, found.reason),
+        { demandDriven: found.demandDriven === true },
       );
       if (applied) {
         tradesExecuted += 1;
@@ -912,14 +1139,20 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
   let tradesExecuted = 0;
   let rumorsCreated = 0;
   let offersCreated = 0;
-  const attempts = rng.nextInt(1, 3);
+  const attempts = rng.nextInt(3, 5);
+  const triedKeys = new Set<string>();
   for (let attempt = 0; attempt < attempts; attempt += 1) {
     const candidates = marketCandidates(state, rng);
     if (candidates.length === 0) break;
-    const candidate = candidates[rng.nextInt(0, candidates.length - 1)];
+    const demandCandidates = candidates.filter(
+      (entry) => entry.kind === 'star-demand' && !triedKeys.has(`${entry.sellerTeamId}:${entry.playerId ?? ''}`),
+    );
+    const pool = demandCandidates.length > 0 ? demandCandidates : candidates;
+    const candidate = pool[rng.nextInt(0, pool.length - 1)];
     if (candidate === undefined) break;
+    triedKeys.add(`${candidate.sellerTeamId}:${candidate.playerId ?? ''}`);
     const found = findProposalForCandidate(state, candidate, rng, {
-      allowThreeTeam: rng.chance(0.4),
+      allowThreeTeam: rng.chance(0.45),
     });
     // Rumor-only passes (no real framework) never reach the wire: a
     // rumor created and fizzled in the same tick is just noise. Real
@@ -934,6 +1167,7 @@ export function runHotSeatOffseasonAiTrades(state: HotSeatState): {
         found.proposal,
         null,
         dealSummary(state, found.proposal, found.reason),
+        { demandDriven: found.demandDriven === true },
       );
       rumor.status = applied ? 'executed' : 'fizzled';
       if (applied) tradesExecuted += 1;

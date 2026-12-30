@@ -72,6 +72,7 @@ export function durabilityHistoryLabel(tier: string): string {
 }
 
 export function injuryGamesLabel(health: HotSeatPlayerHealth): string {
+  if (health.careerEnding === true) return 'Career-ending';
   const severity = hotSeatInjurySeverityOf(health);
   if (severity === 'season-ending') return 'Season-ending';
   const games = Math.max(0, health.injuryGamesRemaining);

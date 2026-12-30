@@ -122,6 +122,35 @@
     "format": "string",
     "verbose": "flag"
   },
+  "classic audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "sandbox audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "rewrite audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "slots": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "full-court audit": {
+    "seed": "string",
+    "samples": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "lab draft": {
     "class": "string",
     "seed": "string",
@@ -141,6 +170,27 @@
     "format": "string",
     "verbose": "flag"
   },
+  "lab hot-seat": {
+    "seed": "string",
+    "years": "string",
+    "teams": "string",
+    "team": "string",
+    "scenario": "string",
+    "scenario-catalog": "string",
+    "manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "lab prospect-gen": {
+    "classes": "string",
+    "class-size": "string",
+    "start-year": "string",
+    "cooldown": "string",
+    "seed": "string",
+    "deck-manifest": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
   "benchmark": {
     "fixture": "string",
     "samples": "string",
@@ -150,6 +200,68 @@
     "profile": "string",
     "baseline": "string",
     "write-baseline": "string",
+    "device-profile": "string",
+    "cpu-load-threads": "string",
+    "memory-pressure-mb": "string",
+    "storage-latency-ms": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf report": {
+    "samples": "string",
+    "baseline": "string",
+    "write-baseline": "string",
+    "cap-rush-baseline": "string",
+    "latency-path": "string",
+    "projection": "flag",
+    "harness": "flag",
+    "device-profile": "string",
+    "cpu-load-threads": "string",
+    "memory-pressure-mb": "string",
+    "storage-latency-ms": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf engine": {
+    "samples": "string",
+    "baseline": "string",
+    "write-baseline": "string",
+    "device-profile": "string",
+    "cpu-load-threads": "string",
+    "memory-pressure-mb": "string",
+    "storage-latency-ms": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf cap-rush": {
+    "samples": "string",
+    "cap-rush-baseline": "string",
+    "write-baseline": "string",
+    "policy": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf projection": {
+    "samples": "string",
+    "manifest": "string",
+    "model": "string",
+    "era": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf latency": {
+    "run": "flag",
+    "latency-path": "string",
+    "format": "string",
+    "verbose": "flag"
+  },
+  "perf harness": {
+    "run": "flag",
+    "verify-report": "string",
+    "baseline": "string",
+    "write-baseline": "string",
+    "top": "string",
+    "root": "string",
     "format": "string",
     "verbose": "flag"
   },

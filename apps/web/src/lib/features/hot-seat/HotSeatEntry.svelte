@@ -8,7 +8,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import ConfirmDialog from '#lib/components/ui/ConfirmDialog.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     HOT_SEAT_SCENARIO_UI_LIST,
     isDarkLogoTeam,
@@ -331,7 +331,7 @@
                 class="relative z-[2] flex h-68 w-76 items-end justify-center sm:h-80 sm:w-96"
                 aria-hidden="true"
               >
-                <HotSeatPortrait
+                <PlayerPortrait
                   displayName={item.heroStarName}
                   variant="cutout"
                   frame="hero"
@@ -348,7 +348,7 @@
                   <span
                     class="h-10 w-10 overflow-hidden rounded-full border-2 border-[#0e1118] bg-[var(--hs-surface-2)] shadow-md"
                   >
-                    <HotSeatPortrait displayName={starName} variant="circle" eager />
+                    <PlayerPortrait displayName={starName} variant="circle" eager />
                   </span>
                 {/each}
               </div>
@@ -393,7 +393,7 @@
           {/if}
         </div>
         <div class="-mr-2 flex h-28 w-36 items-end justify-end" aria-hidden="true">
-          <HotSeatPortrait displayName={item.heroStarName} variant="cutout" frame="thumb" eager />
+          <PlayerPortrait displayName={item.heroStarName} variant="cutout" frame="thumb" eager />
         </div>
       </div>
       <div class="grid gap-1 border-t border-[var(--hs-line-soft)] bg-[#0e1117] px-3 py-2.5">

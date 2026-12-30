@@ -12,17 +12,15 @@ import {
 } from '../phases/draft.ts';
 import {
   counted,
-  fail,
   guard,
   moneyLabel,
   ok,
   reject,
   requirePhase,
   type CommandContext,
-  type CommandEnvironment as _CommandEnvironment,
   type CommandHandlerResult,
+  type HotSeatCommandEnvironment,
 } from './command-support.ts';
-import type { HotSeatCommandEnvironment } from './command-support.ts';
 
 function draftPhaseBlocked(ctx: CommandContext): CommandHandlerResult | null {
   return requirePhase(ctx, 'lottery-and-draft');
@@ -44,20 +42,14 @@ function transitionIfDraftComplete(
   return false;
 }
 
-function alreadyComplete(env: HotSeatCommandEnvironment, next: HotSeatState): CommandHandlerResult | null {
+function alreadyComplete(
+  env: HotSeatCommandEnvironment,
+  next: HotSeatState,
+): CommandHandlerResult | null {
   if (!transitionIfDraftComplete(next, env.historicalCatalog)) return null;
   return ok('Draft already complete; advancing to the offseason.', [
     'Draft complete; phase is now options-extensions-fa.',
   ]);
-}
-
-function prepareDraft(
-  ctx: CommandContext,
-): CommandHandlerResult | { readonly done: true; readonly result: CommandHandlerResult } {
-  const blocked = draftPhaseBlocked(ctx);
-  if (blocked !== null) return blocked;
-  ensureHotSeatDraftStarted(ctx.next);
-  return { done: true, result: ok('ready') };
 }
 
 function prepareDraftOrComplete(ctx: CommandContext): CommandHandlerResult | null {
@@ -67,7 +59,9 @@ function prepareDraftOrComplete(ctx: CommandContext): CommandHandlerResult | nul
   return alreadyComplete(ctx.env, ctx.next);
 }
 
-export function handleRunDraft(ctx: CommandContext<Extract<HotSeatCommand, { type: 'run-hot-seat-draft' }>>): CommandHandlerResult {
+export function handleRunDraft(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'run-hot-seat-draft' }>>,
+): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
@@ -81,7 +75,9 @@ export function handleRunDraft(ctx: CommandContext<Extract<HotSeatCommand, { typ
   });
 }
 
-export function handleMakeDraftPick(ctx: CommandContext<Extract<HotSeatCommand, { type: 'make-hot-seat-draft-pick' }>>): CommandHandlerResult {
+export function handleMakeDraftPick(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'make-hot-seat-draft-pick' }>>,
+): CommandHandlerResult {
   const blocked = draftPhaseBlocked(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
@@ -105,14 +101,18 @@ export function handleMakeDraftPick(ctx: CommandContext<Extract<HotSeatCommand, 
       `Selected ${result.result.prospectName} at pick #${String(result.result.pickNumber)}.`,
       [
         ...(autoRevealed ? ['Lottery auto-revealed to complete the legacy pick command.'] : []),
-        ...(autoPicks > 0 ? [`Simulated ${counted(autoPicks, 'AI pick')} to the next user turn.`] : []),
+        ...(autoPicks > 0
+          ? [`Simulated ${counted(autoPicks, 'AI pick')} to the next user turn.`]
+          : []),
         ...(completed ? ['Draft complete; phase is now options-extensions-fa.'] : []),
       ],
     );
   });
 }
 
-export function handleRevealLottery(ctx: CommandContext<Extract<HotSeatCommand, { type: 'reveal-hot-seat-lottery' }>>): CommandHandlerResult {
+export function handleRevealLottery(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'reveal-hot-seat-lottery' }>>,
+): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, command } = ctx;
@@ -125,7 +125,9 @@ export function handleRevealLottery(ctx: CommandContext<Extract<HotSeatCommand, 
   });
 }
 
-export function handleScoutProspect(ctx: CommandContext<Extract<HotSeatCommand, { type: 'scout-hot-seat-prospect' }>>): CommandHandlerResult {
+export function handleScoutProspect(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'scout-hot-seat-prospect' }>>,
+): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
@@ -137,7 +139,9 @@ export function handleScoutProspect(ctx: CommandContext<Extract<HotSeatCommand, 
   });
 }
 
-export function handleSimulateDraftPicks(ctx: CommandContext<Extract<HotSeatCommand, { type: 'simulate-hot-seat-draft-picks' }>>): CommandHandlerResult {
+export function handleSimulateDraftPicks(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'simulate-hot-seat-draft-picks' }>>,
+): CommandHandlerResult {
   const blocked = prepareDraftOrComplete(ctx);
   if (blocked !== null) return blocked;
   const { next, env } = ctx;
@@ -155,13 +159,18 @@ export function handleSimulateDraftPicks(ctx: CommandContext<Extract<HotSeatComm
   });
 }
 
-export function handleExecuteDraftTrade(ctx: CommandContext<Extract<HotSeatCommand, { type: 'execute-hot-seat-draft-trade' }>>): CommandHandlerResult {
+export function handleExecuteDraftTrade(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'execute-hot-seat-draft-trade' }>>,
+): CommandHandlerResult {
   const blocked = draftPhaseBlocked(ctx);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
   ensureHotSeatDraftStarted(next);
   if (transitionIfDraftComplete(next, env.historicalCatalog)) {
-    return reject('draft-complete', 'The draft is complete; use the regular trade room in the offseason.');
+    return reject(
+      'draft-complete',
+      'The draft is complete; use the regular trade room in the offseason.',
+    );
   }
   return guard('draft-trade-rejected', 'Draft-night trade failed.', () => {
     const traded = executeHotSeatDraftTrade(next, command.proposal);
@@ -169,7 +178,9 @@ export function handleExecuteDraftTrade(ctx: CommandContext<Extract<HotSeatComma
   });
 }
 
-export function handleInviteSummerLeague(ctx: CommandContext<Extract<HotSeatCommand, { type: 'invite-hot-seat-summer-league' }>>): CommandHandlerResult {
+export function handleInviteSummerLeague(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'invite-hot-seat-summer-league' }>>,
+): CommandHandlerResult {
   const blocked = requirePhase(ctx, ['lottery-and-draft', 'options-extensions-fa']);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
@@ -183,7 +194,9 @@ export function handleInviteSummerLeague(ctx: CommandContext<Extract<HotSeatComm
   });
 }
 
-export function handleSignUdfa(ctx: CommandContext<Extract<HotSeatCommand, { type: 'sign-hot-seat-udfa' }>>): CommandHandlerResult {
+export function handleSignUdfa(
+  ctx: CommandContext<Extract<HotSeatCommand, { type: 'sign-hot-seat-udfa' }>>,
+): CommandHandlerResult {
   const blocked = requirePhase(ctx, ['lottery-and-draft', 'options-extensions-fa']);
   if (blocked !== null) return blocked;
   const { next, command, env } = ctx;
@@ -202,10 +215,4 @@ export function handleSignUdfa(ctx: CommandContext<Extract<HotSeatCommand, { typ
         : ['Veteran-minimum deal at this season\u2019s applicable minimum.'],
     );
   });
-}
-
-export function hotSeatCommandDraftHelpers(): void {
-  // Kept as a named boundary for draft handler imports; no runtime side effects.
-  void fail;
-  void prepareDraft;
 }

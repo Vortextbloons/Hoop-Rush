@@ -34,6 +34,7 @@ repeating button, panel, badge, and segmented-control markup.
 | `StepIndicator.svelte`    | `<ol>` progress indicator            | `steps` with `complete \| current \| upcoming`, `variant="horizontal \| chips"`, `aria-current="step"`.                                                                                                                                          |
 | `TogglePill.svelte`       | chrome toggle pill                   | Shared pill button backing `LiteModeToggle`.                                                                                                                                                                              |
 | `FilterBar.svelte`        | search + pill filter bar             | Composes `TextField` + scrollable 44px-friendly mobile pill chips + optional `countLabel` and `trailing` snippet.                                                                                                                                |
+| `TabPanelHost.svelte`     | `Tabs` + keyed tabpanel              | Owns `role="tabpanel"` wiring, enter animation, and reduced-motion-aware scroll reveal when the tab changes. `idPrefix` drives `{idPrefix}-tab-*` / `{idPrefix}-panel-*`.                                                                       |
 
 `types.ts` exports the shared `ButtonTone`, `ButtonSize`, and `BadgeTone`
 unions. Prefer the typed variants over passing one-off color classes.
@@ -177,6 +178,30 @@ budget tiles, target/purchase pickers, closed states, and receipt history
 for both the solo draft board and the multiplayer preparation room. Each
 parent maps its domain objects into the shared views and keeps its own
 heading, skip/lock actions, and placement.
+
+## Shared basketball workspace compositions
+
+These compositions implement the Hot Seat visual system with shared semantic
+tokens (`--ui-accent*`, `--ui-select-bg/fg`, `--ui-surface-*`, `--ui-ink*`,
+`--ui-line*`, `--ui-good/warn/bad`) so any mode can skin them by remapping
+tokens. Modes map domain data into the plain view models in `lib/ui/player-view.ts`;
+the components never import engine or data-contract domain types.
+
+| Component | Use / notes |
+| --- | --- |
+| `PlayerPortrait.svelte` | Circle/cutout/hero/thumb portraits with shared-art resolution and monogram fallback. Replaces the old Hot Seat-only portrait. |
+| `RatingRing.svelte` | Animated OVR ring (`xs`–`lg`), extracted from Hot Seat. Registered `--ui-ring-*` transitions live in `foundations-motion.css`. |
+| `RosterList.svelte` | Selectable roster rows: portrait, badges, meta, OVR ring, minutes, optional row-action snippet; selected state uses `--ui-select-bg/fg`. Hot Seat's `HotSeatRosterList` and Rewrite's roster tab are thin adapters. |
+| `PlayerSpotlight.svelte` | Master-detail selected player panel: portrait frame, name lockup, badges, status cells, optional meta/actions snippets, per-game production block and key-attribute bars, ← → cycling. |
+| `MinutesBoard.svelte` | Team minute budget meter + grouped rows with −/numeric/+/slider/lock controls, optional presets and row-extras snippets. Used by Hot Seat and Rewrite (Full Court next). |
+| `LineupSlots.svelte` | Five starting-five slot cards with animated replacement picker and injured auto-replace note. |
+| `RotationPreview.svelte` | "What the sim will run" panel: projected starters/reserves, flags, fatigue meter, warnings, total badge. |
+
+`lib/ui/motion.ts` owns `flipDurationMs`, `prefersReducedMotion`, and
+`revealTabPanel`; `foundations-motion.css` owns `.ui-enter`, `.ui-enter-fast`,
+`.ui-fade-enter`, `.ui-value-pop`, and `.ui-tab-panel`. Mode skins bridge their
+palette onto the shared tokens: `html[data-mode='rewrite']`/`.broadcast-root`
+(lime/broadcast) and `.hs-root`/`.hs-theme` (arena/team rim/gold).
 
 ## Result screens
 

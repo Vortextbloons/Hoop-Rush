@@ -695,7 +695,7 @@ export function generateProspectCore(input: GenerateProspectCoreInput): Prospect
       parentName: parent.displayName,
       relation,
       inheritedTrait: trait.label,
-      lookalikePoolTag: parent.lookFamily ?? `heritage:${parent.heritage}`,
+      lookalikePoolTag: parent.familyPoolTag ?? `region:${parent.regionBucket}`,
       eraLabel: parent.eraLabel,
     };
   }

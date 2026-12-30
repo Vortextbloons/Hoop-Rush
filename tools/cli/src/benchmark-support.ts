@@ -23,6 +23,14 @@ export interface BaselineComparison {
     currentMs: number;
     noiseAllowanceMs: number;
   }>;
+  deltas: Array<{
+    metric: 'medianMs' | 'p95Ms';
+    measurement: string;
+    label: string;
+    baselineMs: number;
+    currentMs: number;
+    deltaPct: number;
+  }>;
 }
 
 export function timingStats(samples: readonly number[]): TimedMetric {
@@ -53,12 +61,14 @@ export function compareTimedBaselines(input: {
         fingerprintMatched: false,
         baselineFingerprint: input.baselineFingerprint,
         regressions: [],
+        deltas: [],
       },
     };
   }
   input.details.push('baseline environment fingerprint matched');
   const failures: string[] = [];
   const regressions: BaselineComparison['regressions'] = [];
+  const deltas: BaselineComparison['deltas'] = [];
   for (const metric of input.metrics) {
     const currentMetric = input.current[metric.id];
     const baselineMetric = input.baseline[metric.id];
@@ -67,7 +77,21 @@ export function compareTimedBaselines(input: {
       continue;
     }
     for (const field of ['medianMs', 'p95Ms'] as const) {
-      const increase = currentMetric[field] - baselineMetric[field];
+      const baseMs = baselineMetric[field];
+      const curMs = currentMetric[field];
+      const deltaPct = baseMs >= 0.05 ? ((curMs - baseMs) / baseMs) * 100 : 0;
+      deltas.push({
+        metric: field,
+        measurement: metric.id,
+        label: metric.label,
+        baselineMs: baseMs,
+        currentMs: curMs,
+        deltaPct,
+      });
+      input.details.push(
+        `delta ${metric.label} ${field}: ${baseMs.toFixed(2)} → ${curMs.toFixed(2)} ms (${deltaPct >= 0 ? '+' : ''}${deltaPct.toFixed(1)}%)`,
+      );
+      const increase = curMs - baseMs;
       if (currentMetric[field] > baselineMetric[field] * 1.25 && increase > metric.noiseMs) {
         regressions.push({
           metric: field,
@@ -89,6 +113,7 @@ export function compareTimedBaselines(input: {
       fingerprintMatched: true,
       baselineFingerprint: input.baselineFingerprint,
       regressions,
+      deltas,
     },
   };
 }

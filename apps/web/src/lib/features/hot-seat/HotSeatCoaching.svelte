@@ -17,11 +17,11 @@
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { formatPositions } from '#lib/player-positions.js';
   import HotSeatMinutesBoard from './HotSeatMinutesBoard.svelte';
-  import HotSeatOverallRing from './HotSeatOverallRing.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import RatingRing from '#lib/components/basketball/RatingRing.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import HotSeatRotationPreview from './HotSeatRotationPreview.svelte';
   import HotSeatStartingFive from './HotSeatStartingFive.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import {
     offseasonProgramHint,
     offseasonProgramLabel,
@@ -45,12 +45,12 @@
   } from './hot-seat-rotation-draft.js';
 
   let {
-    controller,
     run,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const roster = $derived(userRosterOf(run));
   const health = $derived(run.season.health[run.userTeamId]);
@@ -577,7 +577,7 @@
               <div class="hs-dev-card" data-active="true">
                 <div class="hs-dev-card-head">
                   <span class="hs-dev-portrait">
-                    <HotSeatPortrait
+                    <PlayerPortrait
                       playerId={devPlayer.playerId}
                       displayName={devPlayer.displayName}
                       variant="circle"
@@ -589,7 +589,7 @@
                       {formatPositions(devPlayer.positions.playable)} · Age {devPlayer.age}
                     </span>
                   </div>
-                  <HotSeatOverallRing {overall} size="md" />
+                  <RatingRing {overall} size="md" />
                 </div>
                 <dl class="hs-dev-metrics">
                   <div>

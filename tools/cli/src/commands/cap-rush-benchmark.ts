@@ -550,6 +550,7 @@ export function capRushBenchmark(args: {
       fingerprintMatched: false,
       baselineFingerprint: null,
       regressions: [],
+      deltas: [],
     },
   });
 

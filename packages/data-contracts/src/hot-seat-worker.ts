@@ -88,95 +88,57 @@ export type HotSeatDispatchWorkerRequest = z.infer<typeof hotSeatDispatchRequest
 
 const queryBase = workerBase;
 
-export const hotSeatDraftBoardQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-draft-board-query'),
-    ...stateRefFields,
-  }),
-);
+function queryRequest<const T extends string, S extends z.ZodRawShape = Record<never, never>>(
+  type: T,
+  shape?: S,
+) {
+  return requireStateRef(
+    queryBase.extend({
+      type: z.literal(type),
+      ...stateRefFields,
+      ...(shape ?? ({} as S)),
+    }),
+  );
+}
+
+export const hotSeatDraftBoardQuerySchema = queryRequest('hot-seat-draft-board-query');
 export type HotSeatDraftBoardQuery = z.infer<typeof hotSeatDraftBoardQuerySchema>;
 
-export const hotSeatLotteryViewQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-lottery-view-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatLotteryViewQuerySchema = queryRequest('hot-seat-lottery-view-query');
 
-export const hotSeatTradeBlockQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-trade-block-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatTradeBlockQuerySchema = queryRequest('hot-seat-trade-block-query');
 
-export const hotSeatShopTradeQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-shop-trade-query'),
-    ...stateRefFields,
-    shopRequest: hotSeatTradeShopRequestSchema,
-  }),
-);
+export const hotSeatShopTradeQuerySchema = queryRequest('hot-seat-shop-trade-query', {
+  shopRequest: hotSeatTradeShopRequestSchema,
+});
 
-export const hotSeatTradeEvaluationQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-trade-evaluation-query'),
-    ...stateRefFields,
-    proposal: tradeProposalSchema,
-  }),
-);
+export const hotSeatTradeEvaluationQuerySchema = queryRequest('hot-seat-trade-evaluation-query', {
+  proposal: tradeProposalSchema,
+});
 
 /** Draft-aware preview: prices live slots and future assets like execution would. */
-export const hotSeatDraftTradePreviewQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-draft-trade-preview-query'),
-    ...stateRefFields,
-    proposal: tradeProposalSchema,
-  }),
+export const hotSeatDraftTradePreviewQuerySchema = queryRequest(
+  'hot-seat-draft-trade-preview-query',
+  { proposal: tradeProposalSchema },
 );
 export type HotSeatDraftTradePreviewQuery = z.infer<typeof hotSeatDraftTradePreviewQuerySchema>;
 
-export const hotSeatTradeCountersQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-trade-counters-query'),
-    ...stateRefFields,
-    proposal: tradeProposalSchema,
-    maxCounters: z.number().int().min(1).max(10).optional(),
-  }),
-);
+export const hotSeatTradeCountersQuerySchema = queryRequest('hot-seat-trade-counters-query', {
+  proposal: tradeProposalSchema,
+  maxCounters: z.number().int().min(1).max(10).optional(),
+});
 
-export const hotSeatRotationQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-rotation-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatRotationQuerySchema = queryRequest('hot-seat-rotation-query');
 
-export const hotSeatCapSummaryQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-cap-summary-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatCapSummaryQuerySchema = queryRequest('hot-seat-cap-summary-query');
 
-export const hotSeatStandingsQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-standings-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatStandingsQuerySchema = queryRequest('hot-seat-standings-query');
 
-export const hotSeatOffseasonBoardQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-offseason-board-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatOffseasonBoardQuerySchema = queryRequest('hot-seat-offseason-board-query');
 
-export const hotSeatOffseasonOfferPreviewQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-offseason-offer-preview-query'),
-    ...stateRefFields,
+export const hotSeatOffseasonOfferPreviewQuerySchema = queryRequest(
+  'hot-seat-offseason-offer-preview-query',
+  {
     playerId: playerIdSchema,
     offer: z.object({
       contractType: offseasonContractTypeSchema,
@@ -188,40 +150,21 @@ export const hotSeatOffseasonOfferPreviewQuerySchema = requireStateRef(
       raisePercent: z.number().min(0).max(8).optional(),
       noTradeClause: z.boolean().optional(),
     }),
-  }),
+  },
 );
 export type HotSeatOffseasonOfferPreviewQuery = z.infer<
   typeof hotSeatOffseasonOfferPreviewQuerySchema
 >;
 
-export const hotSeatPatienceBoardQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-patience-board-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatPatienceBoardQuerySchema = queryRequest('hot-seat-patience-board-query');
 
-export const hotSeatSeatOutlookQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-seat-outlook-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatSeatOutlookQuerySchema = queryRequest('hot-seat-seat-outlook-query');
 
-export const hotSeatOutcomeViewQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-outcome-view-query'),
-    ...stateRefFields,
-  }),
-);
+export const hotSeatOutcomeViewQuerySchema = queryRequest('hot-seat-outcome-view-query');
 
-export const hotSeatWireFeedQuerySchema = requireStateRef(
-  queryBase.extend({
-    type: z.literal('hot-seat-wire-feed-query'),
-    ...stateRefFields,
-    maxSparks: z.number().int().min(1).max(12).optional(),
-  }),
-);
+export const hotSeatWireFeedQuerySchema = queryRequest('hot-seat-wire-feed-query', {
+  maxSparks: z.number().int().min(1).max(12).optional(),
+});
 
 export const hotSeatWorkerRequestSchema = z.discriminatedUnion('type', [
   hotSeatCreateRunRequestSchema,
@@ -384,88 +327,43 @@ const responseBase = z.object({
   requestId: boundedRequestId,
 });
 
+function queryResponse<const T extends string, S extends z.ZodRawShape>(type: T, shape: S) {
+  return responseBase.extend({ type: z.literal(type), ...shape });
+}
+
 export const hotSeatWorkerMessageSchema = z.discriminatedUnion('type', [
-  responseBase.extend({
-    type: z.literal('hot-seat-warmed'),
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-created'),
+  queryResponse('hot-seat-warmed', {}),
+  queryResponse('hot-seat-created', {
     state: hotSeatStateSchema,
     stateToken: stateTokenSchema.optional(),
   }),
-  responseBase.extend({
-    type: z.literal('hot-seat-dispatched'),
+  queryResponse('hot-seat-dispatched', {
     state: hotSeatStateSchema,
     stateToken: stateTokenSchema.optional(),
     result: hotSeatCommandResultSchema,
   }),
-  responseBase.extend({
-    type: z.literal('hot-seat-draft-board'),
-    board: hotSeatDraftBoardViewSchema.nullable(),
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-lottery-view'),
-    view: hotSeatLotteryRevealViewSchema.nullable(),
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-trade-block'),
-    block: hotSeatTradeBlockSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-shop-trade'),
-    offers: z.array(tradeOfferSchema).max(5),
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-trade-evaluation'),
-    evaluation: hotSeatTradeEvaluationViewSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-draft-trade-preview'),
-    preview: hotSeatDraftTradePreviewViewSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-trade-counters'),
+  queryResponse('hot-seat-draft-board', { board: hotSeatDraftBoardViewSchema.nullable() }),
+  queryResponse('hot-seat-lottery-view', { view: hotSeatLotteryRevealViewSchema.nullable() }),
+  queryResponse('hot-seat-trade-block', { block: hotSeatTradeBlockSchema }),
+  queryResponse('hot-seat-shop-trade', { offers: z.array(tradeOfferSchema).max(5) }),
+  queryResponse('hot-seat-trade-evaluation', { evaluation: hotSeatTradeEvaluationViewSchema }),
+  queryResponse('hot-seat-draft-trade-preview', { preview: hotSeatDraftTradePreviewViewSchema }),
+  queryResponse('hot-seat-trade-counters', {
     counters: z.array(hotSeatTradeCounterSchema).max(10),
   }),
-  responseBase.extend({
-    type: z.literal('hot-seat-rotation'),
-    projection: hotSeatRotationProjectionSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-cap-summary'),
-    summary: hotSeatCapSummarySchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-standings'),
+  queryResponse('hot-seat-rotation', { projection: hotSeatRotationProjectionSchema }),
+  queryResponse('hot-seat-cap-summary', { summary: hotSeatCapSummarySchema }),
+  queryResponse('hot-seat-standings', {
     east: z.array(hotSeatStandingRowViewSchema).max(30),
     west: z.array(hotSeatStandingRowViewSchema).max(30),
   }),
-  responseBase.extend({
-    type: z.literal('hot-seat-offseason-board'),
-    board: hotSeatOffseasonBoardSchema.nullable(),
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-offseason-offer-preview'),
-    result: hotSeatOffseasonOfferResultSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-patience-board'),
-    board: hotSeatPatienceBoardSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-seat-outlook'),
-    outlook: hotSeatSeatOutlookSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-outcome-view'),
-    view: hotSeatOutcomeViewSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-wire-feed'),
-    feed: wireFeedSchema,
-  }),
-  responseBase.extend({
-    type: z.literal('hot-seat-error'),
+  queryResponse('hot-seat-offseason-board', { board: hotSeatOffseasonBoardSchema.nullable() }),
+  queryResponse('hot-seat-offseason-offer-preview', { result: hotSeatOffseasonOfferResultSchema }),
+  queryResponse('hot-seat-patience-board', { board: hotSeatPatienceBoardSchema }),
+  queryResponse('hot-seat-seat-outlook', { outlook: hotSeatSeatOutlookSchema }),
+  queryResponse('hot-seat-outcome-view', { view: hotSeatOutcomeViewSchema }),
+  queryResponse('hot-seat-wire-feed', { feed: wireFeedSchema }),
+  queryResponse('hot-seat-error', {
     code: z.enum(['cancelled', 'invalid-query', 'assets-unavailable', 'internal']),
     message: z.string().min(1).max(512),
   }),

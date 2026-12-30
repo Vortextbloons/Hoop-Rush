@@ -347,4 +347,65 @@ describe('hot seat starting five and minutes', () => {
       240,
     );
   });
+
+  test('returning players on minute limits keep a 15-man roster within the 12-player sim cap', () => {
+    const state = buildLeague();
+    const baseRoster = userRoster(state);
+    const seasonKey = state.seasonKey;
+    const positions = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
+    const extras: HotSeatPlayer[] = Array.from({ length: 5 }, (_, offset) => {
+      const position = positions[offset % positions.length] ?? 'SF';
+      const playerId = playerIdSchema.parse(`player-${USER_TEAM}-extra-${String(offset)}`);
+      return createSyntheticHotSeatPlayer({
+        playerId,
+        playerVersionId: playerVersionId(playerId, USER_TEAM, 'hot-seat', seasonKey),
+        displayName: `Bench ${String(offset)}`,
+        teamId: USER_TEAM,
+        age: 24,
+        primaryPosition: position,
+        playablePositions: [position],
+        overall: 62 - offset,
+        seed: seedSchema.parse(seedFromString(`rotation-extra:${playerId}`)),
+        trajectorySeed: seedSchema.parse(seedFromString(`rotation-extra-career:${playerId}`)),
+        contract: {
+          salaryDollars: 2_000_000,
+          yearsRemaining: 2,
+          optionType: 'none',
+          rookieScale: false,
+          birdRights: false,
+          signedSeasonKey: seasonKey,
+        },
+        isRookie: false,
+        draftYear: null,
+      });
+    });
+    state.players.push(...extras);
+    const fullRoster = [...baseRoster, ...extras];
+    const star = must(
+      [...fullRoster].sort(
+        (left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating,
+      )[0],
+      'star',
+    );
+    const teamHealth = must(state.season.health[USER_TEAM], 'user team health');
+    teamHealth.players[star.playerId] = {
+      playerId: star.playerId,
+      fatigue: 15,
+      injuryGamesRemaining: 0,
+      injuryLabel: null,
+      injurySeverity: null,
+      gamesMissed: 10,
+      totalMinutes: 0,
+      gamesPlayed: 0,
+      returnGamesRemaining: 3,
+      returnRust: 28,
+      minutesLimit: 18,
+    };
+    const resolution = resolveHotSeatRotation(fullRoster, {}, teamHealth);
+    expect(resolution.selected.length).toBeLessThanOrEqual(12);
+    expect(resolution.minuteTargets[star.playerId]).toBeLessThanOrEqual(18);
+    expect(Object.values(resolution.minuteTargets).reduce((sum, minutes) => sum + minutes, 0)).toBe(
+      240,
+    );
+  });
 });

@@ -1,20 +1,26 @@
 import {
-  PROSPECT_PORTRAIT_DECK_VERSION,
-  PROSPECT_PORTRAIT_STYLE_SPEC,
   PORTRAIT_AGE_LOOKS,
-  PORTRAIT_BUILD_TAGS,
-  PORTRAIT_HERITAGE_BUCKETS,
+  PORTRAIT_BUILD_VIBES,
+  PORTRAIT_OVERLAY_FACE_GEAR_TAGS,
+  PORTRAIT_REGION_BUCKETS,
+  PORTRAIT_STYLE_TAGS,
+  PROSPECT_PORTRAIT_DECK_SCHEMA_VERSION,
+  PROSPECT_PORTRAIT_DECK_VERSION,
+  PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
+  PROSPECT_PORTRAIT_STYLE_SPEC,
   fnv1a32,
   portraitDeckManifestSchema,
   type PortraitAgeLook,
-  type PortraitBuildTag,
+  type PortraitBuildVibe,
   type PortraitDeckManifest,
   type PortraitDeckSlot,
-  type PortraitGearTag,
-  type PortraitHeritageBucket,
+  type PortraitRegionBucket,
+  type PortraitStyleTag,
 } from '@hoop-rush/data-contracts';
 
-export const MOCK_STANDARD_PORTRAIT_COUNTS: Readonly<Record<PortraitHeritageBucket, number>> = {
+export const MOCK_PORTRAIT_DECK_ID = 'mock-portrait-deck-v2';
+
+export const MOCK_STANDARD_PORTRAIT_COUNTS: Readonly<Record<PortraitRegionBucket, number>> = {
   'north-american': 145,
   african: 41,
   european: 34,
@@ -24,9 +30,10 @@ export const MOCK_STANDARD_PORTRAIT_COUNTS: Readonly<Record<PortraitHeritageBuck
   'pacific-islander': 6,
 };
 
-export const MOCK_HERO_PORTRAITS_PER_HERITAGE = 4;
+export const MOCK_HERO_PORTRAITS_PER_REGION = 4;
+export const MOCK_HERO_PORTRAITS_PER_HERITAGE = MOCK_HERO_PORTRAITS_PER_REGION;
 
-const HERITAGE_SLUGS: Readonly<Record<PortraitHeritageBucket, string>> = {
+const REGION_SLUGS: Readonly<Record<PortraitRegionBucket, string>> = {
   'north-american': 'na',
   african: 'af',
   european: 'eu',
@@ -36,13 +43,13 @@ const HERITAGE_SLUGS: Readonly<Record<PortraitHeritageBucket, string>> = {
   'pacific-islander': 'pi',
 };
 
-const BUILD_SLUGS: Readonly<Record<PortraitBuildTag, string>> = {
+const BUILD_SLUGS: Readonly<Record<PortraitBuildVibe, string>> = {
   guard: 'g',
   wing: 'w',
   big: 'b',
 };
 
-function buildSplit(total: number): Record<PortraitBuildTag, number> {
+function buildSplit(total: number): Record<PortraitBuildVibe, number> {
   const guard = Math.round(total * 0.39);
   const wing = Math.round(total * 0.27);
   return { guard, wing, big: total - guard - wing };
@@ -78,120 +85,100 @@ function interleaveAges(counts: Record<PortraitAgeLook, number>): PortraitAgeLoo
   return result;
 }
 
-function standardCompatibleGear(portraitId: string, build: PortraitBuildTag): PortraitGearTag[] {
-  const hash = fnv1a32(`mock-gear:${portraitId}`);
-  const headbandRoll = hash % 100;
-  const gogglesRoll = Math.floor(hash / 100) % 100;
-  const maskRoll = Math.floor(hash / 10000) % 100;
-  const maskChance = build === 'guard' ? 5 : build === 'wing' ? 9 : 13;
-  const gear: PortraitGearTag[] = [];
-  if (headbandRoll < 38) gear.push('headband');
-  if (gogglesRoll < 12) gear.push('goggles');
-  if (maskRoll < maskChance) gear.push('mask');
-  return gear;
+function styleTagFor(portraitId: string): PortraitStyleTag {
+  const index = fnv1a32(`mock-style:${portraitId}`) % PORTRAIT_STYLE_TAGS.length;
+  return PORTRAIT_STYLE_TAGS[index] ?? 'short-fade';
+}
+
+function symmetricalFor(portraitId: string, tier: 'standard' | 'hero'): boolean {
+  if (tier === 'hero') return true;
+  return fnv1a32(`mock-sym:${portraitId}`) % 100 < 62;
 }
 
 interface DraftSlot {
   readonly portraitId: string;
   readonly tier: 'standard' | 'hero';
-  readonly build: PortraitBuildTag;
+  readonly buildVibe: PortraitBuildVibe;
   readonly ageLook: PortraitAgeLook;
-  readonly heritage: PortraitHeritageBucket;
-  readonly lookFamily: string;
-  readonly compatibleGear: readonly PortraitGearTag[];
-  readonly heroPairSeed: string | null;
+  readonly regionBucket: PortraitRegionBucket;
+  readonly familyPoolTag: string;
 }
 
 export function createMockPortraitDeckManifest(): PortraitDeckManifest {
   const draftSlots: DraftSlot[] = [];
   let standardCounter = 0;
 
-  for (const heritage of PORTRAIT_HERITAGE_BUCKETS) {
-    const heritageTotal = MOCK_STANDARD_PORTRAIT_COUNTS[heritage];
-    const buildCounts = buildSplit(heritageTotal);
-    for (const build of PORTRAIT_BUILD_TAGS) {
-      const count = buildCounts[build];
+  for (const regionBucket of PORTRAIT_REGION_BUCKETS) {
+    const regionTotal = MOCK_STANDARD_PORTRAIT_COUNTS[regionBucket];
+    const buildCounts = buildSplit(regionTotal);
+    for (const buildVibe of PORTRAIT_BUILD_VIBES) {
+      const count = buildCounts[buildVibe];
       const ages = interleaveAges(ageSplit(count));
       for (let index = 0; index < count; index += 1) {
         standardCounter += 1;
         const portraitId = `pp-std-${String(standardCounter).padStart(3, '0')}`;
         const ageLook = ages[index] ?? 'rookie';
         const familyIndex = Math.floor(index / 3) + 1;
-        const lookFamily = `${HERITAGE_SLUGS[heritage]}-${BUILD_SLUGS[build]}-${String(familyIndex).padStart(2, '0')}`;
         draftSlots.push({
           portraitId,
           tier: 'standard',
-          build,
+          buildVibe,
           ageLook,
-          heritage,
-          lookFamily,
-          compatibleGear: standardCompatibleGear(portraitId, build),
-          heroPairSeed: null,
+          regionBucket,
+          familyPoolTag: `${REGION_SLUGS[regionBucket]}-${BUILD_SLUGS[buildVibe]}-${String(familyIndex).padStart(2, '0')}`,
         });
       }
     }
   }
 
   let heroCounter = 0;
-  for (const [heritageIndex, heritage] of PORTRAIT_HERITAGE_BUCKETS.entries()) {
-    for (const build of PORTRAIT_BUILD_TAGS) {
+  for (const [regionIndex, regionBucket] of PORTRAIT_REGION_BUCKETS.entries()) {
+    for (const buildVibe of PORTRAIT_BUILD_VIBES) {
       heroCounter += 1;
       const portraitId = `pp-hero-${String(heroCounter).padStart(3, '0')}`;
-      const lookFamily = `hero-${HERITAGE_SLUGS[heritage]}-${BUILD_SLUGS[build]}-01`;
       draftSlots.push({
         portraitId,
         tier: 'hero',
-        build,
+        buildVibe,
         ageLook: 'rookie',
-        heritage,
-        lookFamily,
-        compatibleGear: ['headband', 'goggles', 'mask'],
-        heroPairSeed: null,
+        regionBucket,
+        familyPoolTag: `hero-${REGION_SLUGS[regionBucket]}-${BUILD_SLUGS[buildVibe]}-01`,
       });
     }
     heroCounter += 1;
-    const extraBuild = PORTRAIT_BUILD_TAGS[heritageIndex % PORTRAIT_BUILD_TAGS.length] ?? 'big';
-    const extraAge: PortraitAgeLook = heritageIndex % 2 === 0 ? 'prime' : 'vet';
+    const extraBuild = PORTRAIT_BUILD_VIBES[regionIndex % PORTRAIT_BUILD_VIBES.length] ?? 'big';
+    const extraAge: PortraitAgeLook = regionIndex % 2 === 0 ? 'prime' : 'vet';
     const portraitId = `pp-hero-${String(heroCounter).padStart(3, '0')}`;
     draftSlots.push({
       portraitId,
       tier: 'hero',
-      build: extraBuild,
+      buildVibe: extraBuild,
       ageLook: extraAge,
-      heritage,
-      lookFamily: `hero-${HERITAGE_SLUGS[heritage]}-${BUILD_SLUGS[extraBuild]}-02`,
-      compatibleGear: ['headband', 'goggles', 'mask'],
-      heroPairSeed: null,
+      regionBucket,
+      familyPoolTag: `hero-${REGION_SLUGS[regionBucket]}-${BUILD_SLUGS[extraBuild]}-02`,
     });
   }
 
-  const ageLooksByFamily = new Map<string, Set<PortraitAgeLook>>();
-  for (const slot of draftSlots) {
-    if (slot.tier !== 'standard') continue;
-    const set = ageLooksByFamily.get(slot.lookFamily) ?? new Set<PortraitAgeLook>();
-    set.add(slot.ageLook);
-    ageLooksByFamily.set(slot.lookFamily, set);
-  }
-
-  const slots: PortraitDeckSlot[] = draftSlots.map((slot) => {
-    const hasAgingPair =
-      slot.tier === 'standard' && (ageLooksByFamily.get(slot.lookFamily)?.size ?? 0) >= 2;
-    return {
-      portraitId: slot.portraitId,
-      tier: slot.tier,
-      build: slot.build,
-      ageLook: slot.ageLook,
-      heritage: slot.heritage,
-      lookFamily: slot.lookFamily,
-      compatibleGear: [...slot.compatibleGear],
-      agingPairId: hasAgingPair ? `pair-${slot.lookFamily}` : null,
-    };
-  });
+  const source = { kind: 'deck', deckId: MOCK_PORTRAIT_DECK_ID } as const;
+  const slots: PortraitDeckSlot[] = draftSlots.map((slot) => ({
+    portraitId: slot.portraitId,
+    tier: slot.tier,
+    buildVibe: slot.buildVibe,
+    ageLook: slot.ageLook,
+    regionBucket: slot.regionBucket,
+    symmetrical: symmetricalFor(slot.portraitId, slot.tier),
+    supportsFaceGear: slot.tier === 'hero',
+    styleTag: styleTagFor(slot.portraitId),
+    familyPoolTag: slot.familyPoolTag,
+    compatibleFaceGear: slot.tier === 'hero' ? [...PORTRAIT_OVERLAY_FACE_GEAR_TAGS] : [],
+    source,
+  }));
 
   return portraitDeckManifestSchema.parse({
-    schemaVersion: 1,
+    schemaVersion: PROSPECT_PORTRAIT_DECK_SCHEMA_VERSION,
     manifestVersion: PROSPECT_PORTRAIT_DECK_VERSION,
     styleSpec: PROSPECT_PORTRAIT_STYLE_SPEC,
+    heroFramingSpec: PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
     standardCount: standardCounter,
     heroCount: heroCounter,
     slots,

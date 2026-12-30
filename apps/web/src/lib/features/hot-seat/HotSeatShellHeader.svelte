@@ -17,7 +17,7 @@
   import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatSeatGauge from './HotSeatSeatGauge.svelte';
-  import type { HotSeatController } from './hot-seat-controller.svelte.js';
+  import { useHotSeatController } from './hot-seat-context.js';
   import { liveHotSeatIncomingOffers } from './hot-seat-trade.js';
   import {
     deadlineStatusOf,
@@ -33,14 +33,14 @@
   } from './hot-seat-presentation.js';
 
   let {
-    controller,
     run,
     primaryAction = null,
   }: {
-    controller: HotSeatController;
     run: HotSeatState;
     primaryAction?: { readonly label: string; readonly run: () => void } | null;
   } = $props();
+
+  const controller = useHotSeatController();
 
   const team = $derived(userTeamOf(run));
   const record = $derived(userRecordOf(run));
@@ -257,21 +257,18 @@
   .hs-shell-header {
     position: relative;
     display: grid;
+    gap: 0.7rem;
     width: 100%;
     min-width: 0;
     max-width: 100%;
+    padding: 0.85rem 0.95rem 0.1rem;
     overflow: hidden;
+    border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
-    border-color: var(--hs-line);
     background:
       radial-gradient(
         46% 140% at 0% 0%,
-        color-mix(in oklab, var(--hs-rim) 26%, transparent) 0%,
-        transparent 70%
-      ),
-      radial-gradient(
-        40% 125% at 100% 0%,
-        color-mix(in oklab, var(--hs-rim-2) 14%, transparent) 0%,
+        color-mix(in oklab, var(--hs-rim) 24%, transparent),
         transparent 70%
       ),
       linear-gradient(155deg, #161b24 0%, #10141b 55%, #0b0e13 100%);
@@ -279,503 +276,251 @@
       inset 0 1px 0 rgb(243 241 235 / 0.08),
       var(--hs-shadow-panel);
   }
-
-  :global([data-lite]) .hs-shell-header {
-    background: var(--hs-surface-1);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    box-shadow: none;
-  }
-
-  :global([data-lite]) .hs-shell-header::after {
-    display: none;
-  }
-
   .hs-shell-header::before {
     content: '';
     position: absolute;
     inset: 0 0 auto;
     height: 3px;
-    background: linear-gradient(
-      90deg,
-      var(--hs-rim) 0%,
-      var(--hs-rim) 42%,
-      var(--hs-rim-2) 68%,
-      var(--hs-rim) 100%
-    );
+    background: linear-gradient(90deg, var(--hs-rim), var(--hs-rim-2));
     z-index: 2;
   }
-
-  .hs-shell-header::after {
-    content: '';
-    position: absolute;
-    inset: 3px 0 auto;
-    height: 100%;
-    pointer-events: none;
-    background-image: repeating-linear-gradient(
-      -32deg,
-      rgb(243 241 235 / 0.024) 0 1px,
-      transparent 1px 18px
-    );
-    mask-image: linear-gradient(180deg, black 0%, transparent 72%);
-    -webkit-mask-image: linear-gradient(180deg, black 0%, transparent 72%);
+  :global([data-lite]) .hs-shell-header {
+    background: var(--hs-surface-1);
+    box-shadow: none;
   }
-
+  :global([data-lite]) .hs-shell-header::after {
+    display: none;
+  }
   .hs-shell-banner {
-    position: relative;
-    z-index: 1;
     display: grid;
-    min-width: 0;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-areas:
-      'identity'
-      'pulse'
-      'actions';
+    grid-template-columns: auto minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.65rem 0.9rem;
-    padding: 0.8rem 0.8rem 0.75rem;
+    gap: 0.75rem;
+    min-width: 0;
   }
-
   .hs-shell-identity {
-    grid-area: identity;
     display: flex;
-    min-width: 0;
     align-items: center;
-    gap: 0.8rem;
+    gap: 0.7rem;
+    min-width: 0;
   }
-
   .hs-shell-crest {
-    display: grid;
+    display: inline-grid;
     flex: none;
     place-items: center;
-    width: clamp(3.6rem, 8vw, 4.25rem);
-    height: clamp(3.6rem, 8vw, 4.25rem);
-    padding: 0.35rem;
-    overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--hs-rim) 46%, rgb(243 241 235 / 0.16));
+    width: 3.6rem;
+    height: 3.6rem;
+    padding: 0.25rem;
+    border: 1px solid rgb(243 241 235 / 0.14);
     border-radius: 999px;
-    background: radial-gradient(
-      circle at 34% 28%,
-      color-mix(in oklab, var(--hs-rim) 38%, #2b323d) 0%,
-      #151a22 64%,
-      #0b0e13 100%
-    );
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.18),
-      0 16px 30px -18px rgb(0 0 0 / 0.95);
+    background: radial-gradient(circle at 36% 28%, rgb(243 241 235 / 0.18), rgb(9 11 15 / 0.5));
   }
-
   .hs-shell-crest :global(.team-logo[data-size='xl']) {
     width: 100%;
     height: 100%;
   }
-
   .hs-shell-crest :global(.team-logo-img) {
-    filter: drop-shadow(0 3px 8px rgb(0 0 0 / 0.65));
+    object-fit: contain;
   }
-
   .hs-shell-titles {
     display: grid;
+    gap: 0.14rem;
     min-width: 0;
-    gap: 0.18rem;
   }
-
   .hs-shell-kicker {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.12rem 0.38rem;
     margin: 0;
-    color: color-mix(in oklab, var(--hs-ink) 66%, transparent);
-    font-size: 0.72rem;
-    font-weight: 600;
-    line-height: 1.25;
-  }
-
-  .hs-shell-phase {
     color: var(--hs-rim-text);
+    font-family: var(--hs-font-mono);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
   }
-
+  .hs-shell-phase {
+    margin-left: 0.35rem;
+    color: var(--hs-muted);
+  }
   .hs-shell-name-row {
     display: flex;
-    min-width: 0;
     flex-wrap: wrap;
-    align-items: center;
-    gap: 0.35rem 0.5rem;
-  }
-
-  .hs-shell-team {
+    align-items: baseline;
+    gap: 0.45rem;
     min-width: 0;
-    margin: 0;
+  }
+  .hs-shell-team {
     overflow: hidden;
-    color: #ffffff;
+    color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: clamp(1.55rem, 3.4vw, 2.35rem);
+    font-size: clamp(1.5rem, 2.7vw, 2.05rem);
     font-weight: 800;
     line-height: 0.9;
-    letter-spacing: 0.012em;
     text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
-    text-shadow: 0 2px 0 rgb(0 0 0 / 0.28);
   }
-
   .hs-shell-pulse {
-    grid-area: pulse;
     display: flex;
-    min-width: 0;
-    align-items: center;
-    justify-content: space-between;
-    gap: 0.85rem;
-    padding-top: 0.55rem;
-    border-top: 1px solid var(--hs-line-soft);
-  }
-
-  .hs-shell-record {
-    display: grid;
-    justify-items: start;
-    gap: 0.08rem;
-  }
-
-  .hs-shell-record-value {
-    color: var(--hs-ink);
-    font-family: var(--hs-font-display);
-    font-size: clamp(2.3rem, 4vw, 3.3rem);
-    font-weight: 800;
-    line-height: 0.84;
-    letter-spacing: -0.015em;
-    font-variant-numeric: tabular-nums;
-    text-shadow: 0 2px 0 rgb(0 0 0 / 0.25);
-  }
-
-  .hs-shell-record-label {
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
-    line-height: 1.1;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .hs-shell-seat {
-    display: grid;
-    min-width: 0;
-    justify-items: end;
-    gap: 0.24rem;
-  }
-
-  .hs-shell-deadline {
-    max-width: 11rem;
-    color: var(--hs-muted);
-    font-size: 0.7rem;
-    font-weight: 600;
-    line-height: 1.15;
-    text-align: right;
-    transition:
-      color 250ms ease,
-      opacity 250ms ease;
-  }
-
-  .hs-shell-deadline[data-urgent='true'] {
-    color: #fcd34d;
-  }
-
-  .hs-shell-deadline-muted {
-    opacity: 0.72;
-  }
-
-  .hs-shell-actions {
-    grid-area: actions;
-    display: flex;
-    min-width: 0;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: flex-start;
-    gap: 0.4rem;
+    gap: 0.45rem;
+    color: var(--hs-muted);
+    font-size: 0.64rem;
   }
-
+  .hs-shell-record {
+    display: inline-flex;
+    align-items: baseline;
+    gap: 0.28rem;
+    padding: 0.16rem 0.45rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.25rem;
+    background: rgb(243 241 235 / 0.04);
+  }
+  .hs-shell-record-value {
+    color: var(--hs-ink);
+    font-family: var(--hs-font-mono);
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+  .hs-shell-record-label {
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.55rem;
+    text-transform: uppercase;
+  }
+  .hs-shell-seat,
+  .hs-shell-deadline {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.16rem 0.45rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 999px;
+    font-size: 0.62rem;
+    font-weight: 600;
+  }
+  .hs-shell-deadline[data-urgent='true'] {
+    border-color: rgb(239 77 77 / 0.45);
+    color: #fca5a5;
+  }
+  .hs-shell-deadline-muted {
+    color: var(--hs-dim);
+  }
+  .hs-shell-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.38rem;
+  }
   .hs-shell-modes {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    gap: 0.35rem;
-    min-height: 2.75rem;
-    padding: 0.45rem 0.8rem;
-    border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 0.3rem;
-    background: transparent;
+    gap: 0.32rem;
+    padding: 0.3rem 0.5rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.25rem;
+    background: rgb(243 241 235 / 0.04);
     color: var(--hs-muted);
-    font-family: var(--hs-font-body);
-    font-size: var(--hs-text-ui);
-    font-weight: 700;
-    line-height: 1;
-    text-decoration: none;
-    transition:
-      color 150ms ease,
-      background-color 150ms ease,
-      border-color 150ms ease;
+    font-size: 0.62rem;
+    cursor: pointer;
   }
-
   .hs-shell-modes:hover {
+    border-color: var(--hs-line-strong);
     color: var(--hs-ink);
-    background: rgb(243 241 235 / 0.07);
-    border-color: rgb(243 241 235 / 0.3);
   }
-
   .hs-shell-modes:focus-visible {
     outline: 2px solid var(--hs-select);
     outline-offset: 2px;
   }
-
   .hs-shell-save {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.3rem;
-    color: var(--hs-muted);
-    font-size: 0.72rem;
-    font-weight: 600;
-    white-space: nowrap;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-mono);
+    font-size: 0.56rem;
   }
-
   .hs-wire-count {
     display: inline-grid;
     place-items: center;
-    min-width: 1.25rem;
-    height: 1.25rem;
-    padding-inline: 0.3rem;
+    min-width: 1.05rem;
+    height: 1.05rem;
+    padding: 0 0.22rem;
     border-radius: 999px;
-    background: rgb(243 241 235 / 0.12);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
+    background: var(--hs-select);
+    color: var(--hs-select-ink);
+    font-family: var(--hs-font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
   }
-
   .hs-shell-nav {
-    position: relative;
-    z-index: 1;
     display: flex;
-    min-width: 0;
-    align-items: center;
+    flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: space-between;
-    gap: 0.75rem;
-    padding: 0.3rem 0.6rem;
+    gap: 0.6rem;
+    min-width: 0;
     border-top: 1px solid var(--hs-line-soft);
-    background: rgb(7 9 13 / 0.5);
+    padding-top: 0.12rem;
   }
-
   .hs-hub-tabs-wrap {
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    flex: 1 1 auto;
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
     width: 100%;
     max-width: 100%;
-    min-width: 0;
-    justify-content: flex-start;
-    gap: 0.3rem;
-    padding: 0.24rem 0;
-    border-bottom: 0;
-    overflow-x: auto;
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab) {
-    min-height: 2.65rem;
-    padding: 0.45rem 0.92rem;
-    border: 1px solid transparent;
-    border-radius: 0.28rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 0;
     color: var(--hs-muted);
-    font-family: var(--hs-font-display);
-    font-size: clamp(0.94rem, 1.25vw, 1.14rem);
-    font-weight: 800;
-    letter-spacing: 0.035em;
-    line-height: 1;
-    text-transform: uppercase;
+    font-size: 0.72rem;
+    font-weight: 700;
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab:hover:not(:disabled)) {
     color: var(--hs-ink);
-    background: rgb(243 241 235 / 0.07);
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']) {
-    border-color: var(--hs-select);
-    background: var(--hs-select);
-    color: var(--hs-select-ink);
-    box-shadow: 0 8px 20px -12px rgb(255 218 70 / 0.75);
+    color: var(--hs-ink);
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab[aria-selected='true']::after) {
-    display: none;
+    background: var(--hs-select);
+    height: 2px;
   }
-
   .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab:focus-visible) {
     outline: 2px solid var(--hs-select);
-    outline-offset: 2px;
+    outline-offset: -2px;
   }
-
+  .hs-shell-actions :global(.ui-btn) {
+    min-height: 2.2rem;
+  }
   @media (min-width: 640px) {
     .hs-shell-banner {
       grid-template-columns: minmax(0, 1fr) auto;
-      grid-template-areas:
-        'identity pulse'
-        'actions actions';
-      gap: 0.7rem 1.15rem;
-      padding: 0.9rem 1.05rem 0.8rem;
     }
-
-    .hs-shell-crest {
-      width: 4.5rem;
-      height: 4.5rem;
-    }
-
-    .hs-shell-pulse {
-      padding-top: 0;
-      border-top: 0;
-    }
-
-    .hs-shell-record {
-      justify-items: end;
-    }
-
-    .hs-shell-nav {
-      padding: 0.3rem 0.9rem;
+    .hs-shell-actions {
+      grid-column: 1 / -1;
+      justify-content: flex-start;
     }
   }
-
   @media (min-width: 1080px) {
-    .hs-shell-header {
-      position: sticky;
-      top: 0.5rem;
-      z-index: 20;
-    }
-
-    .hs-shell-modes {
-      min-height: 2.65rem;
-      padding: 0.55rem 1rem;
-    }
-
-    .hs-shell-team {
-      font-size: clamp(2rem, 2.4vw, 2.9rem);
-    }
-
-    .hs-shell-record-value {
-      font-size: clamp(2.8rem, 3vw, 3.9rem);
-    }
-
     .hs-shell-banner {
-      grid-template-columns: minmax(0, 1fr) auto auto;
-      grid-template-areas: 'identity pulse actions';
-      gap: 0.9rem 1.3rem;
-      padding: 0.85rem 1.2rem 0.8rem;
+      grid-template-columns: minmax(0, 1fr) auto;
     }
-
-    .hs-shell-crest {
-      width: 5.5rem;
-      height: 5.5rem;
-    }
-
-    .hs-shell-pulse {
-      padding-left: 1.15rem;
-      border-left: 1px solid var(--hs-line-soft);
-    }
-
     .hs-shell-actions {
+      grid-column: auto;
       justify-content: flex-end;
     }
   }
-
   @media (max-width: 639px) {
-    .hs-shell-header::after {
-      display: none;
-    }
-
-    .hs-shell-team {
-      font-size: clamp(1.42rem, 6.8vw, 1.72rem);
-    }
-
     .hs-shell-actions {
       justify-content: flex-start;
-      padding-top: 0.1rem;
-    }
-
-    .hs-shell-actions :global(.ui-btn) {
-      min-height: 2.75rem;
-    }
-
-    .hs-shell-nav {
-      padding: 0.25rem 0.45rem;
-    }
-
-    .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab) {
-      min-height: 2.75rem;
-      padding: 0.42rem 0.72rem;
-      font-size: 0.9rem;
-      letter-spacing: 0.02em;
-    }
-  }
-
-  /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,
-     and bigger player wells. Mobile keeps the compact sizes above. */
-  @media (min-width: 1024px) {
-    .hs-shell-banner {
-      gap: 0.793rem 1.098rem;
-      padding: 0.976rem 0.976rem 0.915rem;
-    }
-    .hs-shell-identity {
-      gap: 0.976rem;
     }
     .hs-shell-crest {
-      padding: 0.427rem;
+      width: 2.9rem;
+      height: 2.9rem;
     }
-    .hs-shell-titles {
-      gap: 0.2196rem;
-    }
-    .hs-shell-kicker {
-      gap: 0.1464rem 0.4636rem;
-      font-size: 0.9144rem;
-    }
-    .hs-shell-name-row {
-      gap: 0.427rem 0.61rem;
-    }
-    .hs-shell-pulse {
-      gap: 1.037rem;
-      padding-top: 0.671rem;
-    }
-    .hs-shell-record {
-      gap: 0.0976rem;
-    }
-    .hs-shell-record-label {
-      font-size: 0.9144rem;
-    }
-    .hs-shell-seat {
-      gap: 0.2928rem;
-    }
-    .hs-shell-deadline {
-      font-size: 0.889rem;
-    }
-    .hs-shell-actions {
-      gap: 0.488rem;
-    }
-    .hs-shell-save {
-      gap: 0.366rem;
-      font-size: 0.9144rem;
-    }
-    .hs-wire-count {
-      padding-inline: 0.366rem;
-      font-size: 0.8731rem;
-    }
-    .hs-shell-nav {
-      gap: 0.915rem;
-      padding: 0.366rem 0.732rem;
-    }
-    .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {
-      gap: 0.366rem;
-      padding: 0.2928rem 0;
-    }
-    .hs-shell-nav :global(.ui-tabs[data-variant='underline'] .ui-tab) {
-      padding: 0.549rem 1.1224rem;
+    .hs-shell-team {
+      font-size: 1.4rem;
     }
   }
 </style>

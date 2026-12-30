@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 2,
+  "command": "benchmark",
+  "environment": {
+    "node": "v26.12.1",
+    "platform": "win32",
+    "arch": "x64",
+    "cpus": 12,
+    "fingerprint": "v26.12.1|win32|x64|12|m3-engine-v30|m26-ratings-v7.1|m3-1990s-v1|bracket-m3-v8|schedule-v1|device:low-end|cpuload:12|mem:1024|disk:8"
+  },
+  "engineVersion": "m3-engine-v30",
+  "dataVersion": "m26-ratings-v7.1",
+  "profileVersion": "m3-1990s-v1",
+  "bracketVersion": "bracket-m3-v8",
+  "scheduleVersion": "schedule-v1",
+  "fixture": "equal",
+  "samples": 50,
+  "workers": 1,
+  "poolCold": {
+    "sampleCount": 50,
+    "medianMs": 31.404899999999998,
+    "p95Ms": 45.72739999999999,
+    "minMs": 15.812099999999987,
+    "maxMs": 100.03339999999992
+  },
+  "poolCached": {
+    "sampleCount": 50,
+    "medianMs": 0.0001999999999497959,
+    "p95Ms": 0.003400000000056025,
+    "minMs": 0.00009999999974752427,
+    "maxMs": 0.004399999999805004
+  },
+  "singleGame": {
+    "sampleCount": 50,
+    "medianMs": 0.924199999999928,
+    "p95Ms": 2.439600000000155,
+    "minMs": 0.6851000000001477,
+    "maxMs": 29.386199999999917
+  },
+  "challenge82": {
+    "sampleCount": 50,
+    "medianMs": 40.19990000000007,
+    "p95Ms": 44.55589999999984,
+    "minMs": 36.793199999999615,
+    "maxMs": 84.35619999999972
+  },
+  "calibrationOpsPerSec": 67667717,
+  "deviceProfile": "low-end",
+  "constraints": {
+    "cpuLoadThreads": 12,
+    "memoryPressureMb": 1024,
+    "storageLatencyMs": 8
+  },
+  "singleGameOps": 62539,
+  "challenge82Ops": 2720235,
+  "rssMb": 2129.73,
+  "heapUsedMb": 1069.89,
+  "heap": {
+    "beforeMb": 37.38,
+    "afterMb": 1069.89,
+    "deltaMb": 1032.5093069076538
+  },
+  "baselineComparison": {
+    "status": "not-requested",
+    "fingerprintMatched": false,
+    "baselineFingerprint": null,
+    "regressions": [],
+    "deltas": []
+  }
+}

@@ -51,9 +51,14 @@ export interface GenerateProspectDraftClassResult {
   readonly retireAges: ReadonlyMap<string, number>;
   readonly heroDeals: number;
   readonly bloodlineLookalikeMatches: number;
-  readonly buildFallbacks: number;
-  readonly heritageFallbacks: number;
-  readonly ageFallbacks: number;
+  readonly buildVibeFallbacks: number;
+  readonly regionBucketFallbacks: number;
+  readonly ageLookFallbacks: number;
+  readonly exhaustionFallbacks: number;
+  readonly cooldownRelaxedDeals: number;
+  readonly activeCollisionForcedDeals: number;
+  readonly fallbackCounts: ReturnType<typeof dealClassPortraits>['fallbackCounts'];
+  readonly fallbackEvents: ReturnType<typeof dealClassPortraits>['fallbackEvents'];
 }
 
 interface DraftedCore {
@@ -216,7 +221,7 @@ export function generateProspectDraftClass(
     drafted.push({
       core,
       retireAge: retireAgeForArc(core.hiddenArc, retireRng),
-      bloodlineParentFamily: bloodline?.parent.lookFamily ?? null,
+      bloodlineParentFamily: bloodline?.parent.familyPoolTag ?? null,
     });
   }
 
@@ -285,6 +290,8 @@ export function generateProspectDraftClass(
       projectedStarter: rank <= Math.min(5, classSize),
       retireAge: draftedCore.retireAge,
       bloodlineParentFamily: draftedCore.bloodlineParentFamily,
+      compArchetype: profile.compArchetype,
+      tendencies: profile.tendencies,
     };
   });
   const dealt = dealClassPortraits({
@@ -320,9 +327,14 @@ export function generateProspectDraftClass(
     retireAges,
     heroDeals: dealt.heroDeals,
     bloodlineLookalikeMatches: dealt.bloodlineLookalikeMatches,
-    buildFallbacks: dealt.buildFallbacks,
-    heritageFallbacks: dealt.heritageFallbacks,
-    ageFallbacks: dealt.ageFallbacks,
+    buildVibeFallbacks: dealt.buildVibeFallbacks,
+    regionBucketFallbacks: dealt.regionBucketFallbacks,
+    ageLookFallbacks: dealt.ageLookFallbacks,
+    exhaustionFallbacks: dealt.exhaustionFallbacks,
+    cooldownRelaxedDeals: dealt.cooldownRelaxedDeals,
+    activeCollisionForcedDeals: dealt.activeCollisionForcedDeals,
+    fallbackCounts: dealt.fallbackCounts,
+    fallbackEvents: dealt.fallbackEvents,
   };
 }
 

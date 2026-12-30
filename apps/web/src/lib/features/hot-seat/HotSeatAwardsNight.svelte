@@ -6,7 +6,7 @@
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import HotSeatAwardTeams from './HotSeatAwardTeams.svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import {
     archiveToAwardsView,
     buildAwardsNightSlides,
@@ -381,7 +381,7 @@
             </div>
 
             <div class="hs-ceremony-cutout" aria-hidden="true">
-              <HotSeatPortrait
+              <PlayerPortrait
                 playerId={currentSlide.award.playerId ?? ''}
                 displayName={currentSlide.award.displayName ?? 'Winner'}
                 variant="cutout"

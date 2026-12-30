@@ -1,6 +1,6 @@
 <script lang="ts">
   import { Ticket } from '@lucide/svelte';
-  import HotSeatPortrait from './HotSeatPortrait.svelte';
+  import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import type { TradeAssetLine } from './hot-seat-trade.js';
 
   let {
@@ -15,7 +15,7 @@
 <li class="trade-asset-line" data-compact={compact ? 'true' : undefined}>
   {#if line.kind === 'player' && line.playerId !== null}
     <span class="trade-asset-avatar" aria-hidden="true">
-      <HotSeatPortrait playerId={line.playerId} displayName={line.label} variant="circle" />
+      <PlayerPortrait playerId={line.playerId} displayName={line.label} variant="circle" />
     </span>
   {:else}
     <span class="trade-asset-avatar trade-asset-avatar-pick" aria-hidden="true">
