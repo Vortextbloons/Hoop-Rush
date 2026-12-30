@@ -1,5 +1,6 @@
 import type { Table } from 'dexie';
-import { canonicalEquals, getParsedRecord } from './support.ts';
+import { canonicalEquals, getParsedRecord, parseVersionedRecord } from './support.ts';
+import type { ParseableSchema } from './support.ts';
 
 /**
  * Shared save-commit mechanics.
@@ -56,6 +57,14 @@ export class SaveLoadError extends Error {
     this.kind = kind;
     this.diagnostics = diagnostics;
   }
+}
+
+/** Stored-row parser bound to a mode label/version and `SaveLoadError`. */
+export function makeStoredParser(label: string, expectedVersion?: number) {
+  const unsupported = (message: string) => new SaveLoadError('unsupported', [message]);
+  const corrupt = (message: string) => new SaveLoadError('corrupt', [message]);
+  return <T>(schema: ParseableSchema<T>, row: unknown): T =>
+    parseVersionedRecord({ schema, row, label, expectedVersion, unsupported, corrupt });
 }
 
 /** A different payload reused an identity that is already committed. */

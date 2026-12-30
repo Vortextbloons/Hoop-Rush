@@ -9,7 +9,14 @@ import {
   summaryRatingsSchema,
 } from '@hoop-rush/data-contracts';
 import { DEFAULT_SEASONS, NBA_ROOT, ensureOutputDir } from '../config.ts';
-import { fileExists, parseJsonLoose, readJson, safeFloat, writeJsonRetry } from '../json.ts';
+import {
+  fileExists,
+  parseJsonLoose,
+  readJson,
+  readJsonLoose,
+  safeFloat,
+  writeJsonRetry,
+} from '../json.ts';
 import { chunkList, defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
 import { join } from 'node:path';
 import { deriveRatingProfile } from './v3.ts';
@@ -94,10 +101,7 @@ const ratingsStatsRowSchema = z.looseObject({
   statsSource: z.unknown().optional(),
 });
 type RatingsStatsRow = z.infer<typeof ratingsStatsRowSchema>;
-export { parseJsonLoose };
-export function readJsonLoose(path: string): unknown {
-  return parseJsonLoose(readFileSync(path, 'utf8'));
-}
+export { parseJsonLoose, readJsonLoose };
 function safeHeight(value: unknown): number | null {
   if (typeof value !== 'number' || !Number.isFinite(value)) return null;
   return Math.trunc(value);

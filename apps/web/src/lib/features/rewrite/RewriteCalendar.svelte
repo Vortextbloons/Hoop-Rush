@@ -22,10 +22,10 @@
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import SeasonSimSurface from '#lib/components/basketball/SeasonSimSurface.svelte';
   import {
-    buildSeasonMonths,
-    type SeasonCalendarGame,
+    buildSeasonCalendarModel,
     type SeasonSimLatestResult,
   } from '#lib/components/basketball/season-calendar.ts';
+  import { seasonCalendarDateFromKey } from '#lib/season-calendar-dates.js';
   import RewriteBracket from './RewriteBracket.svelte';
   import type { RewriteProgress } from './rewrite-worker-protocol.js';
   import {
@@ -33,10 +33,6 @@
     buildRewriteSchedule,
     emphasisLabel,
     findPlayer,
-    formatRewriteMonthYear,
-    formatRewriteShortDate,
-    rewriteCalendarDate,
-    rewriteMonthKey,
     rewriteNextUserFixture,
     rewriteStandings,
     teamOf,
@@ -156,18 +152,19 @@
       ),
   );
 
-  const userSchedule = $derived.by(() =>
+  // Raw Rewrite schedule entries: the mode owns the fixture list, played
+  // results, and next-game identity; the shared calendar model derives each
+  // game's day/date label/month bucket from its date.
+  const scheduleDrafts = $derived.by(() =>
     buildRewriteSchedule(scenario, run.runSeed)
       .games.filter((g) => g.homeTeamId === scenario.teamId || g.awayTeamId === scenario.teamId)
       .map((g) => {
         const isHome = g.homeTeamId === scenario.teamId;
         return {
+          date: seasonCalendarDateFromKey(scenario.seasonKey, g.dayOffset),
           key: g.gameId,
           slot: g.slot,
           dayOffset: g.dayOffset,
-          dayOfMonth: rewriteCalendarDate(scenario.seasonKey, g.dayOffset).getUTCDate(),
-          monthKey: rewriteMonthKey(scenario.seasonKey, g.dayOffset),
-          dateLabel: formatRewriteShortDate(scenario.seasonKey, g.dayOffset),
           isHome,
           opponentTeamId: isHome ? g.awayTeamId : g.homeTeamId,
           playedGame: playedBySlot.get(g.slot) ?? null,
@@ -175,31 +172,6 @@
         };
       })
       .sort((a, b) => a.dayOffset - b.dayOffset || a.slot - b.slot),
-  );
-
-  const months = $derived(
-    buildSeasonMonths(
-      userSchedule.map((entry) => ({
-        monthKey: entry.monthKey,
-        monthLabel: formatRewriteMonthYear(scenario.seasonKey, entry.dayOffset),
-        result: entry.playedGame
-          ? userGameResult(entry.playedGame, scenario.teamId)?.won
-            ? 'win'
-            : 'loss'
-          : null,
-      })),
-    ),
-  );
-
-  const nextMonthKey = $derived(
-    fixture?.phase === 'regular' ? rewriteMonthKey(scenario.seasonKey, fixture.dayOffset) : null,
-  );
-  const nextMonth = $derived(months.find((month) => month.key === nextMonthKey) ?? null);
-  const lastSlotInNextMonth = $derived(
-    userSchedule.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0,
-  );
-  const simMonthRemaining = $derived(
-    nextMonthKey === null ? 0 : Math.max(0, lastSlotInNextMonth - run.completedRegularSlots),
   );
 
   let selectedEntryKey = $state<string | null>(null);
@@ -212,20 +184,73 @@
     }
   });
 
-  const selectedEntry = $derived(
+  const selectedKey = $derived(
     inspectorDismissed
       ? null
-      : selectedEntryKey === null
-        ? (userSchedule.find((entry) => entry.isNextGame) ?? null)
-        : (userSchedule.find((entry) => entry.key === selectedEntryKey) ?? null),
+      : (selectedEntryKey ?? (fixture?.phase === 'regular' ? fixture.gameId : null)),
   );
-  const previewTargetSlot = $derived(
-    !simulating &&
-      selectedEntry !== null &&
-      selectedEntry.playedGame === null &&
-      !selectedEntry.isNextGame
-      ? selectedEntry.slot
-      : null,
+  const previewTargetSlot = $derived.by(() => {
+    if (simulating || selectedKey === null) return null;
+    const entry = scheduleDrafts.find((draft) => draft.key === selectedKey);
+    return entry !== undefined && entry.playedGame === null && !entry.isNextGame
+      ? entry.slot
+      : null;
+  });
+
+  // Map this franchise's full fixture list into the shared calendar model.
+  // Dates, month buckets, results, and next-game state are derived here; the
+  // calendar streams every month into one continuous schedule. Emphasis,
+  // rest warnings, and the matchup inspector stay Rewrite-owned below.
+  const calendarModel = $derived.by(() =>
+    buildSeasonCalendarModel({
+      entries: scheduleDrafts.map((entry) => {
+        const opponent = teamOf(scenario, entry.opponentTeamId);
+        const result = entry.playedGame ? userGameResult(entry.playedGame, scenario.teamId) : null;
+        return {
+          date: entry.date,
+          key: entry.key,
+          slot: entry.slot,
+          dayOffset: entry.dayOffset,
+          opponentTeamId: entry.opponentTeamId,
+          playedGame: entry.playedGame,
+          isNextGame: entry.isNextGame,
+          opponentDisplayName: opponent.displayName,
+          opponentTeam: opponent,
+          seasonKey: scenario.seasonKey,
+          isHome: entry.isHome,
+          slotLabel: `G${entry.slot}`,
+          scoreLabel: result ? `${result.userPoints}–${result.opponentPoints}` : null,
+          result: result ? (result.won ? 'win' : 'loss') : null,
+          isNext: entry.isNextGame,
+          selected: selectedKey === entry.key,
+          inPreview:
+            previewTargetSlot !== null &&
+            entry.playedGame === null &&
+            entry.slot > run.completedRegularSlots &&
+            entry.slot <= previewTargetSlot,
+          justPlayed: progress?.latest?.userGameId === entry.key,
+          detailLabel: `${opponent.realWins}–${opponent.realLosses} real`,
+        };
+      }),
+      nextGameOf: (games) => games.find((game) => game.isNextGame) ?? null,
+    }),
+  );
+  const userSchedule = $derived(calendarModel.games);
+  const months = $derived(calendarModel.months);
+
+  const nextMonthKey = $derived(calendarModel.nextGame?.monthKey ?? null);
+  const nextMonth = $derived(months.find((month) => month.key === nextMonthKey) ?? null);
+  const lastSlotInNextMonth = $derived(
+    userSchedule.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0,
+  );
+  const simMonthRemaining = $derived(
+    nextMonthKey === null ? 0 : Math.max(0, lastSlotInNextMonth - run.completedRegularSlots),
+  );
+
+  const selectedEntry = $derived(
+    selectedKey === null
+      ? null
+      : (calendarModel.games.find((entry) => entry.key === selectedKey) ?? null),
   );
   const selectedOpponent = $derived(
     selectedEntry === null ? null : teamOf(scenario, selectedEntry.opponentTeamId),
@@ -237,38 +262,6 @@
     selectedEntry?.playedGame
       ? topPerformers(selectedEntry.playedGame, scenario.teamId, scenario, 3)
       : [],
-  );
-
-  // Map this franchise's full fixture list into the shared calendar's neutral
-  // view model. Dates, results, and next-game state are derived here; the
-  // calendar buckets every month into one continuous schedule.
-  const calendarGames = $derived.by((): SeasonCalendarGame[] =>
-    userSchedule.map((entry) => {
-      const opponent = teamOf(scenario, entry.opponentTeamId);
-      const result = entry.playedGame ? userGameResult(entry.playedGame, scenario.teamId) : null;
-      return {
-        key: entry.key,
-        monthKey: entry.monthKey,
-        day: entry.dayOfMonth,
-        dateLabel: entry.dateLabel,
-        opponentDisplayName: opponent.displayName,
-        opponentTeam: opponent,
-        seasonKey: scenario.seasonKey,
-        isHome: entry.isHome,
-        slotLabel: `G${entry.slot}`,
-        scoreLabel: result ? `${result.userPoints}–${result.opponentPoints}` : null,
-        result: result ? (result.won ? 'win' : 'loss') : null,
-        isNext: entry.isNextGame,
-        selected: selectedEntry?.key === entry.key,
-        inPreview:
-          previewTargetSlot !== null &&
-          entry.playedGame === null &&
-          entry.slot > run.completedRegularSlots &&
-          entry.slot <= previewTargetSlot,
-        justPlayed: progress?.latest?.userGameId === entry.key,
-        detailLabel: `${opponent.realWins}–${opponent.realLosses} real`,
-      };
-    }),
   );
 
   const regularRemaining = $derived(Math.max(0, 82 - run.completedRegularSlots));
@@ -338,7 +331,7 @@
   recordLabel={simRecordLabel}
   latestResult={simLatest}
   {months}
-  games={calendarGames}
+  games={calendarModel.games}
   label={`${userTeam.displayName} ${scenario.seasonKey} schedule`}
   onSelectGame={selectEntry}
   {offDayTitle}

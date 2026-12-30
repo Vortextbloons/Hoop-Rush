@@ -26,6 +26,7 @@ import {
 } from '../schemas/draft-duel-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
+import { makeStoredParser } from './save-envelope.ts';
 import {
   appendRoomCommandRows,
   averageDraftOverall,
@@ -39,6 +40,13 @@ import {
   rowsWhereEqualsSorted,
   saveActiveVerification,
 } from './support.ts';
+
+const parseStored = makeStoredParser('draft duel save', DRAFT_DUEL_SAVE_SCHEMA_VERSION);
+const parseActive = (row: unknown) => parseStored(storedDraftDuelActiveSchema, row);
+const parseCommandRow = (row: unknown) => parseStored(storedDraftDuelCommandRowSchema, row);
+const parseResultRow = (row: unknown) => parseStored(storedDraftDuelResultRowSchema, row);
+const parseCompleted = (row: unknown) => parseStored(storedDraftDuelCompletedSchema, row);
+const parseHistory = (row: unknown) => parseStored(storedDraftDuelHistoryIndexSchema, row);
 
 const SERIES_ACHIEVEMENT_LABEL = 'Draft Duel';
 
@@ -70,9 +78,7 @@ export class DexieDraftDuelRepository {
     await this.db.draftDuelActive.put(record);
   }
   async loadActive(roomId: string): Promise<StoredDraftDuelActive | null> {
-    return getParsedRecord(this.db.draftDuelActive, roomId, (row) =>
-      storedDraftDuelActiveSchema.parse(row),
-    );
+    return getParsedRecord(this.db.draftDuelActive, roomId, parseActive);
   }
   async appendCommands(roomId: string, commands: readonly DraftDuelCommand[]): Promise<void> {
     if (commands.length === 0) return;
@@ -91,19 +97,13 @@ export class DexieDraftDuelRepository {
         updatedAtIso,
       });
     });
-    await appendRoomCommandRows(
-      this.db.draftDuelCommands,
-      roomId,
-      rows,
-      (row) => storedDraftDuelCommandRowSchema.parse(row),
-      {
-        matches: (stored, incoming) => commandReceiptMatches(stored.command, incoming.command),
-        conflict: (_kind, row) =>
-          new Error(
-            `appendCommands: conflicting command at ordinal ${String(row.ordinal)} in room ${roomId}`,
-          ),
-      },
-    );
+    await appendRoomCommandRows(this.db.draftDuelCommands, roomId, rows, parseCommandRow, {
+      matches: (stored, incoming) => commandReceiptMatches(stored.command, incoming.command),
+      conflict: (_kind, row) =>
+        new Error(
+          `appendCommands: conflicting command at ordinal ${String(row.ordinal)} in room ${roomId}`,
+        ),
+    });
   }
   async loadCommands(roomId: string): Promise<DraftDuelCommand[]> {
     const rows = await rowsWhereEqualsSorted(
@@ -112,7 +112,7 @@ export class DexieDraftDuelRepository {
       roomId,
       'ordinal',
     );
-    return rows.map((row) => storedDraftDuelCommandRowSchema.parse(row).command);
+    return rows.map((row) => parseCommandRow(row).command);
   }
   async saveResult(output: DraftDuelGameOutput): Promise<void> {
     const validated = draftDuelGameOutputSchema.parse(output);
@@ -120,7 +120,7 @@ export class DexieDraftDuelRepository {
     await putResultPreservingVerified({
       table: this.db.draftDuelResults,
       key,
-      parse: (row) => storedDraftDuelResultRowSchema.parse(row),
+      parse: parseResultRow,
       build: (verified) =>
         storedDraftDuelResultRowSchema.parse({
           ...validated,
@@ -138,7 +138,7 @@ export class DexieDraftDuelRepository {
       roomId,
       'gameNumber',
     );
-    return rows.map((row) => storedDraftDuelResultRowSchema.parse(row));
+    return rows.map(parseResultRow);
   }
   async saveVerification(
     roomId: string,
@@ -149,14 +149,12 @@ export class DexieDraftDuelRepository {
       'rw',
       [this.db.draftDuelActive, this.db.draftDuelResults],
       async () => {
-        await saveActiveVerification(this.db.draftDuelActive, roomId, verification, (row) =>
-          storedDraftDuelActiveSchema.parse(row),
-        );
+        await saveActiveVerification(this.db.draftDuelActive, roomId, verification, parseActive);
         for (const entry of verification) {
           await putResultVerifiedFlagIfChanged(
             this.db.draftDuelResults,
             [roomId, entry.gameNumber],
-            (row) => storedDraftDuelResultRowSchema.parse(row),
+            parseResultRow,
             () => entry.status === 'verified',
           );
         }
@@ -194,7 +192,7 @@ export class DexieDraftDuelRepository {
       ],
       async () => {
         const activeRow = await this.db.draftDuelActive.get(validated.roomId);
-        const active = activeRow ? storedDraftDuelActiveSchema.parse(activeRow) : null;
+        const active = activeRow ? parseActive(activeRow) : null;
         const bindingId = `draft-duel:${validated.roomId}`;
         if (active && (await this.db.profileBindings.get(bindingId))) {
           const participant = active.localParticipantId;
@@ -216,7 +214,7 @@ export class DexieDraftDuelRepository {
             averageOriginalOverall: averageDraftOverall(picks, (pick) => pick.card.overall),
             loadGame: async (game) => {
               const row = await this.db.draftDuelResults.get([validated.roomId, game.gameNumber]);
-              const parsedRow = row ? storedDraftDuelResultRowSchema.parse(row) : undefined;
+              const parsedRow = row ? parseResultRow(row) : undefined;
               const output = parsedRow?.output ?? null;
               const side = game.homeParticipantId === participant ? 'home' : 'away';
               const players = output?.result[side].players ?? [];
@@ -247,11 +245,9 @@ export class DexieDraftDuelRepository {
     );
   }
   async loadCompleted(roomId: string): Promise<StoredDraftDuelCompleted | null> {
-    return getParsedRecord(this.db.draftDuelCompleted, roomId, (row) =>
-      storedDraftDuelCompletedSchema.parse(row),
-    );
+    return getParsedRecord(this.db.draftDuelCompleted, roomId, parseCompleted);
   }
   async listHistory(): Promise<StoredDraftDuelHistoryIndex[]> {
-    return listCompletedHistory(this.db.draftDuelHistory);
+    return (await listCompletedHistory(this.db.draftDuelHistory)).map(parseHistory);
   }
 }

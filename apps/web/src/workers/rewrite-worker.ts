@@ -83,6 +83,7 @@ async function simulateRegular(request: RewriteWorkerRegularRequest): Promise<vo
     const pause = yieldIfDue();
     if (pause !== null) await pause;
   }
+  cancelledRequests.delete(request.requestId);
   post({
     schemaVersion: REWRITE_WORKER_WIRE_SCHEMA_VERSION,
     type: 'rewrite-simulated',

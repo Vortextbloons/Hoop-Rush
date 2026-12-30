@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import { onMount, untrack } from 'svelte';
+  import Button from '#lib/components/ui/Button.svelte';
   import GamecastBroadcast from './GamecastBroadcast.svelte';
   import GamecastPlaybackControls from './GamecastPlaybackControls.svelte';
   import { gamecastFeedLines } from './gamecast-broadcast-view';
@@ -62,20 +63,21 @@
 </script>
 
 <section aria-label={`Game ${String(output.gameNumber)} replay`}>
-  <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-    <GamecastPlaybackControls
-      paused={playback.paused}
-      complete={playback.finished}
-      ontoggle={() => playback.toggle()}
-      onskip={() => playback.skip()}
-      onreplay={() => playback.replay()}
-      speed={playback.speed}
-      onspeedchange={(speed) => playback.setSpeed(speed)}
-    />
-    <span class="text-xs text-muted-foreground">
-      Your replay only. Pausing or skipping changes nothing else.
-    </span>
-  </div>
+  {#if !playback.finished}
+    <div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+      <GamecastPlaybackControls
+        paused={playback.paused}
+        complete={false}
+        ontoggle={() => playback.toggle()}
+        onskip={() => playback.skip()}
+        speed={playback.speed}
+        onspeedchange={(speed) => playback.setSpeed(speed)}
+      />
+      <span class="text-xs text-muted-foreground">
+        Your replay only. Pausing or skipping changes nothing else.
+      </span>
+    </div>
+  {/if}
   <GamecastBroadcast
     {output}
     {visible}
@@ -84,5 +86,11 @@
     {feed}
     {players}
     {manifest}
-  />
+  >
+    {#snippet actions()}
+      {#if playback.finished}
+        <Button size="sm" tone="secondary" onclick={() => playback.replay()}>Replay</Button>
+      {/if}
+    {/snippet}
+  </GamecastBroadcast>
 </section>

@@ -30,6 +30,7 @@
     minimal = false,
     theme = 'havoc',
     teamIdentity: teamIdentitySnippet,
+    actions = null,
   }: {
     result: import('@hoop-rush/data-contracts').HavocBattleResult;
     gameNumber?: number;
@@ -46,6 +47,8 @@
     minimal?: boolean;
     theme?: 'havoc' | 'duel';
     teamIdentity?: Snippet<['home' | 'away']>;
+    /** Secondary controls pinned to the top-right of the scoreboard. */
+    actions?: Snippet | null;
   } = $props();
 
   const emptyVisible: GamecastBattleVisibleState = {
@@ -153,6 +156,7 @@
         clockAriaLive="polite"
         note={`${visible.events.length + visible.scoring.length} plays shown`}
         label={gameNumber === undefined ? 'Game score' : `Game ${gameNumber} score`}
+        {actions}
       >
         {#snippet teamIdentity(side, entry)}
           {#if teamIdentitySnippet && side}{@render teamIdentitySnippet(

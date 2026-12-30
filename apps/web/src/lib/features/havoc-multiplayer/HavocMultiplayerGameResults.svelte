@@ -129,19 +129,28 @@
     />
   {/snippet}
 
-  {#snippet footer()}
-    <footer class="hm-results-footer">
+  {#snippet actions()}
+    <div class="hm-results-actions">
       {#if awaitingContinue}
-        {#if onreplay !== null}
-          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
-        {/if}
         <Button type="button" data-havoc-multiplayer-continue onclick={oncontinue}>Continue</Button>
-      {:else if seriesOver}
+      {:else if !seriesOver && nextGameNumber !== null}
+        <Button type="button" data-havoc-multiplayer-ready disabled={localReady} onclick={onready}>
+          {localReady ? 'Ready' : `Ready for Game ${nextGameNumber}`}
+        </Button>
+      {/if}
+      {#if onreplay !== null}
+        <Button type="button" size="sm" tone="secondary" onclick={onreplay}>Watch again</Button>
+      {/if}
+    </div>
+  {/snippet}
+
+  {#snippet footer()}
+    {#if seriesOver}
+      <footer class="hm-results-footer">
         <p class="hm-ready-line">Series complete.</p>
-        {#if onreplay !== null}
-          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
-        {/if}
-      {:else if nextGameNumber !== null}
+      </footer>
+    {:else if !awaitingContinue && nextGameNumber !== null}
+      <footer class="hm-results-footer">
         <div class="hm-ready-copy">
           <p class="hm-ready-line">
             {#if localReady && opponentReady}
@@ -161,16 +170,8 @@
             </p>
           {/if}
         </div>
-        {#if onreplay !== null}
-          <Button type="button" tone="secondary" onclick={onreplay}>Watch again</Button>
-        {/if}
-        <Button type="button" data-havoc-multiplayer-ready disabled={localReady} onclick={onready}>
-          {localReady ? 'Ready' : `Ready for Game ${nextGameNumber}`}
-        </Button>
-      {:else}
-
-      {/if}
-    </footer>
+      </footer>
+    {/if}
   {/snippet}
 
   <div class="hm-results-boxes">
@@ -210,11 +211,18 @@
     background: color-mix(in srgb, var(--h-pink, var(--color-negative)) 10%, transparent);
     color: var(--h-pink, var(--color-negative));
   }
+  .hm-results-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
   .hm-results-footer {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 10px 16px;
     padding: 14px;
     border: 1px solid var(--h-line, var(--color-border));
@@ -240,8 +248,5 @@
   }
   .hm-countdown strong {
     color: var(--h-paper, var(--color-foreground));
-  }
-  .hm-results-footer :global(.ui-btn) {
-    min-width: 12rem;
   }
 </style>

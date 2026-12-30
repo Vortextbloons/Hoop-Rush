@@ -112,6 +112,10 @@
     data-complete="true"
   >
     <header class="flex flex-col items-center gap-1 text-center">
+      <div class="flex w-full flex-wrap items-center justify-end gap-2">
+        <Button size="sm" tone="secondary" onclick={() => playback.replay()}>Watch again</Button>
+        <Button size="sm" tone="primary" onclick={oncomplete}>Continue</Button>
+      </div>
       <p class="ui-label">
         {matchupLabel} · Final
       </p>
@@ -135,11 +139,6 @@
     </header>
 
     <GamecastBattleBox {teamIdentity} {boxes} {localSide} theme="duel" />
-
-    <footer class="flex flex-wrap items-center justify-end gap-2">
-      <Button tone="secondary" onclick={() => playback.replay()}>Watch again</Button>
-      <Button tone="primary" onclick={oncomplete}>Continue</Button>
-    </footer>
   </Panel>
 {:else}
   <Panel

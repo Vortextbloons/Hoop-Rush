@@ -1,14 +1,11 @@
 <script lang="ts">
   import {
-    buildFullCourtGameReport,
-    fullCourtGameMomentsFromResult,
     unitNameForPlayerIds,
     type FullCourtCatalogIndex,
     type FullCourtGameHealthOutcome,
     type FullCourtGameResult,
   } from '@hoop-rush/engine';
   import type { FullCourtDraftState } from '@hoop-rush/data-contracts';
-  import type { BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
   import GamecastLivePanels, {
     type GamecastLivePanelRow,
@@ -22,21 +19,16 @@
   import { LocalGamecastPlayback } from '#lib/gamecast/local-gamecast-playback.svelte.js';
   import { onMount, untrack } from 'svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Panel from '#lib/components/ui/Panel.svelte';
-  import SectionHeading from '#lib/components/ui/SectionHeading.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import { formatClock } from '#lib/format.js';
-  import FullCourtGameMomentsStrip from './FullCourtGameMomentsStrip.svelte';
   import FullCourtPortrait from './FullCourtPortrait.svelte';
   import FullCourtPlayerScoutSheet from './FullCourtPlayerScoutSheet.svelte';
   import { fullCourtGameProfileStats } from './full-court-scout-profile.ts';
   import type { FullCourtArt } from './full-court-art.ts';
   import {
-    fullCourtBestLineup,
     fullCourtGamecastFold,
     fullCourtPossessionCursor,
     fullCourtRecapGame,
-    fullCourtRotationSummary,
     type FullCourtLiveLine,
   } from './full-court-gamecast.ts';
 
@@ -70,20 +62,12 @@
     return line === undefined ? null : fullCourtGameProfileStats(line);
   });
 
-  function injuryExitLabel(injury: { inGame?: boolean; period?: number }): string {
-    if (injury.inGame !== true || injury.period === undefined) return '';
-    const period =
-      injury.period >= 4 ? `OT${String(injury.period - 3)}` : `Q${String(injury.period + 1)}`;
-    return ` left in ${period} and`;
-  }
-
   const homeIsUser = $derived(game.result.home.teamId === userTeamId);
   const userSide = $derived(homeIsUser ? ('home' as const) : ('away' as const));
   const userSideIndex = $derived(homeIsUser ? 0 : 1);
   const userTeam = $derived(game.result[userSide]);
   const opponentSide = $derived(homeIsUser ? ('away' as const) : ('home' as const));
   const opponentTeam = $derived(game.result[opponentSide]);
-  const teams = $derived([userTeam, opponentTeam] as const);
   const total = $derived(game.tape?.length ?? 0);
   const totalFrames = $derived(Math.max(1, total));
   const replayKey = $derived(`${game.result.seed}:${String(game.result.gameNumber)}`);
@@ -204,89 +188,7 @@
     ];
   });
 
-  const feed = $derived.by((): BroadcastFeedRow[] =>
-    view.feed.map((item) => {
-      const local = item.side === userSideIndex;
-      return {
-        key: item.key,
-        period: item.period + 1,
-        clockSeconds: item.clockSeconds,
-        side: local ? 'local' : 'opponent',
-        team: local ? 'You' : 'Opp',
-        tag:
-          item.kind === 'substitution'
-            ? 'SUB'
-            : item.kind === 'technical'
-              ? 'TECH'
-              : item.points > 0
-                ? 'PTS'
-                : 'PLAY',
-        summary: item.summary,
-        points: item.points,
-      };
-    }),
-  );
-
-  const lineupReport = $derived.by(() => {
-    if (!finished || game.tape === null) return null;
-    try {
-      const result = buildFullCourtGameReport({
-        kind: 'played',
-        gameId: game.result.seed,
-        userSide,
-        result: game.result,
-        tape: game.tape,
-      });
-      return result.status === 'played' ? result : null;
-    } catch {
-      return null;
-    }
-  });
-  const rotation = $derived(fullCourtRotationSummary(userTeam, userSideIndex as 0 | 1, game.tape));
-  const bestLineup = $derived(fullCourtBestLineup(lineupReport?.lineupRows ?? []));
-  const gameMoments = $derived(
-    finished
-      ? fullCourtGameMomentsFromResult({
-          result: game.result,
-          userTeamId,
-          gameId: game.result.seed,
-          gameNumber: game.result.gameNumber,
-        })
-      : [],
-  );
   const recap = $derived(fullCourtRecapGame(game, userTeamId));
-  const recapLines = $derived.by(() => {
-    const { box } = userTeam;
-    const first = rotation.firstSubstitution;
-    const lines = [
-      `${box.possessions} possessions · ${box.threes.attempted} of ${box.fieldGoals.attempted} shots from three · ${box.assists} assists · ${box.turnovers} turnovers`,
-      `${rotation.playersUsed} players used · ${rotation.starterMinutes.toFixed(1)} starter minutes · ${rotation.benchMinutes.toFixed(1)} bench minutes${rotation.disqualifications > 0 ? ` · ${rotation.disqualifications} foul out${rotation.disqualifications === 1 ? '' : 's'}` : ''}`,
-    ];
-    if (rotation.foulTrouble.length > 0) {
-      lines.push(
-        `Foul trouble: ${rotation.foulTrouble.map((player) => `${player.displayName} (${player.fouls} PF${player.foulsOut ? ', fouled out' : ''})`).join(' · ')}`,
-      );
-    }
-    if (rotation.substitutions.length === 0) {
-      lines.push('No substitutions recorded.');
-    } else {
-      lines.push(
-        `${rotation.substitutions.length} substitution${rotation.substitutions.length === 1 ? '' : 's'} · ${rotation.reasonSummary}`,
-      );
-      if (first !== null) {
-        lines.push(
-          `First change: ${playerNameOf(userTeam, first.inPlayerId)} in for ${playerNameOf(userTeam, first.outPlayerId)} · ${gamecastPeriodLabel(first.period + 1)} ${clockLabel(first.clockSeconds)}`,
-        );
-      }
-    }
-    if (bestLineup !== null) {
-      const net = bestLineup.netRatingPer100;
-      lines.push(
-        `Best qualifying lineup: ${bestLineup.players.map((player) => player.displayName).join(' · ')} · ${net !== null && net > 0 ? '+' : ''}${net?.toFixed(1) ?? '—'} NET RTG over ${Math.round(bestLineup.pacePossessions)} possessions.`,
-      );
-    }
-    return lines;
-  });
 
   function step(direction: -1 | 1): void {
     playback.pause();
@@ -298,18 +200,10 @@
   function clockLabel(secondsRemaining: number): string {
     return formatClock(Math.max(0, Math.floor(secondsRemaining)));
   }
-  function playerNameOf(team: FullCourtGameResult['home'], playerId: string): string {
-    return team.players.find((player) => player.playerId === playerId)?.displayName ?? 'Player';
-  }
 </script>
 
 <div class="broadcast">
-  <GamecastLiveLayout
-    label="Full Court gamecast"
-    progress={finished ? 1 : progress}
-    {feed}
-    feedCountLabel={`${frame.possession} ${frame.possession === 1 ? 'possession' : 'possessions'}`}
-  >
+  <GamecastLiveLayout label="Full Court gamecast" progress={finished ? 1 : progress}>
     {#snippet scoreboard()}
       <GamecastScoreboardHeader
         teams={[
@@ -324,6 +218,11 @@
         quarterPips={{ count: 4, current: frame.period + 1 }}
         label={`${label} score`}
       >
+        {#snippet actions()}
+          {#if finished}
+            <Button size="sm" tone="secondary" onclick={() => playback.replay()}>Replay</Button>
+          {/if}
+        {/snippet}
         {#snippet teamIdentity(side, entry)}
           {entry.label} &middot; {side ?? ''}
         {/snippet}
@@ -353,7 +252,8 @@
           complete={finished}
           ontoggle={() => playback.toggle()}
           onskip={() => playback.skip()}
-          onreplay={() => playback.replay()}
+          oncontinue={finished ? onclose : null}
+          continueLabel="Continue"
           speed={playback.speed}
           onspeedchange={(next) => playback.setSpeed(next)}
           size="md"
@@ -415,38 +315,8 @@
       readyCountdownMs={null}
       localReady={false}
       onready={() => {}}
-      awaitingContinue
-      oncontinue={onclose}
       players={recap.players}
-    >
-      {#snippet extras()}
-        <Panel as="section" padding="sm" aria-label="How your team played">
-          <SectionHeading level={3} size="sm" title="How your team played" />
-          <div class="grid gap-1 text-sm text-muted-foreground">
-            {#each recapLines as line (line)}<p>{line}</p>{/each}
-            <FullCourtGameMomentsStrip moments={gameMoments} {art} label="Game notable moments" />
-          </div>
-        </Panel>
-        {#if game.injuries.length > 0}
-          <ul aria-label="Injuries" class="space-y-1 text-xs text-muted-foreground">
-            {#each game.injuries as injury (`${injury.teamId}:${injury.playerId}`)}
-              {@const player = teams
-                .find((team) => team.teamId === injury.teamId)
-                ?.players.find((entry) => entry.playerId === injury.playerId)}
-              <li class="flex items-center gap-2">
-                {#if player !== undefined}
-                  <FullCourtPortrait {player} {art} size="sm" />
-                {/if}
-                <span>
-                  {player?.displayName ?? 'Player'}{injuryExitLabel(injury)} is expected to miss
-                  {injury.gamesMissed} games.
-                </span>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-      {/snippet}
-    </GamecastRecap>
+    />
   {/if}
 </div>
 

@@ -10,9 +10,12 @@ import {
   addCountingStats,
   countingStatsOf,
   emptyCountingStats,
+  trueShootingPct as canonicalTrueShootingPct,
   type CountingStats,
   type MutableCountingStats,
 } from '../../league/player-stats.ts';
+import { gameScore } from '../../challenge/league-value.ts';
+import { round1 } from '../../domain/math.ts';
 import { forEachFullCourtPlayerStatLine } from './report.ts';
 import type { FullCourtStandings } from './standings.ts';
 
@@ -99,7 +102,7 @@ function keyOf(teamId: string, playerId: string): string {
 }
 
 function roundTenth(value: number): number {
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = round1(value);
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 
@@ -111,28 +114,23 @@ function pctOf(made: number, attempted: number): number | null {
 function trueShootingPct(points: number, fga: number, fta: number): number | null {
   const denom = 2 * (fga + 0.44 * fta);
   if (denom <= 0) return null;
-  return roundTenth((points / denom) * 100);
-}
-
-function gameScoreTotal(acc: PlayerAccumulator): number {
-  return (
-    acc.points +
-    0.4 * acc.fgm -
-    0.7 * acc.fga -
-    0.4 * (acc.fta - acc.ftm) +
-    0.7 * acc.offRebounds +
-    0.3 * acc.defRebounds +
-    acc.steals +
-    0.7 * acc.assists +
-    0.7 * acc.blocks -
-    0.4 * acc.fouls -
-    acc.turnovers
-  );
+  return roundTenth(canonicalTrueShootingPct(points, fga, fta) * 100);
 }
 
 function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
   const gp = Math.max(1, acc.games);
   const minutes = acc.seconds / 60;
+  const totalGameScore = gameScore({
+    points: acc.points,
+    fieldGoals: { made: acc.fgm, attempted: acc.fga },
+    freeThrows: { made: acc.ftm, attempted: acc.fta },
+    rebounds: { offensive: acc.offRebounds, defensive: acc.defRebounds },
+    steals: acc.steals,
+    assists: acc.assists,
+    blocks: acc.blocks,
+    fouls: acc.fouls,
+    turnovers: acc.turnovers,
+  });
   return {
     playerId: acc.player.playerId,
     ...(acc.player.playerVersionId === undefined
@@ -158,7 +156,7 @@ function toRow(acc: PlayerAccumulator): FullCourtPlayerSeasonRow {
     ftPct: pctOf(acc.ftm, acc.fta),
     tsPct: trueShootingPct(acc.points, acc.fga, acc.fta),
     ...countingStatsOf(acc),
-    gameScorePg: acc.games === 0 ? 0 : roundTenth(gameScoreTotal(acc) / gp),
+    gameScorePg: acc.games === 0 ? 0 : roundTenth(totalGameScore / gp),
   };
 }
 

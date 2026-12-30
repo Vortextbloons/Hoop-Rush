@@ -110,6 +110,42 @@ function lineValues(row: GamecastBoxScoreLine): GamecastBoxScoreTotals {
   };
 }
 
+const SORTABLE_KEYS: ReadonlySet<GamecastBoxScoreColumnKey> = new Set([
+  'points',
+  'rebounds',
+  'assists',
+  'steals',
+  'blocks',
+  'turnovers',
+  'fouls',
+  'trueShootingPct',
+]);
+
+function sortValueOf(key: GamecastBoxScoreColumnKey, row: GamecastBoxScoreLine): number {
+  switch (key) {
+    case 'points':
+      return row.points;
+    case 'rebounds':
+      return row.rebounds.total;
+    case 'assists':
+      return row.assists;
+    case 'steals':
+      return row.steals;
+    case 'blocks':
+      return row.blocks;
+    case 'turnovers':
+      return row.turnovers;
+    case 'fouls':
+      return row.fouls;
+    case 'trueShootingPct': {
+      const pct = trueShootingPct(row.points, row.fieldGoals.attempted, row.freeThrows.attempted);
+      return pct === '—' ? Number.NEGATIVE_INFINITY : Number.parseFloat(pct);
+    }
+    default:
+      return 0;
+  }
+}
+
 /**
  * Column definitions shared by the five-man Gamecast recap and Full Court.
  * Callers choose the order and any mode-only columns (minutes, energy) themselves.
@@ -122,6 +158,9 @@ export function gamecastBoxScoreColumns(
     label: LABELS[key],
     value: (row: GamecastBoxScoreLine) => valueOf(key, lineValues(row), '—'),
     ...(key === 'points' ? { cellClass: 'ui-stats-value-strong' } : {}),
+    ...(SORTABLE_KEYS.has(key)
+      ? { sortValue: (row: GamecastBoxScoreLine) => sortValueOf(key, row) }
+      : {}),
   }));
 }
 

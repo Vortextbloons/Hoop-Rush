@@ -244,13 +244,41 @@ test('opens the broadcast at tipoff and folds live lines as the cursor advances'
     'Game 1 of 82',
     'vs Opponent',
     'Next possession',
-    'Play-by-play feed',
     'Skip to final',
     'Pause',
     'Skip and continue',
   ]) {
     expect(body).toContain(text);
   }
+  // The play-by-play log belongs to Hoop Havoc battle broadcasts only.
+  expect(body).not.toContain('Play-by-play feed');
+});
+
+test('finished broadcast puts Continue at the top, Replay top-right, and drops the bottom log', () => {
+  const { result } = user;
+  const game = playedGameFor(user.fixture, { result, tape: [] });
+  const body = render(FullCourtGamecast, {
+    props: {
+      game,
+      userTeamId: season.userTeamId,
+      label: 'Game 1 of 82',
+      onclose: () => {},
+    },
+  }).body;
+
+  expect(body).toContain('bc-board-actions');
+  expect(body).toContain('Replay');
+  expect(body).toContain('Continue');
+  expect(body).not.toContain('Play-by-play feed');
+  expect(body).not.toContain('How your team played');
+  expect(body).not.toContain('Game notable moments');
+
+  const recap = body.slice(body.indexOf('ui-panel grid overflow-clip'));
+  const localBox = user.side === 'home' ? result.home : result.away;
+  const byMinutes = [...localBox.players].sort((left, right) => right.minutes - left.minutes);
+  const positions = byMinutes.map((player) => recap.indexOf(player.displayName));
+  expect(positions.every((position) => position > 0)).toBe(true);
+  expect([...positions].sort((left, right) => left - right)).toEqual(positions);
 });
 
 test('summarizes rotation and lineup evidence for the shared recap', () => {

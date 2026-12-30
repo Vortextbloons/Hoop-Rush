@@ -4,7 +4,6 @@ import {
   type CapRushMultiplayerEnvironment,
 } from '@hoop-rush/engine';
 import type {
-  CapRushCatalogSource,
   CapRushMultiplayerVersionLocks,
   SeasonDraftCatalog,
 } from '@hoop-rush/data-contracts';
@@ -16,9 +15,9 @@ import {
   CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
   CAP_RUSH_MULTIPLAYER_VERSION,
   capRushMultiplayerVersionLocksSchema,
-  seasonDraftCatalogIdentityHash,
 } from '@hoop-rush/data-contracts';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
+import { seasonDraftCatalogSourceOf } from '#lib/assets/season-draft-catalog.js';
 import { loadCapRushRosterMetadata, loadDraftCatalogWithPlayoffs } from '#lib/data-assets.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import { capRushBracketWithRosterMetadata } from '../cap-rush/cap-rush-opponent-metadata.js';
@@ -39,20 +38,13 @@ async function buildData(): Promise<CapRushMultiplayerData> {
     loadCapRushRosterMetadata(),
   ]);
   const manifest = preamble.manifest;
-  const catalogEntry = manifest.draftCatalog;
-  const profileEntry = manifest.eraSimulationProfiles.find((entry) => entry.eraId === '2010s');
-  const bracketEntry = manifest.capRushBracket ?? manifest.bracket;
-  if (catalogEntry === undefined || profileEntry === undefined || bracketEntry === undefined) {
-    throw new Error('The Cap Rush multiplayer data assets are unavailable.');
-  }
-  const catalogSource: CapRushCatalogSource = {
-    catalogVersion: catalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-    dataVersion: catalog.dataVersion,
-    ratingsVersion: catalog.ratingsVersion,
-    playerVersionIdVersion: catalog.playerVersionIdVersion,
-    positionNormalizationVersion: catalog.positionNormalizationVersion,
-  };
+  const { profileEntry, catalogSource, bracketEntry } = seasonDraftCatalogSourceOf(
+    manifest,
+    catalog,
+    manifest.capRushBracket ?? manifest.bracket,
+    'The Cap Rush multiplayer data assets are unavailable.',
+    '2010s',
+  );
   const bracket = capRushBracketWithRosterMetadata(
     preamble.bracket,
     metadata,
@@ -69,7 +61,7 @@ async function buildData(): Promise<CapRushMultiplayerData> {
     profileVersion: preamble.profile.profileVersion,
     dataVersion: catalog.dataVersion,
     catalogVersion: catalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
+    catalogHash: catalogSource.catalogHash,
     bracketHash: bracketEntry.contentHash,
     profileHash: profileEntry.contentHash,
   });

@@ -14,7 +14,6 @@
   } from '#lib/assets/shared-art.js';
   import { useImageFallback } from '#lib/use-image-fallback.svelte.js';
   import TeamBadge from './TeamBadge.svelte';
-  import type { TeamLogoSize } from './team-logo-size.js';
 
   let {
     manifest = undefined,
@@ -40,7 +39,7 @@
     className?: string;
     eager?: boolean;
     /** Sized hero/broadcast treatment; omit for the compact institutional crest. */
-    size?: TeamLogoSize;
+    size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero';
     /** Season used only when self-loading era-accurate historical candidates. */
     seasonKey?: string;
     /** Abbreviation badge shown behind/until the crest loads; defaults from `team`. */

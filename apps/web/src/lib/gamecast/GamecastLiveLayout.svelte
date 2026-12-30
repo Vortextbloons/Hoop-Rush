@@ -14,7 +14,7 @@
     feedLabel = 'Play-by-play feed',
     feedEmptyMessage = 'Waiting for the first possession.',
     feedShowTags = true,
-    feedCountLabel,
+    feedCountLabel = '',
     feedPeriodLabel,
     feedClockLabel,
     class: className = 'broadcast',
@@ -28,7 +28,7 @@
     feedLabel?: string;
     feedEmptyMessage?: string;
     feedShowTags?: boolean;
-    feedCountLabel: string;
+    feedCountLabel?: string;
     feedPeriodLabel?: (period: number) => string;
     feedClockLabel?: (seconds: number) => string;
     class?: string;

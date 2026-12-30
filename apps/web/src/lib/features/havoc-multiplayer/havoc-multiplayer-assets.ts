@@ -4,9 +4,7 @@ import {
   HAVOC_SCHEMA_VERSION,
   HAVOC_SEED_DERIVATION_VERSION,
   defaultHavocMultiplayerVersionLocks,
-  seasonDraftCatalogIdentityHash,
   type HavocCatalog,
-  type HavocCatalogSource,
   type HavocMultiplayerVersionLocks,
   type HavocVersionSet,
 } from '@hoop-rush/data-contracts';
@@ -21,6 +19,7 @@ import {
 } from '@hoop-rush/engine';
 import type { HavocMultiplayerSessionAssets } from '@hoop-rush/application/havoc-multiplayer';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
+import { seasonDraftCatalogSourceOf } from '#lib/assets/season-draft-catalog.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import { loadDraftCatalog } from '#lib/data-assets.js';
 
@@ -33,22 +32,13 @@ export interface HavocMultiplayerDraftAssets {
 
 const assets = cachedAssets(async (): Promise<HavocMultiplayerSessionAssets> => {
   const [preamble, draftCatalog] = await Promise.all([loadRunPreamble(), loadDraftCatalog()]);
-  const catalogEntry = preamble.manifest.draftCatalog;
-  const profileEntry = preamble.manifest.eraSimulationProfiles.find(
-    (entry) => entry.eraId === HAVOC_ERA_ID,
+  const { profileEntry, catalogSource, bracketEntry } = seasonDraftCatalogSourceOf(
+    preamble.manifest,
+    draftCatalog,
+    preamble.manifest.bracket,
+    'The havoc multiplayer data assets are unavailable.',
+    HAVOC_ERA_ID,
   );
-  const bracketEntry = preamble.manifest.bracket;
-  if (!catalogEntry || !profileEntry || !bracketEntry) {
-    throw new Error('The havoc multiplayer data assets are unavailable.');
-  }
-  const catalogSource: HavocCatalogSource = {
-    catalogVersion: draftCatalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-    dataVersion: draftCatalog.dataVersion,
-    ratingsVersion: draftCatalog.ratingsVersion,
-    playerVersionIdVersion: draftCatalog.playerVersionIdVersion,
-    positionNormalizationVersion: draftCatalog.positionNormalizationVersion,
-  };
   const versionSet: HavocVersionSet = {
     schemaVersion: HAVOC_SCHEMA_VERSION,
     rulesVersion: HAVOC_RULES_VERSION,
@@ -58,7 +48,7 @@ const assets = cachedAssets(async (): Promise<HavocMultiplayerSessionAssets> => 
     profileVersion: preamble.profile.profileVersion,
     dataVersion: draftCatalog.dataVersion,
     catalogVersion: draftCatalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
+    catalogHash: catalogSource.catalogHash,
     bracketHash: bracketEntry.contentHash,
     profileHash: profileEntry.contentHash,
   };

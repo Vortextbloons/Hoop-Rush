@@ -41,7 +41,7 @@ import {
 } from '@hoop-rush/engine';
 import type { DraftDuelActiveState, DraftDuelCompletionRecap } from '@hoop-rush/data-contracts';
 import type { TickScheduler } from '../runtime/index.ts';
-import { type RoomConnection } from '../multiplayer/room-lifecycle.ts';
+import { roomVersionLocksMatch, type RoomConnection } from '../multiplayer/room-lifecycle.ts';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
@@ -337,20 +337,7 @@ export class DraftDuelSession extends SeriesRoomSession<
     const assets = this.assets;
     const snapshot = this.snapshot;
     if (!assets || !snapshot) return true;
-    const locks = snapshot.settings.versions;
-    const expected = this.versionLocks();
-    const matches =
-      locks.dataVersion === expected.dataVersion &&
-      locks.ratingsVersion === expected.ratingsVersion &&
-      locks.catalogVersion === expected.catalogVersion &&
-      locks.catalogHash === expected.catalogHash &&
-      locks.playerVersionIdVersion === expected.playerVersionIdVersion &&
-      locks.positionNormalizationVersion === expected.positionNormalizationVersion &&
-      locks.engineVersion === expected.engineVersion &&
-      locks.profileVersion === expected.profileVersion &&
-      locks.seedDerivationVersion === expected.seedDerivationVersion &&
-      locks.multiplayerVersion === expected.multiplayerVersion &&
-      locks.autopickVersion === expected.autopickVersion;
+    const matches = roomVersionLocksMatch(snapshot.settings.versions, this.versionLocks());
     if (!matches) {
       this.error = 'This room was created with different engine or data versions.';
     }

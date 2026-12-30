@@ -59,7 +59,7 @@ import type {
   HavocMultiplayerSeriesMvp,
 } from '@hoop-rush/data-contracts';
 import type { TickScheduler } from '../runtime/index.ts';
-import { type RoomConnection } from '../multiplayer/room-lifecycle.ts';
+import { roomVersionLocksMatch, type RoomConnection } from '../multiplayer/room-lifecycle.ts';
 import { SeriesRoomSession } from '../multiplayer/series-room-session.ts';
 
 const AUTO_START_RETRY_MS = 5000;
@@ -385,18 +385,17 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     const assets = this.assets;
     const snapshot = this.snapshot;
     if (!assets || !snapshot) return true;
-    const locks = snapshot.settings.versions;
     const versions = assets.versionSet;
-    const rulesSupported = locks.rulesVersion === versions.rulesVersion;
-    const matches =
-      rulesSupported &&
-      locks.engineVersion === versions.engineVersion &&
-      locks.mutationCatalogVersion === versions.mutationCatalogVersion &&
-      locks.profileVersion === versions.profileVersion &&
-      locks.dataVersion === versions.dataVersion &&
-      locks.catalogVersion === versions.catalogVersion &&
-      locks.catalogHash === versions.catalogHash &&
-      locks.profileHash === versions.profileHash;
+    const matches = roomVersionLocksMatch(snapshot.settings.versions, {
+      rulesVersion: versions.rulesVersion,
+      engineVersion: versions.engineVersion,
+      mutationCatalogVersion: versions.mutationCatalogVersion,
+      profileVersion: versions.profileVersion,
+      dataVersion: versions.dataVersion,
+      catalogVersion: versions.catalogVersion,
+      catalogHash: versions.catalogHash,
+      profileHash: versions.profileHash,
+    });
     if (!matches) {
       this.error = 'This room was created with different engine or data versions.';
     }

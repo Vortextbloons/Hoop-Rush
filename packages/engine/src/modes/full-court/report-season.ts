@@ -17,6 +17,7 @@ import {
   type FullCourtReportedPlayer,
   type FullCourtUserGameView,
 } from './report.ts';
+import { round1 } from '../../domain/math.ts';
 import {
   addLineupTotals,
   emptyLineupTotals,
@@ -268,7 +269,7 @@ interface DerivedSeries {
 const PLAYOFF_GAME_ID = /^fcp-([1-4])-([0-7])-([1-7])$/;
 
 function roundToTenth(value: number): number {
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = round1(value);
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 

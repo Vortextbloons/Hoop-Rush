@@ -27,6 +27,7 @@ import {
 } from '../schemas/havoc-multiplayer-record.ts';
 import { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
+import { makeStoredParser } from './save-envelope.ts';
 import {
   appendRoomCommandRows,
   averageDraftOverall,
@@ -41,6 +42,16 @@ import {
   rowsWhereEqualsSorted,
   saveActiveVerification,
 } from './support.ts';
+
+const parseStored = makeStoredParser(
+  'havoc multiplayer save',
+  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+);
+const parseActive = (row: unknown) => parseStored(storedHavocMultiplayerActiveSchema, row);
+const parseCommandRow = (row: unknown) => parseStored(storedHavocMultiplayerCommandRowSchema, row);
+const parseResultRow = (row: unknown) => parseStored(storedHavocMultiplayerResultRowSchema, row);
+const parseCompleted = (row: unknown) => parseStored(storedHavocMultiplayerCompletedSchema, row);
+const parseHistory = (row: unknown) => parseStored(storedHavocMultiplayerHistoryIndexSchema, row);
 
 function commandRowMatches(
   stored: StoredHavocMultiplayerCommandRow,
@@ -95,9 +106,7 @@ export class DexieHavocMultiplayerRepository {
     await this.db.havocMultiplayerActive.put(record);
   }
   async loadActive(roomId: string): Promise<StoredHavocMultiplayerActive | null> {
-    return getParsedRecord(this.db.havocMultiplayerActive, roomId, (record) =>
-      storedHavocMultiplayerActiveSchema.parse(record),
-    );
+    return getParsedRecord(this.db.havocMultiplayerActive, roomId, parseActive);
   }
   async appendCommands(
     roomId: string,
@@ -121,24 +130,18 @@ export class DexieHavocMultiplayerRepository {
         storedAtIso,
       });
     });
-    await appendRoomCommandRows(
-      this.db.havocMultiplayerCommands,
-      roomId,
-      rows,
-      (row) => storedHavocMultiplayerCommandRowSchema.parse(row),
-      {
-        identityOf: (row) => row.commandId,
-        matches: commandRowMatches,
-        conflict: (kind, row) =>
-          kind === 'identity'
-            ? new Error(
-                `appendCommands: conflicting command ${String(row.commandId)} in room ${roomId}`,
-              )
-            : new Error(
-                `appendCommands: conflicting command at ordinal ${String(row.ordinal)} in room ${roomId}`,
-              ),
-      },
-    );
+    await appendRoomCommandRows(this.db.havocMultiplayerCommands, roomId, rows, parseCommandRow, {
+      identityOf: (row) => row.commandId,
+      matches: commandRowMatches,
+      conflict: (kind, row) =>
+        kind === 'identity'
+          ? new Error(
+              `appendCommands: conflicting command ${String(row.commandId)} in room ${roomId}`,
+            )
+          : new Error(
+              `appendCommands: conflicting command at ordinal ${String(row.ordinal)} in room ${roomId}`,
+            ),
+    });
   }
   async loadCommands(roomId: string): Promise<HavocMultiplayerCommand[]> {
     const rows = await rowsWhereEqualsSorted(
@@ -148,7 +151,7 @@ export class DexieHavocMultiplayerRepository {
       'ordinal',
     );
     return rows.map((row) => {
-      const parsed = storedHavocMultiplayerCommandRowSchema.parse(row);
+      const parsed = parseCommandRow(row);
       return havocMultiplayerCommandSchema.parse({
         schemaVersion: HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
         commandId: parsed.commandId,
@@ -164,7 +167,7 @@ export class DexieHavocMultiplayerRepository {
     await putResultPreservingVerified({
       table: this.db.havocMultiplayerResults,
       key,
-      parse: (row) => storedHavocMultiplayerResultRowSchema.parse(row),
+      parse: parseResultRow,
       build: (verified) =>
         storedHavocMultiplayerResultRowSchema.parse({
           ...validated,
@@ -181,7 +184,7 @@ export class DexieHavocMultiplayerRepository {
       roomId,
       'gameNumber',
     );
-    return rows.map((row) => storedHavocMultiplayerResultRowSchema.parse(row));
+    return rows.map(parseResultRow);
   }
   async saveVerification(
     roomId: string,
@@ -193,9 +196,12 @@ export class DexieHavocMultiplayerRepository {
       [this.db.havocMultiplayerActive, this.db.havocMultiplayerResults],
       async () => {
         const priorRow = await this.db.havocMultiplayerActive.get(roomId);
-        const prior = priorRow ? storedHavocMultiplayerActiveSchema.parse(priorRow) : null;
-        await saveActiveVerification(this.db.havocMultiplayerActive, roomId, verification, (row) =>
-          storedHavocMultiplayerActiveSchema.parse(row),
+        const prior = priorRow ? parseActive(priorRow) : null;
+        await saveActiveVerification(
+          this.db.havocMultiplayerActive,
+          roomId,
+          verification,
+          parseActive,
         );
         const verifiedDigests = new Set(verification.map((entry) => entry.resultDigest));
         const series = prior?.snapshot.series ?? null;
@@ -216,11 +222,11 @@ export class DexieHavocMultiplayerRepository {
               'roomId',
               roomId,
             )) {
-              const parsedRow = storedHavocMultiplayerResultRowSchema.parse(row);
+              const parsedRow = parseResultRow(row);
               await putResultVerifiedFlagIfChanged(
                 this.db.havocMultiplayerResults,
                 [roomId, parsedRow.gameNumber],
-                (stored) => storedHavocMultiplayerResultRowSchema.parse(stored),
+                parseResultRow,
                 (parsed) => verifiedDigests.has(parsed.resultDigest),
               );
             }
@@ -232,7 +238,7 @@ export class DexieHavocMultiplayerRepository {
           await putResultVerifiedFlagIfChanged(
             this.db.havocMultiplayerResults,
             [roomId, gameNumber],
-            (row) => storedHavocMultiplayerResultRowSchema.parse(row),
+            parseResultRow,
             (parsed) => verifiedDigests.has(parsed.resultDigest),
           );
         }
@@ -275,7 +281,7 @@ export class DexieHavocMultiplayerRepository {
         const participant = binding ? profileBindingSchema.parse(binding).participantId : undefined;
         if (participant) {
           const activeRow = await this.db.havocMultiplayerActive.get(roomId);
-          const active = activeRow ? storedHavocMultiplayerActiveSchema.parse(activeRow) : null;
+          const active = activeRow ? parseActive(activeRow) : null;
           const draft = active?.snapshot.draft;
           await recordSeriesCompletionProfile({
             profiles: new DexieProfileRepository(this.db),
@@ -290,7 +296,7 @@ export class DexieHavocMultiplayerRepository {
             ),
             loadGame: async (game) => {
               const row = await this.db.havocMultiplayerResults.get([roomId, game.gameNumber]);
-              const parsedRow = row ? storedHavocMultiplayerResultRowSchema.parse(row) : undefined;
+              const parsedRow = row ? parseResultRow(row) : undefined;
               const result = parsedRow?.result ?? null;
               const side = game.homeParticipantId === participant ? 'home' : 'away';
               return {
@@ -308,11 +314,9 @@ export class DexieHavocMultiplayerRepository {
     );
   }
   async loadCompleted(roomId: string): Promise<StoredHavocMultiplayerCompleted | null> {
-    return getParsedRecord(this.db.havocMultiplayerCompleted, roomId, (record) =>
-      storedHavocMultiplayerCompletedSchema.parse(record),
-    );
+    return getParsedRecord(this.db.havocMultiplayerCompleted, roomId, parseCompleted);
   }
   async listHistory(): Promise<StoredHavocMultiplayerHistoryIndex[]> {
-    return listCompletedHistory(this.db.havocMultiplayerHistory);
+    return (await listCompletedHistory(this.db.havocMultiplayerHistory)).map(parseHistory);
   }
 }

@@ -1,27 +1,15 @@
-import {
-  derivePlayoffPerformance,
-  loadPlayoffAdjustments,
-} from '../ratings/playoff-performance.ts';
-import { loadPostseasonEvidence } from '../ratings/overall-evidence.ts';
-import { readdirSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { z } from 'zod';
-import { hoopRushManifestSchema, minimumTeamGames, parsePool } from '@hoop-rush/data-contracts';
+import { join } from 'node:path';
 import {
   COHORT_NORMALIZATION_VERSION,
   DERIVATION_METHOD_VERSION,
   LINEAGE_RULE_VERSION,
   POSITION_NORMALIZATION_VERSION,
   RATINGS_VERSION,
-  POOL_SCHEMA_VERSION,
   REQUIRED_RATING_KEYS,
   SELECTION_SCORE_VERSION,
   SOURCE_VERSION,
-  overallForScore,
-  type OverallScale,
   franchiseEraPoolSchema,
-  coverageSummarySchema,
-  playerSeasonStatsSchema,
+  minimumTeamGames,
   provenanceMapSchema,
   ratingProfileSchema,
   reconstructedThreePointProfileSchema,
@@ -29,928 +17,152 @@ import {
   simulationRatingsSchema,
   simulationTendenciesSchema,
   summaryRatingsSchema,
-  unavailabilityReasonSchema,
-  type Confidence,
-  type CoverageSummary,
-  type PeakPlayerSeason,
-  type PlayerSeasonStats,
   type ProvenanceMap,
-  type RatingProfile,
-  type SimulationAnchors,
   type SimulationRatings,
   type SimulationTendencies,
-  type SummaryRatings,
-  type UnavailabilityReason,
 } from '@hoop-rush/data-contracts';
-import { playableSlotGroups } from '@hoop-rush/data-contracts';
-import { NBA_ROOT, PUBLIC_DATA, RAW_CACHE } from '../config.ts';
 import { DATA_VERSION } from '../data-version.ts';
 export { DATA_VERSION };
-import { refreshPlayersIndexInManifest } from '../manifest/index.ts';
-import {
-  clamp,
-  clampUnitInterval,
-  fileExists,
-  readJsonLoose,
-  safeFloat,
-  safeInt,
-  sha256FileWithRetry,
-  writeJson,
-  writeJsonRetry,
-} from '../json.ts';
-import { defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
-import { sortedJsonFiles } from '../shared/fs.ts';
-import { loadManifest, manifestPath, type PoolManifest as Manifest } from '../shared/manifest.ts';
-export { loadManifest, manifestPath } from '../shared/manifest.ts';
-export type { PoolIndexEntry, PoolManifest as Manifest } from '../shared/manifest.ts';
-import { buildPlayerPositions } from './positions.ts';
-import { positionOverrideFor } from '../positions/overrides.ts';
-import {
-  POSITION_LABEL_MAP,
-  normalizePositionLabels,
-  primaryPositionForSource,
-} from '../positions/normalize.ts';
 import { canonicalPlayerName } from '../identity.ts';
-import { derivePlayerRecord } from '../ratings/v2.ts';
-import {
-  loadOverallEvidence,
-  loadTeamRecords,
-  observedTeamRecord,
-} from '../ratings/overall-evidence.ts';
-import { getEra } from '../ratings/era.ts';
-import { loadRatingsModelArtifact } from '../ratings/artifact.ts';
-export { POSITION_LABEL_MAP, buildPlayerPositions, normalizePositionLabels };
+import { readJsonLoose, safeInt } from '../json.ts';
 import {
   LINEAGE_SEGMENTS,
   MODERN_SLOTS,
   firstSupportedSeason,
   resolveHistoricalIdentity,
 } from '../lineage.ts';
-function str(value: unknown): string {
-  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-    return String(value);
-  }
-  return '';
-}
-const seasonStatsInputSchema = z.looseObject({
-  playerExternalId: z.unknown().optional(),
-  gamesPlayed: z.unknown().optional(),
-  minutes: z.unknown().optional(),
-  points: z.unknown().optional(),
-  rebounds: z.unknown().optional(),
-  offensiveRebounds: z.unknown().optional(),
-  defensiveRebounds: z.unknown().optional(),
-  assists: z.unknown().optional(),
-  steals: z.unknown().optional(),
-  blocks: z.unknown().optional(),
-  turnovers: z.unknown().optional(),
-  fgm: z.unknown().optional(),
-  fga: z.unknown().optional(),
-  tpm: z.unknown().optional(),
-  tpa: z.unknown().optional(),
-  ftm: z.unknown().optional(),
-  fta: z.unknown().optional(),
-  per: z.unknown().optional(),
-  boxPlusMinus: z.unknown().optional(),
-  usageRate: z.unknown().optional(),
-  tsPct: z.unknown().optional(),
-  efgPct: z.unknown().optional(),
-});
-type SeasonStatsInput = z.infer<typeof seasonStatsInputSchema>;
-const stintInputSchema = z.looseObject({
-  playerExternalId: z.unknown().optional(),
-  teamExternalId: z.unknown().optional(),
-  gamesPlayed: z.unknown().optional(),
-  minutes: z.unknown().optional(),
-});
-type StintInput = z.infer<typeof stintInputSchema>;
-const rosterInputSchema = z.looseObject({
-  externalId: z.unknown().optional(),
-  playerExternalId: z.unknown().optional(),
-  firstName: z.unknown().optional(),
-  lastName: z.unknown().optional(),
-  position: z.unknown().optional(),
-  secondaryPositions: z.unknown().optional(),
-  heightInches: z.unknown().optional(),
-  weightLbs: z.unknown().optional(),
-  teamExternalId: z.unknown().optional(),
-  summaryRatings: z.unknown().optional(),
-  ratings: z.unknown().optional(),
-  tendencies: z.unknown().optional(),
-  anchors: z.unknown().optional(),
-  provenance: z.unknown().optional(),
-  ratingProfile: z.unknown().optional(),
-  selectionScore: z.unknown().optional(),
-});
-type RosterInput = z.infer<typeof rosterInputSchema>;
-const rawAnchorsSchema = z.looseObject({
-  fieldGoalPct: z.unknown().optional(),
-  threePointPct: z.unknown().optional(),
-  freeThrowPct: z.unknown().optional(),
-  threePointAttemptRate: z.unknown().optional(),
-  freeThrowAttemptRate: z.unknown().optional(),
-});
-type RawAnchors = z.infer<typeof rawAnchorsSchema>;
-export function poolDir(): string {
-  return join(PUBLIC_DATA, 'pools');
-}
-export const SCHEMA_VERSION = POOL_SCHEMA_VERSION;
-export const MIN_TEAM_GAMES = 40;
-export const CONFIDENCE_POLICY_VERSION = 'policy-v2';
-export const MAX_LOW_CONFIDENCE_SHARE = 0.4;
-export const MAX_LOW_CONFIDENCE_PLAYER_SHARE = 0.25;
-export function maxLowConfidenceShareFor(coverageBand: CoverageSummary['coverageBand']): number {
-  if (coverageBand === 'reconstructed') return 0.65;
-  if (coverageBand === 'late-historical') return 0.5;
-  return MAX_LOW_CONFIDENCE_SHARE;
-}
+import { refreshPlayersIndexInManifest } from '../manifest/index.ts';
+import { positionOverrideFor } from '../positions/overrides.ts';
+import { loadRatingsModelArtifact } from '../ratings/artifact.ts';
+import { loadPostseasonEvidence } from '../ratings/overall-evidence.ts';
+import {
+  derivePlayoffPerformance,
+  loadPlayoffAdjustments,
+} from '../ratings/playoff-performance.ts';
+import { buildPlayerPositions } from './positions.ts';
+import { sortedJsonFiles } from '../shared/fs.ts';
+import { loadManifest, type PoolManifest as Manifest } from '../shared/manifest.ts';
+export { loadManifest, manifestPath } from '../shared/manifest.ts';
+export type { PoolIndexEntry, PoolManifest as Manifest } from '../shared/manifest.ts';
 export {
   POSITION_NORMALIZATION_VERSION,
   RATINGS_VERSION,
   SELECTION_SCORE_VERSION,
 } from '@hoop-rush/data-contracts';
-export function loadCareerPositionLabels(): Map<string, Set<string>> {
-  const cachePath = join(RAW_CACHE, 'career-position-labels-v6.json');
-  if (fileExists(cachePath)) {
-    const raw = readJsonLoose(cachePath);
-    const parsed = careerLabelsSchema.safeParse(raw);
-    if (parsed.success) {
-      return new Map(Object.entries(parsed.data).map(([pid, labels]) => [pid, new Set(labels)]));
-    }
-    return new Map();
-  }
-  const labelsByPlayer = new Map<string, Set<string>>();
-  for (const seasonDir of listSeasonKeys()) {
-    const rosterPath = join(NBA_ROOT, seasonDir, 'roster.json');
-    if (!fileExists(rosterPath)) {
-      continue;
-    }
-    const rosterRaw = readJsonLoose(rosterPath);
-    const rosterParsed = z.array(careerRosterRowSchema).safeParse(rosterRaw);
-    for (const player of rosterParsed.success ? rosterParsed.data : []) {
-      const pid = str(player.externalId);
-      if (!pid) {
-        continue;
-      }
-      let labels = labelsByPlayer.get(pid);
-      if (!labels) {
-        labels = new Set();
-        labelsByPlayer.set(pid, labels);
-      }
-      labels.add(str(player.position));
-      if (Array.isArray(player.secondaryPositions)) {
-        for (const secondary of player.secondaryPositions) {
-          if (typeof secondary === 'string' && secondary !== '') {
-            labels.add(secondary);
-          }
-        }
-      }
-    }
-  }
-  const cacheObject = Object.fromEntries(
-    [...labelsByPlayer.entries()].map(([pid, labels]) => [pid, [...labels].sort()]),
-  );
-  writeJson(cachePath, cacheObject);
-  console.log(`  [OK] career position labels for ${String(labelsByPlayer.size)} players (cached)`);
-  return labelsByPlayer;
-}
-const careerLabelsSchema = z.record(z.string(), z.array(z.string()));
-const bbrefIdsSchema = z.record(z.string(), z.string());
-export type SeasonData = {
-  rosterByExtId: Record<string, RosterInput>;
-  stintsByTeam: Record<string, StintInput[]>;
-  statsByPlayer: Record<string, SeasonStatsInput>;
-};
-const seasonDataCache = new Map<string, SeasonData>();
-let fallbackRosterCache: Map<string, RosterInput> | null = null;
-let ratingsModelArtifactCache: ReturnType<typeof loadRatingsModelArtifact> | null = null;
-function currentRatingsModelArtifact(): ReturnType<typeof loadRatingsModelArtifact> {
-  ratingsModelArtifactCache ??= loadRatingsModelArtifact();
-  return ratingsModelArtifactCache;
-}
-const fallbackPoolPlayerSchema = z.looseObject({
-  playerExternalId: z.unknown().optional(),
-  firstName: z.unknown().optional(),
-  lastName: z.unknown().optional(),
-  positions: z.unknown().optional(),
-  heightInches: z.unknown().optional(),
-  weightLbs: z.unknown().optional(),
-  detailedRatings: z.unknown().optional(),
-  tendencies: z.unknown().optional(),
-  summaryRatings: z.unknown().optional(),
-  anchors: z.unknown().optional(),
-  provenance: z.unknown().optional(),
-  selectionScore: z.unknown().optional(),
-});
-const fallbackPoolFileSchema = z.looseObject({
-  players: z.array(fallbackPoolPlayerSchema).optional(),
-});
-const careerRosterRowSchema = z.looseObject({
-  externalId: z.unknown().optional(),
-  position: z.unknown().optional(),
-  secondaryPositions: z.unknown().optional(),
-});
-function refreshedFallbackPlayer(
-  player: RosterInput,
-  season: string,
-  stats: SeasonStatsInput,
-  playerExternalId: string,
-): RosterInput {
-  const position = primaryPositionForSource(str(player.position) || 'SF');
-  const height = player.heightInches;
-  const heightInches =
-    typeof height === 'number' && Number.isFinite(height) ? Math.trunc(height) : 78;
-  const derived = derivePlayerRecord({
-    season,
-    teamWinPct: observedTeamRecord(stats, player.teamExternalId, loadTeamRecords(season)),
-    position,
-    heightInches,
-    stats: {
-      ...stats,
-      ...loadOverallEvidence(season, currentRatingsModelArtifact().schemaVersion === 4).get(
-        playerExternalId,
-      ),
-    },
-    playerId: `p-${playerExternalId}`,
-    era: getEra(season),
-    artifact: currentRatingsModelArtifact(),
-  });
-  return {
-    ...player,
-    ratings: derived.ratings,
-    tendencies: derived.tendencies,
-    summaryRatings: derived.summaryRatings,
-    anchors: derived.anchors,
-    provenance: derived.provenance,
-    ratingProfile: derived.ratingProfile,
-  };
-}
-export function loadSeasonData(season: string): SeasonData {
-  const cached = seasonDataCache.get(season);
-  if (cached !== undefined) return cached;
-  const seasonDir = join(NBA_ROOT, season);
-  const rosterByExtId: Record<string, RosterInput> = {};
-  const rosterPath = join(seasonDir, 'roster.json');
-  if (fileExists(rosterPath)) {
-    const rosterRaw = readJsonLoose(rosterPath);
-    const rosterParsed = z.array(rosterInputSchema).safeParse(rosterRaw);
-    for (const player of rosterParsed.success ? rosterParsed.data : []) {
-      rosterByExtId[str(player.externalId)] = player;
-    }
-  }
-  const stintsByTeam: Record<string, StintInput[]> = {};
-  const stintsPath = join(seasonDir, 'stints.json');
-  if (fileExists(stintsPath)) {
-    const stintsRaw = readJsonLoose(stintsPath);
-    const stintsParsed = z.array(stintInputSchema).safeParse(stintsRaw);
-    for (const stint of stintsParsed.success ? stintsParsed.data : []) {
-      const teamId = str(stint.teamExternalId);
-      let stints = stintsByTeam[teamId];
-      if (!stints) {
-        stints = [];
-        stintsByTeam[teamId] = stints;
-      }
-      stints.push(stint);
-    }
-  }
-  const statsByPlayer: Record<string, SeasonStatsInput> = {};
-  const statsPath = join(seasonDir, 'season-stats.json');
-  if (fileExists(statsPath)) {
-    const statsRaw = readJsonLoose(statsPath);
-    const statsParsed = z.array(seasonStatsInputSchema).safeParse(statsRaw);
-    for (const row of statsParsed.success ? statsParsed.data : []) {
-      statsByPlayer[str(row.playerExternalId)] = row;
-    }
-  }
-  const data: SeasonData = { rosterByExtId, stintsByTeam, statsByPlayer };
-  seasonDataCache.set(season, data);
-  return data;
-}
-function loadFallbackRosterPlayers(): Map<string, RosterInput> {
-  if (fallbackRosterCache !== null) return fallbackRosterCache;
-  const byPlayer = new Map<string, RosterInput>();
-  for (const file of sortedJsonFiles(poolDir())) {
-    try {
-      const raw = readJsonLoose(join(poolDir(), file));
-      const parsed = fallbackPoolFileSchema.safeParse(raw);
-      if (!parsed.success || !Array.isArray(parsed.data.players)) continue;
-      for (const value of parsed.data.players) {
-        const playerExternalId = str(value.playerExternalId);
-        if (!playerExternalId) continue;
-        const positionsParsed = z
-          .looseObject({
-            primary: z.unknown().optional(),
-            secondary: z.unknown().optional(),
-          })
-          .safeParse(value.positions);
-        const positionsRaw = positionsParsed.success ? positionsParsed.data : undefined;
-        const primary = typeof positionsRaw?.primary === 'string' ? positionsRaw.primary : 'F';
-        const secondaryPositions = Array.isArray(positionsRaw?.secondary)
-          ? positionsRaw.secondary.filter(
-              (secondary): secondary is string => typeof secondary === 'string' && secondary !== '',
-            )
-          : [];
-        const candidate: RosterInput = {
-          externalId: playerExternalId,
-          firstName: value.firstName,
-          lastName: value.lastName,
-          position: primary,
-          secondaryPositions,
-          heightInches: value.heightInches,
-          weightLbs: value.weightLbs,
-          ratings: value.detailedRatings,
-          tendencies: value.tendencies,
-          summaryRatings: value.summaryRatings,
-          anchors: value.anchors,
-          provenance: value.provenance,
-          selectionScore: value.selectionScore,
-        };
-        const previous = byPlayer.get(playerExternalId);
-        if (
-          previous === undefined ||
-          Number(value.selectionScore ?? 0) > Number(previous.selectionScore ?? 0)
-        ) {
-          byPlayer.set(playerExternalId, candidate);
-        }
-      }
-    } catch {}
-  }
-  fallbackRosterCache = byPlayer;
-  return byPlayer;
-}
-export function defaultPoolWorkers(): number {
-  return defaultWorkerCount(7);
-}
-export interface PoolWorkerResult {
-  results: TargetBuildResult[];
-}
-export interface PoolWorkerData {
-  targets: Array<[string, string]>;
-  manifest: Manifest;
-  bbrefIds: Record<string, string>;
-  careerLabels: Array<[string, string[]]> | null;
-  withAssets: boolean;
-}
-export function partitionPoolTargets(
-  targets: ReadonlyArray<[string, string]>,
-  workers: number,
-): Array<Array<[string, string]>> {
-  const count = Math.max(1, Math.trunc(workers));
-  if (count <= 1 || targets.length <= 1) {
-    return [[...targets]];
-  }
-  const byEra = new Map<string, Array<[string, string]>>();
-  for (const target of targets) {
-    let group = byEra.get(target[1]);
-    if (group === undefined) {
-      group = [];
-      byEra.set(target[1], group);
-    }
-    group.push(target);
-  }
-  const chunks = [...byEra.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, group]) => group.slice());
-  while (chunks.length < count) {
-    let largest = -1;
-    let largestSize = 0;
-    for (let i = 0; i < chunks.length; i += 1) {
-      const size = chunks[i]?.length ?? 0;
-      if (size > largestSize) {
-        largest = i;
-        largestSize = size;
-      }
-    }
-    if (largestSize < 2) break;
-    const chunk = chunks[largest];
-    if (chunk === undefined) break;
-    const mid = Math.ceil(chunk.length / 2);
-    chunks.splice(largest, 1, chunk.slice(0, mid), chunk.slice(mid));
-  }
-  return chunks;
-}
-function runPoolChunk(
-  chunk: Array<[string, string]>,
-  manifest: Manifest,
-  bbrefIds: Record<string, string>,
-  careerLabels: Map<string, Set<string>>,
-  withAssets: boolean,
-): Promise<PoolWorkerResult> {
-  return runWorker<PoolWorkerResult>(new URL('./pool-worker.ts', import.meta.url), {
-    targets: chunk,
-    manifest,
-    bbrefIds,
-    careerLabels: [...careerLabels.entries()].map(
-      ([pid, labels]) => [pid, [...labels]] as [string, string[]],
-    ),
-    withAssets,
-  } satisfies PoolWorkerData);
-}
-function numFrom(value: unknown, fallback = 0): number {
-  return safeFloat(value, fallback);
-}
-function nullableFrom(value: unknown): number | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-  let n: number;
-  if (typeof value === 'string') {
-    const trimmed = value.trim();
-    if (trimmed === '') {
-      return null;
-    }
-    n = Number(trimmed);
-  } else {
-    n = Number(value);
-  }
-  if (Number.isNaN(n)) {
-    return null;
-  }
-  return n;
-}
-export type PoolStats = PlayerSeasonStats;
-function sanitizeShootingFamily(
-  made: number | null,
-  attempted: number | null,
-): { made: number | null; attempted: number | null } {
-  if (made === 0 && attempted === 0) return { made, attempted };
-  if (made !== null && (attempted === null || attempted <= 0 || made < 0 || made > attempted)) {
-    return { made: null, attempted: null };
-  }
-  if (attempted !== null && attempted <= 0) {
-    return { made: null, attempted: null };
-  }
-  return { made, attempted };
-}
-export function buildStats(seasonStats: unknown): PoolStats {
-  const parsed = seasonStatsInputSchema.safeParse(seasonStats);
-  const input: SeasonStatsInput = parsed.success ? parsed.data : {};
-  const truncNullable = (value: unknown): number | null => {
-    const n = nullableFrom(value);
-    return n === null ? null : Math.trunc(n);
-  };
-  const fieldGoals = sanitizeShootingFamily(truncNullable(input.fgm), truncNullable(input.fga));
-  const freeThrows = sanitizeShootingFamily(truncNullable(input.ftm), truncNullable(input.fta));
-  const threes = sanitizeShootingFamily(truncNullable(input.tpm), truncNullable(input.tpa));
-  const gamesPlayed = Math.trunc(numFrom(input.gamesPlayed));
-  let minutes: number | null = truncNullable(input.minutes);
-  const points = Math.trunc(numFrom(input.points));
-  if (minutes !== null && minutes > 0 && points / minutes > 1.5) {
-    minutes = null;
-  }
-  let offensiveRebounds = truncNullable(input.offensiveRebounds);
-  let defensiveRebounds = truncNullable(input.defensiveRebounds);
-  const rebounds = Math.trunc(numFrom(input.rebounds));
-  if (
-    offensiveRebounds !== null &&
-    defensiveRebounds !== null &&
-    offensiveRebounds + defensiveRebounds < 0.5 * rebounds
-  ) {
-    offensiveRebounds = null;
-    defensiveRebounds = null;
-  }
-  const tsPct = fieldGoals.attempted === null ? null : clampUnitInterval(nullableFrom(input.tsPct));
-  const efgPct =
-    fieldGoals.attempted === null ? null : clampUnitInterval(nullableFrom(input.efgPct));
-  const output = {
-    gamesPlayed,
-    minutes: minutes ?? 0,
-    points,
-    rebounds,
-    offensiveRebounds,
-    defensiveRebounds,
-    assists: Math.trunc(numFrom(input.assists)),
-    steals: truncNullable(input.steals),
-    blocks: truncNullable(input.blocks),
-    turnovers: truncNullable(input.turnovers),
-    fieldGoalsMade: fieldGoals.made ?? 0,
-    fieldGoalsAttempted: fieldGoals.attempted ?? 0,
-    threesMade: threes.made,
-    threesAttempted: threes.attempted,
-    freeThrowsMade: freeThrows.made ?? 0,
-    freeThrowsAttempted: freeThrows.attempted ?? 0,
-    per: nullableFrom(input.per),
-    boxPlusMinus: nullableFrom(input.boxPlusMinus),
-    usageRate: nullableFrom(input.usageRate),
-    tsPct,
-    efgPct,
-  };
-  return playerSeasonStatsSchema.parse(output);
-}
-const ANCHOR_UNIT_FIELDS = [
-  'fieldGoalPct',
-  'threePointPct',
-  'freeThrowPct',
-  'threePointAttemptRate',
-  'freeThrowAttemptRate',
-] as const;
-export function sanitizeAnchors<T extends RawAnchors>(anchors: T): T {
-  const out = { ...anchors };
-  for (const field of ANCHOR_UNIT_FIELDS) {
-    const value = out[field];
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      out[field] = clamp(value, 0, 1);
-    }
-  }
-  simulationAnchorsSchema.partial().safeParse(out);
-  return out;
-}
-export type SummaryRatingsRaw = Partial<
-  Pick<SummaryRatings, 'overallRating' | 'offenseRating' | 'defenseRating'>
->;
-const overallScoreProfileSchema = z.looseObject({
-  rawOverallScore: z.unknown().optional(),
-  canonicalOverall: z.unknown().optional(),
-});
-type OverallScoreInput = { ratingProfile?: unknown };
-export function rawOverallScoreFor(
-  player: OverallScoreInput,
-  summary: SummaryRatingsRaw | undefined,
-): number {
-  const profileParsed = overallScoreProfileSchema.safeParse(player.ratingProfile);
-  const profile = profileParsed.success ? profileParsed.data : undefined;
-  const raw = profile?.rawOverallScore;
-  if (typeof raw === 'number' && Number.isFinite(raw)) {
-    return raw;
-  }
-  const canonical = profile?.canonicalOverall;
-  if (typeof canonical === 'number' && Number.isFinite(canonical)) {
-    return canonical;
-  }
-  return safeFloat(summary?.overallRating);
-}
-export function selectionScore(peakScore: number): number {
-  return Math.round(peakScore * 10000) / 10000;
-}
-export type Candidate = {
-  season: string;
-  player: RosterInput;
-  stint: StintInput;
-  stats: SeasonStatsInput;
-};
-export function candidateKey(candidate: Candidate): readonly number[] {
-  const stint = candidate.stint;
-  const summaryParsed = summaryRatingsSchema.safeParse(candidate.player.summaryRatings);
-  const summary: SummaryRatingsRaw | undefined = summaryParsed.success
-    ? summaryParsed.data
-    : undefined;
-  const seasonStart = parseInt(candidate.season.split('-')[0] ?? '', 10);
-  const minutes = Math.trunc(numFrom(stint.minutes));
-  const games = Math.trunc(numFrom(stint.gamesPlayed));
-  return [
-    selectionScore(rawOverallScoreFor(candidate.player, summary)),
-    minutes,
-    games,
-    -seasonStart,
-  ];
-}
-function maxBy<T>(items: readonly T[], key: (item: T) => readonly number[]): T {
-  const first = items[0];
-  if (first === undefined) {
-    throw new Error('maxBy: empty list');
-  }
-  let best: T = first;
-  let bestKey = key(first);
-  for (const item of items.slice(1)) {
-    const itemKey = key(item);
-    if (compareSelectionKeys(itemKey, bestKey) > 0) {
-      best = item;
-      bestKey = itemKey;
-    }
-  }
-  return best;
-}
-export function compareSelectionKeys(a: readonly number[], b: readonly number[]): number {
-  for (let i = 0; i < a.length; i += 1) {
-    const av = a[i];
-    const bv = b[i];
-    if (av === undefined || bv === undefined) {
-      return 0;
-    }
-    if (av > bv) return 1;
-    if (av < bv) return -1;
-  }
-  return 0;
-}
-export type PoolOverallRow = {
-  playerId: string;
-  franchiseId: string;
-  seasonKey: string;
-  summaryRatings: SummaryRatings;
-  ratingProfile?: {
-    rawOverallScore?: number | null;
-    canonicalOverall?: number;
-    overallPercentile?: number;
-    overallCohortVersion?: string;
-    schemaVersion?: number;
-    modelVersion?: string;
-    overallDiagnostics?: RatingProfile['overallDiagnostics'];
-  } | null;
-  eraId?: string;
-  minutes?: number | null;
-};
-export const MINUTES_FLOOR_SAMPLE = 1500;
-export const MINUTES_FLOOR_OVERALL = 60;
-export interface PoolOverallDiagnostics {
-  totalRowCount: number;
-  rowsWithoutRawOverall: number;
-}
-export { overallBandForPercentile } from '@hoop-rush/data-contracts';
-function minutesOf(row: PoolOverallRow): number | null {
-  if (typeof row.minutes === 'number' && Number.isFinite(row.minutes)) return row.minutes;
-  const stats = (row as { stats?: { minutes?: unknown } }).stats;
-  const minutes = stats?.minutes;
-  return typeof minutes === 'number' && Number.isFinite(minutes) ? minutes : null;
-}
-export function minutesFloorOverall(overall: number, minutes: number | null): number {
-  if (minutes === null || minutes < MINUTES_FLOOR_SAMPLE) return overall;
-  return Math.max(MINUTES_FLOOR_OVERALL, overall);
-}
-function hasRawOverallScore(row: PoolOverallRow): boolean {
-  const raw = row.ratingProfile?.rawOverallScore;
-  return typeof raw === 'number' && Number.isFinite(raw);
-}
-export function normalizePoolOveralls(
-  rows: PoolOverallRow[],
-  scale?: OverallScale,
-): PoolOverallDiagnostics {
-  let rowsWithoutRawOverall = 0;
-  for (const row of rows) {
-    const profile = row.ratingProfile;
-    if (!hasRawOverallScore(row)) rowsWithoutRawOverall += 1;
-    const mapped =
-      scale && profile && (profile.schemaVersion ?? 0) >= 3 && hasRawOverallScore(row)
-        ? overallForScore(profile.rawOverallScore as number, scale)
-        : null;
-    row.summaryRatings.overallRating =
-      mapped?.overall ??
-      minutesFloorOverall(
-        profile?.canonicalOverall ?? row.summaryRatings.overallRating,
-        minutesOf(row),
-      );
-    if (mapped && profile && scale) {
-      profile.canonicalOverall = row.summaryRatings.overallRating;
-      profile.overallPercentile = mapped.percentile;
-      profile.overallCohortVersion = scale.version;
-    }
-  }
-  return { totalRowCount: rows.length, rowsWithoutRawOverall };
-}
-export function loadBbrefIds(): Record<string, string> {
-  const path = join(RAW_CACHE, 'bbref_ids.json');
-  if (!fileExists(path)) {
-    console.log('  [WARN] bbref_ids.json missing; run fetch_bbref_ids or run_all (no altIds)');
-    return {};
-  }
-  const raw = readJsonLoose(path);
-  const parsed = bbrefIdsSchema.safeParse(raw);
-  return parsed.success ? parsed.data : {};
-}
-export function loadExistingAssetAltIds(
-  franchiseId: string,
-  eraId: string,
-): Map<string, NonNullable<PeakPlayerSeason['altIds']>> {
-  const path = join(poolDir(), `${franchiseId}-${eraId}.json`);
-  if (!fileExists(path)) {
-    return new Map();
-  }
-  try {
-    const raw = readJsonLoose(path);
-    const previousPoolPlayerSchema = z.looseObject({
-      playerExternalId: z.string(),
-      altIds: z.unknown().optional(),
-    });
-    const previousPoolFileSchema = z.looseObject({
-      players: z.array(previousPoolPlayerSchema).optional(),
-    });
-    const previousAltIdsSchema = z.looseObject({
-      nbaHeadshotAvailable: z.boolean().optional(),
-      photoUrl: z.union([z.string(), z.null()]).optional(),
-    });
-    const parsed = previousPoolFileSchema.safeParse(raw);
-    if (!parsed.success || !Array.isArray(parsed.data.players)) return new Map();
-    const byExternalId = new Map<string, NonNullable<PeakPlayerSeason['altIds']>>();
-    for (const player of parsed.data.players) {
-      const altIdsParsed = previousAltIdsSchema.safeParse(player.altIds);
-      if (!altIdsParsed.success) continue;
-      const data = altIdsParsed.data;
-      if (data.nbaHeadshotAvailable === undefined && data.photoUrl === undefined) continue;
-      const out: NonNullable<PeakPlayerSeason['altIds']> = {};
-      if (data.nbaHeadshotAvailable !== undefined) {
-        out.nbaHeadshotAvailable = data.nbaHeadshotAvailable;
-      }
-      if (data.photoUrl !== undefined) {
-        out.photoUrl = data.photoUrl;
-      }
-      byExternalId.set(player.playerExternalId, out);
-    }
-    return byExternalId;
-  } catch (error) {
-    console.log(
-      `  [WARN] cannot read previous pool ${basename(path)}: ${(error as Error).message}`,
-    );
-    return new Map();
-  }
-}
-export type PoolPlayer = {
-  schemaVersion: number;
-  playerId: string;
-  franchiseId: string;
-  eraId: string;
-  seasonKey: string;
-  firstName: string;
-  lastName: string;
-  displayName: string;
-  playerExternalId: string;
-  altIds: Pick<
-    NonNullable<PeakPlayerSeason['altIds']>,
-    'bbref' | 'nbaHeadshotAvailable' | 'photoUrl'
-  > | null;
-  positions: Pick<
-    PeakPlayerSeason['positions'],
-    'primary' | 'secondary' | 'playable' | 'sourceLabels' | 'normalizationVersion'
-  >;
-  heightInches: PeakPlayerSeason['heightInches'];
-  weightLbs: PeakPlayerSeason['weightLbs'];
-  eligibility: Pick<
-    PeakPlayerSeason['eligibility'],
-    'minimumTeamGames' | 'teamGames' | 'teamMinutes'
-  >;
-  selectionScore: number;
-  selectionScoreVersion: string;
-  stats: PlayerSeasonStats;
-  historicalTeamIdentity: {
-    teamId: string;
-    displayName: string;
-    city: string;
-    abbreviation: string | null;
-    seasonKey: string;
-    lineageRuleVersion: string;
-  };
-  summaryRatings: SummaryRatings;
-  ratingProfile?: RatingProfile;
-  detailedRatings: SimulationRatings;
-  tendencies: SimulationTendencies;
-  anchors: SimulationAnchors;
-  provenance: ProvenanceMap;
-  source: Pick<
-    PeakPlayerSeason['source'],
-    | 'dataVersion'
-    | 'ratingsVersion'
-    | 'selectionScoreVersion'
-    | 'sourceVersion'
-    | 'derivationMethodVersion'
-    | 'lineageRuleVersion'
-  >;
-  reconstructedThreePoint?: PeakPlayerSeason['reconstructedThreePoint'];
-};
-export type Pool = {
-  schemaVersion: number;
-  dataVersion: string;
-  franchiseId: string;
-  eraId: string;
-  eligibility: {
-    minimumTeamGames: number;
-  };
-  coverageSummary: CoverageSummary;
-  players: PoolPlayer[];
-};
-export type PoolBuildFailure = {
-  reason: UnavailabilityReason;
-  detail: string;
-  firstSupportedSeason?: string;
-};
-function failure(
-  reason: UnavailabilityReason,
-  detail: string,
-  firstSupportedSeason?: string,
-): PoolBuildFailure {
-  return {
-    reason,
-    detail,
-    ...(firstSupportedSeason !== undefined ? { firstSupportedSeason } : {}),
-  };
-}
-export function coverageBandForSeasons(
-  seasons: readonly string[],
-): CoverageSummary['coverageBand'] {
-  const earliest = seasons.reduce((a, b) => (a < b ? a : b));
-  if (earliest >= '1996-97') return 'advanced-supported';
-  if (earliest >= '1979-80') return 'complete-box-derived';
-  if (earliest >= '1973-74') return 'late-historical';
-  return 'reconstructed';
-}
-export function legalLineupCovered(players: readonly PoolPlayer[]): boolean {
-  const slotGroupsOf = (player: PoolPlayer): readonly string[] =>
-    playableSlotGroups(player.positions.playable);
-  const guards = players.filter((p) => slotGroupsOf(p).includes('G'));
-  const forwards = players.filter((p) => slotGroupsOf(p).includes('F'));
-  const centers = players.filter((p) => slotGroupsOf(p).includes('C'));
-  if (guards.length < 2 || forwards.length < 2 || centers.length < 1) return false;
-  return true;
-}
-export function buildCoverageSummary(
-  players: readonly PoolPlayer[],
-  seasons: readonly string[],
-): CoverageSummary {
-  const requiredFields = players.flatMap((player) => [
-    ...Object.keys(player.detailedRatings),
-    ...Object.keys(player.tendencies),
-    ...Object.keys(player.anchors),
-  ]);
-  let lowConfidence = 0;
-  const observedFamilies = new Set<string>();
-  const derivedFamilies = new Set<string>();
-  const estimatedFamilies = new Set<string>();
-  const reconstructedFamilies = new Set<string>();
-  const missingCategories = new Set<string>();
-  for (const player of players) {
-    for (const [field, provenance] of Object.entries(player.provenance)) {
-      if (provenance.kind === 'observed') observedFamilies.add(fieldFamily(field));
-      else if (provenance.kind === 'derived') derivedFamilies.add(fieldFamily(field));
-      else if (provenance.kind === 'reconstructed') reconstructedFamilies.add(fieldFamily(field));
-      else estimatedFamilies.add(fieldFamily(field));
-      if (provenance.sourceStatus === 'not-applicable') {
-        missingCategories.add(fieldFamily(field));
-      }
-    }
-    if (player.provenance['threePoint']?.sourceStatus === 'not-applicable') {
-      missingCategories.add('three-point');
-    }
-  }
-  for (const field of requiredFields) {
-    const provenance = players[0]?.provenance[field];
-    if (provenance !== undefined && provenance.confidence === 'low') lowConfidence += 1;
-  }
-  const lowConfidenceShare = requiredFields.length > 0 ? lowConfidence / requiredFields.length : 0;
-  return {
-    coverageBand: coverageBandForSeasons(seasons),
-    observedFamilies: [...observedFamilies].sort(),
-    derivedFamilies: [...derivedFamilies].sort(),
-    estimatedFamilies: [...estimatedFamilies].sort(),
-    ...(reconstructedFamilies.size > 0
-      ? { reconstructedFamilies: [...reconstructedFamilies].sort() }
-      : {}),
-    missingCategories: [...missingCategories].sort(),
-    lowConfidenceShare: Math.round(lowConfidenceShare * 1000) / 1000,
-    policyVersion: CONFIDENCE_POLICY_VERSION,
-  };
-}
-function fieldFamily(field: string): string {
-  const tendency = field.startsWith('tendency:') ? field.slice('tendency:'.length) : field;
-  if (tendency === 'usageRate' || tendency === 'passRate' || tendency === 'shotRate')
-    return 'usage';
-  if (tendency.includes('Frequency') || tendency === 'threePointRate') return 'shot-mix';
-  if (tendency === 'freeThrowRate') return 'fouls';
-  if (tendency === 'turnoverRate') return 'turnovers';
-  if (tendency.includes('Rebound')) return 'rebounding';
-  if (tendency.includes('AttemptRate')) return 'defensive-events';
-  if (tendency.includes('Rate')) return 'usage';
-  if (field === 'threePoint' || field === 'midrange' || field === 'closeShot') return 'shooting';
-  if (field === 'insideScoring') return 'shooting';
-  if (field === 'freeThrow') return 'fouls';
-  if (field === 'passing' || field === 'ballHandling' || field === 'offensiveIq') return 'creation';
-  if (field.includes('Rebound')) return 'rebounding';
-  if (
-    field.includes('Defense') ||
-    field === 'defensiveIq' ||
-    field === 'steal' ||
-    field === 'block'
-  ) {
-    return 'defense';
-  }
-  if (field === 'speed' || field === 'strength' || field === 'vertical') return 'athleticism';
-  if (field === 'pointsPerGame') return 'scoring';
-  if (field === 'assistsPerGame') return 'playmaking';
-  if (field === 'stealsPerGame' || field === 'blocksPerGame') return 'defensive-events';
-  if (field === 'turnoversPerGame') return 'turnovers';
-  if (field.includes('Rebound')) return 'rebounding';
-  if (field === 'fieldGoalPct' || field === 'threePointPct' || field === 'freeThrowPct')
-    return 'shooting';
-  if (field.includes('AttemptRate')) return 'shot-mix';
-  return tendency;
-}
-function asNumberOrNull(value: unknown): number | null {
-  if (typeof value === 'number') {
-    return value;
-  }
-  return null;
-}
-function minutesUnobservedForPolicy(player: PoolPlayer): boolean {
-  return player.stats.minutes <= 0 && player.stats.gamesPlayed > 0;
-}
-function playerLowConfidenceShare(player: PoolPlayer): number {
-  const fields = [
-    ...Object.keys(player.detailedRatings),
-    ...Object.keys(player.tendencies),
-    ...Object.keys(player.anchors),
-  ];
-  let low = 0;
-  for (const field of fields) {
-    if (player.provenance[field]?.confidence === 'low') low += 1;
-  }
-  return fields.length > 0 ? low / fields.length : 0;
-}
+export { POSITION_LABEL_MAP, normalizePositionLabels } from '../positions/normalize.ts';
+export { buildPlayerPositions } from './positions.ts';
+import {
+  buildCoverageSummary,
+  legalLineupCovered,
+  maxLowConfidenceShareFor,
+  minutesUnobservedForPolicy,
+  playerLowConfidenceShare,
+  recordCoverageReport,
+} from './coverage.ts';
+import {
+  assertPoolValid,
+  defaultPoolWorkers,
+  partitionPoolTargets,
+  runPoolChunk,
+  updateManifest,
+  writePool,
+  type TargetBuildResult,
+} from './pool-io.ts';
+import {
+  CONFIDENCE_POLICY_VERSION,
+  MAX_LOW_CONFIDENCE_PLAYER_SHARE,
+  MIN_TEAM_GAMES,
+  SCHEMA_VERSION,
+  asNumberOrNull,
+  failure,
+  formatList,
+  listSeasonKeys,
+  numFrom,
+  poolDir,
+  rawAnchorsSchema,
+  str,
+  type Pool,
+  type PoolBuildFailure,
+  type PoolPlayer,
+} from './pool-shared.ts';
+import {
+  buildStats,
+  candidateKey,
+  maxBy,
+  normalizePoolOveralls,
+  rawOverallScoreFor,
+  sanitizeAnchors,
+  selectionScore,
+  type Candidate,
+  type SummaryRatingsRaw,
+} from './scoring.ts';
+import {
+  clearSeasonDataCache,
+  loadBbrefIds,
+  loadCareerPositionLabels,
+  loadExistingAssetAltIds,
+  loadFallbackRosterPlayers,
+  loadSeasonData,
+  refreshedFallbackPlayer,
+} from './sources.ts';
+export {
+  CONFIDENCE_POLICY_VERSION,
+  MAX_LOW_CONFIDENCE_PLAYER_SHARE,
+  MAX_LOW_CONFIDENCE_SHARE,
+  MIN_TEAM_GAMES,
+  SCHEMA_VERSION,
+  poolDir,
+} from './pool-shared.ts';
+export type { Pool, PoolBuildFailure, PoolPlayer, SeasonData } from './pool-shared.ts';
+export {
+  MINUTES_FLOOR_OVERALL,
+  MINUTES_FLOOR_SAMPLE,
+  buildStats,
+  candidateKey,
+  compareSelectionKeys,
+  minutesFloorOverall,
+  normalizePoolOveralls,
+  overallBandForPercentile,
+  rawOverallScoreFor,
+  sanitizeAnchors,
+  selectionScore,
+} from './scoring.ts';
+export type {
+  Candidate,
+  PoolOverallDiagnostics,
+  PoolOverallRow,
+  PoolStats,
+  SummaryRatingsRaw,
+} from './scoring.ts';
+export {
+  buildCoverageSummary,
+  classifyUnattempted,
+  coverageBandForSeasons,
+  coverageReportPath,
+  legalLineupCovered,
+  loadCoverageReport,
+  maxLowConfidenceShareFor,
+  recordCoverageReport,
+} from './coverage.ts';
+export type { CoverageReportEntry } from './coverage.ts';
+export {
+  loadBbrefIds,
+  loadCareerPositionLabels,
+  loadExistingAssetAltIds,
+  loadSeasonData,
+} from './sources.ts';
+export {
+  allPoolTargets,
+  assertPoolValid,
+  defaultPoolWorkers,
+  parsePoolTargets,
+  partitionPoolTargets,
+  updateManifest,
+  writePool,
+} from './pool-io.ts';
+export type { PoolWorkerData, PoolWorkerResult, TargetBuildResult } from './pool-io.ts';
+export type { Confidence } from '@hoop-rush/data-contracts';
+
 export function computePool(
   franchiseId: string,
   eraId: string,
@@ -1049,7 +261,7 @@ export function computePool(
     }
   }
   if (!keepSeasonCache) {
-    seasonDataCache.clear();
+    clearSeasonDataCache();
   }
   if (missingStints.length > 0) {
     console.log(`  [WARN] no stints for ${franchiseId} in: ${missingStints.join(', ')}`);
@@ -1310,77 +522,6 @@ export function computePool(
     players: playersOut,
   };
 }
-export function assertPoolValid(pool: Pool): void {
-  try {
-    parsePool(pool);
-  } catch (error) {
-    const message = error instanceof Error ? error.message : JSON.stringify(error);
-    throw new Error(`invalid pool ${pool.franchiseId}-${pool.eraId}: ${message}`);
-  }
-}
-export function writePool(pool: Pool): string {
-  const path = join(poolDir(), `${pool.franchiseId}-${pool.eraId}.json`);
-  writeJsonRetry(path, pool);
-  const digest = sha256FileWithRetry(path);
-  console.log(
-    `  [OK] wrote ${basename(path)} (${String(pool.players.length)} players, ${digest.slice(0, 12)}...)`,
-  );
-  return digest;
-}
-export function parsePoolTargets(raw: readonly string[]): Array<[string, string]> {
-  const targets: Array<[string, string]> = [];
-  for (const item of raw) {
-    const slash = item.split('/');
-    if (slash.length === 2 && slash[0] && slash[1]) {
-      targets.push([slash[0], slash[1]]);
-      continue;
-    }
-    const dash = item.lastIndexOf('-');
-    if (dash > 0) {
-      const franchiseId = item.slice(0, dash);
-      const eraId = item.slice(dash + 1);
-      if (franchiseId && /^\d{4}s$/.test(eraId)) {
-        targets.push([franchiseId, eraId]);
-        continue;
-      }
-    }
-    throw new Error(`invalid pool target '${item}' (expected franchiseId/eraId)`);
-  }
-  return targets;
-}
-export function allPoolTargets(manifest: Manifest = loadManifest()): Array<[string, string]> {
-  const packagedSeasons = new Set(listSeasonKeys());
-  const targets: Array<[string, string]> = [];
-  for (const slot of MODERN_SLOTS) {
-    for (const era of manifest.eras) {
-      const hasLineage = LINEAGE_SEGMENTS.some(
-        (segment) =>
-          segment.modernFranchiseId === slot.franchiseId &&
-          segment.validFromSeasonKey <= era.toSeasonKey &&
-          (segment.validThroughSeasonKey === undefined ||
-            segment.validThroughSeasonKey >= era.fromSeasonKey),
-      );
-      const overlaps =
-        hasLineage &&
-        [...packagedSeasons].some(
-          (season) => era.fromSeasonKey <= season && season <= era.toSeasonKey,
-        );
-      if (overlaps) {
-        targets.push([slot.franchiseId, era.eraId]);
-      }
-    }
-  }
-  return targets;
-}
-export interface TargetBuildResult {
-  entry: {
-    franchiseId: string;
-    eraId: string;
-    url: string;
-    contentHash: string;
-  } | null;
-  coverage: CoverageReportEntry;
-}
 export function buildPoolForTarget(
   franchiseId: string,
   eraId: string,
@@ -1492,7 +633,7 @@ export async function run(
   if (targets === null) {
     targets = [['lakers', '1990s']];
   }
-  seasonDataCache.clear();
+  clearSeasonDataCache();
   const manifest = loadManifest();
   const bbrefIds = loadBbrefIds();
   const careerLabels = loadCareerPositionLabels();
@@ -1534,117 +675,3 @@ export async function run(
   recordCoverageReport(results.map((result) => result.coverage));
   refreshPlayersIndexInManifest();
 }
-export function coverageReportPath(): string {
-  return join(PUBLIC_DATA, 'coverage-report.json');
-}
-const coverageReportEntrySchema = z.object({
-  franchiseId: z.string(),
-  eraId: z.string(),
-  status: z.enum(['available', 'unavailable']),
-  reason: unavailabilityReasonSchema.optional(),
-  detail: z.string().optional(),
-  firstSupportedSeason: z.string().optional(),
-  playerCount: z.number().optional(),
-  coverageSummary: coverageSummarySchema.optional(),
-});
-export type CoverageReportEntry = z.infer<typeof coverageReportEntrySchema>;
-export function loadCoverageReport(): CoverageReportEntry[] {
-  if (!fileExists(coverageReportPath())) return [];
-  const raw = readJsonLoose(coverageReportPath());
-  const parsed = z.array(coverageReportEntrySchema).safeParse(raw);
-  if (!parsed.success) return [];
-  return parsed.data;
-}
-export function recordCoverageReport(entries: CoverageReportEntry[]): void {
-  const existing = new Map(
-    loadCoverageReport().map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]),
-  );
-  for (const entry of entries) {
-    existing.set(`${entry.franchiseId}/${entry.eraId}`, entry);
-  }
-  const merged = [...existing.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, entry]) => entry);
-  writeJsonRetry(coverageReportPath(), merged);
-  console.log(
-    `  [OK] coverage report updated: ${String(merged.filter((e) => e.status === 'available').length)} available, ${String(merged.filter((e) => e.status === 'unavailable').length)} unavailable`,
-  );
-}
-export function classifyUnattempted(
-  franchiseId: string,
-  eraId: string,
-  manifest: Manifest,
-): PoolBuildFailure {
-  const era = manifest.eras.find((e) => e.eraId === eraId);
-  const eraHasLineage =
-    era === undefined
-      ? false
-      : LINEAGE_SEGMENTS.some(
-          (segment) =>
-            segment.modernFranchiseId === franchiseId &&
-            segment.validFromSeasonKey <= era.toSeasonKey &&
-            (segment.validThroughSeasonKey === undefined ||
-              segment.validThroughSeasonKey >= era.fromSeasonKey),
-        );
-  if (!eraHasLineage) {
-    const first = firstSupportedSeason(franchiseId);
-    return failure(
-      'no-franchise-history',
-      `no NBA history for ${franchiseId} between ${era?.fromSeasonKey ?? '?'} and ${era?.toSeasonKey ?? '?'}`,
-      first ?? undefined,
-    );
-  }
-  const hasSeasons = listSeasonKeys().some(
-    (season) => era !== undefined && era.fromSeasonKey <= season && season <= era.toSeasonKey,
-  );
-  if (!hasSeasons) {
-    return failure('source-incomplete', `no packaged seasons for era ${eraId}`);
-  }
-  return failure('insufficient-players', 'not attempted in the last coverage build');
-}
-export function updateManifest(
-  entries: Array<{
-    franchiseId: string;
-    eraId: string;
-    url: string;
-    contentHash: string;
-  }>,
-): void {
-  const manifest = loadManifest();
-  manifest.dataVersion = DATA_VERSION;
-  const existing = new Map(
-    manifest.pools.map((entry) => [`${entry.franchiseId}/${entry.eraId}`, entry]),
-  );
-  for (const entry of entries) {
-    existing.set(`${entry.franchiseId}/${entry.eraId}`, entry);
-  }
-  manifest.pools = [...existing.entries()]
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
-    .map(([, entry]) => entry);
-  const validated = hoopRushManifestSchema.safeParse(manifest);
-  if (!validated.success) {
-    const issue = validated.error.issues[0];
-    throw new Error(
-      `manifest fails validation: ${issue?.path.join('.') || '(root)'} ${issue?.message ?? 'unknown'}`,
-    );
-  }
-  writeJsonRetry(manifestPath(), manifest);
-  console.log(
-    `  [OK] manifest updated: ${String(manifest.pools.length)} pools, dataVersion ${DATA_VERSION}`,
-  );
-}
-function listSeasonKeys(): string[] {
-  return readdirSync(NBA_ROOT, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
-    .filter(
-      (name) =>
-        fileExists(join(NBA_ROOT, name, 'roster.json')) ||
-        fileExists(join(NBA_ROOT, name, 'stints.json')),
-    )
-    .sort();
-}
-function formatList(values: readonly string[]): string {
-  return `[${values.map((value) => `'${value}'`).join(', ')}]`;
-}
-export type { Confidence };

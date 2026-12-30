@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { eraIdSchema, franchiseIdSchema, seasonKeySchema, seedSchema } from './ids.ts';
 import { seasonDraftCandidateSchema } from './season-draft-catalog.ts';
+import { boxCountingTailShape } from './schema-primitives.ts';
 
 export const REWRITE_RUN_SCHEMA_VERSION = 1;
 export const REWRITE_WORKER_WIRE_SCHEMA_VERSION = 1;
@@ -241,11 +242,7 @@ export const rewritePlayerBoxSchema = z.object({
   points: nonnegativeInt,
   rebounds: nonnegativeInt,
   offRebounds: nonnegativeInt,
-  assists: nonnegativeInt,
-  steals: nonnegativeInt,
-  blocks: nonnegativeInt,
-  turnovers: nonnegativeInt,
-  fouls: nonnegativeInt,
+  ...boxCountingTailShape,
   fgm: nonnegativeInt,
   fga: nonnegativeInt,
   tpm: nonnegativeInt,

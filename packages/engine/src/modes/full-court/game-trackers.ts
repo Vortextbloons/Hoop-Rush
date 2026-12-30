@@ -1,0 +1,273 @@
+import type { SimulationPlayer } from '@hoop-rush/data-contracts';
+import { GameRecorder, type SideIndex } from '../../sim/recorder.ts';
+import {
+  applyLineupPairDeltas,
+  lineupFactKey,
+  lineupPairAccumulatorFor,
+  lineupPairFactOf,
+  type FullCourtLineupPairAccumulator,
+  type FullCourtLineupRowAccumulator,
+} from './lineup-facts.ts';
+import type {
+  FullCourtGameLineupFacts,
+  FullCourtGameResult,
+  FullCourtLineupFactRow,
+  FullCourtLineupPairFactRow,
+  FullCourtTapePlayerDelta,
+  FullCourtTeamResult,
+} from './game-runtime.ts';
+
+interface OpponentLineupFactRow {
+  readonly key: string;
+  readonly playerIds: readonly string[];
+  pointsAgainst: number;
+  defensivePossessions: number;
+}
+
+/**
+ * Accumulates the same lineup attribution the tape scanner performs, but only
+ * when facts are requested and without materializing one event object per trip.
+ */
+export class LineupFactTracker {
+  private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] =
+    [new Map<string, OpponentLineupFactRow>(), new Map<string, OpponentLineupFactRow>()];
+  private readonly scores: [number, number] = [0, 0];
+  private readonly pairRows = new Map<string, FullCourtLineupPairAccumulator>();
+
+  recordTrip(
+    homeUnit: readonly string[],
+    awayUnit: readonly string[],
+    offense: SideIndex,
+    ended: boolean,
+    homeScore: number,
+    awayScore: number,
+    deltas?: readonly FullCourtTapePlayerDelta[],
+  ): void {
+    const homeDelta = homeScore - this.scores[0];
+    const awayDelta = awayScore - this.scores[1];
+    this.scores[0] = homeScore;
+    this.scores[1] = awayScore;
+    const pair = this.pairRow(homeUnit, awayUnit);
+    pair.homePoints += homeDelta;
+    pair.awayPoints += awayDelta;
+    applyLineupPairDeltas(pair, homeUnit, deltas);
+    if (homeDelta !== 0) this.row(1, awayUnit).pointsAgainst += homeDelta;
+    if (awayDelta !== 0) this.row(0, homeUnit).pointsAgainst += awayDelta;
+    if (!ended) return;
+    if (offense === 0) {
+      pair.homePossessions += 1;
+      this.row(1, awayUnit).defensivePossessions += 1;
+    } else {
+      pair.awayPossessions += 1;
+      this.row(0, homeUnit).defensivePossessions += 1;
+    }
+  }
+
+  recordTechnical(
+    homeUnit: readonly string[],
+    awayUnit: readonly string[],
+    side: SideIndex,
+    made: boolean,
+  ): void {
+    if (!made) return;
+    const pair = this.pairRow(homeUnit, awayUnit);
+    if (side === 0) {
+      pair.homePoints += 1;
+      this.row(1, awayUnit).pointsAgainst += 1;
+    } else {
+      pair.awayPoints += 1;
+      this.row(0, homeUnit).pointsAgainst += 1;
+    }
+    this.scores[side] += 1;
+  }
+
+  finish(result: FullCourtGameResult): FullCourtGameLineupFacts {
+    return {
+      home: this.sideFacts(result.home, 0),
+      away: this.sideFacts(result.away, 1),
+      pairs: [...this.pairRows.values()].map(lineupPairFactOf),
+    };
+  }
+
+  private pairRow(
+    homeUnit: readonly string[],
+    awayUnit: readonly string[],
+  ): FullCourtLineupPairAccumulator {
+    return lineupPairAccumulatorFor(
+      this.pairRows,
+      lineupFactKey(homeUnit),
+      lineupFactKey(awayUnit),
+      homeUnit,
+      awayUnit,
+    );
+  }
+
+  private row(side: SideIndex, playerIds: readonly string[]): OpponentLineupFactRow {
+    const key = lineupFactKey(playerIds);
+    const rows = this.rows[side];
+    const existing = rows.get(key);
+    if (existing !== undefined) return existing;
+    const created: OpponentLineupFactRow = {
+      key,
+      playerIds: [...playerIds].sort(),
+      pointsAgainst: 0,
+      defensivePossessions: 0,
+    };
+    rows.set(key, created);
+    return created;
+  }
+
+  private sideFacts(team: FullCourtTeamResult, side: SideIndex): FullCourtLineupFactRow[] {
+    // Stints own the lineup's own minutes, points, and possessions; the tracker
+    // only contributes the opponent-side totals that need synchronized fives.
+    const rows = new Map<string, FullCourtLineupRowAccumulator>();
+    for (const stint of team.stints) {
+      const key = lineupFactKey(stint.playerIds);
+      let row = rows.get(key);
+      if (row === undefined) {
+        row = {
+          key,
+          playerIds: [...stint.playerIds].sort(),
+          seconds: 0,
+          offensivePossessions: 0,
+          defensivePossessions: 0,
+          pointsFor: 0,
+          pointsAgainst: 0,
+        };
+        rows.set(key, row);
+      }
+      row.seconds += stint.seconds;
+      row.pointsFor += stint.points;
+      row.offensivePossessions += stint.possessions;
+    }
+    for (const tracked of this.rows[side].values()) {
+      let row = rows.get(tracked.key);
+      if (row === undefined) {
+        row = {
+          key: tracked.key,
+          playerIds: tracked.playerIds,
+          seconds: 0,
+          offensivePossessions: 0,
+          defensivePossessions: 0,
+          pointsFor: 0,
+          pointsAgainst: 0,
+        };
+        rows.set(tracked.key, row);
+      }
+      row.pointsAgainst += tracked.pointsAgainst;
+      row.defensivePossessions += tracked.defensivePossessions;
+    }
+    return [...rows.values()].map((row) => ({
+      playerIds: row.playerIds,
+      seconds: row.seconds,
+      offensivePossessions: row.offensivePossessions,
+      defensivePossessions: row.defensivePossessions,
+      pointsFor: row.pointsFor,
+      pointsAgainst: row.pointsAgainst,
+    }));
+  }
+}
+
+/**
+ * Diffs the recorder between two tape writes so each possession carries only
+ * the players whose counters moved. Technical free throws are credited by their
+ * own tape event, so the next trip never repeats them.
+ */
+export class TripDeltaTracker {
+  readonly #previous: readonly [Int32Array, Int32Array];
+  readonly #playerIds: readonly [
+    readonly SimulationPlayer['playerId'][],
+    readonly SimulationPlayer['playerId'][],
+  ];
+
+  constructor(rosters: readonly [readonly SimulationPlayer[], readonly SimulationPlayer[]]) {
+    this.#previous = [
+      new Int32Array(rosters[0].length * 14),
+      new Int32Array(rosters[1].length * 14),
+    ];
+    this.#playerIds = [
+      rosters[0].map((player) => player.playerId),
+      rosters[1].map((player) => player.playerId),
+    ];
+  }
+
+  capture(recorder: GameRecorder): readonly FullCourtTapePlayerDelta[] | undefined {
+    let deltas: FullCourtTapePlayerDelta[] | undefined;
+    for (let side = 0; side < 2; side += 1) {
+      const players = recorder.players[side as 0 | 1];
+      const prev = this.#previous[side as 0 | 1];
+      const ids = this.#playerIds[side as 0 | 1];
+      for (let index = 0; index < players.length; index += 1) {
+        const player = players[index];
+        const playerId = ids[index];
+        if (player === undefined || playerId === undefined) continue;
+        const base = index * 14;
+        const c0 = player.points;
+        const c1 = player.fieldGoalMakes;
+        const c2 = player.fieldGoalAttempts;
+        const c3 = player.threeMakes;
+        const c4 = player.threeAttempts;
+        const c5 = player.freeThrowMakes;
+        const c6 = player.freeThrowAttempts;
+        const c7 = player.offensiveRebounds;
+        const c8 = player.defensiveRebounds;
+        const c9 = player.assists;
+        const c10 = player.steals;
+        const c11 = player.blocks;
+        const c12 = player.turnovers;
+        const c13 = player.fouls;
+        if (
+          c0 === prev[base] &&
+          c1 === prev[base + 1] &&
+          c2 === prev[base + 2] &&
+          c3 === prev[base + 3] &&
+          c4 === prev[base + 4] &&
+          c5 === prev[base + 5] &&
+          c6 === prev[base + 6] &&
+          c7 === prev[base + 7] &&
+          c8 === prev[base + 8] &&
+          c9 === prev[base + 9] &&
+          c10 === prev[base + 10] &&
+          c11 === prev[base + 11] &&
+          c12 === prev[base + 12] &&
+          c13 === prev[base + 13]
+        ) {
+          continue;
+        }
+        const line: FullCourtTapePlayerDelta['line'] = [
+          c0 - (prev[base] ?? 0),
+          c1 - (prev[base + 1] ?? 0),
+          c2 - (prev[base + 2] ?? 0),
+          c3 - (prev[base + 3] ?? 0),
+          c4 - (prev[base + 4] ?? 0),
+          c5 - (prev[base + 5] ?? 0),
+          c6 - (prev[base + 6] ?? 0),
+          c7 - (prev[base + 7] ?? 0),
+          c8 - (prev[base + 8] ?? 0),
+          c9 - (prev[base + 9] ?? 0),
+          c10 - (prev[base + 10] ?? 0),
+          c11 - (prev[base + 11] ?? 0),
+          c12 - (prev[base + 12] ?? 0),
+          c13 - (prev[base + 13] ?? 0),
+        ];
+        prev[base] = c0;
+        prev[base + 1] = c1;
+        prev[base + 2] = c2;
+        prev[base + 3] = c3;
+        prev[base + 4] = c4;
+        prev[base + 5] = c5;
+        prev[base + 6] = c6;
+        prev[base + 7] = c7;
+        prev[base + 8] = c8;
+        prev[base + 9] = c9;
+        prev[base + 10] = c10;
+        prev[base + 11] = c11;
+        prev[base + 12] = c12;
+        prev[base + 13] = c13;
+        if (deltas === undefined) deltas = [];
+        deltas.push({ playerId, line });
+      }
+    }
+    return deltas;
+  }
+}

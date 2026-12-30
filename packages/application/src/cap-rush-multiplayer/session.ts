@@ -14,7 +14,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { canonicalJson, playerIdSchema } from '@hoop-rush/data-contracts';
 import { CoalescedTask, SessionEvents } from '../runtime/index.ts';
-import { CommandRecovery } from '../multiplayer/command-execution.ts';
+import { CommandRecovery, executeMultiplayerCommand } from '../multiplayer/command-execution.ts';
 import {
   capRushMultiplayerLockDigest,
   capRushMultiplayerStateDigest,
@@ -39,6 +39,11 @@ const STALE_RETRY_SAFE: ReadonlySet<CapRushMultiplayerCommandPayload['kind']> = 
   'simulate-playoff-step',
 ]);
 const MAX_STALE_ATTEMPTS = 3;
+const STALE_RETRY_POLICY = {
+  intent: 'multiplayer-command',
+  conflict: 'resync-retry',
+  maxAttempts: MAX_STALE_ATTEMPTS,
+} as const;
 
 export interface CapRushMultiplayerSessionDeps {
   readonly transport: CapRushMultiplayerTransport;
@@ -474,28 +479,38 @@ export class CapRushMultiplayerSession {
       }
     }
     const commandId = this.recovery.id(payload, () => this.deps.newCommandId());
-    let receipt: CapRushMultiplayerCommandReceipt;
-    let attempts = 0;
-    for (;;) {
-      attempts += 1;
-      const revision = this.snapshot?.revision ?? 0;
-      receipt = await this.deps.transport.submitCommand({
+    let resynced = false;
+    const report = await executeMultiplayerCommand(
+      {
         roomId: this.deps.roomId,
         commandId,
         actorParticipantId: this.deps.seat,
-        expectedRevision: revision,
+        expectedRevision: this.snapshot?.revision ?? 0,
         payload,
-      });
-      if (
-        receipt.accepted ||
-        receipt.rejectionCode !== 'stale-revision' ||
-        !STALE_RETRY_SAFE.has(payload.kind) ||
-        attempts >= MAX_STALE_ATTEMPTS
-      )
-        break;
-      await this.refresh(false);
-      if (this.isDisposed()) return receipt;
-    }
+      },
+      {
+        submit: (command) => this.deps.transport.submitCommand(command),
+        classify: (receipt) => {
+          if (receipt.accepted) return 'accepted';
+          return receipt.rejectionCode === 'stale-revision' && STALE_RETRY_SAFE.has(payload.kind)
+            ? 'stale'
+            : 'rejected';
+        },
+        canRetry: () => !this.isDisposed(),
+        revise: (command) => ({
+          ...command,
+          expectedRevision: this.snapshot?.revision ?? 0,
+        }),
+        resync: async () => {
+          resynced = true;
+          await this.refresh(false);
+        },
+      },
+      STALE_RETRY_POLICY,
+    );
+    if (report.receipt === null) throw report.error;
+    const receipt = report.receipt;
+    if (resynced && this.isDisposed()) return receipt;
     this.recovery.settled(payload);
     if (!receipt.accepted) {
       this.error = receipt.rejectionCode;

@@ -28,6 +28,8 @@ import {
   calibrateSensitivityReportSchema,
 } from '../report-schemas.ts';
 import { buildInput, fixtureSeed, loadFixture, runSingleGame, UsageError } from './sim.ts';
+import { buildSensitivityFixture } from '../gen-fixtures.ts';
+import { simFixtureSchema } from '../fixture-schema.ts';
 import { lineupForTeam } from './challenge.ts';
 import { createPackagedData, resolveEraProfile } from './data-loader.ts';
 import { parseCount } from '../args.ts';
@@ -647,7 +649,7 @@ export function calibrateSensitivity(args: {
   const data = createPackagedData(args.manifest);
   const profile = resolveEraProfile(data, args.profile, args.era);
   const metrics = SENSITIVITY_FAMILIES.map((family) => {
-    const fixture = loadFixture(family.id);
+    const fixture = simFixtureSchema.parse(buildSensitivityFixture(family.id));
     const base = sampleMetric(family.id, profile, fixture, false, samples);
     const changed = sampleMetric(family.id, profile, fixture, true, samples);
     const pass = family.pass(base, changed);

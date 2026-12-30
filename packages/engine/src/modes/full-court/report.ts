@@ -15,6 +15,7 @@ import type {
   FullCourtTapeEvent,
 } from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
+import { round1 } from '../../domain/math.ts';
 import {
   addLineupTotals,
   applyLineupPairDeltas,
@@ -298,7 +299,7 @@ function pairAccumulatorFor(
 
 function roundToTenth(value: number): number {
   if (!Number.isFinite(value)) throw new Error('Full Court report produced a non-finite value');
-  const rounded = Math.round(value * 10) / 10;
+  const rounded = round1(value);
   return Object.is(rounded, -0) ? 0 : rounded;
 }
 

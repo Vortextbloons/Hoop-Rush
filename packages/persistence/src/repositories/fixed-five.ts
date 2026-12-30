@@ -20,12 +20,21 @@ import {
 } from '../schemas/fixed-five-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
+import { makeStoredParser } from './save-envelope.ts';
 import {
   deleteWhereEquals,
   getParsedRecord,
   listCompletedHistory,
   rowsWhereEqualsSorted,
 } from './support.ts';
+
+// No expectedVersion: command/history rows have no saveSchemaVersion envelope.
+const parseStored = makeStoredParser('fixed five save');
+const parseActive = (row: unknown) => parseStored(storedFixedFiveActiveSchema, row);
+const parseCommandRow = (row: unknown) => parseStored(storedFixedFiveCommandRowSchema, row);
+const parsePending = (row: unknown) => parseStored(storedFixedFivePendingResultSchema, row);
+const parseCompleted = (row: unknown) => parseStored(storedFixedFiveCompletedSchema, row);
+const parseHistory = (row: unknown) => parseStored(storedFixedFiveHistoryIndexSchema, row);
 export class DexieFixedFiveRepository {
   private readonly db: HoopRushDatabase;
   constructor(db: HoopRushDatabase) {
@@ -42,9 +51,7 @@ export class DexieFixedFiveRepository {
     await this.db.fixedFiveActive.put(record);
   }
   async loadActive(roomId: string): Promise<StoredFixedFiveActive | null> {
-    return getParsedRecord(this.db.fixedFiveActive, roomId, (row) =>
-      storedFixedFiveActiveSchema.parse(row),
-    );
+    return getParsedRecord(this.db.fixedFiveActive, roomId, parseActive);
   }
   async appendCommand(command: FixedFiveCommand): Promise<void> {
     const row = storedFixedFiveCommandRowSchema.parse({
@@ -77,7 +84,7 @@ export class DexieFixedFiveRepository {
       roomId,
       'ordinal',
     );
-    return rows.map((row) => storedFixedFiveCommandRowSchema.parse(row).command);
+    return rows.map((row) => parseCommandRow(row).command);
   }
   async savePendingResult(
     roomId: string,
@@ -94,9 +101,7 @@ export class DexieFixedFiveRepository {
     await this.db.fixedFivePendingResults.put(record);
   }
   async loadPendingResult(roomId: string): Promise<StoredFixedFivePendingResult | null> {
-    return getParsedRecord(this.db.fixedFivePendingResults, roomId, (row) =>
-      storedFixedFivePendingResultSchema.parse(row),
-    );
+    return getParsedRecord(this.db.fixedFivePendingResults, roomId, parsePending);
   }
   async clearPendingResult(roomId: string): Promise<void> {
     await this.db.fixedFivePendingResults.delete(roomId);
@@ -175,12 +180,10 @@ export class DexieFixedFiveRepository {
     );
   }
   async loadCompleted(roomId: string): Promise<StoredFixedFiveCompleted | null> {
-    return getParsedRecord(this.db.fixedFiveCompleted, roomId, (row) =>
-      storedFixedFiveCompletedSchema.parse(row),
-    );
+    return getParsedRecord(this.db.fixedFiveCompleted, roomId, parseCompleted);
   }
   async listHistory(): Promise<StoredFixedFiveHistoryIndex[]> {
-    return listCompletedHistory(this.db.fixedFiveHistory);
+    return (await listCompletedHistory(this.db.fixedFiveHistory)).map(parseHistory);
   }
 }
 export type FixedFiveRepository = DexieFixedFiveRepository;

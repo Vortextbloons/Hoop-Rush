@@ -9,7 +9,9 @@
     complete,
     ontoggle,
     onskip = null,
-    onreplay = null,
+    oncontinue = null,
+    continueLabel = null,
+    continueDisabled = false,
     speed = 4,
     onspeedchange = null,
     skipDisabled = false,
@@ -21,7 +23,10 @@
     complete: boolean;
     ontoggle: () => void;
     onskip?: (() => void) | null;
-    onreplay?: (() => void) | null;
+    /** Primary next-step action shown at the top once playback finishes. */
+    oncontinue?: (() => void) | null;
+    continueLabel?: string | null;
+    continueDisabled?: boolean;
     /** Current speed, shown as the active pill when `onspeedchange` is passed. */
     speed?: GamecastPlaybackSpeed;
     /** When passed, renders 1×/2×/4× speed pills that call this with the choice. */
@@ -38,8 +43,10 @@
 <div class="flex flex-wrap items-center gap-2">
   {@render leading?.()}
   {#if complete}
-    {#if onreplay !== null}
-      <Button {size} tone="secondary" onclick={onreplay}>Replay</Button>
+    {#if oncontinue !== null && continueLabel !== null}
+      <Button {size} tone="primary" disabled={continueDisabled} onclick={oncontinue}>
+        {continueLabel}
+      </Button>
     {/if}
   {:else}
     <Button {size} tone="secondary" onclick={ontoggle}>{paused ? 'Resume' : 'Pause'}</Button>

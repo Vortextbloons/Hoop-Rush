@@ -120,6 +120,7 @@ describe('Draft Duel ready check progression', () => {
       presentation: 'ratings',
       versions: defaultDraftDuelVersionLocks({
         catalogHash: contentHashSchema.parse('a'.repeat(64)),
+        engineVersion: 'draft-duel-web-v1',
       }),
     });
     roomId = created.snapshot.roomId;
@@ -173,9 +174,36 @@ describe('Draft Duel ready check progression', () => {
     vi.restoreAllMocks();
   });
 
+  // Stub assets whose version-lock fields mirror the room's locks, so
+  // DraftDuelSession.assertRoomVersions() passes on sync/resume.
+  function stubAssetsMatchingRoom(): DraftDuelAssets {
+    const lifecycle = session as unknown as SessionLifecycle;
+    const versions =
+      lifecycle.snapshot?.settings.versions ??
+      defaultDraftDuelVersionLocks({
+        catalogHash: contentHashSchema.parse('a'.repeat(64)),
+        engineVersion: 'draft-duel-web-v1',
+      });
+    return {
+      catalog: {
+        dataVersion: versions.dataVersion,
+        ratingsVersion: versions.ratingsVersion,
+        catalogVersion: versions.catalogVersion,
+        catalogHash: versions.catalogHash,
+        playerVersionIdVersion: versions.playerVersionIdVersion,
+        positionNormalizationVersion: versions.positionNormalizationVersion,
+        entries: [],
+        byPlayerId: new Map(),
+        byVersionId: new Map(),
+        playerIds: [],
+      },
+      profile: { profileVersion: versions.profileVersion },
+    } as unknown as DraftDuelAssets;
+  }
+
   function isolateSync(mockPersistence = true) {
     const lifecycle = session as unknown as SessionLifecycle;
-    lifecycle.assets = {} as DraftDuelAssets;
+    lifecycle.assets = stubAssetsMatchingRoom();
     vi.spyOn(lifecycle, 'rebuildDraft').mockImplementation(() => {});
     vi.spyOn(lifecycle, 'runGamePipeline').mockResolvedValue();
     if (mockPersistence) vi.spyOn(lifecycle, 'persistActive').mockResolvedValue();
@@ -361,6 +389,7 @@ describe('Draft Duel ready check progression', () => {
         presentation: 'ratings',
         versions: defaultDraftDuelVersionLocks({
           catalogHash: contentHashSchema.parse('a'.repeat(64)),
+          engineVersion: 'draft-duel-web-v1',
         }),
       });
       roomId = created.snapshot.roomId;
@@ -518,7 +547,7 @@ describe('Draft Duel ready check progression', () => {
       },
     ]);
     lifecycle.progress = options.progress ?? 1;
-    lifecycle.assets = {} as DraftDuelAssets;
+    lifecycle.assets = stubAssetsMatchingRoom();
     vi.spyOn(lifecycle, 'rebuildDraft').mockImplementation(() => {});
     vi.spyOn(lifecycle, 'runGamePipeline').mockResolvedValue();
     vi.spyOn(lifecycle, 'persistActive').mockResolvedValue();

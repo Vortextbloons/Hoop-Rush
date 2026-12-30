@@ -15,7 +15,7 @@ import { planLineupReposition } from '../domain/lineup-reposition.ts';
 import { projectBaseFive } from '../projection/base.ts';
 import { archetypeReferences, neutralReference } from '../projection/reference-lineups.ts';
 import { evaluateLineupFit } from './contextual-value.ts';
-import { mean } from '../domain/math.ts';
+import { mean, round1 } from '../domain/math.ts';
 
 export type DraftFitTier = 'best' | 'strong' | 'solid' | 'situational' | 'poor';
 export type DraftFitNeed = 'spacing' | 'creation' | 'defense' | 'rebounding' | 'balance';
@@ -132,10 +132,6 @@ function fillWithReference(
     return false;
   }
   return place(0) ? (five as SimulationPlayer[]) : null;
-}
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
 }
 
 function playerKey(player: SimulationPlayer): string {

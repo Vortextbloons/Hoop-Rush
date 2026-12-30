@@ -34,7 +34,10 @@ import {
   gamecastVisibleState,
   type GamecastVisibleState,
 } from '#lib/gamecast/gamecast-playback.js';
-import { draftDuelFeedLines, type DraftDuelFeedLine } from './draft-duel-broadcast-view';
+import {
+  gamecastFeedLines as draftDuelFeedLines,
+  type GamecastFeedLine as DraftDuelFeedLine,
+} from '#lib/gamecast/gamecast-broadcast-view.js';
 import { RoomPresenterCore } from '#lib/features/multiplayer/room-presenter-core.svelte.js';
 
 function otherParticipant(participantId: DraftDuelParticipantId): DraftDuelParticipantId {

@@ -1,5 +1,6 @@
 import type { LeaguePlayerTotals, PlayerBoxScore } from '@hoop-rush/data-contracts';
 import { franchiseIdSchema, playerIdSchema } from '@hoop-rush/data-contracts';
+import { trueShootingPct } from '../league/player-stats.ts';
 
 const DEFENSE_WEIGHTS = {
   steal: 0.6,
@@ -19,11 +20,22 @@ export function shotsUsed(box: PlayerBoxScore): number {
 }
 
 export function trueShooting(box: PlayerBoxScore): number {
-  const shots = shotsUsed(box);
-  return shots <= 0 ? 0 : box.points / (2 * shots);
+  return trueShootingPct(box.points, box.fieldGoals.attempted, box.freeThrows.attempted);
 }
 
-export function gameScore(box: PlayerBoxScore): number {
+interface GameScoreBox {
+  readonly points: number;
+  readonly fieldGoals: { readonly made: number; readonly attempted: number };
+  readonly freeThrows: { readonly made: number; readonly attempted: number };
+  readonly rebounds: { readonly offensive: number; readonly defensive: number };
+  readonly steals: number;
+  readonly assists: number;
+  readonly blocks: number;
+  readonly fouls: number;
+  readonly turnovers: number;
+}
+
+export function gameScore(box: GameScoreBox): number {
   return (
     box.points +
     0.4 * box.fieldGoals.made -

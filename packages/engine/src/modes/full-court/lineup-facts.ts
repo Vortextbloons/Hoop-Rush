@@ -1,5 +1,5 @@
 import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
-import type { FullCourtLineupPairFactRow, FullCourtTapePlayerDelta } from './game.ts';
+import type { FullCourtLineupPairFactRow, FullCourtTapePlayerDelta } from './game-runtime.ts';
 
 export interface FullCourtLineupTotals {
   seconds: number;

@@ -31,6 +31,7 @@ export interface RewriteWorkerRunner {
     profile: EraSimulationProfile,
     onProgress?: (progress: RewriteProgress) => void,
   ): Promise<RewriteRunState>;
+  cancel(): void;
   dispose(): void;
 }
 
@@ -67,6 +68,11 @@ export function createRewriteWorkerRunner(
       errorOf: (message) =>
         message.type === 'rewrite-error' ? new Error(`${message.code}: ${message.message}`) : null,
       drainOnError: true,
+      cancelRequest: {
+        schemaVersion: REWRITE_WORKER_WIRE_SCHEMA_VERSION,
+        type: 'rewrite-cancel',
+        requestId,
+      },
       handle: (message) => {
         if (message.type !== 'rewrite-progress') return;
         onProgress?.({
@@ -103,6 +109,9 @@ export function createRewriteWorkerRunner(
         },
         onProgress,
       );
+    },
+    cancel() {
+      transport.cancel();
     },
     dispose() {
       transport.dispose('rewrite worker runner disposed');

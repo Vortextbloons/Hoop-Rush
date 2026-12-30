@@ -25,6 +25,15 @@ export interface RoomSessionRepository<TVerification, TCompleted, TOutput> {
   complete(recap: TCompleted): Promise<void>;
 }
 
+export function roomVersionLocksMatch<TLocks extends object>(
+  locks: TLocks,
+  expected: Partial<TLocks>,
+): boolean {
+  return (Object.keys(expected) as Array<keyof TLocks>).every(
+    (key) => locks[key] === expected[key],
+  );
+}
+
 export function shouldCreateRematch(input: {
   participantId: RoomParticipantId | null;
   phase: string;

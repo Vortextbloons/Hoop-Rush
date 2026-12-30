@@ -8,6 +8,7 @@ import {
 import type { FullCourtGameResult } from './game.ts';
 import type { FullCourtPlayoffSeries } from './playoffs.ts';
 import { toPlayerGameStats } from './score.ts';
+import { trueShootingPct as canonicalTrueShootingPct } from '../../league/player-stats.ts';
 
 export type FullCourtNotableMomentCategory =
   | 'triple-double'
@@ -60,7 +61,7 @@ const DEFAULT_LEAGUE_MOMENTS_LIMIT = 15;
 
 function trueShootingPct(points: number, fga: number, fta: number): number | null {
   const denominator = 2 * (fga + 0.44 * fta);
-  return denominator > 0 ? (points / denominator) * 100 : null;
+  return denominator > 0 ? canonicalTrueShootingPct(points, fga, fta) * 100 : null;
 }
 
 function statLineFromBox(

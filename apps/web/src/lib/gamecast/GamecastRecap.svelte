@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import { Clock, ShieldAlert, ShieldCheck } from '@lucide/svelte';
   import type { HoopRushManifest, PlayerBoxScore, TeamResult } from '@hoop-rush/data-contracts';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
@@ -8,7 +7,13 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import type { BadgeTone } from '#lib/components/ui/types.js';
-  import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
+  import {
+    nextPlayerStatsSort,
+    sortPlayerStatRows,
+    type PlayerStatColumn,
+    type PlayerStatsSort,
+    type PlayerStatsTotals,
+  } from '#lib/components/player-stats-table.js';
   import { SLOT_LABELS } from '#lib/player-positions.js';
   import { initialsOf } from '#lib/branding.js';
   import { usagePct, usagePossessions } from '#lib/format.js';
@@ -32,13 +37,12 @@
     localReady,
     opponentReady = false,
     onready,
-    awaitingContinue,
-    oncontinue,
+    awaitingContinue = false,
+    oncontinue = () => {},
     onreplay = null,
     players = {},
     manifest = null,
     showSeries = true,
-    extras = null,
   }: {
     output: GamecastRecordedGame;
     series?: GamecastSeries | null;
@@ -50,15 +54,13 @@
     localReady: boolean;
     opponentReady?: boolean;
     onready: () => void;
-    awaitingContinue: boolean;
-    oncontinue: () => void;
+    awaitingContinue?: boolean;
+    oncontinue?: () => void;
     /** Local-only rewatch; never repeats the room's ready/continue action. */
     onreplay?: (() => void) | null;
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
     showSeries?: boolean;
-    /** Mode-specific recap details (e.g. Full Court rotation evidence). */
-    extras?: Snippet | null;
   } = $props();
 
   function playerOf(playerId: string): GamecastPlayer | null {
@@ -119,8 +121,11 @@
 
   type GamecastBoxRow = PlayerBoxScore & { slotIndex: number; teamUsage: number };
 
+  // Minutes lead by default so playing-time hierarchy is obvious at a glance.
+  let sort = $state<PlayerStatsSort>({ key: 'minutes', dir: 'desc' });
+
   const boxColumns: readonly PlayerStatColumn<GamecastBoxRow>[] = [
-    { key: 'minutes', label: 'MIN', value: (row) => row.minutes },
+    { key: 'minutes', label: 'MIN', value: (row) => row.minutes, sortValue: (row) => row.minutes },
     ...(gamecastBoxScoreColumns([
       'points',
       'rebounds',
@@ -139,6 +144,11 @@
           usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers),
           row.teamUsage,
         ),
+      sortValue: (row) =>
+        row.teamUsage <= 0
+          ? Number.NEGATIVE_INFINITY
+          : usagePossessions(row.fieldGoals.attempted, row.freeThrows.attempted, row.turnovers) /
+            row.teamUsage,
     },
   ];
 
@@ -153,7 +163,17 @@
         ),
       0,
     );
-    return panel.team.players.map((player, slotIndex) => ({ ...player, slotIndex, teamUsage }));
+    const rows = panel.team.players.map((player, slotIndex) => ({
+      ...player,
+      slotIndex,
+      teamUsage,
+    }));
+    return sortPlayerStatRows(
+      rows,
+      boxColumns,
+      sort,
+      (left, right) => left.slotIndex - right.slotIndex,
+    );
   }
 
   function totalsOf(panel: TeamPanel): PlayerStatsTotals<GamecastBoxRow> {
@@ -241,6 +261,11 @@
   data-verification={verification}
 >
   <header class="head">
+    {#if onreplay !== null}
+      <div class="head-replay">
+        <Button size="sm" tone="secondary" onclick={onreplay}>Watch again</Button>
+      </div>
+    {/if}
     <p class="ui-label" data-tone="muted">
       {seasonBroadcast
         ? `Head-to-head · Game ${String(output.gameNumber)}`
@@ -285,6 +310,15 @@
       </Badge>
       <p class="badge-detail">{verificationView.detail}</p>
     {/if}
+    <div class="head-actions">
+      {#if awaitingContinue}
+        <Button tone="primary" onclick={oncontinue}>Continue</Button>
+      {:else if !seasonBroadcast && !seriesOver && nextGameNumber !== null}
+        <Button tone="primary" disabled={localReady || !canReady} onclick={onready}>
+          {readyLabel}
+        </Button>
+      {/if}
+    </div>
   </header>
 
   <div class="box-grid">
@@ -309,6 +343,8 @@
             playerHeadCellClass="ui-stats-player-cell"
             playerTotalCellClass="ui-stats-player-cell"
             rowAttributes={() => ({ 'data-role': 'player-row' })}
+            {sort}
+            onSortChange={(column) => (sort = nextPlayerStatsSort(boxColumns, sort, column.key))}
           >
             {#snippet identity(row)}
               <span class="ui-stats-player">
@@ -343,61 +379,40 @@
     {/each}
   </div>
 
-  {#if extras !== null}
-    <div class="extras">{@render extras()}</div>
-  {/if}
-
-  <footer class="ready">
-    {#if seasonBroadcast}
-      <p class="ready-line">Season resumes automatically.</p>
-      {#if onreplay !== null}
-        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
-      {/if}
-    {:else if awaitingContinue}
-      <div class="ready-copy"></div>
-      {#if onreplay !== null}
-        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
-      {/if}
-      <Button tone="primary" onclick={oncontinue}>Continue</Button>
-    {:else if seriesOver}
-      <p class="ready-line">Series complete.</p>
-      {#if onreplay !== null}
-        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
-      {/if}
-    {:else if nextGameNumber !== null}
-      <div class="ready-copy">
-        <p class="ready-line">
-          {#if localReady && opponentReady}
-            Both players are ready. Starting Game {nextGameNumber}…
-          {:else if localReady}
-            You're ready. Waiting for your opponent.
-          {:else if opponentReady}
-            Your opponent is ready. Ready up to start Game {nextGameNumber}.
-          {:else}
-            Ready for Game {nextGameNumber}?
-          {/if}
-        </p>
-        {#if countdownLabel !== null}
-          <p class="countdown">
-            <Clock size={13} aria-hidden="true" />
-            Auto-start in <strong>{countdownLabel}</strong>
+  {#if seasonBroadcast || seriesOver || (!awaitingContinue && nextGameNumber !== null)}
+    <footer class="ready">
+      {#if seasonBroadcast}
+        <p class="ready-line">Season resumes automatically.</p>
+      {:else if seriesOver}
+        <p class="ready-line">Series complete.</p>
+      {:else if nextGameNumber !== null}
+        <div class="ready-copy">
+          <p class="ready-line">
+            {#if localReady && opponentReady}
+              Both players are ready. Starting Game {nextGameNumber}…
+            {:else if localReady}
+              You're ready. Waiting for your opponent.
+            {:else if opponentReady}
+              Your opponent is ready. Ready up to start Game {nextGameNumber}.
+            {:else}
+              Ready for Game {nextGameNumber}?
+            {/if}
           </p>
-        {/if}
-      </div>
-      {#if onreplay !== null}
-        <Button tone="secondary" onclick={onreplay}>Watch again</Button>
+          {#if countdownLabel !== null}
+            <p class="countdown">
+              <Clock size={13} aria-hidden="true" />
+              Auto-start in <strong>{countdownLabel}</strong>
+            </p>
+          {/if}
+        </div>
       {/if}
-      <Button tone="primary" disabled={localReady || !canReady} onclick={onready}>
-        {readyLabel}
-      </Button>
-    {:else}
-
-    {/if}
-  </footer>
+    </footer>
+  {/if}
 </Panel>
 
 <style>
   .head {
+    position: relative;
     display: grid;
     justify-items: center;
     gap: 0.3rem;
@@ -410,6 +425,29 @@
         transparent
       ),
       var(--color-surface-2);
+  }
+
+  .head:has(.head-replay) {
+    padding-top: 2.9rem;
+  }
+
+  .head-replay {
+    position: absolute;
+    top: 0.75rem;
+    right: 0.85rem;
+    z-index: 1;
+  }
+
+  .head-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+  }
+
+  .head-actions:empty {
+    display: none;
   }
 
   .head h3 {
@@ -503,17 +541,11 @@
     overflow-x: auto;
   }
 
-  .extras {
-    display: grid;
-    gap: 0.75rem;
-    padding: 0 0.85rem 0.85rem;
-  }
-
   .ready {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
+    justify-content: center;
     gap: 0.6rem 1rem;
     padding: 0.75rem 0.85rem;
     border-top: 1px solid var(--color-line-soft);
@@ -547,6 +579,14 @@
   @media (max-width: 860px) {
     .box-grid {
       grid-template-columns: minmax(0, 1fr);
+    }
+    .head:has(.head-replay) {
+      padding-top: 1.1rem;
+    }
+    .head-replay {
+      position: static;
+      justify-self: end;
+      margin-bottom: 0.25rem;
     }
   }
 </style>

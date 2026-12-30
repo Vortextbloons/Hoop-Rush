@@ -1,5 +1,4 @@
 import {
-  seasonDraftCatalogIdentityHash,
   type CapRushCatalogSource,
   type EraSimulationProfile,
   type HoopRushManifest,
@@ -8,6 +7,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { capRushLeagueFieldOf, type CapRushLeagueField } from '@hoop-rush/engine';
 import { cachedAssets } from '#lib/assets/cached-assets.js';
+import { seasonDraftCatalogSourceOf } from '#lib/assets/season-draft-catalog.js';
 import { getBracket, getEraSimulationProfile, getManifest } from '#lib/data.js';
 import { loadDraftCatalog } from '#lib/data-assets.js';
 
@@ -79,18 +79,12 @@ async function loadFullCourtAssetsUncached(
   loadPreamble: FullCourtAssetLoaders['loadPreamble'],
 ): Promise<FullCourtAssets> {
   const [catalog, preamble] = await Promise.all([loadCatalog(), loadPreamble()]);
-  const catalogEntry = preamble.manifest.draftCatalog;
-  if (catalogEntry === undefined || preamble.manifest.capRushBracket === undefined) {
-    throw new Error('The Full Court data assets are unavailable.');
-  }
-  const catalogSource: CapRushCatalogSource = {
-    catalogVersion: catalog.catalogVersion,
-    catalogHash: seasonDraftCatalogIdentityHash(catalogEntry),
-    dataVersion: catalog.dataVersion,
-    ratingsVersion: catalog.ratingsVersion,
-    playerVersionIdVersion: catalog.playerVersionIdVersion,
-    positionNormalizationVersion: catalog.positionNormalizationVersion,
-  };
+  const { catalogEntry, catalogSource } = seasonDraftCatalogSourceOf(
+    preamble.manifest,
+    catalog,
+    preamble.manifest.capRushBracket,
+    'The Full Court data assets are unavailable.',
+  );
   return {
     catalog,
     catalogSource,

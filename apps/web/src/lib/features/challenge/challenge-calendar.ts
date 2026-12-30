@@ -1,6 +1,7 @@
 import type { ChallengeRun } from '@hoop-rush/data-contracts';
 import {
   buildSeasonCalendarModel,
+  type SeasonCalendarEntryDraft,
   type SeasonCalendarGame,
   type SeasonCalendarMonth,
 } from '#lib/components/basketball/season-calendar.ts';
@@ -24,6 +25,8 @@ export interface ChallengeCalendarGame extends SeasonCalendarGame {
   readonly monthKey: string;
 }
 
+type ChallengeEntryDraft = SeasonCalendarEntryDraft & { readonly gameNumber: number };
+
 export interface ChallengeCalendarModel {
   readonly months: SeasonCalendarMonth[];
   readonly games: readonly ChallengeCalendarGame[];
@@ -39,7 +42,7 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
   const byGameNumber = new Map(run.games.map((game) => [game.gameNumber, game]));
   const nextGameNumber = run.games.length >= 82 ? null : run.games.length + 1;
 
-  const entries = [];
+  const entries: ChallengeEntryDraft[] = [];
   for (let slot = 1; slot <= 82; slot += 1) {
     const entry = run.bracket.schedule[slot - 1];
     const opponent = entry === undefined ? undefined : opponents.get(entry.opponentId);

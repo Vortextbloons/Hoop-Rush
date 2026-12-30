@@ -2,8 +2,6 @@
   import type { HoopRushManifest } from '@hoop-rush/data-contracts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
-  import type { LeagueTeamIdentity } from './league-team.js';
-
   let {
     displayName,
     metaLabel = null,
@@ -19,7 +17,7 @@
     displayName: string;
     metaLabel?: string | null;
     manifest?: HoopRushManifest | null;
-    identity?: LeagueTeamIdentity | null;
+    identity?: { readonly franchiseId: string; readonly teamExternalId: string } | null;
     isUserTeam?: boolean;
     userBadgeLabel?: string;
     recordLabel?: string | null;

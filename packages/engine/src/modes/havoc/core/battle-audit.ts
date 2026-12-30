@@ -12,7 +12,8 @@ import { havocBattleResultSchema } from '@hoop-rush/data-contracts';
 import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS } from '../../../sim/clock.ts';
 import type { SideIndex } from '../../../sim/recorder.ts';
 import { havocBattleGameInputDigest } from './battle-digests.ts';
-import { auditBattleSemanticStream, type AuditParticipantRecord } from './battle-audit-semantic.ts';
+import { auditBattleSemanticStream } from './battle-audit-semantic.ts';
+import type { AuditParticipantRecord } from './battle-audit-tape-reader.ts';
 
 const REGULATION_SECONDS = 4 * REGULATION_PERIOD_SECONDS;
 

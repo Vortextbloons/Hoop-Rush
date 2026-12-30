@@ -141,6 +141,26 @@ describe('rewrite worker runner', () => {
     runner.dispose();
   });
 
+  it('posts a rewrite-cancel request when cancelled', async () => {
+    const { runner, workers } = setup();
+    const pending = runner.simulateRegular(minimalState(), scenario, profile, 2);
+    runner.cancel();
+    expect(workers[0]?.posted[1]).toEqual({
+      schemaVersion: 1,
+      type: 'rewrite-cancel',
+      requestId: 'req-1',
+    });
+    workers[0]?.emit({
+      schemaVersion: 1,
+      type: 'rewrite-error',
+      requestId: 'req-1',
+      code: 'cancelled',
+      message: 'rewrite simulation cancelled',
+    });
+    await expect(pending).rejects.toThrow('cancelled: rewrite simulation cancelled');
+    runner.dispose();
+  });
+
   it('surfaces worker errors and replaces the worker for the next job', async () => {
     const { runner, workers } = setup();
     const failing = runner.simulatePlayoff(minimalState(), scenario, profile);

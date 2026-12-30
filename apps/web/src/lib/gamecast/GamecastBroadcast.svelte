@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Snippet } from 'svelte';
   import './gamecast-broadcast.css';
   import type { GameTapeStatLine, HoopRushManifest } from '@hoop-rush/data-contracts';
   import type { GamecastVisibleState } from './gamecast-playback';
@@ -12,7 +13,6 @@
     type GamecastLivePanelRow,
     type GamecastLivePanelSide,
   } from './GamecastLivePanels.svelte';
-  import type { BroadcastFeedRow } from './GamecastFeed.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import GamecastScoreboardHeader from './GamecastScoreboardHeader.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -33,6 +33,7 @@
     feed,
     players = {},
     manifest = null,
+    actions = null,
   }: {
     output: GamecastRecordedGame;
     visible: GamecastVisibleState;
@@ -41,6 +42,8 @@
     feed: GamecastFeedLine[];
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
+    /** Secondary controls pinned to the top-right of the scoreboard. */
+    actions?: Snippet | null;
   } = $props();
 
   const {
@@ -70,17 +73,6 @@
     if (player) return player.displayName;
     if (playerId) return playerId.replace(/^p-/, '#').slice(0, 7);
     return `Slot ${String(slot + 1)}`;
-  }
-
-  const playerIds = $derived(Object.keys(players));
-
-  function displaySummary(summary: string): string {
-    let text = summary;
-    for (const playerId of playerIds) {
-      const player = players[playerId];
-      if (player && text.includes(playerId)) text = text.split(playerId).join(player.displayName);
-    }
-    return text;
   }
 
   function playerRowsOf(
@@ -122,16 +114,6 @@
     lastTrip === null ? '—' : formatClock(Math.max(0, Math.floor(lastTrip.clockSeconds))),
   );
   const complete = $derived(progress >= 1);
-  const recentFeed = $derived([...feed].slice(-10).reverse());
-  const feedRows = $derived.by((): BroadcastFeedRow[] =>
-    recentFeed.map((line) => ({
-      ...line,
-      side: line.offense === localParticipantId ? 'local' : 'opponent',
-      team: line.offense === localParticipantId ? 'You' : 'Opp',
-      tag: feedTag(line),
-      summary: displaySummary(line.summary),
-    })),
-  );
   const possession = $derived(
     lastTrip === null
       ? null
@@ -157,15 +139,6 @@
     });
   });
 
-  function feedTag(line: GamecastFeedLine): string {
-    if (line.points >= 3) return '3PT';
-    if (line.points === 2) return 'BUCKET';
-    if (line.points === 1) return 'FT';
-    if (line.summary.includes('Turnover')) return 'TO';
-    if (line.summary.includes('Rebound')) return 'REB';
-    return '—';
-  }
-
   function teamLogoSlot(player: GamecastPlayer | null) {
     if (!player?.franchiseId || !manifest) return null;
     return (
@@ -174,12 +147,7 @@
   }
 </script>
 
-<GamecastLiveLayout
-  label={`Game ${String(output.gameNumber)} broadcast`}
-  {progress}
-  feed={feedRows}
-  feedCountLabel={`${feed.length} ${feed.length === 1 ? 'possession' : 'possessions'}`}
->
+<GamecastLiveLayout label={`Game ${String(output.gameNumber)} broadcast`} {progress}>
   {#snippet scoreboard()}
     <GamecastScoreboardHeader
       teams={[
@@ -193,6 +161,7 @@
       note={complete ? null : (possession ?? 'Tip-off soon')}
       quarterPips={{ count: 4, current: lastTrip?.period ?? 1 }}
       label={`Game ${String(output.gameNumber)} score`}
+      {actions}
     />
   {/snippet}
 

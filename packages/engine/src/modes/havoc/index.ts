@@ -1,23 +1,57 @@
-export * from './api.ts';
-export * from './aggregate.ts';
-export * from './audit.ts';
-export * from './catalog.ts';
-export * from './compatibility.ts';
-export * from './core/battle-adapters.ts';
-export * from './core/battle-digests.ts';
-export * from './core/battle-targets.ts';
-export * from './digests.ts';
-export * from './draft-commands.ts';
-export * from './game.ts';
-export * from './input.ts';
-export * from './mutations.ts';
-export * from './nicknames.ts';
-export * from './offers.ts';
-export * from './opponents.ts';
-export * from './physical.ts';
-export * from './run-commands.ts';
-export * from './state-digest.ts';
-export * from './transform.ts';
-export * from './comparison.ts';
-export * from './report.ts';
-export * from './multiplayer/index.ts';
+export type {
+  HavocLockSources,
+  HavocStoredGame,
+} from './api.ts';
+export { FoldHavocAggregate } from './aggregate.ts';
+export {
+  auditHavocBattleGame,
+  auditHavocGame,
+} from './audit.ts';
+export { AdaptHavocCatalog } from './catalog.ts';
+export {
+  soloToBattleInput,
+  soloToBattleResult,
+  soloToBattleTape,
+} from './core/battle-adapters.ts';
+export {
+  havocBattleGameInputDigest,
+  havocBattleGameResultDigest,
+  havocBattleGameTapeDigest,
+} from './core/battle-digests.ts';
+export {
+  havocGameInputDigest,
+  havocGameResultDigest,
+  havocGameSummaryOf,
+  havocGameTapeDigest,
+} from './digests.ts';
+export {
+  CreateHavocRunState,
+  createHavocCommandEnvironment,
+} from './draft-commands.ts';
+export type { HavocCommandEnvironment } from './draft-commands.ts';
+export {
+  HavocSimulationExhaustedError,
+  simulateAuditedHavocGame,
+  simulateHavocBattleGame,
+  simulateHavocGame,
+  simulateHavocSummaryGame,
+} from './game.ts';
+export { buildHavocGameInput } from './input.ts';
+export {
+  HAVOC_MUTATION_DEFINITIONS,
+  havocMutationDefinitionOf,
+  havocMutationIsTeamExclusive,
+} from './mutations.ts';
+export { buildHavocOpponentTeam } from './opponents.ts';
+export { ApplyHavocCommand } from './run-commands.ts';
+export { HavocStateDigest } from './state-digest.ts';
+export { compareHavocSeasons } from './comparison.ts';
+export { deriveHavocReport } from './report.ts';
+export {
+  buildHavocMultiplayerGameInput,
+  buildHavocMultiplayerTeam,
+  defaultHavocMultiplayerDraftSettings,
+  havocMultiplayerSeriesMvp,
+  havocMultiplayerTimeoutPick,
+  replayHavocMultiplayerDraft,
+} from './multiplayer/index.ts';

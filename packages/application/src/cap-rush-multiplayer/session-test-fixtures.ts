@@ -23,7 +23,7 @@ import {
   buildFixtureBracket,
   capRushTestCatalogSource,
 } from '@hoop-rush/test-fixtures';
-import { CapRushMultiplayerInMemoryTransport } from './in-memory-transport.ts';
+import { CapRushMultiplayerInMemoryTransport } from './in-memory-transport.test-support.ts';
 import { CapRushMultiplayerSession } from './session.ts';
 
 const ROOT = seedSchema.parse('abc123def4567890');

@@ -16,13 +16,9 @@ import {
   havocGameTapeSchema,
 } from './havoc-game.ts';
 import { havocBattleInputSchema, havocBattleTapeSchema } from './havoc-battle.ts';
+import { workerEnvelopeShape } from './command-envelope.ts';
 
 export const CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION = 6;
-
-const capRushWorkerBase = z.object({
-  schemaVersion: z.literal(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION),
-  requestId: z.string().min(1).max(64),
-});
 
 /**
  * A job either carries the validated locked inputs (the first job on a worker)
@@ -35,8 +31,8 @@ const capRushWorkerLockRequest = {
   runId: idSchema.optional(),
 };
 
-export const capRushWorkerSimulateRequestSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-simulate'),
+export const capRushWorkerSimulateRequestSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-simulate'),
   ...capRushWorkerLockRequest,
   startGame: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT),
   count: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT),
@@ -48,15 +44,15 @@ export const capRushWorkerSimulateRequestSchema = capRushWorkerBase.extend({
   backfillLeagueTo: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT).optional(),
 });
 
-export const capRushWorkerPlayoffsRequestSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-playoffs'),
+export const capRushWorkerPlayoffsRequestSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-playoffs'),
   ...capRushWorkerLockRequest,
   games: z.array(capRushPlayoffGamePlanSchema).min(1).max(8),
   includeTape: z.boolean().optional(),
 });
 
-export const capRushWorkerCancelRequestSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-cancel'),
+export const capRushWorkerCancelRequestSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-cancel'),
 });
 
 export const capRushWorkerRequestSchema = z
@@ -83,8 +79,8 @@ export const capRushWorkerRequestSchema = z
   );
 export type CapRushWorkerRequest = z.infer<typeof capRushWorkerRequestSchema>;
 
-export const capRushWorkerGameMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-game'),
+export const capRushWorkerGameMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-game'),
   cursor: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT),
   inputDigest: capRushDigestSchema,
   resultDigest: capRushDigestSchema,
@@ -104,15 +100,15 @@ export const capRushWorkerGameMessageSchema = capRushWorkerBase.extend({
 });
 export type CapRushWorkerGameMessage = z.infer<typeof capRushWorkerGameMessageSchema>;
 
-export const capRushWorkerLeagueGamesMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-league-games'),
+export const capRushWorkerLeagueGamesMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-league-games'),
   slot: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT),
   leagueGames: z.array(capRushLeagueGameSchema).min(1).max(15),
 });
 export type CapRushWorkerLeagueGamesMessage = z.infer<typeof capRushWorkerLeagueGamesMessageSchema>;
 
-export const capRushWorkerPlayoffGameMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-playoff-game'),
+export const capRushWorkerPlayoffGameMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-playoff-game'),
   game: capRushStoredPlayoffGameSchema,
   playback: z
     .object({
@@ -124,23 +120,23 @@ export const capRushWorkerPlayoffGameMessageSchema = capRushWorkerBase.extend({
 });
 export type CapRushWorkerPlayoffGameMessage = z.infer<typeof capRushWorkerPlayoffGameMessageSchema>;
 
-export const capRushWorkerProgressMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-progress'),
+export const capRushWorkerProgressMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-progress'),
   gamesCompleted: z.number().int().nonnegative(),
   gamesTotal: z.number().int().min(1),
 });
 export type CapRushWorkerProgressMessage = z.infer<typeof capRushWorkerProgressMessageSchema>;
 
-export const capRushWorkerCompleteMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-complete'),
+export const capRushWorkerCompleteMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-complete'),
   gamesDelivered: z.number().int().nonnegative(),
   cancelled: z.boolean(),
   lastCursor: z.number().int().min(0).max(CAP_RUSH_GAME_COUNT),
 });
 export type CapRushWorkerCompleteMessage = z.infer<typeof capRushWorkerCompleteMessageSchema>;
 
-export const capRushWorkerPlayoffsCompleteMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-playoffs-complete'),
+export const capRushWorkerPlayoffsCompleteMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-playoffs-complete'),
   gamesDelivered: z.number().int().nonnegative(),
   cancelled: z.boolean(),
 });
@@ -155,8 +151,8 @@ export const capRushWorkerErrorCodeSchema = z.enum([
   'lock-missing',
   'internal',
 ]);
-export const capRushWorkerErrorMessageSchema = capRushWorkerBase.extend({
-  type: z.literal('cap-rush-error'),
+export const capRushWorkerErrorMessageSchema = z.object({
+  ...workerEnvelopeShape(CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION, 'cap-rush-error'),
   code: capRushWorkerErrorCodeSchema,
   message: z.string().min(1).max(512),
   gameNumber: z.number().int().min(1).max(CAP_RUSH_GAME_COUNT).nullable(),

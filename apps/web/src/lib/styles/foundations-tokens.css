@@ -1,0 +1,191 @@
+/*
+ * Theme contract (see lib/components/ui/README.md):
+ * - Dark-only. The default theme is the original orange palette in app.css
+ *   @theme; every mode inherits it unless it is Rewrite or Havoc.
+ * - Mode skins: routes/+layout.svelte sets html[data-mode] from the route id
+ *   ('rewrite' | 'havoc' | 'default'). The skin redefines the shared
+ *   --color-* / --ui-* tokens, so the whole shell (body, header, focus
+ *   rings, scrollbars, selection) follows the active mode. Rewrite's skin
+ *   is below; Havoc's lives in havoc-tokens.css.
+ * - --bcast-* is the shared broadcast palette. --rw-* stays as a compatibility
+ *   alias layer for existing Rewrite components; --rw-accent / --rw-accent-2
+ *   are set inline by themeVars() (rewrite-presentation.ts) and consumed as
+ *   --bcast-accent / --bcast-accent-2 inside .broadcast-root.
+ */
+:root {
+  color-scheme: dark;
+
+  /* Broadcast palette */
+  --bcast-bg: #0c0d11;
+  --bcast-bg-chrome: #101116;
+  --bcast-bg-elev: #16171d;
+  --bcast-bg-panel: #1c1e26;
+  --bcast-bg-hover: #242731;
+  --bcast-line: rgb(255 255 255 / 0.11);
+  --bcast-line-soft: rgb(255 255 255 / 0.06);
+  --bcast-line-strong: rgb(255 255 255 / 0.2);
+  --bcast-ink: #f8f9fb;
+  --bcast-muted: #9ca3b0;
+  --bcast-dim: #6e7584;
+  --bcast-signal: #d4f536;
+  --bcast-signal-ink: #0b0d10;
+  --bcast-real: #f5b82e;
+  --bcast-home: #0d4b8c;
+  --bcast-home-bright: #1968b8;
+  --bcast-away: #8c1631;
+  --bcast-away-bright: #d61f47;
+  --bcast-good: #22c55e;
+  --bcast-warn: #f59e0b;
+  --bcast-bad: #ef4444;
+
+  /* Rewrite compatibility aliases (same values, older names). */
+  --rw-bg: var(--bcast-bg);
+  --rw-bg-chrome: var(--bcast-bg-chrome);
+  --rw-bg-elev: var(--bcast-bg-elev);
+  --rw-bg-panel: var(--bcast-bg-panel);
+  --rw-bg-hover: var(--bcast-bg-hover);
+  --rw-line: var(--bcast-line);
+  --rw-line-soft: var(--bcast-line-soft);
+  --rw-line-strong: var(--bcast-line-strong);
+  --rw-paper: var(--bcast-ink);
+  --rw-ink: var(--bcast-ink);
+  --rw-muted: var(--bcast-muted);
+  --rw-dim: var(--bcast-dim);
+  --rw-lime: var(--bcast-signal);
+  --rw-lime-ink: var(--bcast-signal-ink);
+  --rw-real: var(--bcast-real);
+  --rw-sim: var(--bcast-ink);
+  --rw-home: var(--bcast-home);
+  --rw-home-bright: var(--bcast-home-bright);
+  --rw-away: var(--bcast-away);
+  --rw-away-bright: var(--bcast-away-bright);
+  --rw-good: var(--bcast-good);
+  --rw-warn: var(--bcast-warn);
+  --rw-bad: var(--bcast-bad);
+  --rw-finals: #e8ee38;
+  --rw-finals-ink: #0c0e11;
+
+  /* Shell width shared by the app header and PageShell width="xl". */
+  --shell-max-width: 80rem;
+  --shell-width-full: 100%;
+  --ui-header-height: 3.5rem;
+  --ui-header-height-desktop: 4rem;
+
+  /* Uniform pill, chip, tab, field, and active-state constants. */
+  --ui-pill-radius: 999px;
+  --ui-chip-height: 2.25rem;
+  --ui-chip-height-touch: 2.5rem;
+  --ui-chip-padding-inline: 0.875rem;
+  --ui-chip-font-size: 0.6875rem;
+  --ui-chip-radius: var(--ui-pill-radius);
+  --ui-tab-height: 2.5rem;
+  --ui-tab-padding-inline: 0.9rem;
+  --ui-tab-radius: var(--ui-control-radius-sm);
+  --ui-active-bg: var(--color-primary);
+  --ui-active-fg: var(--color-primary-foreground);
+  --ui-active-border: var(--color-primary);
+  --ui-active-soft-bg: color-mix(in srgb, var(--color-primary) 12%, var(--color-surface-2));
+  --ui-active-soft-border: color-mix(in srgb, var(--color-primary) 45%, transparent);
+  --ui-active-soft-fg: var(--color-primary);
+  --ui-field-bg: var(--color-surface-2);
+  --ui-field-border: var(--color-line-soft);
+  --ui-field-border-hover: var(--color-line-strong);
+
+  --ui-focus: var(--color-ring);
+  --ui-badge-radius: var(--ui-pill-radius);
+  --ui-icon-radius: var(--ui-pill-radius);
+  --ui-control-height: 2.75rem;
+  --ui-control-height-sm: 2.25rem;
+  --ui-control-padding-inline: 1.25rem;
+  --ui-control-padding-inline-sm: 0.9rem;
+  --ui-control-gap: 0.5rem;
+  --ui-control-radius: 0.625rem;
+  --ui-control-radius-sm: 0.5rem;
+  --ui-control-bg: var(--color-surface-2);
+  --ui-control-fg: var(--color-foreground);
+  --ui-control-border: var(--color-border-strong);
+  --ui-control-font: var(--font-display);
+  --ui-control-size: 1rem;
+  --ui-control-size-sm: 0.8rem;
+  --ui-control-weight: 800;
+  --ui-control-tracking: 0.04em;
+  --ui-control-transform: uppercase;
+  --ui-control-hover-filter: brightness(1.06);
+  --ui-control-hover-transform: none;
+  --ui-primary-bg: var(--color-primary);
+  --ui-primary-fg: var(--color-primary-foreground);
+  --ui-primary-border: var(--color-primary);
+  --ui-secondary-bg: var(--color-surface-2);
+  --ui-secondary-fg: var(--color-foreground);
+  --ui-secondary-border: var(--color-border-strong);
+  --ui-ghost-bg: transparent;
+  --ui-ghost-fg: var(--color-muted-foreground);
+  --ui-ghost-border: transparent;
+  --ui-danger-bg: var(--color-destructive);
+  --ui-danger-fg: var(--color-destructive-foreground);
+  --ui-danger-border: var(--color-destructive);
+  --ui-disabled-opacity: 0.45;
+  --ui-panel-bg: var(--color-surface-1);
+  --ui-panel-radius: 0.875rem;
+  --ui-panel-line: var(--color-border);
+  --ui-panel-shadow: none;
+}
+
+/*
+ * Mode skins. The default (no attribute / data-mode='default') is the
+ * original orange app theme from app.css @theme. Only Rewrite and Havoc
+ * override the shell: Rewrite gets the full broadcast token set below;
+ * Havoc's navy skin lives in havoc-tokens.css. Every other mode inherits
+ * the default orange tokens unchanged.
+ */
+html[data-mode='rewrite'] {
+  --color-background: #0c0d11;
+  --color-foreground: #f8f9fb;
+  --color-card: #16171d;
+  --color-card-foreground: #f8f9fb;
+  --color-popover: #111218;
+  --color-popover-foreground: #f8f9fb;
+  --color-primary: #d4f536;
+  --color-primary-foreground: #0b0d10;
+  --color-secondary: #1e2029;
+  --color-secondary-foreground: #f8f9fb;
+  --color-muted: #1e2029;
+  --color-muted-foreground: #9ca3b0;
+  --color-accent: #f5b82e;
+  --color-accent-foreground: #0b0d10;
+  --color-destructive: #ef4444;
+  --color-destructive-foreground: #f8f9fb;
+  --color-border: rgb(255 255 255 / 0.11);
+  --color-input: #1e2029;
+  --color-ring: #d4f536;
+  --color-surface-1: #16171d;
+  --color-surface-2: #1c1e26;
+  --color-surface-3: #252833;
+  --color-line-soft: rgb(255 255 255 / 0.08);
+  --color-line-strong: rgb(255 255 255 / 0.2);
+  --color-border-strong: rgb(255 255 255 / 0.2);
+  --color-positive: #22c55e;
+  --color-negative: #ef4444;
+  --destructive: #ef4444;
+
+  /* Sharp broadcast geometry for the Rewrite shell */
+  --radius: 0.35rem;
+  --radius-xs: 0.18rem;
+  --radius-sm: 0.25rem;
+  --radius-md: 0.35rem;
+  --radius-lg: 0.5rem;
+  --radius-xl: 0.65rem;
+  --ui-control-radius: 0.25rem;
+  --ui-control-radius-sm: 0.2rem;
+  --ui-panel-radius: 0.35rem;
+  --ui-badge-radius: 0.2rem;
+  --ui-chip-radius: 0.2rem;
+  --ui-tab-radius: 0.2rem;
+  --ui-icon-radius: 0.25rem;
+  --ui-focus: #d4f536;
+  --ui-primary-bg: #d4f536;
+  --ui-primary-fg: #0b0d10;
+  --ui-primary-border: #d4f536;
+  --ui-panel-bg: #16171d;
+  --ui-panel-line: rgb(255 255 255 / 0.11);
+}

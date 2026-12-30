@@ -1,4 +1,3 @@
-import type { z } from 'zod';
 import {
   CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
   CAP_RUSH_MULTIPLAYER_VERSION,
@@ -12,7 +11,15 @@ import {
   type CapRushMultiplayerState,
 } from '@hoop-rush/data-contracts';
 import type { HoopRushDatabase } from './dexie.ts';
-import { commandRowsToAppend, listCompletedHistory, parseRecord } from './support.ts';
+import {
+  assertSaveSchemaVersion,
+  commandRowsToAppend,
+  deleteWhereEquals,
+  listCompletedHistory,
+  parseVersionedRecord,
+  rowsWhereEqualsSorted,
+  type ParseableSchema,
+} from './support.ts';
 import {
   storedCapRushMultiplayerActiveRowSchema,
   storedCapRushMultiplayerCommandRowSchema,
@@ -42,16 +49,16 @@ export interface CapRushMultiplayerCheckpointInput {
   readonly updatedAtIso: string;
 }
 
-function parseOrThrow<T>(schema: z.ZodType<T>, value: unknown): T {
-  return parseRecord(
+function parseStored<T>(schema: ParseableSchema<T>, row: unknown): T {
+  return parseVersionedRecord({
     schema,
-    value,
-    'stored cap rush multiplayer row',
-    () =>
-      new CapRushMultiplayerLoadError('malformed', 'stored cap rush multiplayer row is malformed'),
-  );
+    row,
+    label: 'stored cap rush multiplayer row',
+    expectedVersion: CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+    unsupported: (message) => new CapRushMultiplayerLoadError('unsupported', message),
+    corrupt: (message) => new CapRushMultiplayerLoadError('malformed', message),
+  });
 }
-
 export class DexieCapRushMultiplayerRepository {
   private readonly db: HoopRushDatabase;
 
@@ -62,17 +69,15 @@ export class DexieCapRushMultiplayerRepository {
   async loadActive(roomId: string): Promise<StoredCapRushMultiplayerActiveRow | null> {
     const row: unknown = await this.db.capRushMultiplayerActive.get(idSchema.parse(roomId));
     if (row === undefined) return null;
-    if (
-      typeof row !== 'object' ||
-      row === null ||
-      (row as { saveSchemaVersion?: unknown }).saveSchemaVersion !==
-        CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION
-    ) {
-      throw new CapRushMultiplayerLoadError(
-        'unsupported',
-        'this cap rush multiplayer room was saved with another save schema',
-      );
-    }
+    assertSaveSchemaVersion(
+      row,
+      CAP_RUSH_MULTIPLAYER_SAVE_SCHEMA_VERSION,
+      () =>
+        new CapRushMultiplayerLoadError(
+          'unsupported',
+          'this cap rush multiplayer room was saved with another save schema',
+        ),
+    );
     const protocol = (
       row as { snapshot?: { settings?: { versionLocks?: { multiplayerVersion?: unknown } } } }
     ).snapshot?.settings?.versionLocks?.multiplayerVersion;
@@ -81,7 +86,7 @@ export class DexieCapRushMultiplayerRepository {
         'unsupported',
         'This room uses the old Cap Rush multiplayer protocol. Leave the lobby and create a new Cap Rush match.',
       );
-    return parseOrThrow(storedCapRushMultiplayerActiveRowSchema, row);
+    return parseStored(storedCapRushMultiplayerActiveRowSchema, row);
   }
 
   async saveCheckpoint(input: CapRushMultiplayerCheckpointInput): Promise<void> {
@@ -158,19 +163,15 @@ export class DexieCapRushMultiplayerRepository {
   }
 
   async loadCommands(roomId: string, afterOrdinal = -1): Promise<CapRushMultiplayerCommand[]> {
-    const rows = await this.db.capRushMultiplayerCommands
-      .where('roomId')
-      .equals(roomId)
-      .and((row) => row.ordinal > afterOrdinal)
-      .toArray();
+    const rows = await rowsWhereEqualsSorted(
+      this.db.capRushMultiplayerCommands,
+      'roomId',
+      roomId,
+      'ordinal',
+    );
     return rows
-      .map((row) =>
-        parseOrThrow<StoredCapRushMultiplayerCommandRow>(
-          storedCapRushMultiplayerCommandRowSchema,
-          row,
-        ),
-      )
-      .sort((left, right) => left.ordinal - right.ordinal)
+      .filter((row) => row.ordinal > afterOrdinal)
+      .map((row) => parseStored(storedCapRushMultiplayerCommandRowSchema, row))
       .map((row) => ({
         schemaVersion: 1 as const,
         roomId: row.roomId,
@@ -213,13 +214,13 @@ export class DexieCapRushMultiplayerRepository {
         await this.db.capRushMultiplayerCompleted.put(completed);
         await this.db.capRushMultiplayerHistory.put(history);
         await this.db.capRushMultiplayerActive.delete(roomId);
-        await this.db.capRushMultiplayerCommands.where('roomId').equals(roomId).delete();
+        await deleteWhereEquals(this.db.capRushMultiplayerCommands, 'roomId', roomId);
       },
     );
   }
 
   async listHistory(): Promise<StoredCapRushMultiplayerHistoryRow[]> {
     const rows = await listCompletedHistory(this.db.capRushMultiplayerHistory);
-    return rows.map((row) => storedCapRushMultiplayerHistoryRowSchema.parse(row));
+    return rows.map((row) => parseStored(storedCapRushMultiplayerHistoryRowSchema, row));
   }
 }

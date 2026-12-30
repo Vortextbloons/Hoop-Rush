@@ -2,7 +2,6 @@
   import { onMount } from 'svelte';
   import GamecastLiveLayout from '#lib/gamecast/GamecastLiveLayout.svelte';
   import GamecastScoreboardHeader from '#lib/gamecast/GamecastScoreboardHeader.svelte';
-  import GamecastFeed, { type BroadcastFeedRow } from '#lib/gamecast/GamecastFeed.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import { initialsOf } from '#lib/branding.js';
@@ -25,11 +24,7 @@
     type GamecastLivePanelSide,
   } from '#lib/gamecast/GamecastLivePanels.svelte';
   import GamecastPlaybackControls from '#lib/gamecast/GamecastPlaybackControls.svelte';
-  import {
-    formatHavocClock,
-    havocPeriodLabel,
-    havocEventTextOf,
-  } from '#lib/features/havoc/havoc-presentation.js';
+  import { formatHavocClock, havocPeriodLabel } from '#lib/features/havoc/havoc-presentation.js';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
 
@@ -138,87 +133,38 @@
         : 'opponent',
   );
 
-  const FEED_TAIL = 18;
   let windowItems: readonly GamecastBattlePlaybackItem[] | null = null;
   let windowCursor = 0;
-  let windowTail: GamecastBattlePlaybackItem[] = [];
   let windowPossessions = { home: 0, away: 0 };
   let windowPossession: HavocBattleEvent | null = null;
-  // Playback only moves forward, so each tick appends the newly revealed items
-  // and drops the ones that scrolled out of the feed tail.
+  // Playback only moves forward, so each tick counts newly revealed possessions.
   const playbackWindow = $derived.by(() => {
     if (windowItems !== items) {
       windowItems = items;
       windowCursor = 0;
-      windowTail = [];
       windowPossessions = { home: 0, away: 0 };
       windowPossession = null;
     }
     const count = Math.min(items.length, cursor);
     if (count < windowCursor) {
       windowCursor = 0;
-      windowTail = [];
       windowPossessions = { home: 0, away: 0 };
       windowPossession = null;
     }
     for (let index = windowCursor; index < count; index += 1) {
-      const item = items[index];
-      if (item === undefined) continue;
-      windowTail.push(item);
-      const event = item.event;
-      if (event !== null && event.kind === 'possession-start') {
+      const event = items[index]?.event;
+      if (event !== null && event !== undefined && event.kind === 'possession-start') {
         windowPossessions[event.offenseSide] += 1;
         windowPossession = event;
       }
     }
-    if (windowTail.length > FEED_TAIL) windowTail.splice(0, windowTail.length - FEED_TAIL);
     windowCursor = count;
     return {
-      feed: windowTail.slice().reverse(),
       possessions: { ...windowPossessions },
       possession: windowPossession,
     };
   });
   const possession = $derived(playbackWindow.possession);
-  const possessionTotal = $derived(
-    playbackWindow.possessions.home + playbackWindow.possessions.away,
-  );
-  const feed = $derived(playbackWindow.feed);
-  const feedRows = $derived.by((): BroadcastFeedRow[] =>
-    feed.map((item) => {
-      const side =
-        item.scoring?.side ??
-        (item.event !== null && 'side' in item.event
-          ? item.event.side
-          : item.event?.kind === 'possession-start'
-            ? item.event.offenseSide
-            : null);
-      return {
-        key: item.key,
-        period: item.period,
-        clockSeconds: item.clockSeconds,
-        side: side === localSide ? ('local' as const) : ('opponent' as const),
-        team: side === null ? 'Game' : side === localSide ? 'You' : 'Opp',
-        tag:
-          item.scoring?.kind === 'adjustment'
-            ? 'ADJ'
-            : item.scoring?.kind === 'bonus'
-              ? 'BONUS'
-              : item.event?.kind === 'possession-start'
-                ? 'POSS'
-                : item.scoring !== null
-                  ? 'PTS'
-                  : 'PLAY',
-        summary:
-          item.event !== null
-            ? havocEventTextOf(item.event, context)
-            : item.scoring !== null
-              ? `${context.playerName(item.scoring.actorInstanceId)} ${item.scoring.kind}`
-              : '',
-        points: item.scoring?.points ?? 0,
-      };
-    }),
-  );
 
   const apronFacts = $derived.by(() => {
     if (playback === null) return [];
@@ -232,11 +178,7 @@
   onMount(() => playbackClock.start());
 </script>
 
-<GamecastLiveLayout
-  label="Cap Rush Simcast"
-  progress={playbackClock.progress}
-  feedCountLabel={`${possessionTotal} possessions`}
->
+<GamecastLiveLayout label="Cap Rush Simcast" progress={playbackClock.progress}>
   {#snippet scoreboard()}
     <GamecastScoreboardHeader
       teams={[
@@ -294,20 +236,14 @@
         complete={finished}
         ontoggle={() => playbackClock.toggle()}
         onskip={() => playbackClock.skip()}
+        oncontinue={finished ? () => void controller.finishPlayback() : null}
+        continueLabel="Continue"
+        continueDisabled={controller.playbackSaving || controller.busy}
         speed={playbackClock.speed}
         onspeedchange={(next) => playbackClock.setSpeed(next)}
         skipDisabled={controller.playbackSaving}
         size="md"
       />
-      {#if finished}
-        <button
-          class="min-h-11 rounded-xl border border-primary px-4 font-bold text-primary"
-          disabled={controller.playbackSaving || controller.busy}
-          onclick={() => void controller.finishPlayback()}
-        >
-          Continue
-        </button>
-      {/if}
     </div>
     {#if controller.error !== null}
       <Alert tone="danger">
@@ -362,14 +298,6 @@
         </ol>
       </Panel>
     {/if}
-    <GamecastFeed
-      rows={feedRows}
-      countLabel={`${possessionTotal} possessions`}
-      emptyMessage="Waiting for the first possession…"
-      fixedHeight="236px"
-      periodLabel={havocPeriodLabel}
-      clockLabel={formatHavocClock}
-    />
   {/snippet}
 </GamecastLiveLayout>
 
