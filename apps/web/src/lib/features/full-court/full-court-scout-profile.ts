@@ -5,7 +5,6 @@ import {
   type HoopRushManifest,
 } from '@hoop-rush/data-contracts';
 import {
-  fullCourtScoutPlayer,
   type FullCourtCatalogIndex,
   type FullCourtGameResult,
   type FullCourtPlayerSeasonRow,
@@ -98,6 +97,5 @@ export function fullCourtScoutProfile(
       : teamLabelFor(manifest, player.franchiseId, player.eraId);
   return {
     profile: buildSourcePlayerProfile(player, label, fullCourtProfileReferences(index), { stats }),
-    report: fullCourtScoutPlayer(player),
   };
 }

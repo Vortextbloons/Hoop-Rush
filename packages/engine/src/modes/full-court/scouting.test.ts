@@ -11,12 +11,7 @@ import {
   capRushSourcePlayerSchema,
   playerVersionId,
 } from '@hoop-rush/data-contracts';
-import {
-  fullCourtFreePlayerReport,
-  fullCourtLineupFitReport,
-  fullCourtScoutPlayer,
-  fullCourtUsageTier,
-} from './scouting.ts';
+import { fullCourtLineupFitReport, fullCourtUsageTier } from './scouting.ts';
 
 function testPlayer(input: {
   readonly name: string;
@@ -43,61 +38,7 @@ function testPlayer(input: {
   });
 }
 
-describe('full court player scouting', () => {
-  it('keeps free information separate from paid reads', () => {
-    const player = testPlayer({ name: 'free-look', overall: 84 });
-    const free = fullCourtFreePlayerReport(player);
-    expect(free.tier).toBe('free');
-    expect(free.displayName).toBe('free-look');
-    expect(free.overall).toBe(84);
-    expect(free.positions).toEqual(['PG']);
-    expect(free.salaryDollars).toBeGreaterThan(0);
-    expect(free).not.toHaveProperty('usage');
-    expect(free).not.toHaveProperty('role');
-    expect(free).not.toHaveProperty('limitations');
-  });
-
-  it('reads usage, complementary role, and limitations from catalog traits', () => {
-    const creator = testPlayer({
-      name: 'lead-guard',
-      ratings: { threePoint: 42, insideScoring: 72 },
-      tendencies: {
-        usageRate: 31,
-        passRate: 5,
-        pickAndRollBallHandlerRate: 30,
-        isolationRate: 6,
-        threePointRate: 3,
-        rimFrequency: 40,
-        turnoverRate: 19,
-      },
-    });
-    const report = fullCourtScoutPlayer(creator);
-    expect(report.tier).toBe('paid');
-    expect(report.usage.tier).toBe('heavy');
-    expect(report.usage.onBallRate).toBe(36);
-    expect(report.role.role).toBe('primary-creator');
-    expect(report.role.complementaryRole).toBe('rim-runner');
-    expect(report.role.evidence).toContainEqual({ field: 'usageRate', value: 31 });
-    expect(report.strengths.map((finding) => finding.code)).toContain('rim-pressure');
-    expect(report.limitations.map((finding) => finding.code)).toContain('no-three-point-range');
-    expect(report.limitations.map((finding) => finding.code)).toContain('turnover-risk');
-    expect(report.limitations.map((finding) => finding.code)).toContain('limited-playmaking');
-    expect(report.shotProfile.find((zone) => zone.zone === 'rim')?.frequency).toBe(40);
-  });
-
-  it('identifies an off-ball spacer and its complementary fit', () => {
-    const spacer = testPlayer({
-      name: 'corner-spacer',
-      ratings: { threePoint: 78 },
-      tendencies: { usageRate: 10, passRate: 6, threePointRate: 45, spotUpRate: 30 },
-    });
-    const report = fullCourtScoutPlayer(spacer);
-    expect(report.role.role).toBe('floor-spacer');
-    expect(report.role.complementaryRole).toBe('floor-spacer');
-    expect(report.strengths.map((finding) => finding.code)).toContain('elite-spacing');
-    expect(report.limitations.map((finding) => finding.code)).toContain('low-usage');
-  });
-
+describe('full court usage tiers', () => {
   it('keeps usage tiers on catalog-scale boundaries', () => {
     expect(fullCourtUsageTier(13.9)).toBe('low');
     expect(fullCourtUsageTier(14)).toBe('balanced');

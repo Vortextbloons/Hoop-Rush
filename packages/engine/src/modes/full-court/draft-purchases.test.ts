@@ -71,7 +71,7 @@ const PURCHASE_TEST_OFFER: FullCourtReportTarget['kind'][] = [
   'lineup-fit',
   'opponent-film',
   'training-camp',
-  'player-scouting',
+  'extra-board',
 ];
 
 describe('full court report purchases', () => {
@@ -86,61 +86,53 @@ describe('full court report purchases', () => {
     expect(fullCourtReportScope('training-camp')).toBe('run');
   });
 
-  it('charges one run-wide scouting report without naming a player', () => {
+  it('charges one run-wide perk without naming a player', () => {
     const setup = fullCourtTestSetup();
-    const payrollBefore = fullCourtPayrollDollars(setup.state.picks);
-    const outcome = buy(setup, setup.state, { kind: 'player-scouting' });
+    const state = withOffers(setup.state, PURCHASE_TEST_OFFER);
+    const payrollBefore = fullCourtPayrollDollars(state.picks);
+    const outcome = buy(setup, state, { kind: 'extra-board' });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.picks).toEqual([]);
     expect(outcome.state.spending).toHaveLength(1);
     expect(outcome.state.spending[0]?.dollars).toBe(4_000_000);
     expect(outcome.state.reports ?? []).toHaveLength(1);
-    expect(outcome.state.reports?.[0]?.target).toEqual({ kind: 'player-scouting' });
+    expect(outcome.state.reports?.[0]?.target).toEqual({ kind: 'extra-board' });
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(payrollBefore);
-    // One report is all the draft sells, so a second copy is refused.
-    const again = buy(setup, outcome.state, { kind: 'player-scouting' });
+    // One purchase per perk, so a second copy is refused.
+    const again = buy(setup, outcome.state, { kind: 'extra-board' });
     expect(again.result.rejection?.code).toBe('report-owned');
   });
 
-  it('charges one scouting receipt without touching payroll', () => {
+  it('charges one perk receipt without touching payroll', () => {
     const setup = fullCourtTestSetup();
-    const { player } = cheapest(setup);
     const payrollBefore = fullCourtPayrollDollars(setup.state.picks);
     const digestBefore = fullCourtStateDigest(setup.state);
-    const outcome = buy(setup, setup.state, {
-      kind: 'player-scouting',
-      playerVersionId: player.playerVersionId,
+    const outcome = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), {
+      kind: 'extra-board',
     });
     expect(outcome.result.status).toBe('accepted');
     expect(outcome.state.revision).toBe(2);
     expect(outcome.state.picks).toEqual([]);
     expect(outcome.state.spending).toHaveLength(1);
     expect(outcome.state.spending[0]?.kind).toBe('scouting');
-    expect(outcome.state.spending[0]?.dollars).toBe(fullCourtReportPriceDollars('player-scouting'));
+    expect(outcome.state.spending[0]?.dollars).toBe(fullCourtReportPriceDollars('extra-board'));
     expect(outcome.state.reports ?? []).toHaveLength(1);
     const report = outcome.state.reports?.[0];
-    expect(report?.kind).toBe('player-scouting');
-    expect(report?.target).toEqual({
-      kind: 'player-scouting',
-      playerVersionId: player.playerVersionId,
-    });
+    expect(report?.kind).toBe('extra-board');
+    expect(report?.target).toEqual({ kind: 'extra-board' });
     expect(report?.reportId).toBe(outcome.state.spending[0]?.entryId);
     expect(report?.purchasedRevision).toBe(2);
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(payrollBefore);
     expect(fullCourtWarChestDollars(outcome.state)).toBe(
-      FULL_COURT_DEFAULT_MONEY.startingWarChestDollars -
-        fullCourtReportPriceDollars('player-scouting'),
+      FULL_COURT_DEFAULT_MONEY.startingWarChestDollars - fullCourtReportPriceDollars('extra-board'),
     );
     expect(fullCourtStateDigest(outcome.state)).not.toBe(digestBefore);
   });
 
   it('rejects a second purchase of the same target and keeps one charge', () => {
     const setup = fullCourtTestSetup();
-    const target: FullCourtReportTarget = {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
-    };
-    const first = buy(setup, setup.state, target);
+    const target: FullCourtReportTarget = { kind: 'extra-board' };
+    const first = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), target);
     expect(first.result.status).toBe('accepted');
     const again = buy(setup, first.state, target);
     expect(again.result.status).toBe('rejected');
@@ -151,9 +143,8 @@ describe('full court report purchases', () => {
 
   it('rejects a reused command id even with a different target', () => {
     const setup = fullCourtTestSetup();
-    const first = buy(setup, setup.state, {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
+    const first = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), {
+      kind: 'extra-board',
     });
     const reused = applyFullCourtCommand(
       first.state,
@@ -162,10 +153,7 @@ describe('full court report purchases', () => {
         commandId: commandIdSchema.parse('cmd-buy-1-1'),
         runId: first.state.runId,
         expectedRevision: first.state.revision,
-        target: {
-          kind: 'player-scouting',
-          playerVersionId: cheapest(setup, 62).player.playerVersionId,
-        },
+        target: { kind: 'lineup-fit' },
       },
       { index: setup.index },
     );
@@ -175,11 +163,8 @@ describe('full court report purchases', () => {
 
   it('rejects a stale retry of the same command', () => {
     const setup = fullCourtTestSetup();
-    const target: FullCourtReportTarget = {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
-    };
-    const first = buy(setup, setup.state, target);
+    const target: FullCourtReportTarget = { kind: 'extra-board' };
+    const first = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), target);
     const retry = applyFullCourtCommand(
       first.state,
       {
@@ -201,11 +186,9 @@ describe('full court report purchases', () => {
       ...FULL_COURT_DEFAULT_MONEY,
       startingWarChestDollars: 22_104_999,
     });
-    const state = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index);
-    const outcome = buy(setup, state, {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
-    });
+    const created = createFullCourtDraftState({ ...setup.createCommand, money }, setup.index);
+    const state = withOffers(created, PURCHASE_TEST_OFFER);
+    const outcome = buy(setup, state, { kind: 'extra-board' });
     expect(outcome.result.status).toBe('rejected');
     expect(outcome.result.rejection?.code).toBe('budget-rejected');
     expect(outcome.state).toBe(state);
@@ -300,14 +283,10 @@ describe('full court report purchases', () => {
       capLineDollars: 1,
       firstApronDollars: 2,
     });
-    const state = sixPickState(setup, money);
+    const state = withOffers(sixPickState(setup, money), PURCHASE_TEST_OFFER);
     const before = fullCourtPayrollStatus(fullCourtPayrollDollars(state.picks), money);
     expect(before).toBe('second-apron');
-    const outcome = buy(setup, state, {
-      kind: 'player-scouting',
-      playerVersionId:
-        state.picks[0]?.player.playerVersionId ?? cheapest(setup).player.playerVersionId,
-    });
+    const outcome = buy(setup, state, { kind: 'extra-board' });
     expect(outcome.result.status).toBe('accepted');
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(fullCourtPayrollDollars(state.picks));
     expect(fullCourtPayrollStatus(fullCourtPayrollDollars(outcome.state.picks), money)).toBe(
@@ -317,12 +296,10 @@ describe('full court report purchases', () => {
 
   it('replays to the same reports, receipts, and digest', () => {
     const setup = fullCourtTestSetup();
-    const target: FullCourtReportTarget = {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
-    };
-    const left = buy(setup, setup.state, target).state;
-    const right = buy(setup, setup.state, target).state;
+    const origin = withOffers(setup.state, PURCHASE_TEST_OFFER);
+    const target: FullCourtReportTarget = { kind: 'extra-board' };
+    const left = buy(setup, origin, target).state;
+    const right = buy(setup, origin, target).state;
     expect(right).toEqual(left);
     expect(right.reports?.[0]?.reportId).toBe(left.reports?.[0]?.reportId);
     expect(fullCourtStateDigest(right)).toBe(fullCourtStateDigest(left));
@@ -357,9 +334,8 @@ describe('full court report purchases', () => {
 
   it('refuses a report record without its matching War Chest charge', () => {
     const setup = fullCourtTestSetup();
-    const bought = buy(setup, setup.state, {
-      kind: 'player-scouting',
-      playerVersionId: cheapest(setup).player.playerVersionId,
+    const bought = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), {
+      kind: 'extra-board',
     }).state;
     const parsed = fullCourtDraftStateSchema.safeParse({ ...bought, spending: [] });
     expect(parsed.success).toBe(false);
@@ -368,9 +344,8 @@ describe('full court report purchases', () => {
   it('keeps report salary arithmetic out of the pick ledger', () => {
     const setup = fullCourtTestSetup();
     const { player } = cheapest(setup);
-    const bought = buy(setup, setup.state, {
-      kind: 'player-scouting',
-      playerVersionId: player.playerVersionId,
+    const bought = buy(setup, withOffers(setup.state, PURCHASE_TEST_OFFER), {
+      kind: 'extra-board',
     }).state;
     expect(fullCourtSalaryDollarsOf(player)).toBeGreaterThan(0);
     expect(bought.spending.some((entry) => entry.kind === 'salary')).toBe(false);
@@ -520,12 +495,12 @@ describe('full court run perks', () => {
   it('limits a run to two purchased perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'second-opinion',
       'lineup-fit',
     ]);
-    const first = buy(setup, state, { kind: 'player-scouting' }, 'cmd-perk-1');
+    const first = buy(setup, state, { kind: 'sports-science' }, 'cmd-perk-1');
     expect(first.result.status).toBe('accepted');
     const second = buy(setup, first.state, { kind: 'extra-board' }, 'cmd-perk-2');
     expect(second.result.status).toBe('accepted');
@@ -537,7 +512,7 @@ describe('full court run perks', () => {
   it('rejects a perk that is not in the offer', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'second-opinion',
       'lineup-fit',
@@ -551,7 +526,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
       'extra-board',
-      'player-scouting',
+      'sports-science',
       'second-opinion',
       'lineup-fit',
     ]);
@@ -565,7 +540,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
       'second-opinion',
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'lineup-fit',
     ]);
@@ -578,7 +553,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
       'second-opinion',
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'lineup-fit',
     ]);
@@ -605,7 +580,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
       'second-opinion',
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'lineup-fit',
     ]);
@@ -625,7 +600,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const state = withOffers(setup.state, [
       'training-camp',
-      'player-scouting',
+      'sports-science',
       'extra-board',
       'lineup-fit',
     ]);
@@ -643,7 +618,7 @@ describe('full court run perks', () => {
     const setup = fullCourtTestSetup();
     const offers: FullCourtReportTarget['kind'][] = [
       'lineup-fit',
-      'player-scouting',
+      'insurance-policy',
       'training-camp',
       'sports-science',
     ];

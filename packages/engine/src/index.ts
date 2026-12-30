@@ -206,7 +206,6 @@ export { type FullCourtInjuryEvent } from './modes/full-court/injuries.ts';
 export { fullCourtPressureEnergyScale } from './modes/full-court/tactics.ts';
 export {
   fullCourtLineupFitReport,
-  fullCourtScoutPlayer,
   type FullCourtLineupFinding,
 } from './modes/full-court/scouting.ts';
 export {

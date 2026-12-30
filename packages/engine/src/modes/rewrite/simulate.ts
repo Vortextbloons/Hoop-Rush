@@ -34,6 +34,7 @@ import {
   recoverRewriteFatigue,
   rewriteCpuRotation,
   rewriteGameStrain,
+  rewriteInjuryProbability,
   rewriteTeamOf,
   round1,
   round2,
@@ -532,12 +533,16 @@ function applyPostGameHealth(
       if (line.seconds <= 0) continue;
       const health = teamHealth.players[line.playerId];
       if (health === undefined) continue;
+      const player = side.team.roster.find((candidate) => candidate.playerId === line.playerId);
+      if (player === undefined) continue;
       const minutes = line.seconds / 60;
-      let probability = 0.0015 + Math.max(0, health.fatigue - 55) * 0.0006;
-      probability += Math.max(0, minutes - 32) * 0.0008;
-      if (gapDays === 1 && minutes > 25) probability += 0.004;
-      if (isUser && trainingLoadBefore > 70) probability += 0.003;
-      probability = clamp(probability, 0, 0.03);
+      const probability = rewriteInjuryProbability(
+        player,
+        minutes,
+        health.fatigue,
+        gapDays,
+        isUser && trainingLoadBefore > 70,
+      );
       if (!injuryRng.chance(probability)) continue;
       const healthyCount = side.team.roster.filter(
         (player) => (teamHealth.players[player.playerId]?.injuryGamesRemaining ?? 0) === 0,
@@ -545,11 +550,11 @@ function applyPostGameHealth(
       if (healthyCount <= 6) continue;
       const roll = injuryRng.next();
       const duration =
-        roll < 0.6
-          ? injuryRng.nextInt(2, 5)
-          : roll < 0.9
-            ? injuryRng.nextInt(6, 12)
-            : injuryRng.nextInt(13, 24);
+        roll < 0.55
+          ? injuryRng.nextInt(1, 3)
+          : roll < 0.85
+            ? injuryRng.nextInt(4, 7)
+            : injuryRng.nextInt(8, 16);
       health.injuryGamesRemaining = duration;
       health.injuryLabel =
         INJURY_LABELS[injuryRng.nextInt(0, INJURY_LABELS.length - 1)] ?? 'injury';

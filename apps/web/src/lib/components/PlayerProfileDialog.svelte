@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { Snippet } from 'svelte';
   import type { HoopRushManifest, PlayersIndexEntry } from '@hoop-rush/data-contracts';
   import PlayerProfileSheet, { type ProfileTab } from './PlayerProfileSheet.svelte';
   import type { PlayerApronView } from '#lib/players/player-apron.js';
@@ -15,7 +14,6 @@
     money = null,
     tabs,
     tab = $bindable<ProfileTab>('details'),
-    scouting = null,
   }: {
     open: boolean;
     onOpenChange: (open: boolean) => void;
@@ -30,7 +28,6 @@
     } | null;
     tabs?: readonly ProfileTab[];
     tab?: ProfileTab;
-    scouting?: Snippet | null;
   } = $props();
 
   // A closed dialog returns to Details, so the next player never opens on a
@@ -51,6 +48,5 @@
     {money}
     {tabs}
     bind:tab
-    {scouting}
   />
 {/if}

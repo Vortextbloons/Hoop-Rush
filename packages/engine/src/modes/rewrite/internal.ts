@@ -42,6 +42,27 @@ export function rewriteGameStrain(player: RewritePlayer, minutes: number): numbe
   return (minutes * 0.69 + excess * 1.65) * staminaStrainScale(player.stamina.rating);
 }
 
+/**
+ * Postgame injury probability for one appearance. Calibrated so a starter at
+ * his historical workload carries roughly a 1% per-game risk (about one
+ * episode per season), rising steeply with fatigue, minutes over 30, short
+ * turnarounds, heavy training load, and a low durability rating.
+ */
+export function rewriteInjuryProbability(
+  player: RewritePlayer,
+  minutes: number,
+  fatigue: number,
+  gapDays: number,
+  trainingLoadHigh: boolean,
+): number {
+  let probability = 0.007 + Math.max(0, fatigue - 40) * 0.00035;
+  probability += Math.max(0, minutes - 30) * 0.0011;
+  if (gapDays === 1 && minutes > 25) probability += 0.005;
+  if (trainingLoadHigh) probability += 0.004;
+  const durabilityFactor = clamp(1 + (75 - player.durability.rating) * 0.012, 0.7, 1.45);
+  return clamp(probability * durabilityFactor, 0, 0.04);
+}
+
 export function recoverRewriteFatigue(
   fatigue: number,
   days: number,

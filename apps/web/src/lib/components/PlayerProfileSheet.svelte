@@ -1,6 +1,5 @@
 <script lang="ts">
   import { Dialog } from 'bits-ui';
-  import type { Snippet } from 'svelte';
   import { X } from '@lucide/svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
@@ -14,8 +13,7 @@
     PlayerProfileView,
   } from '#lib/players/player-profile.js';
 
-  export type ProfileTab =
-    'details' | 'production' | 'tendencies' | 'ratings' | 'scouting' | 'apron';
+  export type ProfileTab = 'details' | 'production' | 'tendencies' | 'ratings' | 'apron';
 
   let {
     profile,
@@ -27,7 +25,6 @@
     money = null,
     tabs,
     tab = $bindable<ProfileTab>('details'),
-    scouting = null,
   }: {
     profile: PlayerProfileView;
     open?: boolean;
@@ -43,7 +40,6 @@
     tabs?: readonly ProfileTab[];
     /** Owned by the caller, so a trigger can open the sheet on a chosen tab. */
     tab?: ProfileTab;
-    scouting?: Snippet | null;
   } = $props();
 
   const availableTabs = $derived.by((): ProfileTab[] => {
@@ -101,7 +97,6 @@
     production: 'Stats',
     tendencies: 'Tendencies',
     ratings: 'Ratings',
-    scouting: 'Scouting',
     apron: 'Apron',
   };
   const tabOptions = $derived(
@@ -580,14 +575,6 @@
           Green is the top 20% at this position, red the bottom 20%. Every raw value is unchanged
           from the underlying data.
         </p>
-      </div>
-    {:else if active === 'scouting' && scouting !== null}
-      <div
-        role="tabpanel"
-        id="player-profile-panel-scouting"
-        aria-labelledby="player-profile-tab-scouting"
-      >
-        {@render scouting()}
       </div>
     {:else if active === 'apron' && apron !== null && apron.status.kind !== 'none'}
       <div

@@ -76,15 +76,12 @@ test('scouting ownership follows the purchased report', () => {
   expect(fullCourtScoutingOwned(purchased)).toBe(true);
 });
 
-test('scout profile includes the same strengths and limitations as the draft', () => {
+test('scout profile resolves a display profile for any catalog player', () => {
   const { index, player } = setup();
-  const { profile, report } = fullCourtScoutProfile(index, player, null);
+  const { profile } = fullCourtScoutProfile(index, player, null);
 
+  expect(profile.displayName).toBe(player.displayName);
   expect(profile.archetype.length).toBeGreaterThan(0);
-  expect(report.usage.usageRate).toBeGreaterThanOrEqual(0);
-  expect(Array.isArray(report.strengths)).toBe(true);
-  expect(Array.isArray(report.limitations)).toBe(true);
-  expect(report.shotProfile.length).toBeGreaterThan(0);
 });
 
 test('resolves any league player from the catalog, preferring the exact version', () => {

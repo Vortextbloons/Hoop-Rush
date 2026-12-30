@@ -35,7 +35,12 @@ import {
   rewriteTeamStats,
 } from './index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
-import { recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain } from './internal.ts';
+import {
+  recoverRewriteFatigue,
+  rewriteCpuRotation,
+  rewriteGameStrain,
+  rewriteInjuryProbability,
+} from './internal.ts';
 
 const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';
@@ -427,6 +432,30 @@ describe('rewrite simulation', () => {
       recoverRewriteFatigue(fatigue, 1, false),
     );
     expect(recoverRewriteFatigue(100, 14, false)).toBe(0);
+  });
+
+  test('injury odds rise with minutes, fatigue, short rest, training load, and low durability', () => {
+    const player = fixtureScenario().teams[0]?.roster[0];
+    if (!player) throw new Error('missing fixture player');
+    const baseline = rewriteInjuryProbability(player, 35, 30, 3, false);
+    expect(baseline).toBeGreaterThan(0.008);
+    expect(baseline).toBeLessThan(0.02);
+    expect(rewriteInjuryProbability(player, 42, 30, 3, false)).toBeGreaterThan(baseline);
+    expect(rewriteInjuryProbability(player, 35, 70, 3, false)).toBeGreaterThan(baseline);
+    expect(rewriteInjuryProbability(player, 35, 30, 1, false)).toBeGreaterThan(baseline);
+    expect(rewriteInjuryProbability(player, 35, 30, 3, true)).toBeGreaterThan(baseline);
+    const fragile = {
+      ...player,
+      durability: { ...player.durability, rating: 50 },
+    };
+    const ironman = {
+      ...player,
+      durability: { ...player.durability, rating: 95 },
+    };
+    expect(rewriteInjuryProbability(fragile, 35, 30, 3, false)).toBeGreaterThan(
+      rewriteInjuryProbability(ironman, 35, 30, 3, false),
+    );
+    expect(rewriteInjuryProbability(fragile, 48, 100, 1, true)).toBeLessThanOrEqual(0.04);
   });
 
   test('simulates regular slots deterministically and updates fatigue and standings', () => {

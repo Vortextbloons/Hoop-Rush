@@ -5,7 +5,6 @@
   import type { ProfileTab } from '#lib/components/PlayerProfileSheet.svelte';
   import type { PlayerProfileStats } from '#lib/players/player-profile.js';
   import type { FullCourtArt } from './full-court-art.ts';
-  import FullCourtScoutReport from './FullCourtScoutReport.svelte';
   import {
     fullCourtPlayerById,
     fullCourtScoutProfile,
@@ -49,7 +48,7 @@
     'details',
     ...(stats === null ? [] : (['production'] as const)),
     ...(scoutingOwned || (ownRosterPlayer && draft?.stage === 'complete')
-      ? (['tendencies', 'ratings', 'scouting'] as const)
+      ? (['tendencies', 'ratings'] as const)
       : []),
   ]);
 
@@ -67,9 +66,5 @@
     bind:tab
     open={playerId !== null}
     {onOpenChange}
-  >
-    {#snippet scouting()}
-      <FullCourtScoutReport report={scout.report} />
-    {/snippet}
-  </PlayerProfileDialog>
+  />
 {/if}
