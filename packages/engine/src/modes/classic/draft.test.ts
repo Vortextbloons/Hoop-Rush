@@ -7,7 +7,6 @@ import type {
   FranchiseId,
   PlayerId,
   Position,
-  SlotIndex,
 } from '@hoop-rush/data-contracts';
 import {
   CLASSIC_ROLL_VERSION,
@@ -68,10 +67,10 @@ const create = (seed = SEED): ClassicDraftState =>
   );
 
 function entryOf(state: ClassicDraftState): ClassicDraftCatalog[number] {
-  if (state.roll === null) throw new Error('expected an active roll');
+  const roll = state.roll;
+  if (roll === null) throw new Error('expected an active roll');
   const entry = CATALOG.find(
-    (candidate) =>
-      candidate.franchiseId === state.roll?.franchiseId && candidate.eraId === state.roll?.eraId,
+    (candidate) => candidate.franchiseId === roll.franchiseId && candidate.eraId === roll.eraId,
   );
   if (!entry) throw new Error('roll pair missing from catalog');
   return entry;

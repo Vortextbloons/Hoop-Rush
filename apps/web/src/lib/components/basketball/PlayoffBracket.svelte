@@ -20,6 +20,13 @@
 
   type TeamLogoSize = 'row' | 'champion';
   type MobileBracketView = 'west' | 'finals' | 'east';
+  type ConferenceSide = 'west' | 'east';
+  type BracketFlow = 'west' | 'east' | 'center';
+
+  const ROUND_SLOT_COUNTS: Readonly<Record<1 | 2 | 3, number>> = { 1: 4, 2: 2, 3: 1 };
+  const MERGE_RAIL_OUTER_LEFT = 'M 0 25 H 50 V 75 H 0 M 50 50 H 100';
+  const MERGE_RAIL_OUTER_RIGHT = 'M 100 25 H 50 V 75 H 100 M 50 50 H 0';
+  const STRAIGHT_RAIL = 'M 0 50 H 100';
 
   let {
     series,
@@ -78,12 +85,11 @@
         ? null
         : winnerOf(finalsSeries),
   );
-  const championBanner = $derived.by(() => {
-    if (championId === null) return finalsSeries === undefined ? null : 'Series in progress';
-    if (finalsSeries === undefined) return `${teamNameOf(championId)} · Champions`;
+  const championSeriesLine = $derived.by(() => {
+    if (championId === null || finalsSeries === undefined) return null;
     const highWins = winsOf(finalsSeries, finalsSeries.highTeamId);
     const lowWins = winsOf(finalsSeries, finalsSeries.lowTeamId);
-    return `${teamNameOf(championId)} win series ${String(Math.max(highWins, lowWins))}–${String(Math.min(highWins, lowWins))}`;
+    return `Win series ${String(Math.max(highWins, lowWins))}–${String(Math.min(highWins, lowWins))}`;
   });
 
   function winsOf(entry: BracketSeries, teamId: string): number {
@@ -115,6 +121,22 @@
       });
   }
 
+  function slotOrders(round: 1 | 2 | 3): number[] {
+    return Array.from({ length: ROUND_SLOT_COUNTS[round] }, (_, index) => index);
+  }
+
+  function slotSeries(
+    round: 1 | 2 | 3,
+    side: ConferenceSide,
+    order: number,
+  ): BracketSeries | undefined {
+    return series.find((entry) => {
+      if (entry.round !== round) return false;
+      const slot = placement(entry);
+      return slot?.conference === side && slot.order === order;
+    });
+  }
+
   function seriesAt(round: number, slot: number): BracketSeries | undefined {
     if (round === 4) {
       return (
@@ -136,17 +158,25 @@
   }
 
   function roundColumnLabel(round: number, side: 'west' | 'east'): string {
-    if (round === 1) return side === 'west' ? 'WEST R1' : 'EAST R1';
-    if (round === 2) return 'SEMIS';
-    return side === 'west' ? 'WCF' : 'ECF';
+    if (round === 1) return side === 'west' ? 'West R1' : 'East R1';
+    if (round === 2) return 'Semis';
+    return side === 'west' ? 'West finals' : 'East finals';
   }
 
   function mobileRoundLabel(round: number, side: 'west' | 'east'): string {
     if (round === 3) {
-      return side === 'west' ? 'WESTERN CONFERENCE FINALS' : 'EASTERN CONFERENCE FINALS';
+      return side === 'west' ? 'Western Conference Finals' : 'Eastern Conference Finals';
     }
-    if (round === 2) return 'CONFERENCE SEMIFINALS';
-    return 'FIRST ROUND';
+    if (round === 2) return 'Conference Semifinals';
+    return 'First Round';
+  }
+
+  function slotStyle(column: number, rowStart: number, rowSpan: number, delay: number): string {
+    return `grid-column:${String(column)};grid-row:${String(rowStart)} / span ${String(rowSpan)};--br-delay:${String(delay)}ms`;
+  }
+
+  function railStyle(column: number, rowStart: number, rowSpan: number, delay: number): string {
+    return `grid-column:${String(column)};grid-row:${String(rowStart)} / span ${String(rowSpan)};--br-delay:${String(delay)}ms`;
   }
 
   const broadcastFinals = $derived(roundSeries(4, 'finals'));
@@ -168,111 +198,228 @@
   );
 </script>
 
-<section class="bracket ui-panel p-3 sm:p-5" aria-label={ariaLabel}>
+<section class="bracket ui-panel" aria-label={ariaLabel}>
+  <div class="bracket-lights" aria-hidden="true"></div>
+
   {#if !hideHeading}
-    <SectionHeading {eyebrow} {title} size="md" />
+    <SectionHeading class="bracket-heading" {eyebrow} {title} size="md" />
   {/if}
 
-  <div class="bracket-desktop {!hideHeading ? 'mt-4' : ''}">
+  <div class="bracket-desktop">
     <div class="bracket-columns">
-      {#each [1, 2, 3] as round (round)}
-        {@const west = roundSeries(round, 'west')}
-        <div class="bracket-col bracket-west">
-          <p class="bracket-round-label">{roundColumnLabel(round, 'west')}</p>
-          <div class="bracket-col-body">
-            {#each west as entry (entry.seriesId)}
-              {@render seriesCard(entry, 'right')}
-            {/each}
-            {#if west.length === 0}
-              <div class="awaiting">TBD</div>
-            {/if}
-          </div>
-        </div>
-      {/each}
+      <p class="bracket-round-label" style="grid-column:1;grid-row:1">West R1</p>
+      <p class="bracket-round-label" style="grid-column:3;grid-row:1">Semis</p>
+      <p class="bracket-round-label" style="grid-column:5;grid-row:1">West finals</p>
+      <div class="bracket-brand" style="grid-column:7;grid-row:1">
+        {@render brandLockup()}
+      </div>
+      <p class="bracket-round-label bracket-round-label--end" style="grid-column:9;grid-row:1">
+        East finals
+      </p>
+      <p class="bracket-round-label bracket-round-label--end" style="grid-column:11;grid-row:1">
+        Semis
+      </p>
+      <p class="bracket-round-label bracket-round-label--end" style="grid-column:13;grid-row:1">
+        East R1
+      </p>
 
-      <div class="bracket-finals">
-        <div class="bracket-finals-brand">
-          <Trophy size={18} aria-hidden="true" />
-          <span>FINALS</span>
-        </div>
-        {#if seriesAt(4, 0)}
-          {@render seriesCard(seriesAt(4, 0) as BracketSeries, 'none')}
+      {#each slotOrders(1) as order (order)}
+        {@render slotCell(
+          slotSeries(1, 'west', order),
+          1,
+          2 + order,
+          1,
+          80 + order * 65,
+          'west',
+          'TBD',
+        )}
+      {/each}
+      {#each [0, 1] as pair (pair)}
+        {@render rail(2, 2 + pair * 2, 2, 300 + pair * 70, MERGE_RAIL_OUTER_LEFT)}
+      {/each}
+      {#each slotOrders(2) as order (order)}
+        {@render slotCell(
+          slotSeries(2, 'west', order),
+          3,
+          2 + order * 2,
+          2,
+          440 + order * 70,
+          'west',
+          'TBD',
+        )}
+      {/each}
+      {@render rail(4, 2, 4, 570, MERGE_RAIL_OUTER_LEFT)}
+      {#each slotOrders(3) as order (order)}
+        {@render slotCell(slotSeries(3, 'west', order), 5, 2, 4, 660, 'west', 'TBD')}
+      {/each}
+      {@render rail(6, 2, 4, 750, STRAIGHT_RAIL)}
+
+      <div class="series-cell finals-cell" data-flow="center" style={slotStyle(7, 2, 4, 840)}>
+        {#if finalsSeries !== undefined}
+          {@render seriesCard(finalsSeries, 'none')}
         {:else}
-          <div class="awaiting">Awaiting conference champions</div>
+          <div class="awaiting awaiting-finals">Awaiting conference champions</div>
         {/if}
-        {#if championBanner !== null}
-          <p class="champion-banner" class:champion-pending={championId === null}>
-            {championBanner}
-          </p>
+        {#if championId !== null || finalsSeries !== undefined}
+          <div class="finals-plaque">{@render championPlaque(1030)}</div>
         {/if}
       </div>
 
-      {#each [3, 2, 1] as round (round)}
-        {@const east = roundSeries(round, 'east')}
-        <div class="bracket-col bracket-east">
-          <p class="bracket-round-label bracket-round-label--end">
-            {roundColumnLabel(round, 'east')}
-          </p>
-          <div class="bracket-col-body">
-            {#each east as entry (entry.seriesId)}
-              {@render seriesCard(entry, 'left')}
-            {/each}
-            {#if east.length === 0}
-              <div class="awaiting">TBD</div>
-            {/if}
-          </div>
-        </div>
+      {@render rail(8, 2, 4, 750, STRAIGHT_RAIL)}
+      {#each slotOrders(3) as order (order)}
+        {@render slotCell(slotSeries(3, 'east', order), 9, 2, 4, 660, 'east', 'TBD')}
+      {/each}
+      {@render rail(10, 2, 4, 570, MERGE_RAIL_OUTER_RIGHT)}
+      {#each slotOrders(2) as order (order)}
+        {@render slotCell(
+          slotSeries(2, 'east', order),
+          11,
+          2 + order * 2,
+          2,
+          440 + order * 70,
+          'east',
+          'TBD',
+        )}
+      {/each}
+      {#each [0, 1] as pair (pair)}
+        {@render rail(12, 2 + pair * 2, 2, 300 + pair * 70, MERGE_RAIL_OUTER_RIGHT)}
+      {/each}
+      {#each slotOrders(1) as order (order)}
+        {@render slotCell(
+          slotSeries(1, 'east', order),
+          13,
+          2 + order,
+          1,
+          80 + order * 65,
+          'east',
+          'TBD',
+        )}
       {/each}
     </div>
   </div>
 
-  <div class="bracket-mobile {!hideHeading ? 'mt-4' : ''}">
-    <SegmentedControl
-      class="w-full"
-      label="Bracket view"
-      value={mobileView}
-      onchange={(view) => (chosenMobileView = view)}
-      options={[
-        { value: 'west', label: 'West' },
-        { value: 'finals', label: 'Finals' },
-        { value: 'east', label: 'East' },
-      ]}
-    />
-    {#if mobileView === 'finals'}
-      <div class="bracket-mobile-rounds">
-        {#each broadcastFinals as entry (entry.seriesId)}
-          {@render seriesCard(entry, 'none', true)}
-        {/each}
-        {#if broadcastFinals.length === 0}
-          <p class="awaiting">Finals matchup pending conference rounds.</p>
-        {:else if championBanner !== null}
-          <p class="champion-banner" class:champion-pending={championId === null}>
-            {championBanner}
-          </p>
-        {/if}
-      </div>
-    {:else}
-      {@const conf = mobileView}
-      <div class="bracket-mobile-rounds">
-        {#each [3, 2, 1] as round (round)}
-          <p class="bracket-round-label">{mobileRoundLabel(round, conf)}</p>
-          {@const mobileRoundSeries = roundSeries(round, conf)}
-          {#each mobileRoundSeries as entry (entry.seriesId)}
+  <div class="bracket-mobile">
+    <div class="mobile-toolbar">
+      <SegmentedControl
+        class="w-full"
+        label="Bracket view"
+        value={mobileView}
+        onchange={(view) => (chosenMobileView = view)}
+        options={[
+          { value: 'west', label: 'West' },
+          { value: 'finals', label: 'Finals' },
+          { value: 'east', label: 'East' },
+        ]}
+      />
+    </div>
+
+    {#key mobileView}
+      {#if mobileView === 'finals'}
+        <div class="bracket-mobile-rounds bracket-mobile-finals">
+          {@render brandLockup()}
+          {#each broadcastFinals as entry (entry.seriesId)}
             {@render seriesCard(entry, 'none', true)}
           {/each}
-          {#if mobileRoundSeries.length === 0}
-            <p class="awaiting">TBD</p>
+          {#if broadcastFinals.length === 0}
+            <p class="awaiting">Finals matchup pending conference rounds.</p>
           {/if}
-        {/each}
-      </div>
-    {/if}
+          {@render championPlaque(240)}
+        </div>
+      {:else}
+        {@const conf = mobileView}
+        <div class="bracket-mobile-rounds">
+          {#each [3, 2, 1] as round (round)}
+            {@const mobileRoundSeries = roundSeries(round, conf)}
+            <section class="mobile-round" aria-label={mobileRoundLabel(round, conf)}>
+              <p class="mobile-round-label">{mobileRoundLabel(round, conf)}</p>
+              {#each mobileRoundSeries as entry (entry.seriesId)}
+                {@render seriesCard(entry, 'none', true)}
+              {/each}
+              {#if mobileRoundSeries.length === 0}
+                <p class="awaiting">TBD</p>
+              {/if}
+            </section>
+          {/each}
+        </div>
+      {/if}
+    {/key}
   </div>
 </section>
+
+{#snippet brandLockup()}
+  <div class="bracket-brand">
+    <span class="bracket-brand-lockup">
+      <span class="bracket-brand-crest" aria-hidden="true">
+        <Trophy size={15} strokeWidth={2.4} />
+      </span>
+      <span class="bracket-brand-word">Playoffs</span>
+    </span>
+    <span class="bracket-brand-sub">The Finals</span>
+  </div>
+{/snippet}
+
+{#snippet rail(column: number, rowStart: number, rowSpan: number, delay: number, path: string)}
+  <svg
+    class="bracket-rail"
+    style={railStyle(column, rowStart, rowSpan, delay)}
+    viewBox="0 0 100 100"
+    preserveAspectRatio="none"
+    aria-hidden="true"
+    focusable="false"
+  >
+    <path d={path} pathLength="1" />
+  </svg>
+{/snippet}
+
+{#snippet slotCell(
+  entry: BracketSeries | undefined,
+  column: number,
+  rowStart: number,
+  rowSpan: number,
+  delay: number,
+  flow: ConferenceSide,
+  placeholder: string,
+)}
+  <div class="series-cell" data-flow={flow} style={slotStyle(column, rowStart, rowSpan, delay)}>
+    {#if entry !== undefined}
+      {@render seriesCard(entry, flow === 'west' ? 'right' : 'left')}
+    {:else}
+      <div class="awaiting">{placeholder}</div>
+    {/if}
+  </div>
+{/snippet}
+
+{#snippet championPlaque(delay: number)}
+  {#if championId !== null}
+    <div class="champion-banner champion-won" role="status" style={`--br-delay:${String(delay)}ms`}>
+      <span class="champion-medal" aria-hidden="true">
+        <Trophy size={14} strokeWidth={2.4} />
+      </span>
+      <span class="champion-copy">
+        <span class="champion-kicker">Champions</span>
+        <span class="champion-team">{teamNameOf(championId)}</span>
+        {#if championSeriesLine !== null}
+          <span class="champion-result">{championSeriesLine}</span>
+        {/if}
+      </span>
+    </div>
+  {:else if finalsSeries !== undefined}
+    <p
+      class="champion-banner champion-pending"
+      role="status"
+      style={`--br-delay:${String(delay)}ms`}
+    >
+      Series in progress
+    </p>
+  {/if}
+{/snippet}
 
 {#snippet seriesCard(entry: BracketSeries, direction: 'left' | 'right' | 'none', mobile = false)}
   {@const winner = winnerOf(entry)}
   {@const userMatchup = hasUser(entry)}
   {@const selected = selectedSeriesId === entry.seriesId}
+  {@const flow: BracketFlow =
+    direction === 'right' ? 'west' : direction === 'left' ? 'east' : 'center'}
   <div
     class="series-card {direction === 'right'
       ? 'connector-right'
@@ -282,6 +429,7 @@
       ? 'series-mobile'
       : ''}"
     data-round={entry.round}
+    data-flow={flow}
   >
     {#if onSeriesSelect}
       <button
@@ -314,7 +462,7 @@
                 franchiseId={identity.franchiseId}
                 teamExternalId={identity.teamExternalId}
                 alt=""
-                className="h-4 w-4"
+                className="h-full w-full"
               />
             </span>
           {:else}
@@ -335,7 +483,9 @@
             </span>
           {/if}
           {#if won}<span class="sr-only">Series winner</span>{/if}
-          <span class="wins">{winsOf(entry, teamId)}</span>
+          {#key entry.games.length}
+            <span class="wins">{winsOf(entry, teamId)}</span>
+          {/key}
         </div>
       {/each}
     </div>
@@ -344,25 +494,112 @@
 
 <style>
   .bracket {
-    --br-line: var(--color-border);
-    --br-line-soft: var(
-      --color-line-soft,
-      color-mix(in oklab, var(--color-border) 65%, transparent)
-    );
-    --br-line-strong: var(--color-line-strong, var(--color-border-strong));
-    --br-ink: var(--color-foreground);
-    --br-muted: var(--color-muted-foreground);
-    --br-bg: var(--color-background);
-    --br-signal: var(--color-primary);
-    --br-signal-ink: var(--color-primary-foreground);
+    --br-ink: #f8f4e9;
+    --br-ink-soft: #c5d4e9;
+    --br-rail: rgb(220 235 255 / 0.86);
+    --br-rail-soft: rgb(162 200 255 / 0.34);
+    --br-row-base: #061226;
+    --br-gold: #f5c465;
+    --br-gold-bright: #ffe6ac;
+    --br-gold-ink: #071427;
+    --br-signal: var(--color-primary, #ff6a3d);
+    --br-rail-w: clamp(1rem, 1.55vw, 1.7rem);
+    --br-logo: clamp(1.6rem, 1.8vw, 1.92rem);
+    --br-final-logo: clamp(1.85rem, 2.2vw, 2.2rem);
+    --br-team-fallback: #31527b;
+    --br-team-fallback-2: #9dc4ff;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    container-type: inline-size;
     min-width: 0;
+    padding: clamp(0.85rem, 1.35vw, 1.3rem);
+    border: 1px solid rgb(121 166 255 / 0.26);
+    border-radius: var(--ui-panel-radius, 0.875rem);
+    background:
+      radial-gradient(64% 52% at 50% -8%, rgb(75 138 255 / 0.32), transparent 66%),
+      radial-gradient(46% 54% at 50% 56%, rgb(25 74 158 / 0.4), transparent 72%),
+      linear-gradient(180deg, #0b2448 0%, #071832 45%, #040c1c 100%);
+    color: var(--br-ink);
+    box-shadow:
+      inset 0 1px 0 rgb(215 232 255 / 0.16),
+      0 26px 54px -32px rgb(0 0 0 / 0.9);
+  }
+
+  /* Faint painted court under the bracket, matching a televised playoff board. */
+  .bracket::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
     background:
       radial-gradient(
-        60% 80% at 50% 45%,
-        color-mix(in oklab, var(--br-signal) 12%, transparent) 0%,
-        transparent 72%
+        circle at 50% 53%,
+        transparent 0 9.2%,
+        rgb(160 200 255 / 0.13) 9.3% 9.48%,
+        transparent 9.58%
       ),
-      var(--color-surface-1);
+      linear-gradient(
+        90deg,
+        transparent calc(50% - 0.6px),
+        rgb(160 200 255 / 0.1) calc(50% - 0.6px) calc(50% + 0.6px),
+        transparent calc(50% + 0.6px)
+      ),
+      radial-gradient(
+        circle at -4% 53%,
+        transparent 0 21.5%,
+        rgb(160 200 255 / 0.09) 21.6% 21.8%,
+        transparent 21.9%
+      ),
+      radial-gradient(
+        circle at 104% 53%,
+        transparent 0 21.5%,
+        rgb(160 200 255 / 0.09) 21.6% 21.8%,
+        transparent 21.9%
+      ),
+      repeating-linear-gradient(90deg, rgb(154 196 255 / 0.03) 0 1px, transparent 1px 64px),
+      linear-gradient(116deg, transparent 24%, rgb(65 127 238 / 0.11) 41%, transparent 56%);
+  }
+
+  .bracket::after {
+    content: '';
+    position: absolute;
+    inset: 0 7% auto 7%;
+    z-index: 2;
+    height: 1px;
+    background: linear-gradient(
+      90deg,
+      transparent,
+      rgb(190 219 255 / 0.65) 22%,
+      rgb(255 224 154 / 0.9) 50%,
+      rgb(190 219 255 / 0.65) 78%,
+      transparent
+    );
+    pointer-events: none;
+  }
+
+  .bracket-lights {
+    position: absolute;
+    inset: -25%;
+    z-index: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(30% 42% at 30% 28%, rgb(72 138 255 / 0.2), transparent 70%),
+      radial-gradient(30% 36% at 70% 68%, rgb(38 92 208 / 0.15), transparent 72%);
+    filter: blur(6px);
+    animation: bracket-lights-drift 18s ease-in-out infinite alternate;
+  }
+
+  .bracket-heading,
+  .bracket-desktop,
+  .bracket-mobile {
+    position: relative;
+    z-index: 1;
+  }
+
+  .bracket-heading {
+    margin-bottom: 0.9rem;
   }
 
   .bracket-desktop {
@@ -371,88 +608,226 @@
 
   .bracket-columns {
     display: grid;
-    grid-template-columns: 1fr 1fr 1fr 1.1fr 1fr 1fr 1fr;
+    grid-template-columns:
+      minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr)
+      var(--br-rail-w) minmax(0, 1.45fr) var(--br-rail-w) minmax(0, 1fr) var(--br-rail-w)
+      minmax(0, 1fr) var(--br-rail-w) minmax(0, 1fr);
+    grid-template-rows: auto repeat(4, minmax(4.8rem, 1fr));
+    gap: 0.68rem 0;
+    min-width: 52.5rem;
+    min-height: 27.5rem;
     align-items: stretch;
-    gap: 0.5rem;
-    min-height: 21rem;
-  }
-
-  .bracket-col {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    gap: 0.375rem;
   }
 
   .bracket-round-label {
-    margin: 0;
-    color: var(--br-muted);
-    font-family: var(--font-mono);
-    font-size: 9px;
+    align-self: end;
+    margin: 0 0 0.1rem;
+    color: #a9c4ea;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.1em;
+    letter-spacing: 0.13em;
+    line-height: 1;
     text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .bracket-round-label--end {
     text-align: right;
   }
 
-  .bracket-col-body {
+  .bracket-brand {
     display: flex;
-    flex: 1;
     flex-direction: column;
-    justify-content: space-around;
-    gap: 0.5rem;
-  }
-
-  .bracket-finals {
-    display: flex;
-    min-width: 0;
-    flex-direction: column;
-    justify-content: center;
-    gap: 0.625rem;
-  }
-
-  .bracket-finals-brand {
-    display: flex;
+    align-self: end;
     align-items: center;
-    justify-content: center;
-    gap: 0.375rem;
+    justify-content: flex-end;
+    gap: 0.28rem;
+    padding-bottom: 0.08rem;
+    color: var(--br-ink);
+    text-align: center;
+    white-space: nowrap;
+  }
+
+  .bracket-brand-lockup {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.42rem;
+  }
+
+  .bracket-brand-crest {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border: 1px solid rgb(255 231 174 / 0.75);
+    border-radius: 0.42rem 0.42rem 0.68rem 0.68rem;
+    background: linear-gradient(160deg, #f9d98d 0%, #d89b31 55%, #a66a1c 100%);
+    color: #08162e;
+    box-shadow:
+      0 4px 12px -4px rgb(0 0 0 / 0.8),
+      inset 0 1px 0 rgb(255 255 255 / 0.6);
+  }
+
+  .bracket-brand-word {
     color: var(--br-ink);
     font-family: var(--font-display);
-    font-size: 1.55rem;
+    font-size: 2rem;
+    font-size: clamp(1.6rem, 2.7cqi, 2.25rem);
     font-style: italic;
     font-weight: 800;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.045em;
+    line-height: 0.9;
+    text-transform: uppercase;
+    text-shadow: 0 2px 14px rgb(0 0 0 / 0.55);
+  }
+
+  .bracket-brand-sub {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    color: var(--br-gold-bright);
+    font-family: var(--font-display);
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.22em;
     line-height: 1;
-    text-shadow: 0 2px 12px rgb(0 0 0 / 0.65);
+    text-transform: uppercase;
+  }
+
+  .bracket-brand-sub::before,
+  .bracket-brand-sub::after {
+    content: '';
+    width: 1.15rem;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, var(--br-gold));
+  }
+
+  .bracket-brand-sub::after {
+    transform: scaleX(-1);
+  }
+
+  .bracket-rail {
+    display: block;
+    align-self: stretch;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .bracket-rail path {
+    fill: none;
+    stroke: var(--br-rail);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    filter: drop-shadow(0 0 4px rgb(123 176 255 / 0.42));
+    animation: bracket-rail-draw 720ms cubic-bezier(0.6, 0, 0.3, 1) both;
+    animation-delay: var(--br-delay, 0ms);
+  }
+
+  .series-cell {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-self: center;
+    min-width: 0;
+  }
+
+  .series-cell:hover {
+    z-index: 4;
+  }
+
+  .series-cell > .series-card {
+    width: 100%;
+  }
+
+  .finals-cell {
+    width: 100%;
+    z-index: 2;
+  }
+
+  .finals-plaque {
+    position: absolute;
+    inset: calc(100% + 0.7rem) 0 auto 0;
+    z-index: 3;
   }
 
   .series-card {
+    --br-card-border: rgb(183 214 255 / 0.24);
+    --br-card-ring: 0 0 0 0 transparent;
+    --br-card-glow: 0 12px 22px -16px rgb(0 0 0 / 0.95);
+    --br-enter-x: 0px;
+    --br-enter-y: 0px;
+    --br-enter-scale: 1;
     position: relative;
     min-width: 0;
     overflow: hidden;
-    border: 1px solid color-mix(in oklab, var(--br-ink) 14%, transparent);
-    border-radius: 4px;
-    background: color-mix(in oklab, var(--color-surface-2) 82%, #000);
-    box-shadow: 0 4px 12px -6px rgb(0 0 0 / 0.75);
+    border: 1px solid var(--br-card-border);
+    border-radius: 0.42rem;
+    background: #071328;
+    color: var(--br-ink);
+    box-shadow:
+      var(--br-card-ring),
+      var(--br-card-glow),
+      inset 0 1px 0 rgb(255 255 255 / 0.07);
     transition:
-      border-color 160ms ease,
-      box-shadow 160ms ease;
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 180ms ease,
+      box-shadow 220ms ease;
+    animation: bracket-card-in 600ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--br-delay, 0ms);
   }
 
-  .series-card:hover {
-    border-color: color-mix(in oklab, var(--br-ink) 30%, transparent);
+  .series-cell[data-flow='west'] .series-card {
+    --br-enter-x: -20px;
+  }
+
+  .series-cell[data-flow='east'] .series-card {
+    --br-enter-x: 20px;
+  }
+
+  .series-cell[data-flow='center'] .series-card {
+    --br-enter-x: 0px;
+    --br-enter-y: 12px;
+    --br-enter-scale: 0.94;
+  }
+
+  .series-card:has(.series-select),
+  .series-card:has(.team-name-button) {
+    cursor: pointer;
+  }
+
+  .series-card:has(.series-select):hover,
+  .series-card:has(.team-name-button):hover {
+    z-index: 3;
+    transform: translateY(-3px);
+    border-color: rgb(207 228 255 / 0.58);
+    box-shadow:
+      var(--br-card-ring),
+      0 20px 30px -18px rgb(0 0 0 / 0.95),
+      0 0 24px -12px rgb(105 166 255 / 0.55),
+      inset 0 1px 0 rgb(255 255 255 / 0.12);
   }
 
   .series-user {
-    border-color: var(--br-signal);
-    box-shadow: 0 0 0 1px var(--br-signal);
+    --br-card-border: var(--br-signal);
+    --br-card-ring: 0 0 0 1px var(--br-signal);
+    --br-card-glow:
+      0 16px 28px -18px rgb(0 0 0 / 0.95),
+      0 0 24px -14px color-mix(in oklab, var(--br-signal) 80%, transparent);
   }
 
   .series-selected {
-    box-shadow: 0 0 0 2px var(--br-signal);
+    --br-card-border: var(--br-gold-bright);
+    --br-card-ring: 0 0 0 2px var(--br-gold);
+    --br-card-glow: 0 18px 30px -18px rgb(0 0 0 / 0.95), 0 0 28px -12px rgb(245 196 101 / 0.55);
   }
 
   .series-select {
@@ -460,13 +835,14 @@
     inset: 0;
     z-index: 0;
     border: 0;
+    border-radius: inherit;
     background: transparent;
     cursor: pointer;
   }
 
   .series-select:focus-visible {
-    outline: 2px solid var(--br-signal);
-    outline-offset: -2px;
+    outline: 2px solid var(--br-gold-bright);
+    outline-offset: -3px;
   }
 
   .series-body {
@@ -475,57 +851,169 @@
     pointer-events: none;
   }
 
+  /* Hover glint sweeps across interactive cards without touching layout. */
+  .series-body::after {
+    content: '';
+    position: absolute;
+    inset: -20% -35%;
+    z-index: 2;
+    background: linear-gradient(
+      104deg,
+      transparent 40%,
+      rgb(255 255 255 / 0.16) 50%,
+      transparent 60%
+    );
+    translate: -115% 0;
+    pointer-events: none;
+  }
+
+  .series-card:has(.series-select):hover .series-body::after,
+  .series-card:has(.team-name-button):hover .series-body::after {
+    animation: bracket-card-glint 700ms ease-out;
+  }
+
   .team-row {
+    --team-primary: var(--bracket-team-primary, var(--br-team-fallback));
+    --team-secondary: var(--bracket-team-secondary, var(--br-team-fallback-2));
+    position: relative;
     display: flex;
     align-items: center;
-    gap: 0.3rem;
-    padding: 5px 7px;
+    gap: clamp(0.2rem, 0.38vw, 0.4rem);
+    min-height: clamp(2.15rem, 2.3vw, 2.42rem);
+    padding: 0.42rem 0.55rem 0.42rem 0.68rem;
     color: var(--br-ink);
     background: linear-gradient(
       90deg,
-      color-mix(in oklab, var(--bracket-team-primary, var(--color-surface-3)) 72%, var(--br-bg)) 0%,
-      color-mix(
-          in oklab,
-          var(--bracket-team-primary, var(--color-surface-3)) 34%,
-          var(--color-surface-1)
-        )
-        100%
+      color-mix(in oklab, var(--team-primary) 42%, var(--br-row-base)) 0%,
+      color-mix(in oklab, var(--team-primary) 27%, #08182f) 58%,
+      color-mix(in oklab, var(--team-primary) 16%, #0a1c38) 100%
     );
-    font-size: 10px;
+    font-size: 0.72rem;
+    text-shadow: 0 1px 2px rgb(2 8 18 / 0.55);
+    transition:
+      color 180ms ease,
+      background 200ms ease;
+  }
+
+  .team-row::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: linear-gradient(180deg, var(--team-primary), var(--team-secondary));
+    box-shadow: 0 0 10px color-mix(in oklab, var(--team-primary) 55%, transparent);
+    opacity: 0.95;
+    transition:
+      opacity 180ms ease,
+      filter 180ms ease;
   }
 
   .team-row + .team-row {
-    border-top: 1px solid color-mix(in oklab, var(--br-ink) 14%, transparent);
+    border-top: 1px solid rgb(3 10 24 / 0.65);
+  }
+
+  .series-card.connector-left .team-row {
+    padding: 0.42rem 0.68rem 0.42rem 0.55rem;
+    background: linear-gradient(
+      270deg,
+      color-mix(in oklab, var(--team-primary) 42%, var(--br-row-base)) 0%,
+      color-mix(in oklab, var(--team-primary) 27%, #08182f) 58%,
+      color-mix(in oklab, var(--team-primary) 16%, #0a1c38) 100%
+    );
+  }
+
+  .series-card.connector-left .team-row::before {
+    inset: 0 0 0 auto;
+  }
+
+  .team-won {
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--team-primary) 46%, #07162e) 0%,
+      color-mix(in oklab, var(--team-primary) 31%, #091a34) 58%,
+      color-mix(in oklab, var(--team-primary) 19%, #0a1d3a) 100%
+    );
+  }
+
+  .series-card.connector-left .team-won {
+    background: linear-gradient(
+      270deg,
+      color-mix(in oklab, var(--team-primary) 46%, #07162e) 0%,
+      color-mix(in oklab, var(--team-primary) 31%, #091a34) 58%,
+      color-mix(in oklab, var(--team-primary) 19%, #0a1d3a) 100%
+    );
   }
 
   .team-lost {
-    filter: grayscale(0.65) brightness(0.62);
+    background: linear-gradient(
+      90deg,
+      color-mix(in oklab, var(--team-primary) 18%, #071326) 0%,
+      #08172e 100%
+    );
   }
 
-  .team-won .wins {
-    color: var(--br-signal);
+  .series-card.connector-left .team-lost {
+    background: linear-gradient(
+      270deg,
+      color-mix(in oklab, var(--team-primary) 18%, #071326) 0%,
+      #08172e 100%
+    );
   }
 
+  .team-lost::before {
+    opacity: 0.46;
+    filter: saturate(0.5);
+  }
+
+  .series-card:has(.series-select):hover .team-lost::before,
+  .series-card:has(.team-name-button):hover .team-lost::before {
+    opacity: 0.72;
+  }
+
+  .team-lost .team-name {
+    color: #c7d4e7;
+  }
+
+  .team-won .team-name,
   .team-user .team-name {
-    color: #ffffff;
+    color: #fffdf6;
   }
 
   .wins {
     flex: none;
+    color: #eef4ff;
     font-family: var(--font-display);
-    font-size: 17px;
+    font-size: clamp(1.22rem, 1.38vw, 1.55rem);
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
+    text-shadow: 0 2px 6px rgb(0 0 0 / 0.42);
+    animation: bracket-score-pop 480ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+    transition: color 180ms ease;
+  }
+
+  .team-won .wins {
+    color: var(--br-gold-bright);
+    text-shadow: 0 0 14px rgb(245 196 101 / 0.33);
+  }
+
+  .team-lost .wins {
+    color: #a2b5d0;
+    text-shadow: none;
   }
 
   .seed {
     flex: none;
-    color: color-mix(in oklab, var(--br-ink) 72%, transparent);
+    color: #c6d6eb;
     font-family: var(--font-mono);
-    font-size: 8px;
+    font-size: clamp(0.52rem, 0.62vw, 0.64rem);
     font-weight: 700;
+    line-height: 1;
     font-variant-numeric: tabular-nums;
+  }
+
+  .team-lost .seed {
+    color: #a4b6cf;
   }
 
   .seed::before {
@@ -540,13 +1028,20 @@
     flex: none;
     align-items: center;
     justify-content: center;
-    width: 1.45rem;
-    height: 1.45rem;
+    width: var(--br-logo);
+    height: var(--br-logo);
+    overflow: hidden;
+    border-radius: 999px;
+    background: radial-gradient(
+      circle at 50% 45%,
+      rgb(255 255 255 / 0.16) 0%,
+      rgb(255 255 255 / 0.03) 60%,
+      transparent 72%
+    );
   }
 
   .team-logo-empty {
-    border-radius: 2px;
-    background: var(--color-surface-3);
+    background: rgb(255 255 255 / 0.08);
   }
 
   .team-name {
@@ -555,9 +1050,9 @@
     overflow: hidden;
     color: var(--br-ink);
     font-family: var(--font-display);
-    font-size: 14px;
+    font-size: clamp(0.9rem, 1.15vw, 1.08rem);
     font-weight: 800;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.045em;
     line-height: 1;
     text-align: left;
     text-overflow: ellipsis;
@@ -574,11 +1069,11 @@
   }
 
   .team-name-button:hover {
-    color: var(--br-signal);
+    color: var(--br-gold-bright);
   }
 
   .team-name-button:focus-visible {
-    outline: 2px solid var(--br-signal);
+    outline: 2px solid var(--br-gold-bright);
     outline-offset: 2px;
   }
 
@@ -605,63 +1100,46 @@
     text-align: right;
   }
 
-  .connector-right::after,
-  .connector-left::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    z-index: 2;
-    width: 6px;
-    height: 1px;
-    background: var(--br-line-strong);
-  }
-
-  .connector-right::after {
-    right: 0;
-  }
-
-  .connector-left::after {
-    left: 0;
-  }
-
-  /* Finals card: volt/signal block with dark ink and oversized wins. */
+  /* Finals card: navy glass, gold rim, oversized scores. */
   .series-card[data-round='4'] {
-    border: 2px solid color-mix(in oklab, var(--br-signal) 80%, #ffffff 12%);
-    background: linear-gradient(
-      180deg,
-      color-mix(in oklab, var(--br-signal) 88%, #ffffff 5%) 0%,
-      color-mix(in oklab, var(--br-signal) 80%, #000000 8%) 100%
-    );
-    color: var(--br-signal-ink);
-    box-shadow: 0 12px 28px -10px color-mix(in oklab, var(--br-signal) 45%, transparent);
+    --br-card-border: rgb(255 224 154 / 0.74);
+    --br-card-ring: 0 0 0 1px rgb(255 224 154 / 0.2);
+    --br-card-glow: 0 22px 44px -20px rgb(0 0 0 / 0.95), 0 0 36px -16px rgb(245 196 101 / 0.5);
+    border-radius: 0.55rem;
+    background:
+      linear-gradient(180deg, rgb(255 213 128 / 0.16) 0%, transparent 46%),
+      linear-gradient(155deg, #122b53 0%, #091730 55%, #060f22 100%);
   }
 
   .series-card[data-round='4'] .team-row {
-    padding: 9px 10px;
-    background: transparent;
-    color: var(--br-signal-ink);
+    min-height: clamp(2.7rem, 3vw, 3.1rem);
+    padding: 0.55rem 0.7rem 0.55rem 0.82rem;
+  }
+
+  .series-card[data-round='4'] .team-row::before {
+    width: 4px;
   }
 
   .series-card[data-round='4'] .team-row + .team-row {
-    border-top: 2px solid color-mix(in oklab, var(--br-signal-ink) 18%, transparent);
+    border-top-color: rgb(255 224 154 / 0.3);
   }
 
-  .series-card[data-round='4'] .team-lost {
-    filter: none;
-    opacity: 0.72;
-  }
-
-  .series-card[data-round='4'] .wins {
-    font-size: 25px;
-  }
-
-  .series-card[data-round='4'] .team-won .wins {
-    color: var(--br-signal-ink);
+  .series-card[data-round='4'] .team-logo-cell {
+    width: var(--br-final-logo);
+    height: var(--br-final-logo);
   }
 
   .series-card[data-round='4'] .team-name {
-    color: var(--br-signal-ink);
-    font-size: 17px;
+    font-size: clamp(1.05rem, 1.3vw, 1.32rem);
+    letter-spacing: 0.03em;
+  }
+
+  .series-card[data-round='4'] .wins {
+    font-size: clamp(1.75rem, 2vw, 2.15rem);
+  }
+
+  .series-card[data-round='4'] .team-lost .wins {
+    color: #c7d6ea;
   }
 
   .series-card[data-round='4'] .seed {
@@ -669,94 +1147,444 @@
   }
 
   .champion-banner {
+    position: relative;
     margin: 0;
-    padding: 5px 8px;
-    border-radius: 3px;
-    background: var(--br-ink);
-    color: var(--br-bg);
-    font-family: var(--font-mono);
-    font-size: 9px;
-    font-weight: 800;
-    text-align: center;
+    overflow: hidden;
+    border-radius: 0.45rem;
+    font-family: var(--font-display);
     text-transform: uppercase;
+  }
+
+  .champion-won {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    padding: 0.52rem 0.62rem 0.56rem;
+    border: 1px solid rgb(255 245 214 / 0.7);
+    background: linear-gradient(128deg, #ffe9b0 0%, #f6c55d 48%, #d99b33 100%);
+    color: var(--br-gold-ink);
+    box-shadow:
+      0 14px 28px -16px rgb(0 0 0 / 0.95),
+      0 0 26px -12px rgb(245 196 101 / 0.55),
+      inset 0 1px 0 rgb(255 255 255 / 0.62);
+    text-align: left;
+    animation: bracket-plaque-in 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--br-delay, 0ms);
+  }
+
+  .champion-won::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: linear-gradient(
+      108deg,
+      transparent 36%,
+      rgb(255 255 255 / 0.55) 50%,
+      transparent 64%
+    );
+    translate: -130% 0;
+    animation: bracket-plaque-shine 5.8s ease-in-out 2.6s infinite;
+    pointer-events: none;
+  }
+
+  .champion-medal {
+    position: relative;
+    z-index: 1;
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 999px;
+    background: #08172f;
+    color: var(--br-gold-bright);
+    box-shadow:
+      0 4px 10px -4px rgb(0 0 0 / 0.65),
+      inset 0 0 0 1px rgb(255 227 160 / 0.35);
+  }
+
+  .champion-copy {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.05rem;
+    line-height: 1;
+  }
+
+  .champion-kicker {
+    color: rgb(7 20 39 / 0.68);
+    font-size: 0.58rem;
+    font-weight: 800;
+    letter-spacing: 0.18em;
+  }
+
+  .champion-team {
+    color: var(--br-gold-ink);
+    font-size: clamp(0.9rem, 1.08vw, 1.08rem);
+    font-weight: 800;
+    letter-spacing: 0.025em;
+    line-height: 1.02;
+    text-wrap: balance;
+  }
+
+  .champion-result {
+    margin-top: 0.12rem;
+    color: rgb(7 20 39 / 0.76);
+    font-size: 0.66rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
   }
 
   .champion-pending {
-    border: 1px solid var(--br-signal);
-    background: var(--color-surface-2);
-    color: var(--br-signal);
+    padding: 0.5rem 0.65rem;
+    border: 1px solid rgb(245 196 101 / 0.42);
+    background: rgb(6 17 36 / 0.72);
+    color: var(--br-gold-bright);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-align: center;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06);
+    animation: bracket-plaque-in 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--br-delay, 0ms);
   }
 
   .awaiting {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 3.1rem;
     margin: 0;
-    padding: 10px 6px;
-    border: 1px dashed var(--br-line);
-    border-radius: 4px;
-    color: var(--br-muted);
-    font-family: var(--font-mono);
-    font-size: 9px;
+    padding: 0.65rem 0.5rem;
+    border: 1px dashed rgb(160 198 255 / 0.32);
+    border-radius: 0.42rem;
+    background: rgb(7 20 42 / 0.44);
+    color: #9eb7db;
+    font-family: var(--font-display);
+    font-size: 0.72rem;
     font-weight: 700;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.12em;
+    line-height: 1.25;
     text-align: center;
     text-transform: uppercase;
   }
 
-  /* Narrow layout: conference/finals switcher with readable stacked cards. */
-  @media (max-width: 1023px) {
-    .bracket-mobile {
-      display: flex;
-      flex-direction: column;
-      gap: 0.75rem;
-    }
+  .awaiting-finals {
+    min-height: 6rem;
+  }
 
-    .bracket-mobile-rounds {
-      display: flex;
-      flex-direction: column;
-      gap: 0.45rem;
-    }
+  /* Narrow layout: conference/finals switcher with a readable vertical ladder. */
+  .bracket-mobile {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
 
-    .series-mobile {
-      border-radius: 6px;
-    }
+  .mobile-toolbar {
+    display: flex;
+  }
 
-    .series-mobile .team-row {
-      gap: 0.45rem;
-      padding: 10px 12px;
-      font-size: 13px;
-    }
+  .mobile-toolbar :global(.ui-segmented) {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    padding: 0.2rem;
+    border-color: rgb(150 190 255 / 0.24);
+    border-radius: 0.55rem;
+    background: rgb(4 12 26 / 0.72);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+  }
 
-    .series-mobile .team-name {
-      font-size: 15px;
-    }
+  .mobile-toolbar :global(.ui-segmented button) {
+    padding: 0.5rem 0.6rem;
+    border-radius: 0.4rem;
+    color: var(--br-ink-soft);
+    font-family: var(--font-display);
+    font-size: 0.82rem;
+    font-weight: 800;
+    letter-spacing: 0.1em;
+    transition:
+      background-color 160ms ease,
+      color 160ms ease,
+      box-shadow 160ms ease;
+  }
 
-    .series-mobile .wins {
-      font-size: 19px;
-    }
+  .mobile-toolbar :global(.ui-segmented button[aria-pressed='true']) {
+    background: linear-gradient(180deg, #f2f7ff, #c4d9f8);
+    color: #07152c;
+    box-shadow: 0 2px 10px -4px rgb(0 0 0 / 0.7);
+  }
 
-    .series-mobile .seed {
-      font-size: 10px;
-    }
+  .bracket-mobile-rounds {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding-left: 0.95rem;
+    animation: bracket-mobile-panel-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
 
-    .series-mobile .team-logo-cell {
-      width: 1.75rem;
-      height: 1.75rem;
-    }
+  .bracket-mobile-rounds::before {
+    content: '';
+    position: absolute;
+    top: 0.45rem;
+    bottom: 0.85rem;
+    left: 0.28rem;
+    width: 2px;
+    border-radius: 999px;
+    background: linear-gradient(
+      180deg,
+      transparent,
+      var(--br-rail-soft) 8%,
+      var(--br-rail-soft) 92%,
+      transparent
+    );
+  }
 
-    .series-mobile[data-round='4'] .team-row {
-      padding: 12px;
-    }
+  .mobile-round {
+    position: relative;
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
 
-    .series-mobile[data-round='4'] .team-name {
-      font-size: 17px;
-    }
+  .mobile-round::before {
+    content: '';
+    position: absolute;
+    top: 0.3rem;
+    left: calc(-0.95rem + 0.28rem + 1px - 4px);
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background: #dbeaff;
+    box-shadow:
+      0 0 0 4px rgb(106 160 255 / 0.18),
+      0 0 10px rgb(126 178 255 / 0.55);
+  }
 
-    .series-mobile[data-round='4'] .wins {
-      font-size: 26px;
-    }
+  .mobile-round-label {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    margin: 0 0 0.05rem;
+    color: #b9d3f8;
+    font-family: var(--font-display);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    line-height: 1.1;
+    text-transform: uppercase;
+  }
 
-    .bracket-mobile .champion-banner {
-      padding: 8px 10px;
-      font-size: 10px;
+  .mobile-round-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: linear-gradient(90deg, rgb(164 200 255 / 0.32), transparent);
+  }
+
+  .bracket-mobile-finals {
+    align-items: stretch;
+    gap: 0.7rem;
+    padding-left: 0;
+  }
+
+  .bracket-mobile-finals::before {
+    display: none;
+  }
+
+  .bracket-mobile-finals .bracket-brand {
+    align-self: center;
+    margin: 0.1rem 0 0.25rem;
+  }
+
+  .bracket-mobile-finals .bracket-brand-word {
+    font-size: 2rem;
+  }
+
+  .bracket-mobile-rounds .awaiting {
+    width: 100%;
+  }
+
+  .series-mobile {
+    --br-enter-y: 8px;
+    border-radius: 0.5rem;
+    animation-duration: 420ms;
+    animation-delay: 0ms;
+  }
+
+  .series-mobile .team-row {
+    gap: 0.45rem;
+    min-height: 3rem;
+    padding: 0.62rem 0.75rem 0.62rem 0.85rem;
+    font-size: 0.8rem;
+  }
+
+  .series-mobile .team-row::before {
+    width: 4px;
+  }
+
+  .series-mobile .team-name {
+    font-size: 0.98rem;
+    letter-spacing: 0.03em;
+  }
+
+  .series-mobile .wins {
+    font-size: 1.55rem;
+  }
+
+  .series-mobile .seed {
+    font-size: 0.68rem;
+  }
+
+  .series-mobile .team-logo-cell {
+    width: 2rem;
+    height: 2rem;
+  }
+
+  .series-mobile[data-round='4'] .team-row {
+    min-height: 3.5rem;
+    padding: 0.7rem 0.85rem 0.7rem 0.95rem;
+  }
+
+  .series-mobile[data-round='4'] .team-name {
+    font-size: 1.22rem;
+  }
+
+  .series-mobile[data-round='4'] .wins {
+    font-size: 1.85rem;
+  }
+
+  .series-mobile[data-round='4'] .team-logo-cell {
+    width: 2.15rem;
+    height: 2.15rem;
+  }
+
+  .bracket-mobile .champion-won {
+    padding: 0.65rem 0.75rem;
+  }
+
+  .bracket-mobile .champion-medal {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+
+  .bracket-mobile .champion-team {
+    font-size: 1.05rem;
+  }
+
+  .bracket-mobile .champion-pending {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  @keyframes bracket-card-in {
+    from {
+      opacity: 0;
+      translate: var(--br-enter-x) var(--br-enter-y);
+      scale: var(--br-enter-scale);
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+
+  @keyframes bracket-rail-draw {
+    from {
+      stroke-dashoffset: 1;
+    }
+    to {
+      stroke-dashoffset: 0;
+    }
+  }
+
+  @keyframes bracket-score-pop {
+    0% {
+      scale: 0.72;
+    }
+    55% {
+      scale: 1.16;
+    }
+    100% {
+      scale: 1;
+    }
+  }
+
+  @keyframes bracket-card-glint {
+    from {
+      translate: -115% 0;
+    }
+    to {
+      translate: 115% 0;
+    }
+  }
+
+  @keyframes bracket-plaque-in {
+    from {
+      opacity: 0;
+      translate: 0 10px;
+      scale: 0.96;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+      scale: 1;
+    }
+  }
+
+  @keyframes bracket-plaque-shine {
+    0%,
+    62% {
+      translate: -130% 0;
+    }
+    100% {
+      translate: 130% 0;
+    }
+  }
+
+  @keyframes bracket-mobile-panel-in {
+    from {
+      opacity: 0;
+      translate: 0 8px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+
+  @keyframes bracket-lights-drift {
+    from {
+      transform: translate3d(-2%, -1%, 0) scale(1);
+      opacity: 0.8;
+    }
+    to {
+      transform: translate3d(2%, 2%, 0) scale(1.06);
+      opacity: 1;
+    }
+  }
+
+  @supports (container-type: inline-size) {
+    .bracket-desktop {
+      overflow: visible;
+    }
+  }
+
+  @supports not (container-type: inline-size) {
+    .bracket-desktop {
+      overflow-x: auto;
+      overflow-y: hidden;
+      margin: -0.35rem -0.2rem -0.5rem;
+      padding: 0.35rem 0.2rem 0.5rem;
+      scrollbar-width: thin;
+      scrollbar-color: var(--br-rail-soft) transparent;
     }
   }
 
@@ -770,9 +1598,53 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .series-card {
-      transition: none;
+  /* Container-aware: narrow desktop panels (for example the Rewrite report) use
+     the readable ladder instead of squeezing the seven-column board. */
+  @container (max-width: 55rem) {
+    .bracket-desktop {
+      display: none;
     }
+
+    .bracket-mobile {
+      display: flex;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bracket-lights,
+    .series-card,
+    .series-body::after,
+    .wins,
+    .champion-won,
+    .champion-won::after,
+    .champion-pending,
+    .bracket-mobile-rounds {
+      animation: none !important;
+      transition: none !important;
+    }
+
+    .bracket-rail path {
+      animation: none !important;
+      stroke-dashoffset: 0;
+    }
+  }
+
+  :global([data-lite]) .bracket-lights,
+  :global([data-lite]) .series-card,
+  :global([data-lite]) .series-body::after,
+  :global([data-lite]) .wins,
+  :global([data-lite]) .champion-won,
+  :global([data-lite]) .champion-pending,
+  :global([data-lite]) .bracket-mobile-rounds {
+    animation: none !important;
+  }
+
+  :global([data-lite]) .bracket-rail path {
+    animation: none !important;
+    stroke-dashoffset: 0;
+  }
+
+  :global([data-lite]) .champion-won::after {
+    display: none;
   }
 </style>

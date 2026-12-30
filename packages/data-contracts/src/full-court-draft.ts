@@ -618,5 +618,7 @@ export const fullCourtCommandResultSchema = z
       })
       .nullable(),
   })
-  .superRefine((result, ctx) => { refineCommandResultStatus(result, ctx); });
+  .superRefine((result, ctx) => {
+    refineCommandResultStatus(result, ctx);
+  });
 export type FullCourtCommandResult = z.infer<typeof fullCourtCommandResultSchema>;

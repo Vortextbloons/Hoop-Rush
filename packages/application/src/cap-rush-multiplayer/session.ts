@@ -479,7 +479,7 @@ export class CapRushMultiplayerSession {
       }
     }
     const commandId = this.recovery.id(payload, () => this.deps.newCommandId());
-    let resynced = false;
+    const resynced = { value: false };
     const report = await executeMultiplayerCommand(
       {
         roomId: this.deps.roomId,
@@ -502,7 +502,7 @@ export class CapRushMultiplayerSession {
           expectedRevision: this.snapshot?.revision ?? 0,
         }),
         resync: async () => {
-          resynced = true;
+          resynced.value = true;
           await this.refresh(false);
         },
       },
@@ -510,7 +510,7 @@ export class CapRushMultiplayerSession {
     );
     if (report.receipt === null) throw report.error;
     const receipt = report.receipt;
-    if (resynced && this.isDisposed()) return receipt;
+    if (resynced.value && this.isDisposed()) return receipt;
     this.recovery.settled(payload);
     if (!receipt.accepted) {
       this.error = receipt.rejectionCode;

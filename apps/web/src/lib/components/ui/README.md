@@ -101,6 +101,13 @@ Cap Rush keeps cap/postseason badges while Havoc keeps its completion state.
 
 ## Basketball compositions
 
+`PlayoffBracket.svelte` is the single presentation owner for playoff brackets.
+Mode adapters (`LeagueBracket.svelte` for Cap Rush, Cap Rush multiplayer, and Full
+Court; `RewriteBracket.svelte` for Rewrite) only map team names, seeds, identities,
+logos, placements, and series length. Keep bracket layout, team-row contrast, court
+backdrop, reveal/hover motion, and responsive fallbacks there instead of cloning the
+bracket markup.
+
 `components/basketball/PlayerStatsSection.svelte` composes the repeated player
 stats block: heading/description/actions, roster and per-game/totals controls,
 a horizontally scrollable `PlayerStatsTable`, a footnote, an empty state, and an

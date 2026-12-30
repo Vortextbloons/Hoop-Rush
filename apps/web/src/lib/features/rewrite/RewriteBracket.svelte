@@ -77,15 +77,10 @@
     {championTeamId}
     {teamStyleOf}
   >
-    {#snippet teamLogo({ teamId, size })}
+    {#snippet teamLogo({ teamId })}
       {@const team = teamById.get(teamId)}
       {#if team !== undefined}
-        <TeamLogo
-          {team}
-          seasonKey={scenario.seasonKey}
-          size={size === 'champion' ? 'md' : 'xs'}
-          className="rw-logo"
-        />
+        <TeamLogo {team} seasonKey={scenario.seasonKey} className="h-full w-full" />
       {/if}
     {/snippet}
   </PlayoffBracket>

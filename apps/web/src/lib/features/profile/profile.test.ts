@@ -34,13 +34,15 @@ function resetState(): void {
 }
 
 const fakeRepository = {
-  async rematchAfterLoss(bindingId: string): Promise<string | undefined> {
-    return state.rematchByBinding.get(bindingId);
+  rematchAfterLoss(bindingId: string): Promise<string | undefined> {
+    return Promise.resolve(state.rematchByBinding.get(bindingId));
   },
-  async loadBound(bindingId: string) {
-    return { achievements: [...(state.achievementsByBinding.get(bindingId) ?? [])] };
+  loadBound(bindingId: string) {
+    return Promise.resolve({
+      achievements: [...(state.achievementsByBinding.get(bindingId) ?? [])],
+    });
   },
-  async rememberRematchAfterLoss(
+  rememberRematchAfterLoss(
     priorBindingId: string,
     bindingId: string,
     priorRoomId: string,
@@ -48,16 +50,13 @@ const fakeRepository = {
   ): Promise<void> {
     state.remembered.push([priorBindingId, bindingId, priorRoomId, participantId]);
     state.rematchByBinding.set(bindingId, priorRoomId);
+    return Promise.resolve();
   },
-  async awardAchievements(
-    bindingId: string,
-    eventId: string,
-    candidates: readonly { id: string }[],
-  ) {
+  awardAchievements(bindingId: string, eventId: string, candidates: readonly { id: string }[]) {
     state.awardCalls.push({ bindingId, eventId, ids: candidates.map((candidate) => candidate.id) });
     const held = state.achievementsByBinding.get(bindingId) ?? [];
     state.achievementsByBinding.set(bindingId, [...held, ...candidates.map((c) => c.id)]);
-    return candidates.map((candidate) => candidate.id);
+    return Promise.resolve(candidates.map((candidate) => candidate.id));
   },
 };
 
@@ -65,12 +64,13 @@ void mock.module('#lib/persistence.js', () => ({
   getPersistence: () => ({ profileRepository: fakeRepository }),
 }));
 void mock.module('#lib/supabase-runtime.js', () => ({
-  getMultiplayerClient: async () => ({
-    rpc: async (name: string, args: Record<string, unknown>) => {
-      state.rpcCalls.push({ name, ...args });
-      return state.rpcResult;
-    },
-  }),
+  getMultiplayerClient: () =>
+    Promise.resolve({
+      rpc: (name: string, args: Record<string, unknown>) => {
+        state.rpcCalls.push({ name, ...args });
+        return Promise.resolve(state.rpcResult);
+      },
+    }),
 }));
 
 const { achievementCatalog } = await import('./achievement-catalog.js');
@@ -114,9 +114,10 @@ function buildHooks() {
     mode: 'havoc',
     bindingPrefix: 'havoc-multiplayer',
     loadMembership: (roomId) => memberships.get(roomId) ?? null,
-    loadCompleted: async (roomId) => completed.get(roomId) ?? null,
-    complete: async (recap) => {
+    loadCompleted: (roomId) => Promise.resolve(completed.get(roomId) ?? null),
+    complete: (recap) => {
       completedByHook.push(recap.roomId);
+      return Promise.resolve();
     },
   });
   return { hooks, memberships, completed, completedByHook };
@@ -130,22 +131,21 @@ describe('achievement catalog', () => {
       expect(entry.description.trim().length, id).toBeGreaterThan(0);
       expect(VALID_CATEGORIES.has(entry.category), id).toBe(true);
       expect(Boolean(entry.icon), id).toBe(true);
-      if ('rarity' in entry && entry.rarity !== undefined)
-        expect(VALID_RARITIES.has(entry.rarity), id).toBe(true);
+      if ('rarity' in entry) expect(VALID_RARITIES.has(entry.rarity), id).toBe(true);
     }
   });
 
   it('mirrors the data-contracts full-court and rewrite definitions', () => {
     for (const [id, definition] of Object.entries(FULL_COURT_ACHIEVEMENT_CATALOG)) {
       const entry = achievementCatalog[id as keyof typeof achievementCatalog];
-      expect(entry?.name, id).toBe(definition.name);
-      expect(entry?.description, id).toBe(definition.description);
-      expect(entry?.category.startsWith('full-court-'), id).toBe(true);
+      expect(entry.name, id).toBe(definition.name);
+      expect(entry.description, id).toBe(definition.description);
+      expect(entry.category.startsWith('full-court-'), id).toBe(true);
     }
     for (const [id, definition] of Object.entries(REWRITE_ACHIEVEMENT_CATALOG)) {
       const entry = achievementCatalog[id as keyof typeof achievementCatalog];
-      expect(entry?.name, id).toBe(definition.name);
-      expect(entry?.category, id).toBe('rewrite');
+      expect(entry.name, id).toBe(definition.name);
+      expect(entry.category, id).toBe('rewrite');
     }
   });
 
@@ -153,11 +153,11 @@ describe('achievement catalog', () => {
     expect(Object.keys(achievements)).toHaveLength(
       Object.keys(achievementCatalog).length + LEGACY_IDS.length,
     );
-    expect(achievements.welcome?.name).toBe('Welcome to the Court');
-    expect(achievements['hands-off']?.reward).toBe('Blue name color');
-    expect(achievements['the-revenge-tour']?.name).toBe('The Revenge Tour');
-    expect(achievements['better-than-73-9']?.name).toBe('Better Than 73-9');
-    for (const id of LEGACY_IDS) expect(achievements[id]?.description, id).toBeTruthy();
+    expect(achievements.welcome.name).toBe('Welcome to the Court');
+    expect(achievements['hands-off'].reward).toBe('Blue name color');
+    expect(achievements['the-revenge-tour'].name).toBe('The Revenge Tour');
+    expect(achievements['better-than-73-9'].name).toBe('Better Than 73-9');
+    for (const id of LEGACY_IDS) expect(achievements[id].description, id).toBeTruthy();
   });
 });
 

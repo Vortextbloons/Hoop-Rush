@@ -12,7 +12,6 @@ import type {
   FullCourtGameLineupFacts,
   FullCourtGameResult,
   FullCourtLineupFactRow,
-  FullCourtLineupPairFactRow,
   FullCourtTapePlayerDelta,
   FullCourtTeamResult,
 } from './game-runtime.ts';

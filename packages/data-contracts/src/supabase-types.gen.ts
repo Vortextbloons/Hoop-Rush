@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -145,6 +145,7 @@ export type Database = {
           phase: string
           result_digest: string | null
           revision: number
+          room_protocol_version: number
           root_seed: string
           settings: Json
           state: Json | null
@@ -166,6 +167,7 @@ export type Database = {
           phase?: string
           result_digest?: string | null
           revision?: number
+          room_protocol_version?: number
           root_seed: string
           settings: Json
           state?: Json | null
@@ -187,6 +189,7 @@ export type Database = {
           phase?: string
           result_digest?: string | null
           revision?: number
+          room_protocol_version?: number
           root_seed?: string
           settings?: Json
           state?: Json | null
@@ -225,292 +228,6 @@ export type Database = {
             columns: ["room_id"]
             isOneToOne: false
             referencedRelation: "cap_rush_multiplayer_rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      draft_duel_deadline_commitments: {
-        Row: {
-          cursor: string
-          participant_id: string
-          payload: Json
-          pick_ordinal: number
-          room_id: string
-          updated_at: string
-        }
-        Insert: {
-          cursor: string
-          participant_id: string
-          payload: Json
-          pick_ordinal: number
-          room_id: string
-          updated_at?: string
-        }
-        Update: {
-          cursor?: string
-          participant_id?: string
-          payload?: Json
-          pick_ordinal?: number
-          room_id?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "draft_duel_deadline_commitments_room_id_fkey"
-            columns: ["room_id"]
-            isOneToOne: false
-            referencedRelation: "draft_duel_rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      draft_duel_join_attempts: {
-        Row: {
-          code: string | null
-          created_at: string
-          id: string
-          uid: string | null
-        }
-        Insert: {
-          code?: string | null
-          created_at?: string
-          id?: string
-          uid?: string | null
-        }
-        Update: {
-          code?: string | null
-          created_at?: string
-          id?: string
-          uid?: string | null
-        }
-        Relationships: []
-      }
-      draft_duel_room_commands: {
-        Row: {
-          actor_participant_id: string
-          command_id: string
-          created_at: string
-          ordinal: number
-          payload: Json
-          room_id: string
-        }
-        Insert: {
-          actor_participant_id: string
-          command_id: string
-          created_at?: string
-          ordinal: number
-          payload: Json
-          room_id: string
-        }
-        Update: {
-          actor_participant_id?: string
-          command_id?: string
-          created_at?: string
-          ordinal?: number
-          payload?: Json
-          room_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "draft_duel_room_commands_room_id_fkey"
-            columns: ["room_id"]
-            isOneToOne: false
-            referencedRelation: "draft_duel_rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      draft_duel_room_members: {
-        Row: {
-          created_at: string
-          last_seen_at: string
-          locked: boolean
-          next_game_ready: number
-          online: boolean
-          participant_id: string
-          ready: boolean
-          room_id: string
-          uid: string
-        }
-        Insert: {
-          created_at?: string
-          last_seen_at?: string
-          locked?: boolean
-          next_game_ready?: number
-          online?: boolean
-          participant_id: string
-          ready?: boolean
-          room_id: string
-          uid: string
-        }
-        Update: {
-          created_at?: string
-          last_seen_at?: string
-          locked?: boolean
-          next_game_ready?: number
-          online?: boolean
-          participant_id?: string
-          ready?: boolean
-          room_id?: string
-          uid?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "draft_duel_room_members_room_id_fkey"
-            columns: ["room_id"]
-            isOneToOne: false
-            referencedRelation: "draft_duel_rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      draft_duel_rooms: {
-        Row: {
-          broadcast: Json | null
-          code: string | null
-          code_active: boolean
-          code_expires_at: string | null
-          command_count: number
-          confirmed_digest: string | null
-          created_at: string
-          deadline_at: string | null
-          deadline_cursor: string | null
-          deadline_fallback: Json | null
-          deadline_participant: string | null
-          deadline_pick_ordinal: number | null
-          digest: string | null
-          draft_state: Json
-          expires_at: string
-          fairness: string
-          game_state: Json
-          id: string
-          phase: string
-          presentation: string
-          result_digest: string | null
-          revision: number
-          room_protocol_version: number
-          room_schema_version: number
-          root_seed: string
-          series: Json | null
-          successor_room_id: string | null
-          updated_at: string
-          versions: Json
-        }
-        Insert: {
-          broadcast?: Json | null
-          code?: string | null
-          code_active?: boolean
-          code_expires_at?: string | null
-          command_count?: number
-          confirmed_digest?: string | null
-          created_at?: string
-          deadline_at?: string | null
-          deadline_cursor?: string | null
-          deadline_fallback?: Json | null
-          deadline_participant?: string | null
-          deadline_pick_ordinal?: number | null
-          digest?: string | null
-          draft_state?: Json
-          expires_at?: string
-          fairness: string
-          game_state?: Json
-          id?: string
-          phase?: string
-          presentation: string
-          result_digest?: string | null
-          revision?: number
-          room_protocol_version?: number
-          room_schema_version?: number
-          root_seed: string
-          series?: Json | null
-          successor_room_id?: string | null
-          updated_at?: string
-          versions: Json
-        }
-        Update: {
-          broadcast?: Json | null
-          code?: string | null
-          code_active?: boolean
-          code_expires_at?: string | null
-          command_count?: number
-          confirmed_digest?: string | null
-          created_at?: string
-          deadline_at?: string | null
-          deadline_cursor?: string | null
-          deadline_fallback?: Json | null
-          deadline_participant?: string | null
-          deadline_pick_ordinal?: number | null
-          digest?: string | null
-          draft_state?: Json
-          expires_at?: string
-          fairness?: string
-          game_state?: Json
-          id?: string
-          phase?: string
-          presentation?: string
-          result_digest?: string | null
-          revision?: number
-          room_protocol_version?: number
-          room_schema_version?: number
-          root_seed?: string
-          series?: Json | null
-          successor_room_id?: string | null
-          updated_at?: string
-          versions?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "draft_duel_rooms_successor_room_id_fkey"
-            columns: ["successor_room_id"]
-            isOneToOne: false
-            referencedRelation: "draft_duel_rooms"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      draft_duel_server_versions: {
-        Row: {
-          key: string
-          value: string
-        }
-        Insert: {
-          key: string
-          value: string
-        }
-        Update: {
-          key?: string
-          value?: string
-        }
-        Relationships: []
-      }
-      draft_duel_verification_receipts: {
-        Row: {
-          created_at: string
-          participant_id: string
-          receipt: Json
-          receipt_id: string
-          room_id: string
-        }
-        Insert: {
-          created_at?: string
-          participant_id: string
-          receipt: Json
-          receipt_id: string
-          room_id: string
-        }
-        Update: {
-          created_at?: string
-          participant_id?: string
-          receipt?: Json
-          receipt_id?: string
-          room_id?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "draft_duel_verification_receipts_room_id_fkey"
-            columns: ["room_id"]
-            isOneToOne: false
-            referencedRelation: "draft_duel_rooms"
             referencedColumns: ["id"]
           },
         ]
@@ -967,6 +684,7 @@ export type Database = {
           phase: string
           result_digest: string | null
           revision: number
+          room_protocol_version: number
           root_seed: string
           series: Json | null
           successor_room_id: string | null
@@ -995,6 +713,7 @@ export type Database = {
           phase?: string
           result_digest?: string | null
           revision?: number
+          room_protocol_version?: number
           root_seed: string
           series?: Json | null
           successor_room_id?: string | null
@@ -1023,6 +742,7 @@ export type Database = {
           phase?: string
           result_digest?: string | null
           revision?: number
+          room_protocol_version?: number
           root_seed?: string
           series?: Json | null
           successor_room_id?: string | null
@@ -1166,64 +886,6 @@ export type Database = {
       cap_rush_multiplayer_verification_submit: {
         Args: { p_participant: string; p_receipt: Json; p_room_id: string }
         Returns: undefined
-      }
-      draft_duel_command_submit: {
-        Args: {
-          p_command_id: string
-          p_expected_revision: number
-          p_payload: Json
-          p_room_id: string
-        }
-        Returns: Json
-      }
-      draft_duel_commit_fallback: {
-        Args: {
-          p_cursor: string
-          p_expected_revision: number
-          p_payload: Json
-          p_room_id: string
-        }
-        Returns: Json
-      }
-      draft_duel_complete: {
-        Args: { p_receipt_id: string; p_room_id: string }
-        Returns: Json
-      }
-      draft_duel_cron_tick: { Args: never; Returns: undefined }
-      draft_duel_fail: { Args: { p_room_id: string }; Returns: Json }
-      draft_duel_first_picker: {
-        Args: { p_root_seed: string }
-        Returns: string
-      }
-      draft_duel_home_winner: { Args: { p_root_seed: string }; Returns: string }
-      draft_duel_is_member: { Args: { p_room_id: string }; Returns: boolean }
-      draft_duel_leave: { Args: { p_room_id: string }; Returns: undefined }
-      draft_duel_random_code: { Args: never; Returns: string }
-      draft_duel_rematch: { Args: { p_room_id: string }; Returns: Json }
-      draft_duel_room_create: {
-        Args: { p_fairness: string; p_presentation: string; p_versions: Json }
-        Returns: Json
-      }
-      draft_duel_room_join: { Args: { p_code: string }; Returns: Json }
-      draft_duel_room_preview: { Args: { p_code: string }; Returns: Json }
-      draft_duel_timeout_apply: { Args: { p_room_id: string }; Returns: Json }
-      draft_duel_timeout_resolve: { Args: { p_room_id: string }; Returns: Json }
-      draft_duel_verification_challenge: {
-        Args: { p_room_id: string }
-        Returns: string
-      }
-      draft_duel_verification_submit: {
-        Args: {
-          p_expected_revision: number
-          p_receipt: Json
-          p_receipt_id: string
-          p_room_id: string
-        }
-        Returns: Json
-      }
-      draft_duel_versions_valid: {
-        Args: { p_versions: Json }
-        Returns: boolean
       }
       fixed_five_command_submit: {
         Args: {
@@ -1378,10 +1040,25 @@ export type Database = {
         Args: { p_versions: Json }
         Returns: boolean
       }
-      multiplayer_room_sync: {
-        Args: { p_after_ordinal?: number; p_mode: string; p_room_id: string }
-        Returns: Json
-      }
+      multiplayer_room_protocol_version: { Args: never; Returns: number }
+      multiplayer_room_sync:
+        | {
+            Args: {
+              p_after_ordinal?: number
+              p_mode: string
+              p_room_id: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              p_after_ordinal: number
+              p_mode: string
+              p_protocol_version: number
+              p_room_id: string
+            }
+            Returns: Json
+          }
       multiplayer_verify_rematch: {
         Args: {
           p_kind: string
