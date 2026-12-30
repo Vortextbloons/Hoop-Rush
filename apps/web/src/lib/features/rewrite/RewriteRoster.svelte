@@ -29,6 +29,8 @@
     busy = false,
     onSetTier,
     onSetMinutes = undefined,
+    onClearMinutes = undefined,
+    onSetMinuteTargets = undefined,
     onResetMinutes = undefined,
   }: {
     scenario: RewriteScenario;
@@ -36,6 +38,8 @@
     busy?: boolean;
     onSetTier: (playerId: string, tier: RewriteTier) => void;
     onSetMinutes?: (playerId: string, minutes: number) => void;
+    onClearMinutes?: (playerId: string) => void;
+    onSetMinuteTargets?: (targets: Record<string, number>) => void;
     onResetMinutes?: () => void;
   } = $props();
 
@@ -306,6 +310,8 @@
       selectedPlayerId={selectedRow?.player.playerId ?? null}
       {onSetTier}
       {onSetMinutes}
+      {onClearMinutes}
+      {onSetMinuteTargets}
       {onResetMinutes}
       onSelect={selectPlayer}
     />

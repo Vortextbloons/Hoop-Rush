@@ -120,6 +120,12 @@ export class RewriteController {
   #loadEraProfile: typeof getEraSimulationProfile;
   #now: () => string;
   #worker: ReturnType<typeof createRewriteWorkerRunner> | null = null;
+  #coachingPersistRunning = false;
+  #pendingCoachingState: RewriteRunState | null = null;
+  #pendingCoachingSeq = 0;
+  #coachingSeq = 0;
+  #coachingWaiters: Array<{ seq: number; resolve: () => void }> = [];
+  #coachingRollbackState: RewriteRunState | null = null;
 
   constructor(dependencies: RewriteControllerDependencies = {}) {
     this.#loadCatalog = dependencies.loadCatalog ?? loadRewriteCatalog;
@@ -297,14 +303,78 @@ export class RewriteController {
     const scenario = this.activeScenario();
     if (run === null || scenario === null || this.simulating) return;
     this.error = null;
+    if (!this.#coachingPersistRunning && this.#pendingCoachingState === null) {
+      this.#coachingRollbackState = run;
+    }
+    const next = applyRewriteCoaching(run, scenario, coaching, this.#now());
+    // Optimistic: the board (and its recomputed minute plan) updates instantly,
+    // and rapid edits accumulate on this state instead of racing stale saves.
+    // Persists are serialized and coalesced to the latest snapshot below.
+    this.activeRun = next;
+    this.upsertRun(next);
+    await this.#enqueueCoachingPersist(next);
+  }
+
+  #enqueueCoachingPersist(state: RewriteRunState): Promise<void> {
+    this.#coachingSeq += 1;
+    const seq = this.#coachingSeq;
+    this.#pendingCoachingState = state;
+    this.#pendingCoachingSeq = seq;
+    const done = new Promise<void>((resolve) => {
+      this.#coachingWaiters.push({ seq, resolve });
+    });
+    void this.#drainCoachingPersists();
+    return done;
+  }
+
+  #resolveCoachingWaiters(throughSeq: number): void {
+    const remaining: Array<{ seq: number; resolve: () => void }> = [];
+    for (const waiter of this.#coachingWaiters) {
+      if (waiter.seq <= throughSeq) waiter.resolve();
+      else remaining.push(waiter);
+    }
+    this.#coachingWaiters = remaining;
+  }
+
+  async #drainCoachingPersists(): Promise<void> {
+    if (this.#coachingPersistRunning) return;
+    this.#coachingPersistRunning = true;
     try {
-      const next = applyRewriteCoaching(run, scenario, coaching, this.#now());
-      await this.#persist(next);
-      if (this.#disposed) return;
-      this.activeRun = next;
-      this.upsertRun(next);
-    } catch (error) {
-      if (!this.#disposed) this.error = errorMessageOf(error);
+      while (this.#pendingCoachingState !== null) {
+        const state = this.#pendingCoachingState;
+        const seq = this.#pendingCoachingSeq;
+        this.#pendingCoachingState = null;
+        while (this.simulating && !this.#disposed) {
+          await sleep(25);
+        }
+        if (this.#disposed) {
+          this.#resolveCoachingWaiters(seq);
+          return;
+        }
+        try {
+          await this.#persist(state);
+          if (this.#isDisposed()) return;
+          this.#coachingRollbackState = state;
+          this.#resolveCoachingWaiters(seq);
+        } catch (error) {
+          this.#pendingCoachingState = null;
+          if (!this.#isDisposed()) {
+            this.error = errorMessageOf(error);
+            const rollback = this.#coachingRollbackState;
+            if (rollback !== null && this.activeRun?.runId === rollback.runId) {
+              this.activeRun = rollback;
+              this.upsertRun(rollback);
+            }
+          }
+          this.#resolveCoachingWaiters(Number.POSITIVE_INFINITY);
+          return;
+        }
+      }
+    } finally {
+      this.#coachingPersistRunning = false;
+      if (!this.#disposed && this.#pendingCoachingState !== null) {
+        void this.#drainCoachingPersists();
+      }
     }
   }
 
@@ -346,6 +416,35 @@ export class RewriteController {
     const { minuteTargets: _dropped, ...rest } = run.coaching;
     void _dropped;
     await this.saveCoaching(rest);
+  }
+
+  #withMinuteTargets(coaching: RewriteCoaching, targets: Record<string, number>): RewriteCoaching {
+    if (Object.keys(targets).length === 0) {
+      const { minuteTargets: _dropped, ...rest } = coaching;
+      void _dropped;
+      return rest;
+    }
+    return { ...coaching, minuteTargets: targets };
+  }
+
+  async clearPlayerMinutes(playerId: string): Promise<void> {
+    const run = this.activeRun;
+    if (run === null || run.coaching.minuteTargets?.[playerId] === undefined) return;
+    const nextTargets: Record<string, number> = {};
+    for (const [targetPlayerId, minutes] of Object.entries(run.coaching.minuteTargets)) {
+      if (targetPlayerId !== playerId) nextTargets[targetPlayerId] = minutes;
+    }
+    await this.saveCoaching(this.#withMinuteTargets(run.coaching, nextTargets));
+  }
+
+  async setMinuteTargets(targets: Record<string, number>): Promise<void> {
+    const run = this.activeRun;
+    if (run === null) return;
+    const clamped: Record<string, number> = {};
+    for (const [playerId, minutes] of Object.entries(targets)) {
+      clamped[playerId] = Math.round(Math.min(40, Math.max(0, minutes)));
+    }
+    await this.saveCoaching(this.#withMinuteTargets(run.coaching, clamped));
   }
 
   async setEmphasisOverride(emphasis: RewriteEmphasis | null): Promise<void> {

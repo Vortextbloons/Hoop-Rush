@@ -72,3 +72,67 @@ describe('RewriteController.openRun', () => {
     }
   });
 });
+
+describe('RewriteController minutes', () => {
+  test('rapid minute edits accumulate optimistically and persist coalesced', async () => {
+    const fakeScenario = {
+      id: '1995-96-bulls',
+      teamId: 'bulls',
+      nativeSystem: 'triangle',
+      realPlayoffFinish: 'champion',
+      realChampion: true,
+      realWins: 72,
+      realLosses: 10,
+      realPlayoffWins: 15,
+      realPlayoffPointDifferential: 100,
+      fidelityMarginWins: 5,
+      teams: [
+        {
+          teamId: 'bulls',
+          roster: [{ playerId: 'p1' }, { playerId: 'p2' }],
+        },
+      ],
+    } as never;
+    const saves: RewriteRunState[] = [];
+    const rewriteRepository = {
+      saveRun: (state: RewriteRunState) => {
+        saves.push(state);
+        return new Promise<void>((resolve) => setTimeout(resolve, 30));
+      },
+    };
+    const controller = new RewriteController({
+      repositories: { rewriteRepository } as never,
+    });
+    try {
+      const base = minimalState();
+      base.coaching = { ...base.coaching, tiers: { p1: 'rotation' }, minuteTargets: { p1: 20 } };
+      controller.catalog = { scenarios: [fakeScenario] } as never;
+      controller.activeRun = base;
+      controller.activeRunId = base.runId;
+
+      // Fire edits without awaiting between them, like fast stepper clicks.
+      void controller.setPlayerMinutes('p1', 21);
+      void controller.setPlayerMinutes('p1', 22);
+      void controller.setPlayerMinutes('p1', 23);
+      // Optimistic: the latest value is visible immediately, none are lost.
+      const targetsOf = (state: RewriteRunState | null) => state?.coaching.minuteTargets;
+      expect(targetsOf(controller.activeRun)).toEqual({ p1: 23 });
+
+      await controller.setPlayerMinutes('p1', 24);
+      expect(targetsOf(controller.activeRun)).toEqual({ p1: 24 });
+      await new Promise((resolve) => setTimeout(resolve, 80));
+      expect(saves.at(-1)?.coaching.minuteTargets).toEqual({ p1: 24 });
+      // Slow persists coalesce instead of writing every intermediate value.
+      expect(saves.length).toBeLessThan(4);
+
+      await controller.clearPlayerMinutes('p1');
+      expect(targetsOf(controller.activeRun)).toBeUndefined();
+
+      await controller.setMinuteTargets({ p1: 99, p2: -3 });
+      expect(targetsOf(controller.activeRun)).toEqual({ p1: 40, p2: 0 });
+      expect(controller.error).toBeNull();
+    } finally {
+      controller.dispose();
+    }
+  });
+});

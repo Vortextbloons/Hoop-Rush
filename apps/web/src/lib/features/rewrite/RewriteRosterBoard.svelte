@@ -1,8 +1,8 @@
 <script lang="ts">
+  import { onDestroy } from 'svelte';
   import type { RewritePlayer, RewriteTier } from '@hoop-rush/data-contracts';
   import type { computeRewriteMinutePlan } from '@hoop-rush/engine';
-  import { Activity, ArrowDown, ArrowUp, HeartPulse, ShieldCheck } from '@lucide/svelte';
-  import Button from '#lib/components/ui/Button.svelte';
+  import { ArrowDown, ArrowUp, HeartPulse, ShieldCheck } from '@lucide/svelte';
   import Meter from '#lib/components/ui/Meter.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import PlayerFace from '#lib/components/PlayerFace.svelte';
@@ -40,6 +40,8 @@
     selectedPlayerId,
     onSetTier,
     onSetMinutes = undefined,
+    onClearMinutes = undefined,
+    onSetMinuteTargets = undefined,
     onResetMinutes = undefined,
     onSelect,
   }: {
@@ -52,9 +54,134 @@
     selectedPlayerId: string | null;
     onSetTier: (playerId: string, tier: RewriteTier) => void;
     onSetMinutes?: (playerId: string, minutes: number) => void;
+    onClearMinutes?: (playerId: string) => void;
+    onSetMinuteTargets?: (targets: Record<string, number>) => void;
     onResetMinutes?: () => void;
     onSelect: (playerId: string) => void;
   } = $props();
+
+  // Live draft values while dragging/typing; cleared on commit so the display
+  // falls back to the plan's expected minutes (which the optimistic save has
+  // already recomputed). Commits happen once per gesture, not per tick.
+  let draftMinutes = $state<Record<string, number | undefined>>({});
+
+  function displayMinutes(row: RewriteRosterRow): number {
+    return draftMinutes[row.player.playerId] ?? Math.round(row.expectedMinutes);
+  }
+
+  function previewMinutes(playerId: string, value: number): void {
+    if (Number.isFinite(value)) {
+      draftMinutes[playerId] = Math.round(Math.min(40, Math.max(0, value)));
+    }
+  }
+
+  function commitMinutes(playerId: string, value: number): void {
+    draftMinutes[playerId] = undefined;
+    if (!Number.isFinite(value) || onSetMinutes === undefined) return;
+    onSetMinutes(playerId, Math.round(Math.min(40, Math.max(0, value))));
+  }
+
+  function releaseMinutes(playerId: string): void {
+    draftMinutes[playerId] = undefined;
+    onClearMinutes?.(playerId);
+  }
+
+  function stepMinutes(playerId: string, delta: number): void {
+    const live = rosterRows.find((row) => row.player.playerId === playerId);
+    const base = draftMinutes[playerId] ?? Math.round(live?.expectedMinutes ?? 0);
+    const next = Math.round(Math.min(40, Math.max(0, base + delta)));
+    if (next === base) return;
+    draftMinutes[playerId] = next;
+    onSetMinutes?.(playerId, next);
+  }
+
+  // Hold-to-repeat for the steppers: stepping starts after a short delay and
+  // then repeats fast; the trailing click is swallowed so it doesn't double-step.
+  let holdTimeout: ReturnType<typeof setTimeout> | null = null;
+  let holdInterval: ReturnType<typeof setInterval> | null = null;
+  let holdStepped = false;
+
+  function stopHold(): void {
+    if (holdTimeout !== null) {
+      clearTimeout(holdTimeout);
+      holdTimeout = null;
+    }
+    if (holdInterval !== null) {
+      clearInterval(holdInterval);
+      holdInterval = null;
+    }
+  }
+
+  onDestroy(stopHold);
+
+  function startHold(playerId: string, delta: number): void {
+    stopHold();
+    holdStepped = false;
+    holdTimeout = setTimeout(() => {
+      holdStepped = true;
+      stepMinutes(playerId, delta);
+      holdInterval = setInterval(() => stepMinutes(playerId, delta), 60);
+    }, 380);
+  }
+
+  function handleStepperClick(event: MouseEvent, playerId: string, delta: number): void {
+    if (holdStepped) {
+      holdStepped = false;
+      event.preventDefault();
+      return;
+    }
+    stepMinutes(playerId, delta);
+  }
+
+  // Rotation presets: one click pins a whole rotation (Reset auto releases all).
+  type PresetKind = 'real' | 'even' | 'heavy';
+
+  const rotationPool = $derived(
+    rosterRows
+      .filter((row) => row.expectedMinutes > 0)
+      .sort((left, right) => right.expectedMinutes - left.expectedMinutes),
+  );
+  const pinnedSum = $derived(Object.values(pinnedTargets).reduce((sum, value) => sum + value, 0));
+  const autoPool = $derived(Math.max(0, 240 - pinnedSum));
+  const hasRealPreset = $derived(rosterRows.some((row) => Math.round(row.realMinutes) > 0));
+
+  function presetRecord(kind: PresetKind): Record<string, number> {
+    const record: Record<string, number> = {};
+    if (kind === 'real') {
+      for (const row of rosterRows) {
+        const minutes = Math.round(row.realMinutes);
+        if (minutes > 0) record[row.player.playerId] = Math.min(40, minutes);
+      }
+      return record;
+    }
+    const topTen = rotationPool.slice(0, 10);
+    for (const row of rosterRows) {
+      const rank = topTen.indexOf(row);
+      record[row.player.playerId] =
+        kind === 'even' ? (rank >= 0 ? 24 : 0) : rank < 0 ? 0 : rank < 5 ? 34 : 14;
+    }
+    return record;
+  }
+
+  function sameTargets(left: Record<string, number>, right: Record<string, number>): boolean {
+    const leftKeys = Object.keys(left);
+    if (leftKeys.length !== Object.keys(right).length) return false;
+    return leftKeys.every((key) => right[key] === left[key]);
+  }
+
+  const activePreset = $derived.by((): PresetKind | null => {
+    if (pinnedCount === 0) return null;
+    for (const kind of ['real', 'even', 'heavy'] as const) {
+      if (sameTargets(pinnedTargets, presetRecord(kind))) return kind;
+    }
+    return null;
+  });
+
+  function applyPreset(kind: PresetKind): void {
+    if (busy || onSetMinuteTargets === undefined) return;
+    draftMinutes = {};
+    onSetMinuteTargets(presetRecord(kind));
+  }
 </script>
 
 <!-- Minutes Per Position Balance Bars (Screenshot 5!) -->
@@ -106,7 +233,7 @@
     class="mb-3 flex items-start justify-between gap-3 [&_h3]:mt-0.5 [&_h3]:font-display [&_h3]:text-[1.35rem] [&_h3]:leading-none [&_h3]:font-extrabold [&_h3]:uppercase"
   >
     <div>
-      <p class="bcast-kicker">DRAG SLIDERS OR TAP – / + TO ADJUST MINUTES</p>
+      <p class="bcast-kicker">DRAG, TYPE, OR TAP – / + (HOLD TO REPEAT) · APPLIES INSTANTLY</p>
       <h3
         id="rw-roster-table-title"
         class="mt-0.5 font-display text-[1.35rem] leading-none font-extrabold uppercase"
@@ -114,30 +241,72 @@
         Rotation Board
       </h3>
     </div>
-    <div class="flex items-center gap-2">
-      {#if pinnedCount > 0 && onResetMinutes}
-        <Button
-          size="sm"
-          tone="secondary"
-          class="border-[rgb(212_245_54/0.45)] bg-[rgb(212_245_54/0.12)] font-mono text-[0.56rem] font-extrabold tracking-[0.06em] text-[#d4f536] uppercase hover:bg-[#d4f536] hover:text-[#0b0d10]"
-          disabled={busy}
-          onclick={() => onResetMinutes()}
-        >
-          Reset Auto ({pinnedCount})
-        </Button>
-      {/if}
-      <span
-        class="grid h-[1.9rem] w-[1.9rem] place-items-center rounded-[0.2rem] border border-[var(--rw-line)] bg-[#111218] text-[var(--rw-muted)]"
-        aria-hidden="true"
+    <div class="flex flex-col items-end gap-1.5">
+      <p
+        class="m-0 flex flex-wrap items-center justify-end gap-1.5 font-mono text-[0.56rem] font-extrabold tracking-[0.06em] uppercase"
+        aria-live="polite"
       >
-        <Activity size={16} />
-      </span>
+        {#if pinnedCount > 0}
+          <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
+            Pinned {pinnedCount} · {pinnedSum} min
+          </span>
+          <span class="rw-budget-chip" data-warn={pinnedSum >= 240 ? 'true' : undefined}>
+            {pinnedSum >= 240 ? 'Pins scaled to fit 240' : `${autoPool} min auto`}
+          </span>
+        {:else}
+          <span class="rw-budget-chip">Auto rotation · 240 min</span>
+        {/if}
+      </p>
+      {#if onSetMinuteTargets !== undefined}
+        <div class="flex flex-wrap items-center justify-end gap-1.5">
+          <button
+            type="button"
+            class="rw-preset-btn"
+            data-active={activePreset === 'real' ? 'true' : undefined}
+            aria-pressed={activePreset === 'real'}
+            disabled={busy || !hasRealPreset}
+            onclick={() => applyPreset('real')}
+          >
+            Match real minutes
+          </button>
+          <button
+            type="button"
+            class="rw-preset-btn"
+            data-active={activePreset === 'even' ? 'true' : undefined}
+            aria-pressed={activePreset === 'even'}
+            disabled={busy || rotationPool.length === 0}
+            onclick={() => applyPreset('even')}
+          >
+            Even top 10
+          </button>
+          <button
+            type="button"
+            class="rw-preset-btn"
+            data-active={activePreset === 'heavy' ? 'true' : undefined}
+            aria-pressed={activePreset === 'heavy'}
+            disabled={busy || rotationPool.length === 0}
+            onclick={() => applyPreset('heavy')}
+          >
+            Heavy starters
+          </button>
+          {#if pinnedCount > 0 && onResetMinutes}
+            <button
+              type="button"
+              class="rw-preset-btn rw-preset-reset"
+              disabled={busy}
+              onclick={() => onResetMinutes()}
+            >
+              Reset auto ({pinnedCount})
+            </button>
+          {/if}
+        </div>
+      {/if}
     </div>
   </div>
 
   <div class="overflow-x-auto rounded-[0.22rem] border border-[var(--rw-line)]">
     <table
-      class="rw-roster-table w-full min-w-176 border-collapse text-[0.76rem] [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-2 [&_tbody_th]:py-1.5 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-2 [&_thead_th]:py-2 [&_thead_th]:font-mono [&_thead_th]:text-[0.54rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
+      class="rw-roster-table w-full min-w-202 border-collapse text-[0.76rem] [&_tbody_td]:px-2 [&_tbody_td]:py-1.5 [&_tbody_td]:text-left [&_tbody_td]:align-middle [&_tbody_th]:px-2 [&_tbody_th]:py-1.5 [&_tbody_th]:text-left [&_tbody_th]:align-middle [&_thead_th]:border-b [&_thead_th]:border-[var(--rw-line-strong)] [&_thead_th]:bg-[#0d0e13] [&_thead_th]:px-2 [&_thead_th]:py-2 [&_thead_th]:font-mono [&_thead_th]:text-[0.54rem] [&_thead_th]:font-extrabold [&_thead_th]:tracking-[0.08em] [&_thead_th]:text-[var(--rw-muted)] [&_thead_th]:uppercase"
     >
       <thead>
         <tr>
@@ -221,72 +390,140 @@
               </div>
             </td>
             <td>
-              <div
-                class="rw-min-ctrl"
-                data-pinned={isPinned ? 'true' : undefined}
-                role="presentation"
-                onclick={(event) => event.stopPropagation()}
-              >
-                {#if onSetMinutes}
-                  <button
-                    type="button"
-                    class="rw-min-step"
-                    aria-label={`Decrease minutes for ${row.player.displayName}`}
-                    disabled={busy || currentMin <= 0}
-                    onclick={() => onSetMinutes(row.player.playerId, Math.max(0, currentMin - 1))}
-                  >
-                    –
-                  </button>
-                  <input
-                    type="range"
-                    class="rw-min-slider"
-                    min="0"
-                    max="40"
-                    step="1"
-                    value={currentMin}
-                    style={`--rw-min-pct:${(currentMin / 40) * 100}%`}
-                    aria-label={`Minutes for ${row.player.displayName}`}
-                    disabled={busy}
-                    onchange={(event) =>
-                      onSetMinutes(row.player.playerId, Number(event.currentTarget.value))}
-                  />
-                  <button
-                    type="button"
-                    class="rw-min-step"
-                    aria-label={`Increase minutes for ${row.player.displayName}`}
-                    disabled={busy || currentMin >= 40}
-                    onclick={() => onSetMinutes(row.player.playerId, Math.min(40, currentMin + 1))}
-                  >
-                    +
-                  </button>
-                {:else}
-                  <div class="rw-min-track">
+              <div role="presentation" onclick={(event) => event.stopPropagation()}>
+                <div class="rw-min-ctrl" data-pinned={isPinned ? 'true' : undefined}>
+                  {#if onSetMinutes}
+                    <button
+                      type="button"
+                      class="rw-min-step"
+                      aria-label={`Decrease minutes for ${row.player.displayName}`}
+                      disabled={busy || displayMinutes(row) <= 0}
+                      onpointerdown={() => startHold(row.player.playerId, -1)}
+                      onpointerup={stopHold}
+                      onpointerleave={stopHold}
+                      onpointercancel={stopHold}
+                      oncontextmenu={(event) => event.preventDefault()}
+                      onclick={(event) => handleStepperClick(event, row.player.playerId, -1)}
+                    >
+                      –
+                    </button>
+                    <input
+                      type="number"
+                      class="rw-min-num"
+                      min="0"
+                      max="40"
+                      step="1"
+                      inputmode="numeric"
+                      value={displayMinutes(row)}
+                      aria-label={`Minutes for ${row.player.displayName}`}
+                      title={isPinned
+                        ? 'Pinned target — type a number to change it'
+                        : 'Auto-allocated — type a number to pin an exact target'}
+                      disabled={busy}
+                      onfocus={(event) => event.currentTarget.select()}
+                      oninput={(event) =>
+                        previewMinutes(row.player.playerId, event.currentTarget.valueAsNumber)}
+                      onchange={(event) =>
+                        commitMinutes(row.player.playerId, event.currentTarget.valueAsNumber)}
+                      onkeydown={(event) => {
+                        if (event.key === 'Enter') {
+                          commitMinutes(row.player.playerId, event.currentTarget.valueAsNumber);
+                          event.currentTarget.blur();
+                        }
+                      }}
+                    />
+                    {#if isPinned}<i class="rw-pin-dot" aria-hidden="true"></i>{/if}
+                    <button
+                      type="button"
+                      class="rw-min-step"
+                      aria-label={`Increase minutes for ${row.player.displayName}`}
+                      disabled={busy || displayMinutes(row) >= 40}
+                      onpointerdown={() => startHold(row.player.playerId, 1)}
+                      onpointerup={stopHold}
+                      onpointerleave={stopHold}
+                      onpointercancel={stopHold}
+                      oncontextmenu={(event) => event.preventDefault()}
+                      onclick={(event) => handleStepperClick(event, row.player.playerId, 1)}
+                    >
+                      +
+                    </button>
+                    <input
+                      type="range"
+                      class="rw-min-slider"
+                      min="0"
+                      max="40"
+                      step="1"
+                      value={displayMinutes(row)}
+                      style={`--rw-min-pct:${(displayMinutes(row) / 40) * 100}%`}
+                      aria-label={`Minutes for ${row.player.displayName}`}
+                      disabled={busy}
+                      oninput={(event) =>
+                        previewMinutes(row.player.playerId, Number(event.currentTarget.value))}
+                      onchange={(event) =>
+                        commitMinutes(row.player.playerId, Number(event.currentTarget.value))}
+                    />
+                  {:else}
+                    <div class="rw-min-track">
+                      <span
+                        class="rw-min-fill"
+                        style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
+                      ></span>
+                    </div>
+                    <strong
+                      class="rw-min-val"
+                      title={isPinned ? 'Pinned target' : 'Auto-allocated'}
+                    >
+                      {currentMin}{#if isPinned}<i class="rw-pin-dot" aria-hidden="true"></i>{/if}
+                    </strong>
+                  {/if}
+                  {#if delta > 1}
                     <span
-                      class="rw-min-fill"
-                      style:width={`${Math.min(100, (row.expectedMinutes / 40) * 100)}%`}
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-good)]"
+                    >
+                      <ArrowUp size={10} />{delta}
+                    </span>
+                  {:else if delta < -1}
+                    <span
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-bad)]"
+                    >
+                      <ArrowDown size={10} />{Math.abs(delta)}
+                    </span>
+                  {:else}
+                    <span
+                      class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold invisible"
+                      aria-hidden="true"
                     ></span>
+                  {/if}
+                </div>
+                {#if onSetMinutes}
+                  <div class="rw-min-quick">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Pin ${row.player.displayName} to his real ${Math.round(row.realMinutes)} minutes`}
+                      onclick={() => commitMinutes(row.player.playerId, row.realMinutes)}
+                    >
+                      Real {Math.round(row.realMinutes)}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      aria-label={`Set ${row.player.displayName} to zero minutes`}
+                      onclick={() => commitMinutes(row.player.playerId, 0)}
+                    >
+                      0
+                    </button>
+                    {#if isPinned && onClearMinutes}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        aria-label={`Release ${row.player.displayName} back to auto minutes`}
+                        onclick={() => releaseMinutes(row.player.playerId)}
+                      >
+                        Auto
+                      </button>
+                    {/if}
                   </div>
-                {/if}
-                <strong class="rw-min-val" title={isPinned ? 'Pinned target' : 'Auto-allocated'}>
-                  {currentMin}{#if isPinned}<i class="rw-pin-dot" aria-hidden="true"></i>{/if}
-                </strong>
-                {#if delta > 1}
-                  <span
-                    class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-good)]"
-                  >
-                    <ArrowUp size={10} />{delta}
-                  </span>
-                {:else if delta < -1}
-                  <span
-                    class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold text-[var(--rw-bad)]"
-                  >
-                    <ArrowDown size={10} />{Math.abs(delta)}
-                  </span>
-                {:else}
-                  <span
-                    class="inline-flex min-w-7 flex-none items-center font-mono text-[0.56rem] font-extrabold invisible"
-                    aria-hidden="true"
-                  ></span>
                 {/if}
               </div>
             </td>
@@ -323,9 +560,11 @@
     class="mt-2.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[0.72rem] text-[var(--rw-muted)]"
   >
     <HeartPulse size={13} aria-hidden="true" />
-    Use the sliders or <strong>– / +</strong> to pin exact target minutes (0–40). Unpinned teammates
-    automatically absorb the remainder to keep total team minutes at 240. Changing a player's tier
-    releases their manual pin.
+    Drag a slider, type a number, or tap <strong>– / +</strong> (hold to repeat) to pin exact
+    minutes (0–40) — changes apply instantly. Unpinned teammates absorb the remainder at 240 total;
+    pins reaching 240 are scaled to fit. <strong>Auto</strong> releases one player back to the auto
+    rotation, <strong>Reset auto</strong> releases everyone, and changing a tier releases that
+    player's pin.
     {#if !hasWarnings}
       <span class="inline-flex items-center gap-1 font-bold text-[var(--rw-good)]">
         <ShieldCheck size={13} aria-hidden="true" /> All roles aligned.
@@ -588,5 +827,143 @@
     min-width: 1.85rem;
     text-align: right;
     white-space: nowrap;
+  }
+  /* Typeable minutes value + quick-set actions + header presets/budget */
+  .rw-min-ctrl {
+    min-width: 13.8rem;
+  }
+  .rw-min-step {
+    touch-action: manipulation;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  .rw-min-num {
+    width: 2.5rem;
+    height: 1.4rem;
+    flex: none;
+    padding: 0 0.1rem;
+    border: 1px solid rgb(255 255 255 / 0.22);
+    border-radius: 0.16rem;
+    background: #0a0b0f;
+    color: #f8f9fb;
+    font-family: var(--font-mono);
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-align: center;
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+  .rw-min-num::-webkit-outer-spin-button,
+  .rw-min-num::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+  .rw-min-num:focus-visible {
+    outline: 2px solid var(--rw-lime);
+    outline-offset: 1px;
+  }
+  .rw-min-num:disabled {
+    opacity: 0.45;
+  }
+  .rw-min-ctrl[data-pinned='true'] .rw-min-num {
+    border-color: rgb(212 245 54 / 0.65);
+    color: #d4f536;
+  }
+  .rw-min-quick {
+    display: flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin-top: 0.24rem;
+  }
+  .rw-min-quick button {
+    padding: 0.1rem 0.36rem;
+    border: 1px solid rgb(255 255 255 / 0.18);
+    border-radius: 0.14rem;
+    background: transparent;
+    color: var(--rw-muted);
+    font-family: var(--font-mono);
+    font-size: 0.54rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+  .rw-min-quick button:hover:not(:disabled) {
+    border-color: #d4f536;
+    color: #d4f536;
+  }
+  .rw-min-quick button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-num {
+    border-color: rgb(11 13 16 / 0.4);
+    background: rgb(11 13 16 / 0.14);
+    color: #0b0d10;
+  }
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-quick button {
+    border-color: rgb(11 13 16 / 0.35);
+    color: rgb(11 13 16 / 0.75);
+  }
+  .rw-roster-table tbody tr[data-selected='true'] .rw-min-quick button:hover:not(:disabled) {
+    border-color: #0b0d10;
+    background: #0b0d10;
+    color: #d4f536;
+  }
+  .rw-budget-chip {
+    border: 1px solid var(--rw-line);
+    border-radius: 0.16rem;
+    background: #111218;
+    color: var(--rw-muted);
+    padding: 0.14rem 0.4rem;
+  }
+  .rw-budget-chip[data-warn='true'] {
+    border-color: rgb(245 158 11 / 0.5);
+    background: rgb(245 158 11 / 0.12);
+    color: var(--rw-warn);
+  }
+  .rw-preset-btn {
+    padding: 0.34rem 0.55rem;
+    border: 1px solid rgb(212 245 54 / 0.4);
+    border-radius: 0.18rem;
+    background: rgb(212 245 54 / 0.1);
+    color: #d4f536;
+    font-family: var(--font-mono);
+    font-size: 0.56rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition:
+      background-color 120ms ease,
+      color 120ms ease,
+      border-color 120ms ease;
+  }
+  .rw-preset-btn:hover:not(:disabled) {
+    background: #d4f536;
+    color: #0b0d10;
+  }
+  .rw-preset-btn[data-active='true'] {
+    background: #d4f536;
+    color: #0b0d10;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.3);
+  }
+  .rw-preset-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+  .rw-preset-btn.rw-preset-reset {
+    border-color: rgb(255 255 255 / 0.22);
+    background: #111218;
+    color: var(--rw-muted);
+  }
+  .rw-preset-btn.rw-preset-reset:hover:not(:disabled) {
+    border-color: #d4f536;
+    background: #d4f536;
+    color: #0b0d10;
   }
 </style>

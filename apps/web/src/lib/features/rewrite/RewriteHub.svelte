@@ -400,6 +400,8 @@
         busy={controller.busy || controller.simulating}
         onSetTier={(playerId, tier) => void controller.setTier(playerId, tier)}
         onSetMinutes={(playerId, minutes) => void controller.setPlayerMinutes(playerId, minutes)}
+        onClearMinutes={(playerId) => void controller.clearPlayerMinutes(playerId)}
+        onSetMinuteTargets={(targets) => void controller.setMinuteTargets(targets)}
         onResetMinutes={() => void controller.resetMinutes()}
       />
     {:else if tab === 'stats'}
