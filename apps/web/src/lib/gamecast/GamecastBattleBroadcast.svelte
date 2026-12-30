@@ -22,13 +22,11 @@
   }: {
     gameNumber?: number;
     localSide: 'home' | 'away';
-    /** Canonical append-only playback frame from `GamecastBattlePlaybackStream`. */
     frame: GamecastBattlePlaybackFrame;
     progress: number;
     minimal?: boolean;
     theme?: 'havoc' | 'duel';
     teamIdentity?: Snippet<['home' | 'away']>;
-    /** Secondary controls pinned to the top-right of the scoreboard. */
     actions?: Snippet | null;
   } = $props();
 

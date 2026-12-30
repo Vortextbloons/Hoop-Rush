@@ -206,7 +206,6 @@ describe('RoomSession synchronization base', () => {
       membership: { participantId: 'p1' as const, roomId: 'room-1', code: '0000' },
     });
     await flushMicrotasks();
-    // Resume alone does not unlock the durable reads: assets must settle too.
     expect(repositoryCalls).toEqual([]);
 
     assets.resolve(undefined);

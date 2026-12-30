@@ -27,7 +27,6 @@ import {
 
 export type RewriteStandingRow = RewriteStandingRowInternal;
 
-/** W–L over the user's ten most recent regular-season games (fewer early in a run). */
 export function rewriteLastTenRecord(
   state: RewriteRunState,
   scenario: RewriteScenario,
@@ -218,11 +217,6 @@ export interface RewritePlayerAggregatesOptions {
   teamIds?: ReadonlySet<string>;
 }
 
-/**
- * Per-player counting totals over recorded box scores. A game counts toward
- * gamesPlayed only when the player logged seconds, so DNP lines keep their
- * (zero) totals without inflating GP.
- */
 export function rewritePlayerAggregates(
   state: RewriteRunState,
   scenario: RewriteScenario,
@@ -253,8 +247,6 @@ export function rewritePlayerAggregates(
           );
           byKey.set(key, agg);
         }
-        // DNP lines keep their (zero) aggregate entry but contribute no
-        // counting stats, matching the old roster table's seconds>0 gate.
         if (line.seconds <= 0) continue;
         agg.gamesPlayed += 1;
         if (line.started) agg.starts += 1;
@@ -295,12 +287,6 @@ export function perGame(agg: PlayerAggregate, field: keyof PlayerAggregate): num
   return perGameValue(agg[field] as number, agg.gamesPlayed);
 }
 
-/**
- * The one per-game display format for Rewrite (awards, leaderboards, roster
- * surfaces): round once to one decimal, then render. Pre-rounding to two
- * decimals before `toFixed(1)` double-rounds .x5 boundaries and drifts a
- * tenth of a point between boards.
- */
 export function formatPerGame(value: number): string {
   return round1(value).toFixed(1);
 }
@@ -309,7 +295,6 @@ export function trueShooting(line: Pick<PlayerAggregate, 'points' | 'fga' | 'fta
   return trueShootingPct(line.points, line.fga, line.fta);
 }
 
-/** Counting totals shared by a roster row and the team totals line. */
 type RosterCountingStats = Pick<RewritePlayerAggregate, BoxScoreCountingField | 'seconds'>;
 
 interface RosterRateStats {
@@ -368,11 +353,6 @@ export interface RewriteRosterStats {
   totals: RewriteRosterStatsTotals;
 }
 
-/**
- * Roster-complete player stats for one team and phase. Every roster player is
- * present (DNP-only players keep GP 0), backed by the same aggregates that
- * feed leaderboards and awards. Percentages are ratios in 0..1.
- */
 export function rewriteRosterStats(
   state: RewriteRunState,
   scenario: RewriteScenario,
@@ -408,8 +388,6 @@ export function rewriteRosterStats(
     };
   });
 
-  // Team totals reuse the row counting shape; only the per-game denominator
-  // differs (team games instead of the player's GP).
   const totalsCounting = countingStatsOf(emptyAggregate('', '', team));
   for (const agg of aggregates) {
     totalsCounting.seconds += agg.seconds;

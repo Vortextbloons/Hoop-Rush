@@ -37,10 +37,6 @@ export function fullCourtTestField(): CapRushLeagueField[] {
   }));
 }
 
-/**
- * A 30-franchise historical field from the shared test catalog, mirroring the
- * engine's own Full Court fixtures with public APIs only.
- */
 export function fullCourtTestSeasonLock(
   options: { readonly money?: FullCourtMoneyConfig } = {},
 ): FullCourtSeasonLock {
@@ -109,7 +105,6 @@ export function fullCourtTestSeasonLock(
   );
 }
 
-/** A completed regular season plus the opening playoff checkpoint. */
 export function fullCourtTestPlayoffLock(lock: FullCourtSeasonLock) {
   const regular = createFullCourtSeasonCheckpoint(lock);
   regular.completedThroughSlot = CAP_RUSH_CONFERENCE_GAMES_PER_TEAM;

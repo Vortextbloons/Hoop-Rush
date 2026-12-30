@@ -32,7 +32,6 @@ export {
   rewriteTeamStats,
 } from '@hoop-rush/engine';
 
-/** Convert a Rewrite season key ("1995-96") + dayOffset (0..250+) into an authentic NBA calendar date. */
 export function rewriteCalendarDate(seasonKey: string, dayOffset: number): Date {
   return seasonCalendarDateFromKey(seasonKey, dayOffset);
 }
@@ -307,7 +306,6 @@ export function phaseLabel(state: RewriteRunState): string {
 
 export type RewriteStampState = 'unplayed' | 'in-progress' | 'matched' | 'rewrote' | 'fell-short';
 
-/** One ranking for every shelf/history stamp: best completed grade wins. */
 export function scenarioStampForRuns(
   runs: readonly RewriteRunSummary[],
   scenarioId: string,

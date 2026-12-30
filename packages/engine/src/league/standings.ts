@@ -158,15 +158,10 @@ export function conferenceStandingOf<Conference extends string, Division extends
   };
 }
 
-/** Win percentage rounded to three decimals; 0 with no games played. */
 export function winPctRounded(wins: number, gamesPlayed: number): number {
   return gamesPlayed === 0 ? 0 : Math.round((wins / gamesPlayed) * 1000) / 1000;
 }
 
-/**
- * Signed current streak after one result: same sign extends the run, the
- * opposite sign restarts it at ±1, and zero starts at ±1.
- */
 export function nextStreakValue(streak: number, result: 1 | -1): number {
   if (streak === 0) return result;
   return Math.sign(streak) === result ? streak + result : result;
@@ -179,10 +174,6 @@ export interface SimpleStandingLine {
   readonly pointsFor: number;
 }
 
-/**
- * Plain standings order used by modes without head-to-head tiebreaks:
- * win percentage, then point differential, then points scored, then team id.
- */
 export function compareSimpleStandings(
   left: SimpleStandingLine,
   right: SimpleStandingLine,
@@ -210,12 +201,6 @@ export interface TeamRecord {
   readonly pointDifferential: number;
 }
 
-/**
- * One team's record over completed games, optionally restricted to a phase
- * and to its most recent `last` matching games. A tied score counts as a
- * loss for the home side (and a win for the away side), matching the
- * historical tally in every mode that completed games cannot tie.
- */
 export function teamRecordOfGames(
   games: readonly TeamGameLine[],
   teamId: string,

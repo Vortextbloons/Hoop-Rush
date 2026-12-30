@@ -116,7 +116,6 @@ function ensurePoolAffordability(
       continue;
     }
 
-    // Keep the franchise star while making room for a legal roster around them.
     let maxIndex = -1;
     let maxSalary = -1;
     for (const [i, entry] of pool.entries()) {
@@ -178,14 +177,6 @@ function mixCuratedOpeningOrder(
   return ordered;
 }
 
-/**
- * Builds a deterministic, versioned, finite draft pool of distinct players with broad
- * OVR/position/affordability distribution and a mixed curated opening order.
- *
- * Chaos pools skip tier quotas, the guaranteed star, and the curated order: a uniform
- * random draw of distinct people across the full draftable range, still affordability-guarded
- * so the cap draft can always complete a legal roster.
- */
 export function createFullCourtDraftPool(input: {
   readonly runSeed: string;
   readonly index: FullCourtCatalogIndex;

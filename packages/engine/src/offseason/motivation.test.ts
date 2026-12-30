@@ -202,7 +202,6 @@ describe('motivation-driven offer selection', () => {
         }),
       ],
     });
-    // Contender's total is $100M but only $75M guaranteed; rebuilder guarantees $80M.
     expect(result.winningTeamId).toBe('rebuilder');
     expect(result.winningOffer?.guaranteedDollars).toBe(80_000_000);
     expect(result.runnerUpOffer?.totalDollars).toBe(100_000_000);

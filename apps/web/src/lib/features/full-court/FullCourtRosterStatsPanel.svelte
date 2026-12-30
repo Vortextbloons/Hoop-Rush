@@ -240,7 +240,6 @@
 {/if}
 
 <style>
-  /* Narrow screens swap the wide table for one card per player, as the other modes do. */
   .stat-card {
     min-width: 0;
     padding: 0.7rem 0.8rem;

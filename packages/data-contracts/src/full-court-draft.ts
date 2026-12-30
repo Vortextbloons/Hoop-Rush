@@ -33,7 +33,6 @@ export const FULL_COURT_MATCH_MINIMUM_PLAYERS = 5;
 export const fullCourtVariantSchema = z.enum(['standard', 'sandbox']);
 export type FullCourtVariant = z.infer<typeof fullCourtVariantSchema>;
 
-/** Sandbox rosters stop at ten; Standard keeps its legacy six-to-twelve limit. */
 export function fullCourtRosterLimit(variant: FullCourtVariant): number {
   return variant === 'sandbox' ? FULL_COURT_SANDBOX_MAX_ROSTER_SIZE : FULL_COURT_MAX_ROSTER_SIZE;
 }
@@ -41,13 +40,6 @@ export function fullCourtRosterLimit(variant: FullCourtVariant): number {
 export const fullCourtDigestSchema = z.string().regex(/^[0-9a-f]{32}$/);
 export const fullCourtSpendingIdSchema = z.string().regex(/^fcs-[0-9a-f]{32}$/);
 
-/**
- * Payroll and War Chest rules pinned into a draft.
- *
- * `moneyVersion` labels the tuning that produced the numbers but is not a literal, so
- * retuning the defaults never invalidates a stored draft: the saved amounts themselves
- * stay authoritative.
- */
 export const fullCourtMoneyConfigSchema = z
   .object({
     moneyVersion: z.string().min(1).max(64),
@@ -66,12 +58,6 @@ export const fullCourtMoneyConfigSchema = z
   });
 export type FullCourtMoneyConfig = z.infer<typeof fullCourtMoneyConfigSchema>;
 
-// Provisional Phase 1 tuning, measured against the packaged catalog's cheapest version of
-// each real player: a twelve-player budget build (~$65M) stays under the cap line, a
-// twelve-player depth build (~$172M) sits just above the cap line, an eight-player
-// competitive build (~$232M) clears the first apron and edges past the hard limit, and a
-// star-heavy build needs more than the hard limit. Aprons stay derived from the cap line so
-// retuning one number keeps every tier consistent.
 export const FULL_COURT_CAP_LINE_DOLLARS = 165_000_000;
 export const FULL_COURT_FIRST_APRON_DOLLARS = Math.round(FULL_COURT_CAP_LINE_DOLLARS * 1.2);
 export const FULL_COURT_HARD_LIMIT_DOLLARS = Math.round(FULL_COURT_CAP_LINE_DOLLARS * 1.4);
@@ -81,15 +67,9 @@ export const FULL_COURT_DEFAULT_MONEY: FullCourtMoneyConfig = fullCourtMoneyConf
   capLineDollars: FULL_COURT_CAP_LINE_DOLLARS,
   firstApronDollars: FULL_COURT_FIRST_APRON_DOLLARS,
   hardLimitDollars: FULL_COURT_HARD_LIMIT_DOLLARS,
-  // The War Chest must reach the second apron so a draft can build into it.
   startingWarChestDollars: FULL_COURT_HARD_LIMIT_DOLLARS,
 });
 
-/**
- * Sandbox has no salary cap: its payroll thresholds sit far above any ten-player
- * roster, so apron reductions never activate. The War Chest is only a perk
- * allowance; salary entries still record the player's price but never charge it.
- */
 export const FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS = 30_000_000;
 const FULL_COURT_SANDBOX_SALARY_LIMIT_DOLLARS = 10_000_000_000;
 export const FULL_COURT_SANDBOX_MONEY: FullCourtMoneyConfig = fullCourtMoneyConfigSchema.parse({
@@ -100,10 +80,6 @@ export const FULL_COURT_SANDBOX_MONEY: FullCourtMoneyConfig = fullCourtMoneyConf
   startingWarChestDollars: FULL_COURT_SANDBOX_PERK_ALLOWANCE_DOLLARS,
 });
 
-/**
- * Fixed display conversion for War Chest amounts quoted in CR. Ledger arithmetic stays
- * in integer dollars; every CR figure divides by this one unit.
- */
 export const FULL_COURT_CR_DOLLARS = 1_000_000;
 
 export function fullCourtCrAmount(dollars: number): number {
@@ -135,10 +111,6 @@ export const fullCourtSpendingEntrySchema = z
   });
 export type FullCourtSpendingEntry = z.infer<typeof fullCourtSpendingEntrySchema>;
 
-/**
- * Run perks. Legacy names (`lineup-fit`, `opponent-film`, `training-camp`) stay
- * for save compatibility even though the shipped labels changed.
- */
 export const fullCourtReportKindSchema = z.enum([
   'player-scouting',
   'extra-board',
@@ -152,10 +124,6 @@ export const fullCourtReportKindSchema = z.enum([
 ]);
 export type FullCourtReportKind = z.infer<typeof fullCourtReportKindSchema>;
 
-/**
- * War Room prices in integer dollars. Perk money leaves the War Chest, so every
- * purchase is payroll room the roster cannot spend.
- */
 export const FULL_COURT_REPORT_PRICES_DOLLARS = {
   'player-scouting': 4_000_000,
   'extra-board': 4_000_000,
@@ -172,7 +140,6 @@ export function fullCourtReportPriceDollars(kind: FullCourtReportKind): number {
   return FULL_COURT_REPORT_PRICES_DOLLARS[kind];
 }
 
-/** All Full Court run perks last for the entire run. */
 export function fullCourtReportScope(_kind: FullCourtReportKind): 'run' | 'game' {
   void _kind;
   return 'run';
@@ -195,12 +162,10 @@ export const FULL_COURT_PERK_CATEGORIES: Readonly<
   'home-fortress': 'tactics',
 };
 
-/** Each run offers four perks; the player may buy at most two. */
 export const FULL_COURT_PERK_OFFER_SIZE = 4;
 export const FULL_COURT_MAX_PERKS = 2;
 export const FULL_COURT_MAX_PERK_REROLLS = 3;
 export const FULL_COURT_PERK_REROLL_PRICE_DOLLARS = 2_000_000;
-/** Second Opinion grants three draft-board redraws. */
 export const FULL_COURT_MAX_BOARD_REROLLS = 3;
 
 export const fullCourtCampFocusSchema = z.enum(['conditioning', 'fundamentals', 'chemistry']);
@@ -230,10 +195,6 @@ const fullCourtGameReferenceSchema = z.string().min(1).max(64);
 export const fullCourtReportTargetSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('player-scouting'),
-    /**
-     * Legacy per-player scouting saves carry the version they paid for. New runs
-     * buy one run-wide report, which omits it and unlocks playstyle draft-wide.
-     */
     playerVersionId: playerVersionIdSchema.optional(),
   }),
   z.object({ kind: z.literal('extra-board') }),
@@ -254,11 +215,9 @@ export const fullCourtReportTargetSchema = z.discriminatedUnion('kind', [
 ]);
 export type FullCourtReportTarget = z.infer<typeof fullCourtReportTargetSchema>;
 
-/** Stable ownership key: one purchase per target, regardless of retries. */
 export function fullCourtReportTargetKey(target: FullCourtReportTarget): string {
   switch (target.kind) {
     case 'player-scouting':
-      // One run-wide scouting report; legacy per-player records keep their own key.
       return target.playerVersionId === undefined
         ? 'player-scouting'
         : `player-scouting:${target.playerVersionId}`;
@@ -283,12 +242,6 @@ export function fullCourtReportTargetKey(target: FullCourtReportTarget): string 
   }
 }
 
-/**
- * One paid report and its matching War Chest charge. `reportId` is also the scouting
- * spending entry's id, so a report has exactly one receipt and a retry cannot charge twice.
- * The stored price is the receipt, not a lookup: retuning the defaults never invalidates
- * an existing draft.
- */
 export const fullCourtReportRecordSchema = z
   .object({
     reportId: fullCourtSpendingIdSchema,
@@ -297,7 +250,6 @@ export const fullCourtReportRecordSchema = z
     priceDollars: z.number().int().positive(),
     commandId: commandIdSchema,
     purchasedRevision: z.number().int().nonnegative(),
-    /** Training camp is the only perk with a player-chosen focus. */
     focus: fullCourtCampFocusSchema.optional(),
   })
   .superRefine((report, ctx) => {
@@ -381,7 +333,6 @@ export const fullCourtDraftStateSchema = z
     revision: z.number().int().nonnegative(),
     runSeed: seedSchema,
     variant: fullCourtVariantSchema,
-    /** Chaos toggle: applies to both variants. Absent on legacy saves means off. */
     chaos: z.boolean().optional(),
     catalog: capRushCatalogSourceSchema,
     money: fullCourtMoneyConfigSchema,
@@ -392,11 +343,9 @@ export const fullCourtDraftStateSchema = z
     picks: z.array(fullCourtDraftPickSchema).max(FULL_COURT_MAX_ROSTER_SIZE),
     spending: z.array(fullCourtSpendingEntrySchema).max(64),
     reports: z.array(fullCourtReportRecordSchema).max(FULL_COURT_MAX_REPORTS).optional(),
-    /** Seeded four-perk offer; absent on legacy saves. */
     perkOffers: fullCourtPerkOfferSchema.optional(),
     perkRerollsUsed: z.number().int().min(0).max(FULL_COURT_MAX_PERK_REROLLS).optional(),
     boardRerollsUsed: z.number().int().min(0).max(FULL_COURT_MAX_BOARD_REROLLS).optional(),
-    /** Front Office allows one post-draft replacement per run. */
     frontOfficeSwapUsed: z.boolean().optional(),
   })
   .superRefine((state, ctx) => {
@@ -493,7 +442,6 @@ export const fullCourtDraftStateSchema = z
     }
 
     const spent = state.spending.reduce((total, entry) => total + entry.dollars, 0);
-    // Sandbox salaries are informational only; its chest is a perk allowance.
     const charged =
       state.variant === 'sandbox'
         ? state.spending

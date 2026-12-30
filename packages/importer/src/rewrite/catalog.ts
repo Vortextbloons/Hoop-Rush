@@ -342,11 +342,6 @@ const HISTORICAL_TEAM_NAMES: Readonly<
   },
 };
 
-/**
- * Head coach per franchise for each scenario season (the coach who led the
- * team for the most games that season). Coach of the Year candidates need a
- * person to name; without this table they could only show the franchise.
- */
 const SEASON_COACHES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   '1985-86': {
     hawks: 'Mike Fratello',
@@ -1192,11 +1187,6 @@ export function buildRewriteCatalog(): RewriteCatalogBuildResult {
   return { catalog: content, scenarioCount: scenarios.length, playerCount };
 }
 
-/**
- * League possessions per 48 minutes for the scenario season, estimated from
- * stint totals. Dividing by total minutes (rather than games) keeps the
- * estimate correct for shortened seasons and overtime games.
- */
 function seasonLeaguePaceOf(
   seasonDir: string,
   teams: readonly { readonly realStats: { readonly pace?: unknown } }[],

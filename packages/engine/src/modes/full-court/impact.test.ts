@@ -144,7 +144,6 @@ const zeroPairStats = {
 };
 
 const allUsers = ['luka', 'two-way', 'mourning', 'reaves', 'redick', 'bench'];
-/** Each five omits one player; the missing player's impact shows up in the delta. */
 const omissions: readonly [string, number, number][] = [
   ['luka', 90, 112],
   ['two-way', 95, 114],

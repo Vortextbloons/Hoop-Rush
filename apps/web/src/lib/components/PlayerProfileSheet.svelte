@@ -38,13 +38,11 @@
       readonly note: string | null;
     } | null;
     tabs?: readonly ProfileTab[];
-    /** Owned by the caller, so a trigger can open the sheet on a chosen tab. */
     tab?: ProfileTab;
   } = $props();
 
   const availableTabs = $derived.by((): ProfileTab[] => {
     let base: ProfileTab[] = tabs ? [...tabs] : ['details', 'production', 'ratings'];
-    // Production needs a stat line; drop it rather than show an empty tab.
     if (profile.production === null) base = base.filter((entry) => entry !== 'production');
     if (apron !== null && apron.status.kind === 'none') {
       base = base.filter((entry) => entry !== 'apron');
@@ -52,8 +50,6 @@
     return base;
   });
 
-  // Apron disappears when there is nothing to pay, so fall back rather than
-  // leaving a stale selection pointing at a hidden tab.
   const active = $derived(availableTabs.includes(tab) ? tab : 'details');
 
   const apronTier = $derived(

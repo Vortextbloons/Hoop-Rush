@@ -33,7 +33,6 @@ export function applyProfileGame(profile: PlayerProfile, facts: ProfileGameFacts
   };
 }
 
-/** Folds one completed multiplayer match into the profile's win streak. */
 export function applyProfileMatch(
   profile: PlayerProfile,
   facts: { won: boolean },
@@ -53,11 +52,6 @@ export function applyProfileMatch(
   };
 }
 
-/**
- * Applies achievement unlocks to a profile. The first moment recorded for an
- * achievement wins: already-earned ids and repeats inside one candidate list
- * are dropped, so retrying an event never rewrites its evidence.
- */
 export function applyAchievementUnlocks(
   profile: PlayerProfile,
   candidates: readonly AchievementUnlock[],

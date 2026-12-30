@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * Full Court season achievements are evaluated from completed run facts. The
- * ids are persisted in run history and are also awarded to the selected player
- * profile, so they must remain readable after a mode or criterion changes.
- */
 export const FULL_COURT_ACHIEVEMENT_IDS = [
   'bench-mob',
   'the-chess-match',

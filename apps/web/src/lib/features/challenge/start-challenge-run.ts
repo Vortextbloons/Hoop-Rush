@@ -87,7 +87,6 @@ export async function startClassicRun(draft: ClassicDraftState, runSeed: Seed): 
       seasonKey: players[slot]?.seasonKey,
     })),
   });
-  // The league record uses the draft seed, while games use the first attempt seed.
   const firstAttemptRun = { ...run, runSeed: deriveAttemptSeed(runSeed, 0) };
   await selectedProfile();
   await profileRepository().bind(`challenge:${firstAttemptRun.runId}`);

@@ -63,15 +63,10 @@
     onTeamSelect?: (teamId: string) => void;
     onSeriesSelect?: (series: BracketSeries) => void;
     selectedSeriesId?: string | null;
-    /** Explicit conference/order per series. Defaults to the Cap Rush slot scheme. */
     placementOf?: ((series: BracketSeries) => BracketPlacement | null) | null;
-    /** Wins needed to close a series (e.g. a historical best-of-five first round). Defaults to four. */
     neededWinsOf?: ((series: BracketSeries) => number) | null;
-    /** Explicit champion. Defaults to the Finals winner derived from `series`. */
     championTeamId?: string | null;
-    /** Inline style (team color variables) applied to each team row. */
     teamStyleOf?: ((teamId: string) => string | null) | null;
-    /** Custom team logo renderer; overrides the manifest logo. */
     teamLogo?: Snippet<[{ teamId: string; size: TeamLogoSize }]> | null;
     hideHeading?: boolean;
   } = $props();
@@ -436,7 +431,6 @@
       0 26px 54px -32px rgb(0 0 0 / 0.9);
   }
 
-  /* Faint painted court under the bracket, matching a televised playoff board. */
   .bracket::before {
     content: '';
     position: absolute;
@@ -744,7 +738,6 @@
     pointer-events: none;
   }
 
-  /* Hover glint sweeps across interactive cards without touching layout. */
   .series-body::after {
     content: '';
     position: absolute;
@@ -962,7 +955,6 @@
     outline-offset: 2px;
   }
 
-  /* West / neutral cards: wins | (seed) ABBR | logo */
   .series-card:not(.connector-left) .team-row .wins {
     order: -3;
   }
@@ -973,7 +965,6 @@
     order: -1;
   }
 
-  /* East cards mirror: logo | (seed) ABBR | wins */
   .connector-left .team-row .team-logo-cell {
     order: var(--br-east-order-logo, -3);
   }
@@ -987,7 +978,6 @@
     order: var(--br-east-order-wins, 0);
   }
 
-  /* Finals card: navy glass, gold rim, oversized scores. */
   .series-card[data-round='4'] {
     --br-card-border: rgb(255 224 154 / 0.74);
     --br-card-ring: 0 0 0 1px rgb(255 224 154 / 0.2);
@@ -1169,8 +1159,6 @@
     display: block;
   }
 
-  /* Narrow layout: conference/finals switcher with a readable vertical ladder.
-     The same board/sections/cards render on desktop; only placement changes. */
   .mobile-toolbar {
     display: flex;
     margin-bottom: 0.8rem;
@@ -1337,8 +1325,6 @@
     width: 100%;
   }
 
-  /* Mobile card sizing rides on the shared card variables; the desktop block
-     below reassigns them. East cards drop their mirrored layout here. */
   .bracket-board .series-card {
     --br-enter-y: 8px;
     --br-card-radius: 0.5rem;
@@ -1489,10 +1475,6 @@
     }
   }
 
-  /* Desktop board: wide viewport AND a wide enough panel. Narrow desktop
-     panels (for example the Rewrite report) keep the readable ladder instead
-     of squeezing the seven-column board. Base styles above are the ladder;
-     this block only reassigns placement and the shared card variables. */
   @media (min-width: 1024px) {
     @container (min-width: 55.01rem) {
       .bracket .mobile-toolbar {

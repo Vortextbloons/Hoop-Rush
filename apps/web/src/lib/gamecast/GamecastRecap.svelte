@@ -48,7 +48,6 @@
     series?: GamecastSeries | null;
     seasonBroadcast?: boolean;
     localParticipantId: GamecastParticipantId;
-    /** Null for local/single-player recaps that have no peer verification. */
     verification?: GamecastVerification | null;
     readyCountdownMs: number | null;
     localReady: boolean;
@@ -56,7 +55,6 @@
     onready: () => void;
     awaitingContinue?: boolean;
     oncontinue?: () => void;
-    /** Local-only rewatch; never repeats the room's ready/continue action. */
     onreplay?: (() => void) | null;
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
@@ -121,7 +119,6 @@
 
   type GamecastBoxRow = PlayerBoxScore & { slotIndex: number; teamUsage: number };
 
-  // Minutes lead by default so playing-time hierarchy is obvious at a glance.
   let sort = $state<PlayerStatsSort>({ key: 'minutes', dir: 'desc' });
 
   const boxColumns: readonly PlayerStatColumn<GamecastBoxRow>[] = [

@@ -284,7 +284,6 @@ describe('full-court awards and player stats', () => {
         roster: [star, heavy, spark, ...fillers],
       },
     ];
-    // A legacy or mis-flagged season: nobody is recorded as a starter.
     const makeLine = (playerId: string, points: number, seconds: number) => ({
       playerId,
       started: false,

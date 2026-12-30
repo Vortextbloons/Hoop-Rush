@@ -7,10 +7,6 @@ import { nonnegativeIntegerSchema, playerCountingTotalsShape } from './schema-pr
 
 export const FULL_COURT_SEASON_SAVE_SCHEMA_VERSION = 2;
 
-/**
- * Perk charges that depend on games already played. The checkpoint is the owner
- * because it is committed once per slot and survives reload.
- */
 export const fullCourtPerkRuntimeSchema = z.object({
   insuranceUsedSlot: z.number().int().nonnegative().optional(),
   insuranceUsedPlayoffGame: z.number().int().nonnegative().optional(),
@@ -46,25 +42,17 @@ export type FullCourtSeasonCheckpoint = z.infer<typeof fullCourtSeasonCheckpoint
 const sideSchema = z.enum(['home', 'away']);
 
 export const FULL_COURT_LINEUP_SUMMARY_VERSION = 2;
-/** Above this many distinct user lineups per game, the smallest groups are omitted and counted. */
 export const FULL_COURT_MAX_GAME_LINEUP_FACTS = 64;
-/** Distinct home/away five combinations retained for possession-level impact. */
 export const FULL_COURT_MAX_GAME_LINEUP_PAIRS = 256;
 
 const lineupTotalsShape = {
   seconds: nonnegativeIntegerSchema,
   offensivePossessions: nonnegativeIntegerSchema,
   defensivePossessions: nonnegativeIntegerSchema,
-  /** Signed live points; technicals are recorded in tape order. */
   pointsFor: z.number().int(),
   pointsAgainst: z.number().int(),
 };
 
-/**
- * One actual five recorded for the user's game. `playerIds` is the canonical
- * sorted identity, so a unit that breaks and returns is the same fact. Players
- * are carried for display only.
- */
 export const fullCourtLineupFactSchema = z
   .object({
     playerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
@@ -105,7 +93,6 @@ const lineupPairTotalsShape = {
   awayPossessions: nonnegativeIntegerSchema,
   homePoints: z.number().int(),
   awayPoints: z.number().int(),
-  /** Possession events inside this unit pairing, used for mechanism breakdowns. */
   homeFga: nonnegativeIntegerSchema.default(0),
   awayFga: nonnegativeIntegerSchema.default(0),
   homeFta: nonnegativeIntegerSchema.default(0),
@@ -116,11 +103,6 @@ const lineupPairTotalsShape = {
   awayAssists: nonnegativeIntegerSchema.default(0),
 };
 
-/**
- * Ten players who shared the floor, with both sides' possessions and points.
- * This is the possession-level input for lineup-adjusted impact. The ids are
- * canonical so a pair that reassembles later is still one fact.
- */
 export const fullCourtLineupPairFactSchema = z
   .object({
     homePlayerIds: z.array(z.string().min(1).max(64)).min(5).max(10),
@@ -147,11 +129,6 @@ export const fullCourtLineupPairOmittedSchema = z.object({
   ...lineupPairTotalsShape,
 });
 
-/**
- * Compact per-game lineup facts for the user fixture only. AI boxes and full
- * tapes are never retained in season scores. `omitted` keeps dropped rows
- * transparent so totals still reconcile.
- */
 export const fullCourtGameLineupsSchema = z
   .object({
     version: z.literal(FULL_COURT_LINEUP_SUMMARY_VERSION),
@@ -195,11 +172,6 @@ const injuredPlayerIdsSchema = z
   .max(12)
   .refine((ids) => new Set(ids).size === ids.length, 'injured players must be unique');
 
-/**
- * Compact per-game facts that cannot be reconstructed from the persisted box
- * score. Kept beside the score so a season can evaluate its achievements
- * without re-simulating games or retaining a playback tape.
- */
 export const fullCourtAchievementFactsSchema = z.object({
   version: z.literal(FULL_COURT_ACHIEVEMENT_FACTS_VERSION),
   possessions: z.object({
@@ -256,11 +228,6 @@ export const fullCourtGamePlayerStatsSchema = z.object({
 });
 export type FullCourtGamePlayerStats = z.infer<typeof fullCourtGamePlayerStatsSchema>;
 
-/**
- * Signed player-attributed scoring can make a bench or starter subtotal
- * negative. `starterPoints` is the explicit signed component contract for those
- * records; without it the legacy nonnegative accounting checks still apply.
- */
 const playedScoreSchema = z
   .object({
     kind: z.literal('played'),
@@ -270,11 +237,8 @@ const playedScoreSchema = z
     benchPlayers: nonnegativeSidePointsSchema.optional(),
     teamBonusPoints: nonnegativeSidePointsSchema.optional(),
     starterPoints: signedSidePointsSchema.optional(),
-    /** Present only on the user's played fixture; legacy scores omit it. */
     lineups: fullCourtGameLineupsSchema.optional(),
-    /** Compact per-player box stats for season leaders, player averages, and awards. */
     playerStats: fullCourtGamePlayerStatsSchema.optional(),
-    /** Additive facts for season achievements; legacy scores omit them. */
     achievementFacts: fullCourtAchievementFactsSchema.optional(),
   })
   .superRefine((score, context) => {

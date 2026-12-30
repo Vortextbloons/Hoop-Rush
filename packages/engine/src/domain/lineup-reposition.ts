@@ -30,7 +30,6 @@ export interface LineupRepositionPlan {
   moves: LineupRepositionMove[];
 }
 
-/** Applies planned slots to one participant's picks, leaving every other pick untouched. */
 export function applyLineupPlacements<
   TParticipantId,
   TPick extends { participantId: TParticipantId; playerId: PlayerId },

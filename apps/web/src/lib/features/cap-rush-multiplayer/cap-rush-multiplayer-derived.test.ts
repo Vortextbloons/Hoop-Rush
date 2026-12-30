@@ -59,7 +59,6 @@ describe('cap rush multiplayer derived season data', () => {
     expect(first.throughSlot).toBe(1);
     expect(first.games.every((game) => game.slot <= 1)).toBe(true);
     expect(first.records.p1.played + first.records.p2.played).toBeGreaterThan(0);
-    // Standings intentionally stay locked until the conference results are complete.
     expect(first.standings).toBeNull();
 
     const full = capRushMultiplayerSeasonWindow(locked, games, 2);

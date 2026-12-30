@@ -45,7 +45,6 @@ export const FULL_COURT_DEFENSE_LABELS: Record<FullCourtTactics['defense'], stri
   'protect-paint': 'Protect paint',
 };
 
-/** Compact summary for the editor header; `detailed` adds the unit suffixes. */
 export function fullCourtTacticsSummary(tactics: FullCourtTactics, detailed = false): string {
   const pace = FULL_COURT_PACE_LABELS[tactics.pace];
   const offense = FULL_COURT_OFFENSE_LABELS[tactics.offense];
@@ -58,7 +57,6 @@ export function fullCourtTacticsSummary(tactics: FullCourtTactics, detailed = fa
 type CoachingRotation = NonNullable<FullCourtCoachingPlan['rotation']>;
 export type FullCourtRotationMode = 'automatic' | 'custom';
 
-/** Editor form of the optional offensive hierarchy; `null` is an unassigned role. */
 export interface FullCourtOffensiveHierarchyDraft {
   primaryPlayerId: string | null;
   secondaryPlayerId: string | null;
@@ -72,7 +70,6 @@ export interface FullCourtCoachingDraft {
   minuteTargets: Record<string, number>;
   closingFive: string[] | null;
   hierarchy: FullCourtOffensiveHierarchyDraft;
-  /** Keep one assigned primary or secondary scorer on the floor when viable. */
   staggerStars: boolean;
   passingReads?: NonNullable<FullCourtCoachingPlan['hierarchy']>['passingReads'];
 }
@@ -109,10 +106,6 @@ export function clampFullCourtPlayerMinutes(minutes: number): number {
   return clampMinutes(minutes, FULL_COURT_MAX_PLAYER_MINUTES);
 }
 
-/**
- * Places a player in a lineup slot. Choosing a player already elsewhere in the
- * five swaps the two slots instead of duplicating him.
- */
 export function replaceFullCourtLineupSlot(
   lineup: readonly string[],
   slot: number,
@@ -137,7 +130,6 @@ export function firstFullCourtReadHandler(
   return '';
 }
 
-/** Saved passing reads resolved to display names, off-roster handlers dropped. */
 export function fullCourtPassingReadSummaries(
   draft: FullCourtCoachingDraft,
   roster: readonly SimulationPlayer[],
@@ -153,7 +145,6 @@ export function fullCourtPassingReadSummaries(
       targetNames: targets.map((id) => names.get(id) ?? id),
     }));
 }
-/** Seeds the editable draft, using the saved rotation when one exists. */
 export function fullCourtCoachingDraft(
   plan: FullCourtCoachingPlan,
   defaultRotation: CoachingRotation,
@@ -181,10 +172,6 @@ export function fullCourtCoachingDraft(
   };
 }
 
-/**
- * Staff rotation for the next game, with the current health snapshot applied so
- * the preview matches the availability the simulation resolves.
- */
 export function fullCourtStaffRotation(
   team: FullCourtGameInput['home'],
   health: FullCourtTeamHealth | null | undefined,
@@ -200,7 +187,6 @@ export function fullCourtStaffRotation(
     : defaultFullCourtCoachingRotation({ ...team, availability });
 }
 
-/** The reset baseline: balanced tactics, automatic rotation, default rotation values. */
 export function defaultFullCourtCoachingDraft(
   defaultRotation: CoachingRotation,
   rosterIds: readonly string[],
@@ -216,7 +202,6 @@ export function defaultFullCourtCoachingDraft(
   return draft;
 }
 
-/** Emits the contract hierarchy, or `undefined` when no role is assigned. */
 export function fullCourtOffensiveHierarchy(
   draft: FullCourtOffensiveHierarchyDraft,
 ): FullCourtCoachingPlan['hierarchy'] {
@@ -256,7 +241,6 @@ export function fullCourtCoachingPlan(draft: FullCourtCoachingDraft): FullCourtC
   };
 }
 
-/** Editor summary for the assigned rotation total. */
 export function fullCourtMinuteSummary(displayedMinutes: number): string {
   if (displayedMinutes === FULL_COURT_MINUTE_TOTAL) {
     return `All ${String(FULL_COURT_MINUTE_TOTAL)} minutes assigned.`;
@@ -268,7 +252,6 @@ export function fullCourtMinuteSummary(displayedMinutes: number): string {
     : `${String(amount)} ${unit} over ${String(FULL_COURT_MINUTE_TOTAL)}.`;
 }
 
-/** Shared shortfall copy for validation and the rotation warning banner. */
 export function fullCourtMinuteGapMessage(remainingMinutes: number): string | null {
   if (remainingMinutes === 0) return null;
   const amount = Math.abs(remainingMinutes);
@@ -346,10 +329,6 @@ export function validateFullCourtCoachingDraft(
   };
 }
 
-/**
- * A stable fingerprint of everything a saved plan controls, so the editor can
- * tell saved from unsaved work without comparing object identity.
- */
 export function fullCourtCoachingSignature(plan: FullCourtCoachingPlan): string {
   const rotation = plan.rotation;
   const hierarchy = plan.hierarchy;
@@ -386,11 +365,6 @@ export interface FullCourtPlayerHealthView {
   readonly label: string;
 }
 
-/**
- * Turns a health row into a short label. Callers pass the engine-projected row
- * for the fixture day; `dayOffset` is that fixture day, and a return day after
- * it means the player is out.
- */
 export function fullCourtPlayerHealthView(
   health: FullCourtPlayerHealth | undefined,
   dayOffset: number | null = null,
@@ -411,22 +385,18 @@ export function fullCourtPlayerHealthView(
 
 export interface FullCourtTeamMinutesRow {
   readonly player: SimulationPlayer;
-  /** Court slot 0–4 for a starter, `null` for the bench. */
   readonly starterSlot: number | null;
   readonly minutes: number;
-  /** Target already saved for this player, when a custom rotation is saved. */
   readonly savedMinutes: number | null;
   readonly closer: boolean;
   readonly health: FullCourtPlayerHealthView | null;
   readonly cumulativeLoad: number;
-  /** Projected regulation minutes and end energy for the current plan. */
   readonly projection: FullCourtTeamMinutesProjection | null;
 }
 
 export interface FullCourtTeamMinutesProjection {
   readonly minutes: number;
   readonly energy: number;
-  /** True when fatigue and substitutions keep the player below the target. */
   readonly capped: boolean;
 }
 
@@ -461,7 +431,6 @@ function fullCourtRotationProjection(
   }
 }
 
-/** Engine health recovered to the fixture day; a stale snapshot leaves rows raw. */
 export function projectFullCourtHealth(
   team: FullCourtGameInput['home'],
   dayOffset: number,
@@ -475,11 +444,6 @@ export function projectFullCourtHealth(
   }
 }
 
-/**
- * Orders the roster for the team editor: starters in court-slot order, then the
- * bench by the saved workload so the minute hierarchy reads top to bottom
- * without reordering rows while the coach edits a live target.
- */
 export function fullCourtTeamMinutes(
   draft: FullCourtCoachingDraft,
   roster: readonly SimulationPlayer[],
@@ -556,10 +520,6 @@ export function fullCourtTeamMinutes(
   };
 }
 
-/**
- * The rotation the minutes preview should price: the draft itself for a
- * custom plan, the staff rotation substituted in for an automatic one.
- */
 export function fullCourtDisplayDraft(
   draft: FullCourtCoachingDraft,
   defaultRotation: CoachingRotation,
@@ -574,7 +534,6 @@ export function fullCourtDisplayDraft(
       };
 }
 
-/** Headline availability/load summary over players with planned minutes. */
 export function fullCourtRotationSummary(minutes: FullCourtTeamMinutesView) {
   const rows = [...minutes.starters, ...minutes.bench.filter((row) => row.minutes > 0)];
   const unavailable = rows.filter((row) => row.health?.tone === 'unavailable');

@@ -32,12 +32,6 @@ export function shotQualityBonus(action: ActionType, zone: ShotZone): number {
   return ENGINE_CONSTANTS.shotQuality[action][zone];
 }
 
-/**
- * Nonlinear skill response: 70 is neutral, and the tails bend outward so an
- * elite 92 shooter separates from an 80 shooter by more than an 80 separates
- * from a 68. The old purely linear term compressed exactly the differences
- * that decide games (and mirrored the importer's old linear rating pileups).
- */
 function skillCurve(rating: number): number {
   const x = (rating - 70) / 30;
   return x + 0.6 * x * Math.abs(x);
@@ -71,11 +65,7 @@ export function shotComponents(
     ? hasObserved
       ? ((zoneSkillRating(shooter, zone) - 70) / 100) * C.anchoredThreePointSkillRange
       : hasReconstructed
-        ? // Reconstructed shooters carry a real threePoint rating derived from
-          // their reconstruction; crediting it at half weight replaces the old
-          // flat 0, which taxed every reconstructed player twice (conservative
-          // base accuracy AND no skill term at all).
-          skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange * 0.5
+        ? skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange * 0.5
         : skillCurve(zoneSkillRating(shooter, zone)) * C.skillRange
     : skillCurve(zoneSkillRating(shooter, zone)) *
       C.skillRange *
@@ -86,8 +76,6 @@ export function shotComponents(
       : (profile.parameters.leagueTsPct - 0.55) * C.eraEfficiencyWeight;
   const spacingBonus = three ? 0 : (spacing - 0.5) * C.spacingBonusScale;
   const quality = three ? 0 : shotQualityBonus(action, zone);
-  // Anchored shooters already carry their real (contested) percentage in the
-  // base, so the generic calibration tax would double-count defense.
   const calibration = three && !hasObserved ? C.threePointCalibrationOffset : 0;
   const floor =
     three && reconstructed !== undefined

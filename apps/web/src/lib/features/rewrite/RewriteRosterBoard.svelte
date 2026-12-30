@@ -36,9 +36,6 @@
     onSelect: (playerId: string) => void;
   } = $props();
 
-  // Live draft values while dragging/typing; cleared on commit so the display
-  // falls back to the plan's expected minutes (which the optimistic save has
-  // already recomputed). Commits happen once per gesture, not per tick.
   let draftMinutes = $state<Record<string, number | undefined>>({});
 
   function displayMinutes(row: RewriteRosterRow): number {
@@ -71,8 +68,6 @@
     onSetMinutes?.(playerId, next);
   }
 
-  // Hold-to-repeat for the steppers: stepping starts after a short delay and
-  // then repeats fast; the trailing click is swallowed so it doesn't double-step.
   let holdTimeout: ReturnType<typeof setTimeout> | null = null;
   let holdInterval: ReturnType<typeof setInterval> | null = null;
   let holdStepped = false;
@@ -109,7 +104,6 @@
     stepMinutes(playerId, delta);
   }
 
-  // Rotation presets: one click pins a whole rotation (Reset auto releases all).
   type PresetKind = 'real' | 'even' | 'heavy';
 
   const rotationPool = $derived(
@@ -160,7 +154,6 @@
   }
 </script>
 
-<!-- Focused rotation manager: roomy toolbar, readable table, minute planning only. -->
 <Panel as="section" padding="md" aria-labelledby="rw-roster-table-title">
   <div class="rw-board-head">
     <div class="rw-board-title">
@@ -608,7 +601,6 @@
     white-space: nowrap;
   }
 
-  /* Rotation table row states + signature volt-lime selected row */
   .rw-roster-table {
     min-width: 60rem;
   }
@@ -682,7 +674,6 @@
   .rw-roster-table tbody tr[data-selected='true'] [data-tone='negative'] {
     color: #f87171 !important;
   }
-  /* Minute tier pills */
   .rw-tier-group {
     display: inline-flex;
     align-items: center;
@@ -732,7 +723,6 @@
     cursor: wait;
     opacity: 0.55;
   }
-  /* Minute stepper + slider (variable-driven fill; pinned = lime) */
   .rw-min-cell {
     display: grid;
     gap: 0.4rem;
@@ -872,7 +862,6 @@
     text-align: right;
     white-space: nowrap;
   }
-  /* Typeable minutes value + quick-set actions + header presets/budget */
   .rw-min-step {
     touch-action: manipulation;
     -webkit-user-select: none;

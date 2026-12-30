@@ -59,7 +59,6 @@ const assets = cachedAssets(async (): Promise<FixedFiveAssets> => {
   };
 });
 
-/** Concurrent calls share one load; a rejection is retried by the next call. */
 export function loadFixedFiveAssets(): Promise<FixedFiveAssets> {
   return assets.load();
 }

@@ -22,11 +22,6 @@ interface FogProfile {
   missMax: number;
 }
 
-// Higher scouting effort narrows the fog, and a small scout-miss chance lets
-// genuine sleepers beat their ceiling or hyped prospects bust below their floor.
-// Misses are rarer and shallower for elite true talent (see scoutProspect): a
-// true top-5 prospect tumbling out of the lottery should be a legendary
-// once-in-several-drafts story, not a per-seed slot-machine outcome.
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 6,
@@ -205,11 +200,6 @@ function blurbFor(
   return `${compLabel} (${primaryPosition}) — ${STRENGTH_CLAUSES[strongest]}. Swing skill: ${SKILL_SINGULAR[weakest]}.`;
 }
 
-/**
- * Masks a prospect's true ratings behind a fuzzy scouted forecast. The
- * scouted centre jitters around the true overall and the floor/ceiling
- * range stays at least a few points wide at every scouting level.
- */
 export function scoutProspect(
   prospect: DraftProspect,
   scoutingLevel: ScoutingLevel,
@@ -230,11 +220,8 @@ export function scoutProspect(
   const missRoll = rng.next();
   let scoutedOverall: number;
   let skillBias = 0;
-  // Elite true talent is scouted more reliably: misses are rarer and shallower,
-  // so a true top-5 prospect only falls out of the lottery in rare drafts.
   const eliteMissFactor = prospect.trueOverall >= 90 ? 0.35 : prospect.trueOverall >= 86 ? 0.6 : 1;
   if (missRoll < fog.missChance * eliteMissFactor) {
-    // Sleeper (missed low) or bust (missed high) outside the normal floor-ceiling band.
     const direction = rng.next() < 0.5 ? -1 : 1;
     const missMax =
       prospect.trueOverall >= 90
@@ -243,7 +230,6 @@ export function scoutProspect(
     const extraMiss = fog.missMin + Math.floor(rng.next() * (missMax - fog.missMin + 1));
     const overallDelta = direction * (halfWidth + extraMiss);
     scoutedOverall = clampOverall(prospect.trueOverall + overallDelta);
-    // Shift scouted skill grades alongside major misses so reports stay internally believable.
     skillBias = Math.round(overallDelta * 0.55);
   } else {
     scoutedOverall = clampOverall(noisyValue(prospect.trueOverall, fog.centreNoise, rng));
@@ -281,7 +267,6 @@ export function scoutProspect(
     else floorOverall = ceilingOverall - 2;
   }
 
-  // Generate fuzzy player comp from the scouted view only (never true ratings).
   const compArchetype = scoutedNbaCompFor(
     prospect.primaryPosition,
     scoutedSkills,
@@ -312,10 +297,6 @@ export function scoutProspect(
   };
 }
 
-/**
- * Scouts a whole class with one independently seeded stream per prospect,
- * so adding or removing a prospect never reshuffles anyone else's report.
- */
 export function scoutProspects(
   prospects: readonly DraftProspect[],
   scoutingLevel: ScoutingLevel,

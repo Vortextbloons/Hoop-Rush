@@ -55,8 +55,6 @@ describe('RewriteController.openRun', () => {
       controller.activeRunId = stale.runId;
 
       await controller.openRun(fresh.runId);
-      // The cached copy is ignored and the put-based activation is not used
-      // for an existing run.
       expect(controller.activeRun).toBe(fresh);
       expect(controller.activeRunId).toBe(fresh.runId);
       expect(controller.error).toBeNull();
@@ -110,11 +108,9 @@ describe('RewriteController minutes', () => {
       controller.activeRun = base;
       controller.activeRunId = base.runId;
 
-      // Fire edits without awaiting between them, like fast stepper clicks.
       void controller.setPlayerMinutes('p1', 21);
       void controller.setPlayerMinutes('p1', 22);
       void controller.setPlayerMinutes('p1', 23);
-      // Optimistic: the latest value is visible immediately, none are lost.
       const targetsOf = (state: RewriteRunState | null) => state?.coaching.minuteTargets;
       expect(targetsOf(controller.activeRun)).toEqual({ p1: 23 });
 
@@ -122,7 +118,6 @@ describe('RewriteController minutes', () => {
       expect(targetsOf(controller.activeRun)).toEqual({ p1: 24 });
       await new Promise((resolve) => setTimeout(resolve, 80));
       expect(saves.at(-1)?.coaching.minuteTargets).toEqual({ p1: 24 });
-      // Slow persists coalesce instead of writing every intermediate value.
       expect(saves.length).toBeLessThan(4);
 
       await controller.clearPlayerMinutes('p1');
@@ -250,8 +245,6 @@ describe('RewriteController.simulatePlayoffSeries', () => {
 
       await controller.simulatePlayoffSeries();
 
-      // Engine wins-needed is 3 in a bo5 opener: one worker step clinches and
-      // the loop stops instead of playing toward a 4th win.
       expect(calls()).toBe(1);
       expect(progressTotals).toEqual([2]);
       expect(controller.error).toBeNull();
@@ -277,8 +270,6 @@ describe('RewriteController.simulatePlayoffSeries', () => {
 
       await controller.simulatePlayoffSeries();
 
-      // 3 wins do not close a round-2 series; the loop advances the sibling
-      // step and stops only once the 4th win lands.
       expect(calls()).toBe(2);
       expect(progressTotals).toEqual([3, 3]);
       expect(controller.error).toBeNull();

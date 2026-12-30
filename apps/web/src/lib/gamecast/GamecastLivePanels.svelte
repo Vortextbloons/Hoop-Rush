@@ -1,7 +1,6 @@
 <script lang="ts" module>
   import type { Snippet } from 'svelte';
 
-  /** The stats every broadcast side panel shows. */
   export interface GamecastLivePanelRow {
     readonly key: string;
     readonly displayName: string;
@@ -15,7 +14,6 @@
     readonly freeThrowsAttempted: number;
     readonly threesMade?: number;
     readonly threesAttempted?: number;
-    /** Secondary line under the name, e.g. `PG · starter`. */
     readonly detail: string;
   }
 
@@ -25,7 +23,6 @@
     readonly score: number;
     readonly bonusPoints?: number;
     readonly rows: readonly Row[];
-    /** When set, each player identity becomes a button. */
     readonly onselect?: ((row: Row) => void) | null;
   }
 </script>
@@ -41,11 +38,8 @@
     detailExtra = null,
   }: {
     sides: readonly GamecastLivePanelSide<Row>[];
-    /** Per-row portrait; each mode supplies its own art lookup. */
     avatar: Snippet<[Row]>;
-    /** Last stat column: free-throw or three-point percentage. */
     secondaryStat?: 'freeThrows' | 'threes';
-    /** Optional mark rendered before the detail text, e.g. a team logo. */
     detailExtra?: Snippet<[Row]> | null;
   } = $props();
 

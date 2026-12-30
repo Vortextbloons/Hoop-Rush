@@ -50,7 +50,6 @@ function installTestEnvironment(): void {
   Dexie.dependencies.IDBKeyRange = globalThis.IDBKeyRange;
 }
 
-/** Installs the fake IndexedDB harness and opens a two-connection database pair. */
 function openFullCourtTestPair(name: string): TestDatabasePair {
   installTestEnvironment();
   return openTestDatabasePair(name);
@@ -105,7 +104,6 @@ describe('FullCourtController single-game broadcast', () => {
       expect(controller.playback).toBeNull();
       expect(controller.latestGame).toBeNull();
 
-      // A watched single-game sim opens the broadcast instead of the hub.
       await controller.advance(1, false, true);
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(1);
       expect(controller.latestGame?.tape?.length).toBeGreaterThan(0);
@@ -117,7 +115,6 @@ describe('FullCourtController single-game broadcast', () => {
       expect(broadcast.label).toContain('Game 1');
       expect(simulateSlotMock).toHaveBeenCalledTimes(1);
 
-      // Playback owns the screen: a new sim is refused until it is closed.
       await controller.advance(1, false, false);
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(1);
       expect(controller.playback).toBe(broadcast);
@@ -127,14 +124,12 @@ describe('FullCourtController single-game broadcast', () => {
       expect(controller.playback).toBeNull();
       const watchedGameOne = broadcast.game;
 
-      // Quick-sim game 2 (record: false): no broadcast, latest game has no tape.
       await controller.advance(1, false, false);
       expect(controller.season?.checkpoint.completedThroughSlot).toBe(2);
       expect(controller.playback).toBeNull();
       expect(controller.latestGame?.tape).toBeNull();
       expect(controller.latestGame?.result.seed).not.toBe(watchedGameOne.result.seed);
 
-      // Forfeit slot 3 (simulated as user forfeit): no broadcast either.
       const prevCalls = simulateSlotMock.mock.calls.length;
       simulateSlotMock.mockImplementationOnce((lock, checkpoint) => {
         const normal = simulateFullCourtSeasonSlot(lock, checkpoint, createEngineContext(), {
@@ -163,7 +158,6 @@ describe('FullCourtController single-game broadcast', () => {
       expect(controller.playback).toBeNull();
       expect(simulateSlotMock).toHaveBeenCalledTimes(prevCalls + 1);
 
-      // Simulate browser refresh: close DB, open second connection, fresh controller.
       const callsBeforeRefresh = simulateSlotMock.mock.calls.length;
       controller.dispose();
       first.close();
@@ -176,12 +170,10 @@ describe('FullCourtController single-game broadcast', () => {
       await reloaded.load();
       expect(reloaded.season?.checkpoint.completedThroughSlot).toBe(3);
       expect(reloaded.latestGame).toBeNull();
-      // Playback is per-game screen state, never a saved second copy of the game.
       expect(reloaded.playback).toBeNull();
       expect(simulateSlotMock).toHaveBeenCalledTimes(callsBeforeRefresh);
       expect(simulateGameMock).toHaveBeenCalledTimes(0);
 
-      // Confirm runId stayed consistent.
       expect(reloaded.season?.lock.season.runId).toBe(runId);
       reloaded.dispose();
     } finally {
@@ -223,7 +215,6 @@ describe('FullCourtController single-game broadcast', () => {
           },
         });
       }
-      // Write completed regular season directly into Dexie stores to enter playoffs cleanly.
       await first.fullCourtSeasonCheckpoints.put({
         saveSchemaVersion: FULL_COURT_SEASON_SAVE_SCHEMA_VERSION,
         runId: lock.season.runId,
@@ -256,7 +247,6 @@ describe('FullCourtController single-game broadcast', () => {
         FULL_COURT_PLAYOFFS_VERSION,
       );
 
-      // Watching the next user game advances intervening AI games, then records only that game.
       const gamesBeforeWatch = controller.playoffs?.checkpoint.games.length ?? 0;
       await controller.advance(1, false, true);
       expect(controller.playoffs?.checkpoint.games.length).toBeGreaterThan(gamesBeforeWatch);
@@ -270,7 +260,6 @@ describe('FullCourtController single-game broadcast', () => {
       controller.closePlayback();
       expect(controller.playback).toBeNull();
 
-      // Refresh: the committed bracket reloads and nothing is re-simulated.
       controller.dispose();
       first.close();
 
@@ -314,7 +303,6 @@ describe('FullCourtController single-game broadcast', () => {
             };
           }
         }
-        // User loses just enough to land in a non-slot-0 first-round series so AI games come first.
         const userInGame =
           fixture.homeTeamId === lock.season.userTeamId ||
           fixture.awayTeamId === lock.season.userTeamId;
@@ -699,7 +687,6 @@ describe('FullCourtController single-game broadcast', () => {
         await repositoriesFor(first).fullCourtNextGamePlanRepository.load(lock.season.runId),
       ).toBeNull();
 
-      // Jump to completed regular season and start playoffs to test AI-only games ahead.
       const seasonRepo = createFullCourtSeasonRepository(first);
       const initial = createFullCourtSeasonCheckpoint(lock);
       const slot82Health = { ...initial.healthByTeam };
@@ -813,7 +800,6 @@ test('publishes the committed slot when clearing the pinned game plan fails', as
     const durable = await base.fullCourtSeasonRepository.load(lock.season.runId);
     expect(durable?.completedThroughSlot).toBe(1);
 
-    // A stale durable plan does not block the next committed slot.
     controller.closePlayback();
     await controller.advance(1, false, false);
     expect(controller.error).toBeNull();
@@ -881,7 +867,6 @@ test('keeps a stale tab from paying for training camp after another tab commits 
     expect(stale.error).toBe('Training camp practice closes before the first regular-season game.');
     expect(stale.practice).toBeNull();
 
-    // Every run perk is bought before the opener, so lineup fit closes with camp and film.
     await stale.purchaseReport({ kind: 'lineup-fit' });
     expect(stale.error).toBe('Roster fit closes before the first regular-season game.');
     expect(

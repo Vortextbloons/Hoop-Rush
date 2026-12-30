@@ -14,12 +14,10 @@ import {
 } from '../../challenge/league-value.ts';
 import { capRushPlayerBoxScore } from './box-score.ts';
 
-/** League-value totals plus the display name the aggregate row carries. */
 interface PlayerAccumulator extends LeaguePlayerTotals {
   displayName: string;
 }
 
-/** Rehydrate one stored aggregate player row into league-value totals plus its display name. */
 export function capRushLeaguePlayerTotals(
   player: CapRushLeagueAggregate['players'][number],
 ): PlayerAccumulator {
@@ -38,19 +36,10 @@ export function capRushEmptyLeagueAggregate(): CapRushLeagueAggregate {
   };
 }
 
-/** Player totals keyed exactly as the report's MVP fold keys them. */
 export function capRushLeaguePlayerKey(teamId: string, playerId: string): string {
   return `${teamId}:${playerId}`;
 }
 
-/**
- * Fold freshly committed league games into the running compact aggregate.
- *
- * Callers pass only games whose ids are not yet in `gameIds`, which keeps the
- * fold idempotent across retried or resumed commits. Participants accumulate in
- * the same order the full box-score fold uses, so the MVP and baseline come out
- * identical without loading any stored box.
- */
 export function capRushFoldLeagueAggregate(
   aggregate: CapRushLeagueAggregate,
   games: readonly CapRushLeagueGame[],

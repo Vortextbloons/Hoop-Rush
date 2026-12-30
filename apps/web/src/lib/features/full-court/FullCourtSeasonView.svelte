@@ -99,7 +99,6 @@
     restingPlayerIds?: readonly string[];
     onRestingChange?: (playerIds: readonly string[]) => void;
     section?: FullCourtSeasonSection;
-    /** Typed stop feedback from the controller. */
     notice?: FullCourtSimulationNotice | null;
     onDismissNotice?: () => void;
     art?: FullCourtArt | null;
@@ -122,10 +121,6 @@
   let impactPlayerId = $state<string | null>(null);
 
   let selectedTeamId = $state<string | null>(null);
-  /**
-   * The scout sheet portals outside the team dialog, so the dialog must not
-   * treat it as an outside click and close the panel out from under it.
-   */
   let scoutSheetOpen = $state(false);
 
   const teamsById = $derived(fullCourtTeamsById(lock.season.teams));
@@ -207,7 +202,6 @@
     return {
       teamId: identity.franchiseId,
       abbreviation: identity.abbreviation,
-      // Badge fallback only; the crest resolves from the manifest.
       colors: { primary: '#3f4756', secondary: '#9ca3b0' },
     };
   }
@@ -307,7 +301,6 @@
     };
   });
 
-  /** The postseason screen owns every bracket action and every postseason view. */
   const playoffMode = $derived(playoff !== null || regularComplete);
   const userCanPlay = $derived(
     playoff === null

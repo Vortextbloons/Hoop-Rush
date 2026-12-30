@@ -46,7 +46,6 @@ test('shares one room subscription and removes the channel after the last listen
   expect(harness.authCalls).toContain('setAuth');
   expect(channel?.postgresHandlers).toEqual([]);
   expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
-  // The initial SUBSCRIBED must not double-fire: attach already syncs.
   expect(changed).not.toHaveBeenCalled();
   channel?.triggerBroadcast({ revision: 2 });
   expect(changed).toHaveBeenCalled();
@@ -488,8 +487,6 @@ test('hints the other seat after an accepted command and drops the clock cache o
   });
   expect(rejected).toMatchObject({ accepted: false, rejectionCode: 'stale-revision' });
   expect(harness.broadcastSends).toHaveLength(1);
-  // The rejected submit reused the cached clock; the stale-revision
-  // rejection dropped it, so the next submit measures the clock again.
   expect(clockCalls).toBe(1);
 
   accepted = true;

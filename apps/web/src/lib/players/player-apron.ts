@@ -1,12 +1,5 @@
 import type { CapRushPayrollStatus } from '@hoop-rush/data-contracts';
 
-/**
- * Payroll penalty exposure for one player profile.
- *
- * The panel only renders apron content for a tier that would actually land, so
- * `none` is a real state rather than an empty section: no tab, no strip, and no
- * badge appear when there is nothing to pay.
- */
 export type PlayerApronStatus =
   | { readonly kind: 'none' }
   | {
@@ -28,13 +21,9 @@ export interface PlayerApronReduction {
 
 export interface PlayerApronView {
   readonly status: PlayerApronStatus;
-  /** 0 at the cap line, 1 at the hard limit. */
   readonly progress: number;
-  /** Empty unless the status is projected or applied. */
   readonly reductions: readonly PlayerApronReduction[];
-  /** Rule names that fire with the tier, e.g. "Locker Room Meltdown". */
   readonly rules: readonly string[];
-  /** Long-form description of the interception/proc penalties, if any. */
   readonly ruleDetail: string | null;
 }
 
@@ -85,7 +74,6 @@ export function apronTierShortLabel(tier: 'first' | 'second'): string {
   return tier === 'first' ? '1st apron' : '2nd apron';
 }
 
-/** The two largest reductions, for the one-line strip on a draft card. */
 export function apronHeadlineReductions(
   reductions: readonly PlayerApronReduction[],
   limit = 2,

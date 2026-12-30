@@ -2,7 +2,6 @@ import type { MadeAttempted } from '@hoop-rush/data-contracts';
 import type { PlayerStatColumn, PlayerStatsTotals } from '#lib/components/player-stats-table.js';
 import { ratioPct, trueShootingPct } from '#lib/format.js';
 
-/** The shared shape of a player line in the neutral gamecast box scores. */
 export interface GamecastBoxScoreLine {
   readonly minutes: number;
   readonly points: number;
@@ -52,7 +51,6 @@ function madeAttempted(line: MadeAttempted): string {
   return `${String(line.made)}-${String(line.attempted)}`;
 }
 
-/** One derivation for player rows and team totals, which share every column. */
 function valueOf(
   key: GamecastBoxScoreColumnKey | 'minutes',
   values: GamecastBoxScoreTotals,
@@ -146,10 +144,6 @@ function sortValueOf(key: GamecastBoxScoreColumnKey, row: GamecastBoxScoreLine):
   }
 }
 
-/**
- * Column definitions shared by the five-man Gamecast recap and Full Court.
- * Callers choose the order and any mode-only columns (minutes, energy) themselves.
- */
 export function gamecastBoxScoreColumns(
   keys: readonly GamecastBoxScoreColumnKey[],
 ): PlayerStatColumn<GamecastBoxScoreLine>[] {
@@ -178,7 +172,6 @@ export interface GamecastBoxScoreTotals {
   readonly freeThrows: MadeAttempted;
 }
 
-/** Sum player lines for the footer of a gamecast box score. */
 export function gamecastBoxScoreLineTotals(
   players: readonly GamecastBoxScoreLine[],
 ): GamecastBoxScoreTotals {
@@ -227,7 +220,6 @@ export function gamecastBoxScoreLineTotals(
   };
 }
 
-/** Map team totals onto the columns shared by the gamecast box scores. */
 export function gamecastBoxScoreTotals(
   totals: GamecastBoxScoreTotals,
 ): PlayerStatsTotals<GamecastBoxScoreLine> {

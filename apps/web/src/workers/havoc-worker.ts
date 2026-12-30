@@ -46,7 +46,6 @@ function assertRequestDigest(
   return false;
 }
 
-// eslint-disable-next-line @typescript-eslint/require-await -- the body is synchronous engine work with promise-returning callers
 async function runTape(request: HavocWorkerTapeRequest): Promise<void> {
   if (!assertRequestDigest(request)) return;
   try {

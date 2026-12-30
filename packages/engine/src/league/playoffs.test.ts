@@ -81,7 +81,6 @@ describe('generic series math', () => {
   });
 
   it('advances a best-of-five winner through a custom winner rule', () => {
-    // A 3-0 lead clinches a best-of-five but not the fixed-length default.
     const previous = [
       {
         seriesId: 's0',

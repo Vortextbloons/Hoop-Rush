@@ -158,7 +158,6 @@ class BrowserFullCourtWorkerRunner implements FullCourtWorkerRunner {
       .filter((game) => game.homeTeamId !== userTeamId && game.awayTeamId !== userTeamId)
       .map((game) => game.gameId);
     if (entries.length !== NBA_TEAM_COUNT / 2 || aiGameIds.length !== entries.length - 1) {
-      // Fall back to single-worker validation if the schedule is malformed.
       return this.runSingleSlot(lock, checkpoint, options);
     }
     const runId = lock.season.runId;

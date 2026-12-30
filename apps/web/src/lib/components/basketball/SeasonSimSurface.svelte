@@ -12,24 +12,6 @@
     type SeasonSimMetric,
   } from './season-calendar.ts';
 
-  /**
-   * Shared broadcast season-simulation surface (replaces SimulationProgress
-   * progress bars): command strip + live status line + continuous season
-   * calendar + owner inspector slot. Phase B migration notes:
-   * - Pass `games` (every fixture across the season, each with `monthKey`) and
-   *   `months` (from `buildSeasonMonths`); the calendar buckets months itself.
-   * - Pass `simActions` with the mode's sim buttons (Sim next game / Sim 10 /
-   *   Sim series…); disable them while `simulating`.
-   * - Pass `onStop` (+ optional `simSpeed`/`onToggleSpeed`) and the surface
-   *   renders Stop/speed controls in the strip whenever simulating, so the
-   *   user can always stop without a sticky dock. No progress bar is drawn.
-   * - Drive the live line with `simStatusLine`, or let the surface build it
-   *   from `simulating` + `statusLabel` + `recordLabel` + `latestResult`.
-   * - `children` renders below the calendar (selected-game matchup strip,
-   *   emphasis, box score, bracket…); `footer` renders the legend/status
-   *   strip under it; `headerLead` renders an optional team/logo snippet
-   *   before the title.
-   */
   let {
     eyebrow = null,
     title,
@@ -59,11 +41,8 @@
   }: {
     eyebrow?: string | null;
     title: string;
-    /** Header status metrics, e.g. record / seed / date. */
     metrics?: readonly SeasonSimMetric[];
-    /** e.g. "GAME 12 OF 82" — used in the title meta and live sim line. */
     statusLabel?: string | null;
-    /** e.g. "7–4" — appended to the live sim line. */
     recordLabel?: string | null;
     months: readonly SeasonCalendarMonth[];
     games: readonly SeasonCalendarGame[];
@@ -76,7 +55,6 @@
     }) => string | null;
     label?: string;
     simulating?: boolean;
-    /** Mode-owned sim buttons, rendered in the command strip. */
     simActions?: Snippet | undefined;
     onStop?: (() => void) | undefined;
     stopRequested?: boolean;
@@ -84,7 +62,6 @@
     simSpeed?: 'normal' | 'fast' | string | null;
     simSpeedLabel?: string | null;
     onToggleSpeed?: (() => void) | undefined;
-    /** Explicit live status line; overrides the composed statusLabel/record/latest line. */
     simStatusLine?: string | null;
     latestResult?: SeasonSimLatestResult | null;
     headerLead?: Snippet | undefined;
@@ -187,9 +164,6 @@
 
 <style>
   .season-sim-surface {
-    /* Semantic app theme first (orange default, Havoc navy/gold), then shared
-       broadcast tokens, then Rewrite's --rw-* aliases, then literals. Inside
-       .broadcast-root the --color-* vars remap to Rewrite lime/obsidian. */
     --sim-line: var(--color-border, var(--bcast-line, var(--rw-line, rgb(255 255 255 / 0.11))));
     --sim-line-soft: var(
       --color-line-soft,
@@ -340,7 +314,6 @@
     }
   }
 
-  /* Edge-to-edge inside a padded broadcast frame on narrow screens. */
   @media (max-width: 759px) {
     .season-sim-surface {
       margin-inline: calc(-1 * clamp(0.75rem, 1.8vw, 1.35rem));

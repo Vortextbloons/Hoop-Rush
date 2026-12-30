@@ -67,15 +67,6 @@ import {
   type ParseableSchema,
 } from './support.ts';
 
-/**
- * Full Court repositories: draft, regular season, playoffs, coaching,
- * completed-run history, and the pinned next-game plan. Every
- * adapter follows the same record discipline — assert the envelope version,
- * Zod-parse on read, throw through the area's invalid-save factory — so the
- * parse step is shared here and only the version, label, and error type
- * differ per table.
- */
-
 function parseFullCourtRow<T>(
   schema: ParseableSchema<T>,
   row: unknown,
@@ -95,8 +86,6 @@ function corruptSave(prefix: string) {
 function plainInvalidSave(prefix: string) {
   return (message: string): Error => new Error(`Invalid Full Court ${prefix} save: ${message}`);
 }
-
-// Draft
 
 function invalidDraftSave(message: string): SaveLoadError {
   return new SaveLoadError('corrupt', [message], message);
@@ -135,15 +124,7 @@ function validateDraftState(row: StoredFullCourtDraft): StoredFullCourtDraft {
   return row;
 }
 
-/**
- * Optional durable checks the repository runs inside its own write transaction,
- * so a purchase cannot slip past a phase change committed by another tab.
- */
 export interface FullCourtDraftCommitOptions {
-  /**
-   * Re-checks a purchase against the durable phase. Returning a rejection keeps
-   * the draft, War Chest, and command log untouched.
-   */
   readonly guard?: (phase: FullCourtPurchasePhase) => FullCourtCommandResult | null;
 }
 
@@ -205,12 +186,6 @@ export class DexieFullCourtDraftRepository {
     return row.result;
   }
 
-  /**
-   * Reads the durable season phase inside the purchase transaction. The season
-   * checkpoint, its score rows, and the playoff checkpoint are locked by that
-   * transaction, so a concurrent opener commit is either fully visible here or
-   * waits until the purchase commits.
-   */
   private async purchasePhase(runId: Id): Promise<FullCourtPurchasePhase> {
     const [checkpointRow, playoffRow, scoreKeys] = await Promise.all([
       this.db.fullCourtSeasonCheckpoints.get(runId),
@@ -357,8 +332,6 @@ export class DexieFullCourtDraftRepository {
     );
   }
 }
-
-// Regular season
 
 const GAMES_PER_SLOT = NBA_TEAM_COUNT / 2;
 
@@ -651,8 +624,6 @@ export function createFullCourtSeasonRepository(
   return new DexieFullCourtSeasonRepository(db);
 }
 
-// Playoffs
-
 export function createFullCourtPlayoffRepository(db: HoopRushDatabase) {
   const table = db.fullCourtPlayoffs;
   async function load(runId: string) {
@@ -752,8 +723,6 @@ export function createFullCourtPlayoffRepository(db: HoopRushDatabase) {
   };
 }
 
-// Coaching
-
 const invalidCoachingSave = plainInvalidSave('coaching');
 
 export class DexieFullCourtCoachingRepository {
@@ -797,8 +766,6 @@ export function createFullCourtCoachingRepository(
 ): DexieFullCourtCoachingRepository {
   return new DexieFullCourtCoachingRepository(db);
 }
-
-// Completed-run history
 
 const invalidHistorySave = plainInvalidSave('history');
 
@@ -878,8 +845,6 @@ export function createFullCourtHistoryRepository(
   return new DexieFullCourtHistoryRepository(db);
 }
 
-// Pinned next-game plan
-
 const invalidNextGamePlanSave = plainInvalidSave('next-game plan');
 
 export class DexieFullCourtNextGamePlanRepository {
@@ -921,11 +886,6 @@ export class DexieFullCourtNextGamePlanRepository {
     );
   }
 
-  /**
-   * Clears the run's plan. When `gameId` is supplied the stored fixture must
-   * still match it at delete time, so a stale game's cleanup cannot remove a
-   * newer fixture's plan saved by another tab.
-   */
   async clear(runId: string, gameId?: string): Promise<void> {
     const key = idSchema.parse(runId);
     if (gameId === undefined) {

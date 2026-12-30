@@ -12,70 +12,39 @@ import type { FullCourtPlayerLine } from './game.ts';
 
 export const FULL_COURT_INJURY_VERSION = 'full-court-injury-v1';
 
-/** Profile rates are quoted per 10,000 appearances, so one appearance is 1/10,000. */
 const APPEARANCES_PER_RATE = 10_000;
 
-/**
- * Exposure is actual playing time divided by the player's historical minutes per
- * game, bounded to half..double. The bound keeps one unusually long or short
- * outing from scripting an injury. This workload relationship is an initial
- * conservative design target, not a fitted effect, so it stays bounded and
- * neutral (1) when the historical workload is unknown.
- */
 const MIN_EXPOSURE_FACTOR = 0.5;
 const MAX_EXPOSURE_FACTOR = 2;
 
-/**
- * Duration buckets match the packaged profile: 1, 2-3, 4-13, and 14+ games.
- * The open bucket is approximated as 14..27 games so a draw remains bounded
- * and deterministic; the packaged counts cannot identify a longer tail.
- */
 const OPEN_DURATION_MIN = 14;
 const OPEN_DURATION_MAX = 27;
 
-/**
- * Beyond the known calendar, use at least two days between projected fixtures.
- * Reusing the largest observed gap makes the projected return conservative.
- */
 const MIN_RETURN_SPACING_DAYS = 2;
 
-/** Time loss only: onset, availability, and a projected return. No body part is claimed. */
 export interface FullCourtInjuryEvent {
   readonly teamId: string;
   readonly playerId: SimulationPlayer['playerId'];
-  /** The profile key used for the draw. */
   readonly playerVersionId: string;
   readonly cohortId: string;
-  /** Day of the completed game on which the time-loss injury occurred. */
   readonly onsetDay: number;
-  /** Consecutive future team games missed, sampled from the cohort duration counts. */
   readonly gamesMissed: number;
-  /** First day the player is available again; always strictly after `onsetDay`. */
   readonly availableFromDay: number;
-  /** True when the supplied future calendar could not cover every missed game. */
   readonly projected: boolean;
-  /** True when the player left the completed game with the injury. */
   readonly inGame?: boolean;
-  /** Zero-based period when the in-game injury occurred. */
   readonly period?: number;
   readonly clockSeconds?: number;
 }
 
-/** One player's completed-game exposure, kept free of narrative detail. */
 export interface FullCourtInjuryParticipant {
   readonly playerId: SimulationPlayer['playerId'];
   readonly playerVersionId: string | undefined;
-  /** Historical minutes per game from the simulation anchors, when available. */
   readonly historicalMpg: number | null;
   readonly workloadRiskMultiplier?: number;
   readonly seconds: number;
   readonly available: boolean;
 }
 
-/**
- * Population prior for players without a packaged profile, such as generated
- * rookies. Callers must supply a fitted cohort; the rate is only a draw hazard.
- */
 export interface FullCourtInjuryFallbackProfile {
   readonly cohortId: string;
   readonly episodesPer10kAppearances: number;
@@ -87,29 +56,22 @@ export interface FullCourtInjuryDrawInput {
   readonly teamId: string;
   readonly participants: readonly FullCourtInjuryParticipant[];
   readonly profiles: FullCourtHealthProfileSet;
-  /** Team fixture days strictly after `dayOffset`. */
   readonly futureDays?: readonly number[] | undefined;
   readonly context: EngineContext;
-  /** Scale the postgame draw; in-game injuries take the other share. */
   readonly rateScale?: number;
-  /** Players already removed by an in-game injury. */
   readonly excludePlayerIds?: readonly string[];
-  /** Optional population profile for participants without a packaged entry. */
   readonly fallback?: FullCourtInjuryFallbackProfile;
 }
 
 export interface FullCourtInjuryReturnProjection {
   readonly availableFromDay: number;
-  /** True when part of the absence was projected past the supplied calendar. */
   readonly projected: boolean;
 }
 
-/** Named per game, team, and player, so one draw never shifts another's stream. */
 export function fullCourtInjurySeed(seed: Seed, teamId: string, playerVersionId: string): Seed {
   return hexSeed(`hoop-rush:${FULL_COURT_INJURY_VERSION}:${seed}:${teamId}:${playerVersionId}`);
 }
 
-/** Maps completed box-score lines onto roster players by id, keyed later by version. */
 export function fullCourtInjuryParticipants(
   roster: readonly SimulationPlayer[],
   lines: readonly Pick<FullCourtPlayerLine, 'playerId' | 'seconds' | 'available'>[],
@@ -138,12 +100,6 @@ export function fullCourtInjuryExposureFactor(
   return clamp(seconds / (historicalMpg * 60), MIN_EXPOSURE_FACTOR, MAX_EXPOSURE_FACTOR);
 }
 
-/**
- * Translates missed games into a return day. Games inside the supplied calendar
- * resolve to the day after the last missed fixture. Once the calendar runs out,
- * the remaining games use the calendar's largest observed spacing (at least two
- * days), which projects a later rather than earlier return.
- */
 export function projectFullCourtInjuryReturn(
   dayOffset: number,
   futureDays: readonly number[],
@@ -167,7 +123,6 @@ export function projectFullCourtInjuryReturn(
   };
 }
 
-/** `futureDays` must be strictly increasing days after the completed game. */
 export function validateFullCourtFutureDays(
   futureDays: readonly number[],
   dayOffset: number,
@@ -209,12 +164,6 @@ export function sampleGamesMissed(
   return rng.nextInt(OPEN_DURATION_MIN, OPEN_DURATION_MAX);
 }
 
-/**
- * Experimental time-loss draws for one completed team game. Disabled callers
- * never reach this function, so the game RNG and result are unchanged. Every
- * sampled player uses a named seed; availability and playing time filter DNPs,
- * voluntary rest, and players already unavailable before tipoff.
- */
 export function drawFullCourtInjuries(
   input: FullCourtInjuryDrawInput,
 ): readonly FullCourtInjuryEvent[] {
@@ -237,7 +186,6 @@ export function drawFullCourtInjuries(
     const episodesPer10kAppearances =
       profile?.episodesPer10kAppearances ?? fallback?.episodesPer10kAppearances;
     const cohortId = profile?.cohortId ?? fallback?.cohortId;
-    // Without a packaged profile or a supplied population prior there is no rate.
     if (episodesPer10kAppearances === undefined || cohortId === undefined) continue;
     const cohort = input.profiles.cohorts[cohortId];
     if (cohort === undefined) {

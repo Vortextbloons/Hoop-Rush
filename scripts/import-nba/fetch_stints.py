@@ -19,7 +19,7 @@ from .util import read_cache, with_retry, write_cache, write_json
 
 try:
     from nba_api.stats.endpoints.playergamelogs import PlayerGameLogs
-except Exception as exc:  # pragma: no cover
+except Exception as exc:
     print(
         f"Could not import nba_api: {exc}\n"
         "Install with: pip install -r scripts/import-nba/requirements.txt",
@@ -32,7 +32,6 @@ AGGREGATE_KEYS = (
     "TOV", "PF", "FGM", "FGA", "FG3M", "FG3A", "FTM", "FTA",
 )
 
-# Output key naming matches season-stats.json so pools share one mapping.
 OUTPUT_KEY: dict[str, str] = {
     "MIN": "minutes", "PTS": "points", "REB": "rebounds", "OREB": "offensiveRebounds",
     "DREB": "defensiveRebounds", "AST": "assists", "STL": "steals", "BLK": "blocks",
@@ -57,7 +56,6 @@ def fetch_game_logs(season: str) -> list[dict[str, Any]]:
         return cached
 
     def _do_fetch() -> list[dict[str, Any]]:
-        # Regular season only: eligibility is a 40-game regular-season rule.
         resp = PlayerGameLogs(season_nullable=season, season_type_nullable="Regular Season")
         df = resp.get_data_frames()[0]
         rows: list[dict[str, Any]] = []
@@ -114,8 +112,6 @@ def aggregate_stints(logs: list[dict[str, Any]], season: str) -> list[dict[str, 
             if value is None:
                 continue
             if k == "MIN" and value <= 0:
-                # A log row with no logged minutes is not a zero-minute
-                # appearance; counting it would fake full coverage of nothing.
                 continue
             counts = stint.setdefault("_counts", {})
             counts[k] = counts.get(k, 0) + 1
@@ -135,11 +131,7 @@ def aggregate_stints(logs: list[dict[str, Any]], season: str) -> list[dict[str, 
             if k in stint:
                 row[out_key] = stint[k]
             else:
-                # Absent family: keep null, never a converted zero.
                 row[out_key] = None
-        # Per-family game coverage: downstream totals must be able to tell a
-        # season total (present in most games) from a partial sum over the few
-        # games where the source bothered to log the column.
         row["coverage"] = {OUTPUT_KEY[k]: counts.get(k, 0) for k in AGGREGATE_KEYS}
         out.append(row)
     return out

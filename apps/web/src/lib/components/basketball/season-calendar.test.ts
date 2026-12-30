@@ -50,7 +50,6 @@ describe('buildSeasonCalendarBoard', () => {
         game(5, { key: 'nov-5', monthKey: '2024-11', dateLabel: 'Nov 5' }),
       ],
     });
-    // Oct 20 (Sun) through Nov 9 (Sat) = 3 full weeks.
     expect(board.cells).toHaveLength(21);
     expect(board.cells.map((cell) => cell.key)).toEqual([
       '2024-10-20',
@@ -75,7 +74,6 @@ describe('buildSeasonCalendarBoard', () => {
       '2024-11-8',
       '2024-11-9',
     ]);
-    // Every cell carries a unique date key — no per-month padding or resets.
     expect(new Set(board.cells.map((cell) => cell.key)).size).toBe(board.cells.length);
     const gameKeys = board.cells.flatMap((cell) =>
       cell.kind === 'game' ? cell.games.map((entry) => entry.key) : [],
@@ -104,7 +102,6 @@ describe('buildSeasonCalendarBoard', () => {
   });
 
   test('trims whole weeks before the first game and after the last game', () => {
-    // Oct 22 2024 is a Tuesday; Oct 24 is a Thursday.
     const board = buildSeasonCalendarBoard({
       months: [october],
       games: [game(22, { monthKey: '2024-10' }), game(24, { monthKey: '2024-10' })],
@@ -116,7 +113,6 @@ describe('buildSeasonCalendarBoard', () => {
   });
 
   test('groups two games on the same day and ignores out-of-month days', () => {
-    // Oct 5 2024 is a Saturday, so the week starts on Sunday Sep 29.
     const board = buildSeasonCalendarBoard({
       months: [october],
       games: [
@@ -142,7 +138,6 @@ describe('buildSeasonCalendarBoard', () => {
       '2024-10-5',
     ]);
     const gameCells = board.cells.filter((cell) => cell.kind === 'game');
-    // Two games on Oct 5 share a single day cell; out-of-month games drop out.
     expect(gameCells).toHaveLength(1);
     expect(gameCells[0]).toMatchObject({ day: 5, dateLabel: 'Oct 5' });
     expect(gameCells[0]?.kind === 'game' ? gameCells[0].games.map((g) => g.key) : []).toEqual([
@@ -177,7 +172,6 @@ describe('buildSeasonCalendarBoard', () => {
 
   test('renders the requested months in full when there are no dated games', () => {
     const board = buildSeasonCalendarBoard({ months: [october], games: [] });
-    // Sep 29 (Sun) through Nov 2 (Sat): 5 weeks for October 2024.
     expect(board.cells).toHaveLength(35);
     expect(board.cells.every((cell) => cell.kind === 'off')).toBe(true);
     expect(board.monthAnchors).toEqual({ '2024-10': '2024-10-1' });

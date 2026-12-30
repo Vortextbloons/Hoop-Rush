@@ -182,11 +182,6 @@ function verificationFromReceipts(
     .sort((left, right) => left.gameNumber - right.gameNumber);
 }
 
-/**
- * The replayed draft is the deterministic engine state; the room snapshot is
- * authoritative whenever the transport generated its own offers. They only
- * agree when both sides derive the same draft from the same accepted log.
- */
 function havocMultiplayerDraftsAgree(
   replayed: HavocMultiplayerDraftState,
   serverDraft: HavocMultiplayerDraftState,
@@ -403,12 +398,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     return matches;
   }
 
-  /**
-   * Identifies one exact replay input: the seed and settings plus the
-   * command log's size, boundary command ids, and every draft-affecting
-   * payload in order. Replay ignores non-draft commands, so those are
-   * excluded from the fingerprint without changing what a key covers.
-   */
   private draftReplayKey(serverDraft: HavocMultiplayerDraftState): string {
     const snapshot = this.snapshot;
     const draftCommands: string[] = [];
@@ -475,9 +464,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
         replayed = null;
       }
     }
-    // The agreement check runs against the cached or fresh replay either
-    // way, so a tampered or mismatched server draft still falls back to
-    // the snapshot draft exactly as an uncached replay would.
     this.draft =
       replayed !== null && havocMultiplayerDraftsAgree(replayed, serverDraft)
         ? replayed
@@ -485,10 +471,6 @@ export class HavocMultiplayerSession extends SeriesRoomSession<
     this.publish();
   }
 
-  /**
-   * Havoc supplies only the simulation; the guarding, persistence, and
-   * publication pipeline is shared in `SeriesRoomSession.runGamePipeline`.
-   */
   protected async simulateGame(gameNumber: number): Promise<HavocMultiplayerGameOutput> {
     const series = this.snapshot?.series;
     if (!series) throw new Error('Havoc series is missing.');

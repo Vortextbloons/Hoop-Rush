@@ -49,12 +49,6 @@ export function havocOverallInWindow(
   return originalOverall >= window.minOverall && originalOverall <= window.maxOverall;
 }
 
-/**
- * Enumerates every integer target Overall whose inclusive ±radius window holds
- * at least HAVOC_OFFER_SIZE eligible items. Each item contributes the original
- * Overall values it can be offered at; callers filter by position eligibility
- * (and, in Curated multiplayer, by rating tier) beforehand.
- */
 export function enumerateHavocOverallWindows(
   eligibleOveralls: readonly (readonly number[])[],
 ): readonly HavocOverallWindow[] {

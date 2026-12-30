@@ -35,7 +35,6 @@ export interface ChallengeSessionOptions {
 }
 export interface ChallengeStartOptions {
   reducedMotion: boolean;
-  /** Run without the reveal cadence and persist results in ordered batches. */
   fastSim?: boolean;
 }
 interface ChallengeExecution {
@@ -174,10 +173,6 @@ export class ChallengeSession {
       );
     } else this.beginExecution(execution);
   }
-  /**
-   * Applies a fast-sim toggle to the running execution. Reduced motion keeps the
-   * fast path on regardless of the toggle.
-   */
   setFast(fastSim: boolean): void {
     const execution = this.execution;
     if (execution === null) return;

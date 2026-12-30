@@ -5,21 +5,12 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../../domain/math.ts';
 
-/**
- * The frozen `havocBattleInputSchema` carries no capability-target field, so the
- * per-game target assignment is a pure function of the input and is derived
- * independently by the runtime. Both sides use this function.
- */
 export interface HavocBattleCapabilityTargets {
-  /** Body Snatcher owner instance id -> opposing starter instance id (all sides). */
   readonly bodySnatcher: ReadonlyMap<string, string>;
-  /** Per-side The Bounty target: that side's highest-ranked opposing starter instance id. */
   readonly bounty: readonly [string | null, string | null];
-  /** Hostile Takeover owner instance id -> opposing ranked starter swapped with. */
   readonly hostileTakeover: ReadonlyMap<string, { from: string; to: string }>;
 }
 
-/** Starters ranked by frozen original Overall, source version id, source player id. */
 export function rankedHavocStarters(team: HavocBattleTeamInput): HavocParticipant[] {
   return [...team.starters].sort((a, b) => {
     const overall = b.source.originalOverall - a.source.originalOverall;

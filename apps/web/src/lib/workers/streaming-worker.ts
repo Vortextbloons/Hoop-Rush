@@ -14,11 +14,6 @@ export interface StreamingWorkerSpec<TMessage extends { requestId: string }> {
   };
   invalidMessage: string | null;
   crashed: string;
-  /**
-   * When false, a successfully completed run also terminates its worker, so
-   * the next run creates a fresh one. Defaults to true: the worker is kept
-   * for reuse after completion (and replaced after any failure).
-   */
   reuseWorker?: boolean;
 }
 

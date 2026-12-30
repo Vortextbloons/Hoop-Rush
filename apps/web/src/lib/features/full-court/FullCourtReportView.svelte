@@ -121,7 +121,6 @@
     gap: 0.85rem;
   }
 
-  /* Same header hierarchy as the in-game Full Court season header. */
   .report-header {
     display: flex;
     flex-wrap: wrap;

@@ -619,11 +619,6 @@ export class DexieHavocRepository {
           incoming.outcomeDigest,
         ],
         resultOf: (row) => row.result,
-        /*
-         * Havoc replays on either a matching command envelope or a matching
-         * outcome digest. The digest arm covers commands replayed without a
-         * command payload, which Cap Rush has no equivalent for.
-         */
         matches: (row, incoming) => {
           if (incoming.command !== null && row.command !== null) {
             return canonicalEquals(incoming.command, row.command);
@@ -983,12 +978,6 @@ export class DexieHavocRepository {
     });
   }
 
-  /**
-   * Awards the season/comparison achievements for a finished Havoc run.
-   * Season facts need the stored games (read inside the caller's transaction,
-   * after the final game row was written); a comparison-only award evaluates
-   * against the completed comparison alone.
-   */
   private async awardHavocCompletion(input: {
     profiles: DexieProfileRepository;
     bindingId: string;

@@ -89,7 +89,6 @@ function fixtureScenario(): RewriteScenario {
     fidelityMarginWins: 3,
     teams,
   });
-  // Role overrides on the user roster (index: overall, anchor mpg/ppg).
   const roles: Record<number, { overall: number; mpg: number; ppg: number }> = {
     0: { overall: 92, mpg: 34, ppg: 26 },
     2: { overall: 74, mpg: 16, ppg: 6 },
@@ -156,7 +155,6 @@ function fillerLines(prefix: string, totalPoints: number): RewritePlayerBox[] {
   );
 }
 
-/** A game whose hero lines are explicit; the rest is 5-man filler to the target score. */
 function makeGame(input: {
   slot: number;
   homeTeamId: string;
@@ -258,7 +256,6 @@ describe('story spark detector', () => {
     expect(empty?.facts.margin).toBe(-20);
     expect(empty?.facts.points).toBe(30);
     expect(empty?.playerId).toBe(star);
-    // Deterministic: identical input, identical output.
     expect(detectStorySparks(state, scenario, { includeChaosDeck: false })).toEqual(sparks);
     expectValidSparks(scenario, state);
   });
@@ -301,8 +298,6 @@ describe('story spark detector', () => {
     expect(revenge?.playerId).toBe(oppStar);
     expect(revenge?.facts.priorPointsPerGameVsOpponent).toBe(8);
     expect(revenge?.facts.points).toBe(38);
-    // A rematch bounce-back is not an ex-team revenge game. The spark
-    // must say so, because downstream writers otherwise invent trades.
     expect(revenge?.facts.matchupType).toBe('rematch-bounce-back');
     expect(revenge?.facts.exTeam).toBe(false);
     expect(revenge?.summary).toContain('not a homecoming');
@@ -371,8 +366,6 @@ describe('story spark detector', () => {
           awayTeamId: 'team-01',
           homeHeroes: [
             line(slumper, { points: 12, fgm: 4, fga: 14 }),
-            // The parked star plays a normal load here so only his later
-            // three-game window reads as minutes drama.
             line(parked, { points: 20, seconds: 1800, fgm: 8, fga: 15 }),
           ],
           homePoints: slot === 4 ? 110 : 95,
@@ -411,7 +404,6 @@ describe('story spark detector', () => {
     const scenario = fixtureScenario();
     const state = freshState(scenario);
     const star = userPlayer(scenario, 0);
-    // Star plays big in game 1, then is absent for three losing games.
     state.games.push(
       makeGame({
         slot: 1,
@@ -587,8 +579,6 @@ describe('story spark detector', () => {
     expect(sparks.filter((spark) => spark.playerId === star).length).toBeLessThanOrEqual(2);
     expect(sparks.some((spark) => spark.facts.points === 77)).toBe(false);
     expect(sparks.some((spark) => spark.title.includes('77'))).toBe(false);
-    // Repeated monster nights by one player dedupe to a single player-kind
-    // spark, so this pool legitimately holds one story.
     expect(sparks.filter((spark) => spark.playerId === star)).toHaveLength(1);
     expect(
       detectStorySparks(state, scenario, { includeChaosDeck: false, maxSparks: 2 }),

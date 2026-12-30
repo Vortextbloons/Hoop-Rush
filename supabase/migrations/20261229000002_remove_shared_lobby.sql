@@ -1,7 +1,3 @@
--- Remove the shared pre-room lobby layer. Every mode room already owns its
--- four-digit code and lobby phase, so clients create and join mode rooms
--- directly. The pre-room lobby table was the only cross-mode lookup; its
--- adapters, dispatcher, public lobby RPCs, and realtime topics go with it.
 
 drop policy if exists "lobby members read profile presence" on realtime.messages;
 drop policy if exists "lobby members send profile presence" on realtime.messages;

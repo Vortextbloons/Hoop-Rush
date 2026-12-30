@@ -58,8 +58,6 @@ describe('players without data still function', () => {
       },
     });
     expectPlayable(record);
-    // Defensive reconstruction from rebounding dominance/size must beat the
-    // old flat positional prior (interior 65, block 73 for every pre-73 big).
     expect(record.ratings.interiorDefense).toBeGreaterThan(75);
     expect(record.ratings.block).toBeGreaterThan(80);
     expect(record.provenance.block?.kind).toBe('estimated');
@@ -133,7 +131,6 @@ describe('players without data still function', () => {
       stats: starterStats({ gamesPlayed: 12, minutes: 140, points: 30, rebounds: 18, assists: 9 }),
     });
     expectPlayable(record);
-    // Bench extrapolation is discounted, not crowned.
     expect(record.summaryRatings.overallRating).toBeLessThan(85);
   });
 
@@ -154,11 +151,6 @@ describe('players without data still function', () => {
 });
 
 describe('peak-season selection crux: historic scoring volume', () => {
-  // Wilt Chamberlain's 50.4ppg 1961-62 season used to lose his own pool peak
-  // to 1962-63: production tied despite 40.1 vs 37.4 pts/100 possessions
-  // (linear volume credit, efficiency surplus double-counted) and 1962
-  // finishing was judged against a modern .51 2P% prior when the league
-  // shot .427. Era-relative priors + convex volume credit flip it back.
   const wilt = (
     season: string,
     age: number,

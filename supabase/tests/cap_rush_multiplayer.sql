@@ -1,10 +1,7 @@
--- pgTAP tests for Cap Rush multiplayer coordination.
--- Run with: supabase test db
 
 begin;
 select plan(47);
 
--- 1. Schema and policies.
 select has_table('public', 'cap_rush_multiplayer_rooms', 'rooms exist');
 select has_table('public', 'cap_rush_multiplayer_room_members', 'members exist');
 select has_table('public', 'cap_rush_multiplayer_room_commands', 'commands exist');
@@ -34,7 +31,6 @@ select is(
   (select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'cap_rush_multiplayer_verification_receipts' and cmd <> 'SELECT'),
   0, 'no direct client writes to receipts');
 
--- 2. Behavioral harness.
 create table public.cr_pgtap_ctx (name text primary key, value text);
 grant select, insert, update, delete on public.cr_pgtap_ctx to authenticated;
 
@@ -53,7 +49,6 @@ end $$;
 grant execute on function public.cr_pgtap_claim(text) to authenticated;
 grant execute on function public.cr_pgtap_clear() to authenticated;
 
--- 3. Create, preview, join, resume.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)
@@ -135,7 +130,6 @@ select is(
   (select value::jsonb->>'participantId' from public.cr_pgtap_ctx where name = 'resume_p2'),
   'p2', 'guest resume returns p2');
 
--- 4. Sync and membership.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)
@@ -157,7 +151,6 @@ select throws_ok(
   'P0001', 'membership', 'strangers cannot sync');
 reset role;
 
--- 5. Ordered commands, idempotency, and stale revisions.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)
@@ -208,7 +201,6 @@ select is(
   (select jsonb_array_length(value::jsonb->'commands') from public.cr_pgtap_ctx where name = 'sync_later'),
   1, 'sync after an ordinal returns only later commands');
 
--- 6. Verification and completion.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)
@@ -223,7 +215,6 @@ select is(
     where id = (select value::jsonb->>'roomId' from public.cr_pgtap_ctx where name = 'created')::uuid),
   'completed', 'complete sets the room phase');
 
--- 8. Fail and cron.
 set local role authenticated;
 select public.cr_pgtap_claim('11111111-1111-1111-1111-111111111111');
 insert into public.cr_pgtap_ctx (name, value)
@@ -245,7 +236,6 @@ select is(
     where id = (select value::jsonb->>'roomId' from public.cr_pgtap_ctx where name = 'created')::uuid),
   false, 'cron deactivates an expired code');
 
--- 9. Strangers cannot read room rows.
 set local role authenticated;
 select public.cr_pgtap_claim('33333333-3333-3333-3333-333333333333');
 insert into public.cr_pgtap_ctx (name, value)

@@ -82,12 +82,6 @@ interface CatalogCandidateShape {
   tendencies?: SeasonDraftCandidate['tendencies'];
 }
 
-/**
- * Resolves broad group-collapsed catalog primaries (PG for PG/SG guards, SF
- * for PF/SF forwards) into true basketball primaries using passing/handling
- * vs off-ball shooting for guards, and rebounding/interior/post vs perimeter
- * skills for forwards.
- */
 export function resolveRealisticPrimaryPosition(candidate: CatalogCandidateShape): Position {
   const primary = candidate.positions.primary;
   const playable = new Set(candidate.positions.playable);
@@ -131,11 +125,6 @@ export function resolveRealisticPrimaryPosition(candidate: CatalogCandidateShape
   return primary;
 }
 
-/**
- * Builds lab prospects from one packaged season: one row per player (the
- * highest-rated peak row wins), ranked by true overall, capped at the
- * 72-deep pool a two-round lab draft draws from.
- */
 export function draftProspectsFromCatalog(
   candidates: readonly CatalogCandidateShape[],
   seasonKey: string,
@@ -216,12 +205,6 @@ const ROSTER_PATTERNS: readonly Position[][] = [
 
 const GM_CYCLE: readonly GmPersonality[] = ['youth-movement', 'win-now', 'balanced', 'chaos'];
 
-/**
- * Deterministic lab scenario over the 30 modern franchises: the first 14
- * (alphabetical franchise id) form the lottery field, the next 16 hold
- * picks 15-30, and four illustrative obligations exercise every
- * protection/swap path.
- */
 export function buildLabDraftNightInput(args: {
   prospects: readonly DraftProspect[];
   franchises: readonly LabFranchise[];

@@ -9,7 +9,6 @@ import {
 
 type RosterStats = RosterDetailsEntry['stats'];
 
-/** Below this, a playoff sample is noise rather than evidence. */
 const MINIMUM_POSTSEASON_GAMES = 10;
 const MINIMUM_POSTSEASON_MINUTES = 100;
 
@@ -23,7 +22,6 @@ function ratio(made: number | null, attempted: number | null): number | null {
   return made / attempted;
 }
 
-/** Converts the stored season totals into the per-game line the panel shows. */
 export function rosterProfileStats(stats: RosterStats): PlayerProfileStats {
   const games = stats.gamesPlayed;
   return {
@@ -60,14 +58,11 @@ export interface RosterProfileSource {
   readonly playoffPerformance?: PlayoffPerformance | null;
 }
 
-/** Playoff-versus-regular-season deltas, shown only when a sample exists. */
 function postseasonGroupsOf(
   performance: PlayoffPerformance | null | undefined,
 ): PlayerProfileStatGroup[] | null {
   if (performance === null || performance === undefined) return null;
   const games = performance.playoffs.gamesPlayed;
-  // A handful of minutes cannot establish playoff form; say nothing instead of
-  // implying a signal from three games.
   if (
     games < MINIMUM_POSTSEASON_GAMES ||
     performance.playoffs.minutes < MINIMUM_POSTSEASON_MINUTES
@@ -94,10 +89,6 @@ function postseasonGroupsOf(
   ];
 }
 
-/**
- * Profile input for a roster row. Ratings come from the roster-details artifact,
- * so a row without details still renders identity but no rating sections.
- */
 export function rosterProfileInput(
   row: RosterProfileSource,
   franchiseLabel: string,
@@ -130,14 +121,9 @@ export function rosterProfileInput(
 export interface RosterProfileSampleSource {
   readonly detail: RosterDetailsEntry | null;
   readonly positionsPlayable: readonly string[];
-  /** Lets season entries by one player share cohort weight; optional for rows without one. */
   readonly playerId?: string;
 }
 
-/**
- * Percentile samples for the whole roster. Positions come from the players index
- * row, since the details artifact does not repeat them.
- */
 export function rosterProfileSamples(
   rows: readonly RosterProfileSampleSource[],
 ): readonly ProfileSample[] {

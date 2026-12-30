@@ -7,7 +7,6 @@ import {
 import { seasonCalendarDate } from '#lib/season-calendar-dates.js';
 import type { FullCourtScheduleCell } from './full-court-season-presenter.ts';
 
-/** Synthetic season anchor for Full Court calendar display (2024-25). */
 export const FULL_COURT_CALENDAR_SEASON_YEAR = 2024;
 
 export interface FullCourtCalendarGame extends SeasonCalendarGame {
@@ -23,10 +22,6 @@ export interface FullCourtSeasonCalendarModel {
   readonly latestGame: FullCourtCalendarGame | null;
 }
 
-/**
- * Maps the user's locked schedule (with display day offsets) into shared
- * calendar view models anchored on the 2024 season.
- */
 export function buildFullCourtSeasonCalendar(input: {
   readonly schedule: readonly FullCourtScheduleCell[];
   readonly opponentTeamOf?: (opponentId: string) => TeamIdentity | null;

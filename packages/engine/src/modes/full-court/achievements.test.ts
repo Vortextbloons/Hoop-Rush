@@ -513,7 +513,6 @@ describe('evaluateFullCourtAchievements', () => {
       ],
       teams: [team(USER), team('opp1')],
     });
-    // User pace/ORtg are highest; user DRtg is lowest because it allows 90.
     const unlocked = ids(teamsWithStats);
     expect(unlocked).toContain('seven-seconds-or-less');
     expect(unlocked).toContain('no-fly-zone');
@@ -606,7 +605,6 @@ describe('evaluateFullCourtAchievements', () => {
         row('p3', { games: 82 }),
       ]),
     });
-    // p0 is the highest-rated pick and is injured for five straight wins.
     expect(ids(input)).toContain('next-man-up');
   });
 

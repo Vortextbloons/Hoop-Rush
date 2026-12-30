@@ -29,12 +29,6 @@ function listen(): void {
   window.addEventListener('orientationchange', measure, { passive: true });
 }
 
-/**
- * Tracks a fixed/sticky bottom chrome element (bottom nav, bid dock, compare
- * tray, lineup summary) so pages reserve the exact height via
- * `--bottom-chrome-height`. The measurement includes any gap above the
- * viewport edge and the element's own safe-area padding.
- */
 export function trackBottomChrome(node: HTMLElement): { destroy(): void } {
   if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') {
     return { destroy() {} };

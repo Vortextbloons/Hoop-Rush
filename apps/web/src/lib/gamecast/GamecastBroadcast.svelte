@@ -42,7 +42,6 @@
     feed: GamecastFeedLine[];
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
-    /** Secondary controls pinned to the top-right of the scoreboard. */
     actions?: Snippet | null;
   } = $props();
 

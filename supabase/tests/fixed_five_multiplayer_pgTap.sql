@@ -1,10 +1,3 @@
--- pgTAP tests for M2.8 Fixed-Five live multiplayer.
--- Run with: supabase test db
---
--- Behavioral RPC calls run as the authenticated role with request.jwt.claims
--- set (the fixed-five RPCs read auth.uid()). Assertions run as the session
--- role (postgres in supabase test db) and read the captured receipts from a
--- scratch table, so pgTAP state is never role-switched.
 
 begin;
 select plan(194);
@@ -20,7 +13,6 @@ as $$
   );
 $$;
 
--- 1. Schema.
 select has_table('public', 'fixed_five_rooms', 'fixed_five_rooms exists');
 select has_table('public', 'fixed_five_room_members', 'members exists');
 select has_table('public', 'fixed_five_room_commands', 'commands exists');
@@ -69,7 +61,6 @@ select ok(public.pgtap_has_policy('public', 'fixed_five_room_commands', 'ff memb
 select ok(public.pgtap_has_policy('public', 'fixed_five_deadline_commitments', 'ff members read deadline commitments'), 'ff members read deadline commitments');
 select ok(public.pgtap_has_policy('public', 'fixed_five_verification_receipts', 'ff members read verification receipts'), 'ff members read verification receipts');
 
--- No direct-write policies: only select policies should exist for anon/authenticated.
 select is(
   (select count(*)::int from pg_policies where schemaname = 'public' and tablename = 'fixed_five_rooms' and cmd <> 'SELECT'),
   0, 'no direct client writes to rooms');
@@ -149,7 +140,6 @@ select is(
 select ok(to_regprocedure('public.season_room_create(text,text)') is null, 'legacy season room-create RPC is removed');
 select ok(to_regprocedure('public.season_room_create(text,text,text)') is null, 'legacy season room-create mode overload is removed');
 
--- 2. Behavioral harness.
 create table public.ff_pgtap_ctx (name text primary key, value text);
 grant select, insert, update, delete on public.ff_pgtap_ctx to authenticated;
 
@@ -205,7 +195,6 @@ insert into public.ff_pgtap_ctx (name, value) values
   ('uid_c2', '00000000-0000-4000-8000-000000000006'),
   ('uid_stranger', '00000000-0000-4000-8000-000000000099');
 
--- 3. Server version locks reject unsupported values at create.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_a1'));
 do $$
@@ -227,7 +216,6 @@ select is(
   '22023',
   'unsupported engineVersion lock is rejected at create');
 
--- 4. Valid create -> join -> ready -> start.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_a1'));
 with created as (
@@ -292,7 +280,6 @@ select is(
   (select deadline_pick_ordinal from public.fixed_five_rooms where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_a')),
   0, 'drafting deadline starts at pick ordinal 0');
 
--- 5. Resolve with no commitment returns no-commitment.
 update public.fixed_five_rooms set deadline_at = now() - interval '5 seconds'
   where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_a');
 set local role authenticated;
@@ -308,7 +295,6 @@ select is(
   (select value::jsonb->>'rejectionCode' from public.ff_pgtap_ctx where name = 'resolve_a_none'),
   'no-commitment', 'resolve without a commitment reports no-commitment');
 
--- 6. Commit fallback guards.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_a2'));
 insert into public.ff_pgtap_ctx (name, value)
@@ -377,7 +363,6 @@ select is(
   (select deadline_fallback->>'playerId' from public.fixed_five_rooms where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_a')),
   'p1-fallback', 'commit stores the exact fallback payload on the room');
 
--- 7. Forged timeout-autopick payloads are rejected; the canonical one applies.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_a1'));
 insert into public.ff_pgtap_ctx (name, value)
@@ -431,7 +416,6 @@ select is(
       and command_id = 'timeout-t0-0'),
   'p1', 'the applied timeout command is attributed to the timed-out seat');
 
--- 8. The next seat commits and any member resolves it.
 update public.fixed_five_rooms set deadline_at = now() - interval '5 seconds'
   where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_a');
 set local role authenticated;
@@ -474,7 +458,6 @@ select is(
       and command_id = 'timeout-t1-1'),
   'p2', 'resolve attributes the command to the stored commitment seat');
 
--- 9. Member and anonymous guards.
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_stranger'));
 select throws_ok(
   format(
@@ -490,7 +473,6 @@ select throws_ok(
     '{"kind":"timeout-autopick","playerId":"x","slotIndex":0,"pickOrdinal":0,"seedPath":"x"}'),
   '28000', 'anonymous session required', 'anonymous callers are rejected');
 
--- 10. Cron resolves committed overdue drafting rooms server-side.
 update public.fixed_five_rooms set deadline_at = now() - interval '5 seconds'
   where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_a');
 set local role authenticated;
@@ -515,7 +497,6 @@ select is(
       and command_id = 'timeout-t2-2'),
   'p1', 'cron attributes the command to the stored commitment seat');
 
--- 11. Verification flow for room B.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_b1'));
 with created as (
@@ -626,7 +607,6 @@ select is(
   (select value::jsonb->>'rejectionCode' from public.ff_pgtap_ctx where name = 'complete_b_early'),
   'not-ready', 'completion without a stored receipt reports not-ready');
 
--- 12. Forged receipts are rejected; the real receipt completes the room.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_b1'));
 insert into public.ff_pgtap_ctx (name, value)
@@ -730,7 +710,6 @@ select is(
   (select result_digest from public.fixed_five_rooms where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_b')),
   repeat('a', 64), 'result digest comes from the stored receipt');
 
--- 13. Disagreeing receipts fail the room.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_c1'));
 with created as (
@@ -859,9 +838,6 @@ select is(
   (select phase from public.fixed_five_rooms where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_c')),
   'integrity-failed', 'receipt disagreement sets integrity-failed');
 
--- 12. v4 reposition commands: duel repositions are off-turn and version gated;
--- snake rooms accept sandbox-reposition without moving the pick clock and let
--- a placement displace the actor's own earlier slot.
 set local role authenticated;
 select public.ff_pgtap_claim((select value from public.ff_pgtap_ctx where name = 'uid_a1'));
 with created as (
@@ -1059,8 +1035,6 @@ select is(
     where id = (select value::uuid from public.ff_pgtap_ctx where name = 'room_s')),
   4, 'snake reposition leaves the pick ordinal alone');
 
--- 13. v5 duel broadcast protocol: draft completion, readiness, broadcast
--- timestamps, per-game digest agreement, clinch, and version/mode gates.
 select has_column('public', 'fixed_five_rooms', 'series', 'rooms store the duel series');
 select has_column('public', 'fixed_five_rooms', 'broadcast', 'rooms store the broadcast window');
 select has_column('public', 'fixed_five_room_members', 'next_game_ready', 'members store per-game readiness');

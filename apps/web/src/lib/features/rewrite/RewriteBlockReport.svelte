@@ -69,7 +69,6 @@
   class="flex h-full max-h-full min-h-0 flex-col overflow-hidden rounded-[0.3rem] border border-white/20 border-t-[3px] border-t-[#d4f536] bg-[#121319] text-[#f8f9fb]"
   aria-label={title}
 >
-  <!-- Broadcast Modal Header with Stretch Summary -->
   <header
     class="flex flex-none flex-wrap items-center justify-between gap-x-4 gap-y-2.5 border-b border-white/10 bg-[linear-gradient(95deg,color-mix(in_oklab,var(--rw-accent,#1968b8)_22%,#15161e)_0%,#14151c_55%)] px-4.5 py-3.5"
   >
@@ -127,7 +126,6 @@
     </div>
   </header>
 
-  <!-- Scrollable Modal Body -->
   <div class="grid min-h-0 flex-[1_1_auto] content-start gap-3.5 overflow-y-auto px-4.5 py-3.5">
     {#if report.newMilestones.length > 0}
       <ul
@@ -190,7 +188,6 @@
         ? 'true'
         : undefined}
     >
-      <!-- Injury Wire -->
       <Panel as="section" padding="sm" class="bcast-panel">
         <header class="bcast-panel-head bcast-panel-head--ruled">
           <span class="bcast-panel-meta">
@@ -279,7 +276,6 @@
         {/if}
       </Panel>
 
-      <!-- Form & Award Movement -->
       <Panel as="section" padding="sm" class="bcast-panel">
         <header class="bcast-panel-head bcast-panel-head--ruled">
           <span class="bcast-panel-meta">
@@ -371,7 +367,6 @@
     </div>
   </div>
 
-  <!-- Sticky Action Footer -->
   <footer
     class="flex flex-none flex-wrap items-center justify-between gap-3 border-t border-white/10 bg-[#0d0e13] px-4.5 py-3 max-[520px]:justify-end"
   >
@@ -383,8 +378,6 @@
 </section>
 
 <style>
-  /* Lower grid columns live here so the broadcast narrow-screen safety
-     (:where(.rw-br-grid)) still wins below 720px without fighting utilities. */
   @media (min-width: 720px) {
     .rw-br-grid[data-empty-inj='true'] {
       grid-template-columns: minmax(0, 1fr);

@@ -38,10 +38,6 @@ export function addCountingStats(target: MutableCountingStats, source: CountingS
   for (const field of COUNTING_STAT_FIELDS) target[field] += source[field];
 }
 
-/**
- * Counting line totals as recorded per player-game in modes whose box scores
- * carry total rebounds only (no defensive-rebound split).
- */
 export const BOX_SCORE_COUNTING_FIELDS = [
   'points',
   'rebounds',
@@ -95,7 +91,6 @@ export interface BoxScorePossessionLine {
   readonly offRebounds: number;
 }
 
-/** Team possessions estimated from counting totals: FGA + 0.44·FTA + TOV − OREB. */
 export function possessionsFromTotals(line: BoxScorePossessionLine): number {
   return line.fga + 0.44 * line.fta + line.turnovers - line.offRebounds;
 }
@@ -105,7 +100,6 @@ export interface TeamBoxTotals extends BoxScorePossessionLine {
   readonly possessions: number;
 }
 
-/** Shooting/possession totals and bench scoring for one team's box score. */
 export function teamBoxTotalsOf(
   lines: readonly (BoxScorePossessionLine & {
     readonly points: number;
@@ -134,29 +128,24 @@ export function teamBoxTotalsOf(
   };
 }
 
-/** Makes over attempts; 0 when there are no attempts. */
 export function shootingPct(makes: number, attempts: number): number {
   return attempts === 0 ? 0 : makes / attempts;
 }
 
-/** True shooting: points per two possession-equivalents of shooting volume. */
 export function trueShootingPct(points: number, fga: number, fta: number): number {
   return shootingPct(points, 2 * (fga + 0.44 * fta));
 }
 
-/** Effective field-goal percentage, crediting each made three as half a make. */
 export function effectiveFieldGoalPct(fgm: number, tpm: number, fga: number): number {
   return shootingPct(fgm + 0.5 * tpm, fga);
 }
 
-/** `.542`-style display for a shooting percentage; non-positive reads `.000`. */
 export function formatShootingPct(value: number): string {
   if (value <= 0) return '.000';
   const text = value.toFixed(3);
   return text.startsWith('0.') ? text.slice(1) : text;
 }
 
-/** Per-game value; 0 when no games were played. */
 export function perGameValue(total: number, games: number): number {
   return games === 0 ? 0 : total / games;
 }
@@ -167,11 +156,6 @@ export interface TeamPaceRatings {
   readonly defRtg: number;
 }
 
-/**
- * Raw (unrounded) pace and offensive/defensive ratings per 100 possessions.
- * Callers round for display and derive net rating from their rounded
- * values, preserving each mode's historical presentation.
- */
 export function teamPaceRatingsOf(input: {
   readonly games: number;
   readonly pointsFor: number;

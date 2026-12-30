@@ -166,8 +166,6 @@ export function fixedFiveAchievementCandidates(
   if (result.competition === 'shared-82') {
     const summary = result.participants.find((entry) => entry.participantId === participant);
     if (!summary) return individual;
-    // The shared-82 result models both participants' seasons, so two distinct
-    // summaries are the evidence that another human shared the season.
     const sharedWithHuman =
       new Set(result.participants.map((entry) => entry.participantId)).size === 2;
     return [

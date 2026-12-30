@@ -17,11 +17,6 @@ import { auditHavocSoloIdentity } from './audit-identity.ts';
 
 export { auditHavocSoloIdentity, type HavocSoloAuditFacts } from './audit-identity.ts';
 
-/**
- * Solo facade over the neutral battle audit. It pins the solo-only identity
- * checks (human side and solo input digest) first, then delegates every
- * side-relative check to the battle audit with home/away labels.
- */
 export function auditHavocGame(
   input: HavocGameInput,
   result: HavocGameResult,

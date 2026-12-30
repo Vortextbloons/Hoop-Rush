@@ -15,13 +15,6 @@ export interface CourtSlotPosition {
   readonly top: number;
 }
 
-/**
- * Shared five-man court spots in slot order (PG, SG, SF, PF, C): the point
- * guard sits deepest with the ball, the bigs crowd the rim at the top.
- * Percentages of the court surface, so every lineup court draws the same
- * shape. Cap Rush mirrors the wings because its lineup rail reads from the
- * opposite side; `courtSlotPositions(true)` preserves that orientation.
- */
 export const COURT_SLOT_POSITIONS: readonly CourtSlotPosition[] = [
   { left: 50, top: 77 },
   { left: 22, top: 55 },

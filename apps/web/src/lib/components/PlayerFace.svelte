@@ -21,11 +21,6 @@
 
   type HeadshotPlayer = Pick<PeakPlayerSeason, 'playerId' | 'playerExternalId' | 'altIds'>;
 
-  /**
-   * The smallest player shape a face needs. Callers that already resolved a
-   * catalog entry pass its external id/alt ids; callers with only a person id
-   * (and optionally version/franchise/season) let the shared lookup fill them.
-   */
   export interface PlayerFacePlayer {
     readonly playerId: string;
     readonly playerExternalId?: string | null;
@@ -52,7 +47,6 @@
     class: className = '',
   }: {
     player: PlayerFacePlayer;
-    /** Omit to self-load the shared manifest + face index. */
     manifest?: HoopRushManifest | null;
     size?: PlayerFaceSize;
     eager?: boolean;
@@ -63,7 +57,6 @@
     seasonKey?: string | null;
     variant?: 'framed' | 'cutout';
     ring?: 'none' | 'soft' | 'strong' | 'lime';
-    /** Soften/mask legacy basketball-reference portraits (hero surfaces). */
     legacyMask?: boolean;
     class?: string;
   } = $props();

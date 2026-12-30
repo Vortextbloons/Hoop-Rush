@@ -10,11 +10,6 @@ import {
   seasonGameDayOffsetForSlot,
 } from '#lib/season-calendar-dates.js';
 
-/**
- * View model for the two-pass Havoc schedule. The run view only exposes the
- * next game's opponent, so other fixtures are labelled by game number;
- * played fixtures carry their result from the accepted game summaries.
- */
 export interface HavocCalendarGame extends SeasonCalendarGame {
   readonly gameNumber: number;
   readonly monthKey: string;
@@ -28,7 +23,6 @@ export interface HavocCalendarModel {
 
 export function buildHavocCalendar(input: {
   readonly summaries: readonly HavocGameSummary[];
-  /** Games already accepted in this pass, including any whose summary has not loaded yet. */
   readonly throughGame?: number | null;
   readonly seasonKey?: string;
   readonly nextOpponentDisplayName?: string | null;
@@ -70,8 +64,6 @@ export function buildHavocCalendar(input: {
 
   const { months, games, nextGame } = buildSeasonCalendarModel({
     entries,
-    // Accepted-but-unloaded games (slot <= through) have no result yet, so the
-    // next game is `through + 1`, not the first result-less slot.
     nextGameOf: (built) => (nextGameNumber === null ? null : (built[nextGameNumber - 1] ?? null)),
   });
   return { months, games, nextGame };

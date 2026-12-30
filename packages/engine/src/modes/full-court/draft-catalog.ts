@@ -16,11 +16,6 @@ import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL } from '@hoop-rush/data-cont
 import { playerSalaryDollars } from '../shared/salary.ts';
 import { compareStrings } from '../../domain/math.ts';
 
-/**
- * Full Court drafts from the same validated historical catalog, so it reuses
- * the shared catalog index for player records and version identity. Full Court
- * limits draft eligibility to its run pool when one is stored in the draft.
- */
 export type FullCourtCatalogIndex = SourceCatalogIndex;
 
 export interface FullCourtSalaryPerson {
@@ -57,7 +52,6 @@ export function fullCourtPlayerOf(
   return index.byVersionId.get(playerVersionId) ?? null;
 }
 
-/** Returns the player only if present in the catalog and (when a pool is set) in the draft pool. */
 export function fullCourtPoolPlayerOf(
   index: FullCourtCatalogIndex,
   state: Pick<FullCourtDraftState, 'pool'>,
@@ -74,7 +68,6 @@ export function fullCourtPoolPlayerOf(
   return versions.has(playerVersionId) ? player : null;
 }
 
-/** Returns eligible candidates in pool opening order, or all catalog candidates for legacy saves. */
 export function fullCourtEligibleCandidates(
   index: FullCourtCatalogIndex,
   state?: Pick<FullCourtDraftState, 'pool'>,
@@ -91,7 +84,6 @@ export function fullCourtEligibleCandidates(
   return eligible;
 }
 
-/** Shared salary curve and era adjustment, with the overall clamped to the draftable range. */
 export function fullCourtSalaryDollarsOf(player: CapRushSourcePlayer): number {
   return playerSalaryDollars(
     Math.max(CAP_RUSH_MIN_OVERALL, Math.min(CAP_RUSH_MAX_OVERALL, player.originalOverall)),
@@ -124,13 +116,6 @@ function computeCheapestPeople(
   );
 }
 
-/**
- * One entry per real player, priced at their cheapest eligible version.
- *
- * Positions are advisory in Full Court, so a completion only needs distinct people; no
- * slot matching applies. Sorting by salary then player id keeps completion costs and depth
- * forecasts stable across catalog iteration order.
- */
 export function fullCourtCheapestPeople(
   index: FullCourtCatalogIndex,
   pool?: FullCourtDraftPool,
@@ -149,7 +134,6 @@ export function fullCourtCheapestPeople(
   return people;
 }
 
-/** Cheapest payroll that fills `places` distinct open roster places, or null if impossible. */
 export function fullCourtMinimumCompletionDollars(
   index: FullCourtCatalogIndex,
   excludedPlayerIds: ReadonlySet<PlayerId>,

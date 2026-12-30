@@ -956,9 +956,6 @@ describe('DexieHavocRepository', () => {
     const states = await applyDraftChain(repo, true);
     const game = buildGame(states.locked, 1, 'havoc', 'cmd-rollback-game');
 
-    // A digest that does not match the game result: individually well-formed,
-    // but rejected by the integrity checks after the state and game rows have
-    // already been staged inside the transaction.
     await expect(
       repo.applyOutcome(
         prepareCommandCommit({
@@ -973,7 +970,6 @@ describe('DexieHavocRepository', () => {
       ),
     ).rejects.toThrow();
 
-    // The whole transaction rolled back: no artifact, no receipt, unchanged state.
     expect(await repo.readRunGame(RUN_ID, 'havoc', 1)).toBeNull();
     expect(await repo.loadCommandResult(game.commandId)).toBeNull();
     expect(await repo.loadActiveRun()).toEqual(states.locked);

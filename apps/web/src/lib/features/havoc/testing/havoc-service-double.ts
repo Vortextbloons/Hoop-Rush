@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/require-await -- test double mirrors the async service contract without real I/O */
 import {
   HAVOC_GAME_COUNT,
   HAVOC_SCHEMA_VERSION,

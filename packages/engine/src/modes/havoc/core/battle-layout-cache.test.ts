@@ -6,15 +6,6 @@ import { createRng } from '../../../sim/rng.ts';
 import { soloToBattleInputValidated } from './battle-adapters.ts';
 import { simulateValidatedHavocBattleGame } from './battle-game.ts';
 
-/**
- * The layout template cache reuses a team's block across opponents and games,
- * rewriting only the turnover and shooting-foul regions on each use.
- *
- * These tests compare the cached path against the uncached full build. A custom
- * RNG factory is functionally identical to the built-in one but has a different
- * identity, which makes the simulator take the full-build path, so every
- * comparison below is genuinely "cached vs freshly computed".
- */
 describe('battle layout template cache', () => {
   const seedOf = (value: string) => {
     let hex = '';
@@ -22,8 +13,6 @@ describe('battle layout template cache', () => {
     return seedSchema.parse(hex.padEnd(16, '0').slice(0, 16));
   };
 
-  // Same numbers as createRng, different function identity: forces the
-  // uncached layout build without changing any random draw.
   const uncachedContext = () => createEngineContext({ rngFactory: (seed) => createRng(seed) });
   const cachedContext = () => createEngineContext();
 
@@ -59,15 +48,12 @@ describe('battle layout template cache', () => {
   });
 
   test('cached build matches the uncached build after the opponent changes', () => {
-    // First matchup warms the cache under the original opponent.
     const base = soloToBattleInputValidated(buildHavocGameInput());
     base.seed = seedOf('opponentchange');
 
     const warmed = simulateValidatedHavocBattleGame(base, cachedContext());
-    // Sanity: the warm-up run is the one whose block the cache now holds.
     expect(warmed.result.gameNumber).toBe(base.gameNumber);
 
-    // A different opponent rating must not inherit the cached regions.
     const changed = structuredClone(base);
     raiseOpponentRatings(changed, 25);
 
@@ -76,14 +62,10 @@ describe('battle layout template cache', () => {
     expect(cachedChanged.result).toEqual(uncachedChanged.result);
     expect(cachedChanged.tape).toEqual(uncachedChanged.tape);
 
-    // And it really is a different game, so the comparison has teeth.
     expect(cachedChanged.result.home.points).not.toBe(warmed.result.home.points);
   });
 
   test('cached build matches the uncached build after shooting anchors change', () => {
-    // Anchors live on the simulation players rather than the kernel spec, so a
-    // key derived only from the spec would alias two different teams here. This
-    // is the shape Cap Rush playoff performance adjustments take.
     const base = soloToBattleInputValidated(buildHavocGameInput());
     base.seed = seedOf('anchorchange1');
 

@@ -31,10 +31,6 @@ export const fullCourtHistoryBenchGameSchema = z.object({
   benchPoints: z.number().int(),
 });
 
-/**
- * Compact season bench totals. Bench points are signed because deductions
- * can push a bench subtotal below zero.
- */
 export const fullCourtHistoryBenchSchema = z
   .object({
     gamesRecorded: z.number().int().min(0).max(FULL_COURT_MAX_COMPLETED_GAMES),
@@ -202,10 +198,6 @@ export const fullCourtHistoryVersionPinsSchema = z.object({
 });
 export type FullCourtHistoryVersionPins = z.infer<typeof fullCourtHistoryVersionPinsSchema>;
 
-/**
- * Everything a historical run needs to render after the packaged catalog has
- * moved on: the pinned inputs, team rosters, standings, awards, and bracket.
- */
 export const fullCourtHistorySeasonFactsSchema = z
   .object({
     version: z.literal(FULL_COURT_HISTORY_SEASON_FACTS_VERSION),
@@ -268,7 +260,6 @@ export const fullCourtHistoryRecordSchema = z
       eliminatedRound: z.number().int().min(1).max(NBA_PLAYOFF_ROUNDS).nullable(),
     }),
     achievements: z.array(fullCourtAchievementIdSchema).max(FULL_COURT_ACHIEVEMENT_IDS.length),
-    /** Evidence must describe a recorded achievement; profile reveals reuse it. */
     achievementEvidence: z
       .partialRecord(fullCourtAchievementIdSchema, z.string().min(1).max(250))
       .optional(),

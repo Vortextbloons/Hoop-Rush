@@ -1,21 +1,6 @@
-/*
- * Theme contract (see lib/components/ui/README.md):
- * - Dark-only. The default theme is the original orange palette in app.css
- *   @theme; every mode inherits it unless it is Rewrite or Havoc.
- * - Mode skins: routes/+layout.svelte sets html[data-mode] from the route id
- *   ('rewrite' | 'havoc' | 'default'). The skin redefines the shared
- *   --color-* / --ui-* tokens, so the whole shell (body, header, focus
- *   rings, scrollbars, selection) follows the active mode. Rewrite's skin
- *   is below; Havoc's lives in havoc-tokens.css.
- * - --bcast-* is the shared broadcast palette. --rw-* stays as a compatibility
- *   alias layer for existing Rewrite components; --rw-accent / --rw-accent-2
- *   are set inline by themeVars() (rewrite-presentation.ts) and consumed as
- *   --bcast-accent / --bcast-accent-2 inside .broadcast-root.
- */
 :root {
   color-scheme: dark;
 
-  /* Broadcast palette */
   --bcast-bg: #0c0d11;
   --bcast-bg-chrome: #101116;
   --bcast-bg-elev: #16171d;
@@ -38,7 +23,6 @@
   --bcast-warn: #f59e0b;
   --bcast-bad: #ef4444;
 
-  /* Rewrite compatibility aliases (same values, older names). */
   --rw-bg: var(--bcast-bg);
   --rw-bg-chrome: var(--bcast-bg-chrome);
   --rw-bg-elev: var(--bcast-bg-elev);
@@ -65,13 +49,11 @@
   --rw-finals: #e8ee38;
   --rw-finals-ink: #0c0e11;
 
-  /* Shell width shared by the app header and PageShell width="xl". */
   --shell-max-width: 80rem;
   --shell-width-full: 100%;
   --ui-header-height: 3.5rem;
   --ui-header-height-desktop: 4rem;
 
-  /* Uniform pill, chip, tab, field, and active-state constants. */
   --ui-pill-radius: 999px;
   --ui-chip-height: 2.25rem;
   --ui-chip-height-touch: 2.5rem;
@@ -140,13 +122,6 @@
   }
 }
 
-/*
- * Mode skins. The default (no attribute / data-mode='default') is the
- * original orange app theme from app.css @theme. Only Rewrite and Havoc
- * override the shell: Rewrite gets the full broadcast token set below;
- * Havoc's navy skin lives in havoc-tokens.css. Every other mode inherits
- * the default orange tokens unchanged.
- */
 html[data-mode='rewrite'] {
   --color-background: #0c0d11;
   --color-foreground: #f8f9fb;
@@ -177,7 +152,6 @@ html[data-mode='rewrite'] {
   --color-negative: #ef4444;
   --destructive: #ef4444;
 
-  /* Sharp broadcast geometry for the Rewrite shell */
   --radius: 0.35rem;
   --radius-xs: 0.18rem;
   --radius-sm: 0.25rem;

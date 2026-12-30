@@ -88,7 +88,6 @@ function runToCompletion(events: () => void): Promise<void> {
   });
 }
 
-/** Resolves once the worker has posted nothing for `quietMs`, for paths that end silently. */
 function settleAfterQuiet(captured: Capture, quietMs = 50): Promise<void> {
   return new Promise((resolve) => {
     let timer: ReturnType<typeof setTimeout> | null = null;

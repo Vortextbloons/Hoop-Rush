@@ -48,7 +48,6 @@
     art?: FullCourtArt | null;
     draft?: FullCourtDraftState | null;
     index?: FullCourtCatalogIndex | null;
-    /** Lets an enclosing dialog stay open while the scout sheet is up. */
     onScoutOpenChange?: (open: boolean) => void;
   } = $props();
 
@@ -58,8 +57,6 @@
 
   const canOpenProfile = $derived(index !== null);
 
-  // The sheet portals to the body, so the dialog that owns this panel treats
-  // that as an outside click and closes itself. Tell the parent while it is up.
   $effect(() => {
     onScoutOpenChange?.(scoutPlayerId !== null);
   });

@@ -21,15 +21,11 @@ import { fullCourtRotationInputForPlan } from './coaching.ts';
 export type FullCourtPlayoffView = ReturnType<typeof fullCourtPlayoffView>;
 export type FullCourtPlayedGame = Extract<FullCourtGameHealthOutcome, { kind: 'played' }>;
 
-/** Optional interruptions for a regular-season or playoff batch. */
 export interface FullCourtAdvanceOptions {
-  /** Stop after the first user injury that would affect the next fixture. */
   readonly stopAtInjury?: boolean;
-  /** Stop after a scheduled quarterly review slot. */
   readonly stopAtReview?: boolean;
 }
 
-/** Pinned rest choices captured for the next user fixture. */
 export interface FullCourtPinnedGamePlan {
   readonly restGameId: string | null;
   readonly restingPlayerIds: readonly string[];
@@ -93,10 +89,6 @@ export interface FullCourtUserFixture {
   readonly opponentTeamId: string;
 }
 
-/**
- * The opponent on a fixture the user is playing, or null when the user is not
- * in it. Scoreboards, film, and rest plans all read the same side.
- */
 export function fullCourtFixtureOpponent(fixture: {
   readonly homeTeamId: string;
   readonly awayTeamId: string;
@@ -106,11 +98,6 @@ export function fullCourtFixtureOpponent(fixture: {
   return fixture.userSide === 'home' ? fixture.awayTeamId : fixture.homeTeamId;
 }
 
-/**
- * The next fixture the user actually plays. Playoff brackets can schedule
- * AI-only games first, so this reads the next user series game rather than the
- * next bracket game.
- */
 export function fullCourtNextUserFixture(
   lock: FullCourtSeasonLock,
   checkpoint: FullCourtSeasonCheckpoint,
@@ -153,7 +140,6 @@ export function fullCourtNextUserFixture(
   };
 }
 
-/** Roughly quarterly season reviews use the same committed-game stop path. */
 export const FULL_COURT_REVIEW_SLOTS = [20, 41, 61, 82] as const;
 
 export function fullCourtNextReviewSlot(completedThroughSlot: number): number | null {
@@ -192,7 +178,6 @@ export function fullCourtRegularSeasonInjuryStop(
   };
 }
 
-/** Pinned choices apply only to the fixture they were captured for. */
 export function fullCourtSlotOptions(input: {
   readonly coaching: FullCourtCoachingPlan;
   readonly pinned: FullCourtPinnedGamePlan;

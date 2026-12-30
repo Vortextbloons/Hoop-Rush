@@ -24,7 +24,7 @@ PACKAGE_DIR = Path(__file__).resolve().parent
 PACKAGE_NAME = "_hoop_rush_import"
 if PACKAGE_NAME not in sys.modules:
     package = types.ModuleType(PACKAGE_NAME)
-    package.__path__ = [str(PACKAGE_DIR)]  # type: ignore[attr-defined]
+    package.__path__ = [str(PACKAGE_DIR)]
     package.__package__ = PACKAGE_NAME
     sys.modules[PACKAGE_NAME] = package
 
@@ -53,7 +53,7 @@ def _num(value: Any) -> float | None:
 def fetch_pt_measure(season: str, measure: str) -> list[dict[str, Any]]:
     try:
         from nba_api.stats.endpoints import leaguedashptstats
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         print(f"  ! evidence {measure}: nba_api unavailable: {exc}")
         return []
     cached = read_cache("league_dash_pt_stats", season=season, measure=measure)
@@ -83,7 +83,7 @@ def fetch_pt_measure(season: str, measure: str) -> list[dict[str, Any]]:
 def fetch_standings(season: str) -> dict[str, float]:
     try:
         from nba_api.stats.endpoints import leaguestandings
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         print(f"  ! evidence standings: nba_api unavailable: {exc}")
         return {}
     cached = read_cache("league_standings", season=season)
@@ -120,7 +120,7 @@ def fetch_standings(season: str) -> dict[str, float]:
 def fetch_hustle(season: str) -> list[dict[str, Any]]:
     try:
         from nba_api.stats.endpoints import leaguehustlestatsplayer
-    except Exception as exc:  # pragma: no cover
+    except Exception as exc:
         print(f"  ! evidence hustle: nba_api unavailable: {exc}")
         return []
     cached = read_cache("league_hustle_stats_player", season=season)

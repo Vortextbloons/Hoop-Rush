@@ -92,7 +92,6 @@ describe('template wire feed', () => {
         'captain-obvious',
       ]);
       expect(feed.posts.every((post) => post.era === era)).toBe(true);
-      // The template feed itself must pass the AI grounding validator.
       const roundTripped = parseWireFeedResponse(
         JSON.stringify({ posts: feed.posts }),
         SPARKS,
@@ -107,7 +106,6 @@ describe('template wire feed', () => {
     expect(
       classic.posts.some((post) => /back page|radio|LETTER/i.test(post.body + post.headline)),
     ).toBe(true);
-    // Deterministic.
     expect(buildTemplateFeed(SPARKS, 'modern')).toEqual(modern);
     expect(formatWireFeed(modern)[0]).toContain('modern');
   });
@@ -124,8 +122,6 @@ describe('template wire feed', () => {
     expect(system).toContain('must not repeat its headline');
     expect(system).toContain('only the most recent one');
     expect(user).toContain('captain-obvious -> spark');
-    // The slump spark is multi-game, so its assignment must not name
-    // the most recent opponent next to a four-game stretch.
     expect(user).toContain('opponent: various over the stretch');
     expect(user).toContain('hero detail:');
     expect(user).not.toContain('fieldGoalsAttempted');
@@ -248,7 +244,6 @@ describe('wire feed grounding validator', () => {
     );
     expect(salvaged.source).toBe('mixed');
     expect(salvaged.posts).toHaveLength(6);
-    // Insider was replaced by the template post, the rest stayed model-written.
     expect(salvaged.posts[0]?.headline).toStartWith('BREAKING:');
     expect(salvaged.posts[1]?.headline).toContain('Headline about');
 
@@ -278,7 +273,6 @@ describe('wire feed grounding validator', () => {
     expect(filled.posts).toHaveLength(6);
     expect(filled.posts[4]?.headline).toContain('Postgame');
 
-    // Every post invalid still throws, with the first grounding error.
     const allBad = validAiPosts().map((post) => ({ ...post, body: 'He scored 87 points.' }));
     expect(() =>
       parseWireFeedResponse(JSON.stringify({ posts: allBad }), SPARKS, 'modern', 'm'),
@@ -315,7 +309,6 @@ describe('wire feed grounding validator', () => {
           }
         : post,
     );
-    // 0.286 fact -> 28.6% is a rendering of the same number (29 via variants).
     expect(() =>
       parseWireFeedResponse(JSON.stringify({ posts }), SPARKS, 'modern', 'm'),
     ).not.toThrow();

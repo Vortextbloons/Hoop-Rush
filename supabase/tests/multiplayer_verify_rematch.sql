@@ -1,15 +1,7 @@
--- pgTAP tests for public.multiplayer_verify_rematch.
--- Run with: supabase test db
---
--- The predicate is read-only and returns only a boolean. Fixtures are inserted
--- directly as the test session role so each fail-closed branch can be exercised
--- independently; the final havoc cases use the real create, join,
--- command-submit, rematch, and join RPCs.
 
 begin;
 select plan(29);
 
--- 1. Contract and grants.
 select has_function(
   'public',
   'multiplayer_verify_rematch',
@@ -86,7 +78,6 @@ select is(
   'PUBLIC cannot execute the verifier'
 );
 
--- 2. Fixtures.
 create table public.mvr_pgtap_ctx (name text primary key, value text);
 grant select, insert, update, delete on public.mvr_pgtap_ctx to authenticated;
 
@@ -123,7 +114,6 @@ insert into public.mvr_pgtap_ctx (name, value) values
   ('uid_c', '00000000-0000-4000-8000-0000000000a3'),
   ('hv_versions', '{"schemaVersion":1,"engineVersion":"engine-v1","rulesVersion":"havoc-rules-v9","mutationCatalogVersion":"havoc-mutations-v8","profileVersion":"profile-v1","dataVersion":"data-v1","catalogVersion":"catalog-v1","catalogHash":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","profileHash":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb","multiplayerVersion":"havoc-multiplayer-v2"}');
 
--- Havoc fixtures.
 insert into public.havoc_multiplayer_rooms
   (id, versions, root_seed, phase, successor_room_id, room_protocol_version)
 values
@@ -153,13 +143,10 @@ insert into public.havoc_multiplayer_room_commands (room_id, command_id, ordinal
   ('22222222-2222-4222-8222-222222222207', 'hv-protocol-request', 0, 'p1', '{"kind":"rematch-request"}'),
   ('22222222-2222-4222-8222-222222222207', 'hv-protocol-confirm', 1, 'p2', '{"kind":"rematch-confirm"}');
 
--- Keep fabricated rooms outside the one-minute rematch rate-limit window; the
--- real flows below create their own fresh rooms.
 update public.havoc_multiplayer_rooms
    set created_at = now() - interval '10 minutes'
  where id::text like '22222222-2222-4222-8222-2222222222%';
 
--- 3. Retired Draft Duel and argument validation.
 select is(
   public.mvr_pgtap_verify(
     'fixed-five',
@@ -271,7 +258,6 @@ select is(
   'rejects a room claimed as its own predecessor'
 );
 
--- 4. Havoc behavior.
 select is(
   public.mvr_pgtap_verify(
     'havoc',
@@ -339,7 +325,6 @@ select is(
   'rejects a Havoc caller who is not a room member'
 );
 
--- 6. Real RPC flow: Havoc.
 set local role authenticated;
 do $flow$
 begin

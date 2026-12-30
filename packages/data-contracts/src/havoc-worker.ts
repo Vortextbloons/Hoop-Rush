@@ -19,14 +19,9 @@ const havocWorkerRequestBase = {
   inputDigest: havocDigestSchema,
 };
 
-/** Small durable acceptance groups keep one transaction per group. */
 export const HAVOC_GAME_BATCH_LIMIT = 8;
 export const HAVOC_GAME_BATCH_TARGET_MIN = 4;
 
-/**
- * Greedy split of a requested game count into batches of 4-8 games, except
- * when the request itself is shorter than the target minimum.
- */
 export function havocNextGameBatchSize(remaining: number): number {
   if (!Number.isInteger(remaining) || remaining <= 0) return 0;
   if (remaining <= HAVOC_GAME_BATCH_LIMIT) return remaining;
@@ -72,7 +67,6 @@ export const havocWorkerRequestSchema = z.discriminatedUnion('type', [
   havocWorkerCancelRequestSchema,
 ]);
 
-/** One simulated game inside a delivered batch. */
 export const havocWorkerGameResultSchema = z.object({
   variant: havocVariantSchema,
   cursor: z.number().int().min(1).max(82),

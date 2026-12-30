@@ -9,7 +9,6 @@ import {
 } from '#lib/season-calendar-dates.js';
 import type { CapRushSeatScheduleCell } from './cap-rush-multiplayer-presentation.js';
 
-/** Calendar view model for one seat's shared-season schedule. */
 export interface CapRushMultiplayerCalendarGame extends SeasonCalendarGame {
   readonly slot: number;
   readonly gameId: string;

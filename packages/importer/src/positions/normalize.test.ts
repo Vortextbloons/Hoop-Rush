@@ -12,8 +12,6 @@ describe('primaryPositionForSource', () => {
   });
 
   it('falls back to the first detailed position of a broad group', () => {
-    // Broad labels carry no PG-vs-SG or SF-vs-PF evidence; only the group is
-    // reliable, so these representatives are a legacy fallback.
     expect(primaryPositionForSource('G')).toBe('PG');
     expect(primaryPositionForSource('F')).toBe('SF');
   });

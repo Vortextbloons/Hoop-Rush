@@ -110,7 +110,6 @@
     visibleBoards.find((board) => board.id === activeBoardId) ?? visibleBoards[0] ?? null,
   );
 
-  // Engine-owned roster stats give the full stat sheet for each leaderboard row.
   const statRows = $derived.by(() => {
     const map = new Map<string, RewriteRosterStatsRow>();
     for (const team of scenario.teams) {
@@ -388,7 +387,6 @@
       </p>
     </Panel>
   {:else}
-    <!-- 2K-style selected leader band: portrait, OVR ring, vitals, key attributes, production. -->
     {#if heroPlayer !== null && heroTeam !== null}
       <div
         style={`--rw-accent:${heroTeam.colors.primary};--rw-accent-2:${heroTeam.colors.secondary};`}
@@ -713,7 +711,6 @@
     outline-offset: 1px;
   }
 
-  /* Selected row uses the Rewrite lime highlight; the active stat column deepens inside it. */
   .rw-lb-table tbody tr[data-selected='true'] {
     background: var(--rw-lime) !important;
     color: #0b0d10 !important;

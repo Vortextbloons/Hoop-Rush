@@ -9,10 +9,6 @@ import {
   type FullCourtSeasonLock,
 } from '@hoop-rush/engine';
 
-/**
- * Named units are saved beside the optional custom rotation but the engine
- * consumes them as part of its rotation input.
- */
 export function fullCourtRotationInputForPlan(
   plan: FullCourtCoachingPlan,
 ): FullCourtRotationPlanInput | undefined {

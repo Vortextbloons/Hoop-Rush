@@ -17,7 +17,6 @@ export interface PlaystyleReinventionInput {
   positions: readonly string[];
   age: number;
   athleticDelta: number;
-  /** Year-over-year skill-family growth; drives pre-30 development drift. */
   shootingDelta?: number;
   iqDelta?: number;
   reinventionMultiplier: number;
@@ -200,7 +199,6 @@ function applyTendencyChanges(
     if (change === 0) continue;
     next[key] = clamp(tendencies[key] + change, 0, 100);
   }
-  // Renormalize shot-zone frequencies so they preserve the original total (typically 100).
   const zoneKeys: readonly ProgressionTendencyKey[] = [
     'rimFrequency',
     'shortMidFrequency',
@@ -226,12 +224,6 @@ function applyTendencyChanges(
   return { tendencies: next, topShift, style };
 }
 
-/**
- * Young-player development drift: growing shooting expands the perimeter game,
- * growing athleticism leans into rim pressure, growing IQ shifts toward
- * playmaking. Small per-year nudges that compound into a visibly different
- * player by their mid-20s (e.g. a slasher who developed a three-point shot).
- */
 function developmentTendencyChanges(
   input: PlaystyleReinventionInput,
 ): Partial<Record<ProgressionTendencyKey, number>> | null {

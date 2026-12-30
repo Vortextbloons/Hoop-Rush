@@ -1,10 +1,3 @@
-/*
- * Single source of truth for the Havoc mode palette.
- * Applied via html[data-mode='havoc'] (whole shell: body, header, scrollbars),
- * .havoc-world (pages/dialog skins), .havoc-theme (chrome header/main), and
- * .bc-theme-havoc (broadcasts) so Havoc keeps its distinct navy/gold/pink
- * identity as a pure CSS-token skin with zero duplicated hex values.
- */
 :is(html[data-mode='havoc'], .havoc-world, .havoc-theme, .bc-theme-havoc) {
   --h-blue: #679dff;
   --h-pink: #f290c5;

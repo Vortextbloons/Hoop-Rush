@@ -127,7 +127,6 @@ if (ordered.length === 0 && !allChanged) {
   process.stdout.write('verify: no affected packages\n');
 }
 
-// Global formatting is the fastest gate, run natively through Bun.
 function bunFmt() {
   const started = Date.now();
   const argv = ['fmt', fix ? '--write' : '--check', '.'];

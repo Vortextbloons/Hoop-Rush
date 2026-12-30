@@ -19,7 +19,6 @@ export function sharedEslintBase(tsconfigRootDir) {
     {
       files: ['**/*.test.ts'],
       rules: {
-        // Bun test matchers like `.rejects`/`.resolves` are awaited, so void-expression linting does not apply.
         '@typescript-eslint/await-thenable': 'off',
         '@typescript-eslint/no-confusing-void-expression': 'off',
       },

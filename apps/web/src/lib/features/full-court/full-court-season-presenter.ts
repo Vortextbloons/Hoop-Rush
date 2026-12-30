@@ -41,12 +41,6 @@ export {
   type FullCourtUserFixture,
 } from '@hoop-rush/application/full-court';
 
-/**
- * Parent-owned tab selection. `home` is the matchup-led overview, `team` holds
- * the roster stats and lineup analysis, `awards` holds the award
- * races and All-League teams, `league` holds the schedule and standings, and
- * `playoffs` holds the series and bracket.
- */
 export type FullCourtSeasonSection = 'home' | 'team' | 'awards' | 'league' | 'playoffs';
 
 export interface FullCourtResultView {
@@ -62,7 +56,6 @@ export interface FullCourtResultView {
 export interface FullCourtScheduleCell {
   readonly slot: number;
   readonly gameId: string;
-  /** Display-only day offset from the locked season games. */
   readonly dayOffset: number;
   readonly opponentId: string;
   readonly opponentName: string;
@@ -79,7 +72,6 @@ export interface FullCourtSeriesGameView extends FullCourtResultView {
 
 export type FullCourtHomeActionKind = 'sim' | 'start-playoffs';
 
-/** Optional interruptions for a regular-season or playoff batch. */
 export interface FullCourtHomeAction extends FullCourtAdvanceOptions {
   readonly kind: FullCourtHomeActionKind;
   readonly label: string;
@@ -92,10 +84,6 @@ export interface FullCourtHomeControls {
   readonly status: string;
 }
 
-/**
- * Adapts a presented simulation action back into the typed advance options
- * the controller forwards, so batch behavior like a whole-series sim survives.
- */
 export function fullCourtHomeActionOptions(action: FullCourtHomeAction): FullCourtAdvanceOptions {
   return {
     stopAtInjury: action.stopAtInjury,
@@ -105,14 +93,12 @@ export function fullCourtHomeActionOptions(action: FullCourtHomeAction): FullCou
 
 type ScoreWithOutcome = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
 
-/** Indexes the locked field by team id for the season and postseason screens. */
 export function fullCourtTeamsById(
   teams: readonly FullCourtSeasonTeam[],
 ): Map<string, FullCourtSeasonTeam> {
   return new Map(teams.map((team) => [team.teamId, team]));
 }
 
-/** Display name for a locked team, falling back to the id when unknown. */
 export function fullCourtTeamNameOf(
   teamsById: ReadonlyMap<string, FullCourtSeasonTeam>,
   teamId: string,
@@ -120,19 +106,12 @@ export function fullCourtTeamNameOf(
   return teamsById.get(teamId)?.displayName ?? teamId;
 }
 
-/** Indexes both conference tables by team id for the season and postseason screens. */
 export function fullCourtStandingsByTeam(
   standings: FullCourtStandings,
 ): Map<string, FullCourtStandingsRow> {
   return new Map([...standings.west, ...standings.east].map((row) => [row.teamId, row]));
 }
 
-/**
- * Orients a score for the user team through the engine view. The engine treats
- * a non-home team as away, so participation is rejected here first. Forfeits
- * keep null points for the UI (the engine reports zero), and a double forfeit
- * is a regular-season loss (`won: null` from the engine becomes false).
- */
 export function fullCourtResultOf(
   score: ScoreWithOutcome,
   userTeamId: string,
@@ -244,9 +223,7 @@ export interface FullCourtGameDayPlayerView {
 export interface FullCourtGameDayReadiness {
   readonly fixture: FullCourtUserFixture | null;
   readonly players: readonly FullCourtGameDayPlayerView[];
-  /** Healthy players before voluntary rest. */
   readonly eligibleCount: number;
-  /** Healthy players after voluntary rest. */
   readonly availableCount: number;
   readonly restingCount: number;
   readonly requiredPlayers: number;
@@ -268,12 +245,6 @@ function fullCourtGameDayLoad(loadBasisPoints: number): number {
   return Math.round((loadBasisPoints / 100) * 10) / 10;
 }
 
-/**
- * Reads the engine health projection at the next user fixture's day. Recovery,
- * injury returns, and availability thresholds come from the engine (including
- * perk recovery bonuses/scales); this presenter only layers voluntary rest
- * and display labels on top.
- */
 export function fullCourtGameDayReadiness(input: {
   readonly roster: readonly SimulationPlayer[];
   readonly availability?: readonly FullCourtGameDayAvailabilityEntry[];
@@ -418,7 +389,6 @@ export function fullCourtGameDayReadiness(input: {
   };
 }
 
-/** Roughly quarterly season reviews use the same committed-game stop path. */
 export function fullCourtGamesToNextBackToBack(
   lock: FullCourtSeasonLock,
   completedThroughSlot: number,
@@ -442,11 +412,6 @@ export function fullCourtGamesToNextBackToBack(
   return null;
 }
 
-/**
- * The home screen owns the one primary action for the current season state.
- * Regular season sims, the playoff seeding step, forfeit confirmation, and
- * terminal recap are mutually exclusive so the card never offers a stale action.
- */
 export function fullCourtHomeControls(input: {
   readonly lock?: FullCourtSeasonLock;
   readonly checkpoint: FullCourtSeasonCheckpoint;

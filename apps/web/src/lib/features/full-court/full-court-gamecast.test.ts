@@ -249,7 +249,6 @@ test('opens the broadcast at tipoff and folds live lines as the cursor advances'
   ]) {
     expect(body).toContain(text);
   }
-  // The play-by-play log belongs to Hoop Havoc battle broadcasts only.
   expect(body).not.toContain('Play-by-play feed');
 });
 

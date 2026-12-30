@@ -359,10 +359,6 @@ export interface HotSeatGameSimulation {
   readonly result: LeagueGameResult;
 }
 
-/**
- * Simulates one canonical game through the shared league/full-court wrapper
- * and accumulates compact state (game summary, player season totals, health).
- */
 export function simulateHotSeatGame(
   state: HotSeatState,
   descriptor: LeagueGameDescriptor,

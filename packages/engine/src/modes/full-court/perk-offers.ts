@@ -13,11 +13,6 @@ export const FULL_COURT_PERK_OFFER_SEED_PURPOSE = 'full-court-perk-offers-v1';
 
 const PERK_KINDS = Object.keys(FULL_COURT_PERK_CATEGORIES) as FullCourtReportKind[];
 
-/**
- * Draws one four-perk offer. The cap of two per category keeps every offer
- * mixed instead of stacking four draft-room reads. Rerolls use a different
- * named seed, so the same run can never repeat a board.
- */
 export function drawFullCourtPerkOffers(runSeed: Seed, rerollIndex: number): FullCourtPerkOffer {
   if (!Number.isInteger(rerollIndex) || rerollIndex < 0) {
     throw new Error('Full Court perk rerolls must be a nonnegative integer');

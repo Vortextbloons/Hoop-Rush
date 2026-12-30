@@ -85,9 +85,7 @@ export function computeFixedFiveReplay(input: {
           lastOrdinal,
         },
       };
-    } catch {
-      // A failed tail application falls back to a full replay.
-    }
+    } catch {}
   }
   try {
     const replay = replayFixedFiveLog(

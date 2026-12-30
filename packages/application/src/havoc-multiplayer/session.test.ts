@@ -101,7 +101,6 @@ class FakeHavocMultiplayerRepository {
   active: HavocMultiplayerActiveState | null = null;
   completed: HavocMultiplayerCompletionRecap | null = null;
   results: HavocMultiplayerGameOutput[] = [];
-  /** Mirrors the storage layer's "do not downgrade verified" behavior. */
   verified = new Map<string, boolean>();
   commandRows: HavocMultiplayerCommandEntry[] = [];
   recaps: HavocMultiplayerCompletionRecap[] = [];

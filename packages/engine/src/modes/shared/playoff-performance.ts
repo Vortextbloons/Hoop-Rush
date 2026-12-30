@@ -8,11 +8,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_PLAYOFF_CAPS, CAP_RUSH_PLAYOFF_SAMPLE_MINUTES } from '@hoop-rush/data-contracts';
 
-/**
- * Concrete bounded mappings from a measured playoff difference to the engine inputs the
- * possession simulation already reads. Slopes are deliberately small and every channel is
- * capped, so the observed difference is directionally visible without becoming a guarantee.
- */
 export const PLAYOFF_EFFECT_FORMULA = {
   tsPctSlope: 0.8,
   pointsPer36Slope: 0.35,
@@ -25,7 +20,6 @@ export const PLAYOFF_EFFECT_FORMULA = {
 
 export const PLAYOFF_EFFECT_STRENGTH = 1.25;
 
-/** A points-per-36 shift may never move a player's shot volume by more than half its own rate. */
 export const PLAYOFF_ATTEMPTS_SHARE = 0.5;
 
 export const NEUTRAL_PLAYOFF_APPLIED: CapRushPlayoffApplied = {
@@ -47,7 +41,6 @@ function shift(value: number, delta: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value + delta));
 }
 
-/** Small playoff samples shrink toward neutral; every recorded sample keeps a nonzero share. */
 export function playoffSampleWeight(minutes: number): number {
   if (!Number.isFinite(minutes) || minutes <= 0) return 0;
   return minutes / (minutes + CAP_RUSH_PLAYOFF_SAMPLE_MINUTES);
@@ -85,11 +78,6 @@ export function playoffObservedOf(profile: PlayoffPerformance): CapRushPlayoffOb
   };
 }
 
-/**
- * Maps a measured difference to bounded gameplay deltas. A missing measurement contributes
- * nothing instead of being treated as a zero difference, and a positive turnover difference is a
- * cost because the engine reads a higher turnover tendency as a worse outcome.
- */
 export function playoffAppliedOf(input: {
   readonly observed: CapRushPlayoffObserved;
   readonly weight: number;

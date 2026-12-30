@@ -19,11 +19,6 @@ import {
 import { simulateAuditedHavocBattleGame } from '../core/battle-game-audited.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';
 
-/**
- * Solo facade over the neutral battle simulator. The solo digest is computed
- * from the parsed solo input, exactly as the pre-battle engine did, so solo
- * digests stay frozen.
- */
 function soloInputsOf(rawInput: HavocGameInput) {
   const input = havocGameInputSchema.parse(rawInput);
   const battleInput = soloToBattleInputValidated(input);
@@ -97,10 +92,6 @@ export function simulateHavocGame(
   return soloSimulationOf(simulateSoloBattle(rawInput, context));
 }
 
-/**
- * Production bulk path: same seeded result as the recorded simulation without
- * decoding a playback tape or running the semantic audit replay.
- */
 export function simulateHavocSummaryGame(
   rawInput: HavocGameInput,
   context: EngineContext,

@@ -38,15 +38,6 @@ export function overallOfPlayer(player: {
   return player.summaryRatings.overallRating;
 }
 
-/**
- * Proportional integer allocation summing exactly to `total`, capped per
- * player. Excess over the cap is redistributed to uncapped players.
- *
- * This is deliberately not Full Court's `allocateSeconds`: that allocator
- * floors each pass and throws when the cap cannot fit the total, while this
- * allocator lifts the effective cap to fit and settles remainders by largest
- * fractional part — different projections for the same weights.
- */
 export function allocateMinutes(weights: readonly number[], total = 240, cap = 36): number[] {
   const result = weights.map(() => 0);
   const active = weights
@@ -70,7 +61,6 @@ export function allocateMinutes(weights: readonly number[], total = 240, cap = 3
     }
     remaining = total - raw.reduce((sum, value) => sum + value, 0);
     if (capped.length === 0) break;
-    // Clamp capped players and redistribute the overflow next pass.
     let overflow = 0;
     for (const index of capped) {
       const excess = (raw[index] ?? 0) - effectiveCap;
@@ -109,7 +99,6 @@ export function allocateMinutes(weights: readonly number[], total = 240, cap = 3
   return result;
 }
 
-/** Lifts zero-minute players to one minute, taken from the largest donor. */
 export function ensurePositiveMinutes(targets: number[]): void {
   for (let index = 0; index < targets.length; index += 1) {
     if ((targets[index] ?? 0) > 0) continue;
@@ -128,15 +117,6 @@ export function ensurePositiveMinutes(targets: number[]): void {
   }
 }
 
-/**
- * Optimal positional five from a ranked list (best first), slots PG..C.
- * Maximizes the summed rank weight of the five starters (so heavy-minute
- * players start whenever a legal assignment includes them), then primary-
- * position fits. A greedy PG-first pass could bench a 31-MPG guard because a
- * higher-minute wing with SG eligibility filled the slot first; the DP over
- * slot masks picks the best legal assignment instead. Falls back to the
- * greedy pass when no legal assignment exists.
- */
 export function pickStarters(
   ranked: readonly {
     playerId: string;
@@ -213,7 +193,6 @@ export function cpuRotationFor<T extends LeagueRotationPlayer>(
 ): { selected: T[]; allocation: number[] } {
   const rotation = eligible
     .map((player) => {
-      // A handful of spot starts should not establish a season-long starter role.
       const games = player.anchors?.gamesPlayed ?? 20;
       const confidence = Math.sqrt(clamp(games / 20, 0, 1));
       return { player, minutes: clamp(minutesBaselineOf(player) * confidence, 1, 44) };
@@ -228,8 +207,6 @@ export function cpuRotationFor<T extends LeagueRotationPlayer>(
   const weights = rotation.map(({ minutes }) => minutes);
   const total = weights.reduce((sum, minutes) => sum + minutes, 0);
   const cap = Math.max(38, Math.ceil(weights[0] ?? 0));
-  // Full-season averages include games where teammates were missing. When all
-  // are available, fit the bench into the minutes left by the five main roles.
   const core = weights.slice(0, 5);
   const coreMinutes = Math.round(core.reduce((sum, minutes) => sum + minutes, 0));
   const allocation =
@@ -254,13 +231,6 @@ export interface RotationPlanOptions {
   readonly developmentPlayerId?: string | null | undefined;
 }
 
-/**
- * Rotation for a specific available player pool: the top twelve by tier and
- * minute baseline share 240 minutes proportionally (capped), starters are
- * picked positionally from the highest-minute players. The twelve-man base
- * keeps rotation players (11th/12th men) on the floor instead of zeroing them
- * out whenever nobody is injured.
- */
 export function rotationForPlayers(
   players: readonly LeagueRotationPlayer[],
   options: RotationPlanOptions,
@@ -288,8 +258,6 @@ export function rotationForPlayers(
   const active = prioritized.slice(0, 12);
   let allocation: number[];
   if (hasOverrides) {
-    // Honor manually pinned minute targets (clamped 0..40), then distribute remaining
-    // minutes proportionally among unpinned active players so the team always totals 240.
     const pinned: Array<number | null> = active.map((player) => {
       const value = overrides[player.playerId];
       if (value === undefined || !Number.isFinite(value)) return null;
@@ -300,7 +268,6 @@ export function rotationForPlayers(
       .map((_, index) => index)
       .filter((index) => pinned[index] === null);
     if (pinnedSum >= 240 || unlockedIndices.length === 0) {
-      // Normalize proportionally so team minutes stay exact at 240.
       const targetWeights = active.map((player, index) => {
         const pin = pinned[index] ?? null;
         if (pin !== null) return pin;
@@ -322,7 +289,6 @@ export function rotationForPlayers(
   } else {
     const weights = active.map((player) => minuteWeight(player, options));
     allocation = allocateMinutes(weights, 240, 38);
-    // Every active player must project for at least one minute.
     ensurePositiveMinutes(allocation);
   }
   const minuteTargets: Record<string, number> = {};

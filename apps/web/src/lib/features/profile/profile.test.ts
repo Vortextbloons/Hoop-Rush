@@ -196,12 +196,10 @@ describe('rematch achievement hooks', () => {
       ['havoc-multiplayer:prev', 'havoc-multiplayer:next', 'prev', 'p1'],
     ]);
 
-    // Won the previous series: nothing to avenge.
     completed.set('prev', { roomId: 'prev', champion: 'p1' });
     await hooks.rememberRematch('prev', { roomId: 'next', participantId: 'p1' });
     expect(state.remembered).toHaveLength(1);
 
-    // Unknown previous room / unfinished previous series: no memory written.
     await hooks.rememberRematch('ghost', { roomId: 'next', participantId: 'p1' });
     completed.delete('prev');
     await hooks.rememberRematch('prev', { roomId: 'next', participantId: 'p1' });
@@ -233,7 +231,6 @@ describe('rematch achievement hooks', () => {
       { bindingId: 'havoc-multiplayer:next', eventId: 'rematch', ids: ['the-revenge-tour'] },
     ]);
 
-    // Second completion with the achievement already held: no new RPC or award.
     await hooks.complete({ roomId: 'next', champion: 'p1' });
     await flush();
     expect(state.rpcCalls).toHaveLength(1);
@@ -245,18 +242,15 @@ describe('rematch achievement hooks', () => {
     const { hooks, memberships } = buildHooks();
     memberships.set('next', { roomId: 'next', participantId: 'p1' });
 
-    // No remembered loss for this binding.
     await hooks.complete({ roomId: 'next', champion: 'p1' });
     await flush();
     expect(state.rpcCalls).toEqual([]);
 
-    // Lost the rematch itself (champion is the other seat).
     state.rematchByBinding.set('havoc-multiplayer:next', 'prev');
     await hooks.complete({ roomId: 'next', champion: 'p2' });
     await flush();
     expect(state.rpcCalls).toEqual([]);
 
-    // Won, but verification refuses.
     state.rpcResult = { data: false, error: null };
     await hooks.complete({ roomId: 'next', champion: 'p1' });
     await flush();

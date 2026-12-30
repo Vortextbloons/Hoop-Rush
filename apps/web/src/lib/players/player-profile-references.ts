@@ -11,14 +11,7 @@ import { defaultSlotForPositions } from './player-profile-archetypes.ts';
 
 export interface ProfileSample {
   readonly positions: readonly string[];
-  /**
-   * Stable player id (not a season/version id). Season entries by one player
-   * share a single unit of weight in the cohort, so a ten-season veteran does
-   * not count ten times as much as a one-season player. Samples without an id
-   * each count as their own player.
-   */
   readonly playerId?: string | null;
-  /** Used with `positions` to place swing players in a group by size. */
   readonly heightInches?: number | null;
   readonly ratings: Readonly<SimulationRatings>;
   readonly tendencies: Readonly<SimulationTendencies>;
@@ -26,25 +19,17 @@ export interface ProfileSample {
 
 export interface PlayerProfileReference {
   readonly cohortLabel: string;
-  /** Unique players in the cohort (season entries share weight per player). */
   readonly sampleSize: number;
-  /** Player-weighted share of the cohort below the value, in 0..1. */
   rating(key: RatingKey, value: number): number;
   tendency(key: TendencyKey, value: number): number;
 }
 
 export interface PlayerProfileReferences {
-  /**
-   * Percentile lookup for a draft slot's broad group (guards/forwards/centers),
-   * or null when the pool is too small. Unknown slots have no cohort.
-   */
   forSlot(slot: string): PlayerProfileReference | null;
 }
 
-/** Minimum unique players for a percentile cohort to mean anything. */
 const MINIMUM_COHORT_SIZE = 20;
 
-/** One unit of weight per unique player, split evenly across their seasons. */
 function sampleWeights(cohort: readonly ProfileSample[]): {
   readonly weights: readonly number[];
   readonly uniquePlayers: number;
@@ -61,11 +46,8 @@ function sampleWeights(cohort: readonly ProfileSample[]): {
 }
 
 interface WeightedValues {
-  /** Sorted unique values present in the cohort. */
   readonly values: readonly number[];
-  /** Summed player weight at each value. */
   readonly weights: readonly number[];
-  /** Player weight strictly below each value. */
   readonly prefix: readonly number[];
   readonly total: number;
 }
@@ -89,11 +71,6 @@ function weightedDistribution(
   return { values: sorted, weights: summed, prefix, total: running };
 }
 
-/**
- * Weighted percentile with the midpoint convention for ties: a value shared by
- * part of the cohort sits halfway through its own weight, so the median value
- * of an even cohort still reads as the 50th percentile.
- */
 function rankInWeighted(distribution: WeightedValues | undefined, value: number): number {
   if (distribution === undefined || distribution.total <= 0) return 0;
   let low = 0;
@@ -109,22 +86,11 @@ function rankInWeighted(distribution: WeightedValues | undefined, value: number)
   return (below + equal / 2) / distribution.total;
 }
 
-/**
- * The broad group a sample is compared in. Swing players are placed by the
- * same size-based slot resolution the profile itself uses, so a player and
- * their own season entries always land in the same cohort.
- */
 function groupOfSample(sample: ProfileSample): SlotGroup {
   const slot = defaultSlotForPositions(sample.positions, sample.heightInches ?? null);
   return slotGroupForSlot(slot) ?? 'F';
 }
 
-/**
- * Percentile lookups per broad position group, built once from any set of
- * player samples. Each mode supplies its own sample list, so the comparison
- * group always matches the pool the player came from. A draft slot resolves
- * to its group (PG/SG are compared as guards, SF/PF as forwards).
- */
 export function buildPlayerProfileReferences(
   samples: readonly ProfileSample[],
 ): PlayerProfileReferences {

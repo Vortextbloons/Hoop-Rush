@@ -9,9 +9,7 @@ const LAST_ROOM_KEY = 'hoop-rush:cap-rush-multiplayer:last-room';
 function rememberRoom(roomId: string): void {
   try {
     localStorage.setItem(LAST_ROOM_KEY, roomId);
-  } catch {
-    // Storage is optional; the room still opens.
-  }
+  } catch {}
 }
 
 const settingsFields: readonly SettingsChoice[] = [

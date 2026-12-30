@@ -33,11 +33,6 @@ export interface ThreePointPriorEvidence {
   priorAttempts?: number;
 }
 
-/**
- * Canonical three-point rating mapping. Every caller that wants a three-point
- * rating must use this function so accuracy, era correction, and the volume
- * boost stay in one place.
- */
 export function threePointEvidence(
   stats: StatsRow,
   era: Pick<SeasonContext, 'pace' | 'league3PARate'>,
@@ -57,16 +52,8 @@ export function threePointEvidence(
     0,
     0.01,
   );
-  // A hot streak on under 400 attempts is weak evidence of elite shooting;
-  // shrink it toward the pack instead of crowning specialists (e.g. a 52%
-  // season on ~140 attempts) above high-volume greats.
   const lowAttemptPenalty = attempted < 400 ? ((400 - attempted) / 400) * 12 : 0;
   return {
-    // Slope/center recalibrated: at 300 the best high-volume shooters landed
-    // near 72 (a 39-40% season on 600+ attempts), compressing the entire
-    // elite tier into the low 70s while free-throw % (raw percent) spread
-    // 49-90. 390 with a 64 center separates .36/.40/.44 shooters by ~16/32
-    // points instead of ~12/24, still shrinking small samples to the prior.
     value:
       64 +
       (accuracy + threeEraCorrection - 0.355) * 390 +
@@ -77,24 +64,10 @@ export function threePointEvidence(
   };
 }
 
-/**
- * Compresses values above `knee` logarithmically. Rate-based ratings (steal,
- * block, rebounds) used to clamp linearly at 100, so dozens of elite players
- * shared the maximum and their ordering was lost to truncation. The linear
- * scale below the knee — and therefore every median — is unchanged.
- */
 function softCap(value: number, knee = 88): number {
   return value <= knee ? value : knee + 3 * Math.log1p(value - knee);
 }
 
-/**
- * Expands the tails beyond the knees while leaving the middle of the
- * distribution untouched. Ratings derived from linear formulas pile up in a
- * ~10-point corridor (nobody above 84 ball handling, 79 vertical, 86 perimeter
- * defense), which erases elite separation downstream. Stretching only the
- * tails keeps medians — and therefore existing calibration anchors — stable
- * while letting the top and bottom ends actually spread out.
- */
 function tailStretch(
   value: number,
   highKnee: number,
@@ -151,10 +124,6 @@ export function estimateAttributes(
   const ts = effectiveTrueShooting(stats, input.era.league3PARate);
   const ft = shootingRate(stats, 'ftm', 'fta', input.ratePriors?.freeThrowPctPrior ?? 0.76, 35);
   const ftRating = ft === null ? 68 : ft * 100;
-  // Era-relative two-point prior. Judging 1960s finishing against a modern
-  // .51 league 2P% made every early great look average (Wilt's .506 in
-  // 1961-62, when the league shot .427, read as "exactly average"). The
-  // league prior comes from the season's own totals when available.
   const fg2Prior =
     input.era.league2pPct ??
     clamp(0.46 + (100 - pace) * 0.0015 + input.era.league3PARate * 0.16, 0.42, 0.54);
@@ -198,9 +167,6 @@ export function estimateAttributes(
   const twoVolume = exposure > 0 ? (twoAttempts * 100) / (exposure + 200) : 0;
   const twoScoring = clamp((twoVolume - 12) * 0.6, -4, 8);
   const insideFallback = 65 + clamp((fg2 - fg2Prior) * 110, -15, 20) + twoScoring;
-  // No zone evidence: midrange touch is inferred from free-throw touch only.
-  // Overall two-point accuracy must NOT leak in here — it is dominated by rim
-  // attempts, and rim finishing is not midrange ability.
   const midrangeFallback =
     60 +
     clamp(((ft ?? 0.72) - 0.72) * 40, -10, 10) +
@@ -250,18 +216,8 @@ export function estimateAttributes(
       collected === null ? 'estimated' : 'derived',
     );
   };
-  // Steal/block/rebound rates get a long prior (1,000 possessions): at the
-  // default 150, a bench player with a few hundred minutes could rate as the
-  // league's best thief or offensive rebounder on noise alone.
   const honors = Array.isArray(stats.honors) ? stats.honors : [];
   const allDefense = honors.includes('DEF1') ? 1 : honors.includes('DEF2') ? 0.65 : 0;
-  // Pre-1973 seasons have no blocks/steals at all. Returning the flat
-  // positional prior there capped every early great at the same interior
-  // defense (Russell and Wilt both sat at exactly 65). Reconstruct the rates
-  // from what does exist — defensive rebounding dominance, fouls, size,
-  // position, honors — trained on the shape of post-1973 relationships, then
-  // shrink the bonuses hard (0.6) because this is inference, not measurement.
-  // The estimate stays kind 'estimated' downstream via available().
   const drebPer100 =
     ratePer100(stats, 'defensiveRebounds', pace) ??
     (ratePer100(stats, 'rebounds', pace) ?? 9) * 0.75;
@@ -294,9 +250,6 @@ export function estimateAttributes(
   const deflections = ratePer100(stats, 'deflections', pace);
   const contests = ratePer100(stats, 'contestedShots3pt', pace);
   const hasPerimeter = deflections !== null || contests !== null;
-  // Center raised 59 -> 62 with a gentler steals slope: weak-steal guards
-  // (scheme-hidden creators) floored near 52-56, which the overall blend
-  // then amplified into G-league-grade defensive displays.
   const perimeterPrior = 62 + clamp((steals - 1.5) * 8, -10, 16);
   const hustleExposure = fieldPossessionExposure(stats, 'deflections', pace);
   const hustleWeight = hustleExposure / (hustleExposure + 400);
@@ -310,10 +263,6 @@ export function estimateAttributes(
           perimeterPrior)
     : perimeterPrior;
   const boxouts = ratePer100(stats, 'boxOuts', pace);
-  // Defensive IQ uses discipline and All-Defense honors — steals/blocks already carry their own
-  // ratings. The foul rate takes the same long prior as the other rates, and
-  // the boxout term is capped lower: at the old weights a low-minute player
-  // could top the league on a quiet foul column and a brief boxout sample.
   const defensiveDiscipline =
     66 +
     allDefense * 13 +
@@ -325,10 +274,6 @@ export function estimateAttributes(
   const mass =
     input.weightLbs != null && input.weightLbs > 0 ? input.weightLbs * (78 / height) ** 2 : null;
   const jump = observed(stats, 'maxVerticalInches');
-  // Athletic aging is nonlinear: development to a ~24 peak, gentle decline to
-  // ~28, then accelerating loss; guards (speed-dependent) fade faster than
-  // centers. A single linear −0.7/yr after 28 misprices both teenagers and
-  // mid-30s veterans.
   const ageValue = input.age ?? 26;
   const development = ageValue < 24 ? (24 - ageValue) * 0.8 : 0;
   const declineBase =
@@ -400,10 +345,6 @@ export function estimateAttributes(
       ],
       available('turnovers') ? 'derived' : 'estimated',
     ),
-    // Creation volume carries the rating: efficient low-usage spot-up play
-    // alone used to outscore the league's actual offensive organizers, whose
-    // turnovers are penalized against an expected-turnover line that ignores
-    // how much creation their usage involves.
     offensiveIq: estimate(
       60 +
         clamp((creation - 6) * 1.1, -6, 14) +
@@ -462,9 +403,6 @@ export function estimateAttributes(
       'estimated',
     ),
     strength: estimate(
-      // Absolute mass matters, but league-best strength should not be decided
-      // by the scale alone (the old formula crowned the heaviest listed player
-      // at 97): blend absolute mass with mass relative to position-group norms.
       mass === null
         ? 62
         : clamp(
@@ -492,9 +430,6 @@ export function estimateAttributes(
       jump === null ? 0 : 1500,
     ),
   };
-  // Nonlinear tail stretch: elite and poor extremes separate instead of
-  // piling onto the same 2–3 integer values. Measured verticals keep their
-  // exact mapping (a 40-inch combine jump is exactly 94 by the old formula).
   const stretches: Partial<Record<keyof SimulationRatings, [number, number, number, number]>> = {
     insideScoring: [72, 58, 1.6, 1.3],
     closeShot: [66, 52, 1.6, 1.3],

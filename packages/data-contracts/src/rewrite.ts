@@ -160,7 +160,6 @@ export const rewriteLeagueTeamSchema = z.object({
   roster: z.array(rewritePlayerSchema).min(5).max(20),
 });
 export type RewriteLeagueTeam = z.infer<typeof rewriteLeagueTeamSchema>;
-/** Short alias for a league team in a Rewrite scenario. */
 export type RewriteTeam = RewriteLeagueTeam;
 
 export const rewriteScenarioSchema = z.object({
@@ -236,7 +235,6 @@ export const rewriteCoachingSchema = z.object({
   trainingFocus: rewriteFocusSchema,
   developmentPlayerId: idString.nullable(),
   tiers: z.record(idString, rewriteTierSchema),
-  /** Optional per-player target minutes (0..40). Unlocked players absorb the remainder to 240. */
   minuteTargets: z.record(idString, z.number().int().min(0).max(40)).optional(),
 });
 export type RewriteCoaching = z.infer<typeof rewriteCoachingSchema>;

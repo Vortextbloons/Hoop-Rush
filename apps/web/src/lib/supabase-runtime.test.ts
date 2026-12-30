@@ -81,8 +81,6 @@ describe('supabase runtime room reads', () => {
 
     await roomRows(client, ROOM_ID);
 
-    // Room read first, member read started in the same turn: serial code would
-    // only show one table until the room response resolved.
     expect(started).toEqual([ROOMS_TABLE, MEMBERS_TABLE]);
   });
 
@@ -239,7 +237,6 @@ describe('realtime room registry (authorized private broadcast)', () => {
       getClient: () => Promise.resolve(client),
     });
 
-    // A hint with no subscribed channel is a silent no-op, never an error.
     registry.notify(ROOM_ID, { revision: 1 });
     expect(harness.broadcastSends).toEqual([]);
 
@@ -265,7 +262,6 @@ describe('realtime room registry (authorized private broadcast)', () => {
     );
     expect(channel?.postgresHandlers).toEqual([]);
     expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
-    // The initial SUBSCRIBED must not double-fire: attach already syncs.
     expect(changes).toBe(0);
 
     channel?.triggerBroadcast({ revision: 2 });

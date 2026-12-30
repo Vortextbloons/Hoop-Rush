@@ -35,8 +35,6 @@
       ? resultState.progress.gamesCompleted
       : resultState.normalGamesCompleted,
   );
-  // Comparison results stay hidden until all 82 finish, so pending tiles are
-  // marked played without a score or outcome.
   const pendingCalendar = $derived(
     buildHavocCalendar({
       summaries: [],

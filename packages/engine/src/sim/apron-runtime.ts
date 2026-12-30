@@ -9,7 +9,6 @@ export interface ApronRuntimeHooks {
   struckDefender(team: SimulationTeam): SimulationPlayer | null;
   passInterceptionChance?(offense: SideIndex): number;
   onPassIntercepted?(passer: SimulationPlayer, defender: SimulationPlayer): void;
-  /** Rust-owned apron states the integrated battle kernel can attach directly. */
   battleApronStates?(): readonly {
     readonly side: SideIndex;
     readonly payroll: 1 | 2;

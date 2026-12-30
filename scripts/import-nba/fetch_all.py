@@ -33,12 +33,9 @@ sys.path.insert(0, str(REPO_ROOT))
 PACKAGE_DIR = Path(__file__).resolve().parent
 PACKAGE_NAME = "_hoop_rush_import"
 
-# The directory intentionally keeps its user-facing `import-nba` name, which is not
-# a legal Python package identifier. Register a private package alias so sibling
-# modules can use normal relative imports when this file is executed directly.
 if PACKAGE_NAME not in sys.modules:
     package = types.ModuleType(PACKAGE_NAME)
-    package.__path__ = [str(PACKAGE_DIR)]  # type: ignore[attr-defined]
+    package.__path__ = [str(PACKAGE_DIR)]
     package.__package__ = PACKAGE_NAME
     sys.modules[PACKAGE_NAME] = package
 
@@ -108,8 +105,6 @@ def _fetch_season(season: str, include_schedule: bool, force_stints: bool) -> li
             failures.append(f"{season} roster.json unreadable: {exc}")
 
     if not roster_failed:
-        # Stints run before season stats: early-90s seasons fall back to
-        # stint-derived league totals when the league dashboard returns nothing.
         try:
             _import("fetch_stints").compute_for_season(season, force=force_stints)
         except Exception as exc:

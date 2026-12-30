@@ -265,10 +265,6 @@ function expectedOverallForPick(pickNumber: number): number {
   return clamp(80 - Math.max(0, pickNumber - 1) * 0.5, 55, 80);
 }
 
-/**
- * Derives the A+..F Hot Seat report card from stored archives, header
- * mandate, and the tiny GM ledger. Pure read helper; nothing duplicated in save.
- */
 export function buildHotSeatReportCard(state: HotSeatState): HotSeatReportCard {
   const mandate = mandateMetAndEvidence(state);
   const totals = playoffFinishCount(state);

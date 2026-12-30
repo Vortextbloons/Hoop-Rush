@@ -23,10 +23,6 @@ interface OpponentLineupFactRow {
   defensivePossessions: number;
 }
 
-/**
- * Accumulates the same lineup attribution the tape scanner performs, but only
- * when facts are requested and without materializing one event object per trip.
- */
 export class LineupFactTracker {
   private readonly rows: [Map<string, OpponentLineupFactRow>, Map<string, OpponentLineupFactRow>] =
     [new Map<string, OpponentLineupFactRow>(), new Map<string, OpponentLineupFactRow>()];
@@ -117,8 +113,6 @@ export class LineupFactTracker {
   }
 
   private sideFacts(team: FullCourtTeamResult, side: SideIndex): FullCourtLineupFactRow[] {
-    // Stints own the lineup's own minutes, points, and possessions; the tracker
-    // only contributes the opponent-side totals that need synchronized fives.
     const rows = new Map<string, FullCourtLineupRowAccumulator>();
     for (const stint of team.stints) {
       const key = lineupFactKey(stint.playerIds);
@@ -167,11 +161,6 @@ export class LineupFactTracker {
   }
 }
 
-/**
- * Diffs the recorder between two tape writes so each possession carries only
- * the players whose counters moved. Technical free throws are credited by their
- * own tape event, so the next trip never repeats them.
- */
 export class TripDeltaTracker {
   readonly #previous: readonly [Int32Array, Int32Array];
   readonly #playerIds: readonly [

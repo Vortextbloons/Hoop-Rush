@@ -8,7 +8,6 @@ import type {
 } from '#lib/players/player-apron.js';
 import { apronHeadlineReductions, apronTierShortLabel } from '#lib/players/player-apron.js';
 
-/** First- and second-apron rule text, matching the locked-run behaviour. */
 const APRON_RULES: Readonly<
   Record<'first' | 'second', { names: readonly string[]; detail: string }>
 > = {
@@ -81,10 +80,6 @@ function viewOf(
   };
 }
 
-/**
- * Apron exposure for a player already signed into a locked lineup. The status
- * comes from the locked payroll, so it can only be `applied` or `none`.
- */
 export function capRushLockedApron(
   player: CapRushSourcePlayer,
   payrollDollars: number,
@@ -94,11 +89,6 @@ export function capRushLockedApron(
   return viewOf(player, { kind: 'applied', tier, payrollDollars }, payrollDollars);
 }
 
-/**
- * Apron exposure a signing would create. Returns `none` while the resulting
- * payroll stays under the cap, which is what keeps the apron UI out of the way
- * during an ordinary draft.
- */
 export function capRushProjectedApron(
   player: CapRushSourcePlayer,
   payrollAfterSigningDollars: number,
@@ -112,7 +102,6 @@ export function capRushProjectedApron(
   );
 }
 
-/** One-line card strip text, or null when no apron applies. */
 export function capRushApronStrip(view: PlayerApronView): string | null {
   if (view.status.kind === 'none') return null;
   const headline = apronHeadlineReductions(view.reductions)

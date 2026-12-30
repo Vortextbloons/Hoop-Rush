@@ -100,7 +100,6 @@ const RACE_AWARD_IDS = ['mvp', 'dpoy', 'rookie-of-the-year', 'scoring-champ'] as
 
 export class RewriteController {
   catalog = $state.raw<RewriteCatalog | null>(null);
-  /** Compact per-run summaries; full states load only for the opened run. */
   runs = $state.raw<readonly RewriteRunSummary[]>([]);
   activeRunId = $state.raw<string | null>(null);
   activeRun = $state.raw<RewriteRunState | null>(null);
@@ -143,8 +142,6 @@ export class RewriteController {
     this.#worker?.dispose();
   }
 
-  // Predicate accessors keep post-await disposal/stop checks from being
-  // over-narrowed to literal types by control-flow analysis.
   #isDisposed(): boolean {
     return this.#disposed;
   }
@@ -192,8 +189,6 @@ export class RewriteController {
       ]);
       if (this.#isDisposed()) return;
       this.catalog = catalog;
-      // Legacy runs without a stored summary project their scenario-derived
-      // fields from the state the repository already read; nothing is written.
       const runs = await this.#repositories.rewriteRepository.listRunSummaries((state) =>
         this.#hintFor(state),
       );
@@ -260,8 +255,6 @@ export class RewriteController {
     if (this.busy || this.simulating) return;
     this.error = null;
     try {
-      // Fresh read inside the activating transaction: a cached copy can be
-      // stale, and a run deleted in the meantime must not be resurrected.
       const run = await this.#repositories.rewriteRepository.activateExistingRun(runId);
       if (run === null) throw new Error('That Rewrite save could not be found.');
       if (this.#disposed) return;
@@ -309,9 +302,6 @@ export class RewriteController {
       this.#coachingRollbackState = run;
     }
     const next = applyRewriteCoaching(run, scenario, coaching, this.#now());
-    // Optimistic: the board (and its recomputed minute plan) updates instantly,
-    // and rapid edits accumulate on this state instead of racing stale saves.
-    // Persists are serialized and coalesced to the latest snapshot below.
     this.activeRun = next;
     this.upsertRun(next);
     await this.#enqueueCoachingPersist(next);
@@ -383,7 +373,6 @@ export class RewriteController {
   async setTier(playerId: string, tier: RewriteTier): Promise<void> {
     const run = this.activeRun;
     if (run === null) return;
-    // Changing a player's role tier releases any manual minute pin for that player.
     let nextTargets: Record<string, number> | undefined;
     if (run.coaching.minuteTargets !== undefined) {
       nextTargets = {};
@@ -482,11 +471,6 @@ export class RewriteController {
     await this.simulateRegularToSlot(Math.min(82, run.completedRegularSlots + count));
   }
 
-  /**
-   * Simulates regular-season games one slot at a time using the same deterministic
-   * worker call so the Calendar, Record, Date, and History Pace bar advance live
-   * like NBA 2K MyNBA, with clean Stop/Pause and safe mid-run persistence.
-   */
   async simulateRegularToSlot(targetSlot: number): Promise<void> {
     if (this.busy || this.simulating) return;
     const run = this.activeRun;
@@ -565,12 +549,10 @@ export class RewriteController {
           };
         }
 
-        // Periodic checkpoint on long stretches so reloading never loses progress
         if (completed % 5 === 0 || current.completedRegularSlots >= clampedTarget) {
           await this.#persist(current);
         }
 
-        // Pace multi-game stretches so the calendar ticks visibly like NBA 2K
         if (
           total > 1 &&
           current.completedRegularSlots < clampedTarget &&
@@ -590,9 +572,6 @@ export class RewriteController {
         if (!this.#disposed) {
           this.activeRun = current;
           this.upsertRun(current);
-          // Single-game sims stay inline in the calendar matchup strip; the
-          // blocking block report is reserved for multi-game stretches and
-          // the season-finale game.
           const simulatedSlots = current.completedRegularSlots - before.completedRegularSlots;
           this.blockReport =
             simulatedSlots > 1 || current.status === 'completed'
@@ -605,7 +584,6 @@ export class RewriteController {
       if (current !== before) {
         await this.#persist(current).catch(() => undefined);
       }
-      // A cancelled worker job (stop/dispose) is expected, not a failure to report.
       const message = errorMessageOf(error);
       if (!this.#disposed && !message.startsWith('cancelled:')) this.error = message;
     } finally {
@@ -638,8 +616,6 @@ export class RewriteController {
       if (this.#disposed) return;
       this.activeRun = next;
       this.upsertRun(next);
-      // A single playoff game updates the bracket inline; only the
-      // season-finale report is blocking.
       this.blockReport = next.status === 'completed' ? report : null;
       if (next.status === 'completed') await this.#awardAchievements(next, scenario);
     } catch (error) {
@@ -650,10 +626,6 @@ export class RewriteController {
     }
   }
 
-  /**
-   * Simulates the user's current playoff series one game at a time so the
-   * symmetrical bracket scores tick live until the series ends (or user hits STOP).
-   */
   async simulatePlayoffSeries(): Promise<void> {
     if (this.busy || this.simulating) return;
     const run = this.activeRun;
@@ -671,7 +643,6 @@ export class RewriteController {
 
     const startingSeries = findActiveUserSeries(run);
     const targetSeriesId = startingSeries?.seriesId ?? null;
-    // Series length derives from the engine wins-needed rule (best-of-5 -> 3 wins, best-of-7 -> 4).
     const maxGames =
       startingSeries !== null
         ? 2 * rewriteSeriesNeededWins(scenario, startingSeries.round) -
@@ -699,7 +670,6 @@ export class RewriteController {
       const profile = await this.#profileFor(scenario);
       const worker = (this.#worker ??= this.#createWorker());
 
-      // Guard against unexpected stalls while advancing sibling series.
       for (let step = 0; step < 12; step += 1) {
         if (this.#isDisposed() || this.#isStopRequested()) break;
         if (current.status !== 'active') break;
@@ -748,13 +718,11 @@ export class RewriteController {
           };
         }
 
-        // Stop as soon as the tracked series concludes (or season finishes).
         if (current.status !== 'active') break;
         if (targetSeriesId !== null) {
           const tracked = current.playoffs.series.find((s) => s.seriesId === targetSeriesId);
           if (tracked !== undefined && rewriteSeriesWinner(scenario, tracked) !== null) break;
         } else if (findActiveUserSeries(current) !== null) {
-          // Was catching up between rounds; stop once the next series is ready.
           break;
         }
 
@@ -811,8 +779,6 @@ export class RewriteController {
   }
 
   async #profileFor(scenario: RewriteScenario): Promise<EraSimulationProfile> {
-    // Manifest and era-profile loads are already promise-cached downstream
-    // (`loadManifestAsset`), so no local cache is needed here.
     const manifest = await this.#loadManifest();
     const entry = manifest.eraSimulationProfiles.find(
       (profile) => profile.eraId === scenario.eraId,
@@ -834,9 +800,7 @@ export class RewriteController {
         await profiles.bind(bindingId);
       }
       await profiles.awardAchievements(bindingId, 'rewrite-season', unlocks);
-    } catch {
-      // Achievement persistence never blocks the season report.
-    }
+    } catch {}
   }
 }
 
@@ -873,8 +837,6 @@ function buildBlockReport(
     if (result.won) runWins += 1;
     else runLosses += 1;
   }
-  // Track running playoff series wins/losses for each seriesId so postseason rows
-  // display "2–0", "3–0", "3–1", "4–1" instead of repeating the regular-season record.
   const seriesRunning = new Map<string, { wins: number; losses: number }>();
   for (const game of before.games) {
     if (game.phase !== 'playoff' || game.seriesId === null) continue;

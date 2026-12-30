@@ -44,12 +44,6 @@ import {
 } from './battle-ledger.ts';
 import { HAVOC_SCORING_SOURCE_MUTATION } from './battle-scoring.ts';
 
-// Every literal below is the previous hand-written battle wire value from
-// `possession.rs` (EVENT_FIELDS=25, SCORING_FIELDS=44, EV_* ids, rollup
-// counters, mutation_of_source) and `battle-wasm.ts` / `battle-ledger.ts`
-// (record widths, decode offsets, scoring sources/kinds, participant spec).
-// If a wire change is intentional, update the pinned values here first and
-// regenerate with generate-possession-layout.ts + build.ts.
 describe('battle wire layout parity with the previous hand-written values', () => {
   it('pins record widths and capacities', () => {
     expect(BATTLE_EVENT_FIELDS).toBe(25);

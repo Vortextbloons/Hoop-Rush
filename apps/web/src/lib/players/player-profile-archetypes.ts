@@ -9,8 +9,6 @@ export function defaultSlotForPositions(
   if (positions.length === 0) return 'PG';
   if (positions.length === 1) return positions[0] ?? 'PG';
 
-  // The catalog keeps playable positions sorted, not primary-first, so use size
-  // to separate a 7-footer with wing eligibility from an actual wing.
   if (heightInches !== null) {
     const hasBig = positions.includes('PF') || positions.includes('C');
     if (positions.includes('C') && heightInches >= 80) return 'C';
@@ -69,7 +67,6 @@ export function defaultSlotForPositions(
   return positions[0] ?? 'PG';
 }
 
-/** Scoring-first labels a high-usage player should get over a near-equal stopper label. */
 const SCORING_ARCHETYPES = new Set([
   'Point forward',
   'Playmaking big',
@@ -82,11 +79,6 @@ const SCORING_ARCHETYPES = new Set([
   'Two-way big',
   'Two-way guard',
 ]);
-/**
- * Single-trait labels describe a specialist. They keep their identity when they
- * are the only elite skill, but a nearly-equal two-trait profile is the better
- * description, so nudge the specialists down when a combo is close.
- */
 const SPECIALIST_LABEL_DISCOUNT = 0.92;
 const SPECIALIST_LABELS = new Set([
   'Connector',
@@ -100,11 +92,6 @@ const SPECIALIST_LABELS = new Set([
   'Wing stopper',
 ]);
 
-/**
- * Picks the archetype backed by the strongest evidence rather than the first
- * fixed rule that matches. A guard with elite steals and passing should not be
- * labelled a scorer just because one usage marker also fired.
- */
 export function archetypeOf(
   allStrengths: readonly PlayerProfileTrait[],
   allWeaknesses: readonly PlayerProfileTrait[],
@@ -118,7 +105,6 @@ export function archetypeOf(
   const has = (label: string) => labels.has(label);
   const strengthOf = (label: string): number =>
     allStrengths.find((trait) => trait.label === label)?.percentile ?? 0;
-  /** Mean percentile across the traits that define the archetype. */
   const evidence = (...required: readonly string[]): number => {
     if (!required.every(has)) return 0;
     return required.reduce((sum, label) => sum + strengthOf(label), 0) / required.length;
@@ -129,7 +115,6 @@ export function archetypeOf(
   const isGuard = effectiveSlot === 'PG' || effectiveSlot === 'SG';
   const isBig = effectiveSlot === 'C' || effectiveSlot === 'PF';
   const isCenter = effectiveSlot === 'C';
-  // A big with SF eligibility can still read as a point forward.
   const hasWing = effectiveSlot === 'SF' || positions.includes('SF');
   const shootsIt = has('Unlimited range') || has('High-volume shooter') || has('Floor spacer');
 
@@ -415,8 +400,6 @@ export function archetypeOf(
     }
   }
 
-  // Ties are common at the ceiling (many traits reach the 100th percentile), so
-  // usage decides: a scorer with elite volume is described by his scoring first.
   const adjusted = candidates.map((entry) => ({
     ...entry,
     score: SPECIALIST_LABELS.has(entry.label)

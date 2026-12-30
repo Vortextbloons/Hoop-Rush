@@ -137,11 +137,6 @@ function buildPicks(setup: ReturnType<typeof capRushTestSetup>): CapRushDraftPic
   });
 }
 
-/**
- * The packaged historical field stamps every AI lineup player with the exact catalog version and
- * season it came from; the bare fixture bracket carries neither, so stamp a self-consistent
- * version here to exercise the AI path the way a new run does.
- */
 function versionedBracket(
   setup: ReturnType<typeof capRushTestSetup>,
 ): ReturnType<typeof capRushTestSetup>['lockSources']['bracket'] {

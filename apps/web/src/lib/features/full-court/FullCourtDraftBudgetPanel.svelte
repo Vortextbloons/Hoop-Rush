@@ -83,10 +83,6 @@
     }
     return `Next depth player from ${formatMillions(cost)}.`;
   });
-  /**
-   * One scouting report covers the whole draft. Owning it unlocks Show playstyle
-   * on every card and in the inspector; the price is run-wide.
-   */
   const PERK_LABELS: readonly { kind: FullCourtReportKind; label: string }[] = [
     { kind: 'player-scouting', label: 'Scouting' },
     { kind: 'extra-board', label: 'Extra Board' },

@@ -28,11 +28,6 @@ export interface RoomTransportOptions {
   storageKey?: string;
 }
 
-/**
- * The command shape every mode transport forwards. Mode command types are
- * structurally assignable to this; only the RPC argument builder cares about
- * the extra per-mode fields.
- */
 export interface RoomCommandInput {
   roomId: string;
   commandId: CommandId;
@@ -69,12 +64,10 @@ export function decodeMemberPair<Row, Member extends { participantId: RoomPartic
   return [byId.get('p1') ?? fallback('p1'), byId.get('p2') ?? fallback('p2')];
 }
 
-/** Fixed Five member rows store a nullable ready game; out-of-range reads as not ready. */
 export function readyGameFromRow(value: unknown, maxGameNumber: number): number | null {
   return typeof value === 'number' && value >= 1 && value <= maxGameNumber ? value : null;
 }
 
-/** Havoc rows store `0` for not ready and pass other values through. */
 export function readyGameOrNull(value: number): number | null {
   return value === 0 ? null : value;
 }
@@ -231,9 +224,7 @@ export interface RoomTransportDescriptor<
   Extra = undefined,
   Sync = { snapshot: Snapshot; commands: Command[] },
 > {
-  /** Human label used in realtime error messages. */
   label: string;
-  /** RPC namespace, e.g. `fixed_five` → `fixed_five_room_create`. */
   rpcPrefix: string;
   roomsTable: string;
   membersTable: string;
@@ -241,7 +232,6 @@ export interface RoomTransportDescriptor<
   roomColumns: string;
   memberColumns: string;
   commandColumns?: string;
-  /** Protocol mode passed to `multiplayer_room_sync`. */
   syncMode: 'fixed-five' | 'havoc';
   topic?: (roomId: string) => string;
   codeSchema: CodeSchema<Code>;
@@ -250,12 +240,10 @@ export interface RoomTransportDescriptor<
   commandIncludeOrdinal?: boolean;
   memberFallback: (participantId: RoomParticipantId) => Member;
   roomRowToSnapshot: (row: unknown, memberRows: unknown[], extra: Extra) => Snapshot;
-  /** Async data a mode needs before mapping a room row (Havoc replays its draft). */
   snapshotExtra?: (row: unknown, client: SupabaseClient) => Promise<Extra>;
   previewSnapshot: (code: string, record: Record<string, unknown>) => Snapshot;
   createArgs: (settingsInput: SettingsInput) => Record<string, unknown>;
   resumeCode?: (snapshot: Snapshot) => Code;
-  /** Built-in command RPC args; modes with extra fields (Fixed-five's actor) override. */
   commandArgs?: (
     command: RoomCommandInput,
     commandId: CommandId,
@@ -266,9 +254,7 @@ export interface RoomTransportDescriptor<
   verificationReceiptId?: (receipt: unknown) => string;
   timeoutReceipt?: (timeout: RoomTimeoutResult) => Receipt;
   parsePhase: (value: string) => Phase;
-  /** Fixed-five removes guests through its own RPC; the others submit a command. */
   guestRemoval?: 'command' | 'rpc';
-  /** Havoc keeps a command-log cache and reports commandCount, so it overrides sync. */
   sync?: (client: SupabaseClient, roomId: string, afterOrdinal: number) => Promise<Sync>;
 }
 
@@ -345,8 +331,6 @@ export function createRoomTransport<
     getClient,
   });
 
-  // A broadcast is only a wake-up hint for the other seat; it must never
-  // delay or fail the RPC that already committed.
   function notifyRoom(
     roomId: string,
     hint?: { revision?: number | undefined; ordinal?: number | undefined },
@@ -403,10 +387,7 @@ export function createRoomTransport<
     },
     async resume(roomId: string) {
       const client = await getClient();
-      // One shared session check; its uid also resolves our seat below.
       const uid = await ensureAnonymousUser(client);
-      // Snapshot and seat are independent reads, so run them together. Room
-      // errors still win so a non-member sees the room failure, not the seat one.
       const [snapshotResult, seatResult] = await Promise.allSettled([
         fetchSnapshot(roomId),
         readRoomParticipant(client, descriptor.membersTable, roomId, uid),

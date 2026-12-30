@@ -226,8 +226,6 @@ function contractComponents(player: TradePlayer, seasonYear: number): ContractCo
     if (player.age >= 32) contractValue *= 0.5;
     else if (player.age <= 26) contractValue *= 1.1;
   } else {
-    // Bad multi-year money compounds so cap-hell deals require pick sweeteners,
-    // without becoming completely untradeable even with 1st-rounders attached.
     const yearsWeight =
       player.contract.yearsRemaining >= 4
         ? 1.85
@@ -313,8 +311,6 @@ function personalityOnCourtMultiplier(
   if (personality === 'tank-commander') {
     if (player.age <= 23) multiplier *= 1.35;
     else if (player.age <= 26) multiplier *= 1.1;
-    // A Tank Commander hoards picks and teenagers: prime win-now stars do not
-    // fit the timeline even before the aging-star discount below kicks in.
     if (player.age >= 26 && player.overall >= 86) multiplier *= 0.7;
     if (player.age >= 30) multiplier *= 0.68;
     if (player.age >= 33) multiplier *= 0.8;
@@ -433,12 +429,6 @@ export const TRADE_PACKAGE_DIMINISHING_WEIGHTS: readonly number[] = [
   1, 0.5, 0.28, 0.15, 0.08, 0.04,
 ];
 
-/**
- * Packages are not additive. Positive asset values are sorted descending and
- * heavily discounted after the headliner (1, 0.5, 0.28, 0.15, ...), while
- * negative contracts count in full. Four bench players can therefore never
- * add up to a superstar even before the blue-chip headliner check.
- */
 export function packageTradeValue(values: readonly number[]): number {
   const positive = values.filter((value) => value > 0).sort((a, b) => b - a);
   let total = 0;

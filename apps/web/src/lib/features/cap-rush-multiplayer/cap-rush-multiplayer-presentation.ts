@@ -51,7 +51,6 @@ export function money(dollars: number): string {
   return formatMillions(dollars);
 }
 
-/** Normalizes the coordination clock to the UTC ISO form the state schema requires. */
 export function capRushMultiplayerAcceptedAt(clockValue: unknown, now: Date = new Date()): string {
   if (typeof clockValue === 'string') {
     const parsed = Date.parse(clockValue);
@@ -64,7 +63,6 @@ export function remainingMs(endsAtIso: string, nowMs: number): number {
   return Math.max(0, Date.parse(endsAtIso) - nowMs);
 }
 
-/** Whether a seat has resolved its broadcast confirmation for one game. */
 export function capRushPlaybackResolved(
   season: CapRushMultiplayerState['season'],
   gameId: string,
@@ -91,7 +89,6 @@ export interface AuctionClock {
   readonly urgent: boolean;
 }
 
-/** Shared lot countdown text and urgency for the auction cards and bid dock. */
 export function auctionClock(
   auction: CapRushMultiplayerAuction | null,
   nowMs: number,
@@ -226,14 +223,12 @@ export function seatScheduleCells(input: {
     });
 }
 
-/** Exact integer dollars for submitted totals and button labels. Never approximates. */
 export function exactMoney(dollars: number): string {
   const rounded = Math.trunc(dollars);
   const sign = rounded < 0 ? '-' : '';
   return `${sign}$${Math.abs(rounded).toLocaleString('en-US')}`;
 }
 
-/** Parses a typed total. Returns null unless the value is a whole dollar amount. */
 export function parseBidDollars(raw: string): number | null {
   const cleaned = raw.trim().replace(/^\$/, '').replace(/[,\s]/g, '');
   if (cleaned === '' || !/^\d+$/.test(cleaned)) return null;

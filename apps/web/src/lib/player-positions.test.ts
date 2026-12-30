@@ -20,7 +20,6 @@ describe('court slot positions', () => {
     expect(mirrored[1]).toEqual({ left: 78, top: 55 });
     expect(mirrored[2]).toEqual({ left: 22, top: 55 });
     expect(mirrored[0]).toEqual({ left: 50, top: 77 });
-    // The canonical spots stay untouched.
     expect(COURT_SLOT_POSITIONS[1]).toEqual({ left: 22, top: 55 });
   });
 });

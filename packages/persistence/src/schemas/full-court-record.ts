@@ -21,14 +21,6 @@ import {
   idSchema,
 } from '@hoop-rush/data-contracts';
 
-/**
- * Full Court record envelopes. One module for the whole mode: every schema
- * adds only record-level fields (key + save schema version) around the
- * domain schemas owned by `@hoop-rush/data-contracts`.
- */
-
-// Draft + active-run pointer
-
 export const fullCourtDraftRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(FULL_COURT_DRAFT_SCHEMA_VERSION),
@@ -41,15 +33,6 @@ export type StoredFullCourtDraft = z.infer<typeof fullCourtDraftRecordSchema>;
 
 export const FULL_COURT_ACTIVE_RECORD_ID = 'active';
 
-/**
- * Durable active-run pointer. Unlike the other Full Court records it carries
- * no `saveSchemaVersion`: the row is only a `{ recordId, runId }` pointer and
- * every row already stored by `DexieFullCourtDraftRepository` lacks the
- * field, so making it required would reject existing saves as corrupt. An
- * optional field would add nothing today (no writer emits one and there is
- * no pointer-specific version constant in data-contracts); versioning stays
- * on the referenced draft/season records, which are validated on load.
- */
 export const fullCourtActiveRunRecordSchema = z.object({
   recordId: z.literal(FULL_COURT_ACTIVE_RECORD_ID),
   runId: idSchema,
@@ -81,8 +64,6 @@ export const fullCourtDraftCommandRecordSchema = z
   );
 export type StoredFullCourtDraftCommand = z.infer<typeof fullCourtDraftCommandRecordSchema>;
 
-// Regular season
-
 export const fullCourtSeasonCheckpointRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(FULL_COURT_SEASON_SAVE_SCHEMA_VERSION),
@@ -109,8 +90,6 @@ export const fullCourtSeasonScoreRecordSchema = z
   );
 export type StoredFullCourtSeasonScore = z.infer<typeof fullCourtSeasonScoreRecordSchema>;
 
-// Playoffs
-
 export const fullCourtPlayoffRecordSchema = z
   .object({
     saveSchemaVersion: z.literal(FULL_COURT_PLAYOFFS_VERSION),
@@ -120,16 +99,12 @@ export const fullCourtPlayoffRecordSchema = z
   .refine((row) => row.runId === row.checkpoint.runId, 'Full Court playoff run ID mismatch');
 export type StoredFullCourtPlayoffs = z.infer<typeof fullCourtPlayoffRecordSchema>;
 
-// Coaching
-
 export const fullCourtCoachingRecordSchema = z.object({
   saveSchemaVersion: z.literal(FULL_COURT_COACHING_SCHEMA_VERSION),
   runId: idSchema,
   plan: fullCourtCoachingPlanSchema,
 });
 export type StoredFullCourtCoaching = z.infer<typeof fullCourtCoachingRecordSchema>;
-
-// Completed-run history
 
 export const fullCourtHistoryStoredRecordSchema = z
   .object({
@@ -155,8 +130,6 @@ export const fullCourtHistoryStoredRecordSchema = z
     }
   });
 export type StoredFullCourtHistory = z.infer<typeof fullCourtHistoryStoredRecordSchema>;
-
-// Pinned next-game plan
 
 export const fullCourtNextGamePlanRecordSchema = z.object({
   saveSchemaVersion: z.literal(FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION),

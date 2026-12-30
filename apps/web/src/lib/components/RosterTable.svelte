@@ -140,8 +140,6 @@
     return parts.join(' · ');
   }
   const showTeamInPlayerCell = $derived(!filterFranchiseId);
-  // Render one layout only: the hidden breakpoint variant still costs DOM,
-  // images and row diffing for every row.
   let desktop = $state(false);
   onMount(() => {
     const media = window.matchMedia('(min-width: 640px)');

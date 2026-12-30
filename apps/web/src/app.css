@@ -16,13 +16,6 @@
   initial-value: 0px;
 }
 
-/*
- * Default app theme (original orange dark palette). Only two modes override
- * it at the shell level: Rewrite (broadcast obsidian/lime skin) and Hoop
- * Havoc (navy/gold/pink) — see html[data-mode='…'] in
- * lib/styles/foundations.css and havoc-tokens.css. Dark-only product: there
- * is no light theme.
- */
 @theme {
   --color-background: hsl(222 22% 6%);
   --color-foreground: hsl(40 20% 94%);

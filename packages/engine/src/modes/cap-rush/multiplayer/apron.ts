@@ -36,10 +36,6 @@ function runtimeFor(
   );
 }
 
-/**
- * Both human teams can carry apron status. The battle harness accepts one hooks object, so the
- * two side-scoped runtimes are composed here instead of changing the harness.
- */
 export function capRushMultiplayerApronFor(input: {
   readonly locked: CapRushMultiplayerLockedInputs;
   readonly homeTeamId: string;

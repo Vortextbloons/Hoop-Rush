@@ -9,10 +9,6 @@ import { defineConfig, type Plugin } from 'vite';
 const webRoot = path.dirname(fileURLToPath(import.meta.url));
 const buildDir = path.join(webRoot, 'build');
 
-// Engine modules that reach the Wasm/simulation kernels. Vite 8's Rolldown
-// client build ignores manualChunks because SvelteKit sets codeSplitting, so
-// this list splits the server chunks and the client group below names the
-// possession byte literal explicitly.
 const ENGINE_SIM_MODULES = [
   'packages/engine/src/index.ts',
   'packages/engine/src/sim/possession-wasm.ts',
@@ -31,9 +27,6 @@ function isEngineSimModule(id: string): boolean {
   return ENGINE_SIM_MODULES.some((modulePath) => normalized.includes(modulePath));
 }
 
-// Vite 8/Rolldown ignores manualChunks once SvelteKit sets codeSplitting for
-// the client build, so name the possession byte literal through that hook.
-// The literal has no dependencies, so naming it cannot pull helpers in.
 function engineWasmChunkPlugin(): Plugin {
   return {
     name: 'hoop-rush-engine-wasm-chunk',

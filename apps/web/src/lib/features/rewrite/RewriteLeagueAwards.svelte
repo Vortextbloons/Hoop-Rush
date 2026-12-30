@@ -30,7 +30,6 @@
   );
   const lineupAwards = $derived(awards.filter((a) => LINEUP_AWARDS.has(a.id)));
 
-  /** Splits "25.8 PTS · 6.4 REB · 4.6 AST" into structured stat pills for crisp display. */
   function parseStatChips(statLine: string): { value: string; label: string }[] {
     return statLine
       .split('·')
@@ -54,7 +53,6 @@
   }
 </script>
 
-<!-- Dramatic Broadcast Awards Board: MVP featured wide + balanced 3-col active races -->
 <section
   class="grid gap-3.5 min-[720px]:grid-cols-2 min-[1120px]:grid-cols-3"
   aria-label="Individual award races"
@@ -79,7 +77,6 @@
         ? `--aw-color:${heroTeam.colors.primary};--aw-color-2:${heroTeam.colors.secondary};`
         : undefined}
     >
-      <!-- Dramatic Team-Lit Hero Stage -->
       <div class="rw-aw-stage">
         <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <span
@@ -147,7 +144,6 @@
               {hero.displayName}
             </h3>
 
-            <!-- Crisp Big Stat Pills -->
             {#if heroChips.length > 0}
               <div class="mt-1 flex flex-wrap gap-1.5">
                 {#each heroChips as chip, ci (ci)}
@@ -201,7 +197,6 @@
         {/if}
       </div>
 
-      <!-- Readable Runners-Up Race Strip with Stats & Gap Bars -->
       {#if runners.length > 0}
         <ol
           class="m-0 grid list-none p-0 [&>li]:grid [&>li]:grid-cols-[1.25rem_2.35rem_minmax(0,1fr)_auto] [&>li]:items-center [&>li]:gap-2 [&>li]:border-b [&>li]:border-white/[0.07] [&>li]:bg-[#14151c] [&>li]:px-3 [&>li]:py-2 [&>li:nth-child(even)]:bg-[#101218] [&>li:last-child]:border-b-0 [&>li[data-user=true]]:bg-[rgb(212_245_54/0.14)] [&>li[data-user=true]]:shadow-[inset_3px_0_0_var(--rw-lime)]"
@@ -292,7 +287,6 @@
   </div>
 {/if}
 
-<!-- Positional All-League Honors (Readable 2-Line Rows with Full Stats) -->
 {#if lineupAwards.length > 0}
   <div
     class="mt-1.5 flex items-center gap-1.5 font-mono text-[0.6875rem] font-extrabold tracking-[0.1em] text-[var(--rw-real)]"
@@ -361,7 +355,6 @@
 {/if}
 
 <style>
-  /* Broadcast awards board: featured-span grids + team-lit hero stage (genuinely unique) */
   @media (min-width: 1120px) {
     .rw-aw-card[data-featured='true'] {
       grid-column: span 2;

@@ -275,8 +275,6 @@ describe('cap rush repository', () => {
     const before = await repository.loadActiveDraft();
     const commandsBefore = await db.capRushCommands.count();
 
-    // Accept a real game, but fail after the artifact write by making the
-    // history insert invalid. Dexie must roll back the whole transaction.
     const bundle = acceptBundle(run.index, run.state, 1);
     const broken = {
       ...bundle,
@@ -293,7 +291,6 @@ describe('cap rush repository', () => {
       ),
     ).rejects.toThrow();
 
-    // Nothing from the failed commit survived.
     expect(await repository.loadActiveDraft()).toEqual(before);
     expect(await db.capRushCommands.count()).toBe(commandsBefore);
     expect(await repository.listRunGames(run.state.runId)).toEqual([]);
@@ -743,7 +740,6 @@ describe('cap rush repository', () => {
     expect(outcome.result.status).toBe('accepted');
     await repository.applyOutcome(prepareCommandCommit({ outcome, command, leagueGames }));
 
-    // The receipt carries identifiers only; the box scores live in their table.
     const stored = await db.capRushCommands.get(command.commandId);
     if (stored === undefined) throw new Error('missing stored command');
     expect(stored.command).toEqual(command);
@@ -927,8 +923,6 @@ describe('cap rush repository', () => {
     if (first === undefined) throw new Error('missing league game');
     expect(await repository.readLeagueGame(state.runId, first.gameId)).toEqual(first);
 
-    // A malformed full box proves listing projects results without
-    // validating boxes, while opening the box still fails.
     const gameRow = await db.capRushLeagueGames.get([state.runId, first.gameId]);
     if (gameRow === undefined) throw new Error('missing stored league game');
     await db.capRushLeagueGames.put({
@@ -941,8 +935,6 @@ describe('cap rush repository', () => {
     });
     await db.capRushLeagueGames.put(gameRow);
 
-    // Results derive from the games table alone: removing a stored game
-    // removes its result, with no cached projection left behind.
     await db.capRushLeagueGames.delete([state.runId, first.gameId]);
     expect(await repository.listLeagueResults(state.runId)).toHaveLength(leagueGames.length - 1);
   });
@@ -1169,8 +1161,6 @@ describe('cap rush repository', () => {
         completedAt: null,
       },
     });
-    // Advance the stored progress row without committing 82 commands. The
-    // locked-input reference stays as written by the repository.
     const active = await db.capRushActive.get(CAP_RUSH_ACTIVE_DRAFT_RECORD_ID);
     if (!active) throw new Error('missing version-4 active row');
     await db.capRushActive.put({

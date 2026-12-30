@@ -19,7 +19,6 @@ export interface HavocCoveragePlan {
 }
 
 export interface HavocShotPlan {
-  /** Null lets the shared kernel pick the default defender with the main RNG. */
   defender: SimulationPlayer | null;
   coverage: HavocCoveragePlan;
   shotKind: HavocShotKind;
@@ -93,7 +92,6 @@ export interface HavocRuntimeHooks {
   onRebound(side: SideIndex, rebounder: SimulationPlayer, offensive: boolean): void;
   onBlock(defense: SideIndex, blocker: SimulationPlayer, shooter: SimulationPlayer): void;
 
-  /** Defender-reach coverage for the kernel's default defender pick. */
   shotReach?(
     defender: SimulationPlayer,
     zone: ShotZone,

@@ -30,10 +30,6 @@ export interface CapRushApplyOutcomeInput extends CommandCommit<
   readonly command: CapRushCommand;
   readonly game?: CapRushStoredGame;
   readonly playoffGame?: CapRushStoredPlayoffGame;
-  /**
-   * Full league games committed alongside the command. The command receipt
-   * names their ids; these rows carry the box scores the game table stores.
-   */
   readonly leagueGames?: readonly CapRushLeagueGame[];
   readonly report?: CapRushReport;
 }
@@ -48,17 +44,12 @@ export interface HavocApplyOutcomeInput extends CommandCommit<HavocRunState, Hav
   readonly report?: HavocReport;
 }
 
-/** One ordered, already-applied game acceptance inside an atomic batch. */
 export interface HavocGameBatchCommit {
   readonly command: HavocAcceptGameCommand | HavocAcceptNormalGameCommand;
   readonly outcome: HavocCommandOutcome;
   readonly game: { result: HavocGameResult; inputDigest: string; resultDigest: string };
 }
 
-/**
- * A small ordered group of accepted games written in a single transaction.
- * `expectedRevision` must equal the stored run revision before the first game.
- */
 export interface HavocApplyGameBatchInput {
   readonly expectedRevision: number;
   readonly games: readonly HavocGameBatchCommit[];

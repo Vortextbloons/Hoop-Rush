@@ -185,8 +185,6 @@
     sortPlayerStatRows(rosterStats.rows, columns, sort, (a, b) => b.points - a.points),
   );
 
-  // Team totals share the row counting/rate shape, so the synthetic row only
-  // supplies identity fields and maps team games onto the GP column.
   const totalsRow = $derived.by(() => {
     const synthetic: RewriteRosterStatsRow = {
       ...rosterStats.totals,
@@ -605,7 +603,6 @@
 </div>
 
 <style>
-  /* Selected-player highlight over the shared stats table (unique lime row). */
   :global(.rw-row-selected) {
     background: #d4f536 !important;
     color: #0b0d10 !important;

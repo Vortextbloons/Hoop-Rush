@@ -11,7 +11,6 @@
   const balancedCount = $derived(positionMinutes.filter((position) => position.balanced).length);
 </script>
 
-<!-- Roomier positional balance view, split out of the rotation table. -->
 <Panel as="section" padding="md" aria-labelledby="rw-pos-title" class="grid gap-4">
   <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-2">
     <div>

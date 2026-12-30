@@ -1,22 +1,4 @@
--- Multiplayer performance slice:
--- 1. Authorize private realtime broadcast topics for fixed-five and
---    cap-rush-multiplayer rooms (havoc-multiplayer already has policies),
---    using the same strict anchored UUID topic pattern as the existing
---    profile-presence policies so malformed topics are rejected.
--- 2. Remove the six active room/command tables from the supabase_realtime
---    publication and switch them from REPLICA IDENTITY FULL to DEFAULT,
---    eliminating full-row WAL/tooling serialization that nothing consumes
---    (clients poll sync RPCs; realtime Messages policies carry presence).
--- 3. Mark fixed_five_is_member / havoc_multiplayer_is_member STABLE to
---    match cap_rush_multiplayer_is_member (00003 bodies preserved).
--- 4. Wrap auth.uid() in (select ...) in the two fixed-five read policies
---    so Postgres evaluates it once per statement (InitPlan) not per row.
--- 5/6. Collapse cap_rush room JSON / sync member reads from repeated
---    scalar subqueries to one members fetch each, preserving JSON shape,
---    the v2 legacy-version gate, error messages, and grants.
--- 7. fixed_five_command_submit is intentionally unchanged (see note at end).
 
--- 1. Private broadcast topic policies -------------------------------------
 drop policy if exists "ff members read room transient channel" on realtime.messages;
 drop policy if exists "ff members send room transient channel" on realtime.messages;
 drop policy if exists "cap rush members read room transient channel" on realtime.messages;
@@ -38,7 +20,6 @@ create policy "cap rush members send room transient channel" on realtime.message
   for insert to authenticated
   with check (public.cap_rush_multiplayer_is_member((substring(realtime.topic(), '^cap-rush-multiplayer:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$'::text))::uuid));
 
--- 2. Publication membership + replica identity ----------------------------
 alter publication supabase_realtime drop table
   public.cap_rush_multiplayer_room_commands,
   public.cap_rush_multiplayer_rooms,
@@ -54,7 +35,6 @@ alter table public.fixed_five_rooms replica identity default;
 alter table public.havoc_multiplayer_room_commands replica identity default;
 alter table public.havoc_multiplayer_rooms replica identity default;
 
--- 3. STABLE membership helpers (bodies/grants as in 00003 + baseline) -----
 create or replace function public.fixed_five_is_member(p_room_id uuid)
 returns boolean language sql stable security definer set search_path = '' as $$
   select multiplayer_private.is_member('fixed-five', p_room_id);
@@ -73,7 +53,6 @@ grant all on function public.havoc_multiplayer_is_member(p_room_id uuid) to anon
 grant all on function public.havoc_multiplayer_is_member(p_room_id uuid) to authenticated;
 grant all on function public.havoc_multiplayer_is_member(p_room_id uuid) to service_role;
 
--- 4. InitPlan-cached auth.uid() in fixed-five read policies ---------------
 drop policy "ff members read their room" on public.fixed_five_rooms;
 create policy "ff members read their room" on public.fixed_five_rooms
   for select to authenticated
@@ -92,7 +71,6 @@ create policy "ff members read their commands" on public.fixed_five_room_command
     where m.room_id = fixed_five_room_commands.room_id and m.uid = (select auth.uid())
   ));
 
--- 5. cap_rush_multiplayer_room_json: one room fetch, one members fetch ----
 create or replace function public.cap_rush_multiplayer_room_json(p_room_id uuid) returns jsonb
   language plpgsql stable security definer set search_path = '' as $$
 declare
@@ -160,7 +138,6 @@ grant all on function public.cap_rush_multiplayer_room_json(p_room_id uuid) to a
 grant all on function public.cap_rush_multiplayer_room_json(p_room_id uuid) to authenticated;
 grant all on function public.cap_rush_multiplayer_room_json(p_room_id uuid) to service_role;
 
--- 6. cap_rush_multiplayer_room_sync: single room/members/commands fetch --
 create or replace function public.cap_rush_multiplayer_room_sync(p_room_id uuid, p_after_ordinal integer default '-1'::integer) returns jsonb
   language plpgsql security definer set search_path = '' as $$
 declare
@@ -266,14 +243,3 @@ grant all on function public.cap_rush_multiplayer_room_sync(p_room_id uuid, p_af
 grant all on function public.cap_rush_multiplayer_room_sync(p_room_id uuid, p_after_ordinal integer) to authenticated;
 grant all on function public.cap_rush_multiplayer_room_sync(p_room_id uuid, p_after_ordinal integer) to service_role;
 
--- 7. fixed_five_command_submit: intentionally unchanged. Its speculative
---    promote-to-simulating update (rolled back to drafting when the shared
---    core rejects) cannot be removed without duplicating or altering
---    multiplayer_private.fixed_five_command_submit_shared82_core: the core
---    requires phase='simulating' for broadcast-start and performs its own
---    membership/stale-revision/eligibility validation, so the wrapper
---    cannot predict acceptance without re-implementing those game rules.
---    The wrapper and core run in the same transaction, so the core's
---    FOR UPDATE re-select does not block on the wrapper's lock. The only
---    avoided cost would be one speculative row update on a rare rejected
---    broadcast-start — not worth protocol risk.

@@ -18,9 +18,7 @@
     class: className = '',
   }: {
     status: CapRushPayrollStatus;
-    /** Full label override; defaults to the shared cap status label. */
     label?: string;
-    /** When set, renders the short label on small screens and the full label above `sm`. */
     shortLabel?: string;
     class?: string;
   } = $props();

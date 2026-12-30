@@ -95,10 +95,6 @@ export const capRushAcceptGameCommandSchema = z.object({
   isolations: z.number().int().nonnegative(),
   strikes: z.number().int().nonnegative(),
   summary: capRushGameSummarySchema,
-  /**
-   * Background league games committed with this slot. The receipt names them;
-   * their box scores live in the league-game table.
-   */
   leagueGameIds: z.array(capRushLeagueGameIdSchema).max(15).optional(),
 });
 export type CapRushAcceptGameCommand = z.infer<typeof capRushAcceptGameCommandSchema>;

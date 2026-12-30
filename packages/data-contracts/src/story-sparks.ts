@@ -26,12 +26,6 @@ export const storySparkFactValueSchema = z.union([
 ]);
 export type StorySparkFactValue = z.infer<typeof storySparkFactValueSchema>;
 
-/**
- * One compact, factual drama event extracted from simmed games.
- * `facts` carries only flat values already present in the sim record
- * (plus, for chaos-deck sparks, an explicitly labelled flavor hook);
- * downstream writers must not invent numbers beyond them.
- */
 export const storySparkSchema = z
   .object({
     schemaVersion: z.literal(1),

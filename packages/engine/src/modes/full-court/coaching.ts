@@ -47,7 +47,6 @@ export function defaultFullCourtCoachingRotation(
   };
 }
 
-/** True when every named player is on the roster. */
 export function fullCourtPlayerIdsOnRoster(
   playerIds: readonly string[],
   rosterIds: ReadonlySet<string>,
@@ -55,7 +54,6 @@ export function fullCourtPlayerIdsOnRoster(
   return playerIds.every((playerId) => rosterIds.has(playerId));
 }
 
-/** True for exactly five distinct players, all from the roster. */
 export function fullCourtIsRosterFive(
   playerIds: readonly string[],
   rosterIds: ReadonlySet<string>,
@@ -67,14 +65,12 @@ export function fullCourtIsRosterFive(
   );
 }
 
-/** Total planned minutes across named units, which share one second-quarter budget. */
 export function fullCourtNamedUnitPlannedMinutes(
   units: readonly { readonly plannedMinutes?: number }[],
 ): number {
   return units.reduce((total, unit) => total + (unit.plannedMinutes ?? 0), 0);
 }
 
-/** True when the primary scoring option is also named as the secondary. */
 export function fullCourtScoringOptionsConflict(hierarchy: {
   readonly primaryPlayerId?: string | null;
   readonly secondaryPlayerId?: string | null;
@@ -84,14 +80,12 @@ export function fullCourtScoringOptionsConflict(hierarchy: {
   );
 }
 
-/** True when no two coaching rules share an id. */
 export function fullCourtCoachingRuleIdsUnique(
   rules: readonly { readonly ruleId: string }[],
 ): boolean {
   return new Set(rules.map((rule) => rule.ruleId)).size === rules.length;
 }
 
-/** True when a foul-trouble replacement is absent, or a different roster player. */
 export function fullCourtFoulTroubleReplacementValid(
   rule: Pick<FullCourtFoulTroubleRule, 'playerId' | 'replacementPlayerId'>,
   rosterIds: ReadonlySet<string>,
@@ -166,7 +160,6 @@ export function withFullCourtCoaching(
   options: {
     readonly rotation?: FullCourtRotationPlanInput;
     readonly tactics?: FullCourtTactics;
-    /** Retired conditional rules are accepted for saved-plan compatibility and ignored. */
     readonly rules?: readonly FullCourtCoachingRule[];
     readonly hierarchy?: FullCourtOffensiveHierarchy;
   },

@@ -89,11 +89,8 @@ describe('Full Court star staggering', () => {
       if (treatmentZero > 0) treatmentGamesWithoutScorer += 1;
     }
 
-    // Without the preference a normal eight-player rotation leaves both
-    // assigned scorers resting at once in several seeds.
     expect(baselineZeroSeconds).toBeGreaterThan(0);
     expect(baselineGamesWithoutScorer).toBeGreaterThan(0);
-    // With it, every recorded lineup stint carries at least one scoring role.
     expect(treatmentZeroSeconds).toBe(0);
     expect(treatmentGamesWithoutScorer).toBe(0);
   });

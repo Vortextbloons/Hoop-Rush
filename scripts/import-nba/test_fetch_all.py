@@ -23,7 +23,7 @@ from unittest import mock
 
 try:
     from . import fetch_all
-except ImportError:  # pragma: no cover - direct script execution
+except ImportError:
     _SPEC = importlib.util.spec_from_file_location(
         "fetch_all", Path(__file__).with_name("fetch_all.py")
     )

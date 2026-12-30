@@ -460,13 +460,6 @@ function buildDraftAssets(
   return assetsByTeam;
 }
 
-/**
- * Builds a 30-team trade snapshot from packaged player-season rows. Rosters
- * prefer the most recent season on or before `seasonYear` and backfill from
- * recent franchise history; ages come from each player's first catalog season
- * (the dataset has no birth dates); contracts, records, and future picks are
- * synthesized deterministically from the injected seed.
- */
 export function buildTradeLeagueSnapshot(
   input: BuildTradeLeagueSnapshotInput,
 ): TradeLeagueSnapshot {

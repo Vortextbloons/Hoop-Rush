@@ -172,11 +172,6 @@ export const rosterDetailsEntrySchema = z.object({
       usageRate: z.url().optional(),
     })
     .optional(),
-  /**
-   * Simulation ratings and tendencies for the player-profile panel. Optional so
-   * older packaged artifacts still parse; the panel simply omits the rating and
-   * tendency sections when they are absent.
-   */
   ratings: simulationRatingsSchema.optional(),
   tendencies: simulationTendenciesSchema.optional(),
   playoffPerformance: playoffPerformanceSchema.optional(),

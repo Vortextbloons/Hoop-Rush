@@ -101,7 +101,6 @@ test('health projection recovers load and cumulative load with perk bonuses', ()
     recoveryDaysBonus: 1,
     injuryShield: false,
   });
-  // Two effective recovery days at 1.5x clear the acute load entirely.
   expect(perked.health.players[player.playerId]?.loadBasisPoints).toBe(0);
   expect(perked.health.players[player.playerId]?.cumulativeLoadBasisPoints).toBe(8_280);
   expect(
@@ -109,7 +108,6 @@ test('health projection recovers load and cumulative load with perk bonuses', ()
   ).toBeGreaterThan(
     plain.availability.find((entry) => entry.playerId === player.playerId)?.energy ?? 0,
   );
-  // The saved snapshot is a preview input, never mutated.
   expect(health.players[player.playerId]?.loadBasisPoints).toBe(10_000);
   expect(FULL_COURT_HEAVY_LOAD_BASIS_POINTS).toBe(6_000);
 });
@@ -230,7 +228,6 @@ test('recent load spikes raise risk while old loads leave the window', () => {
     { day: 22, loadBasisPoints: 5_000 },
   ];
   expect(fullCourtRecentLoadRiskMultiplier(steady, 28)).toBe(1);
-  // One early-season game is a short history, not a spike over a long baseline.
   expect(fullCourtRecentLoadRiskMultiplier([{ day: 26, loadBasisPoints: 5_000 }], 28)).toBe(1);
 
   const spiked = [...steady, { day: 26, loadBasisPoints: 5_000 }];
@@ -238,7 +235,6 @@ test('recent load spikes raise risk while old loads leave the window', () => {
   expect(multiplier).toBeGreaterThan(1);
   expect(multiplier).toBeLessThanOrEqual(1.5);
 
-  // A load older than the 28-day window contributes nothing.
   expect(fullCourtRecentLoadRiskMultiplier([{ day: 0, loadBasisPoints: 10_000 }], 40)).toBe(1);
 });
 
@@ -669,7 +665,6 @@ test('an injury near the end of the calendar carries a projected return date', (
   for (const event of outcome.injuries) {
     expect(event.projected).toBe(true);
     expect(event.gamesMissed).toBeGreaterThanOrEqual(14);
-    // One supplied day, then the two-day minimum for every uncovered game.
     expect(event.availableFromDay).toBeGreaterThanOrEqual(102 + 13 * 2 + 1);
     expect(outcome.health.home.players[event.playerId]?.availableFromDay).toBe(
       event.availableFromDay,

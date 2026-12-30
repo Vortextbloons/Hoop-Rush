@@ -31,10 +31,6 @@ export {
   playoffSampleWeight as capRushPlayoffSampleWeight,
 } from '../shared/playoff-performance.ts';
 
-/**
- * One pinned row per player-season that carries recorded playoff evidence. Identity is the exact
- * player version, so another season of the same player can never borrow this evidence.
- */
 export function capRushPlayoffPlayerRowOf(input: {
   readonly participant: HavocTeamInput['starters'][number];
   readonly profile: PlayoffPerformance;
@@ -90,12 +86,6 @@ export function capRushPlayoffPerformanceOf(input: {
   });
 }
 
-/**
- * Returns a copy of a locked team with the pinned deltas applied. The input is never mutated, and
- * repeated calls produce identical output because every adjustment starts from the base profile.
- * Each tendency copy is shifted from its own base, so a mutation that already moved a tendency keeps
- * its effect instead of being reset by the playoff delta.
- */
 export function capRushPlayoffTeam(input: {
   readonly team: HavocTeamInput;
   readonly performance: CapRushPlayoffPerformance | undefined;

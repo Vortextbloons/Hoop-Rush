@@ -19,13 +19,6 @@ import {
   havocGameTapeSchema,
 } from '@hoop-rush/data-contracts';
 
-/**
- * Conversions between the solo (human/opponent) contracts and the neutral
- * battle (home/away) contracts. Solo inputs guarantee that the human side
- * carries the `human` label, so relabeling home/away is lossless; the battle
- * contracts only ever carry home/away.
- */
-
 function oppositeSide(side: HavocHomeAway): HavocHomeAway {
   return side === 'home' ? 'away' : 'home';
 }
@@ -55,16 +48,10 @@ function relabelScoringEntry(
   return { ...entry, side: mapSide(entry.side) };
 }
 
-/** Solo input -> battle input: copies every field and relabels the team sides. */
 export function soloToBattleInput(input: HavocGameInput): HavocBattleInput {
   return havocBattleInputSchema.parse(soloToBattleInputValidated(input));
 }
 
-/**
- * Same relabel for callers that already validated `input` with
- * `havocGameInputSchema`; the solo contract is a superset of the battle
- * constraints after the side relabel, so a second full parse is redundant.
- */
 export function soloToBattleInputValidated(input: HavocGameInput): HavocBattleInput {
   const { humanSide: _humanSide, home, away, ...rest } = input;
   void _humanSide;
@@ -75,12 +62,6 @@ export function soloToBattleInputValidated(input: HavocGameInput): HavocBattleIn
   };
 }
 
-/**
- * Battle result -> solo result for callers holding an engine-constructed,
- * already-validated battle result: relabels rollup sides without a redundant
- * `havocGameResultSchema.parse`. Byte-identical to {@link battleToSoloResult}
- * on such results.
- */
 export function battleToSoloResultValidated(
   result: HavocBattleResult,
   humanSide: HavocHomeAway,
@@ -95,7 +76,6 @@ export function battleToSoloResultValidated(
   } as HavocGameResult;
 }
 
-/** Battle result -> solo result: adds the human side and relabels rollup sides. */
 export function battleToSoloResult(
   result: HavocBattleResult,
   humanSide: HavocHomeAway,
@@ -104,7 +84,6 @@ export function battleToSoloResult(
   return havocGameResultSchema.parse(battleToSoloResultValidated(result, humanSide, inputDigest));
 }
 
-/** Solo result -> battle result: maps sides using the input's human side. */
 export function soloToBattleResult(
   result: HavocGameResult,
   humanSide: HavocHomeAway,
@@ -118,11 +97,6 @@ export function soloToBattleResult(
   });
 }
 
-/**
- * Tapes are validated for safety when well-formed but pass through unchanged
- * when corrupt: the auditor must be able to report the corruption as a finding
- * instead of the adapter throwing on it.
- */
 function relabeledTape(
   tape: HavocGameTape | HavocBattleTape,
   mapSide: (side: string) => string,
@@ -141,11 +115,6 @@ function relabeledTape(
   };
 }
 
-/**
- * Battle tape -> solo tape for engine-constructed tapes: relabels every
- * event, offense and scoring side without a redundant whole-tape Zod
- * `safeParse`. Identical output to {@link battleToSoloTape} on valid tapes.
- */
 export function battleToSoloTapeValidated(
   tape: HavocBattleTape,
   humanSide: HavocHomeAway,
@@ -153,14 +122,12 @@ export function battleToSoloTapeValidated(
   return relabeledTape(tape, battleToSoloSideMapper(humanSide)) as unknown as HavocGameTape;
 }
 
-/** Battle tape -> solo tape: relabels every event, offense and scoring side. */
 export function battleToSoloTape(tape: HavocBattleTape, humanSide: HavocHomeAway): HavocGameTape {
   const relabeled = relabeledTape(tape, battleToSoloSideMapper(humanSide));
   const parsed = havocGameTapeSchema.safeParse(relabeled);
   return parsed.success ? parsed.data : (relabeled as unknown as HavocGameTape);
 }
 
-/** Solo tape -> battle tape: maps sides using the input's human side. */
 export function soloToBattleTape(tape: HavocGameTape, humanSide: HavocHomeAway): HavocBattleTape {
   const relabeled = relabeledTape(tape, soloToBattleSideMapper(humanSide));
   const parsed = havocBattleTapeSchema.safeParse(relabeled);

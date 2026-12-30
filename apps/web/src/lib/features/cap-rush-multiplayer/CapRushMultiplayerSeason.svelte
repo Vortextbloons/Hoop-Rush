@@ -39,9 +39,6 @@
       prefersReducedMotion.current ? 0 : Math.min(4000, Math.abs(to - from) * 300),
     easing: linear,
   });
-  // The tween is continuous, but presentation only changes when the integer frontier changes.
-  // Keeping this as a primitive stops every animation frame from rebuilding the season, records,
-  // standings, and seat ledgers.
   const displayedSlot = $derived(Math.floor(animatedSlot.current));
   const displayedState = $derived({
     ...state,

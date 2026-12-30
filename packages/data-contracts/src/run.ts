@@ -83,14 +83,6 @@ export const challengeRunSchema = z.object({
 });
 export type ChallengeRun = z.infer<typeof challengeRunSchema>;
 
-/**
- * Canonical saved-run values.
- *
- * `@hoop-rush/persistence` owns the record envelopes, but these two values are
- * application-facing contracts: a use case hands a completed run and its index
- * to a repository port. Defining them here lets the application describe that
- * commit without importing the storage package.
- */
 export const storedRunRecordSchema = z.object({
   recordId: z.string().min(1).max(64),
   saveSchemaVersion: z.literal(SAVE_SCHEMA_VERSION),
@@ -117,13 +109,11 @@ export const completedRunIndexSchema = z.object({
 });
 export type CompletedRunIndex = z.infer<typeof completedRunIndexSchema>;
 
-/** Values a save commit must observe when promoting an active run. */
 export interface PromoteActiveToCompletedExpectation {
   expectedGamesPlayed: number;
   expectedRunDigest: string;
 }
 
-/** One accepted game appended to an active run. */
 export interface ActiveGameAppend {
   runId: string;
   gameNumber: number;

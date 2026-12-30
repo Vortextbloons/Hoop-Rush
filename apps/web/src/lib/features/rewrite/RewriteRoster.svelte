@@ -93,7 +93,6 @@
       );
   });
 
-  // Minutes per position balance bars (Screenshot 5 inspiration)
   const POSITIONS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;
   const positionMinutes = $derived.by(() => {
     const totals: Record<string, { primary: number; secondary: number; count: number }> =
@@ -138,8 +137,6 @@
     selectedRow === null ? [] : keyAttributesForRatings(selectedRow.player.detailedRatings),
   );
 
-  // Hero presentation is shared; tags/vitals/stats below are Rewrite-owned
-  // (injury, development focus, minute plan vs. real anchors).
   const heroTags = $derived.by((): PlayerHeroTag[] => {
     const row = selectedRow;
     if (row === null) return [];
@@ -195,7 +192,6 @@
 </script>
 
 <div class="grid gap-3.5 text-[var(--rw-ink)]">
-  <!-- Selected Player 2K-style band (shared presentation; Rewrite owns the data) -->
   {#if selectedRow !== null}
     <PlayerHero
       player={selectedRow.player}
@@ -211,7 +207,6 @@
     />
   {/if}
 
-  <!-- Expectation flags strip -->
   {#if plan.warnings.length > 0}
     <div
       class="flex flex-wrap items-center gap-x-3.5 gap-y-1.5 rounded border border-amber-500/35 bg-amber-500/10 px-3 py-1.5"
@@ -239,7 +234,6 @@
     </div>
   {/if}
 
-  <!-- 2K-style view tab strip: roster management tabs lead, team telemetry sits right. -->
   <div class="rw-roster-viewbar">
     <div class="rw-view-tabs">
       <SegmentedControl
@@ -300,7 +294,6 @@
     background: #0d0e13;
   }
 
-  /* Off-white active tab echoes 2K's roster-view strip without leaving the Rewrite skin. */
   .rw-view-tabs {
     display: inline-flex;
     min-width: 0;

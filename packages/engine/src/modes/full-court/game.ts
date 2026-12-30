@@ -88,13 +88,6 @@ export function simulateRecordedFullCourtGame(
   return { result: run.result, tape: run.tape ?? [] };
 }
 
-/**
- * Home-court edge for league games, in effect millionths (+0.8% make
- * probability for the home offense, −0.8% for the away offense). Without it
- * home and road records are coin flips and no team can approach a real
- * ~39–2 home mark. Applied at this layer so battle modes sharing the trip
- * kernel are unaffected.
- */
 export const FULL_COURT_HOME_COURT_MAKE_BONUS = 8_000;
 
 function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
@@ -131,9 +124,7 @@ function fullCourtHomeCourtEffects(base: EffectsHook | undefined): EffectsHook {
 export interface FullCourtGameRun {
   readonly result: FullCourtGameResult;
   readonly tape: readonly FullCourtTapeEvent[] | null;
-  /** Null or absent when compact lineup facts were not requested. */
   readonly lineupFacts?: FullCourtGameLineupFacts | null;
-  /** Players who left this game with an injury; empty when hazards are absent. */
   readonly inGameInjuries?: readonly FullCourtInGameInjury[];
 }
 
@@ -211,7 +202,6 @@ export function runFullCourtGame(
       : context.rngFactory(fullCourtStreamSeed(input.seed, 'injury'));
   const inGameInjuries: FullCourtInGameInjury[] = [];
   const tacticalEffects = fullCourtTacticsEffects(options.effects, [homeTactics, awayTactics]);
-  // The shared effects channel looks up player versions. Legacy rosters still use lineup tactics.
   const chosenEffects =
     tacticalEffects !== options.effects &&
     [homePlan, awayPlan].some((plan) =>
@@ -221,8 +211,6 @@ export function runFullCourtGame(
     )
       ? options.effects
       : tacticalEffects;
-  // Versionless legacy rosters cannot enter the effects channel at all (the
-  // prep step resolves shooter versions); keep their previous degradation.
   const legacyVersionless = [homePlan, awayPlan].some((plan) =>
     plan.roster.some(
       (player, index) => plan.available[index] && player.playerVersionId === undefined,
@@ -335,7 +323,6 @@ export function runFullCourtGame(
             `full court: trip stalled with ${String(state.secondsRemaining)}s remaining`,
           );
         }
-        // The kernel declines to start a new play. The clock still runs to the horn.
         state.secondsRemaining = 0;
       }
       const secondsElapsed = secondsRemaining - state.secondsRemaining;
@@ -387,8 +374,6 @@ export function runFullCourtGame(
       }
 
       if (trip.ended) offense = (1 - offense) as SideIndex;
-      // Forced disqualification exits apply at once; tactical changes wait for a
-      // legal dead ball so live play never gains a fresh defender for free.
       const legalWindow = secondsRemaining > 0 && ctx.possessionStart === 'deadBall';
       const boundary = {
         globalSeconds,

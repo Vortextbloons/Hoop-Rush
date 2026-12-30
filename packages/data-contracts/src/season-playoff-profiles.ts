@@ -5,11 +5,6 @@ import { SEASON_DRAFT_CATALOG_VERSION } from './season-versions.ts';
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import type { SeasonDraftCatalog } from './season-draft-catalog.ts';
 
-/**
- * Playoff evidence is optional for drafting, so it is packaged separately from
- * the draft catalog and roster details. Both consumers key it by exact player
- * version id; the manifest hash pins the asset itself.
- */
 export const seasonPlayoffProfileSchema = z.object({
   playerVersionId: playerVersionIdSchema,
   playoffPerformance: playoffPerformanceSchema,
@@ -33,11 +28,6 @@ export const seasonPlayoffProfilesSchema = z
   });
 export type SeasonPlayoffProfiles = z.infer<typeof seasonPlayoffProfilesSchema>;
 
-/**
- * Returns a catalog whose candidates carry their pinned playoff evidence. The
- * source catalog is left untouched so cached indexes keep their identity; the
- * merged object is only used where lock/playoff inputs are built.
- */
 export function applySeasonPlayoffProfiles(
   catalog: SeasonDraftCatalog,
   profiles: SeasonPlayoffProfiles,

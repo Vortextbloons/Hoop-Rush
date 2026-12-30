@@ -134,7 +134,6 @@ describe('statistical attribute evidence', () => {
   });
 
   it('shrinks tiny-minute rebound rates toward the prior instead of crowning them', () => {
-    // Same raw offensive-rebound rate per 100 possessions, very different samples.
     const bench = estimateAttributes({
       ...input,
       stats: starterStats({ minutes: 320, offensiveRebounds: 34 }),
@@ -162,7 +161,6 @@ describe('statistical attribute evidence', () => {
   });
 
   it('shrinks tiny-minute foul rates instead of crowning the quietest bench player', () => {
-    // Same raw foul rate per 100 possessions, very different samples.
     const bench = estimateAttributes({
       ...input,
       stats: starterStats({ minutes: 320, fouls: 14 }),

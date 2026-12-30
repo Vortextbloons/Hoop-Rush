@@ -12,12 +12,6 @@ import {
   type FullCourtUsageTier,
 } from './scouting.ts';
 
-/**
- * Opponent film for a future fixture. It reads the opponent's historical rotation input
- * (minutes and catalog tendencies) and reports what that rotation does; it never claims a
- * score, record, or other actual result.
- */
-
 export interface FullCourtFilmPlayer {
   readonly playerId: string;
   readonly playerVersionId: PlayerVersionId;
@@ -89,7 +83,6 @@ function roundHundredths(value: number): number {
   return Math.round(value * 100) / 100;
 }
 
-/** Historical minutes are the rotation input; no played-game data is required. */
 export function fullCourtFilmRotationOf(
   team: Pick<FullCourtHistoricalTeam, 'players' | 'starterVersionIds'>,
 ): readonly FullCourtFilmPlayer[] {
@@ -323,10 +316,6 @@ function opponentWeaknessesOf(
   return weaknesses;
 }
 
-/**
- * League-wide Opponent Film upgrade: ranks every opponent by rotation strength so
- * the biggest threats surface first alongside their exploitable weaknesses.
- */
 export function fullCourtLeagueWeaknesses(
   opponents: readonly FullCourtLeagueOpponentInput[],
 ): readonly FullCourtOpponentWeaknessSummary[] {

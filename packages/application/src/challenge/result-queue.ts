@@ -52,11 +52,6 @@ export class ChallengeResultQueue {
     }
   }
 
-  /**
-   * Takes every buffered result that continues the accepted order, or reports an
-   * out-of-order gap and returns null. Fast path callers persist the whole batch in
-   * one commit.
-   */
   private takeBatch(): GameResult[] | null {
     const batch: GameResult[] = [];
     let next = this.results[this.head];

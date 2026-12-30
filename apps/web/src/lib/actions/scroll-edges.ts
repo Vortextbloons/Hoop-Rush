@@ -1,8 +1,3 @@
-/**
- * Marks a horizontal scroller with left/right fade attributes only when more
- * content exists in that direction, so the first and last items never sit
- * under a permanent mask.
- */
 export function trackScrollEdges(node: HTMLElement): { destroy(): void } {
   const update = (): void => {
     const max = node.scrollWidth - node.clientWidth;

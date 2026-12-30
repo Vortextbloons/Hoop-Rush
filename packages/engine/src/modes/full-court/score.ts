@@ -58,7 +58,6 @@ function benchPlayers(team: FullCourtTeamResult): number {
 }
 
 export interface FullCourtScoreOptions {
-  /** True only for a user game where defensive matchups were actually assigned. */
   readonly usedDefensiveMatchups?: boolean;
 }
 

@@ -27,7 +27,6 @@ interface KernelSpec {
   readonly name: string;
   readonly source: string;
   readonly target: string;
-  /** Extra sources the kernel `include!`s; folded into the source hash. */
   readonly extraSources?: readonly string[];
 }
 const kernels: KernelSpec[] = [

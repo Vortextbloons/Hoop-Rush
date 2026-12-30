@@ -76,7 +76,6 @@ function entryOf(state: ClassicDraftState): ClassicDraftCatalog[number] {
   return entry;
 }
 
-/** Drafts one legal player for the current roll, preferring an exact-position fit. */
 function draftNextLegal(state: ClassicDraftState): ClassicDraftState {
   const used = new Set(state.picks.map((pick) => pick.slotIndex));
   const drafted = new Set(state.picks.map((pick) => pick.playerId));

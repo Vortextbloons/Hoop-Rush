@@ -1,11 +1,5 @@
 import { canonicalJson, seasonDigestHex } from '@hoop-rush/data-contracts';
 
-/**
- * Test-only serialization for parity fixtures and benchmarks. Uses the slow
- * reference canonical JSON implementation so a Wasm serializer change cannot
- * mask (or manufacture) a simulation parity difference.
- */
-
 export interface SimulatedOutput {
   readonly result: unknown;
   readonly tape: unknown;
@@ -74,7 +68,6 @@ export function outputSummary(output: SimulatedOutput): OutputSummary {
   };
 }
 
-/** Derives the observable features a fixture is meant to exercise. */
 export function outputFeatures(output: SimulatedOutput): Set<string> {
   const found = new Set<string>();
   const result = recordOf(output.result);

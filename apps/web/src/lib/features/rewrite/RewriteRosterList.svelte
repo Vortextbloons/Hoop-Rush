@@ -28,7 +28,6 @@
   );
 </script>
 
-<!-- Clean 2K-style roster viewer: scan the roster, then inspect a player above. -->
 <Panel as="section" padding="md" aria-labelledby="rw-roster-list-title" class="grid gap-3.5">
   <div class="flex flex-wrap items-end justify-between gap-x-4 gap-y-1.5">
     <div>
@@ -374,7 +373,6 @@
     font-weight: 800;
   }
 
-  /* Selected row uses the Rewrite lime highlight. */
   .rw-list-table tbody tr[data-selected='true'] {
     background: var(--rw-lime) !important;
     color: #0b0d10 !important;

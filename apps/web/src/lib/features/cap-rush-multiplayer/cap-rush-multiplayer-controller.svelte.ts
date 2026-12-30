@@ -34,22 +34,14 @@ import {
 } from './cap-rush-multiplayer-achievements.js';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler.js';
 
-/**
- * Fallback network poll only: private broadcast handles real-time peer wake-ups, so
- * this stays slow (aligned closer to RoomSession's 15 s fallback) instead of
- * hammering Supabase every second while healthy. The 1 s UI clock below is local.
- */
 const POLL_MS = 10_000;
-/** Background tabs poll less often; returning to the tab refreshes immediately. */
 const HIDDEN_POLL_MS = 30_000;
 const CLOCK_MS = 1_000;
-/** Skip fallback network work while a realtime signal already advanced the room. */
 const RECOVERY_POLL_MS = 10_000;
 
 type Scheduler = (tick: () => void, intervalMs: number) => () => void;
 
 export interface CapRushMultiplayerControllerDeps {
-  /** Network fallback cadence; defaults to a visibility-aware scheduler. */
   scheduleTick?: Scheduler;
 }
 
@@ -122,15 +114,12 @@ export class CapRushMultiplayerController {
     this.error = null;
     try {
       const dataPromise = getCapRushMultiplayerData();
-      // Keep a rejected asset load from surfacing before presence finishes; it is awaited below.
       void dataPromise.catch(() => {});
       void loadCapRushArt()
         .then((art) => {
           if (!this.isDisposed()) this.art = art;
         })
-        .catch(() => {
-          // Presentation art is optional; the room still runs without it.
-        });
+        .catch(() => {});
       const transport = getCapRushMultiplayerTransport();
       const membership = await transport.resume(this.roomId);
       if (this.isDisposed()) return;
@@ -151,8 +140,6 @@ export class CapRushMultiplayerController {
       this.session.subscribe(() => {
         this.lastSignalAt = Date.now();
         this.sync();
-        // Realtime is the primary signal; advance immediately instead of waiting for the recovery
-        // poll. A signal that lands while an action is in flight is folded into that action's end.
         if (this.busy) this.pendingSignal = true;
         else this.scheduleFollowUp();
       });
@@ -162,7 +149,6 @@ export class CapRushMultiplayerController {
       void this.tick();
     } catch (error) {
       if (this.isDisposed()) return;
-      // The asset cache forgets a rejected load, so "Try again" rebuilds it.
       this.error = error instanceof Error ? error.message : 'Could not open the room.';
     } finally {
       if (!this.isDisposed()) this.loading = false;
@@ -170,7 +156,6 @@ export class CapRushMultiplayerController {
     }
   }
 
-  /** Retry opening the room after a load failure, without reloading the page. */
   async retryLoad(): Promise<void> {
     if (this.isDisposed() || this.loadInFlight) return;
     this.session?.dispose();
@@ -181,12 +166,8 @@ export class CapRushMultiplayerController {
 
   start(): void {
     if (this.disposed || this.clockTimer !== null) return;
-    // Clock duties stay local so deadlines and pick timers keep moving even
-    // while the network fallback is slowed in a background tab.
     this.clockTimer = setInterval(() => {
       this.nowMs = Date.now();
-      // Local deadline check: widening POLL_MS must never delay closing due auctions,
-      // so a due recruiting deadline is closed from the 1 s clock, not the network poll.
       if (!this.disposed && !this.busy && this.state?.phase === 'recruiting') {
         const deadlineAt = this.deadlineAtIso();
         if (deadlineAt !== null && Date.parse(deadlineAt) <= this.nowMs) {
@@ -220,7 +201,6 @@ export class CapRushMultiplayerController {
     return this.disposed;
   }
 
-  /** Manual recovery when the room's own connection is interrupted. */
   async reconnect(): Promise<void> {
     if (this.isDisposed() || this.session === null) return;
     this.error = null;
@@ -314,9 +294,6 @@ export class CapRushMultiplayerController {
         (highest, game) => Math.max(highest, game.slot),
         0,
       );
-      // The engine advances both seats when both plans are "sim", so acknowledge the current
-      // high-water slot once instead of issuing one command per slot. Unresolved head-to-head
-      // slots are rejected by the engine before they can be folded into the high-water mark.
       if (state.season.slotAcks[this.seat] < accepted) {
         await session.ackSlot(accepted);
       }
@@ -435,7 +412,6 @@ export class CapRushMultiplayerController {
       const session = this.session;
       if (session === null) return;
       if (broadcast.kind === 'h2h') {
-        // The slot stays unacknowledged until both seats confirm the broadcast.
         await session.ackBroadcast({
           gameId: broadcast.gameId,
           cursor: total,
@@ -512,12 +488,6 @@ export class CapRushMultiplayerController {
     await this.run(() => this.session?.completeLeague());
   }
 
-  /**
-   * `allowRefresh` is the safety-net split: reactive ticks (after a publish, a
-   * progressed local action, or a clock deadline) run only actionable local steps
-   * and must not echo a redundant room sync when nothing is actionable, while
-   * fallback/load ticks may refresh the room when nothing else applies.
-   */
   private async tick(allowRefresh = true): Promise<void> {
     if (this.disposed || this.busy || this.session === null) return;
     const progressed = await this.advance(allowRefresh);
@@ -527,9 +497,6 @@ export class CapRushMultiplayerController {
   private scheduleFollowUp(options: { readonly force?: boolean } = {}): void {
     if (this.disposed || this.followUpTimer !== null) return;
     const key = this.signalKey();
-    // A redundant publish (no-op sync, presence-only publish, or the echo of a
-    // local action that just ran) carries the same (revision, phase, deadline)
-    // as the last queued follow-up, so queuing another tick would be pointless.
     if (!options.force && key === this.lastFollowUpSignalKey) return;
     this.lastFollowUpSignalKey = key;
     this.followUpTimer = setTimeout(() => {
@@ -599,7 +566,6 @@ export class CapRushMultiplayerController {
       }
       const pending = this.session?.pendingH2H() ?? null;
       if (pending !== null) {
-        // Both seats must open and confirm the head-to-head broadcast before the slot advances.
         if (allowRefresh) await this.refreshRoom();
         return false;
       }
@@ -621,8 +587,6 @@ export class CapRushMultiplayerController {
     ) {
       return this.progressed(() => this.simulatePlayoffStep());
     }
-    // Nothing actionable locally: only the fallback/load path refreshes the room
-    // as a safety net. A reactive tick must not echo a sync right after a sync.
     if (allowRefresh) await this.refreshRoom();
     return false;
   }
@@ -630,10 +594,7 @@ export class CapRushMultiplayerController {
   private async refreshRoom(): Promise<void> {
     try {
       await this.session?.refresh(false);
-    } catch {
-      // The session records the connection error in its view, so the poll never
-      // has to surface a duplicate failure on top of the banner.
-    }
+    } catch {}
   }
 
   private revision(): number {
@@ -664,8 +625,6 @@ export class CapRushMultiplayerController {
         this.sync();
         if (this.pendingSignal) {
           this.pendingSignal = false;
-          // The signal was folded into this action while busy; always re-check
-          // actionable local steps once, even if its key matched an earlier one.
           this.scheduleFollowUp({ force: true });
         }
       }
@@ -684,10 +643,6 @@ export class CapRushMultiplayerController {
     this.profileBinding = binding;
   }
 
-  /**
-   * Awards local achievements from accepted state at most once per candidate.
-   * Profile writes are deliberately silent: a failed save never interrupts play.
-   */
   private awardAchievements(): void {
     const view = this.view;
     const binding = this.profileBinding;

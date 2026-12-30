@@ -123,16 +123,9 @@
     ),
   );
 
-  // Independent local playback: the tape reveals on this screen only, after
-  // both simulations verify (or on the legacy synced broadcast while one is
-  // active). Finishing it locally uncovers the results; the single Continue /
-  // Ready action there advances the room exactly once.
   const localReplay = new LocalGamecastPlayback();
   let finishedReplayGame = $state<number | null>(null);
   let continuedGame = $state<number | null>(null);
-  // The broadcast record spans the legacy synced window (both phases), so
-  // this also covers the current app; once it lands pre-playback
-  // verification, `verified` alone opens the gate.
   const canPlayReplay = $derived(
     controller.currentOutput !== null &&
       resultVerification !== 'mismatch' &&

@@ -154,9 +154,6 @@ export function rewriteAwards(
       ratings !== undefined
         ? (ratings.perimeterDefense + ratings.interiorDefense) / 2
         : (known?.summaryRatings.defenseRating ?? 70);
-    // Weighted toward disruption ratings and team defense so perimeter
-    // stoppers (steals + elite defensive ratings on elite defenses) are not
-    // buried by raw blocks and rebounds alone.
     return (
       perGame(agg, 'steals') * 1.8 +
       perGame(agg, 'blocks') * 1.7 +
@@ -189,9 +186,6 @@ export function rewriteAwards(
     (agg) =>
       `Disrupts possessions at the point of attack and the rim.${teamRecordText(agg.teamId)}`,
   );
-  // Sixth Man guard (mirrors Full Court): a starter miscast by rotation bugs
-  // must not win on bench volume, so candidates also cannot be one of their
-  // team's two heaviest minute loads.
   const minutesByTeam = new Map<string, Array<{ playerId: string; mpg: number }>>();
   for (const agg of aggregates) {
     if (agg.gamesPlayed <= 0) continue;
@@ -230,11 +224,6 @@ export function rewriteAwards(
     mvpScore,
     (agg) => `Top rookie production in a ${String(agg.gamesPlayed)}-game debut season.`,
   );
-  // Most Improved blends the raw scoring jump with a minutes-adjusted jump
-  // (production above what the player's real per-minute rate predicts at his
-  // simulated workload), so a bigger role alone cannot win it. True rookies,
-  // short-baseline seasons (returning from a handful of real games), and the
-  // league MVP are ineligible.
   const mvpWinnerId = mvpCandidates[0]?.playerId ?? null;
   const improvedCandidates = [...qualified]
     .flatMap((agg) => {
@@ -282,7 +271,6 @@ export function rewriteAwards(
       ),
     );
 
-  // Coach of the year from roster-strength expectation.
   const strengths = new Map<string, number>();
   for (const team of scenario.teams) {
     let weighted = 0;

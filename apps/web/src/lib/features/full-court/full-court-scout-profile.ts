@@ -21,10 +21,6 @@ export function fullCourtScoutingOwned(draft: Pick<FullCourtDraftState, 'reports
   return (draft.reports ?? []).some((report) => report.kind === 'player-scouting');
 }
 
-/**
- * Resolves any league player from the loaded catalog, preferring the exact
- * version on the roster and falling back to the player's first catalog version.
- */
 export function fullCourtPlayerById(
   index: FullCourtCatalogIndex,
   playerId: string,
@@ -41,7 +37,6 @@ function ratio(made: number, attempted: number): number | null {
   return attempted <= 0 ? null : made / attempted;
 }
 
-/** Season production for the Stats tab, read from the same rows as the table. */
 export function fullCourtSeasonProfileStats(row: FullCourtPlayerSeasonRow): PlayerProfileStats {
   return {
     gamesPlayed: row.games,
@@ -63,7 +58,6 @@ export function fullCourtSeasonProfileStats(row: FullCourtPlayerSeasonRow): Play
   };
 }
 
-/** Single-game production for a profile opened from the gamecast box. */
 export function fullCourtGameProfileStats(line: FullCourtGameLine): PlayerProfileStats {
   return {
     gamesPlayed: 1,

@@ -40,7 +40,6 @@
     awaitingContinue: boolean;
     onready: () => void;
     oncontinue: () => void;
-    /** Local-only rewatch; never repeats the room's ready/continue action. */
     onreplay?: (() => void) | null;
   } = $props();
 

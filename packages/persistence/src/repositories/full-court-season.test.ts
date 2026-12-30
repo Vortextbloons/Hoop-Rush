@@ -160,8 +160,6 @@ test('reads only the committed slot scores during a slot commit', async () => {
 
     const otherSlot = scoresForSlot(2)[0];
     if (otherSlot === undefined) throw new Error('Missing test score');
-    // A malformed row outside the committed slot proves the commit reads the
-    // slot range instead of every score row for the run.
     await first.fullCourtSeasonScores.put({
       saveSchemaVersion: 99,
       runId: RUN_ID,

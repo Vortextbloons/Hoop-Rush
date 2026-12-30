@@ -54,8 +54,6 @@ it('reuses filename-keyed preloaded pools instead of re-reading pool files', () 
     const poolsDir = join(dataDir, 'pools');
     mkdirSync(poolsDir);
     const filename = 'blazers-1970s.json';
-    // Invalid on disk on purpose: a successful rebuild proves the preloaded
-    // parsed pool was reused instead of a second read/parse.
     writeFileSync(join(poolsDir, filename), '{ not a valid pool\n');
     const pool = parsePool(
       JSON.parse(readFileSync(join(PUBLIC_DATA, 'pools', filename), 'utf8')) as unknown,

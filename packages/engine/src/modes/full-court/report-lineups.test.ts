@@ -147,9 +147,6 @@ describe('Full Court compact lineups', () => {
   });
 
   it('matches tape-derived facts across substitutions, technicals, and overtime', () => {
-    // The technical-foul fixture needs a seed that actually produces an
-    // emergency technical; search instead of pinning one recalibration-prone
-    // seed.
     let technicalSeed = 'parity-stuck-2';
     for (let attempt = 2; attempt < 102; attempt += 1) {
       const candidateSeed = `parity-stuck-${String(attempt)}`;

@@ -11,7 +11,6 @@ export interface TraitContext {
 export interface TraitRule {
   readonly label: string;
   readonly phrase: string;
-  /** Keys whose strongest percentile sets the row's bar. */
   readonly signal: {
     readonly ratings?: readonly RatingKey[];
     readonly tendencies?: readonly TendencyKey[];
@@ -391,10 +390,6 @@ export const HABIT_RULES: readonly TraitRule[] = [
   },
 ];
 
-/**
- * Weakness bars read backwards: a low percentile is the point, so the bar shows
- * the value's own standing rather than how far below average it falls.
- */
 function traitOf(rule: TraitRule, context: TraitContext): PlayerProfileTrait {
   let signal = 0;
   for (const key of rule.signal.ratings ?? []) signal = Math.max(signal, context.rating(key));

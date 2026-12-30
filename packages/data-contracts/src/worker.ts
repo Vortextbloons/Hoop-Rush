@@ -21,8 +21,6 @@ export const workerRequestSchema = z.discriminatedUnion('type', [
 export const workerResultsMessageSchema = z.object({
   ...workerEnvelopeShape(WORKER_WIRE_SCHEMA_VERSION, 'results'),
   fromGameNumber: z.number().int().min(1).max(82),
-  // Bounded by the season length, not the worker's batch size: batch tuning
-  // in the challenge worker must never make its first message unparseable.
   results: z.array(gameResultSchema).min(1).max(82),
 });
 export const workerCompleteMessageSchema = z.object({

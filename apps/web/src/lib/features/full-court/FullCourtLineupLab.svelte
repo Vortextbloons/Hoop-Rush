@@ -26,7 +26,6 @@
     impact: ReturnType<typeof buildFullCourtImpact>;
     lineups: ReturnType<typeof buildFullCourtSeasonStats>['lineups'];
     art?: FullCourtArt | null;
-    /** The live season hub capitalizes its toggle labels and prompts for a first game. */
     variant?: 'live' | 'report';
     impactView?: 'players' | 'fives';
     impactOrder?: 'rate' | 'seasonValue';

@@ -15,11 +15,6 @@ export type FullCourtDefensiveMatchupAssignment = z.infer<
   typeof fullCourtDefensiveMatchupAssignmentSchema
 >;
 
-/**
- * Per-fixture defensive matchup assignments for the upcoming user game.
- * Kept additive and fixture-scoped so stale opponent or defender IDs never
- * carry across fixtures or into older saves.
- */
 export const fullCourtDefensiveMatchupsSchema = z
   .object({
     gameId: z.string().trim().min(1).max(128).optional(),

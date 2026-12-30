@@ -254,12 +254,6 @@ function validatedSlotContext(
   return { kind: 'ready', checkpoint, slot, entries, userFixture, userSide };
 }
 
-/**
- * Phase-neutral inputs for one Full Court fixture. The caller supplies the
- * game input, the user side (null for an AI game), whether its insurance and
- * film charges are currently available, and its health context; everything
- * that follows from there is shared between the regular season and playoffs.
- */
 export interface FullCourtFixtureRunInput {
   readonly gameId: string;
   readonly dayOffset: number;
@@ -272,7 +266,6 @@ export interface FullCourtFixtureRunInput {
   readonly injuryProfiles?: FullCourtGameHealthOptions['injuryProfiles'];
   readonly futureGameDays?: FullCourtGameHealthOptions['futureGameDays'];
   readonly opponentPlanningSide?: 'home' | 'away';
-  /** Applied after coaching and perk effects, so playoff adjustments stay last. */
   readonly afterPerkTeamEffects?: (team: FullCourtTeamGameInput) => FullCourtTeamGameInput;
   readonly accountingErrorPrefix: string;
 }
@@ -336,8 +329,6 @@ export function playFullCourtFixture(
             ? {}
             : { opponentPlanningSide: run.opponentPlanningSide }),
           restingPlayerIds: { [userSide]: options.restingPlayerIds },
-          // Summaries need compact lineup facts, not a playback tape. The tape
-          // is built only when a watched replay was requested.
           record: options.record === true,
           lineupFacts: true,
           ...(perkEffects === undefined
@@ -534,11 +525,6 @@ function playAiFixtures(
   return { scores, healthByTeam };
 }
 
-/**
- * Joins a prepared user outcome and the AI results for one slot into the
- * checkpoint and ordered score list the season commits. Every fixture and
- * health row must match the locked calendar before anything is returned.
- */
 export function assembleFullCourtSlot(
   lock: FullCourtSeasonLock,
   previous: FullCourtSeasonCheckpoint,

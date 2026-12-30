@@ -61,7 +61,6 @@
   const continueHref = $derived(active?.mode === mode ? `/${mode}/challenge` : null);
 </script>
 
-<!-- HistoryList handles the mode-specific empty action and active checkpoint. -->
 <LeagueHistoryList
   {eyebrow}
   title="Challenge history"

@@ -23,11 +23,6 @@ export function loadDraftCatalog(): Promise<SeasonDraftCatalog> {
   });
 }
 
-/**
- * Optional split asset: packaged draft/roster artifacts omit playoff evidence,
- * which is only needed once a Cap Rush lineup locks or a roster detail opens.
- * Legacy manifests without the entry resolve to null.
- */
 export async function loadPlayoffProfiles(
   manifest?: HoopRushManifest,
 ): Promise<SeasonPlayoffProfiles | null> {
@@ -46,11 +41,6 @@ export async function loadPlayoffProfiles(
 
 let mergedDraftCatalog: Promise<SeasonDraftCatalog> | null = null;
 
-/**
- * The full logical catalog (identity, ratings, and playoff evidence) for
- * consumers that build locked inputs. Cached so catalog-index WeakMaps and
- * resumed Cap Rush runs keep one object identity.
- */
 export function loadDraftCatalogWithPlayoffs(): Promise<SeasonDraftCatalog> {
   if (mergedDraftCatalog !== null) return mergedDraftCatalog;
   const promise = Promise.all([loadDraftCatalog(), loadPlayoffProfiles()]).then(

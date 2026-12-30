@@ -32,10 +32,6 @@ import type { CapRushRunner } from './cap-rush-runner.ts';
 
 import { errorMessageOf } from '#lib/errors.js';
 
-/**
- * The broadcast cursor only exists to resume an interrupted game, so it is
- * flushed on a coarse cadence instead of on every animation tick.
- */
 const PLAYBACK_PERSIST_INTERVAL_MS = 750;
 
 export interface CapRushSeasonProgress {
@@ -778,7 +774,6 @@ export class CapRushSeasonController {
     game: CapRushLeagueResult,
   ): Promise<CapRushSelectedBox | null> {
     const userTeamId = this.draft?.draft.locked?.human.teamId ?? null;
-    // In-memory games belong to the active draft, so only reuse them for that run.
     if (
       this.draft?.draft.runId === runId &&
       userTeamId !== null &&
@@ -793,10 +788,6 @@ export class CapRushSeasonController {
       : { label: `League game · Slot ${String(game.slot)}`, box: storedLeague.box };
   }
 
-  /**
-   * Advances the broadcast cursor in memory immediately so playback cadence is
-   * never bounded by storage latency, then persists at a coarse cadence.
-   */
   seekPlayback(cursor: number): void {
     const playback = this.playback;
     if (playback === null || this.isDestroyed()) return;

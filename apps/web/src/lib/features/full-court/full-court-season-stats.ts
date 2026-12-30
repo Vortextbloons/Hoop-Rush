@@ -12,11 +12,8 @@ import {
 
 export interface FullCourtSeasonStatOptions {
   values?: 'game' | 'totals';
-  /** League leader boards compare players from different teams, so usage has no shared denominator. */
   includeUsage?: boolean;
-  /** League leader boards name each player's franchise. */
   includeTeamColumn?: boolean;
-  /** Attempts and makes only belong on the full roster tables. */
   includeDetailed?: boolean;
 }
 
@@ -24,11 +21,6 @@ function pctText(value: number | null): string {
   return value === null ? '—' : `${value.toFixed(1)}%`;
 }
 
-/**
- * One builder for every Full Court season table: roster stats, team detail,
- * and the saved-run report. Per-game columns read the engine's rounded
- * averages; totals and attempts are formatted from the same season totals.
- */
 export function fullCourtSeasonStatColumns(
   rows: readonly FullCourtPlayerSeasonRow[],
   {
@@ -93,7 +85,6 @@ export function fullCourtSeasonStatColumns(
   ];
 }
 
-/** Season totals footer for the roster tables; the leader board has no single team. */
 export function fullCourtSeasonTotalsRow(
   rows: readonly FullCourtPlayerSeasonRow[],
   { values = 'game', includeUsage = true }: FullCourtSeasonStatOptions = {},

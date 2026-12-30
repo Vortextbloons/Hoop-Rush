@@ -42,7 +42,6 @@ export function createErrorPoster(
   };
 }
 
-// Compat aliases for workers outside this cleanup; new code uses createErrorPoster.
 export const createSimpleErrorPoster = (
   schema: ErrorPosterSchema,
   schemaVersion: number,
@@ -76,10 +75,6 @@ export const createKindErrorPoster = (
 
 export class LockMissingError extends Error {}
 
-/**
- * Single-entry cache keyed by lock key. Workers store the hydrated lock;
- * runners store `true` for a key the worker already holds.
- */
 export class LockCache<T> {
   private entry: { readonly lockKey: string; readonly value: T } | null = null;
 

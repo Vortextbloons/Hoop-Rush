@@ -465,9 +465,6 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     reconstructedThreePoint,
   );
   if (reconstructedThreePoint !== undefined && reconstructionArtifact !== undefined) {
-    // Reconstructed shooters (pre-line / missing data) are inferred, mostly
-    // from FT touch; shrink toward average and cap at 84 so high-FT% guards
-    // of the 1960s–70s do not rate as all-time elite marksmen rivaling Curry.
     attributeEstimates.threePoint.value = clamp(
       58 +
         (ratingFromAccuracy(reconstructionArtifact, reconstructedThreePoint.accuracyConservative) -
@@ -528,10 +525,6 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       ? ['usageRate']
       : ['fga', 'fta', 'turnovers', 'minutes', 'possessionPace'],
   );
-  // Pass tendency from assists per 36 minutes. The old formula divided assists
-  // by a points-inflated denominator, so prolific scorers who also create
-  // (Jokic) rated as reluctant passers (15) below pure passers of lesser
-  // creation volume.
   const astPer36 = apg !== null && mpg > 0 ? (apg * 36) / mpg : null;
   const passEvidence =
     astPer36 !== null
@@ -621,8 +614,6 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
   const nonThreeShare = clamp(100 - threeRate * 100 - rimFrequency, 5, 85);
   const longMidFactor = rimReliantBigMix ? 0.22 : 0.34 + guardRole * 0.12;
   const longMidShare = clamp(nonThreeShare * longMidFactor, 4, 36);
-  // Caps sit beyond where the formula's raw values land for most players; the
-  // old short-mid cap of 35 stacked 56% of the league on one identical value.
   const shortMidShare = clamp(nonThreeShare - longMidShare, 5, 52);
   const cornerShare = clamp(threeRate * 100 * (0.28 + (1 - assistRole) * 0.18), 0, 42);
   const aboveBreakShare = clamp(threeRate * 100 - cornerShare, 0, 62);
@@ -710,10 +701,6 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
       'fta',
     ]);
   } else {
-    // Missing turnovers (pre-1978): the old usage-scaled guess reached 27% for
-    // high-usage stars, far above any plausible center rate (~15%). Use a
-    // compressed range so pre-1978 hubs are not weakness-penalized for
-    // unrecorded turnovers they likely never committed at that rate.
     t('turnoverRate', clamp(8 + usageVal * 0.18, 8, 20), 'estimated', ['usageRate', 'prior']);
   }
   t(
@@ -758,9 +745,6 @@ export function derivePlayerRecord(input: DerivationInput): DerivedRecord {
     (totals.fouls ?? 0) > 0 ? 'derived' : 'estimated',
     ['fouls'],
   );
-  // Attempt tendencies used to be near-constants (stealAttempt sd 0.7 across
-  // the league) because a ~60-centered rating was multiplied by 0.08. Wider
-  // slopes let genuinely different hunters/gamblers/rim-protectors separate.
   t('stealAttemptRate', 3 + ratings.steal * 0.16, 'derived', ['steal']);
   t('blockAttemptRate', 3 + ratings.block * 0.16, 'derived', ['block']);
   t('crashOffensiveGlassRate', 2 + ratings.offensiveRebound * 0.2, 'derived', ['offensiveRebound']);

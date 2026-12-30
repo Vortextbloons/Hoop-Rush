@@ -26,25 +26,6 @@ import type {
 } from './report-season.ts';
 import type { FullCourtPlayoffSeeds, FullCourtStandings } from './standings.ts';
 
-/**
- * Pure Full Court achievement evaluation.
- *
- * Every fact comes from a completed run's saved scores, draft, coaching plan,
- * standings, awards, or the compact achievement facts stored beside a score.
- * The evaluator never simulates, reads storage, or uses clocks.
- *
- * Pinned definitions:
- * - A regular-season average uses players with at least 41 games played.
- * - The starting five is the saved coaching rotation, or the five players with
- *   the most starts when a legacy plan has no rotation.
- * - Rotation players are the top eight by regular-season minutes.
- * - "Custom unit" means a unit explicitly named in the coaching plan.
- * - Forfeits count for records and series outcomes, but never for per-game
- *   stats, lineups, injuries, or "played game" conditions.
- * - Injury achievements require the run to have injury profiles enabled.
- * - The Grand Slam is team-level: the user's team owns all four award winners.
- */
-
 const MIN_REGULAR_GAMES = Math.floor(NBA_REGULAR_SEASON_GAMES_PER_TEAM / 2);
 const MINUTES_FOR_SECONDS = 60;
 const CENTERLESS_SECONDS = 12 * MINUTES_FOR_SECONDS;

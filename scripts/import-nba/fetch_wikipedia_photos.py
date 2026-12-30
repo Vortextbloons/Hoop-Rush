@@ -47,9 +47,6 @@ HEADERS = {
 
 DISAMBIG_RE = re.compile(r"\s*\(.*?\)\s*$")
 
-# Wikipedia requests anonymous clients to about one request per second.
-# Override for resumable bulk re-annotation runs that accept a slightly higher
-# burst rate: HOOP_RUSH_WIKI_PACE_SECONDS=0.25. Shared across all workers.
 WIKI_LIMITER = RateLimiter(float(os.environ.get("HOOP_RUSH_WIKI_PACE_SECONDS", "1.0")))
 
 
@@ -63,8 +60,6 @@ def _load(path: Any) -> dict[str, str]:
 
 
 def _save(path: Any, value: dict[str, str]) -> None:
-    # Atomic write: an interrupted run must never truncate the cache, or
-    # every previously resolved photo is lost on the next lookup.
     tmp = Path(path).with_suffix(".json.tmp")
     tmp.write_text(json.dumps(value, indent=2, sort_keys=True), encoding="utf-8")
     os.replace(tmp, path)
@@ -166,14 +161,10 @@ def wikipedia_thumbnail(player_name: str) -> str | None:
     """Return a hotlinkable Wikipedia thumbnail of the named player, or None."""
     import requests
 
-    # 1. Exact-title lookup: only the article named after the player is eligible.
-    # The wiki limiter paces these calls; skip the global limiter to avoid
-    # double-waiting on every request.
     exact = with_retry(lambda: _pageimage(player_name), paced=False)
     if exact:
         return exact
 
-    # 2. Search fallback: accept only hits whose title names the player.
     def _search() -> list[str]:
         WIKI_LIMITER.wait()
         resp = requests.get(

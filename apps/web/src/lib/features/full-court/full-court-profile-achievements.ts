@@ -42,7 +42,6 @@ function userPlayerStats(
   return side === null ? [] : (score.outcome.playerStats?.[side] ?? []);
 }
 
-/** Awards the individual stat-line badges from a completed Full Court run. */
 export async function awardFullCourtIndividualAchievements(
   lock: FullCourtPlayoffLock,
   checkpoint: FullCourtPlayoffCheckpoint,
@@ -121,7 +120,6 @@ export async function awardFullCourtIndividualAchievements(
   }
 }
 
-/** Awards the roster, coaching, injury, championship, and front-office badges. */
 export async function awardFullCourtSeasonAchievements(
   record: FullCourtHistoryRecord,
   profiles: Persistence['profileRepository'],

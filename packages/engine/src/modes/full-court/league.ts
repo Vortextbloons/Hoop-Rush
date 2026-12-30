@@ -209,13 +209,6 @@ function chaosSeasonKeyOf(players: readonly SeasonDraftCandidate[]): SeasonKey {
   return best;
 }
 
-/**
- * Chaos field: league-wide distinct people drawn from the whole catalog — any
- * franchise, any era — under a per-team theme and a wide per-team strength target.
- * The target band and star cap keep the extremes beatable; tendencies and ratings
- * do the rest. Seeded per team from the run seed, so a locked season rebuilds
- * identically on resume.
- */
 export function buildFullCourtChaosField(input: {
   readonly field: readonly LeagueFieldTeam[];
   readonly catalog: SeasonDraftCatalog;

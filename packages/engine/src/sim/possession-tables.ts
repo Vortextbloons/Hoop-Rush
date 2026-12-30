@@ -21,11 +21,6 @@ export function zeroTable(count: number): WeightedPickTable {
   return { total: 0, weights: Array.from({ length: count }, () => 0) };
 }
 
-/**
- * Writes the team-local pick tables that open each side's layout block. The
- * caller writes its mode-specific turnover values next, then calls
- * `encodeTeamActionAndShotTables`.
- */
 export function encodeTeamPickTables(
   data: Pick<number[], 'push'>,
   table: PickTableWriter,
@@ -46,11 +41,6 @@ export function encodeTeamPickTables(
   data.push(stealProbability(prep.stealAbility, profile));
 }
 
-/**
- * Writes the action, pass, and shot tables shared by the possession and battle
- * layouts. The writer keeps each mode's table-offset bookkeeping and error
- * prefix while this function owns the ABI order and values.
- */
 export function encodeTeamActionAndShotTables(
   data: Pick<number[], 'push'>,
   table: PickTableWriter,
@@ -92,11 +82,6 @@ export function encodeTeamActionAndShotTables(
   }
 }
 
-/**
- * Writes the struck-defender pool prefix and tables that follow each layout's
- * struck flag. Callers write the flag itself because the normal and struck
- * sections share the same leading slot.
- */
 export function encodeStruckTables(
   data: Pick<number[], 'push'>,
   table: PickTableWriter,

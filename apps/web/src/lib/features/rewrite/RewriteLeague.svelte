@@ -21,7 +21,6 @@
   let section = $state<LeagueSection>('standings');
 
   type ConfView = 'west' | 'east' | 'both';
-  // svelte-ignore state_referenced_locally
   let confView = $state<ConfView>(scenario.conference);
 
   type LeaderboardGroup = 'per-game' | 'efficiency' | 'totals' | 'more';
@@ -39,7 +38,6 @@
 </script>
 
 <div class="grid gap-3.5 text-[var(--rw-ink)]">
-  <!-- Clean Top League Sub-Navigation Bar (eliminates endless scroll & void!) -->
   <header
     class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded border border-[var(--rw-line)] bg-[var(--rw-bg-elev)] px-3.5 py-3"
   >
@@ -91,7 +89,6 @@
       onBoardGroupChange={(next) => (boardGroup = next)}
     />
   {:else}
-    <!-- Dedicated Full-Width Symmetrical Playoff Bracket -->
     <RewriteBracket
       {scenario}
       series={run.playoffs.series}

@@ -81,12 +81,6 @@ describe('immutable canonical JSON', () => {
   });
 });
 
-// Frozen vectors captured from the former Rust/Wasm canonicalizer
-// (`canonical.rs`) before its removal. The pure-TypeScript implementation
-// must reproduce these canonical texts and digests byte-for-byte, including
-// the UTF-16LE prefix behavior (prefix hashed code-unit by code-unit,
-// lone surrogates included). The second digest column uses the prefix
-// 'multiplayer\u0000🏀\ud800:'.
 describe('canonicalJsonData frozen vectors (formerly Rust/Wasm)', () => {
   const UTF16_PREFIX = 'multiplayer\u0000🏀\ud800:';
   const vectors: readonly (readonly [JsonData, string, string, string])[] = [

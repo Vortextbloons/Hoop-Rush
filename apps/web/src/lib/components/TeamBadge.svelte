@@ -12,7 +12,6 @@
     abbreviation?: string;
     primaryColor?: string;
     secondaryColor?: string;
-    /** Structural team supplying abbreviation/colors when not given explicitly. */
     team?: Pick<TeamIdentity, 'abbreviation' | 'colors'> | null;
     size?: 'sm' | 'md' | 'lg';
     class?: string;

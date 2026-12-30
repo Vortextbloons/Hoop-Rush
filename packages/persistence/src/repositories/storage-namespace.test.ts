@@ -16,7 +16,6 @@ import {
 } from '../testing/repo-test-support.ts';
 
 const LEGACY_DATABASE_NAME = 'hoop-rush-saves';
-/** The retired Hoop Legacy store specs a representative v30 database carries. */
 const HOOP_LEGACY_V30_STORES: Record<string, string> = {
   hoopLegacyUniverses: 'universeId',
   hoopLegacyGameFacts: '[universeId+fixtureId], universeId, [universeId+scheduleOrder]',
@@ -207,8 +206,6 @@ describe('storage namespace', () => {
     await current.open();
     expect(current.verno).toBe(34);
     const declaredNames = current.tables.map((table) => table.name);
-    // backendDB() is the underlying IndexedDB database, including any
-    // stores Dexie no longer declares.
     const underlyingStoreNames = current.backendDB().objectStoreNames;
     expect(underlyingStoreNames.contains('profiles')).toBe(true);
     expect(underlyingStoreNames.contains('havocActiveRuns')).toBe(true);
@@ -228,7 +225,6 @@ describe('storage namespace', () => {
       recordId: 'active',
       runId: 'supported-run',
     });
-    // The existing v31 policy clears Full Court saves and keeps the rest.
     expect(await current.fullCourtDrafts.count()).toBe(0);
     expect(await current.fullCourtSeasonCheckpoints.count()).toBe(0);
     current.close();

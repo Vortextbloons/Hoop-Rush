@@ -155,7 +155,6 @@ describe('full court game accounting', () => {
     expect(bench.length).toBeGreaterThan(0);
     const benchSeconds = bench.reduce((sum, player) => sum + player.seconds, 0);
     expect(benchSeconds).toBeGreaterThan(0);
-    // Reserves contribute real box-score production, not a decorative zero.
     const benchPoints = bench.reduce((sum, player) => sum + player.points, 0);
     const benchUsage = bench.reduce((sum, player) => sum + player.fieldGoals.attempted, 0);
     expect(benchUsage).toBeGreaterThan(0);
@@ -183,7 +182,6 @@ describe('full court game accounting', () => {
       if (index === 0) continue;
       const previous = result.home.stints[index - 1];
       expect(previous).toBeDefined();
-      // Each stint starts where the last ended, so lineup time is continuous.
       expect(stint.startSeconds).toBe((previous?.startSeconds ?? 0) + (previous?.seconds ?? 0));
       expect(stint.playerIds).not.toEqual(previous?.playerIds);
     }
@@ -203,7 +201,6 @@ describe('full court game accounting', () => {
     const firstStint = result.home.stints[0];
     expect(firstStint?.startSeconds).toBe(0);
     expect(firstStint?.playerIds).toHaveLength(FULL_COURT_MIN_ROSTER);
-    // The opening stint belongs to the starters, so their minutes appear first.
     const starters = result.home.players.filter((player) => player.startedGame);
     expect(starters).toHaveLength(5);
     expect(firstStint?.playerIds.every((id) => starters.some((s) => s.playerId === id))).toBe(true);
@@ -657,8 +654,6 @@ describe('full court determinism and recording', () => {
     );
     const hash = fnv1a32(fullCourtGameDigest(result));
     expect(hash).toBe(GOLDEN_FULL_COURT_HASH);
-    // The digest covers score, per-player seconds, and line, so a rotation change
-    // that alters playing time or production breaks this pin.
     expect(result.home.box.points).toBe(GOLDEN_FULL_COURT_HOME_POINTS);
     expect(result.home.players.map((player) => player.seconds)).toEqual(
       GOLDEN_FULL_COURT_HOME_SECONDS,
@@ -697,8 +692,6 @@ describe('full court fatigue', () => {
     const spent = quarterMargins(0);
     const freshLate = (fresh[2] ?? 0) + (fresh[3] ?? 0);
     const spentLate = (spent[2] ?? 0) + (spent[3] ?? 0);
-    // Matched seeds: four quarters without rest must cost the second half, and an
-    // exhausted roster must fade further than one that can hold its minutes.
     expect(spentLate).toBeLessThan(0);
     expect(spentLate).toBeLessThan(freshLate - 3);
     expect(spentLate - (spent[0] ?? 0) + (spent[1] ?? 0)).toBeLessThan(
@@ -800,8 +793,6 @@ describe('full court fatigue', () => {
       }),
       ctx,
     );
-    // Fatigue may pull a starter, so only assert the invariant that holds either way:
-    // a player who never played is untouched.
     const unused = playersOf(result, 'home').filter((player) => player.seconds === 0);
     for (const player of unused) {
       expect(player.energyRemaining).toBe(1);
@@ -841,7 +832,6 @@ describe('full court fatigue', () => {
       expect(incoming).toBeDefined();
       expect(event.outPlayerId).not.toBe(event.inPlayerId);
       if (event.reason === 'fatigue') {
-        // A fresh reserve replaces a drained one, never the other way around.
         expect((incoming?.energyRemaining ?? 0) >= 0).toBe(true);
         expect((out?.fouls ?? 0) < FULL_COURT_FOUL_LIMIT).toBe(true);
       }
@@ -951,9 +941,6 @@ describe('rotation allocation arithmetic', () => {
   });
 });
 
-// Re-pinned with the 2026-11-28 fatigue curve; the digest covers the same fixture.
-// v30 recalibration: home-court edge, late-game clock management, smoothed
-// fatigue, anchored-3P and rebound-evidence rebalance.
 const GOLDEN_FULL_COURT_HASH = 1201810948;
 const GOLDEN_FULL_COURT_HOME_POINTS = 87;
 const GOLDEN_FULL_COURT_HOME_SECONDS = [2055, 2176, 1782, 1790, 1794, 1302, 1317, 1098, 1086];

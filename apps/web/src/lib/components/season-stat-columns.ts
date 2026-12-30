@@ -42,16 +42,10 @@ export type SeasonStatFormatters<Row> = {
 };
 
 export interface SeasonStatColumnOptions {
-  /** Only where games played actually varies (Full Court benches). */
   includeGames?: boolean;
-  /** Attempts and makes move after usage so the box-score core stays first. */
   includeDetailed?: boolean;
 }
 
-/**
- * One column order for every season/aggregate player table:
- * counting stats, then percentages, then usage, then optional attempts.
- */
 export function seasonStatColumns<Row>(
   formatters: SeasonStatFormatters<Row>,
   options: SeasonStatColumnOptions = {},

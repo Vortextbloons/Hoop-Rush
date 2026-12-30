@@ -169,26 +169,14 @@ function contentIdOf<T extends object>(ids: WeakMap<T, number>, value: T): numbe
   return id;
 }
 
-/**
- * Returns a stable numeric identity for a player object within this process.
- * Used by cross-game caches that must distinguish fatigued player projections.
- */
 export function simulationPlayerContentId(player: SimulationPlayer): number {
   return contentIdOf(playerContentIds, player);
 }
 
-/**
- * Returns a stable numeric identity for a profile object within this process.
- */
 export function eraProfileContentId(profile: EraSimulationProfile): number {
   return contentIdOf(profileContentIds, profile);
 }
 
-/**
- * Marks a preparation whose tables depend only on the content key below.
- * Full Court marks the lineups its tactics, hierarchy, and matchup projections
- * left untouched (or passes `extraKey` encoding the deterministic modifiers).
- */
 export function markTeamPrepContentStable(prep: TeamPrep, extraKey = ''): void {
   contentStablePreps.set(prep, extraKey);
 }
@@ -241,11 +229,6 @@ function blockTablesForPlayer(player: SimulationPlayer): {
   return entry;
 }
 
-/**
- * Caches the 6 spacing-independent shot components (base, skill, era, quality,
- * calibration, floor) for one `(profile, player, twoPointAnchor)` tuple.
- * Spacing only enters component 3 for two-point zones and is applied on copy.
- */
 function shotBaseDataForPlayer(
   player: SimulationPlayer,
   profile: EraSimulationProfile,
@@ -602,8 +585,6 @@ function buildCachedTeamTables(
   if (contentKey !== null) {
     const shared = teamTablesContentCache.get(contentKey);
     if (shared !== undefined) {
-      // Refresh recency, then bind the shared tables to this preparation so the
-      // ordinary per-preparation lookup keeps hitting.
       teamTablesContentCache.delete(contentKey);
       teamTablesContentCache.set(contentKey, shared);
       const promoted: CachedTeamTables = { ...shared, players: team.players };

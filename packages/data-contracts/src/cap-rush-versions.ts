@@ -6,15 +6,6 @@ export const CAP_RUSH_RULES_VERSION = 'cap-rush-rules-v6';
 export const CAP_RUSH_SALARY_CURVE_VERSION = 'cap-rush-salary-v4';
 export const CAP_RUSH_SEED_DERIVATION_VERSION = 'cap-rush-seeds-v1';
 export const CAP_RUSH_REPORT_VERSION = 'cap-rush-report-v1';
-/**
- * Current Cap Rush save envelope.
- *
- * Version 5 drops older save compatibility. Version 4 stored the immutable
- * extended-draft `locked` inputs once in their own record and kept only a
- * `{ runId, digest }` reference in the active draft progress row. Older runs
- * report an unsupported save so the player can abandon them without losing
- * profiles.
- */
 export const CAP_RUSH_SAVE_SCHEMA_VERSION = 5;
 export const CAP_RUSH_GAME_COUNT = 82;
 export const CAP_RUSH_DRAFT_ROUNDS = 5;

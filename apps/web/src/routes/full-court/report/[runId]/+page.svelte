@@ -47,7 +47,6 @@
         if (!active) return;
         art = loadedArt;
         if (report === null) {
-          // Fall back to the archived record alone: the summary is still readable.
           const { getPersistence } = await import('#lib/persistence.js');
           const record = await getPersistence().fullCourtHistoryRepository.load(id);
           if (!active) return;

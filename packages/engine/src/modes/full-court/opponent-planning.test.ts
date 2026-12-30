@@ -118,8 +118,6 @@ test('opponent plans are deterministic and improve the projected matchup', () =>
 
   const context = createEngineContext();
   let pairedGain = 0;
-  // 512 paired samples: at 128 the simulated gain (~+0.7/game true value) is
-  // within noise of zero; the projection assertion above carries the signal.
   const samples = 512;
   for (let index = 0; index < samples; index++) {
     const seed = fullCourtTestSeed(`loadout-${String(index)}`);

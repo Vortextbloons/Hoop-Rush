@@ -347,7 +347,6 @@ describe('Full Court coaching draft', () => {
     });
     expect(emitted.rotation).toEqual(CUSTOM_PLAN.rotation);
     expect(fullCourtCoachingPlanSchema.parse(emitted)).toEqual(emitted);
-    // Retired settings never mark the normalized plan as unsaved work.
     expect(fullCourtCoachingSignature(emitted)).toBe(fullCourtCoachingSignature(saved));
     expect(fullCourtCoachingSignature({ ...emitted, interfaceLevel: 'quick' })).toBe(
       fullCourtCoachingSignature(emitted),
@@ -541,8 +540,6 @@ describe('Full Court team minutes', () => {
     };
     const view = fullCourtTeamMinutes(draft, ROSTER, CUSTOM_PLAN, health, 11);
 
-    // One recovery day at the engine rate brings 90% load to 55% and sheds
-    // one day of cumulative load (6750 -> 6510) before the fixture.
     expect(view.starters[0]?.health).toEqual({ tone: 'available', label: 'Load 55%' });
     expect(view.starters[1]?.health).toEqual({ tone: 'unavailable', label: 'Out to day 14' });
     expect(view.starters[2]?.health).toBeNull();

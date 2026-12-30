@@ -36,14 +36,8 @@
     label?: string;
     emptyMessage?: string;
     showTags?: boolean;
-    /** Minimum height for the list (and empty state); a number is read as px. */
     minHeight?: string | number | undefined;
-    /** Fixed height for the list (and empty state); a number is read as px. */
     fixedHeight?: string | number | undefined;
-    /**
-     * Replaces the summary/points cells with caller content (e.g. ability
-     * activations). Receives the row and its index, latest first.
-     */
     item?: Snippet<[BroadcastFeedRow, number]> | null;
     periodLabel?: (period: number) => string;
     clockLabel?: (seconds: number) => string;

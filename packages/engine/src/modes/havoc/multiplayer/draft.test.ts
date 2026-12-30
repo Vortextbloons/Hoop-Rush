@@ -132,8 +132,6 @@ function personFixtureCandidates(): SeasonDraftCandidate[] {
       playable: ['PG', 'SG', 'SF', 'PF', 'C'],
       overall: 72,
     }),
-    // Three more PG bodies keep an overall-70s target window legal so the
-    // window algorithm still samples the shared person.
     ...fillerCandidates('p-near', [['PG'], ['PG'], ['PG']], 30, 70),
     ...fillerCandidates('p-fill', POSITION_FILLERS, 10, 60),
   ];
@@ -699,8 +697,6 @@ describe('havoc multiplayer draft', () => {
       );
       const overalls = offer.cards.map((card) => card.source.originalOverall);
       expect(Math.max(...overalls) - Math.min(...overalls)).toBeLessThanOrEqual(6);
-      // The lone overall-1 candidate can never anchor a window with three
-      // offers, so every standard card comes from the 60-64 filler cluster.
       expect(overalls.every((overall) => overall >= 60)).toBe(true);
     }
   });

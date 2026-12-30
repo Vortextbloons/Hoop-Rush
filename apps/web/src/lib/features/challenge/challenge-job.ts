@@ -14,7 +14,6 @@ export interface ChallengeWorkerJobOptions {
   createWorker?: () => Worker;
 }
 
-/** Internal rejection reasons for simulations replaced or stopped by this job. */
 const SUPERSEDED_MESSAGE = 'the challenge simulation was superseded';
 const CANCELLED_MESSAGE = 'the challenge simulation was cancelled';
 
@@ -40,8 +39,6 @@ export class ChallengeWorkerJob implements ChallengeJobPort {
       responseSchema: workerMessageSchema,
       invalidMessage: 'the simulation worker returned an invalid message',
       crashed: 'the simulation worker crashed',
-      // The job historically reused one worker (and one request id) across
-      // simulations until cancelled, so reuse stays enabled here.
     });
   }
 

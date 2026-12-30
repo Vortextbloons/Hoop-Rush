@@ -20,16 +20,11 @@
     offDay = null,
     offDayTitle = undefined,
   }: {
-    /** Every game across the season; bucketed into months by `monthKey`. */
     games: readonly SeasonCalendarGame[];
-    /** Month headers in schedule order (from `buildSeasonMonths`). */
     months: readonly SeasonCalendarMonth[];
-    /** Accessible name for the calendar, e.g. "2024-25 schedule". */
     label?: string;
     onSelectGame?: ((key: string) => void) | undefined;
-    /** Owner rendering for non-game days (practice/rest icons). */
     offDay?: Snippet<[SeasonCalendarOffCell]> | null;
-    /** Optional tooltip copy for non-game days, keyed by month + day. */
     offDayTitle?: (cell: {
       readonly monthKey: string;
       readonly day: number;
@@ -277,9 +272,6 @@
 
 <style>
   .cal {
-    /* Semantic app theme first (orange default, Havoc navy/gold), then shared
-       broadcast tokens, then Rewrite's --rw-* aliases, then literals. Inside
-       .broadcast-root the --color-* vars are remapped to Rewrite lime/obsidian. */
     --cal-line: var(--color-border, var(--bcast-line, var(--rw-line, rgb(255 255 255 / 0.11))));
     --cal-line-soft: var(
       --color-line-soft,
@@ -298,7 +290,6 @@
     --cal-dim: var(--bcast-dim, var(--rw-dim, var(--color-muted-foreground, #6e7584)));
     --cal-lime: var(--color-primary, var(--bcast-accent, var(--rw-lime, #ff7a29)));
     --cal-lime-ink: var(--color-primary-foreground, var(--rw-lime-ink, #221102));
-    /* Venue colors are the shared broadcast blue/crimson in every mode. */
     --cal-home: var(--bcast-home, #0d4b8c);
     --cal-home-bright: var(--bcast-home-bright, #1968b8);
     --cal-away: var(--bcast-away, #8c1631);
@@ -311,7 +302,6 @@
     color: var(--cal-ink);
   }
 
-  /* Month jump chips scroll the one continuous calendar. */
   .cal-jump {
     display: flex;
     gap: 0.3rem;
@@ -389,12 +379,6 @@
     display: none;
   }
 
-  /*
-   * Narrow layout: games are full-width rows; off days flow as compact
-   * inline markers (date + owner icon) between them so practice/rest days
-   * stay visible without a full row each. Modes without an off-day snippet
-   * skip off-day cells so the mobile list stays focused on games.
-   */
   .cal-grid {
     display: flex;
     flex-wrap: wrap;
@@ -594,7 +578,6 @@
     color: #ffffff;
   }
 
-  /* 44px touch targets for jump chips and game rows on narrow screens. */
   @media (max-width: 759px) {
     .cal-jump-btn {
       min-height: 2.4rem;
@@ -607,7 +590,6 @@
     }
   }
 
-  /* Wide layout: one continuous 7-column week grid across the whole season. */
   @media (min-width: 760px) {
     .cal-weekdays {
       position: sticky;
@@ -667,7 +649,6 @@
     .off-slot {
       align-self: flex-end;
     }
-    /* One grid cell per day; same-day games stack as selectable buttons. */
     .cell-game {
       display: flex;
       flex-direction: column;

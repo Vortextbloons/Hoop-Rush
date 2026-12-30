@@ -98,13 +98,6 @@ function valueAtPath(row: unknown, path: readonly unknown[]): unknown {
   return value;
 }
 
-/**
- * Diagnostics for version-literal mismatches (for example a stale
- * `rulesVersion` or `salaryCurveVersion`). Those mean a format or balance
- * change invalidated the save, so callers report `unsupported` instead of
- * `corrupt`; every other parse failure stays corrupt. Shared by the Havoc
- * and Cap Rush adapters, which previously carried identical copies.
- */
 export function versionLiteralDiagnostics(row: unknown, error: unknown): string[] {
   const issues = (error as { issues?: unknown } | null)?.issues;
   if (!Array.isArray(issues)) return [];
@@ -130,14 +123,6 @@ export function versionLiteralDiagnostics(row: unknown, error: unknown): string[
   return [...diagnostics];
 }
 
-/**
- * Parses a stored record, asserting the envelope `expectedVersion` when one
- * is given (nested domain states omit it; their envelope was already
- * checked by the caller). A version mismatch (envelope or nested version
- * literal) is raised through `unsupported`, any other parse failure through
- * `corrupt`, so each mode keeps its own error types and messages while
- * sharing the classification.
- */
 export function parseVersionedRecord<T>(input: {
   schema: ParseableSchema<T>;
   row: unknown;
@@ -162,7 +147,6 @@ export function parseVersionedRecord<T>(input: {
   throw input.corrupt(`${input.label}: ${parsed.error.message}`);
 }
 
-/** Assertion helper bound to one mode's integrity error factory. */
 export type InvariantFunction = (condition: unknown, message: string) => asserts condition;
 
 export function makeInvariant(fail: (message: string) => Error): InvariantFunction {
@@ -171,14 +155,12 @@ export function makeInvariant(fail: (message: string) => Error): InvariantFuncti
   };
 }
 
-/** The `runId` carried by a raw active-run row, or null when absent/unreadable. */
 export function runIdOfRow(row: unknown): string | null {
   if (typeof row !== 'object' || row === null) return null;
   const runId = (row as { runId?: unknown }).runId;
   return typeof runId === 'string' ? runId : null;
 }
 
-/** Reads an optional record and parses it, returning null only when the key is absent. */
 export async function getParsedRecord<T, TKey>(
   table: Pick<Table<T, TKey>, 'get'>,
   key: TKey,
@@ -237,7 +219,6 @@ export interface CommandRowDedupe<TRow> {
   conflict(kind: 'ordinal' | 'identity', row: TRow): Error;
 }
 
-/** Returns the incoming rows that are not already stored, preserving each mode's dedupe rules. */
 export function commandRowsToAppend<TRow>(
   input: CommandRowDedupe<TRow> & {
     existing: readonly TRow[];
@@ -304,7 +285,6 @@ export async function saveActiveVerification<
   }
 }
 
-/** Upserts a result row while retaining the verification flag of the stored row. */
 export async function putResultPreservingVerified<TRow extends { verified: boolean }, TKey>(input: {
   table: Table<TRow, TKey>;
   key: TKey;
@@ -381,7 +361,6 @@ export async function recordSeriesCompletionProfile<TGame extends SeriesGameIden
   await profiles.awardAchievements(bindingId, 'series', seriesAchievements);
 }
 
-/** Rows equal to `value` on `index`, sorted ascending by `sortKey`. */
 export async function rowsWhereEqualsSorted<T, TKey, TInsertType>(
   table: Pick<Table<T, TKey, TInsertType>, 'where'>,
   index: string,
@@ -394,7 +373,6 @@ export async function rowsWhereEqualsSorted<T, TKey, TInsertType>(
     .sortBy(sortKey as keyof T & string);
 }
 
-/** Rows inside a compound-index range, e.g. `[runId+variant+gameNumber]`. */
 export async function compoundRangeRows<T, TKey, TInsertType>(
   table: Pick<Table<T, TKey, TInsertType>, 'where'>,
   index: string,
@@ -404,10 +382,6 @@ export async function compoundRangeRows<T, TKey, TInsertType>(
   return table.where(index).between(lower, upper).toArray();
 }
 
-/**
- * Reads completed-history rows newest first, optionally skipping rows the
- * current save format cannot read (`include`), and parses the survivors.
- */
 export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
   table: Pick<Table<Row, TKey, TInsertType>, 'orderBy'>,
   parse: (row: Row) => Parsed,
@@ -421,7 +395,6 @@ export async function readParsedHistory<Row, Parsed, TKey, TInsertType>(
   return rows.filter((row) => options.include?.(row) ?? true).map((row) => parse(row));
 }
 
-/** The run id named by an active-run pointer row, or null when no pointer exists. */
 export async function loadActiveRunId<T extends { readonly runId: string }, TKey>(
   table: Pick<Table<T, TKey>, 'get'>,
   recordId: TKey,
@@ -431,10 +404,6 @@ export async function loadActiveRunId<T extends { readonly runId: string }, TKey
   return record?.runId ?? null;
 }
 
-/**
- * Sets (or clears, when unchanged) a result row's verified flag inside the
- * caller's transaction. Missing rows are left alone.
- */
 export async function putResultVerifiedFlagIfChanged<TRow extends { verified: boolean }, TKey>(
   table: Pick<Table<TRow, TKey>, 'get' | 'put'>,
   key: TKey,

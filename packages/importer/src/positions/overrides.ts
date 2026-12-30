@@ -19,8 +19,6 @@ export const POSITION_OVERRIDES: Readonly<Record<string, PositionOverride>> = {
   '1450': { primary: 'PF', secondary: ['C'] },
   '922': { primary: 'C', secondary: ['PF'] },
   '78293': { primary: 'C', secondary: ['PF'] },
-  // Shooting guards whose source label is the broad guard group: the group
-  // representative would otherwise list every one of them as a PG.
   '202691': { primary: 'SG', secondary: ['PG'] },
   '2548': { primary: 'SG', secondary: ['PG'] },
   '201935': { primary: 'SG', secondary: ['PG'] },
@@ -64,8 +62,6 @@ export const POSITION_OVERRIDES: Readonly<Record<string, PositionOverride>> = {
   '84': { primary: 'SG', secondary: ['PG'] },
   '137': { primary: 'SG', secondary: ['PG'] },
   '224': { primary: 'SG', secondary: ['SF'] },
-  // Power forwards whose source label is the broad forward group: the group
-  // representative would otherwise list every one of them as a SF.
   '1717': { primary: 'PF', secondary: ['SF'] },
   '252': { primary: 'PF', secondary: ['SF'] },
   '686': { primary: 'PF', secondary: ['SF'] },

@@ -12,7 +12,6 @@ from .config import MAX_RETRIES, RAW_CACHE, RATE_LIMIT_SECONDS
 
 T = TypeVar("T")
 
-# Global rate limiter
 _last_request_time = 0.0
 _rate_lock = threading.Lock()
 _metrics_lock = threading.Lock()
@@ -94,7 +93,7 @@ def with_retry(fn: Callable[[], T], *, paced: bool = True) -> T:
             if attempt > 0:
                 print(f"  [OK] recovered after {attempt} retries")
             return result
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             last_err = exc
             backoff = min(RATE_LIMIT_SECONDS * (2 ** attempt), 30)
             print(f"  ! attempt {attempt + 1} failed: {exc} -- retrying in {backoff:.1f}s")

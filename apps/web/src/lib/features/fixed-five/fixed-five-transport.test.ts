@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-confusing-void-expression -- bun-types@1.4.4 declares .resolves/.rejects matchers as void; Bun docs require awaiting them */
 import { describe, expect, it, mock } from 'bun:test';
 import {
   commandIdSchema,
@@ -402,7 +401,6 @@ describe('fixed-five supabase transport protocol pins', () => {
     expect(channel?.subscribed).toBe(true);
     expect(channel?.postgresHandlers).toEqual([]);
     expect(channel?.broadcastHandlers.map((handler) => handler.event)).toEqual(['room-changed']);
-    // The initial SUBSCRIBED must not double-fire: attach already syncs.
     expect(invalidations).toHaveLength(0);
 
     channel?.triggerBroadcast({ revision: 4 });
@@ -477,7 +475,9 @@ describe('fixed-five supabase transport protocol pins', () => {
     const changed = mock(() => {});
     const failed = mock<(error: Error) => void>(() => {});
     const subscription = transport.subscribe(ROOM_ID, changed, failed);
-    await waitFor(() => expect(harness.channels).toHaveLength(1));
+    await waitFor(() => {
+      expect(harness.channels).toHaveLength(1);
+    });
     const channel = harness.channels[0];
     channel?.triggerStatus('CHANNEL_ERROR');
     expect(failed).toHaveBeenCalledTimes(1);
@@ -492,7 +492,9 @@ describe('fixed-five supabase transport protocol pins', () => {
     const { harness, transport } = setupTransport();
     const invalidated = mock(() => {});
     const subscription = transport.subscribe(ROOM_ID, invalidated);
-    await waitFor(() => expect(harness.channels).toHaveLength(1));
+    await waitFor(() => {
+      expect(harness.channels).toHaveLength(1);
+    });
     harness.channels[0]?.triggerBroadcast({});
     harness.channels[0]?.triggerBroadcast({});
     expect(invalidated.mock.calls.length).toBeGreaterThanOrEqual(2);

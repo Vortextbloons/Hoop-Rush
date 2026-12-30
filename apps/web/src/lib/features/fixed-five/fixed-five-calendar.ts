@@ -9,10 +9,6 @@ import {
   seasonGameDayOffsetForSlot,
 } from '#lib/season-calendar-dates.js';
 
-/**
- * The local player's season calendar for Fixed Five Season mode, folded from
- * the revealed entries (own lane plus the shared head-to-head games).
- */
 export interface FixedFiveCalendarGame extends SeasonCalendarGame {
   readonly gameNumber: number;
   readonly monthKey: string;

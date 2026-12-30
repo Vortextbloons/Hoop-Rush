@@ -129,7 +129,6 @@ export function seriesWinner(scenario: RewriteScenario, series: RewriteSeriesSta
   return seriesWinnerOf(series, seriesNeededWins(scenario, series.round));
 }
 
-/** Home team for a 1-based playoff ordinal: 2-2-1 (bo5) or 2-2-1-1-1 (bo7). */
 export function playoffHomeTeamId(
   scenario: RewriteScenario,
   series: { round: number; highTeamId: string; lowTeamId: string },
@@ -164,11 +163,6 @@ export function computeRewriteStandings(
   state: RewriteRunState,
   scenario: RewriteScenario,
 ): { east: RewriteStandingRowInternal[]; west: RewriteStandingRowInternal[] } {
-  // Shared league totals accumulate wins and points (Rewrite scenarios have
-  // no divisions, so the conference stands in as the alignment division).
-  // Ordering stays Rewrite's historical simple order — win percentage, point
-  // differential, points scored, team id — rather than the league
-  // head-to-head tiebreak chain, so seeded playoffs are unchanged.
   const standings = computeLeagueStandings(
     scenario.teams.map((team) => ({
       teamId: team.teamId,

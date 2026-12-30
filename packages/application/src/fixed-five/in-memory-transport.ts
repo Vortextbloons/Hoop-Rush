@@ -53,18 +53,6 @@ import {
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
 
-/**
- * Fixed Five publishes the shared ordinal-room rejection codes (see
- * `ORDINAL_ROOM_REJECTION_CODES` in the multiplayer series room).
- */
-
-/**
- * Fixed Five validates command identity inside its full-envelope schema, after
- * the size, duplicate, and revision checks; that precedence is its published
- * order. Identity admission is therefore pass-through here, and the envelope
- * adapter in `applyCommand` rejects invalid identities at the payload step,
- * exactly as the hand-rolled checks did.
- */
 const fixedFiveCommandIdSchema: SafeParsedSchema<FixedFiveCommand['commandId']> = {
   safeParse: (value) => ({ success: true, data: value as FixedFiveCommand['commandId'] }),
 };

@@ -56,11 +56,6 @@ export interface FullCourtGamePlanClear {
   readonly pinned: FullCourtPinnedGamePlan;
 }
 
-/**
- * Narrow host port for the browser controller. It receives committed states
- * and publishes them, but the advancement, accounting, and stop policy stays
- * here.
- */
 export interface FullCourtAdvanceObserver {
   readonly isActive: () => boolean;
   readonly stopRequested: () => boolean;
@@ -93,7 +88,6 @@ export interface FullCourtAdvanceRequest {
   readonly season: FullCourtAdvanceSeasonState;
   readonly playoffs: FullCourtAdvancePlayoffState | null;
   readonly pinned: FullCourtPinnedGamePlan;
-  /** Purchased run perks projected onto each user game in this batch. */
   readonly perkEffects?: FullCourtPerkEffects;
 }
 
@@ -102,17 +96,8 @@ export type FullCourtAdvanceOutcome =
   | { readonly kind: 'decision'; readonly reason: 'rest-conflict' | 'confirm-forfeit' }
   | { readonly kind: 'stale' };
 
-/**
- * Browser-free regular-season and playoff batch coordinator. Existing
- * application commands own per-step persistence; this session owns the batch
- * loop, user/bracket accounting, pinned plan scope, and stop policy.
- */
 export class FullCourtAdvanceSession {
   readonly #dependencies: FullCourtAdvanceSessionDependencies;
-  /**
-   * The next-round series whose opponent change was already surfaced. It lets
-   * the next sim play that series instead of stopping on the same boundary.
-   */
   #controlReturnedForSeriesId: string | null = null;
 
   constructor(dependencies: FullCourtAdvanceSessionDependencies) {

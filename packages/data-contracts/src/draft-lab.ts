@@ -138,7 +138,6 @@ export const lotteryRevealEntrySchema = z.object({
   teamId: franchiseIdSchema,
   displayName: z.string().min(1).max(64),
   oddsPct: z.number().min(0).max(100),
-  // preLotterySlot - finalPick: positive means the team jumped up the board.
   movement: z.number().int(),
 });
 export type LotteryRevealEntry = z.infer<typeof lotteryRevealEntrySchema>;
@@ -221,8 +220,6 @@ export const draftNightGradingEntrySchema = z.object({
   prospectId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
   trueRank: z.number().int().min(1),
-  // Positive magnitude within its list: for reaches trueRank - pickNumber,
-  // for steals pickNumber - trueRank.
   delta: z.number().int(),
 });
 export type DraftNightGradingEntry = z.infer<typeof draftNightGradingEntrySchema>;

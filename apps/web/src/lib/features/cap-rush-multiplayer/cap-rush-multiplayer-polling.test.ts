@@ -54,19 +54,15 @@ describe('cap rush polling cadence', () => {
     const startedAt = controller.nowMs;
     controller.start();
 
-    // The 1 s clock keeps updating nowMs, but the network fallback is 10 s now
-    // (broadcast handles real-time wake-ups), so no tick fires in the first 3 s.
     vi.advanceTimersByTime(3_000);
     expect(tick).toHaveBeenCalledTimes(0);
     expect(controller.nowMs).toBeGreaterThanOrEqual(startedAt + 3_000);
 
-    // Visible fallback cadence: one tick every 10 s.
     vi.advanceTimersByTime(7_000);
     expect(tick).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(20_000);
     expect(tick).toHaveBeenCalledTimes(3);
 
-    // A hidden tab keeps its clock ticking every second but polls far less often (30 s).
     const beforeHidden = controller.nowMs;
     documentStub.setHidden(true);
     documentStub.dispatchVisibilityChange();
@@ -76,7 +72,6 @@ describe('cap rush polling cadence', () => {
     vi.advanceTimersByTime(20_000);
     expect(tick).toHaveBeenCalledTimes(4);
 
-    // Returning to the tab refreshes immediately, then resumes the 10 s cadence.
     documentStub.setHidden(false);
     documentStub.dispatchVisibilityChange();
     expect(tick).toHaveBeenCalledTimes(5);
@@ -130,12 +125,9 @@ describe('cap rush polling cadence', () => {
     });
     controller.start();
 
-    // One clock tick (1 s) is enough to close the due auction, long before the
-    // 10 s fallback poll would fire.
     vi.advanceTimersByTime(1_000);
     expect(closeDueAuctions).toHaveBeenCalledTimes(1);
 
-    // With no deadline due, the clock alone never triggers a network refresh.
     vi.advanceTimersByTime(5_000);
     expect(closeDueAuctions).toHaveBeenCalledTimes(1);
     expect(refresh).not.toHaveBeenCalled();

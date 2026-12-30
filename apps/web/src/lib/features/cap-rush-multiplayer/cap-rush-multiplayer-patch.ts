@@ -45,10 +45,6 @@ function seasonPatch(
   };
 }
 
-/**
- * Builds a compact delta from `base` to `next`. Unchanged top-level fields (including the large
- * locked inputs and recruitment market) are omitted entirely.
- */
 export function createCapRushMultiplayerStatePatch(
   base: CapRushMultiplayerState,
   next: CapRushMultiplayerState,

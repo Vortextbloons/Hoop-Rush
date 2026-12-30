@@ -1,8 +1,3 @@
-/**
- * Pure multiplayer achievement evaluation. Callers supply finished-room facts;
- * this module never reads saves, clocks, RNG, or display names.
- */
-
 export type MultiplayerSeatId = 'p1' | 'p2';
 
 export const MULTIPLAYER_ACHIEVEMENT_IDS = [
@@ -26,21 +21,16 @@ export interface MultiplayerAchievement {
 }
 
 export interface SeriesGameFact {
-  /** 1-based game number inside the best-of-seven series. */
   gameNumber: number;
   winner: MultiplayerSeatId;
   homeScore: number;
   awayScore: number;
 }
 
-/** A rematch link captured only from explicit room commands, never inferred. */
 export interface ExplicitRematchFact {
   previousSeriesId: string;
-  /** Result of the prior series for the evaluated participant. */
   previousOutcome: 'won' | 'lost';
-  /** Stable opposing-player identity; never a display name. */
   previousOpponentPlayerId: string;
-  /** Both seats explicitly requested and confirmed the rematch. */
   accepted: boolean;
 }
 
@@ -48,9 +38,7 @@ export interface SeriesAchievementFacts {
   seriesId: string;
   participantId: MultiplayerSeatId;
   games: readonly SeriesGameFact[];
-  /** Average original OVR of each five before mode modifiers. */
   averageOriginalOverall: Readonly<Record<MultiplayerSeatId, number>>;
-  /** Stable opposing-player identity when the room recorded one; never a display name. */
   opponentPlayerId?: string;
   rematch?: ExplicitRematchFact | null;
 }
@@ -58,7 +46,6 @@ export interface SeriesAchievementFacts {
 export interface SharedSeasonAchievementFacts {
   wins: number;
   losses: number;
-  /** The shared season was played with another human player. */
   sharedWithHuman: boolean;
 }
 
@@ -88,8 +75,6 @@ export type MultiplayerAchievementFacts =
   | { kind: 'cap-rush'; capRush: CapRushMultiplayerAchievementFacts };
 
 const UPSET_OVR_GAP = 6;
-// Averages can be fractional, so an exact gap can land just below six in
-// binary floating point.
 const AVERAGE_COMPARISON_EPSILON = 1e-9;
 const MONEYBALL_SPEND_GAP_DOLLARS = 20_000_000;
 

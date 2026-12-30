@@ -4,10 +4,6 @@ import {
 } from '@hoop-rush/data-contracts';
 import { capRushSalaryDollars } from '../salary.ts';
 
-/**
- * Multiplayer minimum bid: the solo era-adjusted salary discounted after the fact.
- * The 90-overall cliff is intentional product behavior.
- */
 export function capRushMultiplayerMinimumBidDollars(
   originalOverall: number,
   seasonKey: string,

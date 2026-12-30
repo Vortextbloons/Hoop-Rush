@@ -271,12 +271,6 @@ export interface GamecastBattleAbilityFeed {
   readonly count: number;
 }
 
-/**
- * A monotonic cursor over one broadcast's ability feed. Playback reveals items
- * in order, so each advance appends only the new ability lines instead of
- * rescanning the visible prefix. The retained lines stay bounded; `count` keeps
- * the total number of activations shown.
- */
 export interface GamecastBattleAbilityCursor {
   abilitiesAt(visibleCount: number): GamecastBattleAbilityFeed;
 }
@@ -313,13 +307,11 @@ class AbilityAppender implements GamecastBattleAbilityCursor {
       if (this.lines.length > ABILITY_LINE_LIMIT) this.lines.shift();
     }
     this.revealed = revealedCount;
-    // Publish a snapshot so reactive consumers see a new value each advance.
     this.feed = { lines: [...this.lines], count: this.count };
     return this.feed;
   }
 }
 
-/** Create a resettable ability cursor for one broadcast. */
 export function gamecastBattleAbilityCursor(
   output: GamecastBattleOutput,
   items: readonly GamecastBattlePlaybackItem[],
@@ -346,15 +338,6 @@ export interface GamecastBattleVisibleState {
   scoring: HavocBattleScoringEntry[];
 }
 
-/**
- * A fold cursor over one tape's playback items.
- *
- * Playback advances forward almost every frame, so folding only the newly
- * revealed items keeps each frame proportional to the advance instead of the
- * whole visible prefix. A backward seek (or a new tape) resets and rebuilds.
- * The returned arrays grow in place; callers treat them as read-only and
- * compare them by identity only to detect a reset.
- */
 export interface GamecastBattlePlaybackFold {
   visibleAt(visibleCount: number): GamecastBattleVisibleState;
 }
@@ -438,7 +421,6 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
     };
   }
 
-  /** Discard the fold and replay the prefix from the start. */
   private rebuild(count: number): GamecastBattleVisibleState {
     this.homeScore = 0;
     this.awayScore = 0;
@@ -485,7 +467,6 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
       awayScore: this.awayScore,
       period: this.period,
       clockSeconds: this.clockSeconds,
-      // Snapshot the arrays so a later fold never mutates a shared view.
       events: this.events,
       scoring: this.scoring,
     };
@@ -493,14 +474,6 @@ class IncrementalFold implements GamecastBattlePlaybackFold {
   }
 }
 
-/**
- * Create a resettable fold cursor for one tape.
- *
- * Prefer this over repeated {@link gamecastBattleVisibleState} calls when
- * playback advances monotonically: each advance processes only newly revealed
- * items. Backward seeks rebuild from zero, which keeps the result identical to
- * the full fold.
- */
 export function gamecastBattlePlaybackFold(
   items: readonly GamecastBattlePlaybackItem[],
 ): GamecastBattlePlaybackFold {
@@ -564,11 +537,6 @@ export function gamecastBattleFeedLines(
   return new FeedAppender(output, items).linesAt(visibleCount);
 }
 
-/**
- * A monotonic cursor over one broadcast's scoring feed. Playback reveals items
- * in order, so each advance appends only the new scoring entries instead of
- * rescanning the visible prefix.
- */
 export interface GamecastBattleFeedCursor {
   linesAt(visibleCount: number): GamecastBattleFeedLine[];
 }
@@ -598,12 +566,10 @@ class FeedAppender implements GamecastBattleFeedCursor {
       if (line !== null) this.lines.push(line);
     }
     this.revealed = count;
-    // Publish a snapshot so reactive consumers see a new value each advance.
     return (this.lines = [...this.lines]);
   }
 }
 
-/** Create a resettable feed cursor for one broadcast. */
 export function gamecastBattleFeedCursor(
   output: GamecastBattleOutput,
   items: readonly GamecastBattlePlaybackItem[],

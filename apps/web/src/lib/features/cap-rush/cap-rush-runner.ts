@@ -51,8 +51,6 @@ function defaultWorker(): Worker {
 
 export class CapRushRunner {
   private readonly transport: StreamingWorkerRunner<CapRushWorkerMessage>;
-  // Key (run id) the current worker has hydrated; failure terminates the
-  // worker, so the next job must carry the lock again (see runJob).
   private readonly hydrated = new LockCache<boolean>();
   private workerGeneration = 0;
 
@@ -161,8 +159,6 @@ export class CapRushRunner {
   }
 
   private async runJob<TComplete>(input: RunJobInput<TComplete>): Promise<TComplete> {
-    // Reject concurrent jobs before touching hydration state: the active
-    // worker is still valid and keeps its lock.
     if (this.transport.busy) throw new Error(input.concurrentMessage);
     const generation = this.workerGeneration;
     try {

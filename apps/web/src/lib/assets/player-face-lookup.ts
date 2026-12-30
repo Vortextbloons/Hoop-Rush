@@ -15,18 +15,13 @@ export interface PlayerFaceLookupQuery {
 }
 
 export interface PlayerFaceIndex {
-  /** Faces keyed by the catalog version id derived from the player's season tuple. */
   readonly byVersion: ReadonlyMap<string, PlayersIndexEntry>;
-  /** First indexed face per person, used when a version cannot be resolved. */
   readonly byPlayerId: ReadonlyMap<string, PlayersIndexEntry>;
-  /** First indexed face per display name, used by callers without a person id. */
   readonly byDisplayName: ReadonlyMap<string, PlayersIndexEntry>;
-  /** Full catalog list for franchise/season-scoped fallback when version id is absent. */
   readonly entries: readonly PlayersIndexEntry[];
 }
 
 export interface ResolvePlayerFaceOptions {
-  /** Allow matching by displayName when playerId is absent. */
   readonly fallbackToDisplayName?: boolean;
 }
 
@@ -50,7 +45,6 @@ export function playerFaceIndex(playersIndex: PlayersIndex): PlayerFaceIndex {
 
 export const playerFaces = cachedAssets(async () => playerFaceIndex(await getPlayersIndex()));
 
-/** Resolves a version-specific face first, then optional franchise/season, then person. */
 export function resolvePlayerFace(
   index: PlayerFaceIndex,
   query: PlayerFaceLookupQuery,

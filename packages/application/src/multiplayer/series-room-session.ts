@@ -76,13 +76,6 @@ export interface SeriesRoomSessionDeps<
   rememberRematch?: (previousRoomId: string, membership: TMembership) => Promise<void>;
 }
 
-/**
- * Series execution on top of the shared synchronization base: game simulation
- * pipeline, negotiate-and-confirm, readiness, deadline recovery, and
- * automatic rematch creation. Havoc owns only its draft rules and command
- * payloads; modes whose execution diverges (Fixed Five) build on `RoomSession`
- * directly instead of implementing these hooks as no-ops.
- */
 export interface SeriesRoomModel extends RoomSessionModel {
   output: SeriesGameOutput;
   payload: unknown;
@@ -144,18 +137,8 @@ export abstract class SeriesRoomSession<
     return false;
   }
 
-  /**
-   * Produce one game's output for a game number.
-   *
-   * This is the only part of the simulation pipeline that differs between
-   * series modes. Havoc builds both teams from the draft. Everything
-   * around it — attachment checks, phase gating, job de-duplication, persistence
-   * before publication, cancellation, and error reporting — is identical and
-   * is composed here through `GameExecution`.
-   */
   protected abstract simulateGame(gameNumber: number): Promise<TMode['output']>;
 
-  /** Persist a freshly simulated output before it may be published. */
   protected abstract persistOutput(output: TMode['output']): Promise<void>;
 
   protected override applySnapshot(snapshot: TMode['snapshot'], publish = true): void {
@@ -233,22 +216,11 @@ export abstract class SeriesRoomSession<
     if (attachment?.current()) this.completedPersisted = true;
   }
 
-  /**
-   * Run, persist, and publish the current game exactly once.
-   *
-   * `GameExecution` enforces the order for both modes: output is
-   * persisted before publication, publication is gated on the attachment still
-   * being current, and a failure never publishes a partial result. Cancellation
-   * (`attachment.current()` becoming false) abandons the job without undoing an
-   * already committed game — resume re-reads the durable cursor to decide
-   * whether another job is needed.
-   */
   protected override async runGamePipeline(): Promise<void> {
     const attachment = this.attachment;
     if (!attachment?.current()) return;
     const snapshot = this.snapshot;
     if (!snapshot || !this.roomId) return;
-    // `currentGameNumber` already encodes the series check for each mode.
     const gameNumber = this.currentGameNumber();
     if (gameNumber === null) return;
     if (

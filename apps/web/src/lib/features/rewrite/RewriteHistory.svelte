@@ -106,7 +106,6 @@
 </script>
 
 <div class="grid gap-3.5 text-[var(--rw-ink)]">
-  <!-- Dramatic Top Broadcast Banner: Your Run vs Real History -->
   <header
     class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3.5 rounded border border-[var(--rw-line)] bg-[radial-gradient(60%_120%_at_8%_0%,color-mix(in_oklab,var(--rw-accent)_24%,transparent)_0%,transparent_65%),#14151c] px-4 py-3.5"
   >
@@ -192,7 +191,6 @@
   <div
     class="grid gap-3.5 min-[1024px]:grid-cols-[minmax(0,1.35fr)_minmax(20rem,0.92fr)] min-[1024px]:items-start"
   >
-    <!-- LEFT: Rich Broadcast Story Ledger -->
     <Panel as="section" padding="sm" aria-labelledby="rw-history-story-title">
       <div class="bcast-panel-head">
         <div>
@@ -207,7 +205,6 @@
         <span class="bcast-chip">{filteredMoments.length} ENTRIES</span>
       </div>
 
-      <!-- Filter Chips -->
       {#if allMoments.length > 0}
         <div class="mb-3.5 flex flex-wrap gap-1" role="group" aria-label="Filter season moments">
           {#each [{ id: 'all', label: 'All' }, { id: 'streak', label: 'Streaks' }, { id: 'breakout', label: 'Breakouts' }, { id: 'comeback', label: 'Comebacks' }, { id: 'record-chase', label: 'Records' }, { id: 'playoff', label: 'Playoffs' }] as f (f.id)}
@@ -285,9 +282,7 @@
       {/if}
     </Panel>
 
-    <!-- RIGHT: Dramatic Gold-Lit Benchmark Poster + Record Book -->
     <aside class="grid min-w-0 gap-3.5">
-      <!-- Real History Poster Card (with transparent cutout star!) -->
       <section class="rw-wall" aria-labelledby="rw-archive-title">
         <div class="rw-wall-stage">
           <div class="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
@@ -398,7 +393,6 @@
         </div>
       </section>
 
-      <!-- Completed Attempts Record Book -->
       <Panel as="section" padding="sm" aria-labelledby="rw-attempts-title">
         <div class="bcast-panel-head">
           <div>
@@ -483,7 +477,6 @@
 </div>
 
 <style>
-  /* Season-story timeline rail + kind-tinted nodes/cards (genuinely unique) */
   .rw-tl-item {
     display: grid;
     grid-template-columns: 1.85rem minmax(0, 1fr);
@@ -573,7 +566,6 @@
   .rw-tl-item[data-kind='injury-crisis'] .rw-tl-card {
     border-left-color: #ef4444;
   }
-  /* Gold-lit "History on the Wall" poster frame + stage */
   .rw-wall {
     overflow: hidden;
     border: 1px solid rgb(245 184 46 / 0.45);

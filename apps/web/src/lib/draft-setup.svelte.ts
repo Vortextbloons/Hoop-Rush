@@ -87,13 +87,6 @@ export interface ManifestIndexHandlers {
   onIndexError: (message: string) => void;
 }
 
-/**
- * Loads the manifest and players index every draft surface needs, with the
- * cancellation discipline the route pages used to hand-roll twice: a
- * cancelled or superseded load never writes state. The returned function
- * cancels; keep it and call it before starting a replacement load (retries)
- * and from the effect cleanup.
- */
 export function loadManifestAndIndex(handlers: ManifestIndexHandlers): () => void {
   let cancelled = false;
   getManifest().then(

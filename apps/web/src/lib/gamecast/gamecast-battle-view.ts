@@ -9,15 +9,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { GamecastBattleVisibleState } from './gamecast-battle-playback';
 
-/**
- * Playback line derivation for neutral home/away battle broadcasts.
- *
- * Havoc multiplayer and Cap Rush render `HavocBattleResult`/`HavocBattleTape` output, which is a
- * different shape from the five-man `GamecastBroadcast` tape. These helpers fold the visible
- * playback state into per-instance box lines (starters, replacements, clones), keep team bonuses
- * separate, and preserve negative scoring totals. Nothing here depends on the room or mode.
- */
-
 export interface GamecastBattleParticipantLine {
   instanceId: string;
   sourcePlayerId?: string;
@@ -168,23 +159,12 @@ function foldEventInto(
   }
 }
 
-/**
- * Incremental live-box fold interface shared by both playback paths.
- */
 export interface GamecastBattleLiveBoxFold {
   boxesAt(visible: GamecastBattleVisibleState): GamecastBattleSideBox[];
 }
 
 type SideResolver = (instanceId: string) => GamecastBattleParticipantLine;
 
-/**
- * One fold over a battle's events and scoring.
- *
- * Recorded broadcasts reveal items in order, so the folder keeps its line maps
- * and folds only newly appended entries. The streaming path pushes individual
- * events and scoring entries as its cursor advances. Both share this core, so
- * the live boxes agree no matter which path produced the visible window.
- */
 class BattleBoxLines {
   private readonly lines = new Map<HavocHomeAway, Map<string, GamecastBattleParticipantLine>>();
   private bonuses = new Map<HavocHomeAway, number>();
@@ -257,14 +237,6 @@ class BattleBoxLines {
   }
 }
 
-/**
- * Incremental live-box fold over a visible window.
- *
- * The visible state exposes its events and scoring as arrays the playback fold
- * grows in place, so each frame can fold only the newly revealed entries. A
- * backward seek rebuilds those arrays, which the identity check below treats as
- * a reset; the result stays identical to folding the whole window from zero.
- */
 class LiveBoxFolder implements GamecastBattleLiveBoxFold {
   private readonly result: Pick<HavocBattleResult, 'home' | 'away'>;
   private readonly lines: BattleBoxLines;
@@ -306,7 +278,6 @@ class LiveBoxFolder implements GamecastBattleLiveBoxFold {
   }
 }
 
-/** Box lines folded from the visible playback window. */
 export function gamecastBattleLiveBoxes(
   result: Pick<HavocBattleResult, 'home' | 'away'>,
   visible: GamecastBattleVisibleState,
@@ -314,17 +285,12 @@ export function gamecastBattleLiveBoxes(
   return gamecastBattleLiveBoxFold(result).boxesAt(visible);
 }
 
-/**
- * Create a resettable fold cursor for live boxes. Reuse one per broadcast so
- * each frame processes only newly revealed playback items.
- */
 export function gamecastBattleLiveBoxFold(
   result: Pick<HavocBattleResult, 'home' | 'away'>,
 ): GamecastBattleLiveBoxFold {
   return new LiveBoxFolder(result);
 }
 
-/** Final box lines copied from the completed result, including negative participant totals. */
 export function gamecastBattleFinalBoxes(
   result: Pick<HavocBattleResult, 'home' | 'away'>,
 ): GamecastBattleSideBox[] {

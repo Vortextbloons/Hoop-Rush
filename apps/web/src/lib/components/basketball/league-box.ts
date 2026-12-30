@@ -1,4 +1,3 @@
-/** Normalized team box consumed by LeagueBoxScore. */
 export interface LeagueBoxTeam<Row> {
   readonly teamId: string;
   readonly displayName: string;

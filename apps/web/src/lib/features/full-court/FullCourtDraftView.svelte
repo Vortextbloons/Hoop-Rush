@@ -159,8 +159,6 @@
   const scoutingOwned = $derived(
     (draft.reports ?? []).some((report) => report.kind === 'player-scouting'),
   );
-  // Detail is withheld while the draft is live; the season player sheet keeps
-  // the same scouting gate for the run.
   const draftScoutingLocked = $derived(draft.stage === 'drafting' && !scoutingOwned);
   const profileTabs = $derived<ProfileTab[]>(
     draftScoutingLocked ? ['details'] : ['details', 'tendencies', 'ratings'],
@@ -434,7 +432,6 @@
 </DialogShell>
 
 {#if selectedProfile !== null}
-  <!-- No apron tab: Cap Rush's apron view keys off its fixed cap constants, not this draft's pinned money. -->
   <PlayerProfileDialog
     profile={selectedProfile.view}
     face={selectedProfile.face}

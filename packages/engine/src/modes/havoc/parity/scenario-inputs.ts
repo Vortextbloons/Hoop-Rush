@@ -25,12 +25,6 @@ import {
   seedFromString,
 } from '@hoop-rush/test-fixtures';
 
-/**
- * Deterministic scenario inputs shared by the parity fixtures, the parity
- * test, and the legacy-vs-migrated benchmark. Nothing here imports the live
- * simulation runtime, so the inputs stay valid across the port.
- */
-
 export type ParityScenarioKind = 'solo' | 'battle';
 
 export interface ParityApron {
@@ -424,7 +418,6 @@ export const PARITY_SCENARIOS: readonly ParityScenario[] = [
   },
 ];
 
-/** Deterministic candidate seeds used when the capture harness searches for a feature. */
 export function searchSeed(prefix: string, index: number): string {
   return `${prefix}-${String(index)}`;
 }

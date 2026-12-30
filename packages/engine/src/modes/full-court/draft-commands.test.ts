@@ -566,7 +566,6 @@ describe('full court seeded finite draft pool', () => {
     const poolVersion = setup.state.pool?.poolVersion;
     if (poolVersion === undefined) throw new Error('Expected a seeded draft pool');
 
-    // A pool of only the 6 most expensive players in the pool cannot be cheaper than the global catalog.
     const poolPlayers = fullCourtEligibleCandidates(setup.index, setup.state)
       .slice()
       .sort((a, b) => b.originalOverall - a.originalOverall)

@@ -15,7 +15,6 @@ export const OFFSEASON_MOTIVATION_LABELS: Readonly<Record<OffseasonMotivation, s
 };
 
 export interface ProjectedRole {
-  /** 1 = first option, 4 = fourth option, 5 = fifth option or deeper bench. */
   readonly rotationRank: number;
   readonly projectedMinutes: number;
   readonly usageRate: number;
@@ -90,10 +89,6 @@ export function roleUtilityFor(role: ProjectedRole): number {
   return round1(rankScore * 0.55 + usageScore * 0.25 + minutesScore * 0.2);
 }
 
-/**
- * Approximate championship equity from regular-season wins. A 58-win team
- * lands around 35% title odds, while a 28-win team sits near 1%.
- */
 export function championshipOddsFromWins(wins: number): number {
   const clamped = clamp(wins, 0, 82);
   const z = (clamped - 52) / 7;
@@ -113,12 +108,9 @@ export function motivationWeightsFor(
 ): Record<OffseasonMotivation, number> {
   const age = player.age;
   const overall = player.overall;
-  // Ring-chasing is a veteran story: prime stars (85+ under 32) rarely roll it, and the
-  // money floor in scoreOffer stops the rare roll from becoming a minimum-salary contract.
   const ringBase = round2(1.2 + Math.max(0, age - 27) * 1.7 + (overall >= 80 ? 0.5 : 0));
   const ringChaser = age < 24 ? 0 : overall >= 85 && age < 32 ? round2(ringBase * 0.3) : ringBase;
   return {
-    // Young players chase money/role/loyalty first; ring chasing starts once entering prime vet years.
     'ring-chaser': ringChaser,
     'bag-chaser': round2(
       2.5 + Math.max(0, overall - 65) * 0.16 + (age >= 24 && age <= 31 ? 1.5 : 0),
@@ -173,18 +165,6 @@ export interface MotivationWeights {
   readonly loyaltyBonusMillions: number;
 }
 
-/**
- * Utility weights in "guaranteed-million equivalents" so each motivation's
- * decision math is explicit and inspectable.
- *
- * - Ring Chaser: title odds are worth up to ~$147M equivalent, enough for a
- *   veteran to take a Taxpayer MLE or minimum to join a true contender.
- * - Bag Chaser: only guaranteed money matters.
- * - Spotlight Seeker: role/usage is worth up to ~$130M equivalent, so a
- *   starring role beats a 4th-option role even on a great team.
- * - Loyalist: the current franchise gets a ~$55M-equivalent home bonus while
- *   patience is Content (>= 65).
- */
 export const OFFSEASON_MOTIVATION_WEIGHTS: Readonly<
   Record<OffseasonMotivation, MotivationWeights>
 > = {
@@ -232,9 +212,7 @@ export interface FreeAgentEvaluationPlayer {
   readonly overall: number;
   readonly motivation: OffseasonMotivation;
   readonly incumbentTeamId: string | null;
-  /** Incumbent-team patience; below Content (65) breaks the Loyalist discount. */
   readonly franchisePatience?: number;
-  /** Market-expected first-year salary; primes the money floor for prime stars (see scoreOffer). */
   readonly expectedAnnualSalaryDollars?: number;
 }
 
@@ -249,7 +227,6 @@ export interface OfferScoreBreakdown {
   readonly titleScore: number;
   readonly roleScore: number;
   readonly loyaltyScore: number;
-  /** Prime-star money-floor penalty subtracted from the total (0 when no floor applies). */
   readonly moneyFloorPenalty: number;
   readonly totalScore: number;
   readonly titleOdds: number;
@@ -283,11 +260,6 @@ function teamNameOf(team: FreeAgentOfferTeam): string {
   return team.displayName ?? team.teamId;
 }
 
-/**
- * Fraction of expected annual salary a player insists on before non-financial
- * motives (title, role, loyalty) can outweigh money. Prime stars demand real
- * money; veterans 34+ may chase a ring for a minimum.
- */
 export function discountToleranceForAge(age: number): number {
   if (age >= 34) return 0;
   if (age >= 32) return 0.3;
@@ -295,13 +267,6 @@ export function discountToleranceForAge(age: number): number {
   return 0.6;
 }
 
-/**
- * Score penalty (in guaranteed-million equivalents) for offers below the
- * prime-star money floor. Only applies to 82+ OVR players when the market
- * expected salary is known; the penalty scales with the guaranteed-dollar
- * shortfall so a veteran-minimum cannot outscore a market offer on title
- * odds alone, while a 55%-of-market contender deal still can.
- */
 export function primeStarMoneyFloorPenalty(
   player: {
     readonly age: number;
@@ -340,7 +305,6 @@ function scoreOffer(
   const moneyScore = round2(guaranteedMillions * weights.moneyWeight);
   const yearsScore = round2(securityYears * weights.yearsWeight);
   const titleScore = round2(titleOdds * weights.titleWeightMillions);
-  // Dampen role/usage premiums for older veterans so they don't take 50% pay cuts to lead a team.
   const ageRoleScale = player.age <= 30 ? 1 : player.age <= 32 ? 0.55 : 0.22;
   const roleScore = round2((roleUtility / 100) * weights.roleWeightMillions * ageRoleScale);
   const loyaltyScore = loyaltyApplied ? weights.loyaltyBonusMillions : 0;
@@ -471,12 +435,6 @@ export function describeSigningReason(
   );
 }
 
-/**
- * Evaluates competing free-agent offers with the player's motivation weights
- * and returns the winner, runner-up, full score breakdowns, and a one-line
- * factual reason. Ties break deterministically (guaranteed money, years, AAV,
- * team id, offer id).
- */
 export function evaluateFreeAgentOffers(input: {
   readonly player: FreeAgentEvaluationPlayer;
   readonly offers: readonly FreeAgentOfferCandidate[];

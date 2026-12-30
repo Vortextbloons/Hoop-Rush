@@ -37,9 +37,7 @@
       .then((loaded) => {
         if (mounted) loadedArt = loaded;
       })
-      .catch(() => {
-        // Portraits are optional; the initials fallback stays visible.
-      });
+      .catch(() => {});
     return () => {
       mounted = false;
     };

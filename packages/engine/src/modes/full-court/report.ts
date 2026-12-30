@@ -29,20 +29,6 @@ import {
   type FullCourtLineupRowAccumulator,
 } from './lineup-facts.ts';
 
-/**
- * Full-game reporting for Full Court.
- *
- * Lineup rows are built from the game's recorded lineup stints and the
- * possession tape. Stints own minutes and the unit on the floor; the tape owns
- * the exact offensive and defensive possessions and points, so a unit that is
- * reassembled later is still one row and a unit that changes while the opponent
- * substitutes is not credited with another unit's possessions.
- */
-
-/**
- * Provisional ranking floor from Phase 4: ratings are shown with their sample,
- * and a unit below this many possessions is not ranked as a reliable unit.
- */
 export const FULL_COURT_LINEUP_SAMPLE_POSSESSIONS = 100;
 
 export type FullCourtReportSide = 'home' | 'away';
@@ -56,14 +42,11 @@ type FullCourtScoreLike = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId'
 export interface FullCourtUserGameView {
   readonly userSide: FullCourtReportSide;
   readonly opponentTeamId: string;
-  /** Zero for forfeits; played games carry the recorded side totals. */
   readonly userPoints: number;
   readonly opponentPoints: number;
-  /** Null only for a double forfeit; forfeits resolve to wins or losses otherwise. */
   readonly won: boolean | null;
 }
 
-/** Orients a score for a participating user team; callers filter non-user games first. */
 export function fullCourtUserGameView(
   score: FullCourtScoreLike,
   userTeamId: string,
@@ -93,7 +76,6 @@ export function fullCourtUserGameView(
   };
 }
 
-/** Visits home then away box lines for a played score that carries player stats. */
 export function forEachFullCourtPlayerStatLine(
   score: FullCourtScoreLike,
   visit: (teamId: string, line: FullCourtPlayerGameStats) => void,
@@ -104,7 +86,6 @@ export function forEachFullCourtPlayerStatLine(
   for (const line of outcome.playerStats.away) visit(score.awayTeamId, line);
 }
 
-/** Stable unordered identity for an on-court unit: sorted player ids joined with `|`. */
 export function fullCourtLineupKey(playerIds: readonly string[]): string {
   if (playerIds.length === 0) throw new Error('Full Court lineup requires at least one player');
   if (new Set(playerIds).size !== playerIds.length) {
@@ -118,7 +99,6 @@ export interface FullCourtReportedPlayer {
   readonly displayName: string;
 }
 
-/** Shared core metrics for game and season lineup rows built from recorded facts. */
 export function fullCourtLineupCoreRow(
   key: string,
   input: Omit<FullCourtLineupRowAccumulator, 'key'>,
@@ -154,24 +134,18 @@ export function fullCourtLineupCoreRow(
 }
 
 export interface FullCourtLineupRow {
-  /** Unordered unit identity; stints with the same unit share one row. */
   readonly key: string;
-  /** Sorted player ids that define the identity. */
   readonly playerIds: readonly string[];
-  /** Players in id order, for display only. */
   readonly players: readonly FullCourtReportedPlayer[];
   readonly seconds: number;
   readonly minutes: number;
   readonly offensivePossessions: number;
   readonly defensivePossessions: number;
-  /** Average of the unit's offensive and defensive possessions. */
   readonly pacePossessions: number;
   readonly pointsFor: number;
   readonly pointsAgainst: number;
   readonly netPoints: number;
-  /** True net rating (ORtg - DRtg) per 100 possessions; null when either possession count is zero. */
   readonly netRatingPer100: number | null;
-  /** False below the displayed ranking threshold; the row is still reported. */
   readonly sampleMet: boolean;
 }
 
@@ -184,28 +158,20 @@ export interface FullCourtBenchPlayer {
 }
 
 export interface FullCourtBenchScoring {
-  /** Signed bench subtotal; deductions can make it negative. */
   readonly points: number;
   readonly starterPoints: number;
   readonly teamPoints: number;
-  /** Bench points divided by team points; negative when the bench subtotal is negative. */
   readonly share: number | null;
   readonly minutes: number;
-  /** Only reserves who actually played (positive seconds). */
   readonly players: readonly FullCourtBenchPlayer[];
 }
 
-/**
- * Minimal completed-game facts used by the season summary. Build it with
- * `fullCourtCompletedGameFacts` so it always comes from a verified game report.
- */
 export interface FullCourtCompletedGameFacts {
   readonly gameId: string;
   readonly gameNumber: number;
   readonly teamPoints: number;
   readonly starterPoints: number;
   readonly benchPoints: number;
-  /** Team-level bonus points that belong to no player line. */
   readonly teamBonusPoints: number;
   readonly benchPlayerCount: number;
 }
@@ -223,7 +189,6 @@ export interface FullCourtPlayedGameReport extends FullCourtGameReportBase {
   readonly userPoints: number;
   readonly opponentPoints: number;
   readonly userWon: boolean;
-  /** Team bonus points, which are not part of any player line. */
   readonly teamBonusPoints: number;
   readonly lineupRows: readonly FullCourtLineupRow[];
   readonly bench: FullCourtBenchScoring;
@@ -234,7 +199,6 @@ export interface FullCourtForfeitGameReport extends FullCourtGameReportBase {
   readonly losingSides: readonly FullCourtReportSide[];
   readonly userForfeit: boolean;
   readonly opponentForfeit: boolean;
-  /** Null only for a double forfeit; no points or lineup facts are inferred. */
   readonly userWon: boolean | null;
   readonly lineupRows: readonly [];
   readonly bench: null;
@@ -247,7 +211,6 @@ export interface FullCourtPlayedGameInput {
   readonly gameId: string;
   readonly userSide: FullCourtReportSide;
   readonly result: FullCourtGameResult;
-  /** Required for verified possession and point attribution. */
   readonly tape: readonly FullCourtTapeEvent[];
 }
 
@@ -256,7 +219,6 @@ export interface FullCourtPlayedGameFactsInput {
   readonly gameId: string;
   readonly userSide: FullCourtReportSide;
   readonly result: FullCourtGameResult;
-  /** Compact totals accumulated during simulation, without a playback tape. */
   readonly facts: FullCourtGameLineupFacts;
 }
 
@@ -271,12 +233,10 @@ export interface FullCourtForfeitGameInput {
 export type FullCourtGameReportInput = FullCourtPlayedGameInput | FullCourtForfeitGameInput;
 
 export interface FullCourtGameReportOptions {
-  /** Override the displayed possessed-sample floor, mainly for tests or tuning. */
   readonly sampleThreshold?: number;
 }
 
 export interface FullCourtLineupFactsOptions extends FullCourtGameReportOptions {
-  /** Lower values exercise the transparent cap in tests. */
   readonly maxLineups?: number;
 }
 
@@ -772,12 +732,6 @@ export function buildFullCourtGameReport(
   return input.kind === 'played' ? playedReport(input, options) : forfeitReport(input);
 }
 
-/**
- * Compact season-facing facts for one user game, built from an explicit tape.
- * The full report remains the detailed tape scanner; this keeps only the actual
- * fives and drops the detailed rows. The smallest groups are capped and
- * explicitly counted rather than merged into a synthetic lineup.
- */
 export function buildFullCourtGameLineups(
   input: FullCourtPlayedGameInput,
   options: FullCourtLineupFactsOptions = {},
@@ -791,10 +745,6 @@ export function buildFullCourtGameLineups(
   return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, pairs);
 }
 
-/**
- * The same compact facts, read from the game's accumulated per-lineup totals.
- * Used by season summaries that never build a playback tape.
- */
 export function buildFullCourtGameLineupsFromFacts(
   input: FullCourtPlayedGameFactsInput,
   options: FullCourtLineupFactsOptions = {},
@@ -813,7 +763,6 @@ export function buildFullCourtGameLineupsFromFacts(
   );
 }
 
-/** Maps a verified played report to the minimal facts the season summary accepts. */
 export function fullCourtCompletedGameFacts(
   report: FullCourtGameReport,
 ): FullCourtCompletedGameFacts | null {

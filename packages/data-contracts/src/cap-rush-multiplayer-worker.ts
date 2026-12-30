@@ -64,10 +64,6 @@ const capRushMultiplayerSeasonPatchFieldsSchema = capRushMultiplayerSeasonStateS
   .partial()
   .refine(hasDefinedFields);
 
-/**
- * A compact season delta. Unchanged fields, game history, and playback ACKs are omitted.
- * `append` is only emitted when the base array is an exact prefix of the result array.
- */
 export const capRushMultiplayerSeasonPatchSchema = z.object({
   fields: capRushMultiplayerSeasonPatchFieldsSchema.optional(),
   games: capRushMultiplayerLeagueGamePatchSchema.optional(),
@@ -78,11 +74,6 @@ const capRushMultiplayerStatePatchFieldsSchema = capRushMultiplayerStateSchema
   .partial()
   .refine(hasDefinedFields);
 
-/**
- * A base-digest-bound delta for a projected state. A projection response carries either this
- * patch or the full state, never both. `fields` replaces top-level values; `season` carries a
- * season-only delta so unrelated locked inputs and prior game history are not resent.
- */
 export const capRushMultiplayerStatePatchSchema = z
   .object({
     fields: capRushMultiplayerStatePatchFieldsSchema.optional(),
@@ -108,17 +99,11 @@ export const capRushMultiplayerWorkerRequestSchema = z.discriminatedUnion('kind'
     .extend({
       kind: z.literal('cap-rush-multiplayer-project'),
       verifyLog: z.boolean().optional(),
-      // A warm projector can send only `baseDigest` and commands; a cold or restarted worker
-      // receives the full state. Verification always carries the root state.
       state: capRushMultiplayerStateSchema.optional(),
       baseDigest: z.string().min(1).max(64).optional(),
       commands: z.array(capRushMultiplayerCommandSchema),
-      // The environment is sent once per worker through `hydrate`; keep it optional so the
-      // worker can reuse the adapted catalog across projections.
       environment: capRushMultiplayerWorkerEnvironmentSchema.optional(),
       variant: z.enum(['clash', 'roulette']),
-      // Patch responses are the steady state. A cold worker, cache loss, divergence, or replay
-      // asks for the full snapshot instead.
       response: z.enum(['patch', 'snapshot']).optional(),
     })
     .refine((value) => value.state !== undefined || value.baseDigest !== undefined, {
@@ -198,8 +183,6 @@ export const capRushMultiplayerWorkerErrorMessageSchema = z.object({
 const capRushMultiplayerWorkerProjectionMessageSchema = base
   .extend({
     kind: z.literal('cap-rush-multiplayer-projection'),
-    // A compact response binds to the digest of the state the worker projected from. The full
-    // snapshot form remains the fallback and carries `state` instead of `patch`.
     state: capRushMultiplayerStateSchema.optional(),
     patch: capRushMultiplayerStatePatchSchema.optional(),
     baseDigest: z.string().min(1).max(64).optional(),

@@ -17,14 +17,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 
-/**
- * Pure Cap Rush achievement evaluation.
- *
- * `capRushAchievementFactsFromReport` maps a completed `CapRushReport` plus the
- * locked starting five into the facts below. The evaluator only reads facts and
- * never touches saves, workers, clocks, or RNG.
- */
-
 export const CAP_RUSH_ACHIEVEMENT_IDS = [
   '73-9-hold-my-ring',
   'moneyball',
@@ -49,11 +41,8 @@ export interface CapRushAchievementPlayer {
   slot: Position;
   playerId: string;
   displayName: string;
-  /** Locked pick salary, before any spin purchase. */
   salaryDollars: number;
-  /** Regular-season total points from the report's five player lines. */
   points: number;
-  /** Pre-mutation original Overall from the locked starter source. */
   originalOverall: number | null;
 }
 
@@ -87,9 +76,7 @@ export interface CapRushPostseasonFacts {
 
 export interface CapRushAchievementFacts {
   variant: CapRushVariant;
-  /** Five locked pick salaries, before spin purchases. */
   payrollDollars: number;
-  /** Number of purchased Cap Roulette spins (`spin` plus `additionalSpins`). */
   purchasedSpins: number;
   wins: number;
   losses: number;
@@ -97,7 +84,6 @@ export interface CapRushAchievementFacts {
   postseason: CapRushPostseasonFacts | null;
 }
 
-/** The report fields the achievement facts need. `CapRushReport` satisfies this. */
 export interface CapRushReportSource {
   variant: CapRushVariant;
   payrollDollars: number;
@@ -114,7 +100,6 @@ export interface CapRushReportSource {
   postseason?: CapRushPostseasonFacts | null | undefined;
 }
 
-/** The locked starter fields the achievement facts need. */
 export interface CapRushStarterSource {
   slot: Position;
   source: { originalOverall: number };

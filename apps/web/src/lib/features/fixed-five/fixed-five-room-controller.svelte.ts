@@ -390,7 +390,6 @@ export class FixedFiveRoomController {
     await this.session.start();
   }
 
-  /** Retry opening the room after a failed asset load, without a page reload. */
   async retryLoad(): Promise<void> {
     if (this.disposed) return;
     await this.session.retryStart();

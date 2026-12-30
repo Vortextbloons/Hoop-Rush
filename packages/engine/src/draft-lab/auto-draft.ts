@@ -129,8 +129,6 @@ function scoreCandidate(
     const centerLogjam = rosterCenters + state.draftedCenters;
     if (state.team.hasFranchiseCenter) {
       centerAdjustment -= 8;
-      // A third center behind a franchise anchor is never the pick while a
-      // non-center remains on the board.
       if (centerLogjam >= 2) hardSkip = true;
     }
     const lastTwo = state.draftedPrimaryPositions.slice(-2);
@@ -231,11 +229,6 @@ function compareCandidates(a: CandidateScore, b: CandidateScore): number {
   return 0;
 }
 
-/**
- * Runs an AI draft over the scouted board only: teams see fuzzy forecasts,
- * never the hidden true ratings, so a high-ceiling prospect can fall in a
- * way no omniscient ranking would predict.
- */
 export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
   const states = new Map<string, TeamState>();
   for (const team of input.teams) {
@@ -254,7 +247,6 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
     if (remaining.size === 0) {
       throw new Error(`runAutoDraft: prospect pool exhausted at pick ${String(slot.pickNumber)}`);
     }
-    // Chaos GMs occasionally fall in love with a raw high-upside prospect 5-12 spots down.
     let crushProspectId: string | null = null;
     if (input.seed !== undefined && state.team.gmPersonality === 'chaos') {
       const chaosRng = createRng(

@@ -119,7 +119,6 @@
 </script>
 
 <div class="broadcast-root grid gap-5 text-[var(--rw-ink)]" style={themeVars(featuredScenario)}>
-  <!-- Top Broadcast Wordmark Bar (MyNBA ERAS vibe) -->
   <header class="flex flex-wrap items-center justify-between gap-x-5 gap-y-3">
     <div class="flex flex-wrap items-center gap-x-4.5 gap-y-2.5">
       <span class="inline-flex flex-col items-start leading-[0.85]">
@@ -155,7 +154,6 @@
     </div>
   </header>
 
-  <!-- Active Season Quick-Resume Banner -->
   {#if activeRun !== null && activeScenario !== null}
     {@const team = teamOf(activeScenario, activeScenario.teamId)}
     <section
@@ -420,7 +418,6 @@
       </div>
     {/snippet}
 
-    <!-- Compact Compare Matrix (All Eras at a Glance) -->
     <section class="grid gap-2.5" aria-labelledby="rw-matrix-heading">
       <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
         <h2
@@ -510,7 +507,6 @@
       </div>
     </section>
 
-    <!-- Saved Completed Record Book -->
     {#if completedRuns.length > 0}
       <section class="grid gap-2.5" aria-labelledby="rw-shelf-history-title">
         <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">

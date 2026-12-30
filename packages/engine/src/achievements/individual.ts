@@ -1,13 +1,5 @@
 import type { MadeAttempted, PlayerBoxScore } from '@hoop-rush/data-contracts';
 
-/**
- * Individual stat-line achievement evaluation.
- *
- * Facts are completed-game player lines and completed-season player totals.
- * Havoc is excluded here because its mutations can inflate counting stats; the
- * caller still passes the mode so eligibility stays explicit.
- */
-
 export const INDIVIDUAL_ACHIEVEMENT_IDS = [
   'the-hakeem-special',
   'the-ak-47',
@@ -47,7 +39,6 @@ export interface IndividualGamePlayerLine {
   turnovers: number;
   fieldGoals: MadeAttempted;
   threes: MadeAttempted;
-  /** Made shots in the rim zone. Absent when the mode does not record shot zones. */
   rim?: MadeAttempted;
 }
 
@@ -71,10 +62,6 @@ export interface IndividualSeasonFacts {
   players: readonly IndividualSeasonPlayerFacts[];
 }
 
-/**
- * Modes where individual stat-line records are trusted. Havoc and Sandbox are
- * excluded by product choice; Cap Rush and Full Court are included.
- */
 const CORE_MODES: readonly IndividualAchievementMode[] = [
   'classic',
   'cap-rush',

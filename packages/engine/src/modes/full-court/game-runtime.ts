@@ -52,7 +52,6 @@ const MAX_SUBSTITUTIONS_PER_BOUNDARY = 8;
 
 export type FullCourtSeedStream = 'possession' | 'tip' | 'technical' | 'injury';
 
-/** Named per-subsystem seed streams derived from the game seed. */
 export function fullCourtStreamSeed(seed: Seed, stream: FullCourtSeedStream): Seed {
   return hexSeed(`hoop-rush:${FULL_COURT_SEED_VERSION}:${seed}:${stream}`);
 }
@@ -60,14 +59,10 @@ export function fullCourtStreamSeed(seed: Seed, stream: FullCourtSeedStream): Se
 export interface FullCourtTeamGameInput {
   readonly teamId: string;
   readonly displayName: string;
-  /** Five to twelve players in stable roster order, used to resolve ties. */
   readonly roster: readonly SimulationPlayer[];
   readonly rotation?: FullCourtRotationPlanInput;
-  /** Pregame availability, starting energy, and stamina from the health system. */
   readonly availability?: readonly FullCourtAvailabilityEntry[];
-  /** Optional per-game tactics; balanced settings leave the prepared game unchanged. */
   readonly tactics?: FullCourtTactics;
-  /** Optional per-player offensive hierarchy; absent leaves opportunity weights untouched. */
   readonly hierarchy?: FullCourtOffensiveHierarchy;
 }
 
@@ -106,22 +101,14 @@ export interface FullCourtInGameInjury {
   readonly teamId: string;
   readonly playerId: SimulationPlayer['playerId'];
   readonly playerVersionId: string | undefined;
-  /** Zero-based period; 4 and above are overtime. */
   readonly period: number;
   readonly clockSeconds: number;
 }
 
 export interface FullCourtGameOptions {
-  /** Opt-in event writer. It never consumes RNG, so results are unchanged. */
   readonly record?: boolean;
-  /** Accumulate compact lineup facts without retaining a playback tape. */
   readonly lineupFacts?: boolean;
-  /** Optional possession effects. Within-game fatigue applies through player ratings. */
   readonly effects?: EffectsHook;
-  /**
-   * Per-second injury hazards by side and player id. Absent leaves the game
-   * untouched; the health layer supplies hazards only when profiles are enabled.
-   */
   readonly inGameInjuryHazards?: Readonly<
     Partial<Record<'home' | 'away', Readonly<Record<string, number>>>>
   >;
@@ -132,7 +119,6 @@ export interface FullCourtRecordedGameOutput {
   readonly tape: readonly FullCourtTapeEvent[];
 }
 
-/** One line's compact totals, accumulated without a playback tape. */
 export interface FullCourtLineupFactRow {
   readonly playerIds: readonly string[];
   readonly seconds: number;
@@ -142,7 +128,6 @@ export interface FullCourtLineupFactRow {
   readonly pointsAgainst: number;
 }
 
-/** Both sides of the floor for the same possessions, the RAPM input row. */
 export interface FullCourtLineupPairFactRow {
   readonly homePlayerIds: readonly string[];
   readonly awayPlayerIds: readonly string[];
@@ -193,10 +178,6 @@ function fullCourtTacticsCacheKey(
   return `${tactics.offense}|${tactics.defense}|${tactics.ballMovement === true ? '1' : '0'}|${opponentDefense}`;
 }
 
-/**
- * One side's live state: the five on the floor, exact playing time, energy,
- * fouls, and the lineup preparation the possession kernel currently sees.
- */
 export class RotationRuntime {
   readonly plan: FullCourtRotationPlan;
   readonly side: SideIndex;
@@ -211,7 +192,6 @@ export class RotationRuntime {
   readonly injured: boolean[];
   readonly stints: FullCourtLineupStint[] = [];
   technicalFouls = 0;
-  /** Exact live seconds this side has been on the floor. */
   teamSecondsPlayed = 0;
   lineup: LineupState;
   private stint: StintRecord;
@@ -276,7 +256,6 @@ export class RotationRuntime {
     this.injured[index] = true;
   }
 
-  /** True when a healthy reserve can replace an injured player. */
   hasHealthyReserve(): boolean {
     const onCourt = new Set(this.slots);
     return this.plan.roster.some(
@@ -299,7 +278,6 @@ export class RotationRuntime {
   private lineupKey(): number | string {
     const indices = this.activeRecorderIndices();
     let key = 0;
-    // Each active player's roster index and fatigue level fit in seven bits.
     for (const index of indices) key = key * 128 + index * 8 + this.levelOf(index);
     return key;
   }
@@ -367,11 +345,6 @@ export class RotationRuntime {
     return lineup;
   }
 
-  /**
-   * Rebuilds the lineup only when the on-court unit, dynamic mutation profile,
-   * or fatigue level changed, so the kernel reuses one prepared layout across
-   * ordinary trips.
-   */
   refreshLineup(): boolean {
     const key = this.lineupKey();
     if (key !== this.lineup.key) {
@@ -416,7 +389,6 @@ export class RotationRuntime {
       previous.playerIds.length === playerIds.length &&
       previous.playerIds.every((id, index) => id === playerIds[index])
     ) {
-      // A period break does not change the five, so keep one continuous stint.
       this.stints[this.stints.length - 1] = {
         playerIds: previous.playerIds,
         startSeconds: previous.startSeconds,
@@ -437,10 +409,6 @@ export class RotationRuntime {
   }
 }
 
-/**
- * The staggering preference reuses the saved offensive hierarchy, so it never
- * introduces another roster assignment. Only the two scoring roles count.
- */
 export function fullCourtStaggering(
   team: FullCourtTeamGameInput,
 ): FullCourtStaggeringInput | undefined {
@@ -452,7 +420,6 @@ export function fullCourtStaggering(
   return scorerPlayerIds.length === 0 ? undefined : { scorerPlayerIds };
 }
 
-/** Conditional rules are retired; saved rotation inputs keep validating cleanly without them. */
 export function gameRotationInput(
   rotation: FullCourtRotationPlanInput | undefined,
 ): FullCourtRotationPlanInput {
@@ -471,10 +438,6 @@ export function setRecorderActiveUnits(
   else recorder.setActiveUnits(side, indices);
 }
 
-/**
- * Draws at most one in-game injury per side per trip. The guard skips a team
- * with no healthy reserve so the five-on-the-floor invariant is never broken.
- */
 export function drawInGameInjuries(
   runtimes: readonly RotationRuntime[],
   hazards: NonNullable<FullCourtGameOptions['inGameInjuryHazards']>,
@@ -583,10 +546,6 @@ interface LineupTechnicalRecorder {
   ): void;
 }
 
-/**
- * NBA-style emergency continuation: a disqualified player who cannot be replaced
- * keeps playing and receives a technical for the disqualifying and later fouls.
- */
 export function awardEmergencyTechnicals(
   runtimes: readonly [RotationRuntime, RotationRuntime],
   recorder: GameRecorder,
@@ -650,7 +609,6 @@ interface BoundaryRequest {
   readonly period: number;
   readonly periodSecondsRemaining: number;
   readonly scoreMargin: number;
-  /** True at dead-ball and period-break windows. */
   readonly legalWindow: boolean;
 }
 
@@ -685,8 +643,6 @@ export function resolveSubstitutions(
       if (!request.legalWindow && decision.reason !== 'foul-out' && decision.reason !== 'injury') {
         break;
       }
-      // Close the stint before the swap so minutes, points, and possessions belong
-      // to the five that was actually on the floor.
       applySwap(runtime, recorder, request.globalSeconds, decision.slot, decision.inIndex);
       tape?.push({
         kind: 'substitution',
@@ -779,8 +735,6 @@ export function teamResult(runtime: RotationRuntime, recorder: GameRecorder): Fu
       fouls: line.fouls,
       diagnostics: line.diagnostics,
       energyRemaining: Math.round(energy * 1000) / 1000,
-      // Serialized fatigue level stays an integer step; the continuous level
-      // only drives the in-game rating penalty.
       fatigueLevel: Math.round(fatigueLevelOf(energy)),
       foulsOut: (runtime.fouls[index] ?? 0) >= FULL_COURT_FOUL_LIMIT,
       emergencyContinuation: runtime.emergency[index] === true,

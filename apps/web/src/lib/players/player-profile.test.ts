@@ -63,10 +63,6 @@ function tendencies(overrides: Partial<SimulationTendencies> = {}): SimulationTe
   };
 }
 
-/**
- * A synthetic position cohort with evenly spread ratings, so a percentile of
- * exactly 0.5 corresponds to the cohort median.
- */
 function cohort(size: number, position = 'PG'): ProfileSample[] {
   return Array.from({ length: size }, (_value, index) => {
     const step = index / (size - 1);
@@ -226,7 +222,6 @@ describe('player profile references', () => {
     }));
     const reference = buildPlayerProfileReferences([...singles, ...repeats]).forSlot('PG');
     expect(reference?.sampleSize).toBe(31);
-    // The repeat player's 70 entries share one unit of weight, tie midpoint kept.
     expect(reference?.rating('steal', 100)).toBeCloseTo(30.5 / 31, 5);
     expect(reference?.rating('steal', 69)).toBeCloseTo(29.5 / 31, 5);
   });
@@ -322,8 +317,6 @@ describe('player profile traits', () => {
   });
 
   it('keeps a role-player big out of the gravity-shooter label', () => {
-    // A stretch big with real volume should read as a stretch big, not as an
-    // elite shooter archetype reserved for the genuinely rare profile.
     const view = profileOf(
       {
         ratings: ratings({ threePoint: 80, insideScoring: 62, strength: 60 }),
@@ -348,7 +341,6 @@ describe('player profile traits', () => {
   });
 
   it('keeps a two-way guard labeled by his strongest defensive evidence', () => {
-    // Both the pickpocket and scorer rules fire; the defender has more evidence.
     const view = profileOf(
       {
         ratings: ratings({
@@ -369,7 +361,6 @@ describe('player profile traits', () => {
     );
     const labels = view.strengths.map((trait) => trait.label);
     expect(labels).toContain('Perimeter pickpocket');
-    // Whatever the label, it must be one this player actually earns.
     expect(['Defensive guard', 'Scoring guard', 'Creator', 'Rotation guard']).toContain(
       view.archetype,
     );

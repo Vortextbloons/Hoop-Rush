@@ -82,11 +82,6 @@ function quoteFor(spark: StorySpark): string {
   return pool?.[index] ?? 'No comment beyond the box score.';
 }
 
-/**
- * The one absurd detail a post is allowed to build on. Deliberately
- * narrow: the model gets this and a result line, not the full box score,
- * so posts come out like fan posts instead of stat recitals.
- */
 export function heroDetailFor(spark: StorySpark): string {
   const facts = spark.facts;
   const num = (key: string): number | null => {
@@ -132,12 +127,6 @@ export interface WirePersonaAssignment {
   spark: StorySpark;
 }
 
-/**
- * One spark per persona. Captain Obvious gets the most screenshot-able
- * spark (an empty-stats line first, then a monster night, then a
- * timeline swing). Other personas take sparks in ranked order and wrap
- * around when a block produced fewer than five sparks.
- */
 export function assignWirePersonas(sparks: readonly StorySpark[]): WirePersonaAssignment[] {
   if (sparks.length === 0) return [];
   const usedIds = new Set<string>();
@@ -282,7 +271,6 @@ function templatePostText(
   }
 }
 
-/** Deterministic offline feed: one post per persona, numbers only from sparks. */
 export function buildTemplateFeed(sparks: readonly StorySpark[], era: WireEra): WireFeed {
   if (sparks.length === 0) {
     const quiet =
@@ -365,9 +353,6 @@ export function buildWirePrompt(
           : marginValue < 0
             ? `lost by ${String(Math.abs(marginValue))}`
             : 'tied';
-    // Multi-game sparks span several opponents. Naming the most recent
-    // one next to a stretch average makes the model claim every game
-    // was against that team, so multi-game assignments omit it.
     const multiGame =
       spark.kind === 'bench-heater' ||
       spark.kind === 'slump' ||
@@ -404,9 +389,6 @@ export function buildWirePrompt(
   };
 }
 
-// Stat-size numbers spelled out ("forty-nine", "sixteen-for-26") read
-// wrong on NBA Twitter. Small counts in plain prose ("three games",
-// "won two") stay legal, so the pattern starts at fifteen.
 const SPELLED_NUMBER_PATTERN =
   /\b(?:fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)(?:-(?:one|two|three|four|five|six|seven|eight|nine))?\b/i;
 
@@ -427,7 +409,6 @@ function addNumberVariants(set: Set<string>, value: number): void {
   set.add(String(value));
   set.add(String(Math.trunc(value)));
   set.add(String(Math.round(value)));
-  // A margin of -17 is naturally written "lost by 17".
   if (value < 0) {
     set.add(String(Math.abs(value)));
     set.add(String(Math.abs(Math.trunc(value))));
@@ -480,15 +461,6 @@ function extractJsonObject(text: string): unknown {
 
 type AiFeedPostInput = WireAiFeedResponse['posts'][number];
 
-/**
- * Validate an AI response post by post against the sparks: known spark
- * references and names, and numeric grounding. Valid posts are kept.
- * Invalid or missing personas are filled from the template feed, so one
- * bad post does not throw away a slow model call. The feed source is
- * "mixed" when any post was filled, "ai" when every model post passed.
- * Throws only when the response is not JSON, fails schema, or no post
- * validates at all.
- */
 export function parseWireFeedResponse(
   text: string,
   sparks: readonly StorySpark[],

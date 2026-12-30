@@ -117,8 +117,6 @@ export function* shared82GameEvents(
   const weakest = findWeakestOpponent(input.bracket);
   const h2hNumbers = h2hGameNumbersFor(input.bracket, weakest.opponentId);
   const h2hSet = new Set(h2hNumbers);
-  // Reuse prepared lineups across the 82-game schedule; each opponent pairing
-  // would otherwise prepare both teams from scratch.
   const simulate = createGameBatchSimulator(context);
   for (let gameNumber = startGameNumber; gameNumber <= 82; gameNumber += 1) {
     const entry = input.bracket.schedule[gameNumber - 1];

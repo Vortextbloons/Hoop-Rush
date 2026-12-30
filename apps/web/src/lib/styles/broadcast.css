@@ -1,26 +1,3 @@
-/*
- * Broadcast theme — reusable frame for MyNBA-style screens (Rewrite).
- * Obsidian graphite surfaces, sharp white active tabs, electric volt-lime
- * selection highlights, royal blue home / crimson away game tiles, and gold
- * for real-life history benchmarks.
- *
- * Shared tokens (defined in foundations.css, mapped here):
- *   --bcast-bg / -bg-chrome / -bg-elev / -bg-panel / -bg-hover  surfaces
- *   --bcast-line / -line-soft / -line-strong                    borders
- *   --bcast-ink / -muted / -dim                                 text
- *   --bcast-signal (+ -signal-ink)                              volt lime
- *   --bcast-real, --bcast-home(-bright), --bcast-away(-bright)  accents
- *   --bcast-good / -warn / -bad                                 status
- *   --bcast-accent / -accent-2                                  team accent,
- *     derived below from the inline --rw-accent / --rw-accent-2 that
- *     themeVars() sets on this element (or an ancestor). --rw-accent-ink
- *     overrides the default light ink used on accent fills.
- *   --bcast-accent-soft / -accent-2-soft                        translucent tints
- * The --rw-* names remain working aliases of the same palette, and the
- * shared --color-* / --ui-* tokens are remapped so ui-* primitives render
- * in broadcast geometry inside the frame. On narrow screens the frame goes
- * edge-to-edge (no border/radius/outer offset).
- */
 :where(.broadcast-root) {
   position: relative;
   isolation: isolate;
@@ -31,14 +8,12 @@
   color-scheme: dark;
   color: var(--bcast-ink, #f8f9fb);
 
-  /* Derived team accent (inline --rw-accent/--rw-accent-2 win) */
   --bcast-accent: var(--rw-accent, var(--bcast-home-bright, #1968b8));
   --bcast-accent-2: var(--rw-accent-2, var(--bcast-away-bright, #d61f47));
   --bcast-accent-ink: var(--rw-accent-ink, #f8f9fb);
   --bcast-accent-soft: color-mix(in oklab, var(--bcast-accent) 16%, transparent);
   --bcast-accent-2-soft: color-mix(in oklab, var(--bcast-accent-2) 12%, transparent);
 
-  /* --rw-* aliases, self-contained inside the frame */
   --rw-bg: var(--bcast-bg, #0c0d11);
   --rw-bg-chrome: var(--bcast-bg-chrome, #101116);
   --rw-bg-elev: var(--bcast-bg-elev, #16171d);
@@ -63,7 +38,6 @@
   --rw-warn: var(--bcast-warn, #f59e0b);
   --rw-bad: var(--bcast-bad, #ef4444);
 
-  /* Shared primitive remapping inside broadcast screens */
   --ui-focus: var(--bcast-signal, #d4f536);
   --color-background: var(--bcast-bg, #0c0d11);
   --color-foreground: var(--bcast-ink, #f8f9fb);
@@ -144,8 +118,6 @@
   pointer-events: none;
 }
 
-/* Variables-only form for portal/dialog wrappers: keeps the palette and
-   shared-token overrides without the framed screen chrome. */
 .broadcast-root--bare {
   padding: 0;
   border: 0;
@@ -159,11 +131,6 @@
   display: none;
 }
 
-/*
- * Tabs overrides need !important: Tabs.svelte ships scoped styles at equal
- * specificity. Segmented rules below need none (foundations styles are
- * layered, this file is not).
- */
 .broadcast-root .ui-tabs[data-variant='underline'] {
   border-bottom: 0 !important;
   gap: 0.15rem !important;
@@ -204,7 +171,6 @@
   outline-offset: -2px !important;
 }
 
-/* Sharp segmented controls inside broadcast screens */
 .broadcast-root .ui-segmented {
   border-radius: var(--ui-control-radius, 0.25rem);
   border-color: var(--bcast-line, rgb(255 255 255 / 0.11));
@@ -231,11 +197,6 @@
   outline-offset: 1px;
 }
 
-/* Narrow-screen safety for the actual broadcast containers owned by the
-   shared screens and the Rewrite report views. Keep this list explicit:
-   each entry is a real grid/stack container whose children must be able to
-   shrink, and :where() keeps specificity low so each owner's own
-   min-width media queries still win on wide viewports. */
 .broadcast-root
   :where(
     .tb-shell > *,
@@ -255,7 +216,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* Crisp custom scrollbars for horizontal mobile strips */
 .broadcast-root ::-webkit-scrollbar {
   width: 7px;
   height: 7px;
@@ -267,8 +227,6 @@
 }
 
 @media (max-width: 640px) {
-  /* Edge-to-edge on phones: no border, radius, or outer offset. Inner
-     padding keeps content off the screen edges. */
   .broadcast-root {
     padding: 0.65rem 0.75rem;
     border: 0;
@@ -288,10 +246,6 @@
   }
 }
 
-/* ---- Shared broadcast treatments (panel / kicker / stat / comparison) ----
-   Mode screens opt in via .broadcast-root; the shared components in
-   components/screens/ and the ui-* primitives pick these up, so modes keep
-   only their data wiring and art snippets local. */
 .broadcast-root .bcast-kicker {
   margin: 0;
   color: var(--bcast-muted, #9ca3b0);
@@ -378,8 +332,6 @@
   color: #fde047;
 }
 
-/* Stat tiles rendered through ui StatTile inside broadcast screens get the
-   sharp broadcast geometry instead of the rounded foundation tile. */
 .broadcast-root .ui-stat[data-surface='tile'] {
   border-radius: var(--ui-control-radius, 0.25rem);
   background: var(--bcast-bg-elev, #16171d);
@@ -389,8 +341,6 @@
   color: var(--bcast-dim, #6e7584);
 }
 
-/* Real-vs-sim comparison tables (shared ComparisonTable) inside broadcast
-   screens: gold left column, white right column, scrollable wrap. */
 .broadcast-root .bcast-comparison-wrap {
   overflow-x: auto;
   border: 1px solid var(--bcast-line-soft, rgb(255 255 255 / 0.06));

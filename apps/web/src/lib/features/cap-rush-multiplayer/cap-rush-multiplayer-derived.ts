@@ -42,10 +42,6 @@ function highestSlot(games: readonly CapRushLeagueGame[]): number {
   return highest;
 }
 
-/**
- * A season window is derived only when the displayed slot changes, not on every tween frame.
- * Records and standings are shared by the season, progress, and seat views for the same window.
- */
 export function capRushMultiplayerSeasonWindow(
   locked: CapRushMultiplayerLockedInputs,
   games: readonly CapRushLeagueGame[],
@@ -71,10 +67,6 @@ export function capRushMultiplayerSeasonWindow(
   return window;
 }
 
-/**
- * Player averages are shared across every roster rendered for the same season array. This keeps
- * the roster component from folding both participant arrays for each of the four seat views.
- */
 export function capRushMultiplayerPlayerAverages(
   games: readonly CapRushLeagueGame[] | null | undefined,
 ): ReadonlyMap<string, CapRushMultiplayerPlayerAverage> {

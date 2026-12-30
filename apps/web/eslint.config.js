@@ -16,8 +16,6 @@ export default tseslint.config(
       },
     },
     rules: {
-      // Same rationale as eslint.base.config.js: the `void x;` unused marker
-      // idiom is used throughout the codebase.
       '@typescript-eslint/no-meaningless-void-operator': 'off',
       '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
     },
@@ -43,12 +41,10 @@ export default tseslint.config(
   {
     files: [
       'src/lib/components/PlayerDetailDialog.svelte',
-      // Link and card primitives receive an already-resolved href from the caller.
       'src/lib/components/ui/ActionLink.svelte',
       'src/lib/components/basketball/HistoryEntryCard.svelte',
     ],
     rules: {
-      // Source links and forwarded hrefs are not built inside these components.
       'svelte/no-navigation-without-resolve': 'off',
     },
   },

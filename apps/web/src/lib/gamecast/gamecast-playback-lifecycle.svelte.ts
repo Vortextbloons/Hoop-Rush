@@ -1,34 +1,20 @@
 import { GAMECAST_TICK_MS, gamecastPlaybackStep } from './gamecast-playback.js';
 
-/** Playback speeds offered by the broadcast controls. Defaults to `4`. */
 export type GamecastPlaybackSpeed = 1 | 2 | 4;
 
 const PLAYBACK_SPEEDS: readonly GamecastPlaybackSpeed[] = [1, 2, 4];
 
 interface GamecastPlaybackSource {
-  /** Steps used to derive each tick; usually the tape length. */
   readonly total: number;
-  /** Highest reachable cursor; `total` for append-only tapes, the last frame otherwise. */
   readonly maxCursor: number;
   readonly cursor: number;
   seek(cursor: number): void;
 }
 
 export interface GamecastPlaybackLifecycleOptions {
-  /**
-   * Interval between ticks. A function is re-read whenever the timer is
-   * (re)scheduled, so a caller can change cadence with `restart()`.
-   * Defaults to `GAMECAST_TICK_MS`.
-   */
   readonly tickMs?: number | (() => number);
-  /**
-   * Cursor steps revealed per tick. Defaults to the shared broadcast step
-   * (`gamecastPlaybackStep(total, speed)`); pass `1` for event-at-a-time tapes.
-   */
   readonly stepSize?: number | ((total: number) => number);
-  /** Whether playback starts paused. Defaults to `false` (playing). */
   readonly initialPaused?: boolean;
-  /** Called after `advance()` moves the cursor; not called by seek/scrub/skip/replay. */
   readonly onAdvance?: () => void;
 }
 
@@ -66,7 +52,6 @@ export class GamecastPlaybackLifecycle {
     };
   }
 
-  /** Clears the tick timer if one is running; `paused` is left unchanged. */
   stop(): void {
     if (this.timer !== null) {
       clearInterval(this.timer);
@@ -74,7 +59,6 @@ export class GamecastPlaybackLifecycle {
     }
   }
 
-  /** Reschedules a running timer at the current `tickMs`; a no-op when stopped. */
   restart(): void {
     if (this.timer === null) return;
     clearInterval(this.timer);
@@ -103,12 +87,10 @@ export class GamecastPlaybackLifecycle {
     this.paused = false;
   }
 
-  /** Sets the reveal speed (1×, 2×, or 4×). Unknown values are ignored. */
   setSpeed(speed: GamecastPlaybackSpeed): void {
     if (PLAYBACK_SPEEDS.includes(speed)) this.speed = speed;
   }
 
-  /** Timeline scrubbing is forward-only, matching the live broadcast. */
   scrub(cursor: number): void {
     const source = this.source();
     if (cursor <= source.cursor) return;

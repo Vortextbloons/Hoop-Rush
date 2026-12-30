@@ -1,8 +1,3 @@
--- Fix two pre-existing security/overload defects surfaced by pgTAP:
--- 1. Revoke default PUBLIC/client execute privileges on the two
---    multiplayer_private protocol helpers that lacked explicit revokes.
--- 2. Remove parameter defaults from the 4-argument multiplayer_room_sync so
---    3-argument legacy calls unambiguously resolve to the refusing stub.
 
 revoke all on function multiplayer_private.assert_room_protocol(text, uuid, smallint)
   from public, anon, authenticated;

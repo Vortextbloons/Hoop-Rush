@@ -20,13 +20,6 @@ import { havocBattleCapabilityTargets } from './core/battle-targets.ts';
 import { buildHavocGameInput } from './input.ts';
 import { buildScenarioTeam, type ScenarioSlot } from './runtime-test-support.ts';
 
-/**
- * Two-sided opposing-power semantics on the neutral battle contracts. Every
- * scenario relabels the `buildScenarioTeam` human/opponent teams to home/away
- * and parses the result with `havocBattleInputSchema`, exactly like
- * `battle-runtime.test.ts`.
- */
-
 type BattleSimulation = ReturnType<typeof simulateHavocBattleGame>;
 
 interface BattleRun {
@@ -42,7 +35,6 @@ interface SeedHit {
   run: BattleRun;
 }
 
-/** Draws most of a side's defensive fouls so a chosen player fouls out early. */
 const FOUL_MAGNET_RATINGS: Partial<SimulationRatings> = {
   ...RIM_ATTACK,
   strength: 99,
@@ -51,7 +43,6 @@ const FOUL_MAGNET_RATINGS: Partial<SimulationRatings> = {
 
 const FOUL_MAGNET: Partial<SimulationTendencies> = { ...HIGH_USAGE, foulRate: 20 };
 
-/** Barely commits fouls so a chosen player survives the whole game. */
 const QUIET_RATINGS: Partial<SimulationRatings> = {
   ...RIM_ATTACK,
   strength: 25,
@@ -234,8 +225,6 @@ describe('havoc battle opposing powers', () => {
     ).toBe(false);
     expect(run.audit.findings, `${scenario} seed ${seed} audit`).toEqual([]);
 
-    // The side-consistent audit rejects a tampered clock: the exiting side must
-    // read 12 while the opposing owner is still active.
     const tampered = structuredClone(run.tape);
     const tamperedExit = tampered.events.find(
       (event): event is Extract<HavocBattleEvent, { kind: 'time-lord' }> =>
@@ -637,8 +626,6 @@ describe('havoc battle opposing powers', () => {
         targetId,
       );
     }
-    // Reciprocal A<->B with A also a target: its outgoing assignment exists and
-    // its own source-profile precedence is exercised by the shared runtime path.
     expect(
       applied.some(
         (event) => event.ownerInstanceId === homeOwner && event.targetInstanceId === awayOwner,

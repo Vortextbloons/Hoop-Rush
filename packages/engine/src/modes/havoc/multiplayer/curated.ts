@@ -11,11 +11,6 @@ export interface HavocMultiplayerCuratedAssignments {
   readonly p2: readonly HavocCuratedRatingBand[];
 }
 
-/**
- * Curated rating tiers are shuffled independently for each participant from a
- * named seed and then fixed for the whole draft. Index 0 covers the first round
- * (PG), index 4 the fifth (C).
- */
 export function havocMultiplayerCuratedAssignments(
   rootSeed: Seed,
   rngFactory: (seed: Seed) => Rng,

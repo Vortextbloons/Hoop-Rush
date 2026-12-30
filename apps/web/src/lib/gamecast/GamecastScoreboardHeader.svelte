@@ -7,9 +7,7 @@
     key: 'local' | 'opponent';
     label: string;
     score: number;
-    /** Home/away side, passed to the identity/detail snippets when present. */
     side?: 'home' | 'away';
-    /** Team bonus points; rendered only when set and non-zero. */
     bonusPoints?: number;
   }
 
@@ -33,20 +31,15 @@
     complete: boolean;
     paused?: boolean;
     clockText: string;
-    /** Possession or plays-shown line under the clock; omit or null to hide. */
     note?: string | null;
-    /** Quarter progress pips; `current` is the 1-based period in progress. */
     quarterPips?: { count: number; current: number } | null;
     label?: string;
     ariaLive?: 'off' | 'polite' | 'assertive';
     clockAriaLive?: 'off' | 'polite' | 'assertive';
-    /** Replaces the team label content (e.g. franchise identity). */
     teamIdentity?: Snippet<
       [side: 'home' | 'away' | undefined, entry: GamecastScoreboardTeam]
     > | null;
-    /** Extra line under the label (e.g. logo + franchise name). */
     teamDetail?: Snippet<[side: 'home' | 'away' | undefined, entry: GamecastScoreboardTeam]> | null;
-    /** Secondary controls pinned to the top-right of the scoreboard (e.g. Replay). */
     actions?: Snippet | null;
   } = $props();
 

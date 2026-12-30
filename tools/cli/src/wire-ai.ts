@@ -1,24 +1,9 @@
 import type { StorySpark, WireEra, WireFeed } from '@hoop-rush/data-contracts';
 import { buildWirePrompt, parseWireFeedResponse } from '@hoop-rush/engine';
 
-/**
- * Optional AI generation for Hoop Wire, kept entirely in the CLI.
- *
- * Talks the OpenAI Chat Completions v1 API
- * (`POST {baseUrl}/chat/completions`, default base
- * `https://api.openai.com/v1`) — the same `/v1` surface every
- * OpenAI-compatible provider (OpenRouter, LM Studio, Ollama, ...) speaks.
- * There is no public v2 Chat Completions API; new models still ride v1.
- */
 export const DEFAULT_WIRE_BASE_URL = 'https://api.openai.com/v1';
 export const DEFAULT_WIRE_MODEL = 'gpt-4o-mini';
 export const DEFAULT_WIRE_TIMEOUT_MS = 30_000;
-/**
- * Fixed for every provider call. A little reasoning helps the model pick
- * the absurd detail and keep numbers straight. Full thinking modes burn
- * most of the response time on internal reasoning (the NVIDIA probe
- * spent 23k chars reasoning against 2.4k of post text).
- */
 export const WIRE_REASONING_EFFORT = 'low' as const;
 
 export class WireConfigError extends Error {}
@@ -32,7 +17,6 @@ export interface WireAiConfig {
 }
 
 export interface WireAiOverrides {
-  /** Name of the env var holding the key (keeps secrets out of argv). */
   apiKeyEnv?: string;
   baseUrl?: string;
   model?: string;
@@ -64,11 +48,6 @@ function parseTimeout(env: Record<string, string | undefined>): number {
   return Math.min(parsed, 120_000);
 }
 
-/**
- * Resolve AI config from env (preferred `HOOP_RUSH_WIRE_*`, falling back
- * to the conventional `OPENAI_*` names). Returns null when no API key is
- * configured, which the caller treats as "run the template feed".
- */
 export function resolveWireAiConfig(
   env: Record<string, string | undefined> = process.env,
   overrides: WireAiOverrides = {},
@@ -92,7 +71,6 @@ export function resolveWireAiConfig(
     DEFAULT_WIRE_BASE_URL
   ).trim();
   try {
-    // Validate now so a typo fails as a usage error, not mid-feed.
     new URL(baseUrl);
   } catch {
     throw new WireConfigError(`invalid AI base URL: "${baseUrl}"`);
@@ -119,10 +97,6 @@ export async function generateWireFeedWithAi(input: {
   era: WireEra;
   config: WireAiConfig;
   fetchFn?: WireFetchFn;
-  /**
-   * Stable per-conversation session ID sent as `x-opencode-session`.
-   * OpenCode Go requires it to route traffic. Other providers ignore it.
-   */
   sessionId?: string;
 }): Promise<WireFeed> {
   const { sparks, era, config, sessionId } = input;

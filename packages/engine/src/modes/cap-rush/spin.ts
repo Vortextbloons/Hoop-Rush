@@ -120,11 +120,6 @@ function materializeSingleDefinition(
 
 export function drawCapRushSpin(
   input: Pick<CapRushSpinDrawInput, 'runSeed' | 'purchase' | 'spinOrdinal' | 'rngFactory'> & {
-    /**
-     * Optional caller-owned exclusions (for example Full Court's already-owned
-     * team-exclusive mutations). The draw is unchanged when the first pick is legal;
-     * only an illegal pick falls back to a deterministic second pick at the same tier.
-     */
     readonly excludedMutationIds?: ReadonlySet<HavocMutationId>;
   },
 ): { tier: HavocTier; entries: HavocMutationEntry[] } {

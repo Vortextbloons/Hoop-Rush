@@ -13,11 +13,6 @@ export function havocRevealDelayMs(index: number, reducedMotion = false): number
   return Math.max(0, index) * HAVOC_REVEAL_STAGGER_MS;
 }
 
-/**
- * Starts a fresh reveal for an offer. Any in-flight selection from a previous
- * offer is stale by definition and is dropped, which is what lets the room
- * resume or an opponent timeout interrupt a pending pick safely.
- */
 export function havocRevealBeginOffer(
   offerId: string | null,
   cardIds: readonly string[],
@@ -25,7 +20,6 @@ export function havocRevealBeginOffer(
   return { offerId, cardIds: [...cardIds], pendingCardId: null };
 }
 
-/** Returns null when a submission is already pending or the card is stale. */
 export function havocRevealSelect(
   state: HavocRevealState,
   cardId: string,
@@ -48,6 +42,5 @@ export function havocRevealResolve(
 
 export interface HavocRevealResolution {
   readonly state: HavocRevealState;
-  /** The card to animate into the lineup, or null for a rejected pick. */
   readonly acceptedCardId: string | null;
 }

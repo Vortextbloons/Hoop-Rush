@@ -7,16 +7,8 @@ import {
 } from '#lib/components/basketball/season-calendar.ts';
 import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
-/** Synthetic season anchor for Challenge calendar display (2024-25). */
 export const CHALLENGE_CALENDAR_SEASON_YEAR = 2024;
 
-/**
- * Neutral-fixture view model for a Challenge bracket schedule: the bracket
- * carries no home/away, so tiles render venue-neutral. Opponents carry
- * historical season keys for identity/simulation, but display dates anchor
- * on the one synthetic season above so all 82 games form a single
- * Oct-to-Jun calendar (mirrors Cap Rush / Full Court).
- */
 export interface ChallengeCalendarGame extends SeasonCalendarGame {
   readonly gameNumber: number;
   readonly monthKey: string;
@@ -50,7 +42,6 @@ export function buildChallengeCalendar(run: ChallengeRun): ChallengeCalendarMode
       gameNumber: slot,
       opponentDisplayName: opponent?.displayName ?? 'Opponent',
       seasonKey: opponent?.seasonKey ?? null,
-      // Bracket fixtures are venue-neutral: no home/away tint or vs/@ prefix.
       isHome: undefined,
       slotLabel: `G${String(slot)}`,
       scoreLabel:

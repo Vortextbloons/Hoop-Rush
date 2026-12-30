@@ -29,8 +29,6 @@ export function havocGameSummaryOf(
 ): HavocGameSummary {
   const human = result.humanSide === 'home' ? result.home : result.away;
   const opponent = result.humanSide === 'home' ? result.away : result.home;
-  // Built from a typed engine result and an already-computed hex digest;
-  // a Zod parse would only re-validate freshly constructed fields.
   return {
     schemaVersion: HAVOC_SCHEMA_VERSION,
     gameNumber: result.gameNumber,

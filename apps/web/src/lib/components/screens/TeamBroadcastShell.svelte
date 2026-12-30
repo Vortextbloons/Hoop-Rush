@@ -85,7 +85,6 @@
     min-width: 0;
   }
 
-  /* Broadcast header */
   .tb-header {
     display: flex;
     flex-wrap: wrap;
@@ -195,7 +194,6 @@
     gap: 0.65rem;
   }
 
-  /* Reusable KPI / exit composition for the `meta` snippet. */
   .tb-shell :global(.tb-kpi) {
     display: grid;
     justify-items: end;
@@ -258,7 +256,6 @@
     outline-offset: 2px;
   }
 
-  /* Solid-white active tab strip (nav snippet) + status chip */
   .tb-navstrip {
     display: flex;
     align-items: center;

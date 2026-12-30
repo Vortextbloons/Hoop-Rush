@@ -7,7 +7,6 @@ import {
 } from '#lib/components/basketball/season-calendar.ts';
 import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
-/** Synthetic season anchor for Cap Rush calendar display (2024-25). */
 export const CAP_RUSH_CALENDAR_SEASON_YEAR = 2024;
 
 export interface CapRushCalendarGame extends SeasonCalendarGame {
@@ -22,11 +21,6 @@ export interface CapRushSeasonCalendarModel {
   readonly latestGame: CapRushCalendarGame | null;
 }
 
-/**
- * Maps the locked 82-game schedule plus accepted summaries into shared
- * calendar view models. Dates are display-only (shared slot spacing anchored
- * on the 2024 season); engine outputs stay authoritative.
- */
 export function buildCapRushSeasonCalendar(input: {
   readonly schedule: readonly CapRushScheduleEntry[];
   readonly summaries: readonly CapRushGameSummary[];

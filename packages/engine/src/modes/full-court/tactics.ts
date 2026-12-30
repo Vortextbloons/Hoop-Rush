@@ -26,10 +26,6 @@ const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = {
   fast: 1.06,
 };
 
-/**
- * Offensive scheme multipliers on each player's prepared zone mix. The scheme
- * changes which shots the same players take; it never changes their ratings.
- */
 const OFFENSE_ZONE_SCALE: Readonly<
   Record<'perimeter' | 'interior', Readonly<Record<ShotZone, number>>>
 > = {
@@ -49,7 +45,6 @@ const OFFENSE_ZONE_SCALE: Readonly<
   },
 };
 
-/** A paint-packing defense concedes perimeter attempts instead of rim attempts. */
 const PROTECT_PAINT_ZONE_SCALE: Readonly<Record<ShotZone, number>> = {
   rim: 0.82,
   shortMid: 0.9,
@@ -83,12 +78,6 @@ interface OffensiveRoleScale {
 
 const IDENTITY_ROLE_SCALE: OffensiveRoleScale = { finish: 1, initiate: 1, pass: 1 };
 
-/**
- * Relative opportunity multipliers per role. A primary option takes a larger
- * share of the same prepared tendencies; a floor general runs more possessions
- * and passes more instead of shooting more. Each is a bounded weight, never a
- * fixed attempt count or rating change.
- */
 const HIERARCHY_ROLE_MULTIPLIERS: Readonly<Record<OffensiveHierarchyRole, OffensiveRoleScale>> = {
   primary: { finish: 1.34, initiate: 1.14, pass: 0.9 },
   secondary: { finish: 1.14, initiate: 1.05, pass: 0.97 },
@@ -97,7 +86,6 @@ const HIERARCHY_ROLE_MULTIPLIERS: Readonly<Record<OffensiveHierarchyRole, Offens
 
 const HIERARCHY_SCALE_FLOOR = 0.85;
 const HIERARCHY_SCALE_CEILING = 1.4;
-/** A role always nudges the source weights, but a low-usage player is not forced into a star load. */
 const HIERARCHY_READINESS_FLOOR = 0.7;
 const HIERARCHY_USAGE_REFERENCE = 40;
 const HIERARCHY_MATCHUP_FLOOR = 0.92;
@@ -134,7 +122,6 @@ export function fullCourtProfiledPace(
   multiplier: number,
 ): EraSimulationProfile {
   if (multiplier === 1) return profile;
-  // The shared kernel reads trip length from the profile's pace parameter.
   return {
     ...profile,
     parameters: {
@@ -148,11 +135,6 @@ export function fullCourtPressureEnergyScale(tactics: FullCourtTactics): number 
   return tactics.defense === 'pressure' ? PRESSURE_ENERGY_SCALE : 1;
 }
 
-/**
- * Rewrites the prepared lineup the possession kernel sees. Every change is a
- * per-game projection of the same players: shot preferences, pressure, steal
- * ability, and rebounding positioning.
- */
 export function applyFullCourtTacticsToPrep(
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
@@ -212,12 +194,6 @@ export function applyFullCourtTacticsToPrep(
   return next;
 }
 
-/**
- * Rescales who starts possessions, who finishes them, and how often a role
- * passes. Only players currently prepared (the active five) are rewritten, so a
- * bench assignment has no effect until that player is on the floor. The source
- * tendencies stay the base of every weight; the roles shift shares within them.
- */
 export function applyFullCourtHierarchyToPrep(
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
@@ -320,10 +296,6 @@ function roleScaleFor(
   };
 }
 
-/**
- * A rim-heavy scorer loses some hierarchy volume against a paint-packing defense
- * because the looks his tendencies create are the ones being conceded away.
- */
 function hierarchyMatchupFactor(
   player: SimulationPlayer,
   opponentDefense: FullCourtTactics['defense'],
@@ -351,10 +323,6 @@ function boundedHierarchyScale(value: number): number {
   return Math.min(HIERARCHY_SCALE_CEILING, Math.max(HIERARCHY_SCALE_FLOOR, value));
 }
 
-/**
- * Layers tactical probability changes over an optional caller hook. The
- * millionth units match the shared effects contract.
- */
 export function fullCourtMakeAdjustment(
   defense: FullCourtTactics['defense'],
   own?: FullCourtTactics,

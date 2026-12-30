@@ -93,11 +93,6 @@ const CLASSIC_DRAFT_RECORD_ID = 'classic-draft';
 
 export const HOOP_RUSH_DATABASE_NAME = 'hoop-rush-saves-v2';
 
-/**
- * Database version 15. Only databases opened before the Cap Rush save split
- * still use this shape; it must not change, because Dexie upgrades a version-15
- * database in place instead of clearing it.
- */
 export const HOOP_RUSH_DATABASE_STORES_V15: Record<string, string> = {
   active: 'recordId',
   activeGames: '[runId+gameNumber], runId',
@@ -148,11 +143,6 @@ export const HOOP_RUSH_DATABASE_STORES_V15: Record<string, string> = {
   capRushMultiplayerHistory: 'recordId, completedAtIso',
 };
 
-/**
- * Version 24 is the last save layout before old saves were dropped. It gained
- * the Full Court next-game plan table after the watched-replay table was
- * retired; neither that dead table nor the v25 active-run pointer is present.
- */
 export const HOOP_RUSH_DATABASE_STORES_V24: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V15,
   capRushLockedInputs: 'runId',
@@ -168,60 +158,27 @@ export const HOOP_RUSH_DATABASE_STORES_V24: Record<string, string> = {
   fullCourtNextGamePlans: 'runId',
 };
 
-/**
- * Version 25 drops every stored game-mode save from older versions and adds the
- * durable Full Court active-run pointer. Upgrade handlers clear the save tables
- * below while leaving the profile stores intact.
- */
 export const HOOP_RUSH_DATABASE_STORES_V25: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V24,
   fullCourtActive: 'recordId',
 };
 
-/**
- * Version 31 drops Full Court saves for the paired-lineup score contract. The
- * version 31/32 layout no longer declares the retired Hoop Legacy tables
- * (`hoopLegacyUniverses`, `hoopLegacyGameFacts`, `hoopLegacyCommands`,
- * `hoopLegacyDrafts`, `hoopLegacySeasons`, `hoopLegacyPlayoffGames`,
- * `hoopLegacySeasonSummaries`, `hoopLegacySeasonEditions`, and
- * `hoopLegacyUniverseLibrary`, formerly Dexie versions 26-30), so fresh
- * databases never create them and no code reads them. Dexie drops every
- * object store absent from an upgrading version's schema, so omitting these
- * stores deletes the tables (and their rows) when a pre-v31 database upgrades
- * through v31; an explicit `null` is only the spelled-out form of the same
- * deletion. This published v32 spec is deliberately left unchanged rather
- * than retroactively rewritten.
- */
 export const HOOP_RUSH_DATABASE_STORES_V32: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V25,
 };
 
-/**
- * Version 33 adds the Rewrite solo-mode tables. The upgrade adds the new
- * stores only; every older table and its rows are preserved.
- */
 export const HOOP_RUSH_DATABASE_STORES_V33: Record<string, string> = {
   ...HOOP_RUSH_DATABASE_STORES_V32,
   rewriteRuns: 'runId, updatedAtIso',
   rewriteActive: 'recordId',
 };
 
-/**
- * Version 34 drops the duplicated Cap Rush league score and aggregate tables.
- * League results and aggregates now derive from `capRushLeagueGames` on read,
- * so the upgrade removes only those two stores in place: every Cap Rush run
- * row and every profile store keeps its records.
- */
 export const HOOP_RUSH_DATABASE_STORES_V34: Record<string, string | null> = {
   ...HOOP_RUSH_DATABASE_STORES_V33,
-  // Dexie deletes a store absent from a later version's schema during
-  // upgrade; the explicit nulls spell out the tables created by the
-  // version-15/24 layouts that v34 drops.
   capRushLeagueResults: null,
   capRushLeagueAggregates: null,
 };
 
-/** Current layout: the v34 store specs with the dropped (null) tables removed. */
 export const HOOP_RUSH_DATABASE_STORES = Object.fromEntries(
   Object.entries(HOOP_RUSH_DATABASE_STORES_V34).filter(([, spec]) => spec !== null),
 ) as Record<string, string>;
@@ -234,14 +191,6 @@ const PROFILE_SAVE_TABLES = [
   'archivedProfiles',
 ] as const;
 
-/**
- * Every non-profile store in the version-25 layout. The v25 upgrade clears
- * exactly these (profile stores survive). Historical tables that later
- * versions drop (the duplicate Cap Rush league tables, removed at v34)
- * belong here because they existed at v25; clearStores only touches stores
- * present in the upgrading transaction, so the list stays correct for
- * databases entering at any version up to v25.
- */
 const GAME_MODE_SAVE_TABLES = Object.keys(HOOP_RUSH_DATABASE_STORES_V25).filter(
   (name) => !(PROFILE_SAVE_TABLES as readonly string[]).includes(name),
 );
@@ -318,12 +267,6 @@ export class HoopRushDatabase extends Dexie {
   rewriteActive!: EntityTable<StoredRewriteActive, 'recordId'>;
   constructor(name = HOOP_RUSH_DATABASE_NAME) {
     super(name);
-    // Versions below 15 are unsupported and reset. Version 15 keeps that reset
-    // behavior; version 25 drops every older game-mode save while preserving
-    // the profile stores. Version 31 drops old Full Court saves. Version 32
-    // stops declaring the retired Hoop Legacy tables (see the v32 layout note
-    // above), which makes Dexie physically drop those tables — rows included —
-    // when a pre-v31 database upgrades through v31.
     this.version(15)
       .stores(HOOP_RUSH_DATABASE_STORES_V15)
       .upgrade((transaction) =>
@@ -383,11 +326,6 @@ export class DexieChallengeRepository {
   async appendActiveGame(input: ActiveGameAppend): Promise<void> {
     await this.appendActiveGames([input]);
   }
-  /**
-   * Commits an ordered run of accepted games and the checkpoint they advance in
-   * one transaction. Inputs must start at the next unplayed game so a batch can
-   * never leave a gap or overwrite an earlier result.
-   */
   async appendActiveGames(inputs: readonly ActiveGameAppend[]): Promise<void> {
     if (inputs.length === 0) return;
     const rows = inputs.map((input) =>

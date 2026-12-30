@@ -20,12 +20,6 @@ import { workerEnvelopeShape } from './command-envelope.ts';
 
 export const CAP_RUSH_WORKER_WIRE_SCHEMA_VERSION = 6;
 
-/**
- * A job either carries the validated locked inputs (the first job on a worker)
- * or references the lock the same worker hydrated earlier by run id. Locked
- * inputs are immutable for a run, so a worker may reuse one hydrated copy for
- * every subsequent request and never re-parse the ~1 MB payload.
- */
 const capRushWorkerLockRequest = {
   locked: capRushLockedInputsSchema.optional(),
   runId: idSchema.optional(),

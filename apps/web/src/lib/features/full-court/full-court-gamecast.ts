@@ -25,7 +25,6 @@ export function fullCourtSubstitutionReasonLabel(reason: Substitution['reason'])
   return REASON_LABELS[reason];
 }
 
-/** Actual rotation facts already recorded in the result and tape. */
 export function fullCourtRotationSummary(
   team: FullCourtGameResult['home'],
   side: 0 | 1,
@@ -55,7 +54,6 @@ export function fullCourtRotationSummary(
   };
 }
 
-/** Highest net rating among lineups that cleared the recorded sample floor. */
 export function fullCourtBestLineup<
   Row extends {
     players: readonly { displayName: string }[];
@@ -234,11 +232,6 @@ function nextFrame(frame: Frame, event: FullCourtTapeEvent, names: FrameNames): 
 
 const FEED_TAIL = 16;
 
-/**
- * Folds the recorded tape into the current frame, live player lines, and recent
- * feed entries at a cursor. Any seek replays from tipoff, so every cursor gives
- * the same view.
- */
 export function fullCourtGamecastFold(game: Pick<PlayedGame, 'result' | 'tape'>): {
   viewAt(cursor: number): {
     frame: Frame;
@@ -312,7 +305,6 @@ export function fullCourtGamecastFold(game: Pick<PlayedGame, 'result' | 'tape'>)
   };
 }
 
-/** Next/previous completed possession, expressed as a tape cursor. */
 export function fullCourtPossessionCursor(
   tape: readonly FullCourtTapeEvent[],
   cursor: number,

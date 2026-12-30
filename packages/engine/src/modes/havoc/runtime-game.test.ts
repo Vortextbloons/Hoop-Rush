@@ -91,8 +91,6 @@ describe('havoc runtime smoke', () => {
   });
 });
 
-// Re-pinned for the v30 recalibration (anchored-3P and rebound-evidence
-// rebalance in shared prep; battle tapes for locked inputs are unchanged).
 const DEFAULT_HAVOC_RESULT_DIGEST = '63c93ba5f654cac90d4f0c9f45aa43f5';
 const DEFAULT_HAVOC_TAPE_DIGEST = '64347e4ecc87210a2aeac89c6091d5be';
 const LOCKED_HAVOC_RESULT_DIGEST = '5f602c9ffb143ab3a2d12795982e95ef';

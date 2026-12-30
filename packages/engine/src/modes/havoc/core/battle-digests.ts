@@ -14,10 +14,6 @@ import {
   type SeasonDigestState,
 } from '@hoop-rush/data-contracts';
 
-/**
- * Digest prefixes are part of the frozen digest discipline: a value written by
- * one prefix must never collide with another. Version them with the rules.
- */
 export const HAVOC_BATTLE_INPUT_DIGEST_PREFIX = 'havoc-battle-input-v1:';
 export const HAVOC_BATTLE_RESULT_DIGEST_PREFIX = 'havoc-battle-result-v1:';
 export const HAVOC_BATTLE_TAPE_DIGEST_PREFIX = 'havoc-battle-tape-v1:';
@@ -58,8 +54,6 @@ function teamJsonOf(team: HavocBattleTeamInput): string {
 }
 
 export function digestOf(prefix: string, value: JsonData): string {
-  // canonicalDigestText always returns a 32-char lowercase hex digest, so a
-  // Zod regex parse here would only re-validate engine-produced hex.
   return canonicalJsonDataDigest(prefix, value);
 }
 
@@ -72,9 +66,6 @@ function hasCachedTeamFragments(team: HavocBattleTeamInput): boolean {
 }
 
 export function havocBattleGameInputDigest(input: HavocBattleInput): string {
-  // Locked teams and profiles already carry canonical JSON from validation.
-  // Stream the digest across the cached away prefix and home JSON so repeat
-  // matchups avoid re-hashing ~100 KB of immutable team data per game.
   if (
     hasCachedCanonicalJson(input.profile) &&
     hasCachedTeamFragments(input.home) &&
@@ -109,7 +100,6 @@ export function havocBattleGameInputDigest(input: HavocBattleInput): string {
     }
     const afterSeed = `,"variant":${JSON.stringify(input.variant)},"versionSet":${canonicalJson(input.versionSet)}}`;
     const middle = `${String(input.gameNumber)},"home":${homeJson}${tail.suffix}${JSON.stringify(input.seed)}${afterSeed}`;
-    // seasonDigestHex is hex32 x4 by construction; no redundant Zod parse.
     return seasonDigestHex(middle, prefixState);
   }
   return digestOf(HAVOC_BATTLE_INPUT_DIGEST_PREFIX, input);

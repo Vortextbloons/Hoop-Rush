@@ -121,8 +121,6 @@ export function simulateCapRushPlayoffGame(input: {
     game: {
       gameId: summary.gameId,
       summary,
-      // Production sims no longer run the semantic audit; the stored-game
-      // schema still carries an audit record, so record that none was run.
       audit: { ok: true, findings: [] },
       result: userResult,
     },

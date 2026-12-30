@@ -12,10 +12,8 @@ SHARED_ROOT = PUBLIC_DATA / "shared"
 RAW_CACHE = REPO_ROOT / ".raw_nba_cache"
 RAW_CACHE.mkdir(exist_ok=True)
 
-CURRENT_SEASON_END_YEAR = 2027  # 2026-27 season (in progress)
+CURRENT_SEASON_END_YEAR = 2027
 
-# Versioned supported-season configuration (spec/12): the 1960-61 through
-# 1989-90 historical band plus the existing 1990s-2020s coverage.
 DEFAULT_SEASONS = [
     "2026-27",
     "2025-26",
@@ -86,42 +84,37 @@ DEFAULT_SEASONS = [
     "1960-61",
 ]
 
-# Earliest NBA season key per source team id, aligned with the authoritative
-# lineage table (spec/12). Rosters are only fetched for teams that existed in
-# the season; ABA and predecessor-league seasons are never fetched. The
-# Hornets lineage includes the original Charlotte Hornets (1988-89); the
-# Pelicans lineage begins with the New Orleans Hornets (2002-03).
 TEAM_FOUNDING_SEASON: dict[str, str] = {
-    "1610612737": "1946-47",  # Hawks
-    "1610612738": "1946-47",  # Celtics
-    "1610612751": "1976-77",  # Nets (ABA before)
-    "1610612766": "1988-89",  # Hornets (original Charlotte Hornets)
-    "1610612741": "1966-67",  # Bulls
-    "1610612739": "1970-71",  # Cavaliers
-    "1610612742": "1980-81",  # Mavericks
-    "1610612743": "1976-77",  # Nuggets (ABA before)
-    "1610612765": "1948-49",  # Pistons
-    "1610612744": "1946-47",  # Warriors
-    "1610612745": "1967-68",  # Rockets
-    "1610612754": "1976-77",  # Pacers (ABA before)
-    "1610612746": "1970-71",  # Clippers (Braves)
-    "1610612747": "1948-49",  # Lakers
-    "1610612763": "1995-96",  # Grizzlies
-    "1610612748": "1988-89",  # Heat
-    "1610612749": "1968-69",  # Bucks
-    "1610612750": "1989-90",  # Timberwolves
-    "1610612740": "2002-03",  # Pelicans (New Orleans Hornets lineage)
-    "1610612752": "1946-47",  # Knicks
-    "1610612760": "1967-68",  # Thunder (SuperSonics)
-    "1610612753": "1989-90",  # Magic
-    "1610612755": "1949-50",  # 76ers
-    "1610612756": "1968-69",  # Suns
-    "1610612757": "1970-71",  # Trail Blazers
-    "1610612758": "1948-49",  # Kings
-    "1610612759": "1976-77",  # Spurs (ABA before)
-    "1610612761": "1995-96",  # Raptors
-    "1610612762": "1974-75",  # Jazz
-    "1610612764": "1961-62",  # Wizards
+    "1610612737": "1946-47",
+    "1610612738": "1946-47",
+    "1610612751": "1976-77",
+    "1610612766": "1988-89",
+    "1610612741": "1966-67",
+    "1610612739": "1970-71",
+    "1610612742": "1980-81",
+    "1610612743": "1976-77",
+    "1610612765": "1948-49",
+    "1610612744": "1946-47",
+    "1610612745": "1967-68",
+    "1610612754": "1976-77",
+    "1610612746": "1970-71",
+    "1610612747": "1948-49",
+    "1610612763": "1995-96",
+    "1610612748": "1988-89",
+    "1610612749": "1968-69",
+    "1610612750": "1989-90",
+    "1610612740": "2002-03",
+    "1610612752": "1946-47",
+    "1610612760": "1967-68",
+    "1610612753": "1989-90",
+    "1610612755": "1949-50",
+    "1610612756": "1968-69",
+    "1610612757": "1970-71",
+    "1610612758": "1948-49",
+    "1610612759": "1976-77",
+    "1610612761": "1995-96",
+    "1610612762": "1974-75",
+    "1610612764": "1961-62",
 }
 
 

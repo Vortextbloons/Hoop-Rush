@@ -1,10 +1,4 @@
-/*
- * Havoc brand theme. The palette is fixed: these exact hues are the mode's
- * identity, so map them onto the shared --ui-* tokens here instead of
- * branching inside primitives.
- */
 .havoc-world {
-  /* Shared panel, control, and feedback tokens (palette comes from havoc-tokens.css). */
   --ui-focus: var(--h-pink);
   --ui-panel-bg: var(--h-surface-1);
   --ui-panel-line: var(--h-line);
@@ -40,8 +34,6 @@
   color: var(--h-paper);
 }
 
-/* Page layout only (route wrapper). Dialogs that borrow .havoc-world as a
-   token skin must not inherit viewport height or the radial page wash. */
 .havoc-page {
   min-height: calc(100dvh - var(--ui-header-height, 3.5rem));
   background: radial-gradient(ellipse at 85% 5%, var(--h-glow) 0, transparent 48%), var(--h-ink);
@@ -57,13 +49,11 @@
 .havoc-world .ui-page-title span {
   color: var(--h-pink);
 }
-/* The shared hero declares these on its own root, so override on the element. */
 .havoc-world .ui-result-hero {
   --ui-result-hero-accent: var(--h-gold);
   --ui-result-hero-score-color: var(--h-gold);
 }
 
-/* Havoc-only layout still owned by the draft and setup screens. */
 .havoc-world .h-shell {
   max-width: var(--shell-max-width, 80rem);
   margin: auto;

@@ -12,20 +12,9 @@ import type {
 import { createRng } from '../../sim/rng.ts';
 import { overallOf, realMinutesPerGame, round1, round2 } from './internal.ts';
 
-/**
- * Deterministic Story Spark detection over simmed Rewrite games.
- *
- * Pure and network-free: every candidate is derived only from recorded
- * box scores, scenario roster facts, and a seeded RNG roll for the rare
- * chaos-deck flavor hook. Same run state + scenario + options always
- * yields the same sparks in the same order.
- */
 export interface StorySparkDetectorOptions {
-  /** How many sparks to keep (default 5, clamped to 1..5). */
   maxSparks?: number;
-  /** Include the seeded chaos-deck flavor hook (default true). */
   includeChaosDeck?: boolean;
-  /** Probability the chaos-deck roll fires (default 0.55, clamped 0..1). */
   chaosChance?: number;
 }
 
@@ -215,7 +204,6 @@ function runStorySparkDetection(
         opponentName: teamNameOf(side.opponentTeamId),
       });
       for (const line of side.box.players) {
-        // DNP lines (zero seconds) never count, however loud the line looks.
         if (line.seconds <= 0) continue;
         const known = players.get(line.playerId);
         const player =
@@ -252,7 +240,6 @@ function runStorySparkDetection(
     return list.reduce((sum, entry) => sum + entry.line.points, 0) / list.length;
   };
 
-  // --- Single-game sparks: triple-double, empty stats, monster/revenge nights.
   for (const appearance of appearances) {
     const { line, player } = appearance;
     const fgPct = line.fga > 0 ? line.fgm / line.fga : 0;
@@ -316,7 +303,6 @@ function runStorySparkDetection(
       );
     }
 
-    // Revenge proxy: cold against this opponent earlier, now a 32+ eruption.
     const playerAppearances = byPlayer.get(player.playerId) ?? [];
     const prior = playerAppearances
       .slice(0, playerAppearances.indexOf(appearance))
@@ -404,7 +390,6 @@ function runStorySparkDetection(
     }
   }
 
-  // --- Multi-game windows: bench heaters and star slumps.
   for (const [playerId, list] of byPlayer) {
     const info = list[0]?.player;
     if (info === undefined) continue;
@@ -491,7 +476,6 @@ function runStorySparkDetection(
     }
   }
 
-  // --- Minutes drama: a star parked on the bench during a losing stretch.
   const rosterByTeam = new Map<string, readonly RewritePlayer[]>(
     scenario.teams.map((team) => [team.teamId, team.roster]),
   );
@@ -509,8 +493,6 @@ function runStorySparkDetection(
         tier: state.coaching.tiers[player.playerId],
       };
       if (!isStarTier(info)) continue;
-      // A star who never appears in any recorded box is a data-shape
-      // artifact, not a minutes story; require at least one appearance.
       if (!byPlayer.has(player.playerId)) continue;
       const minutesByGame = teamGames.map((entry) => {
         const box = entry.game.homeTeamId === teamId ? entry.game.home : entry.game.away;
@@ -523,8 +505,6 @@ function runStorySparkDetection(
         const avgMinutes =
           windowMinutes.reduce((sum, value) => sum + value, 0) / windowMinutes.length;
         const wins = windowGames.filter((entry) => entry.won).length;
-        // Token minutes in at least two of the three games is the story;
-        // long zero-minute absences are non-selection/injury artifacts.
         const playedInWindow = windowMinutes.filter((value) => value > 0).length;
         if (avgMinutes > 16 || wins > 1 || playedInWindow < 2) continue;
         const last = windowGames[2];
@@ -554,7 +534,6 @@ function runStorySparkDetection(
     }
   }
 
-  // --- Timeline divergence: win pace vs the team's real record.
   for (const team of scenario.teams) {
     const regular = (gamesByTeam.get(team.teamId) ?? []).filter(
       (entry) => entry.game.phase === 'regular',
@@ -567,7 +546,6 @@ function runStorySparkDetection(
     const paceWins = (wins / regular.length) * 82;
     const realPace = (team.realWins / realTotal) * 82;
     const delta = paceWins - realPace;
-    // Small blocks are noisy: demand a bigger pace gap over fewer games.
     const minDelta = regular.length >= 40 ? 10 : regular.length >= 20 ? 14 : 20;
     if (Math.abs(delta) < minDelta) continue;
     const last = regular[regular.length - 1];
@@ -598,7 +576,6 @@ function runStorySparkDetection(
     );
   }
 
-  // --- Chaos deck: one seeded flavor hook tied to a real scorer in the sim.
   if (options.includeChaosDeck !== false && appearances.length > 0 && state.games.length > 0) {
     const chance = Math.max(0, Math.min(1, options.chaosChance ?? 0.55));
     const rng = createRng(
@@ -666,7 +643,6 @@ function runStorySparkDetection(
     }
   }
 
-  // --- Rank, dedupe, and cap. Deterministic tie-breaks only.
   const ranked = [...candidates].sort(
     (left, right) =>
       right.dramaScore - left.dramaScore ||
@@ -679,8 +655,6 @@ function runStorySparkDetection(
   const perKind = new Map<string, number>();
   const selected: StorySpark[] = [];
   const maxSparks = Math.max(1, Math.min(5, Math.floor(options.maxSparks ?? 5) || 5));
-  // Reserve 1 dedicated Rumor/Chaos slot when a chaos-deck spark fired so
-  // off-court drama isn't crowded out by 45-point box scores.
   const reservedChaos =
     options.includeChaosDeck !== false && maxSparks >= 2
       ? (ranked.find((spark) => spark.kind === 'chaos-deck') ?? null)
@@ -691,8 +665,6 @@ function runStorySparkDetection(
     const key = `${spark.kind}:${String(spark.playerId ?? spark.teamId)}:${spark.gameIds[0] ?? ''}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    // One spark per player per kind: repeated windows of the same story
-    // should not crowd out a different story from the same player.
     if (spark.playerId !== null) {
       const playerKind = `${spark.playerId}:${spark.kind}`;
       if (seenPlayerKind.has(playerKind)) continue;
@@ -703,7 +675,6 @@ function runStorySparkDetection(
       if (count >= 2) continue;
       perPlayer.set(spark.playerId, count + 1);
     }
-    // Keep the feed varied: at most two sparks of any one kind.
     const kindCount = perKind.get(spark.kind) ?? 0;
     if (kindCount >= 2) continue;
     perKind.set(spark.kind, kindCount + 1);
@@ -722,11 +693,6 @@ function runStorySparkDetection(
   return selected;
 }
 
-/**
- * Extract the top drama sparks from a simmed Rewrite block or season.
- * Uses every recorded game in `state.games`; pass a state after
- * `advanceRewriteRegular` for a block, or a completed run for a season.
- */
 export function detectStorySparks(
   state: RewriteRunState,
   scenario: RewriteScenario,

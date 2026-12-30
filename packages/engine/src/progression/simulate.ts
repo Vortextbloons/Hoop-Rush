@@ -49,7 +49,6 @@ export interface PlayerProgressionInput {
   years: number;
   player: ProgressionPlayerInput;
   minutesByYear?: readonly number[];
-  /** Shifts the internal year-indexed seed streams for multi-season callers. */
   yearOffset?: number;
 }
 
@@ -264,7 +263,6 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       if (baseDelta >= 0 && growthMultiplier >= 0) {
         delta = baseDelta * growthMultiplier * headroom * minutesMultiplier * mentorGrowth;
       } else if (baseDelta >= 0) {
-        // Bust regression path: bypass headroom gating so busts can genuinely stall or slide.
         delta =
           baseDelta * growthMultiplier * minutesMultiplier * (1 / Math.max(0.75, mentorGrowth));
       } else {
@@ -273,7 +271,6 @@ export function simulatePlayerProgression(input: PlayerProgressionInput): Player
       delta += familyNoise(rng) * varianceMultiplier;
       if (family === 'iq') delta += iqBonus;
       for (const key of SKILL_FAMILY_RATINGS[family]) {
-        // Strength holds up much longer than pure burst (speed/vertical).
         const ratingDelta =
           key === 'strength' && delta < 0 ? delta * (targetAge <= 34 ? 0.45 : 0.65) : delta;
         nextRatings[key] = clamp(nextRatings[key] + ratingDelta, 0, 100);

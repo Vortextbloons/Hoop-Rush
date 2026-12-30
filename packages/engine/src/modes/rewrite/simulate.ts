@@ -285,11 +285,6 @@ function recoverBeforeTipoff(
   return gapDays;
 }
 
-/**
- * Era profiles carry a pooled decade pace; rescale it to the scenario
- * season's own league pace so a fast season (2017-18) does not inherit the
- * slower early-decade possession environment.
- */
 function seasonPaceProfile(
   scenario: RewriteScenario,
   profile: EraSimulationProfile,
@@ -463,7 +458,6 @@ function applyPostGameHealth(
         if (health.injuryGamesRemaining === 0) health.injuryLabel = null;
       }
     }
-    // Postgame injury rolls for players who carried a load in this game.
     for (const line of box.players) {
       if (line.seconds <= 0) continue;
       const health = teamHealth.players[line.playerId];
@@ -534,10 +528,6 @@ function consumeOverride(state: RewriteRunState, gameId: string): void {
 
 function seedPlayoffs(state: RewriteRunState, scenario: RewriteScenario): void {
   const standings = computeRewriteStandings(state, scenario);
-  // Shared league opening pairings (1v8, 4v5, 3v6, 2v7 per conference),
-  // voiced with Rewrite's `r1-e/w<slot>` series ids. Degenerate scenarios
-  // with fewer than eight teams in a conference keep the historical
-  // partial-bracket behaviour instead of throwing on the missing seed.
   const conferences: Array<readonly { teamId: string; seed: number }[]> = [
     standings.east,
     standings.west,
@@ -604,8 +594,6 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
   };
   const hasRound = (round: number): boolean =>
     state.playoffs.series.some((series) => series.round === round);
-  // A team's bracket seed never changes between rounds, so the rows the
-  // shared round advancer looks winners up in come from the series played.
   const rows = new Map<string, { teamId: string; seed: number }>();
   for (const series of state.playoffs.series) {
     rows.set(series.highTeamId, { teamId: series.highTeamId, seed: series.highSeed });
@@ -622,7 +610,6 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
   if (roundDone(1) && !hasRound(2)) {
     for (const prefix of ['e', 'w'] as const) {
       const previous = conferenceSeries(1, prefix);
-      // Degenerate partial brackets keep the historical no-op.
       if (previous.length < 2 || previous.length % 2 !== 0) continue;
       state.playoffs.series.push(
         ...advancePlayoffRound({
@@ -664,9 +651,6 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
     const eastWinner = winnerOfSeries(eastFinal);
     const westWinner = winnerOfSeries(westFinal);
     if (eastWinner === null || westWinner === null) return;
-    // Rewrite's historical Finals home-court rule: better win percentage,
-    // then point differential, then points scored (East wins a full tie) —
-    // deliberately not the league head-to-head chain.
     const standings = computeRewriteStandings(state, scenario);
     const rowOf = (teamId: string) =>
       [...standings.east, ...standings.west].find((row) => row.teamId === teamId);
@@ -703,7 +687,6 @@ function maybeCreateNextRound(state: RewriteRunState, scenario: RewriteScenario)
     );
   }
 }
-/** Simulates one game in every undecided series. Returns true when a champion is decided. */
 function simulatePlayoffStep(
   state: RewriteRunState,
   scenario: RewriteScenario,
@@ -745,7 +728,6 @@ function simulatePlayoffStep(
       consumeOverride(state, gameId);
     }
   }
-  // User outcome bookkeeping.
   for (const series of state.playoffs.series) {
     if (series.highTeamId !== scenario.teamId && series.lowTeamId !== scenario.teamId) continue;
     const winner = seriesWinner(scenario, series);
@@ -853,10 +835,6 @@ export function advanceRewritePlayoffs(
     series.highTeamId === scenario.teamId || series.lowTeamId === scenario.teamId;
   const qualified = next.playoffs.series.some(involvedUser);
   if (!qualified && next.playoffs.userFinish === null) next.playoffs.userFinish = 'missed';
-  // One call advances the user's next game. When the user is not in a live
-  // series (missed the playoffs, eliminated, or waiting for the rest of the
-  // bracket to finish a round after winning), keep stepping the league until
-  // either the user has a playable series again or a champion is crowned.
   let guard = 0;
   for (;;) {
     const decided = simulatePlayoffStep(next, scenario, paceProfile, context);

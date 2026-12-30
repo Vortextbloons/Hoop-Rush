@@ -159,7 +159,6 @@
   </Panel>
 {/snippet}
 
-<!-- Standings View with East / West / Both switcher -->
 <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
   <span
     class="inline-flex flex-wrap items-center gap-x-2.5 gap-y-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.05em] text-[var(--rw-muted)] uppercase"

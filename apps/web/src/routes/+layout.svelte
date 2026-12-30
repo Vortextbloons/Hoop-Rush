@@ -17,11 +17,6 @@
     { id: 'profile', label: 'Profile', href: '/profile', icon: CircleUserRound },
   ];
   const routeId = $derived(page.route.id);
-  /*
-   * Shell theme contract: only Rewrite (broadcast) and Havoc (navy/gold/pink)
-   * override the default orange app theme. Setting html[data-mode] switches
-   * body/header/scrollbar/focus-ring tokens for the whole shell at once.
-   */
   type ShellMode = 'default' | 'rewrite' | 'havoc';
   const MODE_THEME_COLORS: Record<ShellMode, string> = {
     default: '#0f1115',
@@ -152,8 +147,6 @@
 {/if}
 
 <style>
-  /* Shell chrome follows the active mode skin (default orange, Rewrite
-     broadcast, or Havoc navy) through the shared color tokens. */
   .app-header {
     background: var(--color-background);
     border-color: var(--color-line-soft);

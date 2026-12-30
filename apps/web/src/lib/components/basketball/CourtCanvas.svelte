@@ -22,9 +22,7 @@
     slot,
   }: {
     ariaLabel: string;
-    /** Flip the wings and bigs for rails that read the court from the other side. */
     mirrored?: boolean;
-    /** When set, each slot wrapper gets `id="{slotIdPrefix}{index}"` for scroll/focus targets. */
     slotIdPrefix?: string | null;
     class?: string;
     style?: string;

@@ -124,9 +124,6 @@ export function defaultHavocMultiplayerDraftSettings(
   return { variant, rulesVersion: HAVOC_RULES_VERSION };
 }
 
-/**
- * The current rules version selects the target-window offer algorithm.
- */
 export function havocMultiplayerDraftLogicOf(
   settings: HavocMultiplayerDraftSettings,
 ): HavocMultiplayerDraftLogic {
@@ -283,10 +280,6 @@ function ownedTeamExclusiveMutationIdsOfPicks(
   return owned;
 }
 
-/**
- * Rerolled offers double-hash the named reroll seed back through the offer seed
- * function, so offer index 1 uses a disjoint deterministic stream namespace.
- */
 function offerStreamSeed(
   rootSeed: Seed,
   participantId: HavocMultiplayerParticipantId,
@@ -802,8 +795,6 @@ export function havocMultiplayerTimeoutPick(
   if (state.status !== 'drafting' || offer === null) {
     throw new Error('havoc multiplayer timeout pick requires an active draft offer');
   }
-  // The offer revision is the state revision carrying the offer, so both clients
-  // resolve the same fallback card for a given accepted log.
   const rng = environment.rngFactory(
     havocMultiplayerTimeoutSeed(state.rootSeed, state.turnOrdinal, state.revision),
   );

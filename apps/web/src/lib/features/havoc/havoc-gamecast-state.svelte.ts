@@ -65,7 +65,6 @@ export interface HavocGamecastItem {
 
 const BASE_INTERVAL_MS = 260;
 
-/** Tick interval for a speed: one event per tick, floored at 40ms (260/130/65/40). */
 export function havocPlaybackIntervalMs(speed: HavocPlaybackSpeed): number {
   return Math.max(40, Math.round(BASE_INTERVAL_MS / speed));
 }
@@ -161,8 +160,6 @@ export class HavocGamecastState {
     );
     this.items = items;
     if (prefersReducedMotion()) this.speed = 4;
-    // The shared lifecycle owns cadence and play/pause state; Havoc keeps its
-    // own cursor, speed scale (1|2|4|8, one event per tick), and fold below.
     this.playback = new GamecastPlaybackLifecycle(
       () => ({
         total: this.items.length,

@@ -98,7 +98,6 @@ describe('full court report purchases', () => {
     expect(outcome.state.reports ?? []).toHaveLength(1);
     expect(outcome.state.reports?.[0]?.target).toEqual({ kind: 'extra-board' });
     expect(fullCourtPayrollDollars(outcome.state.picks)).toBe(payrollBefore);
-    // One purchase per perk, so a second copy is refused.
     const again = buy(setup, outcome.state, { kind: 'extra-board' });
     expect(again.result.rejection?.code).toBe('report-owned');
   });

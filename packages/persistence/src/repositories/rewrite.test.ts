@@ -113,7 +113,6 @@ test('validates rewrite saves on read and rejects invalid writes', async () => {
     expect((corrupt as SaveLoadError).kind).toBe('corrupt');
 
     await expect(repository.saveRun({ ...state, identityFit: 101 })).rejects.toThrow();
-    // The corrupt stored row is untouched by the rejected write.
     expect(await db.rewriteRuns.count()).toBe(1);
   } finally {
     db.close();
@@ -160,7 +159,6 @@ test('stores a validated summary with the run and the active pointer atomically'
       state.runId,
     ]);
 
-    // A later save of the pointed run refreshes the pointer summary too.
     const advanced = {
       ...state,
       status: 'active' as const,
@@ -191,7 +189,6 @@ test('legacy rows without summaries derive a summary on read and still load', as
   try {
     const repository = createRewriteRepository(db);
     const state = minimalState({ completedRegularSlots: 3 });
-    // Simulate a v33 row written before summaries existed.
     await db.rewriteRuns.put({
       saveSchemaVersion: 1,
       runId: state.runId,
@@ -216,12 +213,9 @@ test('legacy rows without summaries derive a summary on read and still load', as
     expect(
       (await repository.listRunSummaries()).map((entry) => entry.completedRegularSlots),
     ).toEqual([3]);
-    // Pointing at a legacy run copies its derived summary into the pointer.
     await repository.setActiveRunId(state.runId);
     expect(await repository.loadActiveSummary()).toMatchObject({ runId: state.runId });
 
-    // A scenario-aware hint projects the missing facts in the same read pass
-    // without writing anything back to the stored rows.
     const projected = await repository.listRunSummaries((current) => ({
       userTeamId: 'chi',
       regularWins: current.completedRegularSlots,
@@ -266,7 +260,6 @@ test('activateExistingRun returns the freshest state and never resurrects a dele
     const other = createRewriteRepository(second);
     await repository.saveRun(minimalState());
 
-    // A newer save from another writer wins over any stale cached copy.
     const advanced = minimalState({
       updatedAtIso: '2026-01-05T00:00:00.000Z',
       completedRegularSlots: 5,
@@ -308,7 +301,6 @@ test('activateExistingRun on a legacy row writes only the pointer', async () => 
       runId: state.runId,
       completedRegularSlots: 3,
     });
-    // The stored run row itself is untouched: no summary is written back.
     expect((await db.rewriteRuns.get(state.runId))?.summary).toBeUndefined();
     expect(await repository.activateExistingRun('never-saved')).toBeNull();
     expect(await repository.loadActiveRunId()).toBe(state.runId);
@@ -331,7 +323,6 @@ test('listRunSummaries projects legacy grades and records and preserves stored s
       updatedAtIso: '2026-01-02T00:00:00.000Z',
       playoffs,
     });
-    // v33 row written before summaries existed.
     await db.rewriteRuns.put({
       saveSchemaVersion: 1,
       runId: legacy.runId,
@@ -364,8 +355,6 @@ test('listRunSummaries projects legacy grades and records and preserves stored s
       revisionist: true,
     });
     const summaries = await repository.listRunSummaries(hintFor);
-    // Newest first. The stored summary is preserved exactly; the legacy run
-    // projects its grade/record from the hint instead of staying null.
     expect(summaries[0]).toMatchObject({
       runId: 'stored-run',
       grade: 'rewrote',
@@ -381,7 +370,6 @@ test('listRunSummaries projects legacy grades and records and preserves stored s
       champion: true,
       playoffFinish: 'champion',
     });
-    // Projection is read-only.
     expect((await db.rewriteRuns.get('legacy-run'))?.summary).toBeUndefined();
     expect((await db.rewriteRuns.get('stored-run'))?.summary).toMatchObject({
       grade: 'rewrote',
@@ -416,8 +404,6 @@ test('version 34 keeps version-32 saves and adds rewrite tables', async () => {
 
   const current = new HoopRushDatabase(name);
   await current.open();
-  // Opening at the current version passes through the v33 rewrite tables and
-  // the v34 league-table drop without touching older saves or profiles.
   expect(current.verno).toBe(34);
   expect(await current.table('profileSelection').get('selection')).toEqual({
     id: 'selection',

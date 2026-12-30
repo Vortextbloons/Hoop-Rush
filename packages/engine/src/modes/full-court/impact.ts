@@ -25,7 +25,6 @@ export interface FullCourtImpactComponent {
   readonly key: FullCourtImpactModelKey;
   readonly label: 'EPM' | 'LEBRON' | 'DARKO';
   readonly description: string;
-  /** Estimated points of net impact per 100 possessions. */
   readonly index: number;
   readonly offense: number;
   readonly defense: number;
@@ -42,20 +41,13 @@ export interface FullCourtImpactRow {
   readonly games: number;
   readonly possessions: number;
   readonly offPossessions: number;
-  /** Possessions on or off the floor that separate a player from every teammate. */
   readonly independentPossessions: number;
   readonly sampleMet: boolean;
-  /** True when floor time is large but a teammate overlaps nearly all of it. */
   readonly inseparable: boolean;
-  /** Estimated points of net impact per 100 possessions (average of EPM, LEBRON, and DARKO). */
   readonly index: number;
   readonly offense: number;
   readonly defense: number;
   readonly components: readonly FullCourtImpactComponent[];
-  /**
-   * Cumulative estimate: impact rate applied to recorded on-court possessions.
-   * Player values overlap on the floor and are not a team point decomposition.
-   */
   readonly seasonValue: number;
   readonly onOff: number | null;
   readonly factors: readonly FullCourtImpactFactor[];
@@ -531,7 +523,6 @@ function fitImpactPillar(input: {
         ? 1
         : Math.exp(-Math.max(0, maxSlot - game.slot) / config.defenseDecayTau);
     for (const pair of game.pairs) {
-      // Fit deviations from the pillar's box-score priors for both fives on each scoring side.
       const design = new Map<number, number>([
         [opponentColumn, -1],
         [interceptColumn, 1],
@@ -639,14 +630,6 @@ function fitImpactPillar(input: {
   );
 }
 
-/**
- * Estimates player impact by averaging three complementary models over recorded
- * lineup pairs and box scores: EPM (box/spacing-stabilized RAPM), LEBRON
- * (luck-adjusted RAPM with role-adjusted priors), and DARKO (recency-weighted
- * Bayesian projection). Player values are not constrained to reconcile with the
- * team's net scoring margin; opponent and lineup context remain outside
- * individual values, and low-separation rotations lean on their box priors.
- */
 export function buildFullCourtImpact(input: FullCourtImpactInput): FullCourtImpactSummary {
   const games: GameObservation[] = input.regularScores.flatMap((score) => {
     const { outcome } = score;

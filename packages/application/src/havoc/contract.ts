@@ -36,7 +36,6 @@ export interface HavocLineupSlotView {
   mutations: readonly HavocMutationEntry[];
 }
 
-/** Projects draft picks from either Havoc draft shape onto the lineup card view. */
 export function havocLineupSlotsFromPicks(
   picks: readonly { readonly slot: Position; readonly card: HavocDraftCard }[],
 ): HavocLineupSlotView[] {

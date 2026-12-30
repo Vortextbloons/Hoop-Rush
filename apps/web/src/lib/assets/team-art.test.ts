@@ -31,7 +31,6 @@ describe('team-art', () => {
     const urls = teamLogoCandidates(manifest(), 'okc', '1995-96');
     expect(urls[0]).toBe('https://cdn.nba.com/logos/nba/1610612760/historical.gif');
     expect(urls).toContain('https://cdn.nba.com/logos/nba/1610612760/global/D/logo.svg');
-    // Out of window: the historical mark drops out, modern dark SVG remains.
     expect(teamLogoCandidates(manifest(), 'okc', '2020-21')).not.toContain(
       'https://cdn.nba.com/logos/nba/1610612760/historical.gif',
     );

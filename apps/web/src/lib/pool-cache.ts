@@ -15,8 +15,6 @@ interface CachedAssetRecord {
   savedAt: number;
   cacheVersion?: number;
 }
-// Bump these when a cached domain schema or parser changes; older records are
-// re-parsed once before being trusted again.
 const PARSED_POOL_CACHE_VERSION = 1;
 const PARSED_ASSET_CACHE_VERSION = 1;
 const POOL_CACHE_MAX_POOLS_DEFAULT = 60;
@@ -50,8 +48,6 @@ function rememberParsedPool(key: string, hash: string, pool: FranchiseEraPool): 
   }
 }
 async function openDb(): Promise<HoopRushCacheDb> {
-  // Imported on demand so pages that never touch the cache (home, roster) do not
-  // load Dexie on their critical path.
   const { default: Dexie } = await import('dexie');
   const db = new Dexie('hoop-rush') as HoopRushCacheDb;
   db.version(1).stores({

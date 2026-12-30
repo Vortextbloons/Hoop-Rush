@@ -130,31 +130,14 @@ export function productionEvidence(
   const turnovers = ratePer100(stats, 'turnovers', pace);
   const expectedTurnovers = 1.5 + usage * 0.045 + creation * 0.12;
   const security = turnovers === null ? 0 : clamp((expectedTurnovers - turnovers) * 1.5, -5, 5);
-  // Defensive production belongs in the production score. It used to be
-  // offense-only (points/creation/offensive rebounds/TS surplus), which
-  // structurally capped elite defenders (Rodman, Allen, Wallace) regardless
-  // of their defensive ratings. Missing defensive fields return their priors
-  // here, contributing ~0 — pre-1973 players are neither rewarded nor taxed.
-  // Unshrunk per-100 rates (prior only when the field is absent) keep this
-  // term exactly pace- and sample-scale-invariant like the other production
-  // rates; a fixed shrinkage prior would drift with exposure.
   const defStocks =
     (ratePer100(stats, 'steals', pace) ?? 1.3) + (ratePer100(stats, 'blocks', pace) ?? 1.1);
   const dreb = ratePer100(stats, 'defensiveRebounds', pace) ?? 6.5;
   const defenseSurplus = clamp((defStocks - 2.4) * 0.9, -3, 5) + clamp((dreb - 6.5) * 0.35, -2, 5);
-  // Era-relative scoring center: league points per 100 possessions were
-  // ~97 in 1961-62 vs ~116 today, so a fixed center of 22/100 systematically
-  // taxed early eras. The volume term is convex because extreme scoring
-  // rates are exponentially rarer — linear credit made Wilt's 40.1 pts/100
-  // in 1961-62 merely tie his 37.4 in 1962-63, so peak selection passed
-  // over the 50.4ppg season. Surplus weight drops to 1.25 because TS
-  // efficiency is already counted in the shooting ability ratings.
   const pointsCenter =
     eraLeaguePpg != null && Number.isFinite(eraLeaguePpg) && pace > 0
       ? clamp((eraLeaguePpg / pace) * 20, 17, 25)
       : 22;
-  // Keep the unclamped score: the clamped display score saturates at 100 for
-  // stars, which destroyed the ordering information the postseason diff needs.
   const rawScore =
     50 +
     (points - pointsCenter) * 0.75 +
@@ -250,8 +233,6 @@ export function combineDomainValues(
   defense: number,
 ): { score: number; offenseWeight: number; defenseWeight: number } {
   const offenseWeight = 0.6;
-  // Weights must sum to 1: the old 0.4*0.9 silently scaled every raw score
-  // down by 4%, compressing the distribution the Overall scale is built on.
   const defenseWeight = 0.4;
   return { score: offenseWeight * offense + defenseWeight * defense, offenseWeight, defenseWeight };
 }
@@ -269,9 +250,6 @@ export function eraAdjustmentFor(
     ((score - reference.mean) * artifact.eraReference.standardDeviation) /
       reference.standardDeviation;
   const confidence = reference.sampleCount / (reference.sampleCount + 100);
-  // The old ±4 clamp at 45% weight could correct at most ~1.7 raw points,
-  // far less than the systematic modern-era drift (~9 Overall points from
-  // the 1960s to the 2020s) driven by tracking availability and shot mix.
   return clamp((relative - score) * 0.9 * confidence, -9, 9);
 }
 function evidenceCoverage(input: RatingProfileInput, keys: readonly string[]): number {
@@ -473,10 +451,6 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
   };
   const offensiveAbility = offensiveAbilityFor(input.ratings, input.tendencies, input.eraThreeRate);
   const defensiveAbility = defensiveAbilityFor(input.ratings, input.position);
-  // Defensive tracking (deflections, contested threes) was plumbed through the
-  // schema and diagnostics but hard-coded to a 0 adjustment. Compute a small
-  // exposure-shrunk adjustment when hustle data actually exists; players
-  // without tracking get exactly 0 — never a penalty for missing data.
   const trackingPace = possessionPaceFor(input.stats, input.eraPace);
   const hustleMinutes = observed(input.stats, 'hustleMinutes');
   const trackingExposure =
@@ -538,11 +512,6 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
   const synergyContribution = nonlinear.synergyBonus * 0.5;
   const weaknessContribution = nonlinear.weaknessPenalty * 0.5;
   const impactContribution = calibratedImpact.adjustment;
-  // Awards are consequences of performance already counted in production and
-  // ability; at the old values (MVP 4 + NBA1 3) recognition added up to ~2.5
-  // raw points on a population whose raw SD is 3.6 — pure double-counting
-  // that inflated decorated guards above greater players. Halved; defensive
-  // honors keep full value because defensive production is thinner evidence.
   const awardValues: Record<IndividualHonor, number> = {
     'MVP-1': 2,
     NBA1: 1.5,
@@ -599,9 +568,6 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     impactContribution +
     recognitionContribution +
     teamRecordContribution;
-  // Career prior: a thin or empty season (injury return, zero games) should
-  // shrink toward the player's previous sampled season instead of pricing
-  // noise at face value. Full seasons (2,000+ possessions) get no pull.
   const careerExposure = possessionExposure(
     input.stats,
     possessionPaceFor(input.stats, input.eraPace),
@@ -620,16 +586,6 @@ export function deriveRatingProfile(input: RatingProfileInput): DerivedRatingPro
     ? overallForScore(raw, input.artifact.overallScale)
     : { overall: clampRating(raw), percentile: 0.5 };
   const canonicalOverall = mapped.overall;
-  // Displayed OFF/DEF must live on the same scale as Overall. The old summary
-  // blend centered near 60 while Overall was percentile-stretched to a mean
-  // of 71, so 88% of players showed an Overall above both their Offense and
-  // Defense. Map each domain value (with its own era normalization) through
-  // the same scale; Overall then sits between them except for the explicit
-  // extras (recognition, role discount) that are not domain abilities.
-  // Domain values have their own means/spreads (defense runs hotter and
-  // wider), so mapping them straight through the combined-score scale
-  // saturates dozens of players at DEF 100. Normalize each domain into
-  // combined-score space using the calibration population references first.
   const domainDisplay = (value: number, domain: 'offense' | 'defense'): number => {
     const ref = input.artifact.domainReference?.[domain];
     const combined = input.artifact.eraReference;

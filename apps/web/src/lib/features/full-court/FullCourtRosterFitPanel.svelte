@@ -14,7 +14,6 @@
 
   const FIT_TARGET = { kind: 'lineup-fit' } as const;
 
-  /** Only the roster-wide findings whose title alone leaves the threshold unclear. */
   const LINEUP_FINDING_READS: Partial<Record<keyof typeof LINEUP_FINDING_LABELS, string>> = {
     'roster-depth': 'Nine or more players signed.',
     'no-primary-creator': 'Nobody draws a real usage load.',
@@ -61,7 +60,6 @@
     ];
   });
 
-  /** Second line of a card: what the number measures, then how deep that trait runs. */
   function supportLine(finding: FullCourtLineupFinding): string {
     const lead = finding.evidence[0];
     if (lead === undefined) return LINEUP_FINDING_READS[finding.code] ?? 'No player behind it.';

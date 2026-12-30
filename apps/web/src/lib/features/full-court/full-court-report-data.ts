@@ -13,7 +13,6 @@ import {
 } from '@hoop-rush/engine';
 import { getPersistence, type Persistence } from '#lib/persistence.js';
 
-/** Everything a finished run can still prove from its own archived records. */
 export interface FullCourtReportData {
   readonly record: FullCourtHistoryRecord;
   readonly seasonFacts: FullCourtHistorySeasonFacts;
@@ -25,11 +24,6 @@ export interface FullCourtReportData {
   readonly bracket: FullCourtHistoryPlayoffs;
 }
 
-/**
- * Reads a completed run from its archived history record and saved score rows.
- * The archived season facts pin the teams, standings, bracket, and versions, so
- * the report never rebuilds a lock from today's packaged catalog or profile.
- */
 export async function loadFullCourtReport(
   runId: string,
   persistence: Pick<

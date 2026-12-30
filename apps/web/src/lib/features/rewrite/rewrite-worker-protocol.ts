@@ -58,7 +58,6 @@ export const rewriteWorkerProgressSchema = rewriteWorkerBase.extend({
   latest: rewriteWorkerLatestSchema.optional(),
 });
 
-/** Progress handed to callers: the wire envelope minus routing fields. */
 export interface RewriteProgress {
   readonly completed: number;
   readonly total: number;

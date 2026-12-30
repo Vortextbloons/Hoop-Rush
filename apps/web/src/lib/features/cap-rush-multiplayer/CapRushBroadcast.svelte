@@ -43,8 +43,6 @@
   const stream = $derived(new GamecastBattlePlaybackStream({ result, tape }));
   const total = $derived(stream.items.length);
 
-  // Independent local playback: pause, skip, and replay move only this
-  // screen's cursor. The room's ack still happens once, from Continue below.
   const playback = new LocalGamecastPlayback();
 
   $effect(() => {

@@ -1,7 +1,6 @@
 import { NBA_PLAYOFF_SERIES_WINS } from '@hoop-rush/data-contracts';
 import { seriesWinnerOf } from '@hoop-rush/engine';
 
-/** Shared shape for the conference bracket rendered by Cap Rush and Full Court. */
 export interface BracketSeries {
   readonly seriesId: string;
   readonly round: number;
@@ -19,7 +18,6 @@ export interface BracketTeamIdentity {
 
 export type BracketConference = 'west' | 'east' | 'finals';
 
-/** Explicit bracket placement: which conference column a series belongs to and its order inside it. */
 export interface BracketPlacement {
   readonly conference: BracketConference;
   readonly order: number;
@@ -34,11 +32,6 @@ export function bracketSeriesWinner(
   return seriesWinnerOf(series, neededWinsOf?.(series) ?? NBA_PLAYOFF_SERIES_WINS);
 }
 
-/**
- * Default Cap Rush / Full Court slot scheme: west occupies the low slots and
- * east the high slots in every round. Modes with per-conference slots pass an
- * explicit `placementOf` instead.
- */
 export function defaultBracketPlacement(
   series: Pick<BracketSeries, 'round' | 'seriesSlot'>,
 ): BracketPlacement | null {

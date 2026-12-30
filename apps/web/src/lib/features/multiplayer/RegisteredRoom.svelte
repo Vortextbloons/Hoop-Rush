@@ -9,8 +9,6 @@
   let { gameKind, roomId }: { gameKind: MultiplayerGameKind; roomId: string } = $props();
   let attempt = $state.raw(0);
   const implementation = $derived.by(() => {
-    // A new attempt re-runs the lazy mode + room loader so a failed chunk or
-    // asset load can be retried without a full page reload.
     void attempt;
     return multiplayerMode(gameKind)
       .load()

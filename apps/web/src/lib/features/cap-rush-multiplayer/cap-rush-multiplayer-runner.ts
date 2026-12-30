@@ -32,7 +32,6 @@ export interface CapRushMultiplayerProjectionInput {
   environment: CapRushMultiplayerEnvironment;
   variant: 'clash' | 'roulette';
   verifyLog?: boolean;
-  /** Digest of `state` when the caller already holds one; lets the worker apply a delta. */
   baseDigest?: string;
 }
 
@@ -287,8 +286,6 @@ export class CapRushMultiplayerRunner {
             error.message === ERROR_MESSAGES.superseded))
       )
         throw error;
-      // A worker crash, timeout, cache loss, or a patch that failed validation drops the
-      // hydrated catalog and cached state. Rehydrate and retry once with a full snapshot.
       this.hydratedEnv.clear();
       this.cachedState.clear();
       return this.projectOnce(input, true);

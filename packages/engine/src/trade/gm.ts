@@ -123,12 +123,6 @@ function teamAffinity(
   return 1.1;
 }
 
-/**
- * Assigns one of the five GM identities to every team. Quotas guarantee all
- * five personalities are represented across a 30-team league, while team
- * record and roster age tilt assignments toward context-appropriate GMs. The
- * injected seed drives the assignment order and weighted draw.
- */
 export function assignTradeGmPersonalities(
   snapshot: TradeLeagueSnapshot,
   seed: Seed,
@@ -256,11 +250,6 @@ function acceptanceThreshold(
   return Math.round(threshold * 10_000) / 10_000;
 }
 
-/**
- * Evaluates one team's side of a deal with its own GM personality. The team
- * accepts when the package it receives clears its personality-weighted
- * acceptance threshold and no hard GM veto fires.
- */
 export function evaluateTeamTradeSide(
   index: TradeLeagueIndex,
   teamId: string,

@@ -1,4 +1,3 @@
-# Markdown / planning docs
 *.md
 !README.md
 !ADDING_MODES.md
@@ -19,7 +18,6 @@ plans/
 spec/
 spec/*.md
 
-# OpenCode
 opencode.json
 opencode.jsonc
 .opencode/
@@ -27,24 +25,20 @@ opencode.jsonc
 scripts/code-size/*
 !scripts/code-size/measure.py
 !scripts/code-size/test_measure.py
-# Dependencies
 node_modules/
 
-# Build / Vite
 dist/
 build/
 .svelte-kit/
 .vite/
 *.local
 
-# Env / secrets
 .env
 .env.*
 !.env.example
 supabase/.temp/
 supabase/.branches/
 
-# Local perf / wasm benchmark outputs
 .perf-cap-rush/
 sim-wasm-results.json
 sim-wasm-full-results.json
@@ -53,13 +47,11 @@ projection-before-*.json
 projection-after-*.json
 ratings-before.json
 
-# Rust / Wasm scratch
 target/
 *.wasm
 
 __pycache__/
 
-# Logs / caches
 *.log
 isolate-*.log
 __pycache__/
@@ -79,15 +71,12 @@ test-results/
 .verify-report.json
 .bun-test-timings.json
 
-# TypeScript
 *.tsbuildinfo
 
-# OS
 .DS_Store
 Thumbs.db
 Desktop.ini
 
-# Editors / IDEs
 .idea/
 .vscode/*
 !.vscode/extensions.json
@@ -95,7 +84,6 @@ Desktop.ini
 *.swp
 *.swo
 
-# Cursor / agent local
 .cursor/*
 !.cursor/mcp.json
 agent-transcripts/*

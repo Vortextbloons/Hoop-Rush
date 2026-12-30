@@ -26,12 +26,6 @@ export interface GamecastBattlePlaybackFrame {
   readonly abilityCount: number;
 }
 
-/**
- * Append-only playback fold for recorded broadcasts. The cap-rush and havoc
- * broadcasts tick at 100ms; rebuilding the revealed prefix, feed, and boxes on
- * every tick is quadratic work. The shared cursors fold only newly revealed
- * items, keep the ability feed bounded, and publish snapshot arrays per frame.
- */
 export class GamecastBattlePlaybackStream {
   readonly items: readonly GamecastBattlePlaybackItem[];
   private readonly fold: GamecastBattlePlaybackFold;

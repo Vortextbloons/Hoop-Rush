@@ -95,7 +95,6 @@ function battleInputOf(
   };
 }
 
-/** The pre-compact league caller, kept here as the parity reference. */
 function fullLeagueGame(
   locked: CapRushLockedInputs,
   entry: CapRushLeagueScheduleEntry,

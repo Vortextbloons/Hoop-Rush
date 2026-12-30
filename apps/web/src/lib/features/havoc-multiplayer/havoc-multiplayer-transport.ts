@@ -391,9 +391,6 @@ export function createHavocMultiplayerTransport(
     rows: HavocMultiplayerCommandRow[];
     draft: HavocMultiplayerDraftState;
   } | null = null;
-  // Append-only log rows are immutable per command_id, so identity of the
-  // (ordinal, command_id, actor) sequence proves the payloads are unchanged
-  // without serializing the whole log on every sync.
   function sameCommandLog(
     previous: readonly HavocMultiplayerCommandRow[],
     next: readonly HavocMultiplayerCommandRow[],

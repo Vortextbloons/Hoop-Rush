@@ -15,9 +15,6 @@ import {
   type PromoteActiveToCompletedExpectation,
 } from '@hoop-rush/data-contracts';
 
-// `storedRunRecordSchema` and `completedRunIndexSchema` are canonical in
-// `@hoop-rush/data-contracts`, because application ports describe save commits
-// with them. Re-exported here so existing persistence imports keep working.
 export { completedRunIndexSchema, storedRunRecordSchema };
 export type {
   ActiveGameAppend,

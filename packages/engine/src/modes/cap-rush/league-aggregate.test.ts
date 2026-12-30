@@ -99,11 +99,9 @@ describe('cap rush league aggregate', () => {
     expect(aggregate.games).toBe(committed.length);
     expect(aggregate.gameIds).toHaveLength(committed.length);
 
-    // A retried or resumed commit replays the same games; the aggregate must not double count.
     const replayAggregate = capRushFoldLeagueAggregate(aggregate, committed);
     expect(replayAggregate).toEqual(aggregate);
 
-    // Folding one slot at a time equals folding every game in one pass.
     const onePass = capRushFoldLeagueAggregate(capRushEmptyLeagueAggregate(), committed);
     expect(onePass).toEqual(aggregate);
 

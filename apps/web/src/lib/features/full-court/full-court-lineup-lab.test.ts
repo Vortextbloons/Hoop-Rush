@@ -102,9 +102,7 @@ function regularPlayed(input: {
 
 function seasonFixture() {
   const regularScores: FullCourtSeasonScore[] = [
-    // Played with paired facts: counted by both impact and actual fives.
     regularPlayed({ slot: 1, userHome: true, userPoints: 100, opponentPoints: 90, facts: true }),
-    // Played without lineup facts (historical save): eligible, but not recorded.
     regularPlayed({ slot: 2, userHome: false, userPoints: 101, opponentPoints: 88, facts: false }),
     fullCourtSeasonScoreSchema.parse({
       gameId: 'fc-3',
@@ -165,8 +163,6 @@ describe('FullCourtLineupLab coverage captions', () => {
   test('labels player impact as regular-season coverage and keeps fives combined', () => {
     const { seasonStats, impact } = seasonFixture();
 
-    // Forfeits are not eligible played games in either phase; the legacy
-    // played game without facts stays eligible but unrecorded.
     expect(seasonStats.regular.playedGames).toBe(2);
     expect(seasonStats.regular.forfeitGames).toBe(1);
     expect(impact.gamesRecorded).toBe(1);

@@ -129,7 +129,6 @@ describe('NBA lottery odds', () => {
         winsBySlot[winner.preLotterySlot] = (winsBySlot[winner.preLotterySlot] ?? 0) + 1;
     }
     const rateFor = (slot: number): number => (winsBySlot[slot] ?? 0) / trials;
-    // Each of the worst three slots should land near its 14% #1-pick odds.
     for (const slot of [1, 2, 3]) {
       expect(rateFor(slot)).toBeGreaterThan(0.1);
       expect(rateFor(slot)).toBeLessThan(0.18);

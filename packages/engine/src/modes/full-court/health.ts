@@ -37,7 +37,6 @@ import {
 const FULL_LOAD = 10_000;
 const RECOVERY_PER_DAY = 3_500;
 const REGULATION_LOAD = 6_000;
-/** Projected load at or above one full regulation game reads as heavy. */
 export const FULL_COURT_HEAVY_LOAD_BASIS_POINTS = REGULATION_LOAD;
 const MAX_ENERGY_LOSS = 0.3;
 const CUMULATIVE_RECOVERY_PER_DAY = 240;
@@ -53,17 +52,10 @@ const MAX_ACUTE_CHRONIC_GAIN = 0.5;
 const MAX_INJURY_RISK_MULTIPLIER = 2.2;
 const REFERENCE_USAGE = 20;
 
-/**
- * Full Court-only overload policy. Legacy reuses the shared health helpers but
- * never enters this entry point, so these knobs leave Legacy games unchanged.
- * The knee sits above a normal split's minutes and rises quadratically: split
- * minutes stay near baseline while a 45-minute load gets a real penalty.
- */
 const FULL_COURT_INJURY_RATE_SCALE = 1;
 const FULL_COURT_OVERLOAD_KNEE_MINUTES = 42;
 const FULL_COURT_OVERLOAD_DOUBLING_MINUTES = 5;
 const FULL_COURT_OVERLOAD_RISK_GAIN = 0.35;
-/** One reserve (a six-man roster) carries slightly more risk than deeper benches. */
 const FULL_COURT_THIN_ROSTER_RISK = 0.2;
 const FULL_COURT_CUMULATIVE_RISK_GAIN = 0.12;
 const FULL_COURT_MAX_ABSENCE_INCREASE = 0.08;
@@ -75,20 +67,12 @@ function cumulativeStress(load: number): number {
   return Math.max(0, load - CUMULATIVE_GRACE) / (FULL_LOAD - CUMULATIVE_GRACE);
 }
 
-/**
- * Usage raises the cost of a minute without changing the neutral rate: a
- * 20%-usage player carries the old load, while a high-usage star pays more.
- */
 export function workloadIntensityOf(player: SimulationPlayer): number {
   const usage = Math.min(40, Math.max(0, player.tendencies.usageRate));
   const neutral = 0.9 + (REFERENCE_USAGE / 40) * 0.3;
   return (0.9 + (usage / 40) * 0.3) / neutral;
 }
 
-/**
- * Acute:chronic load ratio. A spike over the last week is riskier than the same
- * minutes spread across a month, and an empty history stays neutral.
- */
 export function fullCourtRecentLoadRiskMultiplier(
   loads: readonly FullCourtRecentLoad[] | undefined,
   dayOffset: number,
@@ -107,8 +91,6 @@ export function fullCourtRecentLoadRiskMultiplier(
     }
   }
   if (acute <= 0 || chronic <= 0) return 1;
-  // Without a full 28 days of history, divide by the days actually observed so
-  // one early-season game is not mistaken for a training-camp spike.
   const observedDays = Math.min(RECENT_LOAD_WINDOW_DAYS, Math.max(1, dayOffset - oldest));
   const chronicPerAcuteWindow = chronic / (observedDays / ACUTE_LOAD_WINDOW_DAYS);
   if (chronicPerAcuteWindow <= 0) return 1;
@@ -116,10 +98,6 @@ export function fullCourtRecentLoadRiskMultiplier(
   return 1 + Math.min(MAX_ACUTE_CHRONIC_GAIN, Math.max(0, ratio - 1) * ACUTE_CHRONIC_GAIN);
 }
 
-/**
- * Combined cumulative and acute:chronic risk for one player before a game.
- * Bounded so a heavy stretch raises exposure without scripting an injury.
- */
 export function fullCourtWorkloadRiskMultiplier(
   prior: FullCourtPlayerHealth | undefined,
   dayOffset: number,
@@ -136,16 +114,10 @@ function overloadFactor(minutes: number): number {
   return 1 + FULL_COURT_OVERLOAD_RISK_GAIN * excess * excess;
 }
 
-/** Depth beyond the starting five absorbs an absence; a six-man roster has one. */
 function thinRosterRisk(rosterSize: number): number {
   return 1 + FULL_COURT_THIN_ROSTER_RISK / Math.max(1, rosterSize - FULL_COURT_MIN_ROSTER);
 }
 
-/**
- * Single-game minutes and season-long cumulative load both scale the postgame
- * draw. The shared multiplier stays intact; this adds the overload knee, a
- * thin-bench factor, and a modest cumulative contribution on top of it.
- */
 function fullCourtOverloadRisk(
   seconds: number,
   cumulativeLoadBasisPoints: number | undefined,
@@ -193,7 +165,6 @@ function withOverloadAbsence(
   };
 }
 
-/** Season wear starts the game with less energy, on top of the in-game curve. */
 function seasonWornTeam(prepared: ReturnType<typeof fullCourtPrepareTeamHealth>) {
   return {
     ...prepared,
@@ -213,10 +184,6 @@ function seasonWornTeam(prepared: ReturnType<typeof fullCourtPrepareTeamHealth>)
   };
 }
 
-/**
- * Share of time-loss episodes that happen in-game. The postgame draw keeps the
- * rest so aggregate injury frequency stays close to the packaged profile.
- */
 const IN_GAME_INJURY_SHARE = 0.2;
 
 type Side = 'home' | 'away';
@@ -291,21 +258,11 @@ export interface FullCourtGameHealthOptions {
   readonly restingPlayerIds?: Readonly<Partial<Record<Side, readonly string[]>>>;
   readonly record?: boolean;
   readonly opponentPlanningSide?: Side;
-  /** Accumulate compact lineup facts without retaining a playback tape. */
   readonly lineupFacts?: boolean;
-  /**
-   * Experimental explicit opt-in for time-loss injuries. There is no default
-   * profile set; the caller supplies packaged profiles and checks their catalog
-   * hash. Absent profiles leave the game RNG, result, and health as before.
-   */
   readonly injuryProfiles?: FullCourtHealthProfileSet;
-  /** Draw in-game exits when profiles are present; defaults to true. */
   readonly inGameInjuries?: boolean;
-  /** Each side's future fixture days, strictly after this game's day. */
   readonly futureGameDays?: Readonly<Partial<Record<Side, readonly number[]>>>;
-  /** Run-perk recovery and injury modifiers, user side only. */
   readonly perkHealth?: Readonly<Partial<Record<Side, FullCourtPerkHealth>>>;
-  /** Internal fast path when callers already parsed health via Zod. */
   readonly healthValidated?: boolean;
 }
 
@@ -320,11 +277,8 @@ export type FullCourtGameHealthOutcome =
   | ({
       readonly kind: 'played';
       readonly health: Readonly<Record<Side, FullCourtTeamHealth>>;
-      /** Time-loss events, including in-game exits; empty when the slice is disabled. */
       readonly injuries: readonly FullCourtInjuryEvent[];
-      /** Sides whose injury draw was cancelled by an Insurance charge. */
       readonly shieldedSides?: readonly Side[];
-      /** Pregame availability actually used, including injury and rest reasons. */
       readonly availability?: Readonly<Record<Side, readonly FullCourtAvailabilityEntry[]>>;
     } & FullCourtGameRun);
 
@@ -419,18 +373,10 @@ function fullCourtPrepareTeamHealth(
 }
 
 export interface FullCourtHealthProjection {
-  /** Health recovered to the fixture day, including perk bonuses and scales. */
   readonly health: FullCourtTeamHealth;
-  /** Season-worn availability for that fixture, before voluntary rest. */
   readonly availability: readonly FullCourtAvailabilityEntry[];
 }
 
-/**
- * Projects a saved health snapshot onto a fixture day without mutating it:
- * between-game and cumulative recovery (with any perk bonus day or scale),
- * injury return days, and season-worn energy. Unlike game preparation, a
- * preview may use the snapshot day when there is no upcoming fixture.
- */
 export function fullCourtHealthProjection(
   team: FullCourtTeamGameInput,
   dayOffset: number,
@@ -542,7 +488,6 @@ export function fullCourtAddWorkload(
   }
 }
 
-/** Extends an existing return day; an injury never shortens another absence. */
 export function fullCourtApplyInjury(
   health: FullCourtTeamHealth,
   injury: FullCourtInjuryEvent,
@@ -601,8 +546,6 @@ export function runFullCourtGameWithHealth(
   }
   const profiles = options.injuryProfiles;
   const inGameEnabled = profiles !== undefined && options.inGameInjuries !== false;
-  // Insurance suppresses the whole side's draws, including in-game hazards, so
-  // a shielded game never loses a player to an injury.
   const inGameHazards =
     profiles === undefined || !inGameEnabled
       ? undefined

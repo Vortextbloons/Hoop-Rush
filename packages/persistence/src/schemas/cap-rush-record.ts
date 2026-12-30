@@ -63,26 +63,12 @@ export const storedCapRushPlaybackCursorRowSchema = z
   });
 export type StoredCapRushPlaybackCursorRow = z.infer<typeof storedCapRushPlaybackCursorRowSchema>;
 
-/**
- * Reference from the active progress row to the immutable locked inputs held in
- * `capRushLockedInputs`. The digest covers the locked inputs themselves, so a
- * mutated lock cannot silently pass as the one the run locked.
- */
 export const capRushStoredLockedInputsRefSchema = z.object({
   runId: idSchema,
   digest: capRushDigestSchema,
 });
 export type CapRushStoredLockedInputsRef = z.infer<typeof capRushStoredLockedInputsRefSchema>;
 
-/**
- * Version-4 active draft progress: the same domain draft with `locked` reduced
- * to a reference. The row-level `stateDigest` still covers the full hydrated
- * draft, so revision and digest validation are unchanged.
- *
- * This is a storage projection, not a second domain schema: field-level domain
- * validation is inherited from the draft shape, and the hydrated draft is
- * parsed with `capRushDraftStateSchema` on load.
- */
 export const storedCapRushDraftProgressStateSchema = z.object({
   ...capRushDraftStateSchema.shape,
   locked: capRushStoredLockedInputsRefSchema.nullable(),
@@ -128,12 +114,6 @@ export const storedCapRushDraftProgressRowSchema = z
   .superRefine(refineStoredCapRushDraftProgressRow);
 export type StoredCapRushDraftProgressRow = z.infer<typeof storedCapRushDraftProgressRowSchema>;
 
-/**
- * Envelope-only view of the version-4 active row for the per-command overwrite
- * guard. The season progress is validated on load and on write; the guard only
- * needs the revision and the locked-input reference, so it never walks a full
- * draft on every commit.
- */
 export const storedCapRushDraftProgressEnvelopeRowSchema = z
   .object({
     ...storedCapRushDraftProgressRowShape,
@@ -265,11 +245,6 @@ export const storedCapRushLeagueGameRowSchema = z
   });
 export type StoredCapRushLeagueGameRow = z.infer<typeof storedCapRushLeagueGameRowSchema>;
 
-/**
- * Projection of a stored league-game row for schedule/standings reads. The box
- * score is stripped by the schema and never parsed, so listing a full season
- * does not validate every box on the main thread.
- */
 export const storedCapRushLeagueGameResultRowSchema = z
   .object({
     saveSchemaVersion: z.literal(CAP_RUSH_SAVE_SCHEMA_VERSION),

@@ -276,7 +276,6 @@ describe('FullCourtWorkerRunner', () => {
         outcome: { kind: 'decision', reason: 'rest-conflict', fixture },
       });
       await expect(rest).resolves.toMatchObject({ kind: 'decision', reason: 'rest-conflict' });
-      // Only the main worker was ever created: no AI lane ran for the decision.
       expect(harness.workers).toHaveLength(1);
 
       const forfeit = runner.simulateSlot(LOCK, CHECKPOINT);
@@ -574,7 +573,6 @@ describe('FullCourtWorkerRunner', () => {
     fake.emit(gameResult('full-court-test-2'));
     await second;
 
-    // The playoff bootstrap hydrated the season too, so a later slot reuses it.
     const slot = runner.simulateSlot(LOCK, CHECKPOINT);
     expect(postedRequest(fake, 2)).not.toHaveProperty('lock');
     fake.emit(slotResult('full-court-test-3'));

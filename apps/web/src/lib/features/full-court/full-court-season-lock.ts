@@ -10,7 +10,6 @@ import {
 
 export interface FullCourtSeasonLockInput {
   readonly season: FullCourtRegularSeason;
-  /** The existing checkpoint, when this run has already started. */
   readonly checkpoint: FullCourtSeasonCheckpoint | null;
   readonly catalogAssetHash: string;
   readonly loadProfiles: () => Promise<FullCourtHealthProfileSet | null>;
@@ -41,12 +40,6 @@ async function matchSeasonLock(
   return { lock: withProfiles.digest === expectedDigest ? withProfiles : null, profiles };
 }
 
-/**
- * New runs use the packaged historical injury profiles when present. A resumed
- * run is matched to its saved checkpoint digest, so a run initialized without
- * profiles keeps its inputs and a run initialized with profiles never switches
- * to another profile set on refresh.
- */
 export async function resolveFullCourtSeasonLock(
   input: FullCourtSeasonLockInput,
 ): Promise<FullCourtSeasonLock> {

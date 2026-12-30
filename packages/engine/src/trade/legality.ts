@@ -11,7 +11,6 @@ export interface TradeApronThresholds {
   readonly secondApronDollars: number;
 }
 
-/** Cap Rush's cap/apron ladder reused as the trade lab's default payroll ladder. */
 export const DEFAULT_TRADE_APRON_THRESHOLDS: TradeApronThresholds = {
   salaryCapDollars: CAP_RUSH_CAP_LINE_DOLLARS,
   firstApronDollars: CAP_RUSH_FIRST_APRON_DOLLARS,
@@ -75,14 +74,6 @@ export function formatTradeDollars(dollars: number): string {
   return rounded < 0 ? `-$${digits}` : `$${digits}`;
 }
 
-/**
- * Expanded matching bands below the first apron (2023 CBA shape):
- * - small outgoing salaries: 200% + $250k capped by outgoing + $7.5M
- * - mid outgoing salaries: outgoing + $7.5M
- * - large outgoing salaries: 125% + $250k
- * The allowed incoming salary is the greater of the expanded branch and the
- * 125% branch.
- */
 export function expandedMatchingLimit(outgoingSalaryDollars: number): number {
   if (!Number.isInteger(outgoingSalaryDollars) || outgoingSalaryDollars < 0) {
     throw new Error(
@@ -264,14 +255,6 @@ function structuralViolations(
   return violations;
 }
 
-/**
- * Validates a two-team trade: structural ownership/dup checks plus modern
- * apron salary matching. Apron tiers are judged on each team's projected
- * post-trade payroll:
- * - below the first apron: expanded matching bands (or cap-space absorption)
- * - over the first apron: strict 100% dollar-for-dollar matching
- * - over the second apron: 100% matching and no salary aggregation
- */
 export function validateTrade(
   snapshot: TradeLeagueSnapshot,
   proposal: TradeProposal,
@@ -368,8 +351,6 @@ export function validateTrade(
       }
     }
 
-    // Stepien Rule: trading away future 1st-round picks cannot leave a team
-    // without a 1st-round pick in two consecutive future draft years.
     const outgoingAssetIds = new Set(side.assetIds);
     const outgoingFirstYears = new Set<number>();
     const remainingFirstYears = new Set<number>();
@@ -396,7 +377,6 @@ export function validateTrade(
       const checkedPairs = new Set<string>();
       for (const year of [...outgoingFirstYears].sort((a, b) => a - b)) {
         for (const startYear of [year - 1, year]) {
-          // Only evaluate consecutive pairs inside the snapshot's known future-pick window.
           if (startYear <= snapshot.seasonYear || startYear + 1 > maxOwnedFirstYear) continue;
           const pairKey = `${String(startYear)}-${String(startYear + 1)}`;
           if (checkedPairs.has(pairKey)) continue;

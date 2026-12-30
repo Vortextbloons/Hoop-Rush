@@ -8,9 +8,7 @@ import {
 import { franchiseIdentityOf, type FranchiseIdentity } from '#lib/branding.js';
 import { getManifest } from '#lib/data.js';
 
-/** The smallest player shape every Full Court surface already carries. */
 export interface FullCourtArtPlayer {
-  /** Person fallback for reports that only carry a version id. */
   readonly playerId?: string | null;
   readonly playerVersionId?: string | null;
   readonly displayName: string;
@@ -22,7 +20,6 @@ export interface FullCourtArt {
   teamFor(franchiseId: string): FranchiseIdentity | null;
 }
 
-/** Resolves a version-specific face first, then the person, then nothing. */
 export function fullCourtArtOf(manifest: HoopRushManifest, index: PlayerFaceIndex): FullCourtArt {
   const teams = new Map<string, FranchiseIdentity>();
   return {
@@ -45,7 +42,6 @@ const defaultArt = cachedAssets(async () => {
   return fullCourtArtOf(manifest, index);
 });
 
-/** Loads the shared manifest and players index once for every portrait. */
 export function loadFullCourtArt(): Promise<FullCourtArt> {
   return defaultArt.load();
 }

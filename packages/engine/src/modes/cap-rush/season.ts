@@ -108,8 +108,6 @@ export function simulateCapRushGame(input: {
       }
       return battleToSoloTapeValidated(fullBattle.tape, humanSide);
     },
-    // Production sims no longer run the semantic audit; the stored-game
-    // schema still carries an audit record, so record that none was run.
     audit: { ok: true, findings: [] },
     summary,
     facts,

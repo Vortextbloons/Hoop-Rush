@@ -157,11 +157,6 @@ function makeTeamBox(sideResult: FullCourtGameResult['home']): LeagueTeamGameBox
   };
 }
 
-/**
- * Shared single-game league wrapper around Full Court: builds the canonical
- * box result, verifies accounting, and keeps every league mode on the same
- * game kernel.
- */
 export function simulateLeagueGame(input: SimulateLeagueGameInput): {
   result: LeagueGameResult;
   raw: FullCourtGameResult;
@@ -245,10 +240,6 @@ export interface LeagueStandingGame {
 
 const DEFAULT_QUALIFIED_PER_CONFERENCE = 8;
 
-/**
- * Simple conference standings used by modes without divisions or head-to-head
- * tiebreaks: win percentage, point differential, points scored, then team id.
- */
 export function computeLeagueStandings(
   teams: readonly LeagueStandingTeam[],
   games: readonly LeagueStandingGame[],

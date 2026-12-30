@@ -61,14 +61,6 @@ export function recordGameConfirmation(
   };
 }
 
-/**
- * Rejection spellings shared by the ordinal-numbered rooms (Fixed Five).
- * Invalid identities fail their full-envelope check as
- * `illegal-move`, and a duplicate command ID replays the original receipt
- * regardless of actor or payload, so the actor/payload mismatch rows are
- * currently unreachable; they are kept here so normalization stays in one
- * place when the modes converge.
- */
 export const ORDINAL_ROOM_REJECTION_CODES: CommandRejectionCodes = {
   'invalid-command-id': 'illegal-move',
   'payload-too-large': 'payload-too-large',
@@ -78,11 +70,6 @@ export const ORDINAL_ROOM_REJECTION_CODES: CommandRejectionCodes = {
   'illegal-payload': 'illegal-move',
 };
 
-/**
- * The receipt that completes a series room, or null when completion is not
- * allowed: the room must be in the completion phase, the receipt must be
- * stored, and a second receipt must confirm the same result digest.
- */
 export function pairCompletionReceipt<
   Receipt extends { resultDigest: string; receiptDigest: string },
 >(

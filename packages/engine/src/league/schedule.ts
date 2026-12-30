@@ -107,7 +107,6 @@ export function leagueFieldOf<Conference extends string, Division extends string
   return field;
 }
 
-/** Canonical unordered pair key shared by every league schedule builder. */
 export function leaguePairKey(left: string, right: string): string {
   return left < right ? `${left}|${right}` : `${right}|${left}`;
 }
@@ -412,15 +411,6 @@ function findPerfectMatchingShuffled(
   return solve() ? pairing : null;
 }
 
-/**
- * Plans `rounds` perfect-matching rounds that consume every entry of
- * `pairGames` (keyed by `leaguePairKey`), or returns null when no complete
- * plan exists. Neighbour order is shuffled with `rng` across all rounds.
- *
- * This shuffle-based planner serves builders whose seeded schedules were
- * generated with it (Rewrite); `buildLeagueSchedule` keeps its own matcher
- * so Cap Rush and Full Court schedules stay byte-identical.
- */
 export function planPerfectMatchingRounds(input: {
   readonly pairGames: ReadonlyMap<string, number>;
   readonly teams: readonly string[];
@@ -444,11 +434,6 @@ export function planPerfectMatchingRounds(input: {
   return rounds;
 }
 
-/**
- * Whether the left side of a pair hosts the ordinal-th (0-based) meeting,
- * spreading `leftHome` home games as evenly as possible across the pair's
- * `games` meetings.
- */
 export function leftIsHomeAtOrdinal(ordinal: number, leftHome: number, games: number): boolean {
   return Math.floor(((ordinal + 1) * leftHome) / games) > Math.floor((ordinal * leftHome) / games);
 }
@@ -647,12 +632,6 @@ interface ResolvedSeasonScheduleOptions extends SeasonScheduleOptions {
   readonly seedNamespace: SeasonScheduleSeedNamespace;
 }
 
-/**
- * Per-pair game quotas on a circulant skeleton: every pair gets 2 games, then
- * whole distance classes get +2 or +1 until each team reaches 82 games. The
- * +1 classes are chosen so every team has an even number of 3-game series,
- * which keeps a 41/41 home/away split reachable by an Eulerian orientation.
- */
 function seasonBuildPairQuotas(teamIds: readonly string[]): SeasonSchedulePairQuota[] {
   const n = teamIds.length;
   const extraNeeded = 84 - 2 * n;
@@ -746,7 +725,6 @@ function seasonBuildPairQuotas(teamIds: readonly string[]): SeasonSchedulePairQu
   return [...quotas.values()];
 }
 
-/** Orient each 3-game pair so every team hosts exactly half its odd-series extras. */
 function seasonAssignExtraHomes(quotas: Map<string, SeasonSchedulePairQuota>): void {
   const oddPairs = [...quotas.values()].filter((quota) => quota.games % 2 === 1);
   const adjacency = new Map<string, Array<{ to: string; key: string }>>();
@@ -1079,11 +1057,6 @@ export interface SeasonScheduleOptions {
   readonly seedNamespace?: SeasonScheduleSeedNamespace;
 }
 
-/**
- * Shared 82-slot schedule builder extracted from Rewrite's circulant design.
- * Roster/team IDs and conference alignment drive every pairing; callers can
- * pin their own seed namespace, prefix, and day-offset rule.
- */
 export function buildLeagueSeasonSchedule(options: SeasonScheduleOptions): {
   games: SeasonScheduleGame[];
 } {
@@ -1110,11 +1083,6 @@ export interface RoundRobinScheduleOptions {
   readonly dayOffsetForSlot?: (slot: number) => number;
 }
 
-/**
- * Flexible even-team 82-slot schedule using a circle round-robin skeleton,
- * with greedy home/away balancing to 41/41. Works for small headless leagues
- * as well as 30-team play, with a deterministic seeded team order.
- */
 export function buildRoundRobinSeasonSchedule(options: RoundRobinScheduleOptions): {
   games: SeasonScheduleGame[];
 } {

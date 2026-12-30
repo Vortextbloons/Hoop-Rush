@@ -120,9 +120,6 @@ test.each([2, 4])(
       expect(await pending).toMatchObject({ gamesDelivered: 2, lastCursor: 2, cancelled: false });
       expect(delivered).toEqual([1, 2]);
 
-      // The next job is small: the wrapper only forwards the run id. Cancelling
-      // terminates the lanes, and the following job rehydrates new lanes from the
-      // wrapper's validated copy without another 1 MB round trip.
       const next = runner.simulate({
         requestId: 'parallel-hydrated',
         locked,

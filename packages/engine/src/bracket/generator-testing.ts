@@ -86,8 +86,6 @@ const FRANCHISES = [
 function candidatesFor(franchiseId: string, rank: number): FranchiseCandidates {
   const players: BracketCandidatePlayer[] = [];
   let index = 0;
-  // Each franchise gets its own quality offset so the fixture has a real
-  // strength ordering, the way the packaged pools do.
   const tierOffset = 14 - (rank / (FRANCHISES.length - 1)) * 26;
   const ladder = [92, 89, 86, 83, 80, 77, 74, 71, 68, 65, 62, 59, 56, 53, 50, 47];
   const groups: Array<{

@@ -13,10 +13,6 @@ export function getPossessionWasmModule(): WebAssembly.Module {
   return compiled;
 }
 
-/**
- * Profile-derived scalar fields shared by the trip and battle kernel layouts.
- * `passingAnchorFactor` is the only caller-dependent value.
- */
 export function possessionProfileFields(
   profile: EraSimulationProfile,
   passingAnchorFactor: number,

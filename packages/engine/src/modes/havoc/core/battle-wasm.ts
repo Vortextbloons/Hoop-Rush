@@ -551,27 +551,12 @@ interface PreparedSide {
   readonly changesEvidence: boolean;
 }
 
-/**
- * A team's battle layout block. Every number outside the turnover and
- * shooting-foul regions is derived from the team alone, so one template serves
- * every opponent: the fast path copies it and rewrites those two regions.
- *
- * Verified against the live layout: varying the opponent's ratings changes
- * exactly those two cell ranges and nothing else.
- */
 interface TeamBlockTemplate {
   readonly data: Float64Array;
   readonly turnoverStart: number;
   readonly foulStart: number;
 }
 
-/**
- * Content key for a prepared side. It hashes the values that actually feed the
- * layout block: the kernel spec (height, weight, ratings, tendencies, evidence
- * mask, slot, scale, reach) plus allocation inputs, shooting anchors, and reconstructed
- * three-point data, which live only on the simulation players. Teams whose
- * playoff performance adjustments change anchors therefore key differently.
- */
 function preparedSideKey(side: PreparedSideResult): string {
   let hash = 2166136261;
   const mix = (value: number): void => {
@@ -605,13 +590,6 @@ function preparedSideKey(side: PreparedSideResult): string {
   return `${String(spec.length)}:${(hash >>> 0).toString(36)}`;
 }
 
-/**
- * Block templates keyed by the owning side's content plus the layout shape.
- * The two opponent-dependent regions are rewritten on every use, so the stored
- * copy of those regions is never read; that is why the opponent is not part of
- * the key. `changesEvidence` and the opposing roster size do change team-local
- * values and the region offsets, so they are.
- */
 const TEAM_BLOCK_TEMPLATE_CACHE_LIMIT = 512;
 const teamBlockTemplates = new Map<string, TeamBlockTemplate>();
 
@@ -956,11 +934,6 @@ function buildBattleTeamBlock(
   return data;
 }
 
-/**
- * Fast path for a cached template: copy the team's numbers into Wasm scratch
- * and rewrite the two regions that depend on the opponent. Produces exactly
- * what `buildBattleTeamBlock` would have built, with zero heap allocation.
- */
 function applyTeamBlockTemplateToWasm(
   template: TeamBlockTemplate,
   prepared: PreparedSide,
@@ -1922,12 +1895,6 @@ export class HavocBattleWasmSimulation {
     }
   }
 
-  /**
-   * Builds (or reuses) a side's normal layout block. When a template hits, it
-   * writes directly into Wasm scratch so no 6,000-element JS array is
-   * allocated. Custom-RNG runs keep the full build because they register
-   * pick-table offsets while writing.
-   */
   private installNormalBlock(
     side: 0 | 1,
     prepared: PreparedSide,
@@ -2053,11 +2020,6 @@ export class HavocBattleWasmSimulation {
     return this.execute(decodeOutput);
   }
 
-  /**
-   * Runs the same battle and returns the kernel's compact event/scoring ledger
-   * instead of decoding thousands of typed tape objects. The full path above is
-   * unchanged.
-   */
   runWithLedger(): BattleLedgerOutput {
     return this.execute(decodeLedgerOutput);
   }

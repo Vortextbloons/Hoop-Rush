@@ -1,10 +1,5 @@
 import type { PlayerBoxScore } from '@hoop-rush/data-contracts';
 
-/**
- * One player's accumulated series line in a two-player room, shared by the
- * Fixed Five results. `slotIndex` is the player's first-seen position in a
- * game's player list.
- */
 export interface RoomPlayerStatLine {
   playerId: string;
   slotIndex: number;
@@ -71,7 +66,6 @@ function addBox(line: RoomPlayerStatLine, box: PlayerBoxScore): void {
   line.fouls += box.fouls;
 }
 
-/** Sum per-game player box scores (one list per game) in first-appearance order. */
 export function aggregateRoomPlayerStats(
   teamGames: readonly (readonly PlayerBoxScore[])[],
 ): RoomPlayerStatLine[] {

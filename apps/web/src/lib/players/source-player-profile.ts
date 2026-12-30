@@ -11,14 +11,11 @@ import {
 } from '#lib/players/player-profile.js';
 
 export interface SourcePlayerProfileOptions {
-  /** Slot whose cohort the percentiles come from; defaults to the player's size. */
   readonly slot?: string | null;
-  /** Season or single-game production for the Stats tab. */
   readonly stats?: PlayerProfileStats | null;
   readonly postseason?: readonly PlayerProfileStatGroup[] | null;
 }
 
-/** Mode-agnostic profile input for a player taken from the packaged catalog. */
 export function sourcePlayerProfileInput(
   player: CapRushSourcePlayer,
   franchiseLabel: string,
@@ -45,12 +42,6 @@ export function sourcePlayerProfileInput(
   };
 }
 
-/**
- * The one-step profile every catalog-backed surface builds: resolve the
- * comparison slot, look up its cohort percentiles, and build the view.
- * Modes pass the franchise label their surface already resolved (the team
- * abbreviation, or the era-aware team label) and their pool references.
- */
 export function buildSourcePlayerProfile(
   player: CapRushSourcePlayer,
   franchiseLabel: string,
@@ -65,7 +56,6 @@ export function buildSourcePlayerProfile(
   );
 }
 
-/** Percentile samples for any catalog pool, so every mode ranks against its owner. */
 export function sourcePlayerProfileSamples(
   players: readonly CapRushSourcePlayer[],
 ): readonly ProfileSample[] {

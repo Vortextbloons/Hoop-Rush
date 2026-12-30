@@ -104,10 +104,6 @@ export interface RewriteRotationSelection {
   minuteTargets: Record<string, number>;
 }
 
-/**
- * Rotation for a specific available player pool, delegated to the shared
- * league rotation planner so Rewrite and other league modes stay aligned.
- */
 export function rewriteRotationForPlayers(
   players: readonly RewritePlayer[],
   coaching: RewriteCoaching,
@@ -363,13 +359,6 @@ export function rewriteGameplanPreview(
 
 export { REWRITE_DEFAULT_GAMEPLAN };
 
-/**
- * Applies a coaching change to a run (the command the web layer issues before
- * persisting). Changing system re-derives identity fit from games played and
- * drops playbook mastery for the new system; other edits keep both meters.
- * Tiers are completed for every user-roster player (missing players keep
- * their prior tier, defaulting to bench).
- */
 export function applyRewriteCoaching(
   state: RewriteRunState,
   scenario: RewriteScenario,
@@ -397,11 +386,6 @@ export function applyRewriteCoaching(
   return nextState;
 }
 
-/**
- * Per-player identity fit (0..100): the run's team identity fit blended with
- * how the player's own game matches the current system (scoring/defense/
- * creation traits the system leans on).
- */
 export function rewritePlayerIdentityFit(
   scenario: RewriteScenario,
   run: RewriteRunState,

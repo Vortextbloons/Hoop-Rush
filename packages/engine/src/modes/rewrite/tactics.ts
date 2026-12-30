@@ -38,20 +38,13 @@ export const REWRITE_SYSTEM_GAMEPLAN_PRESETS: Readonly<
   },
 };
 
-/**
- * Per-game adjustments (millionths, the shared effects units) the user plan
- * layers over the Full Court tactics. Positive make/assist adjustments help
- * the offense; positive turnover adjustments hurt whoever holds the ball.
- */
 export interface RewriteUserEffects {
   offenseMake: number;
   defenseMake: number;
   offenseTurnover: number;
   defenseTurnover: number;
   offenseAssist: number;
-  /** Player version denied extra makes when the emphasis is deny-top-shooter. */
   denyShooterVersion: string | null;
-  /** Development player's version when a shooting focus targets extra reps. */
   developmentShooterVersion: string | null;
 }
 

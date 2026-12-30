@@ -371,7 +371,6 @@
         Photography: Boston City Archives · Ivan Radic · EvanCarroll · dejankrsmanovic · CarbonNYC ·
         DaHuzyBru · arturodonate · Mack Male · jenschapter3 · burdakov.dmitry · Thomas James
         Caldwell · Håkan Dahlström.
-        <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- static asset link -->
         <a href={staticAsset('/images/README.md')}>Full credits &amp; licenses</a>
       </p>
     </footer>

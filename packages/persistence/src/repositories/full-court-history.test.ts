@@ -190,8 +190,6 @@ test('saves idempotently, lists newest first, and persists across connections', 
 
     expect(await repo.save(older)).toBe('saved');
     expect(await repo.save(newer)).toBe('saved');
-    // Re-saving the same run on resume with a newer clock timestamp is idempotent
-    // and preserves the original archived completion timestamp.
     expect(await repo.save({ ...older, completedAtIso: '2026-10-05T15:00:00.000Z' })).toBe(
       'existing',
     );

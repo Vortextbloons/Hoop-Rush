@@ -33,7 +33,6 @@ function money(overrides: Partial<typeof FULL_COURT_DEFAULT_MONEY> = {}) {
   return fullCourtMoneyConfigSchema.parse({ ...FULL_COURT_DEFAULT_MONEY, ...overrides });
 }
 
-/** An explicit money scale, so each rejection path is reachable with fixture salaries. */
 function scale(config: {
   capLineDollars: number;
   firstApronDollars: number;
@@ -152,7 +151,6 @@ describe('full court money', () => {
   });
 
   it('pins defaults against the measured real-catalog build costs', () => {
-    // Payrolls measured from the packaged catalog using each real player's cheapest version.
     const twelveBudget = 65_093_000;
     const twelveDepth = 171_630_000;
     const eightCompetitive = 232_323_000;

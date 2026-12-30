@@ -10,13 +10,6 @@ function fallbackKey(fallback: unknown): string {
   return JSON.stringify(entries);
 }
 
-/**
- * Compact content key for a room snapshot plus cursor. Every mutable field
- * of `FixedFiveRoomSnapshot` is named explicitly so equal re-reads (fresh
- * objects with identical content) skip the save, while any field change —
- * including nested member, deadline, series, broadcast, and season-broadcast
- * state — produces a different key without canonicalizing the whole object.
- */
 function field(value: string | number | boolean | null | undefined): string {
   return value === null || value === undefined ? '' : String(value);
 }

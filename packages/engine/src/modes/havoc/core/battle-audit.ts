@@ -47,26 +47,11 @@ function auditParticipantOf(participant: HavocParticipant, side: 0 | 1): AuditPa
   return cached;
 }
 
-/**
- * Facts the recording simulation already established for its own output.
- *
- * Callers outside the simulator keep the default, independent validation: the
- * result is re-parsed and the input digest recomputed from the supplied input.
- * The simulation may pass these because it built the result through the
- * validated path and already computed the digest; the remaining checks are
- * unchanged either way.
- */
 export interface HavocBattleAuditFacts {
-  /** Digest already computed for exactly this input. */
   readonly inputDigest?: string;
-  /** The result came straight out of the simulator's validated builder. */
   readonly resultValidated?: boolean;
 }
 
-/**
- * Shared identity, result-ledger, court-time, and rollup checks. Returns `null`
- * when the result fails its schema, which stops the audit.
- */
 function auditBattleIdentity(
   input: HavocBattleInput,
   result: HavocBattleResult,

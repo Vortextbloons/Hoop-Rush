@@ -28,7 +28,6 @@ export class CapRushParallelWorker {
   private readonly games = new Map<number, CapRushWorkerGameMessage>();
   private readonly league = new Map<number, Map<number, CapRushLeagueGame[]>>();
   private readonly playoffs = new Map<string, CapRushWorkerPlayoffGameMessage>();
-  // One validated lock copy forwarded per lane; lanes track the run they hydrated.
   private locked: CapRushLockedInputs | null = null;
   private readonly laneLocks: LockCache<CapRushLockedInputs>[] = [];
   private singleRequestId: string | null = null;

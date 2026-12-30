@@ -14,15 +14,10 @@
     children,
   }: {
     label: string;
-    /** Stable tape identity; a new key rewinds the local replay. */
     replayKey: string;
-    /** Frames in the tape under review; the local cursor folds from these. */
     total: number;
-    /** Local-only player owned by the room; never writes to the room timeline. */
     playback: LocalGamecastPlayback;
-    /** Fired once when this screen reaches the final frame (play or skip). */
     onfinished?: (() => void) | null;
-    /** Specialized broadcast, given the shell's Replay action snippet. */
     children: Snippet<[Snippet]>;
   } = $props();
 

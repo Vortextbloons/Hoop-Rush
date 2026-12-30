@@ -62,7 +62,6 @@
     />
   </div>
   <div class="h-card-body">
-    <!-- svelte-ignore a11y_no_noninteractive_tabindex (Scrollable player details need keyboard access.) -->
     <div
       class="h-card-scroll"
       role="region"

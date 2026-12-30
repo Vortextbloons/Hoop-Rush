@@ -196,7 +196,6 @@
       },
       () => {
         if (generation !== dataGeneration) return;
-        // Postseason evidence is optional; the sheet simply omits the section.
         playoffProfilesRequest = null;
       },
     );
@@ -211,8 +210,6 @@
       void ensureDetails();
     }
   });
-  // The default table renders PTS/REB/AST/PER from roster details, so warm the
-  // asset after the page is interactive; the large asset skips IndexedDB caching.
   $effect(() => {
     if (!manifest || !index || details !== null || detailsRequest !== null) return;
     let cancelled = false;
@@ -317,10 +314,6 @@
   }
   const dialogPlayer = $derived(dialogKey === null ? null : (rowsByKey.get(dialogKey) ?? null));
 
-  /**
-   * Percentile cohorts for the whole roster, built once when details arrive so a
-   * row opened later does not pay the cost of sorting 8k players.
-   */
   const profileReferences = $derived.by((): PlayerProfileReferences | null => {
     if (rosterRows.length === 0) return null;
     if (!rosterRows.some((row) => row.detail?.ratings !== undefined)) return null;
@@ -346,17 +339,12 @@
 
   let dialogTab = $state<ProfileTab>('details');
 
-  /** Identity-only fallback while details load, or when the artifact predates ratings. */
   const dialogSheetProfile = $derived.by(() => {
     if (dialogProfile !== null) return dialogProfile;
     if (dialogPlayer === null || manifest === null) return null;
     return buildPlayerProfile(identityProfileInput(dialogPlayer), null);
   });
 
-  /**
-   * Identity-only fallback while details are still loading, or when the artifact
-   * predates ratings. Keeps the header accurate instead of showing a blank sheet.
-   */
   function identityProfileInput(row: IndexRow) {
     return {
       displayName: row.displayName,

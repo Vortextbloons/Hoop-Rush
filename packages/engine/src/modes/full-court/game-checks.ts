@@ -28,11 +28,6 @@ const ACCOUNTING_LABELS: Readonly<Record<string, string>> = {
   defensiveRebounds: 'defensive rebounds',
 };
 
-/**
- * Structural and accounting checks. Mirrors the shared invariants where they
- * apply and adds rotation guarantees: exact team seconds, legal playing-time
- * ceilings, and five-player lineup stints.
- */
 export function checkFullCourtGameResult(result: FullCourtGameResult): string[] {
   const failures: string[] = [];
   const expectedLiveSeconds = fullCourtTeamSeconds(result.overtimePeriods);
@@ -98,7 +93,6 @@ export function checkFullCourtGameResult(result: FullCourtGameResult): string[] 
       freeThrow: 'free-throw',
     } as const;
     for (const kind of accounting.makesExceed) {
-      // Full Court predates shared deep-four checks; preserve its original diagnostics.
       if (kind === 'deepFour') continue;
       failures.push(`${side}: ${makeLabels[kind]} makes exceed attempts`);
     }

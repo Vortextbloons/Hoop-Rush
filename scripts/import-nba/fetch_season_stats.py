@@ -50,7 +50,7 @@ def _nullable(value: Any) -> float | None:
 
 try:
     from nba_api.stats.endpoints import leaguedashplayerstats, leagueleaders, playercareerstats
-except Exception as exc:  # pragma: no cover
+except Exception as exc:
     print(
         f"Could not import nba_api: {exc}\n"
         "Install with: pip install -r scripts/import-nba/requirements.txt",
@@ -144,11 +144,6 @@ def jsonable_rows(df: Any) -> list[dict[str, Any]]:
     return rows
 
 
-# PER and BPM are published advanced metrics with specific definitions; when the
-# advanced dashboard does not report them they stay null. Inventing look-alike
-# values splices a fictional metric into columns players and downstream code
-# read as the real PER/BPM (packaged Jokic 2023-24 "BPM" was 4.7 vs the real
-# 13.1). Players without advanced data simply carry nulls here.
 
 
 def to_player_season_stats(payload: list[dict[str, Any]], season: str, roster: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -314,9 +309,6 @@ def stats_from_stints(season: str) -> list[dict[str, Any]]:
         return f if math.isfinite(f) else default
 
     def _present(t: dict[str, Any], key: str) -> float | None:
-        # A popped (R1/R2-nulled) key and a never-observed key look identical
-        # here, and should: both mean the family is unobserved and must stay
-        # null downstream so derivation estimates instead of trusting a zero.
         if key not in t:
             return None
         try:
@@ -338,9 +330,6 @@ def stats_from_stints(season: str) -> list[dict[str, Any]]:
                 if not _coverage_ok(coverage, key, gp):
                     t.pop(key, None)
         _drop_inconsistent_shooting(t)
-        # Magnitude sanity: no real season exceeds ~1.1 points per minute
-        # (Wilt's peak is ~1.04). Past 1.5 the minutes column is corrupt, not
-        # the scoring line, so minutes go while points stay for per-game use.
         try:
             _min = float(t.get("minutes", 0.0) or 0.0)
             _pts = float(t.get("points", 0.0) or 0.0)

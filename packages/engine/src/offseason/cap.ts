@@ -248,9 +248,7 @@ export interface OffseasonCapSheetInput {
   readonly payrollDollars: number;
   readonly birdRightsFreeAgentIds?: readonly string[];
   readonly usedTools?: readonly OffseasonContractType[];
-  /** Locks the team's exception tier for the offseason while payroll moves. */
   readonly tier?: OffseasonPayrollTier;
-  /** Active cap holds for expiring Bird Rights free agents. */
   readonly capHoldDollars?: number;
 }
 
@@ -333,10 +331,6 @@ export interface OffseasonOfferLegalityResult {
   readonly violations: readonly OffseasonOfferViolation[];
 }
 
-/**
- * Checks one free-agent offer against the team's cap sheet, exception tool,
- * player eligibility (Bird Rights / Rookie Scale), and optional roster limit.
- */
 export function evaluateOfferLegality(
   input: OffseasonOfferLegalityInput,
 ): OffseasonOfferLegalityResult {

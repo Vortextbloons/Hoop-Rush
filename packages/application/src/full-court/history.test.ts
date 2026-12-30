@@ -64,7 +64,6 @@ test('returns null before finals finish and reconciles teamBonusPoints + Bench M
   expect(first?.regularSeason.wins).toBe(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM);
   expect(first?.playoffs.status).toBe('champion');
   expect(first?.playoffs.seriesWon).toBe(CAP_RUSH_PLAYOFF_ROUNDS);
-  // Bench scored 50 against 66 starter + 4 teamBonus = 120 team points; >=50 triggers Bench Mob.
   expect(first?.achievements).toContain('bench-mob');
   expect(first?.achievementEvidence?.['bench-mob']).toContain('Bench scored');
   expect(first?.regularSeason).toMatchObject({
@@ -81,7 +80,6 @@ test('returns null before finals finish and reconciles teamBonusPoints + Bench M
   expect(first?.seasonFacts.playoffs.championTeamId).toBe(first?.playoffs.championTeamId);
   expect(saveCalls).toBe(1);
 
-  // Resume call returns the archived record without rewriting.
   const resumed = await archiveFullCourtRun(
     {
       draft,

@@ -8,12 +8,6 @@ function hexOf(state: SeasonDigestState): string {
   return state.map((value) => (value >>> 0).toString(16).padStart(8, '0')).join('');
 }
 
-/**
- * Hashes a state record in canonical key order while caching the canonical
- * `locked` prefix per frozen lock object. The cache is keyed by the serialized
- * prefix so a copied and mutated lock still produces the digest of its own
- * bytes instead of a stale cached value.
- */
 export function cachedLockedStateDigest<Lock extends object>(input: {
   readonly prefix: string;
   readonly state: { readonly locked: Lock | null };

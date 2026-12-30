@@ -198,7 +198,6 @@ describe('CapRushRunner', () => {
     fake.emit(completeMessage('req-cancelled', true));
     await expect(cancelled).resolves.toMatchObject({ cancelled: true });
 
-    // Cancellation leaves the worker alive, so the hydrated lock is reusable.
     const afterCancel = runner.simulate({
       requestId: 'req-after-cancel',
       locked: OTHER_LOCKED,

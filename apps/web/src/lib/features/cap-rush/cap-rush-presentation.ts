@@ -165,7 +165,6 @@ export type CapRushCountingField =
   | 'threesMade'
   | 'threesAttempted';
 
-/** Sums one counting field across a set of Cap Rush season lines. */
 export function capRushLineTotal(
   lines: readonly CapRushPlayerSeasonLine[],
   field: CapRushCountingField,
@@ -173,7 +172,6 @@ export function capRushLineTotal(
   return lines.reduce((total, line) => total + line[field], 0);
 }
 
-/** Team usage possessions for a set of lines, the denominator behind USG%. */
 export function capRushTeamUsage(lines: readonly CapRushPlayerSeasonLine[]): number {
   return usagePossessions(
     capRushLineTotal(lines, 'fieldGoalsAttempted'),

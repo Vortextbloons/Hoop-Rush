@@ -69,7 +69,6 @@
   const total = $derived(game.tape?.length ?? 0);
   const totalFrames = $derived(Math.max(1, total));
   const replayKey = $derived(`${game.result.seed}:${String(game.result.gameNumber)}`);
-  // Shared local playback cadence: the 100ms tick reveals 4% per step.
   const playback = new LocalGamecastPlayback();
 
   $effect(() => {
@@ -87,7 +86,6 @@
   const finished = $derived(total === 0 || cursor >= total);
   const progress = $derived(total === 0 ? 1 : Math.min(1, cursor / total));
 
-  // Reading a profile should not advance the tape underneath the dialog.
   let resumePlayback = $state<boolean | null>(null);
   $effect(() => {
     if (scoutPlayerId !== null) {

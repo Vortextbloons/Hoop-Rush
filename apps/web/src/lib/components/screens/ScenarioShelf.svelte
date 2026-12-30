@@ -157,7 +157,6 @@
     gap: var(--scenario-gap, 1.25rem);
   }
 
-  /* Featured stage frame */
   .scenario-stage {
     position: relative;
     overflow: hidden;
@@ -225,7 +224,6 @@
   }
 
   @media (min-width: 860px) {
-    /* Reserve edge gutters so the overlay arrows never cover stage copy or art. */
     .scenario-stage {
       padding-inline: 3.6rem;
     }
@@ -260,7 +258,6 @@
     color: #0b0d10;
   }
 
-  /* Selector strip */
   .scenario-strip-section {
     display: grid;
     gap: 0.65rem;

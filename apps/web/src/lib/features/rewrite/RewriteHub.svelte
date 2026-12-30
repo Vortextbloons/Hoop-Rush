@@ -112,9 +112,6 @@
     controller.clearError();
   }
 
-  // The sim trigger is disabled/replaced while simulating, so bits-ui's
-  // default close-focus target is gone by the time the report closes.
-  // Capture it on activation and restore it (or a stable sim action) on close.
   let reportReturnFocus: HTMLElement | null = null;
 
   function captureSimTrigger(): void {
@@ -144,8 +141,6 @@
 
   function handleReportCloseAutoFocus(event: Event): void {
     event.preventDefault();
-    // The sim controls may still be re-rendering/re-enabling after dismissal,
-    // so retry across a few frames before giving up.
     let attempts = 0;
     const attempt = (): void => {
       if (focusReportReturnTarget() || attempts >= 12) return;
@@ -200,8 +195,6 @@
   });
 </script>
 
-<!-- Team header / navigation / status composition is shared via
-     TeamBroadcastShell; Rewrite keeps only its gameplay widgets below. -->
 <TeamBroadcastShell
   class="rw-hub"
   style={themeVars(scenario)}
@@ -304,7 +297,6 @@
     </div>
   {/snippet}
 
-  <!-- Compact History Pace Bar -->
   <div
     class="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[0.2rem] border border-[var(--rw-line-soft)] bg-[#121319] px-3 py-1.5 font-mono text-[0.6875rem] font-bold tracking-[0.05em]"
     aria-label="History tracker"
@@ -547,11 +539,7 @@
     }
   }
 
-  /* Constrain the portal to the viewport so the report body scrolls internally
-     and its footer stays reachable/visible (desktop and mobile). */
   :global(.ui-dialog-center.rw-report-dialog) {
-    /* .broadcast-root sets position:relative, which would drop the portal
-       into normal flow at the end of the document instead of centering it. */
     position: fixed;
     top: 50%;
     left: 50%;
@@ -561,5 +549,4 @@
     max-height: calc(100dvh - 2rem);
     overflow: hidden;
   }
-  /* Tabs own directional scroll fades through the shared scroll-edge action. */
 </style>

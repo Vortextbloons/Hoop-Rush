@@ -80,7 +80,6 @@ export function capRushTeamById(locked: CapRushLockedInputs, teamId: string): Ha
   const team =
     locked.leagueSchedule === undefined ? undefined : leagueIndexOf(locked).teams.get(teamId);
   if (team === undefined) {
-    // Preserve the existing error when a team exists outside a scheduled league.
     const opponent = locked.opponents.find((entry) => entry.team.teamId === teamId);
     if (opponent === undefined) throw new Error(`cap rush league: unknown team ${teamId}`);
     return opponent.team;

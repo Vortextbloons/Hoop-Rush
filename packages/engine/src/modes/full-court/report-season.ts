@@ -25,31 +25,14 @@ import {
   type FullCourtLineupTotals,
 } from './lineup-facts.ts';
 
-/**
- * Bounded season-completion summary for Full Court.
- *
- * The summary reads only the locked regular-season fixtures, recorded playoff
- * series, and completed-game facts supplied by the caller. It never invents a
- * missing postseason, champion, or award, and it keeps its output bounded to the
- * user's record, at most four playoff series, and the single best bench game.
- */
-
 export const FULL_COURT_SEASON_ACHIEVEMENT_IDS = ['bench-mob', 'the-chess-match'] as const;
 export const FULL_COURT_BENCH_MOB_POINTS = 50;
 
-/**
- * Bench Mob requires at least 50 bench points in a completed game (even when
- * starters score more). The Chess Match uses a series won after a 3-1 deficit.
- * Both are gated on the completed regular season and carry the run's draft
- * variant.
- */
 export type FullCourtSeasonAchievementId = (typeof FULL_COURT_SEASON_ACHIEVEMENT_IDS)[number];
 
 export interface FullCourtSeasonAchievement {
-  /** Full Court-local id; catalog registration belongs to the release slice. */
   readonly id: FullCourtSeasonAchievementId;
   readonly name: 'Bench Mob' | 'The Chess Match';
-  /** The draft variant this run used. */
   readonly variant: FullCourtVariant;
   readonly evidence: string;
 }
@@ -65,7 +48,6 @@ export interface FullCourtSeasonRegularSummary {
   readonly forfeitsWon: number;
   readonly forfeitsLost: number;
   readonly doubleForfeits: number;
-  /** Points are summed only over played games; forfeits have no score. */
   readonly pointsFor: number;
   readonly pointsAgainst: number;
   readonly pointDifferential: number;
@@ -73,16 +55,11 @@ export interface FullCourtSeasonRegularSummary {
 
 export interface FullCourtSeasonBenchSummary {
   readonly gamesRecorded: number;
-  /** Played user games in the supplied regular season plus playoff record. */
   readonly gamesExpected: number;
   readonly coverageComplete: boolean;
-  /** Signed aggregate; deductions can bring it below zero. */
   readonly totalBenchPoints: number;
-  /** Zero when no completed-game facts were supplied. */
   readonly averageBenchPoints: number;
-  /** Highest bench scoring game; ties break on game number, then game id. */
   readonly bestGame: FullCourtCompletedGameFacts | null;
-  /** Best game where the bench scored at least 50 points. */
   readonly benchMobGame: FullCourtCompletedGameFacts | null;
 }
 
@@ -94,9 +71,7 @@ export interface FullCourtUserSeriesSummary {
   readonly opponentWins: number;
   readonly gamesPlayed: number;
   readonly complete: boolean;
-  /** Null until the series is decided. */
   readonly won: boolean | null;
-  /** True only when the user trailed 1-3 after four games and won the series. */
   readonly comebackFromThreeOne: boolean;
 }
 
@@ -115,14 +90,12 @@ export type FullCourtPostseasonUserOutcome =
 export interface FullCourtPostseasonSummary {
   readonly seriesRecorded: number;
   readonly gamesRecorded: number;
-  /** The user's series in round order; at most four. */
   readonly userSeries: readonly FullCourtUserSeriesSummary[];
   readonly userOutcome: FullCourtPostseasonUserOutcome;
   readonly eliminatedRound: number | null;
   readonly championTeamId: string | null;
   readonly championSource: 'series' | 'provided' | 'none';
   readonly finals: FullCourtFinalsSummary | null;
-  /** True once the user's season is decided (champion, eliminated, or not qualified). */
   readonly complete: boolean;
 }
 
@@ -135,19 +108,13 @@ export interface FullCourtSeasonCompletion {
 export interface FullCourtSeasonCompletionInput {
   readonly runId: string;
   readonly userTeamId: string;
-  /** The variant pinned into the run's draft, not a caller preference. */
   readonly variant: FullCourtVariant;
-  /** Locked regular-season scores; all teams' scores are accepted and filtered here. */
   readonly regularScores: readonly FullCourtSeasonScore[];
-  /** Optional player facts from completed games; required for Bench Mob. */
   readonly completedGames?: readonly FullCourtCompletedGameFacts[] | undefined;
-  /** Optional recorded playoff series; omitted means no postseason record was provided. */
   readonly series?: readonly FullCourtSeriesFacts[] | undefined;
-  /** The postseason view's explicit champion, if the caller has one. */
   readonly championTeamId?: string | null | undefined;
 }
 
-/** Minimal series shape; `FullCourtPlayoffSeries` satisfies it. */
 export interface FullCourtSeriesFacts {
   readonly seriesId: string;
   readonly round: number;
@@ -164,7 +131,6 @@ export interface FullCourtSeasonSummary {
   readonly postseason: FullCourtPostseasonSummary | null;
   readonly completion: FullCourtSeasonCompletion;
   readonly achievements: readonly FullCourtSeasonAchievement[];
-  /** Plain-language summary built only from the fields above. */
   readonly summary: string;
 }
 
@@ -181,11 +147,8 @@ export interface FullCourtSeasonLineupRow {
   readonly pointsFor: number;
   readonly pointsAgainst: number;
   readonly netPoints: number;
-  /** True net rating per 100 possessions; null when either possession count is zero. */
   readonly netRatingPer100: number | null;
-  /** False below the displayed sample floor; the row is still reported. */
   readonly sampleMet: boolean;
-  /** Rank by net rating among sample-met lineups; null when the sample is too small. */
   readonly rank: number | null;
 }
 
@@ -219,9 +182,7 @@ export interface FullCourtPlayerImpactRow {
 
 export interface FullCourtSeasonLineupSummary {
   readonly sampleThreshold: number;
-  /** Played user games in the supplied regular season and playoff record. */
   readonly gamesExpected: number;
-  /** Played user games that carried compact lineup facts. */
   readonly gamesRecorded: number;
   readonly coverageComplete: boolean;
   readonly rows: readonly FullCourtSeasonLineupRow[];
@@ -245,9 +206,7 @@ export interface FullCourtSeasonStatsSummary {
 export interface FullCourtSeasonStatsInput {
   readonly userTeamId: string;
   readonly regularScores: readonly FullCourtSeasonScore[];
-  /** Recorded playoff series; omitted means no postseason games are counted. */
   readonly series?: readonly FullCourtSeriesFacts[] | undefined;
-  /** Override the displayed possession floor, mainly for tests or tuning. */
   readonly sampleThreshold?: number;
 }
 
@@ -757,7 +716,6 @@ function userPlayoffGames(
   return games;
 }
 
-/** Shared derivation behind standalone stats and the completed-season bundle. */
 function deriveSeasonGames(input: {
   readonly userTeamId: string;
   readonly regularScores: readonly FullCourtSeasonScore[];
@@ -1105,7 +1063,6 @@ export function buildFullCourtSeasonSummary(
   return assembleSeasonSummary({ runId: input.runId, variant, regularSeason, postseason, bench });
 }
 
-/** Summary + stats for a finished run, recovering bench facts from scores. */
 export function buildFullCourtCompletedSeason(
   input: FullCourtCompletedSeasonInput,
 ): FullCourtCompletedSeason {

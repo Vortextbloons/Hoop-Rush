@@ -197,7 +197,6 @@ export interface FullCourtSeasonIndex {
 
 const SEASON_INDEX_CACHE = new WeakMap<FullCourtRegularSeason, FullCourtSeasonIndex>();
 
-/** Derived fixture lookups for the immutable locked season; safe to reuse across slots. */
 export function fullCourtSeasonIndexOf(season: FullCourtRegularSeason): FullCourtSeasonIndex {
   const cached = SEASON_INDEX_CACHE.get(season);
   if (cached !== undefined) return cached;

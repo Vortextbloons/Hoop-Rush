@@ -27,10 +27,6 @@ const possessionStartSchema = z.enum([
   'offensiveRebound',
 ]);
 
-/**
- * One player's share of a possession, in the order the broadcast box reads it.
- * Values are signed so a point adjustment can land before a player scores.
- */
 export const FULL_COURT_TAPE_STAT_FIELDS = tapeStatFieldValues;
 
 const tapeStatSchema = z.number().int().min(-10000).max(10000);
@@ -61,7 +57,6 @@ export const fullCourtTapeEventSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('period'),
     period: z.number().int().min(0).max(12),
-    // Live scores are signed because deductions can land before a team scores.
     homeScore: z.number().int(),
     awayScore: z.number().int(),
   }),
@@ -105,7 +100,6 @@ export const fullCourtTapeEventSchema = z.discriminatedUnion('kind', [
     awayScore: z.number().int(),
     homeUnit: z.array(z.string().min(1).max(64)).min(5).max(10),
     awayUnit: z.array(z.string().min(1).max(64)).min(5).max(10),
-    /** Only the players whose counters moved on this possession. */
     deltas: z.array(fullCourtTapePlayerDeltaSchema).max(FULL_COURT_MAX_GAME_PLAYERS).optional(),
   }),
 ]);
@@ -208,10 +202,6 @@ export const fullCourtGameResultSchema = z
     winner: sideSchema,
     overtimePeriods: z.number().int().min(0).max(8),
     totalSeconds: z.number().positive(),
-    /**
-     * The largest lead each side held at any point. Optional because older
-     * recorded games predate the field; new games always set it.
-     */
     largestDeficit: z
       .object({
         home: z.number().int().nonnegative(),

@@ -272,10 +272,6 @@ export function calibrateOverallScale(
     seasonScores.set(key, score);
     if (sample.replacement) replacementSamples.push(score);
   }
-  // The scale population is player-seasons, not career peaks: draft cards are
-  // single seasons, so a season's overall should express where that season
-  // sits among seasons, not among all-time peak seasons (which systematically
-  // docked every non-peak star season several points).
   const scale = buildOverallScale(
     [...seasonScores].map(([key, score]) => ({ key, score })),
     {
@@ -286,8 +282,6 @@ export function calibrateOverallScale(
       population: 'player-seasons',
     },
   );
-  // Career prior for a player-season is their previous sampled season's final
-  // score (same path as the scale scores), keyed as compute.ts looks it up.
   const careerPriors: Record<string, number> = {};
   const scoresByPlayer = new Map<string, { season: string; score: number }[]>();
   for (const [key, score] of seasonScores) {
@@ -297,9 +291,6 @@ export function calibrateOverallScale(
     list.push({ season, score });
     scoresByPlayer.set(id, list);
   }
-  // Expand to every season (including unsampled and 2026-27): the prior for a
-  // season is the player's most recent sampled score strictly before it, so
-  // zero-game seasons — which have no scale sample — still resolve a prior.
   const allSeasons = [...DEFAULT_SEASONS].sort();
   for (const [id, list] of scoresByPlayer) {
     list.sort((a, b) => a.season.localeCompare(b.season));

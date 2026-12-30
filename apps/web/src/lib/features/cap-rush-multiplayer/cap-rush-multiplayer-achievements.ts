@@ -7,7 +7,6 @@ import { capRushMultiplayerAchievements } from '@hoop-rush/application/cap-rush-
 import { profileRepository, selectedProfile } from '#lib/features/profile/profile.js';
 
 export interface CapRushMultiplayerAchievementAward {
-  /** Stable per room through the binding; one record per achievement. */
   readonly eventId: string;
   readonly candidate: AchievementUnlock;
 }

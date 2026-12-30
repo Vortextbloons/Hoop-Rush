@@ -30,8 +30,6 @@
     tab?: ProfileTab;
   } = $props();
 
-  // A closed dialog returns to Details, so the next player never opens on a
-  // stale tab left behind by the previous one.
   $effect(() => {
     if (!open) tab = 'details';
   });

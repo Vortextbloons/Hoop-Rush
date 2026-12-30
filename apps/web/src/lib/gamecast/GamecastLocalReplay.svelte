@@ -23,9 +23,7 @@
     localParticipantId: GamecastParticipantId;
     players?: Record<string, GamecastPlayer>;
     manifest?: HoopRushManifest | null;
-    /** Local-only player owned by the room; never writes to the room timeline. */
     playback: LocalGamecastPlayback;
-    /** Fired once when this screen reaches the final frame (play or skip). */
     onfinished?: (() => void) | null;
   } = $props();
 

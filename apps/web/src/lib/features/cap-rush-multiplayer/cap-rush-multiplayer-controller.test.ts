@@ -417,7 +417,6 @@ test('requires both players to watch every Finals game regardless of opponent', 
 test('does not refresh the room when a reactive publish has nothing actionable', async () => {
   const controller = new CapRushMultiplayerController('room-a');
   const view = sessionView(null);
-  // Lobby phase: no local step (auction close, sim plan, ack, simulate) is actionable.
   Object.assign(view.state, { phase: 'lobby' });
   let revision = 3;
   const refresh = vi.fn(() => Promise.resolve());
@@ -445,28 +444,23 @@ test('does not refresh the room when a reactive publish has nothing actionable',
     await new Promise((resolve) => setTimeout(resolve, 0));
   };
 
-  // Reactive publish with nothing actionable: the follow-up tick runs its local
-  // checks but must not echo a redundant room sync right after receiving one.
   internals.scheduleFollowUp();
   await flush();
   expect(tick).toHaveBeenCalledTimes(1);
   expect(refresh).not.toHaveBeenCalled();
 
-  // A redundant publish with unchanged (revision, phase, deadline) queues nothing.
   tick.mockClear();
   internals.scheduleFollowUp();
   await flush();
   expect(tick).not.toHaveBeenCalled();
   expect(refresh).not.toHaveBeenCalled();
 
-  // A real revision change queues a follow-up again — still without a refresh echo.
   revision = 4;
   internals.scheduleFollowUp();
   await flush();
   expect(tick).toHaveBeenCalledTimes(1);
   expect(refresh).not.toHaveBeenCalled();
 
-  // The fallback/load path still refreshes the room as a safety net.
   await internals.tick();
   expect(refresh).toHaveBeenCalledTimes(1);
   controller.dispose();

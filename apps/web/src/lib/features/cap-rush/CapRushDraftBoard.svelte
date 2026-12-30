@@ -69,9 +69,7 @@
       .then((loaded) => {
         if (!cancelled) references = loaded;
       })
-      .catch(() => {
-        // Percentiles are optional: cards fall back to a flat layout.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };

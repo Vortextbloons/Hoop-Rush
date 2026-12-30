@@ -2,13 +2,11 @@ import type { Id } from '@hoop-rush/data-contracts';
 import type { RoomConnection } from '@hoop-rush/application/multiplayer';
 import { rematchRequested } from './room-presenter-plumbing.js';
 
-/** The room command fields rematch selectors need, shared by both modes. */
 export interface RoomPresenterCommand {
   readonly payload: { readonly kind: string };
   readonly actorParticipantId: string;
 }
 
-/** The session-view fields both room presenters mirror unchanged. */
 export interface RoomPresenterView {
   connection: RoomConnection;
   snapshot: { readonly broadcast: { readonly gameNumber: number } | null } | null;
@@ -25,7 +23,6 @@ export interface RoomPresenterView {
   deadlineMsLeft: number | null;
 }
 
-/** The room-session surface both presenters drive identically. */
 export interface RoomPresenterSession<TView extends RoomPresenterView> {
   getSnapshot(): TView;
   subscribe(listener: () => void): () => void;
@@ -44,12 +41,6 @@ export interface RoomPresenterSession<TView extends RoomPresenterView> {
   continueAfterGame(): void;
 }
 
-/**
- * Reactive owner for the session-to-view state, subscriptions, and ready/rematch
- * commands shared by the room presenters. Modes keep
- * their own selectors and gamecast folds, and map their mode-specific fields
- * in `mirrorView`.
- */
 export abstract class RoomPresenterCore<
   TParticipantId extends string,
   TView extends RoomPresenterView,
@@ -91,7 +82,6 @@ export abstract class RoomPresenterCore<
     return this.session.attach(roomId);
   }
 
-  /** Retry the whole room attachment after a failed load. */
   retryAttach(): Promise<void> {
     return this.session.retryAttach();
   }
@@ -139,7 +129,6 @@ export abstract class RoomPresenterCore<
     this.session.dispose();
   }
 
-  /** Called once at the end of each mode presenter's constructor. */
   protected connect(): void {
     if (this.unsubscribe !== null) return;
     this.unsubscribe = this.session.subscribe(() => {

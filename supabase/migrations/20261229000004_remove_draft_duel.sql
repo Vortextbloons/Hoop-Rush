@@ -1,7 +1,3 @@
--- Retire Draft Duel. Drops its realtime policies, publication membership,
--- tables, and public RPCs, then replaces every live multiplayer_private
--- helper and public sync/rematch function so no branch or query references
--- the removed tables or the retired 'draft-duel' mode.
 
 drop policy if exists "dd members read room transient channel" on realtime.messages;
 drop policy if exists "dd members send room transient channel" on realtime.messages;

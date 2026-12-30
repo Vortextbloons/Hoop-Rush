@@ -147,10 +147,6 @@ function rebuildDraftCatalog(pools: readonly FranchiseEraPool[], dataDir: string
     candidates,
   });
   const playoffArtifact = buildPlayoffProfiles(pools);
-  // The identity hash covers the pre-split logical catalog so existing saves
-  // (which pinned that byte hash) keep resuming after the asset split. Merge
-  // the schema-parsed profiles so key order/optional fields match the old
-  // single-catalog serialization exactly.
   const fullCatalog =
     playoffArtifact === null
       ? baseCatalog
@@ -202,9 +198,6 @@ function peakPlayerToRosterDetails(player: ReturnType<typeof parsePool>['players
     tendencies: player.tendencies,
   };
 }
-// Preloaded pools are keyed by filename so lookups line up with the sorted
-// pool files. The parsed objects are supplied by `run()` after it has already
-// read and validated them, avoiding a second read/parse of every pool.
 type PreloadedPools = ReadonlyMap<string, FranchiseEraPool>;
 function forEachParsedPool(
   dataDir: string,

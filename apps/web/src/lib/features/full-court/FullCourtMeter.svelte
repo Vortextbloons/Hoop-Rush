@@ -8,7 +8,6 @@
     ariaLabel = undefined,
     ariaHidden = false,
   }: {
-    /** Fill width as a percentage; clamped to 0–100. */
     percent: number;
     class?: string;
     trackClass?: string;

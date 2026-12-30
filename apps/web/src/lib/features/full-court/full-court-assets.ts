@@ -16,7 +16,6 @@ export const FULL_COURT_ERA_ID = '2020s';
 export interface FullCourtAssets {
   readonly catalog: SeasonDraftCatalog;
   readonly catalogSource: CapRushCatalogSource;
-  /** Byte hash of the packaged catalog asset, pinned by health profiles. */
   readonly catalogAssetHash: string;
   readonly field: readonly CapRushLeagueField[];
   readonly profile: EraSimulationProfile;
@@ -55,13 +54,6 @@ const defaultAssets = cachedAssets(() =>
   loadFullCourtAssetsUncached(defaultLoadCatalog, defaultLoadPreamble),
 );
 
-/**
- * Full Court drafts from the shared verified catalog, simulates under the
- * packaged 2020s era profile, and plays Cap Rush's 30-franchise field.
- *
- * Injected loaders bypass the module cache so tests and callers can observe
- * each load.
- */
 export function loadFullCourtAssets(
   loaders: Partial<FullCourtAssetLoaders> = {},
 ): Promise<FullCourtAssets> {

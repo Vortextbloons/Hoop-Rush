@@ -92,11 +92,6 @@ export function hasFrozenHavocLockedInputs(locked: HavocLockedInputs): boolean {
   return frozenLocks.has(locked);
 }
 
-/**
- * Digest the frozen lock payload the worker receives. The session computes this
- * once per batch and the worker re-checks it before simulating, so a cloned or
- * mutated lock snapshot cannot silently drive a simulation.
- */
 export function havocLockedInputDigest(locked: HavocLockedInputs): string {
   const frozen = frozenLocks.get(locked);
   if (frozen === undefined) return seasonDigestHex(`havoc-locked-v1:${canonicalJson(locked)}`);

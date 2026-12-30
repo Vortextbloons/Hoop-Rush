@@ -10,10 +10,6 @@ function evidence(text: string): string {
   return text.length <= 250 ? text : text.slice(0, 250);
 }
 
-/**
- * Rewrite profile achievements, evaluated from the recorded run the same way
- * every call observes it (idempotent: the profile layer dedupes by id).
- */
 export function evaluateRewriteAchievements(
   state: RewriteRunState,
   scenario: RewriteScenario,

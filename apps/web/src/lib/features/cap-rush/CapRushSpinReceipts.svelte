@@ -18,13 +18,11 @@
     previousGridClass = 'sm:grid-cols-2 xl:grid-cols-3',
     receiptEffects = null,
   }: {
-    /** Chronological receipt order; the newest renders as the latest purchase. */
     receipts: readonly CapRushSpinReceiptView[];
     spendDollars: number;
     formatMoney: (dollars: number) => string;
     art?: CapRushArt | null;
     previousGridClass?: string;
-    /** Extra receipt detail (for example rating changes) rendered under the mutation list. */
     receiptEffects?: Snippet<[receipt: CapRushSpinReceiptView]> | null;
   } = $props();
 

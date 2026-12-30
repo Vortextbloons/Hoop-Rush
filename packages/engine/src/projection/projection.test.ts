@@ -115,7 +115,6 @@ describe('projection normalization', () => {
     expect(normalizeValue(-1000, 55, 1)).toBe(0);
     expect(normalizeValue(1000, 55, 1, 10, 90)).toBe(90);
     expect(normalizeValue(-1000, 55, 1, 10, 90)).toBe(10);
-    // A zero perPoint must not divide by zero: the guard saturates to the bound.
     expect(normalizeValue(56, 55, 0)).toBe(100);
     expect(Number.isFinite(normalizeValue(55, 55, 0))).toBe(true);
   });

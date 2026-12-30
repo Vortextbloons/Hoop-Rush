@@ -46,12 +46,6 @@ export interface TradeFinderOptions {
 
 export const TRADE_FINDER_DEFAULT_MAX_OFFERS = 5;
 export const TRADE_FINDER_MIN_REALISM_RETURN_RATIO = 0.5;
-/**
- * Ceiling on the shop team's return ratio (return value ÷ outgoing value, in
- * the shop team's own valuation). Cross-personality valuation asymmetries are
- * real trade fuel, but uncapped the finder systematically surfaces the most
- * exploitable package (2x+ returns on picks) and Shop Player feels rigged.
- */
 export const TRADE_FINDER_MAX_REALISM_RETURN_RATIO = 1.15;
 
 interface ShopVariant {
@@ -433,8 +427,6 @@ function considerVariant(
       : Number.POSITIVE_INFINITY;
   const shopAssetCount = variant.playerIds.length + variant.assetIds.length;
 
-  // Tank Commanders hoard picks and teenagers: they never bid on prime win-now
-  // stars (26+ and 86+ OVR), though they happily stockpile draft assets.
   const targetPlayer = target.kind === 'player' ? index.playerById.get(target.playerId) : undefined;
   const primeStarTarget =
     targetPlayer !== undefined && targetPlayer.age >= 26 && targetPlayer.overall >= 86;
@@ -549,13 +541,6 @@ function sortedOffers(state: VariantSearchState, limit: number): TradeOffer[] {
   return candidates.slice(0, limit).map((candidate) => tradeOfferSchema.parse(candidate.offer));
 }
 
-/**
- * Scans the other 29 GMs for legal, realistic offers for a player or draft
- * asset. Partner GMs build their best accepted package; the shopper's own GM
- * values the return, and offers are ranked by the shopper's net value gain.
- * When a toxic salary needs a sweetener, the search retries with attached
- * draft assets until it finds up to maxOffers realistic deals.
- */
 export function findTradeOffers(
   index: TradeLeagueIndex,
   target: TradeShopTarget,

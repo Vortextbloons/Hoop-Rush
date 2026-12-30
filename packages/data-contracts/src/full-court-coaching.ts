@@ -7,7 +7,6 @@ export const FULL_COURT_MAX_NAMED_UNITS = 6;
 export const FULL_COURT_UNIT_MINUTE_BUDGET = 12;
 export const FULL_COURT_MAX_UNIT_NAME_LENGTH = 32;
 
-/** Regulation team minutes: five players on the court for a 48-minute game. */
 export const FULL_COURT_MINUTE_TOTAL = 240;
 export const FULL_COURT_MIN_ROTATION_PLAYERS = 5;
 export const FULL_COURT_MAX_ROTATION_PLAYERS = 12;
@@ -16,7 +15,6 @@ export const FULL_COURT_REGULATION_SECONDS = FULL_COURT_MAX_PLAYER_MINUTES * 60;
 export const FULL_COURT_REGULATION_TEAM_SECONDS = FULL_COURT_MINUTE_TOTAL * 60;
 export const FULL_COURT_MAX_RULE_SCORE_MARGIN = 40;
 export const FULL_COURT_MAX_RULE_ID_LENGTH = 32;
-/** Highest foul-trouble threshold a rule may name; disqualification is six. */
 export const FULL_COURT_MAX_RULE_FOUL_LIMIT = 5;
 
 const playerRefSchema = z.string().min(1).max(64);
@@ -39,7 +37,6 @@ function hasDuplicates(ids: readonly string[]): boolean {
   return new Set(ids).size !== ids.length;
 }
 
-/** A reusable, roster-bound five used by closing rules or the closing five. */
 export const fullCourtNamedUnitSchema = z.object({
   name: z
     .string()
@@ -140,12 +137,7 @@ const fullCourtRotationSchema = z
 const fullCourtClosingLineupRuleSchema = z.object({
   ruleId: z.string().trim().min(1).max(FULL_COURT_MAX_RULE_ID_LENGTH),
   kind: z.literal('closing-lineup'),
-  /**
-   * Regulation seconds remaining at or below which the rule may run. Overtime
-   * counts as zero, so a rule that reaches the end of regulation stays live.
-   */
   secondsRemainingMax: z.number().int().min(0).max(FULL_COURT_REGULATION_SECONDS),
-  /** Absolute score difference at or below which the rule may run. */
   scoreMarginMax: z.number().int().min(0).max(FULL_COURT_MAX_RULE_SCORE_MARGIN),
   lineup: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS),
 });
@@ -154,13 +146,10 @@ const fullCourtFoulTroubleRuleSchema = z.object({
   ruleId: z.string().trim().min(1).max(FULL_COURT_MAX_RULE_ID_LENGTH),
   kind: z.literal('foul-trouble'),
   playerId: playerRefSchema,
-  /** Personal fouls at which the player is replaced; disqualification is six. */
   foulLimit: z.number().int().min(1).max(FULL_COURT_MAX_RULE_FOUL_LIMIT),
-  /** Bench player to use; omit to use the staff's best available reserve. */
   replacementPlayerId: playerRefSchema.optional(),
 });
 
-/** Ordered coaching rules: the first applicable rule wins per decision window. */
 export const fullCourtCoachingRuleSchema = z.discriminatedUnion('kind', [
   fullCourtClosingLineupRuleSchema,
   fullCourtFoulTroubleRuleSchema,
@@ -200,11 +189,6 @@ export const FULL_COURT_INTERFACE_LEVELS = ['quick', 'remix', 'mastermind'] as c
 export const fullCourtInterfaceLevelSchema = z.enum(FULL_COURT_INTERFACE_LEVELS);
 export type FullCourtInterfaceLevel = z.infer<typeof fullCourtInterfaceLevelSchema>;
 
-/**
- * Offensive hierarchy for the user plan. Scoring options are optional and distinct; when
- * absent the prepared lineup is untouched. `floorGeneralPlayerId` is the
- * supporting creator, not a third scorer.
- */
 export const fullCourtOffensiveHierarchySchema = z
   .object({
     primaryPlayerId: playerRefSchema.optional(),
@@ -272,19 +256,10 @@ export const fullCourtCoachingPlanSchema = z.object({
   schemaVersion: z.literal(FULL_COURT_COACHING_SCHEMA_VERSION),
   tactics: fullCourtTacticsSchema,
   rotation: fullCourtRotationSchema.optional(),
-  /** Reusable roster-bound fives. Absent preserves legacy plans. */
   units: fullCourtNamedUnitsSchema.optional(),
-  /** Ordered conditional rules. Absent means no rules and legacy behavior. */
   rules: fullCourtCoachingRulesSchema.optional(),
-  /** Optional per-player offensive hierarchy. Absent leaves opportunities untouched. */
   hierarchy: fullCourtOffensiveHierarchySchema.optional(),
-  /**
-   * Keep at least one assigned primary or secondary scorer on the floor when an
-   * automatic rotation choice would otherwise leave neither available scorer out
-   * there. Absent preserves legacy rotations.
-   */
   staggerStars: z.boolean().optional(),
-  /** Optional editor depth; absent behaves like `remix`. */
   interfaceLevel: fullCourtInterfaceLevelSchema.optional(),
 });
 export type FullCourtCoachingPlan = z.infer<typeof fullCourtCoachingPlanSchema>;

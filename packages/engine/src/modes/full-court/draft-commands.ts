@@ -96,7 +96,6 @@ function salariesOf(
 }
 
 export interface CreateFullCourtDraftOptions {
-  /** Defaults to `'seeded'` for new runs; `'open'` preserves legacy open-catalog fixtures. */
   readonly pool?: 'seeded' | 'open';
 }
 
@@ -409,8 +408,6 @@ function applyPurchaseReport(
     );
   }
   if (command.target.kind === 'player-scouting') {
-    // A run-wide report has no single player to validate; legacy per-player
-    // purchases still have to point at a version in this draft.
     const targetVersionId = command.target.playerVersionId;
     if (targetVersionId !== undefined) {
       const inOffer =
@@ -463,8 +460,6 @@ function applyPurchaseReport(
       ...(focus === undefined ? {} : { focus }),
     },
   ];
-  // Extra Board changes the board size, so the unpicked current round is redrawn
-  // through the same seeded recipe with the new reports in scope.
   const redrawOffer =
     command.target.kind === 'extra-board' &&
     state.stage === 'drafting' &&
@@ -699,23 +694,12 @@ function applySwapPlayer(
   });
   return acceptFullCourtCommand(state, command, nextState);
 }
-/**
- * Durable facts the draft itself cannot know. `completedThroughSlot` is null
- * until the regular-season checkpoint exists, so an old save without one stays
- * purchasable.
- */
 export interface FullCourtPurchasePhase {
   readonly completedThroughSlot: number | null;
   readonly postseasonStarted: boolean;
   readonly playedGameIds: ReadonlySet<string>;
 }
 
-/**
- * War Room reads are bought for the phase they cover. Training camp closes once
- * any regular-season game is committed and film closes once its fixture is
- * committed (playoff games included). A stale tab re-checks these durable facts
- * at the purchase write boundary so it cannot charge for a closed phase.
- */
 export function fullCourtPurchasePhaseRejection(
   state: FullCourtDraftState,
   command: FullCourtPurchaseReportCommand,
@@ -757,7 +741,6 @@ export function fullCourtPurchasePhaseRejection(
   return null;
 }
 
-/** Front Office is a preseason action; it closes once the opener is committed. */
 export function fullCourtSwapPhaseRejection(
   state: FullCourtDraftState,
   command: FullCourtSwapPlayerCommand,

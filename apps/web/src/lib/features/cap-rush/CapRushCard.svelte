@@ -64,8 +64,6 @@
     ),
   );
 
-  // Two disclosure steps: the card stays a nameplate, "Playstyle" adds the
-  // archetype and trait chips, and the sheet holds the full rating spread.
   let expanded = $state(false);
   let sheetOpen = $state(false);
   let sheetTab = $state<ProfileTab>('details');

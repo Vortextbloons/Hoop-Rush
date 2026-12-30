@@ -4,10 +4,6 @@ import { loadDraftCatalog } from '#lib/data-assets.js';
 
 let cached: Promise<PlayerProfileReferences> | null = null;
 
-/**
- * Percentile cohorts for Cap Rush, derived from the packaged draft catalog.
- * Built once and shared by every card and lineup so percentiles never disagree.
- */
 export function loadCapRushProfileReferences(): Promise<PlayerProfileReferences> {
   if (cached !== null) return cached;
   const promise = loadDraftCatalog().then((catalog) =>

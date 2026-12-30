@@ -8,20 +8,12 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { FullCourtTeamGameInput } from './game.ts';
 
-/**
- * Run-perk effects that reach the simulation. Purchases live on the draft; the
- * controller projects them onto the user's next fixture.
- */
 export type FullCourtPerkEffects = FullCourtPerkEffectsContract;
 
 export interface FullCourtPerkHealth {
-  /** Multiplies between-game load and cumulative-load recovery. */
   readonly recoveryScale: number;
-  /** Multiplies new load added after a game. */
   readonly workloadScale: number;
-  /** Extra recovery days, used by Home Fortress at home. */
   readonly recoveryDaysBonus: number;
-  /** Suppresses the next time-loss injury when a charge is available. */
   readonly injuryShield: boolean;
 }
 
@@ -101,10 +93,6 @@ function withFilmExploit(
   );
 }
 
-/**
- * Applies camp, film, and home-court modifiers to a roster. Ratings and
- * tendencies stay inside their schema bounds; absent perks return the input.
- */
 export function withFullCourtPerkTeamEffects(
   team: FullCourtTeamGameInput,
   effects: FullCourtPerkEffects | undefined,
@@ -148,7 +136,6 @@ export function withFullCourtPerkTeamEffects(
   return roster === team.roster ? team : { ...team, roster };
 }
 
-/** Only the user side receives health perks. */
 export function fullCourtPerkHealth(
   effects: FullCourtPerkEffects | undefined,
   role: 'user' | 'opponent',

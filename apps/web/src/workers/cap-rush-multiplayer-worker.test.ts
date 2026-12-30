@@ -84,8 +84,6 @@ interface Harness {
 function seasonHarness(): Harness {
   const setup = capRushTestSetup();
   const engineEnvironment = capRushTestEnvironment(setup);
-  // The worker wire schema requires one candidate identity per player; the engine fixture expands
-  // candidates per opponent, which is valid for local commands but fails that catalog contract.
   const environment = { ...engineEnvironment, seasonCatalog: setup.catalog };
   let state = createCapRushMultiplayerState(capRushTestRootSeed());
   let ordinal = 0;

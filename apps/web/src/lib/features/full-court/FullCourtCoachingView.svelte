@@ -84,8 +84,6 @@
   let savedMessage = $state<string | null>(null);
   let announcement = $state('');
   let lastMinutesEdit: string | null = null;
-  // Bumped by every save and reseed, so a save that resolves after the roster
-  // changed cannot write its signature or feedback into the new run's
   let saveGeneration = 0;
 
   function seed(): void {
@@ -119,7 +117,6 @@
     fullCourtCoachingSignature(fullCourtCoachingPlan($state.snapshot(draft))) !== savedSignature,
   );
   const locked = $derived(readOnly || busy || saving);
-  // The gap has its own total in the minutes board; keep it out of the issue list.
   const issues = $derived(
     validation.errors.filter((error) => error !== fullCourtMinuteGapMessage(minutesGap)),
   );
@@ -130,7 +127,6 @@
     draft.hierarchy.primaryPlayerId !== null || draft.hierarchy.secondaryPlayerId !== null,
   );
   const saveLabel = $derived(saving ? 'Saving…' : dirty ? 'Save plan' : 'Saved');
-  /** Applies a draft mutation and clears stale save feedback in one place. */
   function edit(mutate: () => void, announcementText?: string): void {
     mutate();
     saveError = null;
@@ -273,8 +269,6 @@
     }
   }
 
-  // The Team tab keeps this editor mounted across runs, so a new roster has to
-  // seed a new draft. An in-place plan change keeps local work; Discard reloads it.
   const rosterKey = $derived(roster.map((player) => player.playerId).join('\u0000'));
   let seededRoster = $state(untrack(() => rosterKey));
   $effect(() => {

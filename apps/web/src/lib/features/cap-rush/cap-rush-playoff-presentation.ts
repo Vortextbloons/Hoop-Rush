@@ -15,13 +15,6 @@ export interface CapRushPlayoffRow {
   readonly direction: CapRushPlayoffDirection;
 }
 
-/**
- * Display-only summary of which way the capped adjustment moves a player's playoffs. It reads the
- * effective deltas rather than the raw history, so the roster mark always agrees with what the
- * simulation will do. Each channel is normalised by its own cap so one large rebound shift cannot
- * outvote a shooting change, and positive turnovers count against the player because the engine
- * reads a higher turnover tendency as a worse outcome.
- */
 export function capRushPlayoffDirection(applied: CapRushPlayoffApplied): CapRushPlayoffDirection {
   const c = CAP_RUSH_PLAYOFF_CAPS;
   const share = (value: number, cap: number): number => (cap > 0 ? value / cap : 0);
@@ -71,7 +64,6 @@ export function signedFixed(value: number, digits: number): string {
   return `${value < 0 ? '−' : '+'}${rounded}`;
 }
 
-/** True shooting is stored as a fraction; the panel always shows percentage points. */
 export function signedPoints(value: number | null, digits = 1): string {
   return value === null ? '—' : `${signedFixed(value * 100, digits)} pp`;
 }

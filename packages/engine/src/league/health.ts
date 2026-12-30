@@ -17,12 +17,6 @@ export function leagueGameStrain(player: LeagueStaminaHealthProfile, minutes: nu
   return (minutes * 0.69 + excess * 1.65) * staminaStrainScale(player.stamina.rating);
 }
 
-/**
- * Postgame injury probability for one appearance. Calibrated so a starter at
- * his historical workload carries roughly a 1% per-game risk (about one
- * episode per season), rising steeply with fatigue, minutes over 30, short
- * turnarounds, heavy training load, and a low durability rating.
- */
 export function leagueInjuryProbability(
   player: LeagueInjuryProfile,
   minutes: number,
@@ -43,7 +37,6 @@ export function recoverLeagueFatigue(
   days: number,
   recoveryFocus: boolean,
 ): number {
-  // Each night clears a share of accumulated strain plus a small amount of residual fatigue.
   let next = fatigue;
   for (let day = 0; day < days && next > 0; day += 1) {
     next = Math.max(0, next * (recoveryFocus ? 0.68 : 0.76) - 2);

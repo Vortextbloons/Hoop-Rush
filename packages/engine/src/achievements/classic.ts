@@ -4,14 +4,6 @@ import {
   type IndividualAchievementId,
 } from './individual.ts';
 
-/**
- * Classic and Sandbox achievement evaluation.
- *
- * Inputs are aggregate season facts. `seasonAchievementFactsFromRun` converts a
- * completed `ChallengeRun` into those facts; callers that already hold the same
- * aggregates can build the facts directly.
- */
-
 export const CLASSIC_ACHIEVEMENT_IDS = [
   'better-than-73-9',
   'one-game-short',
@@ -54,7 +46,6 @@ const SHOOTING_CLUB_MINIMUM_ATTEMPTS = {
 } as const;
 
 export interface SeasonGameFacts {
-  /** The opponent's franchise; challenge runs always play the user at home. */
   opponentFranchiseId: string;
   won: boolean;
   margin: number;
@@ -63,7 +54,6 @@ export interface SeasonGameFacts {
 export interface SeasonPlayerFacts {
   playerId: string;
   displayName: string;
-  /** Original (pre-run) overall from the drafted player snapshot. */
   originalOverall: number | null;
   gamesPlayed: number;
   points: number;
@@ -75,9 +65,7 @@ export interface SeasonPlayerFacts {
   fieldGoals: { made: number; attempted: number };
   threes: { made: number; attempted: number };
   freeThrows: { made: number; attempted: number };
-  /** Draft provenance. Null when the completed run predates provenance saves. */
   sourceFranchiseId: string | null;
-  /** Season decade id from the draft selection, for example `1990s`. */
   eraId: string | null;
   seasonStartYear?: number;
 }
@@ -92,7 +80,6 @@ export interface SeasonAchievementFacts {
   teamPoints: number;
   games: readonly SeasonGameFacts[];
   players: readonly SeasonPlayerFacts[];
-  /** Reroll history from the classic draft. Null when it was not captured. */
   rerollsUsed: { franchise: boolean; era: boolean } | null;
 }
 
@@ -354,11 +341,6 @@ export function evaluatePlayerAchievements(
   return unlocks;
 }
 
-/**
- * `the-dream-team` is Sandbox-only. `laker-legacy` and `old-school-legends`
- * are evaluated for any eligible full season because only the Dream Team
- * achievement is documented as Sandbox-restricted.
- */
 export function evaluateSandboxAchievements(
   facts: SeasonAchievementFacts,
 ): AchievementEvidence<SandboxAchievementId>[] {

@@ -80,7 +80,6 @@ describe('createFullCourtDraftPool', () => {
     const cheapestSix = salaries.slice(0, 6).reduce((sum, salary) => sum + salary, 0);
     expect(cheapestSix).toBeLessThanOrEqual(FULL_COURT_DEFAULT_MONEY.hardLimitDollars);
 
-    // No curated star-first opening: across seeds the leadoff overall varies widely.
     const leadoffs = new Set<number>();
     for (let indexSeed = 0; indexSeed < 12; indexSeed += 1) {
       const pool = createFullCourtDraftPool({

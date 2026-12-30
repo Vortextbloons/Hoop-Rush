@@ -110,7 +110,6 @@ function purchaseCommand(state: FullCourtDraftState) {
   });
 }
 
-/** Mirrors the Dexie repository: the guard runs inside commit, before any write. */
 function guardedRepository(state: FullCourtDraftState, phase: FullCourtPurchasePhase) {
   let receipt: FullCourtCommandResult | null = null;
   return {

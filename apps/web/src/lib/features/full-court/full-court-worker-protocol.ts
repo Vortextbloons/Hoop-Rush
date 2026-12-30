@@ -49,12 +49,6 @@ const sideHealthSchema = z.object({
 });
 const healthByTeamSchema = z.record(boundedString64Schema, fullCourtTeamHealthSchema);
 
-/**
- * The first playoff request carries the playoff inputs plus the locked season
- * when the worker has not hydrated it yet. Later requests reference the cached
- * copies by run and digest so the large rosters and schedule are not cloned
- * again for every game.
- */
 export const fullCourtWorkerPlayoffPayloadSchema = z.object({
   digest: seedSchema,
   seasonLockDigest: seedSchema,
@@ -78,11 +72,6 @@ function isRestConflict(value: unknown): boolean {
   return outcome.kind === 'rest-conflict' && sidesSchema.safeParse(outcome.sides).success;
 }
 
-/**
- * Engine game outputs are large and have no data-contract schema yet. Validate
- * the resumable health and the envelope discriminants here; the engine audit
- * already checked accounting in the worker.
- */
 function isGameHealthOutcome(value: unknown): boolean {
   if (typeof value !== 'object' || value === null) return false;
   const outcome = value as Record<string, unknown>;

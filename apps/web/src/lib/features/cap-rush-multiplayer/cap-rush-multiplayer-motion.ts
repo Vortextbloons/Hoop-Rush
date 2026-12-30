@@ -27,10 +27,6 @@ function snapshotOf(auction: CapRushMultiplayerAuction): LotSnapshot {
   };
 }
 
-/**
- * Reports recorded changes once. The first observation primes the baseline, so a
- * reconnect renders the restored state without replaying past celebrations.
- */
 export class CapRushAuctionMotion {
   private primed = false;
   private roundIndex: number | null = null;

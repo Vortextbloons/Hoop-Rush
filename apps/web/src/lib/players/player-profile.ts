@@ -77,11 +77,6 @@ function formatStatPct(value: number | null): string {
   return value === null || !Number.isFinite(value) ? '\u2014' : `${(value * 100).toFixed(1)}%`;
 }
 
-/**
- * Season production, grouped the way a box score reads: volume first, then
- * efficiency, then the rate stats. Rows with no recorded value stay visible as
- * an em dash, because an absent stat is information for older seasons.
- */
 function productionGroupsOf(
   stats: PlayerProfileStats | null | undefined,
 ): PlayerProfileStatGroup[] | null {
@@ -135,10 +130,6 @@ function normalizeShares(
     .sort((left, right) => right.share - left.share);
 }
 
-/**
- * Builds the mode-agnostic profile the panel renders. Everything here is derived
- * from ratings, tendencies, and anchors, so no mode-specific rule leaks in.
- */
 export function buildPlayerProfile(
   input: PlayerProfileInput,
   reference: PlayerProfileReference | null,
@@ -227,11 +218,6 @@ export interface PlayerProfileTraitChip {
   readonly tone: 'good' | 'bad';
 }
 
-/**
- * The compact strength/weakness chips draft cards show before opening the
- * full profile sheet: strengths first, then weaknesses, capped per tone so a
- * card stays scannable.
- */
 export function traitChipsOf(
   profile: PlayerProfileView,
   perTone = 3,

@@ -149,12 +149,10 @@ test('missed games resolve through supplied days and project conservatively past
     availableFromDay: 8,
     projected: false,
   });
-  // Largest observed spacing (three days) carries the two uncovered games.
   expect(projectFullCourtInjuryReturn(0, [3, 5], 4)).toEqual({
     availableFromDay: 12,
     projected: true,
   });
-  // With no calendar at all, the two-day minimum is used.
   expect(projectFullCourtInjuryReturn(10, [], 2)).toEqual({
     availableFromDay: 15,
     projected: true,
@@ -252,7 +250,6 @@ test('cohort duration counts drive missed games and replay deterministically', (
   expect(event.gamesMissed).toBeGreaterThanOrEqual(14);
   expect(event.gamesMissed).toBeLessThanOrEqual(27);
   expect(event.projected).toBe(true);
-  // Last supplied day plus the uncovered games at the largest observed spacing.
   expect(event.availableFromDay).toBe(5 + (event.gamesMissed - 2) * 3 + 1);
   expect(Object.keys(event).sort()).toEqual([
     'availableFromDay',

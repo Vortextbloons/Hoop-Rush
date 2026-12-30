@@ -76,11 +76,6 @@ export const OFFSEASON_WAVE1_MIN_OVERALL = 84;
 export const OFFSEASON_WAVE2_MIN_OVERALL = 74;
 export const OFFSEASON_CORE_MIN_OVERALL = 78;
 
-/**
- * Seeded slice of contracts that expire this offseason. All 1-year deals
- * expire; longer deals expire with decreasing probability so the market opens
- * with roughly 25-30% of the 300-player snapshot as free agents.
- */
 export const OFFSEASON_EXPIRY_PROBABILITY_BY_YEARS: Readonly<Record<number, number>> = {
   1: 1,
   2: 0.45,
@@ -159,11 +154,8 @@ export interface OffseasonFreeAgencyOptions {
   readonly seasonYear?: number;
   readonly rosterMaxSize?: number;
   readonly expiryProbabilities?: Readonly<Record<number, number>>;
-  /** Explicit GM identities; defaults to the lab's seeded assignment. */
   readonly gmAssignments?: readonly TradeGmAssignment[];
-  /** Actual bracket finish per team; defaults to the lab's wins heuristic. */
   readonly playoffResultByTeam?: Readonly<Record<string, StarPlayoffResult>>;
-  /** Carries star patience across seasons; defaults to the lab's initial 70. */
   readonly previousPatienceByPlayerId?: Readonly<Record<string, number>>;
 }
 
@@ -373,8 +365,6 @@ function generateOfferFromTeam(input: {
   };
 
   if (wave === 'wave-3-roster-fill') {
-    // An incumbent with Bird rights always puts a real offer on the table for its own
-    // free agent, even in roster-fill: the market salary via Bird rights when legal.
     if (fa.incumbentTeamId === team.teamId && fa.birdRights) {
       const birdOffer = makeOffer(
         'bird-rights',
@@ -397,9 +387,6 @@ function generateOfferFromTeam(input: {
     return makeOffer('veteran-minimum', OFFSEASON_VETERAN_MINIMUM_DOLLARS, minYears, 'none');
   }
 
-  // Incumbents with Bird rights always make an offer for their own free agent:
-  // age/need roster-building filters must not silently strand a franchise player
-  // (notably Loyalists) with no home offer to accept or decline.
   const isIncumbentBirdRights = fa.incumbentTeamId === team.teamId && fa.birdRights;
   if (!isIncumbentBirdRights) {
     if (personality === 'tank-commander' && fa.player.age >= 29) return null;
@@ -512,11 +499,6 @@ function generateOfferFromTeam(input: {
   return best;
 }
 
-/**
- * Runs the deterministic offseason prototype: expiring-contract slice, AI
- * option decisions, early extensions, pre-free-agency cap sheets, league star
- * patience check, and the 3-wave free-agent market.
- */
 export function runOffseasonFreeAgency(
   snapshot: TradeLeagueSnapshot,
   options: OffseasonFreeAgencyOptions,
@@ -677,7 +659,6 @@ export function runOffseasonFreeAgency(
     };
   });
 
-  // Star/core patience check on retained rosters before extensions.
   const leagueStarPatience: StarPatienceCheck[] = [];
   const patienceByPlayerId = new Map<string, number>();
   for (const team of teamStates) {
@@ -720,7 +701,6 @@ export function runOffseasonFreeAgency(
     return compareStrings(left.playerId, right.playerId);
   });
 
-  // Early extensions for eligible retained core players.
   const extensions: OffseasonExtension[] = [];
   for (const team of teamStates) {
     for (let index = 0; index < team.roster.length; index += 1) {
@@ -757,7 +737,6 @@ export function runOffseasonFreeAgency(
     return compareStrings(left.playerId, right.playerId);
   });
 
-  // Pre-free-agency cap sheets with Bird Rights cap holds (initial tier locks each team's exception set).
   const capSheets: OffseasonCapSheet[] = [];
   for (const team of teamStates) {
     const birdRightsFas = freeAgents
@@ -876,7 +855,6 @@ export function runOffseasonFreeAgency(
       let runnerUpContract = evaluation.runnerUpOffer;
       let signingReason = evaluation.reason;
 
-      // Restricted Free Agency: incumbents match reasonable offer sheets for young core players.
       const incumbentTeam = teamById.get(fa.incumbentTeamId);
       if (
         incumbentTeam !== undefined &&

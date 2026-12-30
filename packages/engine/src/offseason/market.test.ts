@@ -30,7 +30,6 @@ function makeMarketSnapshot() {
       { teamId: 'delta', displayName: 'Delta', wins: 25 },
     ],
     players: [
-      // Alpha
       {
         id: 'a-1',
         teamId: 'alpha',
@@ -69,7 +68,6 @@ function makeMarketSnapshot() {
         yearsRemaining: 1,
         positions: ['C'],
       },
-      // Beta
       {
         id: 'b-1',
         teamId: 'beta',
@@ -107,7 +105,6 @@ function makeMarketSnapshot() {
         yearsRemaining: 1,
         positions: ['SG'],
       },
-      // Gamma
       {
         id: 'g-1',
         teamId: 'gamma',
@@ -145,7 +142,6 @@ function makeMarketSnapshot() {
         yearsRemaining: 1,
         positions: ['PG'],
       },
-      // Delta
       {
         id: 'd-1',
         teamId: 'delta',

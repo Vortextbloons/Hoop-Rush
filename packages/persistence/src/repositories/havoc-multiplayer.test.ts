@@ -338,7 +338,6 @@ describe('DexieHavocMultiplayerRepository', () => {
     await repo.saveVerification(ROOM_ID, [buildVerification(first.resultDigest, 1)]);
 
     expect((await db.havocMultiplayerResults.get([ROOM_ID, 1]))?.verified).toBe(true);
-    // The untouched row is still malformed, proving it was never parsed.
     expect((await db.havocMultiplayerResults.get([ROOM_ID, 2]))?.verified).toBe(false);
     db.close();
   });

@@ -130,12 +130,6 @@ function enforceRosterBounds(state: HotSeatState, nextSeasonKey: HotSeatState['s
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
 }
 
-/**
- * Archives the completed season and either completes the run at the clock
- * horizon or rolls the league into Year N+1. Contract aging happens exactly
- * once here for deals not refreshed in offseason; draft assets age forward to
- * maintain the five-draft trade window.
- */
 export function advanceHotSeatNextSeason(state: HotSeatState): {
   completed: boolean;
   archive: HotSeatSeasonArchive;

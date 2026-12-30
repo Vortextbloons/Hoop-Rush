@@ -152,9 +152,6 @@
       ),
   );
 
-  // Raw Rewrite schedule entries: the mode owns the fixture list, played
-  // results, and next-game identity; the shared calendar model derives each
-  // game's day/date label/month bucket from its date.
   const scheduleDrafts = $derived.by(() =>
     buildRewriteSchedule(scenario, run.runSeed)
       .games.filter((g) => g.homeTeamId === scenario.teamId || g.awayTeamId === scenario.teamId)
@@ -197,10 +194,6 @@
       : null;
   });
 
-  // Map this franchise's full fixture list into the shared calendar model.
-  // Dates, month buckets, results, and next-game state are derived here; the
-  // calendar streams every month into one continuous schedule. Emphasis,
-  // rest warnings, and the matchup inspector stay Rewrite-owned below.
   const calendarModel = $derived.by(() =>
     buildSeasonCalendarModel({
       entries: scheduleDrafts.map((entry) => {
@@ -405,7 +398,6 @@
   {/snippet}
 
   {#snippet aboveCalendar()}
-    <!-- Inline Postseason Bracket above the regular-season calendar when in Playoffs -->
     {#if showBracket}
       <section aria-label="Playoff bracket">
         <RewriteBracket
@@ -417,7 +409,6 @@
     {/if}
   {/snippet}
 
-  <!-- Focused Inline Matchup / Emphasis / Box-Score Strip -->
   {#if selectedEntry !== null && selectedOpponent !== null}
     <section
       class="grid gap-2.5 rounded-[0.24rem] border border-[rgb(212_245_54/0.36)] bg-[linear-gradient(135deg,#1b1d26_0%,#121319_100%)] px-3.5 py-3"
@@ -499,7 +490,6 @@
         </div>
       </div>
 
-      <!-- Compact Point of Emphasis only for Next Game -->
       {#if selectedEntry.isNextGame}
         <div
           class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--rw-line-soft)] pt-2"
@@ -547,7 +537,6 @@
         {/if}
       {/if}
 
-      <!-- Compact Linescore + Top Performers for Played Games -->
       {#if selectedEntry.playedGame !== null && selectedResult !== null}
         {@const g = selectedEntry.playedGame}
         {@const uQ = g.homeTeamId === scenario.teamId ? g.home.quarters : g.away.quarters}
@@ -587,7 +576,6 @@
   {/if}
 
   {#snippet footer()}
-    <!-- Bottom 2K Status + Key Strip -->
     <div
       class="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 rounded-[0.2rem] border border-[var(--rw-line)] bg-[#0a0b0f] px-3 py-2"
     >

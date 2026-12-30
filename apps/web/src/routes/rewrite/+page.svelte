@@ -72,11 +72,6 @@
   padding="none"
   class="px-0 pt-3 pb-[calc(var(--bottom-chrome-height,0px)+1rem)] sm:px-5 sm:pt-5 md:pb-14"
 >
-  <!--
-    The broadcast frame carries the active scenario's team accent. On the
-    shelf, RewriteScenarioSelect owns the frame instead (its root is the
-    .broadcast-root), so this wrapper steps aside with display:contents.
-  -->
   <div
     class={isShelf ? 'contents' : 'broadcast-root'}
     style={activeScenario !== null && !isShelf ? themeVars(activeScenario) : undefined}

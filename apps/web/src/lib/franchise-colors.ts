@@ -1,4 +1,3 @@
-/** Broadcast primary/secondary team colors keyed by franchise id. */
 export interface FranchiseColors {
   readonly primary: string;
   readonly secondary: string;

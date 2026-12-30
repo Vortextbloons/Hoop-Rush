@@ -12,13 +12,6 @@ const idString = z.string().min(1).max(64);
 const isoDateTime = z.string().min(1).max(64);
 const nonnegativeInt = z.number().int().nonnegative();
 
-/**
- * Compact, validated projection of a Rewrite run for home/shelf/history reads.
- * Identity and progress fields always derive from the stored state; the
- * scenario-derived facts (record, grade, champion) are supplied by the writer
- * that knows the scenario and stay nullable on legacy rows saved before
- * summaries existed, where they are recomputed on the next save.
- */
 export const rewriteRunSummarySchema = z
   .object({
     runId: idString,
@@ -99,8 +92,6 @@ export const rewriteRunRecordSchema = z
         message: 'stored rewrite record timestamp must match the state timestamp',
       });
     }
-    // summaryMatchesRun plus the two checks above imply the summary's runId
-    // and timestamp match the record's, so they are not repeated here.
     if (record.summary !== undefined) {
       summaryMatchesRun(record.summary, record.state, context);
     }

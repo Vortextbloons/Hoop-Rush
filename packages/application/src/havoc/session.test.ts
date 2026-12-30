@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'bun:test';
-/* eslint-disable @typescript-eslint/require-await -- the in-memory fake mirrors async repository methods without I/O */
 import {
   HAVOC_GAME_COUNT,
   HAVOC_WORKER_WIRE_SCHEMA_VERSION,

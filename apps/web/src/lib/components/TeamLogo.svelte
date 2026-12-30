@@ -28,21 +28,16 @@
     seasonKey = undefined,
     fallbackBadge = null,
   }: {
-    /** Omit to self-load the shared manifest and derive the crest from franchise/season. */
     manifest?: HoopRushManifest | null;
     franchiseId?: string;
-    /** Structural team: supplies the franchise id and default badge fallback. */
     team?: TeamIdentity | null;
     teamExternalId?: string;
     logoCandidates?: string[];
     alt?: string;
     className?: string;
     eager?: boolean;
-    /** Sized hero/broadcast treatment; omit for the compact institutional crest. */
     size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'hero';
-    /** Season used only when self-loading era-accurate historical candidates. */
     seasonKey?: string;
-    /** Abbreviation badge shown behind/until the crest loads; defaults from `team`. */
     fallbackBadge?: TeamBadgeFallback | null;
   } = $props();
 

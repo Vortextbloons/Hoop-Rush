@@ -162,7 +162,6 @@ describe('incremental gamecast playback folds', () => {
       const visible = fold.visibleAt(count);
       expect(boxes.boxesAt(visible)).toEqual(gamecastBattleLiveBoxes(result, visible));
     }
-    // Backward seek resets both the tape fold and the box fold together.
     const rewound = fold.visibleAt(2);
     expect(boxes.boxesAt(rewound)).toEqual(gamecastBattleLiveBoxes(result, rewound));
   });

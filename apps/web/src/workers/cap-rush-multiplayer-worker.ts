@@ -28,7 +28,6 @@ const catalogs = new worker.LockCache<CapRushCatalogIndex>();
 const environments = new worker.LockCache<CapRushMultiplayerEnvironment>();
 const states = new worker.LockCache<CapRushMultiplayerState>();
 
-/** Static catalog index, cached by catalog key; building it costs hundreds of ms. */
 function environmentKeyOf(environment: Omit<CapRushMultiplayerEnvironment, 'index'>): string {
   return `${environment.catalogSource.catalogVersion}:${environment.catalogSource.catalogHash}`;
 }
@@ -95,7 +94,6 @@ worker.listenForWorkerRequests(capRushMultiplayerWorkerRequestSchema, (request) 
           variant: request.variant,
         });
         states.set(replayed.stateDigest, replayed.state);
-        // Replay is the divergence check, so it always returns the authoritative full snapshot.
         reply('cap-rush-multiplayer-projection', {
           state: replayed.state,
           stateDigest: replayed.stateDigest,

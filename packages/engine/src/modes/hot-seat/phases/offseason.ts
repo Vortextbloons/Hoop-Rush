@@ -116,13 +116,6 @@ function contractForPlayer(input: {
   };
 }
 
-/**
- * Runs the deterministic offseason: options, early extensions, cap/exceptions,
- * and the 3-wave free-agent market, then writes rosters and contracts back
- * into canonical state. Contracts refreshed here target next season; older
- * contracts keep their original signedSeasonKey so next-season setup ages them
- * exactly once.
- */
 export function advanceHotSeatOffseason(state: HotSeatState): {
   optionDecisionCount: number;
   extensionCount: number;

@@ -39,10 +39,6 @@ export function usagePossessions(
 export function usagePct(playerPossessions: number, teamPossessions: number): string {
   return teamPossessions <= 0 ? '—' : percentOneDecimal(playerPossessions / teamPossessions);
 }
-/**
- * Standard NBA on-court usage percentage (`USG%`): share of team plays
- * (`FGA + 0.44 * FTA + TOV`) used by the player while on the floor.
- */
 export function usageSharePct(
   row: {
     readonly minutes: number;

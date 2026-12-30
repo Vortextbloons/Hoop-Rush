@@ -96,7 +96,6 @@ describe('CapRushLineup court', () => {
     expect(body).toContain('$12M');
     expect(body).toContain('Open SG');
     expect(body).toContain('Open C');
-    // Mirrored rail: SG sits right, SF sits left.
     expect(body).toContain('left: 78%');
     expect(body).toContain('top: 55%');
     expect(body).toContain('left: 22%');

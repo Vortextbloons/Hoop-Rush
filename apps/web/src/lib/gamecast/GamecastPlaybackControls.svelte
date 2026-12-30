@@ -23,13 +23,10 @@
     complete: boolean;
     ontoggle: () => void;
     onskip?: (() => void) | null;
-    /** Primary next-step action shown at the top once playback finishes. */
     oncontinue?: (() => void) | null;
     continueLabel?: string | null;
     continueDisabled?: boolean;
-    /** Current speed, shown as the active pill when `onspeedchange` is passed. */
     speed?: GamecastPlaybackSpeed;
-    /** When passed, renders 1×/2×/4× speed pills that call this with the choice. */
     onspeedchange?: ((speed: GamecastPlaybackSpeed) => void) | null;
     skipDisabled?: boolean;
     size?: 'sm' | 'md';

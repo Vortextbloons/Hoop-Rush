@@ -84,13 +84,6 @@ function gradingFor(
   return { reaches, steals };
 }
 
-/**
- * Full lab draft night: resolves the lottery (protections and swaps
- * included), builds the two-round order (round 2 reverses round 1), fogs
- * the class at the requested scouting level, and lets every team draft
- * from its scouted board. Grading against the hidden true ranks happens
- * only after the fact, to surface reaches and steals.
- */
 export function simulateDraftNight(input: DraftNightInput): DraftNightResult {
   validateNightInput(input);
   const lottery = resolveDraftLottery({
@@ -106,7 +99,6 @@ export function simulateDraftNight(input: DraftNightInput): DraftNightResult {
     ...lottery.resolvedPicks.map((pick) => pick.ownerTeamId),
     ...input.playoffTeamIds,
   ];
-  // Real NBA Round 2 follows inverse regular-season record (not a snake reversal).
   const roundTwoTeams = [...preLotteryOrder, ...input.playoffTeamIds];
   const order: DraftOrderSlot[] = [
     ...roundOneTeams.map((teamId, index) => ({

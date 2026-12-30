@@ -526,7 +526,6 @@ const havocMultiplayerGameNumberSchema = z
   .min(1)
   .max(HAVOC_MULTIPLAYER_SERIES_GAMES);
 
-/** A simulated Havoc multiplayer game before it is written to a save record. */
 export const havocMultiplayerGameOutputSchema = z.object({
   roomId: havocMultiplayerRoomIdSchema,
   gameNumber: havocMultiplayerGameNumberSchema,
@@ -539,19 +538,12 @@ export const havocMultiplayerGameOutputSchema = z.object({
 });
 export type HavocMultiplayerGameOutput = z.infer<typeof havocMultiplayerGameOutputSchema>;
 
-/** One accepted command, ordered within its room. */
 export const havocMultiplayerCommandEntrySchema = z.object({
   ordinal: z.number().int().nonnegative(),
   command: havocMultiplayerCommandSchema,
 });
 export type HavocMultiplayerCommandEntry = z.infer<typeof havocMultiplayerCommandEntrySchema>;
 
-/**
- * A participant's durable view of a Havoc multiplayer room.
- *
- * Domain value, not a storage envelope: repositories wrap it with their own
- * save-schema version and timestamp.
- */
 export const havocMultiplayerActiveStateSchema = z.object({
   roomId: havocMultiplayerRoomIdSchema,
   snapshot: havocMultiplayerRoomSnapshotSchema,
@@ -568,7 +560,6 @@ export const havocMultiplayerSeriesMvpSchema = z.object({
 });
 export type HavocMultiplayerSeriesMvp = z.infer<typeof havocMultiplayerSeriesMvpSchema>;
 
-/** The series summary handed to a save repository when a Havoc series completes. */
 export const havocMultiplayerCompletionRecapSchema = z.object({
   roomId: havocMultiplayerRoomIdSchema,
   champion: havocMultiplayerParticipantIdSchema,

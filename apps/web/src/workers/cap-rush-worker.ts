@@ -21,7 +21,6 @@ const cancelledRequests = new Set<string>();
 const PROGRESS_INTERVAL_MS = 250;
 const YIELD_INTERVAL_MS = 8;
 
-// Locked inputs are immutable and ~1 MB: hydrate once, later jobs reference the run id.
 const locks = new worker.LockCache<CapRushLockedInputs>();
 
 const post = worker.createParsedMessagePoster(capRushWorkerMessageSchema);

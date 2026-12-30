@@ -9,9 +9,7 @@ export interface PlayerStatColumn<Row> {
   key: string;
   label: string;
   value: (row: Row) => string | number;
-  /** Numeric value used when this column drives sorting. Presence makes the header sortable when the table receives sort props. */
   sortValue?: (row: Row) => number;
-  /** Direction applied when the column first becomes active. Defaults to 'desc'. */
   sortDir?: PlayerStatsSortDir;
   align?: 'start' | 'center' | 'end';
   cellClass?: string;
@@ -25,7 +23,6 @@ export interface PlayerStatsTotals<Row> {
   value: (column: PlayerStatColumn<Row>) => string | number;
 }
 
-/** Next sort state after activating a column: same column flips, new column uses its default direction. */
 export function nextPlayerStatsSort<Row>(
   columns: readonly PlayerStatColumn<Row>[],
   current: PlayerStatsSort | null,
@@ -38,10 +35,6 @@ export function nextPlayerStatsSort<Row>(
   return { key, dir: column?.sortDir ?? 'desc' };
 }
 
-/**
- * Stable sort by a column's sortValue. Unknown keys (and columns without a
- * sortValue) leave the incoming order untouched; `fallback` breaks ties.
- */
 export function sortPlayerStatRows<Row>(
   rows: readonly Row[],
   columns: readonly PlayerStatColumn<Row>[],

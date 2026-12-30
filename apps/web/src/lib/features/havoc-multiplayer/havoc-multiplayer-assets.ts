@@ -72,12 +72,10 @@ const draftAssets = cachedAssets(async (): Promise<HavocMultiplayerDraftAssets> 
   };
 });
 
-/** Concurrent calls share one load; a rejection is retried by the next call. */
 export function loadHavocMultiplayerAssets(): Promise<HavocMultiplayerSessionAssets> {
   return assets.load();
 }
 
-/** Concurrent calls share one draft environment; a rejection is retried next call. */
 export function loadHavocMultiplayerDraftAssets(): Promise<HavocMultiplayerDraftAssets> {
   return draftAssets.load();
 }

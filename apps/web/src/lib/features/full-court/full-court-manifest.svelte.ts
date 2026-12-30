@@ -5,11 +5,9 @@ import { getManifest } from '#lib/data.js';
 
 export interface FullCourtManifestState {
   get manifest(): HoopRushManifest | null;
-  /** Franchise identity for a team id, or null until the manifest loads. */
   identityOf(teamId: string): FranchiseIdentity | null;
 }
 
-/** Loads the shared manifest once on mount; logos are optional when it fails. */
 export function useFullCourtManifest(): FullCourtManifestState {
   let manifest = $state.raw<HoopRushManifest | null>(null);
   onMount(() => {
@@ -18,9 +16,7 @@ export function useFullCourtManifest(): FullCourtManifestState {
       .then((loaded) => {
         if (mounted) manifest = loaded;
       })
-      .catch(() => {
-        // Logos are optional; every team still renders by name.
-      });
+      .catch(() => {});
     return () => {
       mounted = false;
     };

@@ -162,7 +162,6 @@ export function apronReductions(
     .filter((entry) => entry.reduction > 0);
 }
 
-/** First-apron preview at the first/second boundary, second-apron preview at the hard limit. */
 export function apronPreview(profile: { readonly ratings: SimulationRatings }): ApronPreview {
   return {
     firstApron: reducedRatings(profile.ratings, apronReductionsAtProgress(0.5)),

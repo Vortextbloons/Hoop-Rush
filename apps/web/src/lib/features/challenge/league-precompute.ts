@@ -19,7 +19,6 @@ export interface LeaguePrecomputeDeps {
 
 const MAX_CACHED_RECORDS = 4;
 
-/** Internal rejection reason for a compute replaced by a newer seed. */
 const SUPERSEDED_MESSAGE = 'the league precompute was superseded';
 
 const defaultDeps: LeaguePrecomputeDeps = {
@@ -46,8 +45,6 @@ export class LeaguePrecompute {
       responseSchema: leagueWorkerMessageSchema,
       invalidMessage: 'the league worker returned an invalid message',
       crashed: 'the league worker crashed',
-      // Each compute historically used a fresh worker that was terminated
-      // when it settled, failed, or was superseded.
       reuseWorker: false,
     });
   }
@@ -66,7 +63,6 @@ export class LeaguePrecompute {
   private start(seed: Seed): Promise<LeagueRecord | null> {
     const superseded = this.pending;
     this.pending = null;
-    // Terminate any in-flight worker synchronously, as cancelPending did.
     this.transport.dispose(SUPERSEDED_MESSAGE);
     superseded?.settle(null);
     const requestId = newRequestId('league');
@@ -99,7 +95,6 @@ export class LeaguePrecompute {
         completeOf: (message) => (message.type === 'result' ? message.record : null),
         errorOf: (message) => (message.type === 'error' ? new Error(message.message) : null),
         drainOnError: false,
-        // Progress messages are validated and ignored.
         handle: () => {},
       });
       if (this.pending !== pending) return;

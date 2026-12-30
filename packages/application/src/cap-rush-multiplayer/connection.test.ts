@@ -30,8 +30,6 @@ describe('cap rush multiplayer connection state', () => {
     const failed = host.view();
     expect(failed.connection).toBe('error');
     expect(failed.transportError).toContain('Failed to fetch');
-    // The last synced presence snapshot is still intact, so the opponent is
-    // not mislabelled as offline by a local network failure.
     expect(failed.bothOnline).toBe(true);
     expect(failed.opponentOnline).toBe(true);
 

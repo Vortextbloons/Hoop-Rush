@@ -25,7 +25,6 @@ export function fullCourtSpentDollars(spending: readonly FullCourtSpendingEntry[
   return spending.reduce((total, entry) => total + entry.dollars, 0);
 }
 
-/** Money charged to the perk allowance: run reports plus paid perk rerolls. */
 export function fullCourtPerkSpendDollars(spending: readonly FullCourtSpendingEntry[]): number {
   return spending
     .filter((entry) => entry.kind === 'scouting')
@@ -43,10 +42,6 @@ export function fullCourtWarChestDollars(state: {
   return state.money.startingWarChestDollars - fullCourtSpentDollars(state.spending);
 }
 
-/**
- * Payroll alone selects the apron; the hard payroll limit and the War Chest are separate
- * constraints. Thresholds come from the draft's pinned money config.
- */
 export function fullCourtPayrollStatus(
   payrollDollars: number,
   money: FullCourtMoneyConfig,
@@ -54,7 +49,6 @@ export function fullCourtPayrollStatus(
   return payrollStatusFor(payrollDollars, money);
 }
 
-/** Full Court's pinned payroll feeds the shared apron reduction curve. */
 export function fullCourtEffectiveRatings(
   ratings: SimulationRatings,
   payrollDollars: number,
@@ -79,15 +73,6 @@ export type FullCourtPickAssessment = {
   | { readonly legal: false; readonly reason: FullCourtPickRejectionReason }
 );
 
-/**
- * Whether one more pick keeps the draft legally completable.
- *
- * Until `FULL_COURT_MIN_ROSTER_SIZE` picks are secured, a pick must leave both hard-limit
- * payroll room and cash for the cheapest legal completion of the missing roster places,
- * priced from eligible catalog people with current picks excluded. From six picks on depth
- * is optional, so only the immediate paycheck and cash balance must hold. Positions are
- * advisory, so a completion only needs distinct people.
- */
 export function fullCourtAssessPick(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: FullCourtDraftState;
@@ -118,8 +103,6 @@ export function fullCourtAssessPick(input: {
   const excluded = new Set(input.state.picks.map((pick) => pick.player.playerId));
   if (excluded.has(input.playerId)) return rejected('duplicate-player', null, null);
   if (input.state.variant === 'sandbox') {
-    // Unrestricted roster picks: salary is recorded for display only, and no
-    // reserve is held for a cheapest legal completion.
     return {
       legal: true,
       reason: null,
@@ -177,7 +160,6 @@ export type FullCourtPurchaseRejectionReason = 'cash' | 'completion';
 export interface FullCourtPurchaseAssessment {
   readonly priceDollars: number;
   readonly warChestAfterPurchase: number;
-  /** Reports never touch payroll, so this always equals the current draft payroll. */
   readonly payrollDollars: number;
   readonly payrollStatus: CapRushPayrollStatus;
   readonly minimumCompletionDollars: number | null;
@@ -185,13 +167,6 @@ export interface FullCourtPurchaseAssessment {
   readonly reason: FullCourtPurchaseRejectionReason | null;
 }
 
-/**
- * Whether a War Room purchase keeps the run legal.
- *
- * Purchases are information, not salary: payroll and the apron stay exactly where they
- * were. Before six picks, the remaining War Chest must still cover the cheapest legal
- * distinct-player completion; from six picks on only the immediate balance has to hold.
- */
 export function fullCourtAssessPurchase(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: FullCourtDraftState;
@@ -242,16 +217,10 @@ export function fullCourtAssessPurchase(input: {
 }
 
 export interface FullCourtDepthForecast {
-  /** Cheapest way to fill the open roster places, or to add one depth player. */
   readonly costDollars: number | null;
-  /** Open places before the roster is draft-legal; 0 once six picks are secured. */
   readonly missingPlayers: number;
 }
 
-/**
- * Before six picks this is the remaining cost of a legal roster; from six picks on it is
- * the cost of adding one more depth player.
- */
 export function fullCourtDepthForecast(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: FullCourtDraftState;
@@ -274,7 +243,6 @@ export function fullCourtDepthForecast(input: {
   };
 }
 
-/** Simultaneous absences the roster absorbs before dropping below a legal five. */
 export function fullCourtAbsenceTolerance(rosterSize: number): number {
   return Math.max(0, rosterSize - FULL_COURT_MATCH_MINIMUM_PLAYERS);
 }

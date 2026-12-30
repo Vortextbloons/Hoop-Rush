@@ -31,7 +31,6 @@ function idAt(index: number): string {
   return id;
 }
 
-/** 240 regulation minutes with the primary option on the floor for 32. */
 const ROTATION = {
   startingFive: IDS.slice(0, 5),
   minuteTargets: {
@@ -112,14 +111,11 @@ describe('Full Court offensive hierarchy', () => {
       hierarchyBenchAttempts += benchAttempts(treatment);
     }
 
-    // The primary option's share rises; the team still earns the same possessions.
     expect(hierarchyAttempts).toBeGreaterThan(baselineAttempts * 1.06);
-    // A named scorer should lift his own volume without swallowing the offense.
     expect(hierarchyAttempts).toBeLessThan(baselineAttempts * 1.6);
     expect(
       Math.abs(hierarchyTeamAttempts - baselineTeamAttempts) / baselineTeamAttempts,
     ).toBeLessThan(0.1);
-    // Bench players keep contributing rather than being removed from the offense.
     expect(hierarchyBenchAttempts).toBeGreaterThan(baselineBenchAttempts * 0.75);
   });
 

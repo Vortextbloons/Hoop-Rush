@@ -80,11 +80,6 @@ function drawBucketPlayer(input: {
   return rng.pick(versions);
 }
 
-/**
- * Draws a positionless eight-card offer (ten with Extra Board) for the current
- * Full Court round with varied per-round star odds and shuffled card order.
- * Chaos boards are all-wildcard: every slot draws the full draftable range.
- */
 export function drawFullCourtRoundOffer(input: {
   readonly index: FullCourtCatalogIndex;
   readonly state: Pick<
@@ -92,7 +87,6 @@ export function drawFullCourtRoundOffer(input: {
     'runSeed' | 'picks' | 'money' | 'spending' | 'stage' | 'pool' | 'reports' | 'chaos'
   >;
   readonly round: number;
-  /** Second Opinion redraws; zero keeps the original board. */
   readonly reroll?: number;
 }): FullCourtRoundOffer | undefined {
   if (input.state.stage !== 'drafting') return undefined;

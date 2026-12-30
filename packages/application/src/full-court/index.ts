@@ -65,10 +65,6 @@ export {
 } from './history.ts';
 
 export interface FullCourtDraftCommitOptions {
-  /**
-   * The repository runs this inside its write transaction with the durable
-   * season phase, so a purchase cannot slip past a phase change in another tab.
-   */
   readonly guard?: (phase: FullCourtPurchasePhase) => FullCourtCommandResult | null;
 }
 

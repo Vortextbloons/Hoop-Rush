@@ -18,13 +18,6 @@ export type { HavocBattleOptions } from './battle-run.ts';
 
 export { HavocSimulationExhaustedError } from './battle-error.ts';
 
-/**
- * Unaudited production entrypoints. These never import the semantic replay
- * audit (`battle-audit-semantic.ts`); the audited battle variant lives in
- * `battle-game-audited.ts` and is imported directly where needed, while solo
- * workers can tree-shake the audit code away.
- */
-
 export interface HavocCoverageAssignment {
   assignment: Array<{ shooterInstanceId: string; defenderInstanceId: string }>;
   uncoveredInstanceIds: string[];
@@ -58,10 +51,6 @@ export function havocCoverageAssignment(
   };
 }
 
-/**
- * Boundary entrypoint: external callers may pass unvalidated input, so this
- * keeps the `havocBattleInputSchema.parse` and then runs the validated path.
- */
 export function simulateHavocBattleGame(
   rawInput: HavocBattleInput,
   context: EngineContext,
@@ -70,11 +59,6 @@ export function simulateHavocBattleGame(
   return simulateValidatedHavocBattleGame(havocBattleInputSchema.parse(rawInput), context, options);
 }
 
-/**
- * Validated-input fast path: no input re-parse, no result/tape Zod parse
- * (both are engine-constructed), and no semantic audit replay. Seeded
- * results, digests, and accounting are identical to the audited variant.
- */
 export function simulateValidatedHavocBattleGame(
   input: HavocBattleInput,
   context: EngineContext,
@@ -84,10 +68,6 @@ export function simulateValidatedHavocBattleGame(
   return { result: battle.result, tape: battle.tape };
 }
 
-/**
- * Production bulk path: same seeded result as the recorded simulation without
- * decoding a playback tape or running the semantic audit replay.
- */
 export function simulateHavocBattleSummary(
   input: HavocBattleInput,
   context: EngineContext,

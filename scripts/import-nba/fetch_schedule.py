@@ -13,7 +13,7 @@ from .util import read_cache, with_retry, write_cache, write_json
 
 try:
     from nba_api.stats.endpoints import scheduleleaguev2
-except Exception as exc:  # pragma: no cover - import-time guard
+except Exception as exc:
     print(
         f"Could not import nba_api: {exc}\n"
         "Install with: pip install -r scripts/import-nba/requirements.txt",

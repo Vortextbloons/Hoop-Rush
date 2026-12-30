@@ -10,7 +10,6 @@ import {
 
 export const OFFSEASON_SCHEMA_VERSION = 1;
 
-/** Offseason cap ladder reuses Cap Rush's cap line, first apron, and hard limit. */
 export const OFFSEASON_CAP_LINE_DOLLARS = CAP_RUSH_CAP_LINE_DOLLARS;
 export const OFFSEASON_FIRST_APRON_DOLLARS = CAP_RUSH_FIRST_APRON_DOLLARS;
 export const OFFSEASON_SECOND_APRON_DOLLARS = CAP_RUSH_HARD_LIMIT_DOLLARS;

@@ -39,7 +39,6 @@ export function scoutFieldLabel(field: ScoutField): string {
     : PROFILE_RATING_LABELS[field as keyof SimulationRatings];
 }
 
-/** Tendencies are rates, ratings stay on their 0–100 scale. */
 export function scoutFieldValue(field: ScoutField, value: number): string {
   const text = Number.isInteger(value) ? String(value) : value.toFixed(1);
   return isScoutTendency(field) ? `${text}%` : text;

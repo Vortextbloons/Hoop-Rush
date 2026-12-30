@@ -21,7 +21,6 @@ export interface FixedFiveRunnerOptions {
   createWorker?: () => Worker;
 }
 
-/** Internal rejection reasons for runs replaced or stopped by this runner. */
 const SUPERSEDED_MESSAGE = 'the fixed-five run was superseded';
 const DISPOSED_MESSAGE = 'the fixed-five runner was disposed';
 
@@ -52,8 +51,6 @@ export class FixedFiveRunner {
       responseSchema: fixedFiveWorkerMessageSchema,
       invalidMessage: INVALID_MESSAGE,
       crashed: CRASHED_MESSAGE,
-      // Each run historically used a fresh worker: superseding, cancelling,
-      // and completing all replaced it.
       reuseWorker: false,
     });
   }
@@ -197,8 +194,6 @@ export class FixedFiveRunner {
   }
 
   cancel(): void {
-    // Post the cooperative cancel for the active run, then stop its worker
-    // without emitting an event, as the bespoke runner did.
     this.transport.cancel();
     this.transport.dispose(DISPOSED_MESSAGE);
   }
@@ -211,7 +206,6 @@ export class FixedFiveRunner {
     request: FixedFiveWorkerRequest,
     completeOf: (message: FixedFiveWorkerMessage) => FixedFiveWorkerMessage | null,
   ): void {
-    // A new run first cancels the previous one on the wire, as before.
     this.transport.cancel();
     const parsed = fixedFiveWorkerRequestSchema.parse(request);
     void this.transport

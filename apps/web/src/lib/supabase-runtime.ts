@@ -101,15 +101,6 @@ export function isMultiplayerConfigured(): boolean {
   return Boolean(url && publishableKey);
 }
 
-/**
- * Ensure an anonymous session and return its user id when the client reports
- * one.
- *
- * Callers that also need their own seat pass the id instead of asking the auth
- * server again: `getSession` reads the persisted session locally, while
- * `getUser` costs a round trip. A null id just means the caller falls back to
- * that round trip.
- */
 export async function ensureAnonymousUser(client: SupabaseClient): Promise<string | null> {
   try {
     const session = await client.auth.getSession();
@@ -266,9 +257,6 @@ export async function fetchRoomRows(options: {
   membersSelect: string;
   roomId: string;
 }): Promise<{ room: unknown; members: unknown[] }> {
-  // Both reads are keyed by the room id the caller already holds, so they run
-  // together instead of one round trip after the other. Error precedence stays
-  // the room's: a missing room is reported before missing membership.
   const [roomResponse, memberResponse] = await Promise.all([
     options.client
       .from(options.roomsTable)
@@ -290,14 +278,6 @@ export async function fetchRoomRows(options: {
   return { room: roomData, members: memberData };
 }
 
-/**
- * Resolve the caller's own seat.
- *
- * Pass `uid` when the caller already established the anonymous session; it
- * avoids a second auth round trip. The query is still filtered by that uid and
- * guarded by row-level security, so a wrong uid yields no row rather than
- * someone else's seat. A null uid falls back to the auth lookup.
- */
 export async function readRoomParticipant(
   client: SupabaseClient,
   membersTable: string,
@@ -476,13 +456,6 @@ export async function readRoomSync(
   return multiplayerRoomSyncSchema.parse(response.data);
 }
 
-/**
- * Turn a protocol refusal into a message a player can act on.
- *
- * The server refuses outdated rooms and versionless clients with stable error
- * codes; the spec requires old clients be told to start a new room rather than
- * silently half-work. Anything else passes through unchanged.
- */
 export function roomProtocolError(error: { message: string; details?: string | null }): Error {
   const message = error.message;
   if (message.includes('outdated-room')) {
@@ -524,16 +497,12 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
     notify(roomId: string, payload?: Record<string, unknown>): void {
       const record = rooms.get(roomId);
       const channel = record?.channel;
-      // Broadcast is only a wake-up hint: with no live subscribed channel the
-      // authoritative RPC + sync path still converges, so fail silently.
       if (!record?.subscribed || !channel) return;
       try {
         Promise.resolve(
           channel.send({ type: 'broadcast', event: 'room-changed', payload: payload ?? {} }),
         ).catch(() => {});
-      } catch {
-        // Never let a hint break or delay the mutation that produced it.
-      }
+      } catch {}
     },
     subscribe(roomId: string, handler: () => void, onError?: (error: Error) => void) {
       let record = rooms.get(roomId);
@@ -548,7 +517,6 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
           .getClient()
           .then(async (client) => {
             await ensureAnonymous(client);
-            // Private channels are authorized against the synced auth token.
             await client.realtime.setAuth();
             const { REALTIME_SUBSCRIBE_STATES } = await loadSupabaseModule();
             const current = rooms.get(roomId);
@@ -561,10 +529,6 @@ export function createRealtimeRoomRegistry(options: RealtimeRoomRegistryOptions)
               .on('broadcast', { event: 'room-changed' }, () => {
                 invalidate(roomId);
               });
-            // The initial SUBSCRIBED must not invalidate: the session syncs
-            // right after subscribing. Only a SUBSCRIBED that follows a
-            // non-subscribed state (a reconnect) means changes may have
-            // landed while the channel was down.
             let disconnected = false;
             current.channel = channel.subscribe((status) => {
               if (rooms.get(roomId) !== target) return;

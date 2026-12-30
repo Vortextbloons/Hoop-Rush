@@ -313,29 +313,24 @@ export function havocDeltaTitle(winsGained: number): string {
   return 'Havoc overload';
 }
 
-/** Usage possessions (FGA + 0.44 FTA + TOV) for one stat line. */
 export function havocUsageOf(line: HavocStatLine): number {
   return usagePossessions(line.fieldGoals.attempted, line.freeThrows.attempted, line.turnovers);
 }
 
-/** Total usage possessions across a team's combined lines. */
 export function havocTeamUsageOf(lines: readonly HavocStatLine[]): number {
   return lines.reduce((total, line) => total + havocUsageOf(line), 0);
 }
 
-/** True-shooting rate for one stat line, or null when it cannot be computed. */
 export function havocTrueShootingRateOf(line: HavocStatLine): number | null {
   return trueShootingRate(line.points, line.fieldGoals.attempted, line.freeThrows.attempted);
 }
 
-/** True-shooting change in percentage points, or null when either rate is missing. */
 export function havocTrueShootingDelta(havoc: HavocStatLine, normal: HavocStatLine): number | null {
   const havocRate = havocTrueShootingRateOf(havoc);
   const normalRate = havocTrueShootingRateOf(normal);
   return havocRate === null || normalRate === null ? null : (havocRate - normalRate) * 100;
 }
 
-/** Usage-share change as a fraction (0.03 = 3 pp), or null without team samples. */
 export function havocUsageDelta(
   havoc: HavocStatLine,
   normal: HavocStatLine,

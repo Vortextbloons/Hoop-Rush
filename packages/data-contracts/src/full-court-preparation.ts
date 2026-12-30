@@ -3,11 +3,6 @@ import { seedSchema } from './ids.ts';
 
 export const FULL_COURT_PRACTICE_REPORT_SCHEMA_VERSION = 1;
 
-/**
- * One scrimmage sample from Training Camp. It is deliberately compact: the
- * practice game is never saved as a fixture, so only the facts the user needs
- * to revise a rotation survive with the report.
- */
 export const fullCourtPracticePlayerSchema = z.object({
   playerId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),

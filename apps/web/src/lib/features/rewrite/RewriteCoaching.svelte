@@ -55,11 +55,9 @@
   const opponent = $derived(fixture === null ? null : teamOf(scenario, fixture.opponentTeamId));
   const health = $derived(run.health[scenario.teamId]);
 
-  // svelte-ignore state_referenced_locally
   let draft = $state<RewriteCoaching>(cloneCoaching(run.coaching));
   let dirty = $state(false);
   let saving = $state(false);
-  // svelte-ignore state_referenced_locally
   let lastSavedRunId = $state(run.runId);
 
   function cloneCoaching(coaching: RewriteCoaching): RewriteCoaching {
@@ -668,7 +666,6 @@
 </div>
 
 <style>
-  /* Coach card only: team-accent lit surface (Panel supplies the shared chrome) */
   .rw-coach-card {
     border-color: color-mix(in oklab, var(--rw-accent) 32%, rgb(255 255 255 / 0.11));
     background:

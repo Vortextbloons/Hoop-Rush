@@ -39,10 +39,6 @@ export interface CapRushLockSources {
   readonly profile: EraSimulationProfile;
 }
 
-/**
- * Playoff evidence is keyed by exact player version, so the same season that produced the locked
- * roster also produces the pinned rows. Nothing is re-read from the packaged catalog at sim time.
- */
 export function capRushPlayoffProfilesOf(input: {
   readonly catalog?: SeasonDraftCatalog;
   readonly picks: readonly CapRushDraftPick[];

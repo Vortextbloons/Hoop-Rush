@@ -44,12 +44,6 @@ function cheapest(
     .slice(0, count);
 }
 
-/**
- * Exact joint completion check. Market players carry one fixed position, so positions are
- * independent and only the two-seat assignment at each position couples them: at most 2^5
- * combinations. Feasibility is monotone in cost, so the two cheapest available players per
- * shared position are sufficient.
- */
 export function capRushMultiplayerCompletionFeasible(
   input: CapRushMultiplayerFeasibilityInput,
 ): boolean {

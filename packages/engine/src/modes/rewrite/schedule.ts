@@ -22,12 +22,6 @@ export function rewritePlayoffDayOffset(round: number, ordinal: number): number 
 
 const scheduleCache = new WeakMap<object, Map<string, RewriteScheduleGame[]>>();
 
-/**
- * Builds the 82-slot schedule for a scenario and run seed. The shared league
- * schedule builder owns the circulant pairing design; Rewrite retains its
- * historical seed namespace, game-id prefix, day offsets, and per-scenario
- * cache so seeded results stay identical.
- */
 export function buildRewriteSchedule(
   scenario: RewriteScenario,
   runSeed: Seed,

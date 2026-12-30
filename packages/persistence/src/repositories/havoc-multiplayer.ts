@@ -65,8 +65,6 @@ function commandRowMatches(
 
 const SERIES_ACHIEVEMENT_LABEL = 'Havoc Multiplayer';
 
-// Receipts carry the game number in the id the session assigns (`hvr-<n>`);
-// fall back to the series digest map for receipts built elsewhere.
 function receiptGameNumber(
   receipt: HavocMultiplayerVerificationReceipt,
   series: StoredHavocMultiplayerActive['snapshot']['series'],
@@ -81,8 +79,6 @@ function receiptGameNumber(
   );
 }
 
-// A room marks a game verified only after both participants confirm the same
-// result digest, so the stored score is trusted only when it matches that digest.
 function verifiedScores(
   game: HavocMultiplayerSeriesGame,
   row: StoredHavocMultiplayerResultRow | undefined,
@@ -215,8 +211,6 @@ export class DexieHavocMultiplayerRepository {
         for (const entry of receipts) {
           const gameNumber = receiptGameNumber(entry, series);
           if (gameNumber === null) {
-            // A receipt that cannot be mapped still needs the digest scan so a
-            // custom receipt id cannot leave a stale verified flag behind.
             for (const row of await rowsWhereEquals(
               this.db.havocMultiplayerResults,
               'roomId',

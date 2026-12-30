@@ -42,7 +42,6 @@ function openingPairings(teamCount: number): readonly (readonly [number, number]
       [1, 4],
       [2, 3],
     ];
-  // Eight-team bracket keeps the shared 1v8 / 4v5 / 3v6 / 2v7 order.
   return PLAYOFF_OPENING_PAIRS;
 }
 
@@ -178,7 +177,6 @@ function maybeAdvanceRounds(state: HotSeatState): void {
     );
     return;
   }
-  // Degenerate one-round league: both conference leaders meet in the finals directly.
   if (playoffs.totalRounds === 1 && !hasRound(1)) {
     const east = roundSeries(1, 'e')[0];
     const west = roundSeries(1, 'w')[0];
@@ -205,10 +203,6 @@ function maybeAdvanceRounds(state: HotSeatState): void {
   }
 }
 
-/**
- * Seeds the bracket from standings; only called once when the regular season
- * reaches slot 82 (or lazily by the first playoff advance).
- */
 export function ensureHotSeatPlayoffsSeeded(state: HotSeatState): void {
   if (state.playoffs !== null || state.season.completedRegularSlots < 82) return;
   state.playoffs = seedHotSeatPlayoffs(state);

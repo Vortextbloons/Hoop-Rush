@@ -111,7 +111,6 @@
       rows: box.lines.map((line) => ({
         key: line.instanceId,
         displayName: line.displayName,
-        // Carried so the avatar snippet can look up a face.
         sourcePlayerId: line.sourcePlayerId,
         points: line.points,
         rebounds: line.rebounds,
@@ -137,7 +136,6 @@
   let windowCursor = 0;
   let windowPossessions = { home: 0, away: 0 };
   let windowPossession: HavocBattleEvent | null = null;
-  // Playback only moves forward, so each tick counts newly revealed possessions.
   const playbackWindow = $derived.by(() => {
     if (windowItems !== items) {
       windowItems = items;

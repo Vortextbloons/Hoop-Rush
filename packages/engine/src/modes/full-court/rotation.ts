@@ -23,7 +23,6 @@ export const FULL_COURT_MIN_ROSTER = FULL_COURT_MIN_ROTATION_PLAYERS;
 export const FULL_COURT_MAX_ROSTER = FULL_COURT_MAX_ROTATION_PLAYERS;
 export const FULL_COURT_FOUL_LIMIT = 6;
 
-/** Canonical regulation bounds live in data-contracts; re-exported for existing callers. */
 export {
   FULL_COURT_MAX_PLAYER_MINUTES,
   FULL_COURT_REGULATION_SECONDS,
@@ -32,19 +31,14 @@ export {
 export const FULL_COURT_MAX_PLAYER_SECONDS = FULL_COURT_MAX_PLAYER_MINUTES * 60;
 export const FULL_COURT_OVERTIME_PLAYER_SECONDS = 5 * 60;
 
-/** Rating penalty reaches its full value at this many fatigue steps. */
 export const FULL_COURT_FATIGUE_STEPS = 6;
 export const FULL_COURT_PERIOD_BREAK_RECOVERY = 0.02;
 export const FULL_COURT_HALFTIME_RECOVERY = 0.08;
 
-/** Seconds of neutral live play that spend a full energy bar at capacity 1. */
 export const FULL_COURT_STAMINA_SECONDS = 48 * 60;
-/** Seconds of bench time that restore a full energy bar. */
 export const FULL_COURT_BENCH_RECOVERY_SECONDS = 30 * 60;
 
-/** A player below this energy must come off when a replacement exists. */
 export const FULL_COURT_SEVERE_FATIGUE_ENERGY = 0.18;
-/** A player below this energy is swapped for a materially fresher reserve. */
 export const FULL_COURT_TIRED_ENERGY = 0.32;
 export const FULL_COURT_FATIGUE_SWAP_GAIN = 0.25;
 
@@ -64,7 +58,6 @@ const CAPACITY_MINUTES_FLOOR = 12;
 const CAPACITY_MINUTES_SPAN = 26;
 const WORKLOAD_REFERENCE_MINUTES = 36;
 const WORKLOAD_EVIDENCE_GAMES = 30;
-/** Catalog stamina ratings are validated into 45..95. */
 const CATALOG_STAMINA_FLOOR = 45;
 const CATALOG_STAMINA_SPAN = 50;
 
@@ -88,14 +81,11 @@ export class FullCourtSetupError extends Error {
 
 export type FullCourtAvailabilityReason = FullCourtAvailabilityReasonContract;
 
-/** Pregame availability, starting energy, and stamina supplied by health systems. */
 export type FullCourtAvailabilityEntry = FullCourtAvailabilityEntryContract;
 
 export type FullCourtRotationPlanInput = FullCourtRotationPlanInputContract;
 
-/** Optional scorer coverage derived from the user's saved offensive hierarchy. */
 export interface FullCourtStaggeringInput {
-  /** Primary and secondary option player ids, in that order. */
   readonly scorerPlayerIds: readonly string[];
 }
 
@@ -111,10 +101,8 @@ export interface FullCourtPlanNote {
   readonly playerId: string | null;
 }
 
-/** Legacy named-unit metadata retained for recorded games and saved plans. */
 export interface FullCourtRotationUnit {
   readonly name: string;
-  /** Roster indices in tactical slot order. */
   readonly rosterIndices: readonly number[];
   readonly plannedMinutes?: number;
 }
@@ -138,20 +126,12 @@ function legacyUnitsOf(input: FullCourtRotationPlanInput): readonly LegacyRotati
 export type FullCourtStaminaSource =
   'override' | 'historical-workload' | 'catalog-rating' | 'prior';
 
-/**
- * Stamina can arrive as the catalog's 45..95 rating (Phase 1 health data), a 0..1
- * index, or nothing at all. The catalog rating is preferred because it was derived
- * offline from historical workloads and shrunk for sample size.
- */
 export interface FullCourtStaminaInput {
-  /** Catalog stamina rating in 45..95. */
   readonly rating?: number;
-  /** Direct 0..1 stamina index; takes precedence over `rating`. */
   readonly stamina?: number;
 }
 
 export interface FullCourtStaminaProfile {
-  /** Multiplier on the neutral stamina bar; a higher value lasts longer. */
   readonly capacityScale: number;
   readonly exertionPerSecond: number;
   readonly source: FullCourtStaminaSource;
@@ -159,22 +139,17 @@ export interface FullCourtStaminaProfile {
 
 export interface FullCourtRotationPlan {
   readonly roster: readonly SimulationPlayer[];
-  /** Keys the possession kernel uses for per-player foul tracking. */
   readonly playerKeys: readonly string[];
   readonly available: readonly boolean[];
   readonly startingEnergy: readonly number[];
   readonly stamina: readonly FullCourtStaminaProfile[];
-  /** Seconds requested by the caller before normalization to 240 team minutes. */
   readonly requestedSeconds: readonly number[];
-  /** Seconds allocated so the plan sums to 240 regulation team minutes. */
   readonly targetSeconds: readonly number[];
   readonly priorities: readonly number[];
   readonly startingSlots: readonly number[];
   readonly closingSlots: readonly number[];
   readonly units: readonly FullCourtRotationUnit[];
-  /** Whether automatic decisions must preserve one assigned scorer on the floor. */
   readonly staggerStars: boolean;
-  /** Roster indices for the primary and secondary hierarchy scorers. */
   readonly scorerIndices: readonly number[];
   readonly notes: readonly FullCourtPlanNote[];
 }
@@ -188,11 +163,6 @@ function capacityScaleOf(minutesPerGame: number): number {
   );
 }
 
-/**
- * Stamina comes from the catalog's derived 45..95 rating when available, otherwise
- * from historical minutes per game shrunk toward a neutral prior. A player with
- * neither uses the prior.
- */
 export function staminaProfileOf(
   player: SimulationPlayer,
   input?: FullCourtStaminaInput | number,
@@ -251,16 +221,9 @@ export function recoveredEnergy(energy: number, benchSeconds: number): number {
 }
 
 export function fatigueLevelOf(energy: number): number {
-  // Continuous level (0..6): integer steps made tired starters fall off
-  // rating cliffs mid-game, injecting run variance no real rotation has.
   return clamp((1 - clamp(energy, 0, 1)) * FULL_COURT_FATIGUE_STEPS, 0, FULL_COURT_FATIGUE_STEPS);
 }
 
-/**
- * Power 1.5 keeps the first fatigue step visible without making a tired player
- * useless: the first step costs about one rating point, and the last step
- * carries the full drop.
- */
 export function fatiguePenaltyOf(level: number): number {
   const fraction = clamp(level, 0, FULL_COURT_FATIGUE_STEPS) / FULL_COURT_FATIGUE_STEPS;
   return Math.pow(fraction, 1.5);
@@ -268,10 +231,6 @@ export function fatiguePenaltyOf(level: number): number {
 
 type RatingKey = keyof SimulationPlayer['ratings'];
 
-/**
- * Rating loss at full fatigue, applied to the same ratings the shared possession
- * equations read. Bounded so a tired player is clearly worse, never useless.
- */
 const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
   insideScoring: 18,
   closeShot: 18,
@@ -291,11 +250,6 @@ const FATIGUE_RATING_DROP: Readonly<Record<string, number>> = {
   speed: 13,
 };
 
-/**
- * Within-game fatigue expressed through ratings the shared possession equations
- * already read. Identity is preserved so foul tracking and recorder slots stay
- * stable while the lineup changes.
- */
 const sharedFatiguedPlayers = new WeakMap<SimulationPlayer, Map<number, SimulationPlayer>>();
 
 export function fatiguedPlayer(
@@ -355,7 +309,6 @@ function workloadOf(player: SimulationPlayer): number {
   return clamp(minutes / WORKLOAD_REFERENCE_MINUTES, 0, 1);
 }
 
-/** Deterministic proportional allocation with a per-player cap that sums exactly. */
 export function allocateSeconds(weights: readonly number[], total: number, cap: number): number[] {
   const result: number[] = weights.map(() => 0);
   const active = weights
@@ -824,10 +777,6 @@ export function unitNameFor(plan: FullCourtRotationPlan, slots: readonly number[
   return unitNameForSlots(plan.units, slots);
 }
 
-/**
- * Presentation helper for recorded fives: maps player ids back to roster order
- * and reuses the same membership rule as the resolved plan.
- */
 export function unitNameForPlayerIds(
   units: readonly FullCourtRotationUnit[],
   rosterPlayerIds: readonly string[],
@@ -850,28 +799,20 @@ export type FullCourtSubstitutionReason =
 
 export interface FullCourtRotationSnapshot {
   readonly plan: FullCourtRotationPlan;
-  /** Roster indices currently on the floor, in tactical slot order. */
   readonly slots: readonly number[];
   readonly energies: readonly number[];
   readonly fouls: readonly number[];
-  /** Players already re-entered after disqualification. */
   readonly emergency: readonly boolean[];
-  /** Players who left with an in-game injury and cannot return. */
   readonly injured?: readonly boolean[];
   readonly playedSeconds: readonly number[];
-  /** Seconds the current occupant of each slot has been on the floor. */
   readonly stintSeconds: readonly number[];
 }
 
 export interface FullCourtRotationContext {
-  /** Live seconds played so far in the game. */
   readonly globalSeconds: number;
-  /** Zero-based period index; 4 and above are overtime. */
   readonly period: number;
   readonly periodSecondsRemaining: number;
-  /** Absolute score difference at the moment of evaluation. */
   readonly scoreMargin: number;
-  /** Whether this is a dead-ball or period-break substitution window. */
   readonly legalWindow?: boolean;
 }
 
@@ -908,11 +849,6 @@ function benchCandidates(snapshot: FullCourtRotationSnapshot): number[] {
   return result;
 }
 
-/**
- * Prefer reserves who can fill the outgoing slot's position. Falls back to the
- * whole bench when no exact fit exists, so a forced exit is never blocked by a
- * position shortage.
- */
 function slotCandidatesFor(
   snapshot: FullCourtRotationSnapshot,
   slot: number,
@@ -926,7 +862,6 @@ function slotCandidatesFor(
   return eligible.length > 0 ? eligible : candidates;
 }
 
-/** An emergency continuation player cannot leave; nobody can replace them. */
 function mayLeave(snapshot: FullCourtRotationSnapshot, index: number): boolean {
   return snapshot.emergency[index] !== true;
 }
@@ -998,11 +933,6 @@ function pickFreshest(
   return best;
 }
 
-/**
- * True when this swap would bench the last assigned scorer while bringing back
- * a non-scorer. A healthy scorer whose replacement is not a scorer is worse for
- * the user's staggering preference than leaving the rotation alone.
- */
 function benchesLastScorer(
   snapshot: FullCourtRotationSnapshot,
   outIndex: number,
@@ -1014,12 +944,6 @@ function benchesLastScorer(
   return !scorerIndices.some((index) => index !== outIndex && snapshot.slots.includes(index));
 }
 
-/**
- * Applies the star-staggering preference to an automatic swap. The outgoing
- * scorer is replaced by another available assigned scorer when one is viable;
- * otherwise a healthy last scorer stays on the floor. Exhausted scorers are
- * allowed to leave because fatigue already outranks the preference.
- */
 function withScorerCoverage(
   snapshot: FullCourtRotationSnapshot,
   decision: Extract<FullCourtSubstitutionDecision, { kind: 'swap' }>,
@@ -1039,17 +963,6 @@ function withScorerCoverage(
   return null;
 }
 
-/**
- * Chooses at most one change per call. In-game injuries and disqualifications
- * come first, then severe fatigue, then the closing five or minute-target pace,
- * then ordinary fatigue. Equal candidates resolve by priority and roster order.
- *
- * When the plan staggers stars, an automatic swap may not bench the last
- * primary/secondary scorer for a non-scorer. Forced exits, exhausted or
- * unavailable scorers, and emergency continuations all outrank that guard, and
- * the saved starting five is never rewritten. The guard never adds a
- * substitution on its own, so a healthy dead ball is left alone.
- */
 export function planSubstitution(
   snapshot: FullCourtRotationSnapshot,
   context: FullCourtRotationContext,
@@ -1204,16 +1117,13 @@ export interface FullCourtRotationSample {
 }
 
 export interface FullCourtRotationProjection {
-  /** Actual projected live seconds by roster index. */
   readonly seconds: readonly number[];
-  /** Projected energy at the end of regulation by roster index. */
   readonly energy: readonly number[];
   readonly samples: readonly FullCourtRotationSample[];
 }
 
 export interface FullCourtRotationProjectionOptions {
   readonly stepSeconds?: number;
-  /** Pressure defense raises in-game exertion without changing the plan. */
   readonly exertionScale?: number;
   readonly sampleSeconds?: readonly number[];
   readonly scoreMargin?: number;
@@ -1222,11 +1132,6 @@ export interface FullCourtRotationProjectionOptions {
 
 const PROJECTION_PERIOD_SECONDS = FULL_COURT_REGULATION_SECONDS / 4;
 
-/**
- * Deterministic regulation projection of a resolved rotation. It uses the same
- * substitution, fatigue, and bench-recovery rules as the live game so coaches
- * can see the minutes a target will actually produce.
- */
 export function simulateFullCourtRotation(
   plan: FullCourtRotationPlan,
   options: FullCourtRotationProjectionOptions = {},
@@ -1291,7 +1196,6 @@ export function simulateFullCourtRotation(
   return { seconds: playedSeconds, energy: energies, samples };
 }
 
-/** Resolves a coaching rotation input and projects its regulation minutes. */
 export function projectFullCourtRotation(
   roster: readonly SimulationPlayer[],
   input: FullCourtRotationPlanInput = {},

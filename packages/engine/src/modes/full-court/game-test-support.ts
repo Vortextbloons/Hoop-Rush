@@ -27,10 +27,6 @@ export interface FullCourtTestPlayerOptions {
   readonly usageRate?: number;
 }
 
-/**
- * A roster player whose ratings, usage, and season anchors are all controlled, so
- * a test can isolate one trait instead of drifting with fixture defaults.
- */
 export function fullCourtTestPlayer(options: FullCourtTestPlayerOptions): SimulationPlayer {
   const positions = FULL_COURT_TEST_POSITIONS[options.index % FULL_COURT_TEST_POSITIONS.length];
   if (positions === undefined) throw new Error('full court test: missing positions');

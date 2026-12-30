@@ -92,7 +92,6 @@ export function gamecastPeriodLabel(period: number): string {
   return `OT${String(period - 4)}`;
 }
 
-/** "11:23" for a tape clock in seconds, clamped/floored like the feed default. */
 export function formatGamecastClock(totalSeconds: number): string {
   return formatClock(Math.max(0, Math.floor(totalSeconds)));
 }

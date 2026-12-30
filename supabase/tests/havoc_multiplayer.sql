@@ -1,10 +1,3 @@
--- pgTAP tests for Havoc live multiplayer.
--- Run with: supabase test db
---
--- Behavioral RPC calls run as the authenticated role with request.jwt.claims
--- set (the havoc RPCs read auth.uid()). Assertions run as the session
--- role (postgres in supabase test db) and read captured receipts from a
--- scratch table, so pgTAP state is never role-switched.
 
 begin;
 select plan(183);
@@ -20,7 +13,6 @@ as $$
   );
 $$;
 
--- 1. Schema.
 select has_table('public', 'havoc_multiplayer_rooms', 'havoc_multiplayer_rooms exists');
 select has_table('public', 'havoc_multiplayer_room_members', 'members exists');
 select has_table('public', 'havoc_multiplayer_room_commands', 'commands exists');
@@ -174,7 +166,6 @@ select is(
   (select value from public.havoc_multiplayer_server_versions where key = 'multiplayerVersion'),
   'havoc-multiplayer-v2', 'server pins havoc-multiplayer-v2');
 
--- 2. Behavioral harness.
 create table public.hm_pgtap_ctx (name text primary key, value text);
 grant select, insert, update, delete on public.hm_pgtap_ctx to authenticated;
 
@@ -232,7 +223,6 @@ insert into public.hm_pgtap_ctx (name, value) values
   ('uid_e2', '00000000-0000-4000-8000-000000000008'),
   ('uid_stranger', '00000000-0000-4000-8000-000000000099');
 
--- 3. Server version locks reject unsupported values at create.
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_a1'));
 do $$
@@ -270,7 +260,6 @@ select is(
   '22023',
   'unsupported variants are rejected at create');
 
--- 4. Valid create -> preview -> join -> rejoin -> seat limit.
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_a1'));
 with created as (
@@ -359,7 +348,6 @@ select throws_ok(
   'P0001', 'room-full', 'a third seat is rejected');
 reset role;
 
--- 5. Lobby validation: host-only start, online gating, oversized payloads.
 set local role authenticated;
 select public.hm_pgtap_claim(public.hm_pgtap_uid('p2', 'uid_a1', 'uid_a2'));
 insert into public.hm_pgtap_ctx (name, value)
@@ -436,7 +424,6 @@ select is(
   (select series->>'homeParticipantId' from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_a')) in ('p1', 'p2'),
   true, 'start initializes the series home court side');
 
--- 6. Turn validation, reroll budget, idempotency, and claim exclusivity.
 set local role authenticated;
 do $$
 declare
@@ -545,7 +532,6 @@ select is(
   (select value::jsonb->>'rejectionCode' from public.hm_pgtap_ctx where name = 'pick_a_claim_taken'),
   'claim-taken', 're-claiming a claimed person is rejected');
 
--- 7. Deadline fallback commit, reroll invalidation, and timeout application.
 set local role authenticated;
 do $$
 declare
@@ -658,7 +644,6 @@ select is(
   (select value from public.hm_pgtap_ctx where name = 'timeout_actor_expected'),
   'the applied timeout command is attributed to the timed-out seat');
 
--- 8. Complete the draft through normal picks.
 set local role authenticated;
 do $$
 declare
@@ -692,7 +677,6 @@ select is(
   (select draft_state->>'active_offer_id' from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_a')),
   null, 'closing the draft clears the active offer');
 
--- 9. Broadcast a game, then propose and confirm a result.
 set local role authenticated;
 select public.hm_pgtap_claim(public.hm_pgtap_uid('p1', 'uid_a1', 'uid_a2'));
 insert into public.hm_pgtap_ctx (name, value)
@@ -811,7 +795,6 @@ select is(
   (select series->'games'->0->>'status' from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_a')),
   'verified', 'the recorded game carries the verified status');
 
--- 10. Play out games 2-4 to reach the championship.
 set local role authenticated;
 do $$
 declare
@@ -877,7 +860,6 @@ select is(
   (select value::jsonb->>'rejectionCode' from public.hm_pgtap_ctx where name = 'post_champ_propose'),
   'phase', 'a decided series accepts no further games');
 
--- 11. Verification and completion.
 set local role authenticated;
 select public.hm_pgtap_claim(public.hm_pgtap_uid('p1', 'uid_a1', 'uid_a2'));
 insert into public.hm_pgtap_ctx (name, value)
@@ -968,7 +950,6 @@ select is(
     where room_id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_a')),
   true, 'completion locks both seats');
 
--- 12. Rematch creates a fresh successor room.
 set local role authenticated;
 do $$
 begin
@@ -1024,7 +1005,6 @@ select is(
     where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_s')),
   'curated', 'the successor retains the curated variant');
 
--- 13. Mismatching proposals fail the room (room B).
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_b1'));
 with created as (
@@ -1093,7 +1073,6 @@ select is(
   (select phase from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_b')),
   'integrity-failed', 'proposal disagreement sets integrity-failed');
 
--- 14. Disagreeing receipts fail the room (room D).
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_c1'));
 with created as (
@@ -1174,7 +1153,6 @@ select is(
   (select phase from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_d')),
   'integrity-failed', 'receipt disagreement sets integrity-failed');
 
--- 15. Cron applies committed overdue deadlines, expires codes, and retains rooms (room C).
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_c1'));
 with created as (
@@ -1257,7 +1235,6 @@ select is(
   (select count(*)::int from public.havoc_multiplayer_rooms where id = (select value::uuid from public.hm_pgtap_ctx where name = 'room_c')),
   0, 'cron deletes rooms after the retention window');
 
--- 16. Unauthorized access.
 set local role authenticated;
 select public.hm_pgtap_claim((select value from public.hm_pgtap_ctx where name = 'uid_stranger'));
 insert into public.hm_pgtap_ctx (name, value)

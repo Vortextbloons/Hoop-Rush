@@ -26,9 +26,6 @@ export interface CapRushMultiplayerData {
 }
 
 async function buildData(): Promise<CapRushMultiplayerData> {
-  // Room projections can build locked inputs from any client, so multiplayer
-  // keeps the full logical catalog (including split playoff evidence) in the
-  // worker environment. Solo drafts defer the same asset until lock instead.
   const [catalog, preamble, metadata] = await Promise.all([
     loadDraftCatalogWithPlayoffs(),
     loadRunPreamble((manifest) => manifest.capRushBracket),
@@ -79,7 +76,6 @@ async function buildData(): Promise<CapRushMultiplayerData> {
 
 const data = cachedAssets(buildData);
 
-/** Concurrent calls share one load; a rejection is retried by the next call. */
 export function getCapRushMultiplayerData(): Promise<CapRushMultiplayerData> {
   return data.load();
 }

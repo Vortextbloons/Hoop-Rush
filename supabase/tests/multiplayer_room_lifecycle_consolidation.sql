@@ -1,15 +1,3 @@
--- Behavioral tests for 20261229000001_room_lifecycle_consolidation.sql.
--- Run with: supabase test db
---
--- Verifies the consolidated multiplayer_private leave / timeout_resolve /
--- verification_challenge helpers and their public wrappers preserve the
--- pre-consolidation behavior for Fixed Five and Havoc:
--- auth order and errors (28000 anonymous, P0001 membership/authorization),
--- leave bookkeeping (online flag, revision bump), timeout delegation to the
--- untouched per-mode timeout_apply handlers, challenge digests (per-mode
--- prefix, ordered command log), and the unchanged room_join path.
--- Assertions run as the session role with auth claims set via GUCs, the
--- pattern used by multiplayer_internal.sql; everything rolls back.
 
 begin;
 select plan(17);
@@ -28,7 +16,6 @@ begin
   perform set_config('request.jwt.claim.sub', '', true);
 end $$;
 
--- Private helpers exist with the consolidated signatures and stay closed.
 select has_function('multiplayer_private', 'require_member', array['text', 'uuid'], 'require_member helper exists');
 select has_function('multiplayer_private', 'leave_room', array['text', 'uuid'], 'leave_room helper exists');
 select has_function('multiplayer_private', 'timeout_resolve', array['text', 'uuid'], 'timeout_resolve helper exists');
@@ -55,7 +42,6 @@ select is(
     + has_function_privilege('anon', 'public.havoc_multiplayer_verification_challenge(uuid)', 'EXECUTE')::integer),
   6, 'public wrapper grants are unchanged (authenticated yes, anon no)');
 
--- Explicit kind allowlist on every helper.
 select public.lc_claim('00000000-0000-4000-8000-000000000001');
 select throws_ok($$select multiplayer_private.require_member('unknown-mode', gen_random_uuid())$$, 'P0001', 'invalid-mode', 'require_member allowlists kinds');
 select throws_ok($$select multiplayer_private.leave_room('unknown-mode', gen_random_uuid())$$, 'P0001', 'invalid-mode', 'leave_room allowlists kinds');
@@ -67,7 +53,6 @@ select ok(
   and position('multiplayer_private.verification_challenge' in pg_get_functiondef('public.havoc_multiplayer_verification_challenge(uuid)'::regprocedure)) > 0,
   'public wrappers delegate to the private helpers');
 
--- require_member: members pass in every mode, strangers get membership.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -97,8 +82,6 @@ begin
 end $$;
 select pass('require_member preserves membership semantics in both live modes');
 
--- Leave: member goes offline and revision bumps once; stranger and
--- anonymous leave change nothing.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -142,8 +125,6 @@ begin
 end $$;
 select pass('leave preserves offline/revision bookkeeping and rejects strangers and anonymous callers');
 
--- Timeout resolve: a lobby member reaches the per-mode timeout_apply
--- (accepted=false without a due deadline); strangers never reach it.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -182,8 +163,6 @@ begin
 end $$;
 select pass('timeout_resolve preserves auth/membership gating and per-mode apply delegation');
 
--- Verification challenge: digest equals an independently recomputed
--- sha256 over prefix || room || seed || versions || ordered command log.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -222,8 +201,6 @@ begin
 end $$;
 select pass('verification challenges match the pre-consolidation digests in both live modes');
 
--- Challenge errors keep their order: authorization (missing room) before
--- membership; anonymous always 28000.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';
@@ -265,8 +242,6 @@ begin
 end $$;
 select pass('verification challenge error order is preserved in both live modes');
 
--- room_join is intentionally unchanged: lock-based join, rejoin, and
--- room-full behavior still come from the per-mode functions.
 do $$
 declare
   v_host constant uuid := '00000000-0000-4000-8000-000000000001';

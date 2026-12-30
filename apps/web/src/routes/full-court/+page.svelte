@@ -199,7 +199,6 @@
       fullCourtStaffRotation(userTeam, health, nextUserFixture?.dayOffset ?? null, perkHealth),
   );
   const playback = $derived(current?.playback ?? null);
-  /** The draft owns its full-width shell; every other branch uses the lg shell below. */
   const showDraftView = $derived(
     playback === null &&
       !season &&
@@ -207,12 +206,6 @@
       (current?.index ?? null) !== null,
   );
 
-  /**
-   * Once the regular season is over the postseason screen is the only place that
-   * advances the bracket, so the page lands there. When the bracket finishes it
-   * lands once on Final Review, where the final report is one click away. The
-   * nav still owns every later selection; a derived section would fight clicks.
-   */
   const postseasonMode = $derived(
     playoff !== null || (season?.checkpoint.completedThroughSlot ?? 0) >= 82,
   );

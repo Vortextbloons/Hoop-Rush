@@ -28,7 +28,6 @@ import {
   rowsWhereEqualsSorted,
 } from './support.ts';
 
-// No expectedVersion: command/history rows have no saveSchemaVersion envelope.
 const parseStored = makeStoredParser('fixed five save');
 const parseActive = (row: unknown) => parseStored(storedFixedFiveActiveSchema, row);
 const parseCommandRow = (row: unknown) => parseStored(storedFixedFiveCommandRowSchema, row);

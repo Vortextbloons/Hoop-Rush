@@ -6,8 +6,6 @@ import {
   POSSESSION_WASM_SOURCE_HASH,
 } from './sim/wasm/possession-wasm.gen.ts';
 it('ships a valid battle and possession module matching its Rust source', () => {
-  // Hash input must mirror scripts/sim-wasm/build.ts: the kernel source plus
-  // its included generated layout consts, normalized and joined with '\n'.
   const readNormalized = (relative: string): string =>
     readFileSync(new URL(relative, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   const source = [

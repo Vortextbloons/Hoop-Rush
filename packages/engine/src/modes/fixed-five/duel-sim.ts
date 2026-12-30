@@ -85,8 +85,6 @@ export function* duelGameEvents(
 ): Generator<DuelGameEvent, void, undefined> {
   let p1Wins = 0;
   let p2Wins = 0;
-  // The duel alternates only two lineups, so one batch simulator keeps both
-  // prepared layouts instead of re-preparing every game.
   const simulate = createGameBatchSimulator(context);
   for (let gameNumber = 1; gameNumber <= 7; gameNumber += 1) {
     if (p1Wins === 4 || p2Wins === 4) break;

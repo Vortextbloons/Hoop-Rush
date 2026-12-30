@@ -1,6 +1,5 @@
 export type PlayerFaceSize = 'xs' | 'sm' | 'md' | 'court' | 'xl' | 'fill';
 
-/** Shared face-frame sizing for PlayerFace and portrait fallbacks. */
 export function playerFaceSizeClass(size: PlayerFaceSize): string {
   return size === 'xs'
     ? 'h-6 w-6 rounded-full text-[11px]'

@@ -120,7 +120,6 @@
     ];
   });
 
-  /** Share of the channel cap, clamped, used for both bars on a shared scale. */
   function share(value: number | null, cap: number): number {
     if (value === null || cap <= 0) return 0;
     return Math.min(1, Math.abs(value) / cap);

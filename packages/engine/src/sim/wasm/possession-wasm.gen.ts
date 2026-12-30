@@ -1,5 +1,5 @@
 export const POSSESSION_WASM_SOURCE_HASH =
-  '3b5a376677e3eae081a7661e0f0f5dfbf1080cbc5a4a20c70dbc93f9a3102ef7';
+  '408501023aa5a2f437a01428d7a313af3ab2cd2b685d8a45be3dea0b01576e2b';
 export const POSSESSION_WASM_BYTES = new Uint8Array([
   0, 97, 115, 109, 1, 0, 0, 0, 1, 143, 2, 35, 96, 2, 127, 127, 1, 127, 96, 3, 127, 127, 127, 1, 127,
   96, 2, 127, 127, 0, 96, 4, 127, 127, 127, 124, 1, 127, 96, 3, 124, 124, 127, 0, 96, 1, 124, 1,

@@ -9,11 +9,6 @@ const fixtureGameIdSchema = z.string().trim().min(1).max(128);
 const teamRefSchema = z.string().trim().min(1).max(64);
 const playerRefSchema = z.string().min(1).max(64);
 
-/**
- * The voluntary rest and defensive matchup choices the user pinned to one
- * upcoming fixture. The fixture id is part of the plan so a stale game's clear
- * can never remove a newer fixture's choices.
- */
 export const fullCourtNextGamePlanSchema = z
   .object({
     schemaVersion: z.literal(FULL_COURT_NEXT_GAME_PLAN_SCHEMA_VERSION),

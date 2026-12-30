@@ -30,20 +30,8 @@ export type {
   HavocGameBatchCommit,
 } from '@hoop-rush/data-contracts';
 
-/** Completion states a Havoc run can carry once it appears in history. */
 export type HavocHistoryCompletionState = Exclude<HavocCompletionState, 'draft'>;
 
-/** One accepted Havoc command plus the state it produced. */
-
-/** Everything a single Havoc save commit may write. */
-
-/**
- * The save surface Havoc solo needs.
- *
- * Declared structurally so the application owns its use-case contract and does
- * not import `@hoop-rush/persistence`. `DexieHavocRepository` satisfies it
- * without modification.
- */
 export interface HavocRunRepositoryPort {
   loadActiveRun(): Promise<HavocRunState | null>;
   clearActiveRun(): Promise<void>;
@@ -64,7 +52,6 @@ export interface HavocRunRepositoryPort {
   ): Promise<{ state: HavocRunState; report: HavocReport | null } | null>;
 }
 
-/** A completed Havoc run as listed in history. */
 export interface HavocHistoryEntry {
   runId: string;
   createdAtIso: string;

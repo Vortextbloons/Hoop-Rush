@@ -103,14 +103,6 @@ export interface RoomSessionConfig {
   tickMs?: number;
 }
 
-/**
- * Synchronization only: attach, coalesced sync, snapshot application, command
- * log persistence, and the shared broadcast coordinator. Series-specific
- * execution (game simulation, negotiate-and-confirm, deadlines, automatic
- * rematches) lives in `SeriesRoomSession`; modes whose execution diverges
- * (Fixed Five) compose their own flows on top of this base instead of being
- * forced to implement unreachable series hooks.
- */
 export interface RoomSessionModel {
   snapshot: SeriesRoomSnapshotBase;
   phase: string;
@@ -186,7 +178,6 @@ export abstract class RoomSession<
 
   protected abstract loadAssets(): Promise<void>;
   protected abstract resetModeState(): void;
-  /** Restore durable local state (command log and/or verification) before the first sync. */
   protected abstract restoreStoredState(stored: TMode['storedVerification']): void;
   protected abstract appendCommands(
     roomId: string,
@@ -208,24 +199,14 @@ export abstract class RoomSession<
     void _rows;
   }
 
-  /** Hook run with a restored completed recap, if the mode keeps one. */
   protected onCompletedRestored(_completed: TMode['completed']): void {
     void _completed;
   }
 
-  /**
-   * Whether attach refuses to resume without a locally stored membership.
-   * Fixed Five historically resumes from the server membership alone.
-   */
   protected membershipRequired(): boolean {
     return true;
   }
 
-  /**
-   * Whether a sync whose snapshot is ahead of the fetched command log may
-   * still apply the snapshot (the log catches up on a later sync). Fixed Five
-   * historically reconciled that way; series modes stay strict.
-   */
   protected tolerateIncompleteSync(): boolean {
     return false;
   }
@@ -242,32 +223,22 @@ export abstract class RoomSession<
     return true;
   }
 
-  /** Series execution between command persistence and active-state persistence. */
   protected runGamePipeline(): Promise<void> {
     return Promise.resolve();
   }
 
-  /** Runs after a sync settles its persistence steps, before publishing. */
   protected afterSynchronized(): void | Promise<void> {}
 
-  /** Runs after the draft rebuild, before persistence (series rematch creation). */
   protected afterRebuild(): Promise<void> {
     return Promise.resolve();
   }
 
   protected tick(): void {}
 
-  /**
-   * Whether a tick should mirror the full snapshot before `tick()` runs.
-   * Defaults to publishing on every tick because series modes derive visible
-   * countdowns and progress from `now`; modes whose tick duties publish only
-   * on real changes override this to skip idle mirrors.
-   */
   protected shouldPublishTick(): boolean {
     return true;
   }
 
-  /** Fired by the pending-ready coordinator; series and duel modes override. */
   readyForNextGame(): Promise<void> {
     return Promise.resolve();
   }
@@ -285,11 +256,6 @@ export abstract class RoomSession<
     return this.lifecycle.reconnect();
   }
 
-  /**
-   * Retry opening the room after attach failed (for example a rejected asset
-   * load). The cached failure is forgotten by the asset loader itself, so this
-   * reruns resume, assets, and the initial sync without a page reload.
-   */
   async retryAttach(): Promise<void> {
     const roomId = this.roomId;
     if (this.disposed || roomId === null) return;
@@ -312,9 +278,6 @@ export abstract class RoomSession<
         this.publish();
         return;
       }
-      // Assets and resume are independent reads; run them together and keep
-      // the historical error precedence (assets before resume) by surfacing
-      // settled rejections in that order.
       const [assetsResult, resumeResult] = await Promise.allSettled([
         (async () => this.loadAssets())(),
         (async () => transport.resume(roomId))(),
@@ -421,9 +384,6 @@ export abstract class RoomSession<
     }
     const broadcastGame = snapshot.broadcast?.gameNumber ?? null;
     const previous = this.snapshot;
-    // Keep the previous series object while the server version is unchanged
-    // so downstream reference-keyed memos survive identical re-reads without
-    // serializing the series on every snapshot.
     this.snapshot =
       previous !== null &&
       previous.series !== undefined &&
@@ -448,7 +408,6 @@ export abstract class RoomSession<
     return this.syncTask.request();
   }
 
-  /** Request a room sync through the coalesced sync task. */
   sync(): Promise<void> {
     return this.syncFromServer();
   }
@@ -518,7 +477,6 @@ export abstract class RoomSession<
     }
   }
 
-  /** Seed the command log from durable storage before the first sync. */
   protected seedSynchronization(
     commands: readonly TMode['command'][],
     persistedCount: number,
@@ -526,9 +484,7 @@ export abstract class RoomSession<
     this.synchronization.seed(commands, persistedCount);
   }
 
-  /** Hook run when a sync attempt starts (after disposal/asset guards). */
   protected onBeforeSync(): void {}
 
-  /** Hook run when a sync attempt settles, on success or failure. */
   protected onAfterSync(): void {}
 }

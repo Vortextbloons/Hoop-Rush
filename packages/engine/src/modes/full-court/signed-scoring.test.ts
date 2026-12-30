@@ -100,8 +100,6 @@ describe('signed Full Court scoring', () => {
     if (report.status !== 'played') throw new Error('expected a played report');
     const facts = fullCourtCompletedGameFacts(report);
     if (facts === null) throw new Error('expected completed-game facts');
-    // Signed bench facts reach the tape through the per-player deltas the
-    // broadcast folds into a live box.
     const deltas = tape.flatMap((event) => (event.kind === 'trip' ? (event.deltas ?? []) : []));
     expect(deltas.length).toBeGreaterThan(0);
     const deltaPoints = new Map<string, number>();

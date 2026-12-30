@@ -54,7 +54,6 @@ export interface FullCourtHistoryEntryView {
   readonly variantLabel: string;
   readonly regularRecordLabel: string;
   readonly pointDiffLabel: string;
-  /** Null for legacy archives written before compact bench totals existed. */
   readonly benchSummaryLabel: string | null;
   readonly benchBestGameLabel: string | null;
   readonly playoffStatus: FullCourtHistoryRecord['playoffs']['status'];
@@ -143,8 +142,6 @@ export function presentFullCourtHistoryEntry(
         ? 'negative'
         : 'neutral';
 
-  // Compact bench totals arrived after the first archives, so read the field
-  // defensively even though current records always carry it.
   const bench = Object.hasOwn(record, 'bench') ? record.bench : null;
   const benchSummaryLabel =
     bench === null

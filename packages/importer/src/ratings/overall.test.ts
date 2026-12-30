@@ -324,8 +324,6 @@ describe('total ability overall', () => {
     expect(enormous).toBe(saturated);
     const missing = derive({ stats: { ...input.stats, steals: null, blocks: null } });
     const zero = derive({ stats: { ...input.stats, steals: 0, blocks: 0 } });
-    // Defensive events now feed production: absent fields are prior-neutral,
-    // while an observed zero is negative evidence. Both stay finite.
     expect(missing.profile.production.score).toBeGreaterThan(zero.profile.production.score);
     expect(input.stats.steals).not.toBeNull();
   });

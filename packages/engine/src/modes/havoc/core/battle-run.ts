@@ -15,13 +15,6 @@ import { havocBattleGameInputDigest } from './battle-digests.ts';
 import type { HavocBattleLedger } from './battle-ledger.ts';
 import { HavocBattleWasmSimulation } from './battle-wasm.ts';
 
-/**
- * Shared seeded-run construction for the unaudited (`battle-game.ts`) and
- * audited (`battle-game-audited.ts`) entrypoints. This module deliberately
- * has no semantic-audit import of its own beyond the facts *type*, so the
- * production solo path never pulls in `battle-audit-semantic.ts`.
- */
-
 export interface HavocBattleOptions {
   readonly apron?: ApronRuntimeHooks;
 }
@@ -29,14 +22,12 @@ export interface HavocBattleOptions {
 export interface HavocBattleRun {
   readonly result: HavocBattleResult;
   readonly tape: HavocBattleTape;
-  /** Facts the simulation already established; the audit reuses them. */
   readonly auditFacts: HavocBattleAuditFacts;
 }
 
 export interface HavocBattleCompactRun {
   readonly result: HavocBattleResult;
   readonly ledger: HavocBattleLedger;
-  /** Facts the simulation already established; the audit reuses them. */
   readonly auditFacts: HavocBattleAuditFacts;
 }
 
@@ -77,9 +68,6 @@ function battleResultOf(
   inputDigest: string,
   context: EngineContext,
 ): HavocBattleResult {
-  // Engine-constructed from already-validated kernel output: building the
-  // typed literal directly is byte-identical to the former redundant
-  // `havocBattleResultSchema.parse(...)` and avoids re-validating it.
   return {
     schemaVersion: HAVOC_SCHEMA_VERSION,
     gameNumber: input.gameNumber,

@@ -20,21 +20,16 @@
   }: {
     result: HavocBattleResult;
     tape: HavocBattleTape;
-    /** Stable identity for this tape; a new key rewinds the local replay. */
     replayKey: string;
     gameNumber?: number;
     localSide: 'home' | 'away';
     minimal?: boolean;
     theme?: 'havoc' | 'duel';
     teamIdentity?: Snippet<['home' | 'away']>;
-    /** Local-only player owned by the room; never writes to the room timeline. */
     playback: LocalGamecastPlayback;
-    /** Fired once when this screen reaches the final frame (play or skip). */
     onfinished?: (() => void) | null;
   } = $props();
 
-  // The stream folds incrementally per tape; rebuild it only for a new tape
-  // identity, and let its cursors rebuild themselves on a local replay.
   let streamTape: HavocBattleTape | null = null;
   let streamResult: HavocBattleResult | null = null;
   let stream: GamecastBattlePlaybackStream | null = null;

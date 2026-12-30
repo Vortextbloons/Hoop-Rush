@@ -1,34 +1,9 @@
-// Declarative field layout for the possession-trip and battle Wasm ABIs.
-//
-// This is the single hand-written description of the flat double buffers
-// shared by `possession.rs` (`run_trip` and the battle kernel) and
-// `possession-wasm.ts` / `battle-wasm.ts`. It lives in the engine package,
-// beside the generated artifacts it produces, because `scripts/sim-wasm/`
-// tooling has no package boundary back into engine sources and the wasm
-// bindings already live under `sim/wasm/` following the
-// `possession-wasm.gen.ts` pattern.
-//
-// It describes OFFSETS AND IDENTIFIERS ONLY: capacities, field order,
-// counts, strides, event/scoring kind ids, participant kinds, and the
-// scoring-source wire order with its mutation/owner mapping. Encoding order
-// of the variable-length team tables after the static header, the sequential
-// battle-init stream, RNG interaction, domain reconstruction (recorder and
-// tape decoding), memory and snapshot handling, and hook interpretation
-// deliberately stay hand-written in `possession-wasm.ts` /
-// `possession-tables.ts` / `battle-wasm.ts` / `possession.rs`.
-//
-// Regenerate the TS constants and the Rust const block with:
-//   bun scripts/sim-wasm/generate-possession-layout.ts
-// (add --check to verify the generated files are current without writing).
-
 export interface PossessionLayoutField {
-  /** camelCase field name; a count > 1 field occupies consecutive doubles. */
   readonly name: string;
   readonly count?: number;
 }
 
 export interface PossessionLayoutBlock {
-  /** Total doubles occupied by the block (the sum of field counts). */
   readonly doubles: number;
   readonly fields: readonly PossessionLayoutField[];
 }
@@ -42,9 +17,6 @@ export const POSSESSION_TRIP_LAYOUT = {
     maxUnits: 11,
     maxPlayersPerSide: 10,
   },
-  // Static input header, written first by `buildStatic` in possession-wasm.ts
-  // and read in order by `run_trip` in possession.rs. `dynamicOffset` is the
-  // field overwritten with the total static length after encoding.
   staticHeader: {
     doubles: 32,
     fields: [
@@ -82,9 +54,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'internalRngFlag' },
     ],
   },
-  // Per-trip dynamic input header written at `dynamicOffset`; the personal
-  // foul section and the evidence-state section follow it with offsets that
-  // depend on the two side counts (see generated section constants).
   dynamicHeader: {
     doubles: 13,
     fields: [
@@ -100,8 +69,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'scoreMargin' },
     ],
   },
-  // Output header written by `Trip::write_output` in possession.rs and read
-  // by `applyOutput` in possession-wasm.ts; personal fouls follow it.
   outputHeader: {
     doubles: 16,
     fields: [
@@ -121,9 +88,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'rngState' },
     ],
   },
-  // One stat block (stride = capacities.statFields) per team then per
-  // player, read by `applyTeam` / `applyPlayer`. Zone attempts/makes are
-  // indexed by SHOT_ZONES order (5 zones).
   statBlock: {
     fields: [
       { name: 'points' },
@@ -156,7 +120,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'reserved', count: 5 },
     ],
   },
-  // `hook_shot_plan` output view (28 doubles of the 64-double hook buffer).
   hookShotPlan: {
     doubles: 28,
     fields: [
@@ -172,7 +135,6 @@ export const POSSESSION_TRIP_LAYOUT = {
       { name: 'reachBlockPointDelta', count: 10 },
     ],
   },
-  // `hook_foul` output view (8 doubles of the same hook buffer).
   hookFoul: {
     doubles: 8,
     fields: [
@@ -194,14 +156,6 @@ export const POSSESSION_TRIP_LAYOUT = {
   hookFoul: PossessionLayoutBlock;
 };
 
-/**
- * One entry of the scoring-source wire order. `name` is the tape-facing
- * source id, `mutationId` the Havoc mutation it is attributed to, `owner`
- * which participant(s) own its points, and `allOwners` whether every owner
- * (not just the primary) is recorded in the scoring entry's owner list.
- * The generator validates `name` against the data-contracts scoring-source
- * schema and resolves `mutationId` to its canonical mutation index.
- */
 export interface BattleScoringSourceLayout {
   readonly name: string;
   readonly mutationId: string;
@@ -209,15 +163,6 @@ export interface BattleScoringSourceLayout {
   readonly allOwners?: boolean;
 }
 
-/**
- * Declarative layout of the battle kernel's numeric records, declared in
- * wire order. Event payload slots 5-10 are reused per event kind: slot 5 is
- * the first payload (actor, outcome, score, or possession id depending on
- * kind), and variable-length instance lists (great-equalizer capped ids
- * from the payload3 slot, oops-all-centers resized ids from payload4)
- * continue into the reserved tail. Slot 11 always carries the possession id
- * every event is stamped with at creation.
- */
 export const BATTLE_WIRE_LAYOUT = {
   capacities: {
     maxParticipants: 40,
@@ -235,8 +180,6 @@ export const BATTLE_WIRE_LAYOUT = {
     magic: 7,
     version: 1,
   },
-  // Header of the `battle_finalize` output view read by `decodeCoreOutput`;
-  // slots 7-10 echo the record widths below so a stale decoder is visible.
   outputHeader: {
     doubles: 16,
     fields: [
@@ -272,8 +215,6 @@ export const BATTLE_WIRE_LAYOUT = {
       { name: 'reserved', count: 13 },
     ],
   },
-  // One scoring record. Owners occupy 5 slots, then up to 8 (source, points)
-  // addend pairs and up to 4 (source, factor) multiplier pairs.
   scoring: {
     doubles: 44,
     fields: [
@@ -313,8 +254,6 @@ export const BATTLE_WIRE_LAYOUT = {
       { name: 'stats', count: 40 },
     ],
   },
-  // One team record in the finalize output; `stats` is the shared 40-field
-  // stat block (`POSSESSION_TRIP_LAYOUT.statBlock`).
   teamRecord: {
     doubles: 44,
     fields: [
@@ -337,7 +276,6 @@ export const BATTLE_WIRE_LAYOUT = {
       { name: 'activeSeconds' },
     ],
   },
-  // Internal per-mutation counter order carried by `rollupRecord.counters`.
   rollupCounters: {
     doubles: 9,
     fields: [
@@ -363,7 +301,6 @@ export const BATTLE_WIRE_LAYOUT = {
       { name: 'pointsDelta' },
     ],
   },
-  // One participant entry of the Rust->TS team spec (`battle_fill_team_spec`).
   participantSpec: {
     doubles: 52,
     fields: [
@@ -382,7 +319,6 @@ export const BATTLE_WIRE_LAYOUT = {
       { name: 'sourceOverall' },
     ],
   },
-  // Event kind ids are index + 1 in this order; names are the tape kind ids.
   events: [
     'period-start',
     'period-end',
@@ -424,12 +360,9 @@ export const BATTLE_WIRE_LAYOUT = {
     'hostile-takeover',
     'game-end',
   ],
-  // Scoring entry kind ids are the index in this order; names are the
-  // tape-facing scoring kind ids.
   scoringKinds: ['field-goal', 'free-throw', 'adjustment', 'bonus'],
   highlightKinds: ['mutation', 'foul-out', 'negative-score'],
   participantKinds: ['starter', 'replacement', 'clone'],
-  // Scoring source ids are the index in this order.
   scoringSources: [
     { name: 'roulette', mutationId: 'basketball-roulette', owner: 'shooter' },
     { name: 'four-point-dunk', mutationId: 'four-point-dunk', owner: 'shooter' },

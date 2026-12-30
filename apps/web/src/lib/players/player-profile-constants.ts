@@ -7,7 +7,6 @@ import type {
 export type RatingKey = keyof SimulationRatings;
 export type TendencyKey = keyof SimulationTendencies;
 
-/** Short row labels: the profile column is narrow, so these stay terse. */
 export const PROFILE_RATING_LABELS: Readonly<Record<RatingKey, string>> = {
   insideScoring: 'Inside',
   closeShot: 'Close',
@@ -31,7 +30,6 @@ export const PROFILE_RATING_LABELS: Readonly<Record<RatingKey, string>> = {
 
 export const PROFILE_RATING_KEYS = Object.keys(PROFILE_RATING_LABELS) as readonly RatingKey[];
 
-/** Placeholders for identity-only renders, so no rating section is fabricated. */
 export const ZERO_RATINGS: Readonly<SimulationRatings> = Object.fromEntries(
   PROFILE_RATING_KEYS.map((key) => [key, 0]),
 ) as unknown as Readonly<SimulationRatings>;
@@ -106,12 +104,6 @@ export const ACTION_LABELS: readonly (readonly [TendencyKey, string])[] = [
   ['transitionRate', 'Transition'],
 ];
 
-/**
- * Comparison cohorts are the broad position groups, not the five draft slots:
- * packaged source labels only support G/F/C reliably (a generic "G" says
- * nothing about PG vs SG), so ranking a guard against point guards alone would
- * pretend to a precision the data does not have.
- */
 export type SlotGroup = 'G' | 'F' | 'C';
 
 export const GROUP_NOUNS: Readonly<Record<SlotGroup, string>> = {
@@ -128,14 +120,8 @@ export function slotGroupForSlot(slot: string): SlotGroup | null {
 }
 
 export interface PlayerProfileTrait {
-  /** Row label, e.g. "Perimeter pickpocket". */
   readonly label: string;
-  /**
-   * Lowercase noun phrase for prose, e.g. "steals". Each phrase is used in at
-   * most one sentence, so no two traits should read the same way.
-   */
   readonly phrase: string;
-  /** 0..1 strength of the signal that fired the trait. */
   readonly percentile: number;
 }
 
@@ -147,7 +133,6 @@ export interface PlayerProfileRatingRow {
 
 export interface PlayerProfileShare {
   readonly label: string;
-  /** 0..1 of the group total. */
   readonly share: number;
 }
 
@@ -164,11 +149,8 @@ export interface PlayerProfileInput {
   readonly ratings: Readonly<SimulationRatings>;
   readonly tendencies: Readonly<SimulationTendencies>;
   readonly anchors?: Readonly<SimulationAnchors> | null;
-  /** Season stat line for the Production tab. Omitted by modes without stats. */
   readonly stats?: PlayerProfileStats | null;
-  /** Playoff sample, rendered as its own section when present. */
   readonly postseason?: readonly PlayerProfileStatGroup[] | null;
-  /** Slot whose cohort the percentiles came from. */
   readonly slot: string | null;
 }
 
@@ -204,9 +186,7 @@ export interface PlayerProfileView {
   readonly actions: readonly PlayerProfileShare[] | null;
   readonly habits: readonly PlayerProfileTrait[];
   readonly ratingGroups: readonly PlayerProfileRatingGroup[];
-  /** Season production grouped for the Production tab. Null without stats. */
   readonly production: readonly PlayerProfileStatGroup[] | null;
-  /** Playoff-vs-regular-season evidence, when a recorded sample exists. */
   readonly postseason: readonly PlayerProfileStatGroup[] | null;
   readonly cohort: { readonly label: string; readonly size: number } | null;
 }
@@ -221,7 +201,6 @@ export interface PlayerProfileStatGroup {
   readonly rows: readonly PlayerProfileStatRow[];
 }
 
-/** Per-game production, mirroring the season-table column names. */
 export interface PlayerProfileStats {
   readonly gamesPlayed: number;
   readonly minutes: number | null;

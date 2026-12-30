@@ -9,11 +9,6 @@ import type { HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
 import type { GamecastSeries, GamecastSeriesGame } from '#lib/gamecast/gamecast-types.js';
 import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';
 
-/**
- * Pure view helpers for the Havoc multiplayer room: phase labels/steps, the series tracker
- * adapter, per-game rows, verification lookup, and MVP pick resolution.
- */
-
 export const HAVOC_MULTIPLAYER_STAGE_LABELS = ['Lobby', 'Draft', 'Series', 'Champion'] as const;
 
 export function havocMultiplayerPhaseLabel(phase: HavocMultiplayerPhase): string {
@@ -78,10 +73,6 @@ export function havocMultiplayerLocalSide(
   return game.homeParticipantId === localParticipantId ? 'home' : 'away';
 }
 
-/**
- * Adapter for `GamecastSeriesTracker` with `homeFormat="best-of-2-2-1-1-1"`. The tracker only
- * needs decided games; undecided havoc games carry a null winner.
- */
 export function havocMultiplayerGamecastSeries(
   series: HavocMultiplayerSeriesSnapshot | null,
 ): GamecastSeries | null {
@@ -140,7 +131,6 @@ export function havocMultiplayerSeriesRows(
   });
 }
 
-/** Structural subset of a stored game output needed for series rows. */
 export interface HavocMultiplayerSeriesOutput {
   result: {
     home: { points: number };
@@ -148,7 +138,6 @@ export interface HavocMultiplayerSeriesOutput {
   };
 }
 
-/** Structural subset of a draft pick needed to resolve an MVP. */
 export interface HavocMultiplayerMvpPickSource {
   participantId: HavocMultiplayerParticipantId;
   slot: Position;

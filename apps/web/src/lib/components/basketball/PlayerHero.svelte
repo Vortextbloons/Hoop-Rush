@@ -22,19 +22,15 @@
     stats = [],
     legacyMask = false,
   }: {
-    /** Face subject; `PlayerFace` resolves headshots (incl. franchise/season) from it. */
     player: PlayerFacePlayer & { readonly displayName: string };
     overall: number;
-    /** Eyebrow line above the name, e.g. "LAL · PG, SG". */
     kicker: string;
     tags?: readonly PlayerHeroTag[];
     vitals?: readonly PlayerHeroVital[];
     tierLabel?: string | null;
-    /** Volt-lime tier badge instead of the dark one (star-tier treatment). */
     tierHighlight?: boolean;
     attributes?: readonly PlayerHeroAttribute[];
     stats?: readonly PlayerHeroStat[];
-    /** Soften/mask legacy basketball-reference portraits. */
     legacyMask?: boolean;
   } = $props();
 
@@ -112,7 +108,6 @@
 </section>
 
 <style>
-  /* Compact 2K-style player band: portrait, OVR ring, nameplate, stats rail. */
   .player-hero {
     display: grid;
     grid-template-columns: 8.5rem 5.7rem minmax(0, 1fr) minmax(10.5rem, 12.5rem);

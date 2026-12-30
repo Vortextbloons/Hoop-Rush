@@ -31,7 +31,6 @@ test('broadcast ticks advance the cursor without waiting for storage', () => {
   expect(controller.playback.evidence.cursor).toBe(4);
   controller.seekPlayback(9);
   expect(controller.playback.evidence.cursor).toBe(9);
-  // Storage is flushed on a coarse timer, never on the tick itself.
   expect(updatePlayback).not.toHaveBeenCalled();
   controller.destroy();
 });

@@ -701,8 +701,6 @@ describe('full court tactics game behavior', () => {
     const interiorVsPaint = tacticalDeltas(INTERIOR, PROTECT_PAINT, 32);
     const perimeter = tacticalDeltas(PERIMETER, BALANCED, 32);
     const perimeterVsPaint = tacticalDeltas(PERIMETER, PROTECT_PAINT, 32);
-    // Blocked rim attempts no longer yield putback attempts, so the measured
-    // rim-attempt deterrence is smaller than the raw zone-weight shift.
     expect(interiorVsPaint.home.rimAttempts).toBeLessThan(interior.home.rimAttempts - 0.5);
     expect(perimeterVsPaint.home.threeAttempts).toBeGreaterThan(perimeter.home.threeAttempts + 2);
   }, 30_000);
@@ -719,10 +717,8 @@ describe.skipIf(process.env.HOOP_RUSH_PERF_STRICT !== '1')('full court tactics p
     simulateFullCourtGame(tactical, ctx);
     const samples: number[] = [];
     for (let index = 0; index < 40; index += 1) {
-      // eslint-disable-next-line no-restricted-globals -- perf-gated timing probe only
       const start = performance.now();
       simulateFullCourtGame(tactical, ctx);
-      // eslint-disable-next-line no-restricted-globals -- perf-gated timing probe only
       samples.push(performance.now() - start);
     }
     samples.sort((left, right) => left - right);

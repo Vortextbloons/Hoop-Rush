@@ -183,13 +183,6 @@ export const capRushLeagueGameSchema = z
   });
 export type CapRushLeagueGame = z.infer<typeof capRushLeagueGameSchema>;
 
-/**
- * The compact identity and result of a league game, without the box score.
- *
- * Schedule, standings, team records and records-only views use this shape so
- * they never load every stored box score. Full boxes live in the game tables
- * and load on demand.
- */
 export const capRushLeagueResultSchema = z
   .object({
     ...capRushLeagueGameIdentityShape,
@@ -216,13 +209,6 @@ export function capRushLeagueResultOf(game: CapRushLeagueGame): CapRushLeagueRes
   return result;
 }
 
-/**
- * Compact season totals for the background league, folded as games commit.
- *
- * Summary views and the season report read this row instead of every stored
- * box score. Totals use the shared league-value accumulation so the MVP and
- * baseline stay identical to folding the boxes.
- */
 export const capRushLeaguePlayerAggregateSchema = z.object({
   playerId: playerIdSchema,
   teamId: z.string().min(1).max(64),

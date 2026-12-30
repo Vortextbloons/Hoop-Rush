@@ -34,7 +34,6 @@ describe('drawFullCourtRoundOffer', () => {
       'pv-46d5f84fd1bfa3b3e11ac25923b4495f',
     ]);
 
-    // Check across multiple rounds that star counts vary and card order is not strictly OVR-descending.
     const starCounts = new Set<number>();
     let foundNonDescending = false;
     for (let round = 0; round < 12; round += 1) {

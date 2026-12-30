@@ -6,12 +6,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../domain/math.ts';
 
-/**
- * Roster reads from catalog traits: usage tiers and shot-zone frequencies shared
- * with opponent film, plus lineup fit findings. No projection, comparison, or
- * game result is invented here.
- */
-
 export type FullCourtUsageTier = 'low' | 'balanced' | 'high' | 'heavy';
 
 export type FullCourtScoutField = keyof SimulationRatings | keyof SimulationTendencies;
@@ -108,10 +102,6 @@ function lineupEvidence(
     );
 }
 
-/**
- * Roster-level fit from catalog traits. Findings report counts and the players
- * behind them; they never claim how the five will actually play.
- */
 export function fullCourtLineupFitReport(
   roster: readonly CapRushSourcePlayer[],
 ): FullCourtLineupFitReport {

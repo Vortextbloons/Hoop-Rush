@@ -136,9 +136,7 @@ describe('join code paste cleaning', () => {
     const source = await sourceOf('./MultiplayerLobby.svelte');
     expect(source).not.toContain('maxlength={4}');
     expect(source).toContain('onpaste={handleCodePaste}');
-    // cleanCode (typing) and handleCodePaste (paste) share digit-only, 4-char logic.
     expect(source.split(`.replace(/\\D/g, '').slice(0, 4)`).length - 1).toBeGreaterThanOrEqual(2);
-    // 4-digit validation still gates preview/join.
     expect(source).toContain('code.length !== 4');
     expect(source).toContain('code.length === 4');
   });

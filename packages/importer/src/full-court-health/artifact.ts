@@ -21,10 +21,6 @@ export interface FullCourtHealthProfileAsset {
   readonly changed: boolean;
 }
 
-/**
- * The profile asset pins the draft catalog bytes it was fitted from. Reject a
- * stale asset instead of silently pairing old rates with a new catalog.
- */
 export function validateFullCourtHealthProfiles(
   profiles: unknown,
   catalog: FullCourtHealthCatalogVersions,
@@ -74,12 +70,6 @@ export interface PackageFullCourtHealthResult {
   readonly profiles: FullCourtHealthProfileSet;
 }
 
-/**
- * Package the offline profiles without shipping the source evidence. Local
- * evidence is ignored, so a cached profiles file or an existing pinned asset
- * keeps a clean checkout packagable; stale pinned bytes are never overwritten
- * without regenerating from inputs.
- */
 export function packageFullCourtHealthProfiles(
   options: PackageFullCourtHealthOptions,
 ): PackageFullCourtHealthResult {

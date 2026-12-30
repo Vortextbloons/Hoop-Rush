@@ -44,7 +44,6 @@ interface CommandRow {
 
 const roomMetadataSchema = capRushMultiplayerRoomSnapshotSchema.omit({ state: true });
 
-/** How long a measured server-clock offset stays trusted between bids. */
 const CLOCK_OFFSET_TTL_MS = 60_000;
 
 function freshGames(

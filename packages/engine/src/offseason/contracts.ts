@@ -57,7 +57,6 @@ export interface BuildContractOfferInput {
   readonly option: OffseasonContractOption;
 }
 
-/** Builds a validated flat-salary offer, deriving total and guaranteed dollars. */
 export function buildContractOffer(input: BuildContractOfferInput): OffseasonContractOffer {
   if (!Number.isInteger(input.firstYearSalaryDollars) || input.firstYearSalaryDollars <= 0) {
     throw new Error(
@@ -75,7 +74,6 @@ export function buildContractOffer(input: BuildContractOfferInput): OffseasonCon
   });
 }
 
-/** Young/rookie contracts carry team options; established players carry player options. */
 export function optionTypeForPlayer(player: TradePlayer): OffseasonOptionType {
   if (player.contract.rookieScale) return 'team';
   if (player.age <= 25 && player.overall < 84) return 'team';
@@ -90,12 +88,6 @@ export interface DecideOptionInput {
   readonly seed: Seed;
 }
 
-/**
- * Deterministic AI option decision. Player options compare the option salary
- * to age-adjusted market value; team options weigh contract surplus plus the
- * GM's personality (tank commanders cut expensive vets, win-now GMs tolerate
- * slight overpays, analytics labs demand positive surplus).
- */
 export function decideOption(input: DecideOptionInput): OffseasonOptionDecision {
   const { player } = input;
   if (!player.contract.option) {
@@ -210,10 +202,6 @@ function teamOffersEarlyExtension(
   return player.overall >= 79 && player.age <= 33;
 }
 
-/**
- * Team decides whether to offer an early extension, then the player accepts
- * unless patience has fallen into the Extension Refusal band or worse.
- */
 export function evaluateEarlyExtensionDecision(
   input: EvaluateEarlyExtensionInput,
 ): EarlyExtensionDecision {
@@ -242,7 +230,6 @@ export function evaluateEarlyExtensionDecision(
   const newYearsRemaining = extensionYearsRemaining(player);
   const patience = Math.max(0, Math.min(100, Math.round(input.patience)));
   const refusedForPatience = isExtensionRefused(patience);
-  // Even content stars occasionally bet on themselves and test the open market.
   const openMarketChance = patience < 65 ? 0.42 : patience < 80 ? 0.28 : patience < 95 ? 0.2 : 0.14;
   const refusedForMarket =
     !refusedForPatience &&
@@ -265,7 +252,6 @@ export function evaluateEarlyExtensionDecision(
   };
 }
 
-/** Builds a validated extension event and optionally applies the new contract. */
 export function buildExtensionRecord(input: {
   readonly player: TradePlayer;
   readonly team: { readonly teamId: string; readonly displayName: string };

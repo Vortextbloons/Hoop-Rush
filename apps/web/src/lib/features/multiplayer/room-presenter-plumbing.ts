@@ -3,7 +3,6 @@ interface RematchCommand {
   actorParticipantId: string;
 }
 
-/** Whether the local player (or the rival) has already requested a rematch. */
 export function rematchRequested(
   commands: readonly RematchCommand[],
   participantId: string | null,
@@ -18,7 +17,6 @@ export function rematchRequested(
 
 export type GameVerificationStatus = 'pending' | 'verified' | 'mismatch';
 
-/** Verification status for one game, pending until a client records a verdict. */
 export function gameVerificationOf(
   entries: readonly { gameNumber: number; status: GameVerificationStatus }[],
   gameNumber: number | null | undefined,

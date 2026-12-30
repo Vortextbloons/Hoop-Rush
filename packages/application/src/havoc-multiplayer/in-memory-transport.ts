@@ -84,11 +84,6 @@ import {
   type InMemoryGameVotes,
 } from '../multiplayer/in-memory-series-room.ts';
 
-/**
- * Havoc multiplayer's published rejection codes, mapped from the shared
- * admission reasons. Codes not listed here belong to mode rules and stay
- * inline in `applyCommand`.
- */
 const HAVOC_MULTIPLAYER_REJECTION_CODES: CommandRejectionCodes<HavocMultiplayerCommandRejectionCode> =
   {
     'invalid-command-id': 'unknown-command',

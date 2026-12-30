@@ -1,4 +1,3 @@
-/** Normalized current-series view shared by the league postseason screens. */
 export interface LeagueSeriesGame {
   readonly gameId: string;
   readonly ordinal: number;
@@ -6,7 +5,6 @@ export interface LeagueSeriesGame {
   readonly won: boolean;
   readonly userPoints: number | null;
   readonly opponentPoints: number | null;
-  /** Small flag such as an overtime or forfeit marker, when one applies. */
   readonly flagLabel?: string | null;
 }
 

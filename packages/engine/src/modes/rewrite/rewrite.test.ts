@@ -510,7 +510,6 @@ describe('rewrite simulation', () => {
     expect(second.state.completedRegularSlots).toBe(2);
     expect(second.state.games).toHaveLength(30);
 
-    // Three nights clear light fatigue before the next game's rotation is decided.
     const rested = rewriteRunStateSchema.parse(first.state);
     for (const team of Object.values(rested.health)) {
       for (const player of Object.values(team.players)) player.fatigue = 0;
@@ -704,10 +703,6 @@ describe('rewrite simulation', () => {
 describe('rewrite most improved award', () => {
   test('credits genuine per-minute improvement over role expansion, short baselines, and rookies', () => {
     const baseScenario = fixtureScenario();
-    // Roster indexes on the user team: 0 = MVP lock with a modest jump,
-    // 1 = genuine improver at the same workload, 2 = role expander with a
-    // bigger raw jump but no per-minute gain, 3 = big jump off a 6-game
-    // baseline season, 4 = rookie with a big jump.
     const overrides: Record<number, { ppg: number; mpg: number; gp: number; rookie?: boolean }> = {
       0: { ppg: 28, mpg: 34, gp: 70 },
       1: { ppg: 10, mpg: 30, gp: 70 },
@@ -921,8 +916,6 @@ describe('rewrite player aggregates and roster stats', () => {
       ftm: 2,
       fta: 2,
     };
-    // Nonzero counting stats on a zero-seconds line: a DNP must contribute
-    // nothing, however the box line is populated.
     const dnpLine = {
       playerId: dnp.playerId,
       seconds: 0,
@@ -1056,7 +1049,6 @@ describe('rewrite fidelity and achievements', () => {
 
   test('grades rewrote, matched, and fell-short finishes', () => {
     const scenario = fixtureScenario();
-    // Rewrote: more wins than a lowered real mark.
     const rewroteScenario = { ...scenario, realWins: 2, realLosses: 80 };
     const rewroteState = fabricatedState(rewroteScenario);
     const opponentId = rewroteScenario.teams[1]?.teamId ?? '';
@@ -1067,7 +1059,6 @@ describe('rewrite fidelity and achievements', () => {
     expect(rewrote.grade).toBe('rewrote');
     expect(rewrote.stamp).toBe('rewrote');
 
-    // Matched: within the margin of the real wins.
     const matchedScenario = { ...scenario, realWins: 5, realLosses: 77 };
     const matchedState = fabricatedState(matchedScenario);
     for (let slot = 1; slot <= 4; slot += 1) {
@@ -1077,7 +1068,6 @@ describe('rewrite fidelity and achievements', () => {
     expect(matched.grade).toBe('matched');
     expect(matched.stamp).toBe('matched');
 
-    // Fell short: well below the real wins.
     const shortState = fabricatedState(scenario);
     shortState.games.push(fakeRegularGame(1, scenario.teamId, opponentId, 90, 110));
     shortState.games.push(fakeRegularGame(2, scenario.teamId, opponentId, 90, 110));

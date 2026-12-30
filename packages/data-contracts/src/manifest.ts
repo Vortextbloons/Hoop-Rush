@@ -53,17 +53,10 @@ export const seasonArtifactIndexEntrySchema = z.object({
   url: z.string().min(1).max(512),
   contentHash: contentHashSchema,
 });
-/**
- * The draft catalog is packaged without optional playoff evidence. Its asset
- * hash pins the shipped bytes, while `identityHash` pins the full logical
- * catalog (including split evidence) so seeded saves keep resuming across
- * compatible packaging changes.
- */
 export const seasonDraftCatalogAssetSchema = seasonArtifactIndexEntrySchema.extend({
   identityHash: contentHashSchema.optional(),
 });
 export type SeasonDraftCatalogAsset = z.infer<typeof seasonDraftCatalogAssetSchema>;
-/** Logical catalog identity used by version locks; legacy assets fall back to their byte hash. */
 export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
   readonly contentHash: T;
   readonly identityHash?: T | undefined;

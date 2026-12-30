@@ -86,7 +86,6 @@ type SeasonState = FullCourtAdvanceSeasonState;
 type PlayoffState = FullCourtAdvancePlayoffState;
 type PlayedGame = Extract<FullCourtGameHealthOutcome, { kind: 'played' }>;
 
-/** One recorded user game awaiting its broadcast. */
 export interface FullCourtPlayback {
   readonly game: PlayedGame;
   readonly userTeamId: string;
@@ -101,7 +100,6 @@ export interface FullCourtSimProgress {
   readonly record?: { readonly wins: number; readonly losses: number };
 }
 
-/** One completed user game revealed during a batch simulation. */
 export interface FullCourtSimTick {
   readonly gameId: string;
   readonly slot: number;
@@ -121,14 +119,8 @@ export class FullCourtController {
   playoffs = $state.raw<PlayoffState | null>(null);
   latestGame = $state.raw<PlayedGame | null>(null);
   practice = $state.raw<FullCourtPracticeReport | null>(null);
-  /** Film Room exploit chosen for the next user fixture, if any. */
   filmExploit = $state.raw<FullCourtFilmExploit | null>(null);
-  /**
-   * The one broadcast awaiting a Continue. A watched sim lands here instead of
-   * the hub, so the next sim cannot begin until the player closes it.
-   */
   playback = $state.raw<FullCourtPlayback | null>(null);
-  /** Why the last simulation batch returned control, when it stopped for a decision. */
   notice = $state.raw<FullCourtSimulationNotice | null>(null);
   error = $state<string | null>(null);
   unsupportedSave = $state(false);
@@ -136,7 +128,6 @@ export class FullCourtController {
   busy = $state(false);
   simulating = $state(false);
   simProgress = $state.raw<FullCourtSimProgress | null>(null);
-  /** Recent accepted results, newest first, for the in-place season ticker. */
   simTicker = $state.raw<readonly FullCourtSimTick[]>([]);
   stopRequested = $state(false);
   restingPlayerIds = $state.raw<readonly string[]>([]);
@@ -369,7 +360,6 @@ export class FullCourtController {
     this.notice = null;
   }
 
-  /** Rest choices stay pinned to the next user fixture and clear once it is played. */
   setRestingPlayers(playerIds: readonly string[]): void {
     this.#setRestingPlayers(playerIds, true);
   }
@@ -473,7 +463,6 @@ export class FullCourtController {
     if (plan === null || this.#isDisposed()) return;
     const fixture = this.#nextUserFixture();
     if (fixture?.gameId !== plan.gameId || fixture.opponentTeamId !== plan.opponentTeamId) return;
-    // Legacy saved plans may carry manual defensive matchups; they are ignored.
     this.#setRestingPlayers(plan.restingPlayerIds, false);
   }
 
@@ -585,7 +574,6 @@ export class FullCourtController {
     this.filmExploit = exploit;
   }
 
-  /** Projects owned perks onto the next user fixture. */
   perkEffects(): FullCourtPerkEffects | undefined {
     const reports = this.draft?.reports ?? [];
     if (reports.length === 0) return undefined;
@@ -602,7 +590,6 @@ export class FullCourtController {
     };
   }
 
-  /** Engine recovery modifiers for a user fixture, home perks included. */
   perkHealthForFixture(fixture: FullCourtUserFixture): FullCourtPerkHealth | undefined {
     return fullCourtPerkHealth(this.perkEffects(), 'user', fixture.userSide === 'home');
   }
@@ -692,8 +679,6 @@ export class FullCourtController {
     return this.#act(async () => {
       const season = this.season;
       if (season === null) return;
-      // A broadcast owns the screen until the player closes it, exactly like the
-      // Cap Rush Simcast gate: nothing new may start underneath playback.
       if (this.playback !== null) return;
       this.simulating = true;
       this.simTicker = [];
@@ -776,7 +761,6 @@ export class FullCourtController {
     this.latestGame = game;
   }
 
-  /** Matchup and venue copy for the broadcast header, read from the locked fixture. */
   #playbackNote(lock: FullCourtSeasonLock, fixture: FullCourtUserFixture): string {
     const opponent = lock.season.teams.find(
       (team) => team.teamId === fixture.opponentTeamId,
@@ -790,7 +774,6 @@ export class FullCourtController {
       .join(' ');
   }
 
-  /** Ends the broadcast and returns to the hub; the game stays in `latestGame`. */
   closePlayback(): void {
     this.playback = null;
   }
@@ -844,7 +827,6 @@ export class FullCourtController {
     const existing = await regular.load(runId);
     if (this.#isDisposed()) return;
     if (existing === null) {
-      // Opening a run never starts its season; the page offers startSeason().
       this.season = null;
       this.playoffs = null;
       return;

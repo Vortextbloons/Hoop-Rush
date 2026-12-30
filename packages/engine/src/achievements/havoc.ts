@@ -5,14 +5,6 @@ import {
   HAVOC_TIER_TWO_MUTATION_IDS,
 } from '@hoop-rush/data-contracts';
 
-/**
- * Pure Havoc achievement evaluation.
- *
- * `havocAchievementFactsFromRun` maps the run totals, the locked starting five,
- * stored Havoc results, and the matched comparison into the facts below. The
- * evaluator never reads saves, workers, clocks, or RNG.
- */
-
 export const HAVOC_ACHIEVEMENT_IDS = [
   'the-curry-effect',
   'the-dynasty-effect',
@@ -22,7 +14,6 @@ export const HAVOC_ACHIEVEMENT_IDS = [
   'the-monstars',
   'space-jam',
   'manu-off-the-bench',
-  // `built-different` belongs to the legacy multiplayer achievement.
   'havoc-built-different',
 ] as const;
 
@@ -43,15 +34,12 @@ export interface HavocParticipantFacts {
 export interface HavocBodySnatcherFacts {
   instanceId: string;
   displayName: string | null;
-  /** Points the owner scored while the stolen body was active. */
   swapPoints: number;
 }
 
 export interface HavocGameFacts {
   gameNumber: number;
-  /** Human team's final score. */
   humanPoints: number;
-  /** Human-side participant lines only. */
   participants: readonly HavocParticipantFacts[];
   bodySnatcher: HavocBodySnatcherFacts | null;
 }
@@ -68,9 +56,7 @@ export interface HavocAchievementFacts {
   seasonGames: number;
   wins: number;
   losses: number;
-  /** Havoc-variant games only, in game-number order. */
   games: readonly HavocGameFacts[];
-  /** Mutation ids owned by the human starting five. */
   mutationIds: readonly HavocMutationId[];
   comparison: HavocComparisonFacts | null;
 }

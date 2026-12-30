@@ -32,16 +32,12 @@ const FULL_COURT_LEAGUE_GAMES = (NBA_TEAM_COUNT * NBA_REGULAR_SEASON_GAMES_PER_T
 export const fullCourtAvailabilityReasonSchema = z.enum(['injury', 'rest', 'suspension', 'other']);
 export type FullCourtAvailabilityReason = z.infer<typeof fullCourtAvailabilityReasonSchema>;
 
-/** Pregame availability, starting energy, and stamina supplied by health systems. */
 export const fullCourtAvailabilitySchema = z.object({
   playerId: z.string().min(1).max(64),
   available: z.boolean(),
   reason: fullCourtAvailabilityReasonSchema.optional(),
-  /** Starting energy in 0..1; defaults to 1. */
   energy: z.number().min(0).max(1).optional(),
-  /** Catalog stamina rating, from the derived health profile. */
   staminaRating: z.number().min(0).max(100).optional(),
-  /** Direct 0..1 stamina index; overrides `staminaRating`. */
   stamina: z.number().min(0).max(1).optional(),
 });
 export type FullCourtAvailabilityEntry = z.infer<typeof fullCourtAvailabilitySchema>;
@@ -77,7 +73,6 @@ export const fullCourtSeasonTeamSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),
   anchorSeason: seasonKeySchema.nullable(),
-  /** Chaos-league roster theme; absent outside chaos runs. */
   chaosTheme: fullCourtChaosThemeSchema.optional(),
   roster: z
     .array(simulationPlayerSchema)

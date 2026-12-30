@@ -24,14 +24,6 @@ import {
   POSSESSION_STATIC_HEADER_DOUBLES,
 } from './sim/wasm/possession-layout.gen.ts';
 
-// Every literal below is the previous hand-written value from
-// possession-wasm.ts (STAT_FIELDS=40, OUTPUT_DOUBLES=2048,
-// INPUT_DOUBLES=131072, DYNAMIC_DOUBLES=16+2*10+2*10, HOOK_DOUBLES=64 and the
-// offset literals in writeDynamic / applyOutput / applyTeam / applyPlayer /
-// the shot-plan and foul hooks) and possession.rs (CAPACITY=131072,
-// OUTPUT_CAPACITY=2048, STAT_FIELDS=40, MAX_UNITS=11, HOOK_OUT 64).
-// If a layout change is intentional, update the pinned values here first.
-
 describe('possession trip layout parity with the previous hand-written offsets', () => {
   it('pins the buffer capacities', () => {
     expect(POSSESSION_INPUT_DOUBLES).toBe(131_072);

@@ -54,7 +54,6 @@
     tileSize?: 'sm' | 'md';
     targetGridClass?: string;
     showSelectionCheck?: boolean;
-    /** Solo board adds its own margins between sections; the multiplayer panel's gaps own spacing. */
     spaced?: boolean;
     onbuy: (purchase: CapRushSpinPurchaseId, targetKey: string) => void;
   } = $props();

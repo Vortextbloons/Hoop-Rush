@@ -35,7 +35,6 @@ function lockedBattleInput(): HavocBattleInput {
   return soloToBattleInput(soloInput);
 }
 
-/** Both sides field tier-1 profile-operation mutations in a battle input. */
 function twoSidedBattleInput(): HavocBattleInput {
   const locked = buildHavocLockedInputs();
   const base = buildHavocGameInput({ locked, gameNumber: 1, variant: 'havoc' });

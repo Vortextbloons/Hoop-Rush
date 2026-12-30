@@ -190,10 +190,6 @@ export function fullCourtCatalogRowForPlayer(
   };
 }
 
-/**
- * Filters and sorts the catalog, then prices only the rows that will render. Completion
- * affordability is evaluated with the engine's assessment, not re-derived here.
- */
 export function fullCourtCatalogPage(
   index: FullCourtCatalogIndex,
   draft: FullCourtDraftState,
@@ -236,20 +232,12 @@ const APRON_SHIFT_LABELS: Readonly<Record<CapRushPayrollStatus, string>> = {
 };
 
 export interface FullCourtSigningImpact {
-  /** Payroll after this signing, formatted like every other money figure. */
   readonly payrollAfter: string;
-  /** Hard-limit payroll room left after this signing. */
   readonly roomAfter: string;
-  /** Budget left after paying this salary. */
   readonly warChestAfter: string;
-  /** Apron line this signing crosses, or null when the roster's tier holds. */
   readonly apronShift: string | null;
 }
 
-/**
- * The cost of one signing, priced entirely by the engine's assessment so the card,
- * the roster panel, and the season's apron reductions can never disagree.
- */
 export function fullCourtSigningImpact(
   row: FullCourtCatalogRow,
   money: FullCourtMoneyConfig,
@@ -291,16 +279,11 @@ export function fullCourtPickReasonLabel(
 }
 
 export interface FullCourtLockCopy {
-  /** Seal shown once the roster is locked; null before that. */
   readonly stamp: string | null;
   readonly headline: string;
   readonly detail: string;
 }
 
-/**
- * The lock step is the last decision of draft night, so its copy states the
- * exact payroll, room, and budget that freeze on confirm.
- */
 export function fullCourtLockCopy(
   draft: FullCourtDraftState,
   summary: FullCourtDraftSummary,
@@ -332,12 +315,6 @@ export function fullCourtLockCopy(
   };
 }
 
-/**
- * Percentile cohorts for the panel, built from the same packaged draft catalog
- * and sample shape Cap Rush uses, so both modes rank a player against the same
- * pool. `buildPlayerProfileReferences` still enforces its own minimum cohort
- * size, so a thin position falls back to an unranked profile.
- */
 export function fullCourtProfileReferences(index: FullCourtCatalogIndex): PlayerProfileReferences {
   const cached = profileReferencesCache.get(index);
   if (cached !== undefined) return cached;

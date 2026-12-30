@@ -44,8 +44,6 @@ function adaptSourcePlayer(
       `catalog candidate ${candidate.playerVersionId} is not fully modeled (missing anchors)`,
     );
   }
-  // Fields are copied from the already-validated source catalog; the adapter only
-  // narrows their shape, so a per-candidate schema pass would repeat that work.
   const adapted: CapRushSourcePlayer = {
     playerId: candidate.playerId,
     playerVersionId: candidate.playerVersionId,
@@ -138,9 +136,6 @@ export function adaptSourceCatalog(
   if (candidates.length === 0) {
     throw new Error('catalog has no eligible candidates');
   }
-  // The source catalog is already parsed by `seasonDraftCatalogSchema`, and every
-  // adapted field is copied from it, so re-validating all ~8k candidates here only
-  // repeats that work on the main thread.
   const adapted: CapRushCatalog = { source: parsedSource, candidates };
   return adapted;
 }

@@ -76,12 +76,6 @@ export type {
   FixedFiveSessionAssets,
 } from './session-types.ts';
 
-/**
- * Fixed Five composes its competition/verification execution on the shared
- * synchronization base directly: stale-revision retries, whole-run
- * verification receipts, and broadcast reveal pacing diverge from the series
- * pipeline, so it implements only the synchronization hooks below.
- */
 export class FixedFiveRoomSession extends RoomSession<
   {
     snapshot: FixedFiveRoomSnapshot;
@@ -139,7 +133,6 @@ export class FixedFiveRoomSession extends RoomSession<
     super(createFixedFiveRoomDeps(deps), {
       retryMs: DUEL_AUTO_START_RETRY_MS,
       readyWindowMs: FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
-      // Shared-82 reveal pacing (the pre-migration 240ms reveal timer).
       tickMs: 240,
     });
     this.sessionDeps = deps;
@@ -161,13 +154,8 @@ export class FixedFiveRoomSession extends RoomSession<
   }
 
   protected tolerateIncompleteSync(): boolean {
-    // The pre-migration reconcile applied authoritative snapshots even when
-    // the local command log lagged them; the log catches up on a later sync.
     return true;
   }
-
-  // Fixed Five boots and syncs without assets; the simulation flows gate on
-  // assets internally, so the base sync gate (hasAssets) stays open.
 
   protected async loadAssets(): Promise<void> {
     if (this.assets) return;
@@ -238,12 +226,6 @@ export class FixedFiveRoomSession extends RoomSession<
     this.runAutoFlows();
   }
 
-  // Idle ticks still run every duty in `tick()`, but mirroring the full
-  // snapshot four-plus times a second is wasted work: the simulation,
-  // verification, reveal, and notice flows publish themselves when they
-  // change state, and the pick clock runs on the web controller's own clock.
-  // Only time-derived mirrors that nothing else publishes — an active
-  // broadcast window and the duel ready countdown — need tick publishes.
   protected shouldPublishTick(): boolean {
     if (this.snapshot?.broadcast) return true;
     return this.duelReadyCountdownMs() !== null;
@@ -251,9 +233,6 @@ export class FixedFiveRoomSession extends RoomSession<
 
   protected tick(): void {
     if (this.disposed) return;
-    // The series-tick duties that apply to Fixed Five (propose/confirm,
-    // pending-ready, duel broadcast autostart); rematch creation and deadline
-    // recovery are series-only and handled by Fixed Five's own flows below.
     this.maybeProposeOrConfirmGame();
     this.maybeReadyNextGame();
     if (
@@ -425,13 +404,6 @@ export class FixedFiveRoomSession extends RoomSession<
     this.simulation.retry();
   }
 
-  /**
-   * Retry a failed room boot (transport or asset load) in place.
-   *
-   * The caller has already cleared any cached rejected asset load. The timers
-   * registered by `start()` stay in place; only the transport subscription is
-   * rebuilt so a retry never doubles polling or presence.
-   */
   async retryStart(): Promise<void> {
     if (this.disposed || this.loading) return;
     this.error = null;

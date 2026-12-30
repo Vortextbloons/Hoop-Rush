@@ -11,7 +11,6 @@ export interface StandingsTableRow {
 
 export type StandingsColumnTone = 'positive' | 'negative' | 'muted' | 'accent' | 'foreground';
 
-/** Optional mode-specific column (win%, games back, streak, real-history delta, …) appended after Diff. */
 export interface StandingsExtraColumn<Row extends StandingsTableRow = StandingsTableRow> {
   readonly key: string;
   readonly label: string;

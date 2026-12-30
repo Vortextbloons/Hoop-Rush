@@ -81,7 +81,6 @@ export function rewriteStoryMoments(
     });
   };
 
-  // Biggest comeback in a user win.
   let bestComeback: { game: RewriteGameResult; deficit: number } | null = null;
   for (const game of userGames) {
     if (!userWon(game)) continue;
@@ -97,7 +96,6 @@ export function rewriteStoryMoments(
       `Trailed by ${String(bestComeback.deficit)} points and won ${String(userPoints(bestComeback.game))}-${String(oppPoints(bestComeback.game))} against ${opponentOf(bestComeback.game).displayName}.`,
     );
   }
-  // Largest win.
   let largestWin: RewriteGameResult | null = null;
   for (const game of userGames) {
     if (!userWon(game)) continue;
@@ -116,7 +114,6 @@ export function rewriteStoryMoments(
       `Beat ${opponentOf(largestWin).displayName} by ${String(userPoints(largestWin) - oppPoints(largestWin))} points, ${String(userPoints(largestWin))}-${String(oppPoints(largestWin))}.`,
     );
   }
-  // Longest win streak.
   let streakBest: { length: number; endGame: RewriteGameResult | null } = {
     length: 0,
     endGame: null,
@@ -144,7 +141,6 @@ export function rewriteStoryMoments(
       `Won ${String(streakBest.length)} straight games, capped by ${String(userPoints(streakBest.endGame))}-${String(oppPoints(streakBest.endGame))} against ${opponentOf(streakBest.endGame).displayName}.`,
     );
   }
-  // Season-high team scoring.
   let teamHigh: RewriteGameResult | null = null;
   for (const game of userGames) {
     if (teamHigh === null || userPoints(game) > userPoints(teamHigh)) teamHigh = game;
@@ -157,7 +153,6 @@ export function rewriteStoryMoments(
       `Scored ${String(userPoints(teamHigh))} points against ${opponentOf(teamHigh).displayName}.`,
     );
   }
-  // 40-point nights by user players.
   let fortyNight: { game: RewriteGameResult; playerId: string; points: number } | null = null;
   for (const game of userGames) {
     const box = game.homeTeamId === userTeamId ? game.home : game.away;
@@ -176,7 +171,6 @@ export function rewriteStoryMoments(
       `${known?.displayName ?? fortyNight.playerId} scored ${String(fortyNight.points)} points against ${opponentOf(fortyNight.game).displayName}.`,
     );
   }
-  // Breakout: best non-star user scoring night well above his season average.
   const regularAgg = rewritePlayerAggregates(state, scenario, { phase: 'regular' });
   let breakout: { game: RewriteGameResult; playerId: string; points: number } | null = null;
   for (const game of userGames) {
@@ -203,7 +197,6 @@ export function rewriteStoryMoments(
       `${known?.displayName ?? breakout.playerId} erupted for ${String(breakout.points)} points against ${opponentOf(breakout.game).displayName}.`,
     );
   }
-  // Shootout.
   let shootout: RewriteGameResult | null = null;
   for (const game of userGames) {
     if (
@@ -221,7 +214,6 @@ export function rewriteStoryMoments(
       `${String(shootout.homePoints)}-${String(shootout.awayPoints)} against ${opponentOf(shootout).displayName} cleared ${String(shootout.homePoints + shootout.awayPoints)} combined points.`,
     );
   }
-  // Injury-crisis win: won while the real star didn't appear.
   let crisisWin: RewriteGameResult | null = null;
   for (const game of userGames) {
     if (!userWon(game)) continue;
@@ -243,7 +235,6 @@ export function rewriteStoryMoments(
       `Beat ${opponentOf(crisisWin).displayName} ${String(userPoints(crisisWin))}-${String(oppPoints(crisisWin))} with ${scenario.realStar.displayName} unavailable.`,
     );
   }
-  // Playoff clinchers and the championship.
   for (const series of state.playoffs.series) {
     if (series.highTeamId !== userTeamId && series.lowTeamId !== userTeamId) continue;
     if (seriesWinner(scenario, series) !== userTeamId) continue;

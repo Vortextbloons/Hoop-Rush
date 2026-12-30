@@ -63,7 +63,6 @@ export function capRushApronReductions(
   return apronReductions(payrollDollars, money);
 }
 
-/** First-apron preview at the first/second boundary, second-apron preview at the hard limit. */
 export function capRushApronPreview(profile: CapRushPlayerProfile): CapRushApronPreview {
   return apronPreview(profile);
 }

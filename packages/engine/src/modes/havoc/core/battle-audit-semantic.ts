@@ -69,9 +69,6 @@ function ownsAnyScoringSource(owner: AuditParticipantRecord, sources: readonly s
   return false;
 }
 
-/**
- * Independent semantic replay of a recorded battle tape.
- */
 export function auditBattleSemanticStream(
   input: HavocBattleInput,
   result: HavocBattleResult,

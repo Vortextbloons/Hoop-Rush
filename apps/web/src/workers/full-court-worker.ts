@@ -21,7 +21,6 @@ import * as worker from '../lib/workers/worker-protocol';
 const engineContext = createEngineContext();
 const FAILURE_MESSAGE = 'unknown full court worker failure';
 
-// Locked inputs are immutable and dominate the payload: hydrate once per run/digest.
 const seasonLocks = new worker.LockCache<FullCourtSeasonLock>();
 const playoffLocks = new worker.LockCache<FullCourtPlayoffLock>();
 
@@ -60,7 +59,6 @@ function playoffLockFor(input: {
   const seasonLock =
     payload.seasonLock ??
     seasonLockFor({ runId: input.runId, lockDigest: payload.seasonLockDigest });
-  // The runner marks the season hydrated after a playoff bootstrap too.
   seasonLocks.set(`${input.runId}:${payload.seasonLockDigest}`, seasonLock);
   const lock: FullCourtPlayoffLock = {
     digest: payload.digest,

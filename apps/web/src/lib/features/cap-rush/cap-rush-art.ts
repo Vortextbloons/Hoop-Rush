@@ -48,7 +48,6 @@ export async function loadCapRushArt(): Promise<CapRushArt> {
       return seasons.size === 1 ? ([...seasons][0] ?? null) : null;
     },
     faceFor(player) {
-      // Exact season tuple only: a person-level fallback would show the wrong era portrait.
       if (faceIndex === null) return null;
       return (
         faceIndex.byVersion.get(

@@ -54,8 +54,6 @@ export class RoomSynchronization<
       merged = merge([]);
       if (!merged.complete) {
         if (input.tolerateIncomplete) {
-          // Snapshot is authoritative even though the local log lags it; the
-          // missing commands arrive on a later sync.
           if (response.snapshot.revision < input.revision()) return null;
           return { snapshot: response.snapshot, commandsChanged: false };
         }

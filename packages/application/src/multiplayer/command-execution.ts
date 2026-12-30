@@ -18,7 +18,6 @@ export class CommandRecovery {
     return id;
   }
 
-  /** The pending ID retained for a payload, without creating one. */
   pendingId(payload: unknown): string | undefined {
     return this.pending.get(canonicalJson(payload));
   }

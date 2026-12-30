@@ -21,13 +21,6 @@ import {
   parseRecord,
 } from './support.ts';
 
-/**
- * Scenario-derived facts the repository cannot recompute from state alone
- * (it never sees the packaged scenario catalog). The web writer, which owns
- * the scenario, supplies these when it saves; every other summary field is
- * derived from the validated state here so the stored summary cannot drift
- * from the run it describes.
- */
 export interface RewriteRunSummaryHint {
   readonly userTeamId?: string;
   readonly regularWins?: number;
@@ -95,8 +88,6 @@ export class DexieRewriteRepository {
   }
 
   private summaryFromRecord(record: StoredRewriteRun): RewriteRunSummary {
-    // Stored summaries are validated by the record schema; legacy rows saved
-    // before summaries existed derive the identity fields from their state.
     return record.summary ?? buildRewriteRunSummary(record.state);
   }
 
@@ -124,11 +115,6 @@ export class DexieRewriteRepository {
     return loadActiveRunId(this.db.rewriteActive, 'active', (row) => this.parseActiveRecord(row));
   }
 
-  /**
-   * Compact active summary for the home card. Reads only the pointer row when
-   * it carries a summary; legacy pointers without one fall back to deriving
-   * the summary from the pointed run (read-only — the next save persists it).
-   */
   async loadActiveSummary(): Promise<RewriteRunSummary | null> {
     const record = await getParsedRecord(this.db.rewriteActive, 'active', (row) =>
       this.parseActiveRecord(row),
@@ -144,12 +130,6 @@ export class DexieRewriteRepository {
     return rows.map((row) => this.parseRunRecord(row));
   }
 
-  /**
-   * One read pass over every stored run. Runs saved before summaries existed
-   * project the scenario-derived fields from their validated state via
-   * `hintFor` (read-only; the next save persists the completed summary), and
-   * runs with a stored summary keep it exactly as saved.
-   */
   async listRunSummaries(
     hintFor?: (state: RewriteRunState) => RewriteRunSummaryHint,
   ): Promise<RewriteRunSummary[]> {
@@ -159,7 +139,6 @@ export class DexieRewriteRepository {
     );
   }
 
-  /** Kept for the report route's resume action; missing runs are a no-op. */
   async setActiveRunId(runId: string | null): Promise<void> {
     if (runId === null) {
       await this.db.rewriteActive.delete('active');
@@ -168,12 +147,6 @@ export class DexieRewriteRepository {
     await this.activateExistingRun(runId);
   }
 
-  /**
-   * Points the active pointer at an existing run and returns its freshest
-   * stored state, in one transaction. A run deleted before the transaction
-   * reads as missing: nothing is written and the caller gets null, so a
-   * stale in-memory copy can never resurrect it.
-   */
   async activateExistingRun(runId: string): Promise<RewriteRunState | null> {
     let opened: RewriteRunState | null = null;
     await this.db.transaction('rw', this.db.rewriteRuns, this.db.rewriteActive, async () => {
@@ -197,7 +170,6 @@ export class DexieRewriteRepository {
     });
   }
 
-  /** Saves a new run and points the active pointer at it in one transaction. */
   async activateNewRun(state: RewriteRunState, hint?: RewriteRunSummaryHint): Promise<void> {
     const record = this.recordForState(state, hint);
     await this.db.transaction('rw', this.db.rewriteRuns, this.db.rewriteActive, async () => {

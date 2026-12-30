@@ -12,11 +12,6 @@ import { FULL_COURT_TIRED_ENERGY } from './rotation.ts';
 
 export const FULL_COURT_TRAINING_CAMP_SEED_PURPOSE = 'full-court-training-camp-v1';
 
-/**
- * Training Camp gets its own named seed stream. It can never collide with a
- * scheduled game because the purpose differs from the regular and playoff
- * fixture seeds derived from the same run.
- */
 export function fullCourtTrainingCampSeed(runSeed: Seed, reportId: string): Seed {
   return havocInstanceSeed(runSeed, FULL_COURT_TRAINING_CAMP_SEED_PURPOSE, reportId);
 }
@@ -66,12 +61,6 @@ function practiceGameInput(
   };
 }
 
-/**
- * Runs one unscored practice game with the supplied plan and returns only the
- * observations the War Room shows. It does not use the health system, commit a
- * checkpoint, write a score, or emit a tape, so it cannot touch the season,
- * playoffs, achievements, or a saved Gamecast.
- */
 export function simulateFullCourtTrainingCamp(
   season: FullCourtRegularSeason,
   input: FullCourtTrainingCampInput,

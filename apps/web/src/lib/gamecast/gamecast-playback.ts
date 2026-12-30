@@ -16,10 +16,6 @@ export interface GamecastVisibleState {
   periods: GamecastVisiblePeriod[];
 }
 
-/**
- * Broadcast cadence shared by every gamecast: one 100ms tick reveals `speed`
- * percent of the tape, so 4x finishes in about two and a half seconds.
- */
 export const GAMECAST_TICK_MS = 100;
 export type GamecastSpeed = 1 | 2 | 4;
 
@@ -31,21 +27,14 @@ function zeroLine(): GameTapeStatLine {
   return [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 }
 
-/** Clamp a playback cursor into `[0, length]`, treating NaN as the start. */
 export function clampedCursorCount(length: number, count: number): number {
   return Number.isNaN(count) ? 0 : Math.max(0, Math.min(length, Math.trunc(count)));
 }
 
-/** Broadcast progress as a whole percentage in `[0, 100]`; NaN reads as 0. */
 export function gamecastProgressPct(progress: number): number {
   return Math.round(Math.min(1, Math.max(0, Number.isNaN(progress) ? 0 : progress)) * 100);
 }
 
-/**
- * Items revealed at `progress`, where only `counted` items advance the reveal:
- * playback follows the counted items (trips, scoring plays) and stops just
- * before the first item that would pass the progress point.
- */
 export function gamecastRevealedCount<T>(
   items: readonly T[],
   progress: number,

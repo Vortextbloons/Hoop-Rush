@@ -42,12 +42,6 @@ export const DEFAULT_WIRE_SLOTS = 10;
 const LAB_NOW_ISO = '2026-01-01T00:00:00.000Z';
 const REWRITE_CATALOG_PATH = resolve(REPO_ROOT, 'apps/web/static/data/rewrite/catalog.json');
 
-/**
- * Accept the lab shorthand `--seed <n>` as well as a full hex seed:
- * decimal integers (and any other phrase) derive a deterministic
- * 64-hex seed; a value that already satisfies the seed schema passes
- * through untouched.
- */
 export function parseWireSeed(raw: string | null | undefined, fallbackPhrase: string): Seed {
   if (raw === null || raw === undefined || raw.trim() === '') {
     return seedSchema.parse(seedFromString(`hoop-wire:${fallbackPhrase}`));
@@ -164,7 +158,6 @@ export function loadWireInput(
 export interface LabWireArgs {
   season?: string;
   scenario?: string;
-  /** Media era skin: modern | classic (not the simulation era). */
   era?: string;
   seed?: string;
   slots?: string;
@@ -177,7 +170,6 @@ export interface LabWireArgs {
   baseUrl?: string;
   apiKeyEnv?: string;
   maxSparks?: string;
-  /** Number of seeded blocks to sim and generate feeds for, in parallel (default 1, max 5). */
   count?: string;
 }
 
@@ -290,8 +282,6 @@ export async function labWire(
     }
   }
 
-  // One model call per block, all running in parallel. Wall time for a
-  // batch is roughly the slowest single call, not the sum.
   const generated = await Promise.all(
     blocks.map(async (block, index) => {
       const sparks = block.sparksReport.sparks;

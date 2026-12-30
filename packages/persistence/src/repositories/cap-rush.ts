@@ -174,11 +174,6 @@ function asRunId(runId: string): Id {
   return runId as Id;
 }
 
-/**
- * Only the current save schema is readable. Older runs are reported as
- * unsupported so the player can abandon them; nothing is rewritten or deleted
- * on read, and profile tables are never touched.
- */
 function isReadableSaveSchemaVersion(row: unknown): boolean {
   return saveSchemaVersionOf(row) === CAP_RUSH_SAVE_SCHEMA_VERSION;
 }
@@ -273,11 +268,6 @@ export class DexieCapRushRepository {
 
   private readonly lockedDigests = new WeakMap<object, string>();
 
-  /**
-   * Locked inputs never change once a season starts, so their canonical digest
-   * is cached per frozen object. The engine carries the same object through
-   * every command, making repeat commits O(1) instead of re-serializing ~1 MB.
-   */
   private digestOfLockedInputs(locked: CapRushLockedInputs): string {
     const cached = this.lockedDigests.get(locked);
     if (cached !== undefined) return cached;
@@ -302,11 +292,6 @@ export class DexieCapRushRepository {
     };
   }
 
-  /**
-   * Writes the immutable locked inputs on the first lock and keeps their
-   * reference from then on. A changed lock is rejected rather than silently
-   * replacing the inputs a season was simulated with.
-   */
   private async writeLockedInputsOnce(
     state: CapRushDraftState,
     active: ActiveDraftEnvelope | null,
@@ -355,8 +340,6 @@ export class DexieCapRushRepository {
       fail: malformed,
     });
     const command = capRushCommandSchema.parse(input.command);
-    // Validate the domain state on write. The frozen locked subtree passes the
-    // immutable check in O(1), so this no longer re-parses ~1 MB per command.
     const state = capRushDraftStateSchema.parse(input.outcome.state);
     assertOutcomeIdentity({
       result,
@@ -492,9 +475,6 @@ export class DexieCapRushRepository {
         broadcastResult !== null && playback.cursor === 0,
         'a new broadcast requires an initial cursor and user result',
       );
-      // The adapter validates the result again, and the committed receipt already
-      // proves this payload matches the stored state. Compute the battle input
-      // digest once and hand it to the audit instead of hashing twice.
       const inputDigest = havocBattleGameInputDigest(playback.input);
       const audit = auditHavocBattleGame(
         playback.input,
@@ -617,7 +597,6 @@ export class DexieCapRushRepository {
               runId: state.runId,
               revision: state.revision,
               stateDigest: result.stateDigest,
-              // The locked subtree lives in `capRushLockedInputs` from here on.
               draft: { ...state, locked: lockedRef },
               createdAtIso,
               updatedAtIso: now,
@@ -907,12 +886,6 @@ export class DexieCapRushRepository {
     return playback === undefined ? game : { ...game, playback };
   }
 
-  /**
-   * Compact league results for schedules, standings and records, projected
-   * from the stored league games. The projection schema strips each box
-   * score before validation, so listing never validates a full box; a
-   * caller that opens one still loads it through {@link readLeagueGame}.
-   */
   async listLeagueResults(runId: string): Promise<CapRushLeagueResult[]> {
     const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
     return rows
@@ -936,12 +909,6 @@ export class DexieCapRushRepository {
     return stored?.game ?? null;
   }
 
-  /**
-   * The league aggregate folded from every stored league game, in slot
-   * order. Returns null when the run has no league games yet, matching the
-   * previous stored-aggregate contract. Only the report build reads this,
-   * so folding the boxes here costs one pass per finalized season.
-   */
   async readLeagueAggregate(runId: string): Promise<CapRushLeagueAggregate | null> {
     const rows = await this.db.capRushLeagueGames.where('runId').equals(runId).toArray();
     if (rows.length === 0) return null;
@@ -964,8 +931,6 @@ export class DexieCapRushRepository {
   }
 
   async listHistory(): Promise<CapRushHistoryEntry[]> {
-    // Runs written by an older save schema are abandoned: keep the list usable
-    // instead of failing on the first stale row.
     return readParsedHistory(
       this.db.capRushHistory,
       (row) => this.historyEntryOf(row, 'cap rush history'),

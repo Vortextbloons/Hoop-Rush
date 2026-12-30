@@ -1,23 +1,5 @@
--- Baseline schema (squashed from migrations 20260903..20261228).
---
--- Generated with pg_dump --schema-only from a database built by applying the
--- full migration history, plus the final *_server_versions seed rows.
--- Verified by: supabase db reset (this file only), supabase test db,
--- supabase db lint, and a supabase-types.gen.ts diff against the committed
--- generated types (the same checks as .github/workflows/supabase.yml).
---
--- DEPLOYED DATABASES: do not re-run this file. Mark the squashed migrations
--- as applied instead, e.g.:
---   supabase migration repair --status applied 20261229000000
--- and revert the repair for any newer migration applied on top of it.
--- History before this baseline is preserved in git history.
---
 create extension if not exists "pgcrypto";
 
--- Supabase init grants anon/authenticated/service_role ALL on objects created
--- by postgres in public via default privileges. pg_dump ACL statements assume
--- vanilla defaults, so revoke those grants first; the dump's trailing
--- ALTER DEFAULT PRIVILEGES statements restore them after creation.
 alter default privileges for role postgres in schema public
   revoke all on tables from anon, authenticated, service_role;
 alter default privileges for role postgres in schema public
@@ -29,13 +11,8 @@ alter default privileges for role postgres in schema public
 alter default privileges for role postgres in schema public
   revoke all on routines from anon, authenticated, service_role;
 
---
--- PostgreSQL database dump
---
 
 
--- Dumped from database version 17.6
--- Dumped by pg_dump version 17.6
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -7153,12 +7130,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public GRANT ALL ON TABLES 
 
 
 
---
--- PostgreSQL database dump complete
---
 
--- Seed rows: final contents of the *_server_versions tables, previously
--- maintained by per-migration upserts.
 insert into public.fixed_five_server_versions (key, value) values
   ('autopickVersion', 'fixed-five-autopick-v1'),
   ('classicRollVersion', 'classic-roll-v1'),
@@ -7177,7 +7149,6 @@ insert into public.havoc_multiplayer_server_versions (key, value) values
   ('multiplayerVersion', 'havoc-multiplayer-v2')
 on conflict (key) do update set value = excluded.value;
 
--- Realtime: publication membership + topic authorization policies.
 alter publication supabase_realtime add table
   public.cap_rush_multiplayer_room_commands,
   public.cap_rush_multiplayer_rooms,

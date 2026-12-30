@@ -175,7 +175,6 @@
   <p class="h-mobile-hint mt-2 text-xs text-muted-foreground">
     Swipe the stats to see every column.
   </p>
-  <!-- svelte-ignore a11y_no_noninteractive_tabindex (The scrollable box score needs keyboard access.) -->
   <div
     class="h-box-score ui-stats-scroll mt-4"
     role="region"

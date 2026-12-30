@@ -70,8 +70,6 @@ def fetch_index(letter: str) -> list[dict[str, Any]]:
             timeout=30,
         )
         resp.raise_for_status()
-        # bbref serves UTF-8 without always declaring it; force the correct
-        # decoding or accented names (e.g. Marciulionis) arrive mojibake'd.
         resp.encoding = "utf-8"
         players: list[dict[str, Any]] = []
         for row in BODY_RE.findall(resp.text):
@@ -189,7 +187,6 @@ def run() -> dict[str, str]:
 
         candidate: dict[str, Any] | None = None
 
-        # 1. Full normalized name + career overlap (+ birth-year narrowing).
         candidates = [
             e for n in name_keys for e in by_name.get(n, []) if overlaps(e, observed_years)
         ]
@@ -199,8 +196,6 @@ def run() -> dict[str, str]:
                 candidates = narrowed
         candidate = unique(candidates)
 
-        # 2. Last name + age-derived birth year (covers nickname variants
-        #    like "Danny Schayes" vs "Dan Schayes").
         if candidate is None and age_birth_years:
             for by in sorted(age_birth_years):
                 for lk in last_keys:
@@ -213,7 +208,6 @@ def run() -> dict[str, str]:
                 if candidate is not None:
                     break
 
-        # 3. Unique last name + overlap.
         if candidate is None:
             for lk in last_keys:
                 entries = [e for e in by_last.get(lk, []) if overlaps(e, observed_years)]
@@ -221,7 +215,6 @@ def run() -> dict[str, str]:
                     candidate = unique(entries)
                     break
 
-        # 4. Unique full name without career data (index without years).
         if candidate is None:
             candidates = [e for n in name_keys for e in by_name.get(n, [])]
             candidate = unique(candidates)

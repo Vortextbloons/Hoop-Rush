@@ -45,8 +45,6 @@ export function classicResumeEntry(
   checkpoint: ActiveRunCheckpoint | null,
   draft: ClassicDraftState | null,
 ): ModeResumeEntry | null {
-  // A live season checkpoint outranks an in-progress draft, matching the
-  // previous home precedence where the checkpoint overwrote the draft entry.
   const season = challengeResumeEntry('classic', checkpoint);
   if (season !== null) return season;
   if (draft?.status === 'drafting') {
@@ -149,11 +147,6 @@ export const fullCourtResumeLoader = async (
   return fullCourtResumeEntry(run?.stage ?? null);
 };
 
-/**
- * Loads every home mode's compact resume entry, isolating failures per mode:
- * a corrupt or unavailable save for one mode never hides another mode's entry
- * or the recent-completed list the home page loads alongside this.
- */
 export async function loadHomeResumeEntries(
   modes: readonly ModeDefinition<string>[],
   context: SoloResumeContext,

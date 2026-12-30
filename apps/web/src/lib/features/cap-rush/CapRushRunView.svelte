@@ -67,9 +67,7 @@
       .then((loaded) => {
         if (!cancelled) references = loaded;
       })
-      .catch(() => {
-        // Percentiles are optional: the lineup falls back to a flat layout.
-      });
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -82,7 +80,6 @@
     return {
       teamId: team.teamId,
       abbreviation: teamIdentity?.abbreviation ?? franchiseAbbreviation(team.teamId),
-      // Badge fallback only; the crest resolves from the manifest.
       colors: { primary: '#3f4756', secondary: '#9ca3b0' },
     };
   }

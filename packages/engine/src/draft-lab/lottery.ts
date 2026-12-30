@@ -7,9 +7,6 @@ import type {
 } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 
-// Flattened NBA lottery odds (percent chance of winning the #1 pick by
-// pre-lottery slot): the worst three teams share 14.0% each, stepping down
-// to 0.5% for slot 14. The four entries sum to 100.
 export const NBA_LOTTERY_ODDS_PCT: readonly number[] = [
   14.0, 14.0, 14.0, 12.5, 10.5, 9.0, 7.5, 6.0, 4.5, 3.0, 2.0, 1.5, 1.0, 0.5,
 ];
@@ -112,12 +109,6 @@ function protectionLabel(protection: PickProtection): string {
   return 'Unprotected';
 }
 
-/**
- * Draws the top 4 picks by sequential weighted sampling without replacement
- * from the flattened odds table, slots the remaining teams 5..14 by inverse
- * record (pre-lottery order), then resolves pick protections and swaps so
- * every conveyance is explained in the reveal notes.
- */
 export function resolveDraftLottery(input: ResolveDraftLotteryInput): DraftLotteryResult {
   const { entries, rng } = input;
   const picks = input.picks ?? [];

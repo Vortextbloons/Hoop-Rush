@@ -37,16 +37,9 @@
   const assets = $derived(controller.assets);
   const duelOutput = $derived(controller.currentDuelOutput);
 
-  // Independent local playback: the tape reveals on this screen only, after
-  // both simulations verify (or on the legacy synced broadcast while one is
-  // active). Finishing it locally uncovers the recap; the single Continue /
-  // Ready action there advances the room exactly once.
   const localReplay = new LocalGamecastPlayback();
   let finishedReplayGame = $state<number | null>(null);
   let continuedGame = $state<number | null>(null);
-  // The broadcast flags span the legacy synced window, so this also covers
-  // the current app; once it lands pre-playback verification, `verified`
-  // alone opens the gate.
   const canPlayReplay = $derived(
     duelOutput !== null &&
       controller.duelVerification !== 'mismatch' &&

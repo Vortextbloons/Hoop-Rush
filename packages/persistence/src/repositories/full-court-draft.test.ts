@@ -277,7 +277,6 @@ test('refuses a training camp purchase after another connection commits the open
     await second.fullCourtSeasonCheckpoints.put(seasonCheckpointRecord(state.runId, 0));
     const { command, outcome } = campPurchase(state);
 
-    // The opener lands on the other connection after this tab loaded slot 0.
     await second.fullCourtSeasonCheckpoints.put(seasonCheckpointRecord(state.runId, 1));
 
     const repository = new DexieFullCourtDraftRepository(first);

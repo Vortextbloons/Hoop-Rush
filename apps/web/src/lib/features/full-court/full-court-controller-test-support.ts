@@ -223,7 +223,6 @@ export async function seedPlayoffReadyDraft(
 }
 
 interface FullCourtTestWorkerHooks {
-  /** Transforms the simulated slot outcome before the controller sees it. */
   readonly mapSlotOutcome?: (
     outcome: FullCourtSeasonSlotOutcome,
     lock: FullCourtSeasonLock,
@@ -232,12 +231,6 @@ interface FullCourtTestWorkerHooks {
   ) => FullCourtSeasonSlotOutcome | Promise<FullCourtSeasonSlotOutcome>;
 }
 
-/**
- * Builds a worker runner backed by the real engine functions. Calls are
- * recorded by the bun mocks (`simulateSlotMock`/`simulateGameMock`), so
- * scenarios read `mock.calls` instead of parallel tracking arrays and can
- * stub one call with `mockImplementationOnce` when needed.
- */
 export function createFullCourtTestWorker(hooks: FullCourtTestWorkerHooks = {}) {
   const simulateSlotMock = mock<FullCourtWorkerRunner['simulateSlot']>(
     async (lock, checkpoint, options) => {
@@ -270,7 +263,6 @@ export function createFullCourtTestWorker(hooks: FullCourtTestWorkerHooks = {}) 
 
 type FullCourtTestWorker = ReturnType<typeof createFullCourtTestWorker>;
 
-/** Creates a controller wired to seeded assets, a test database, and an optional test worker. */
 export function createFullCourtTestController(options: {
   readonly db: HoopRushDatabase;
   readonly assets: FullCourtTestAssets;

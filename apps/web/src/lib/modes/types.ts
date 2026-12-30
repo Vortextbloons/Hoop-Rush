@@ -43,7 +43,6 @@ export interface MultiplayerModeAdapter {
   inviteLink: (code: string) => string;
   pickTimer: (settings: MultiplayerSetup, format: MultiplayerFormatId) => string;
 }
-/** Destinations a solo mode's home card may resume or deep-link into. */
 export type SoloEntryPath =
   | 'rewrite/'
   | 'classic/'
@@ -70,7 +69,6 @@ export interface ModeResumeEntry {
   readonly completed?: boolean;
 }
 
-/** Repositories a solo mode's home-resume provider may read. */
 export interface SoloResumeContext {
   readonly challengeRepository: DexieChallengeRepository;
   readonly capRushRepository: DexieCapRushRepository;
@@ -100,9 +98,7 @@ export interface ModeDefinition<TId extends string = ModeId> {
     navigationOrder?: number;
     cta?: string;
     artwork?: string;
-    /** Large right-side hero art for Home. Falls back to `artwork` when unset or missing. */
     heroArtwork?: string;
-    /** Short orange highlights shown under the Home hero title, bar-separated. */
     highlights?: readonly string[];
     accent?: boolean;
   };

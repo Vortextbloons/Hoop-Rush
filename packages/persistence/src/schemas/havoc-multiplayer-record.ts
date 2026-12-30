@@ -26,8 +26,6 @@ const roomRecordIdSchema = z.string().min(1).max(64);
 const isoDateSchema = z.string().min(1).max(64);
 const gameNumberSchema = z.number().int().min(1).max(HAVOC_MULTIPLAYER_SERIES_GAMES);
 
-// Domain values are canonical in `@hoop-rush/data-contracts`, because the
-// application describes saves with them. Re-exported for existing imports.
 export {
   havocMultiplayerActiveStateSchema,
   havocMultiplayerCommandEntrySchema,

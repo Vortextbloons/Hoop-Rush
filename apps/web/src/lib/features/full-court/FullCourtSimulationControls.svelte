@@ -39,7 +39,6 @@
     onStopAfterGame?: () => void;
     onDismissNotice?: () => void;
     extraAction?: Snippet;
-    /** Rendered where the sim buttons were, so results stay on the clicked screen. */
     ticker?: Snippet;
   } = $props();
 

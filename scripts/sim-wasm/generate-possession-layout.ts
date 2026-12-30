@@ -1,13 +1,3 @@
-// Generates the possession-trip and battle ABI constants from the declarative
-// layout in `packages/engine/src/sim/wasm/possession-layout.ts`:
-//   - `possession-layout.gen.ts` (TS constants + offset maps + field types)
-//   - `possession-layout.gen.rs` (Rust const block included by possession.rs)
-// Offsets only: no encoding, RNG, reconstruction, or memory logic is emitted.
-// Output is deterministic (definition order, no timestamps) and written with
-// LF endings; run twice to verify byte-identical regeneration. `--check`
-// compares without writing. Plain Bun/TS with the repo's existing prettier
-// dependency (same formatter use as scripts/sim-wasm/build.ts); no new deps.
-
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { format, resolveConfig } from 'prettier';
@@ -66,9 +56,6 @@ const hookShotPlan = blockOffsets(
 );
 const hookFoul = blockOffsets('hookFoul', layout.hookFoul.fields, layout.hookFoul.doubles);
 
-// Battle kernel blocks, declared in `BATTLE_WIRE_LAYOUT` beside the trip
-// layout. The same blockOffsets validation (sum of counts == declared
-// doubles) applies, plus cross-checks tying counts to shared capacities.
 const battle = battleLayout;
 const battleOutputHeader = blockOffsets(
   'battleOutputHeader',
@@ -190,9 +177,6 @@ const scoringSourceMutationIndices = battle.scoringSources.map((source) => {
   return index;
 });
 
-// Dynamic input sections after the 16-double header: personal fouls for both
-// sides, then evidence states for both sides. Each section holds at most
-// maxPlayersPerSide entries per side in the TS view length.
 const dynamicPersonalFoulsOffset = dynamicHeader.doubles;
 const dynamicDoubles =
   dynamicHeader.doubles + 2 * capacities.maxPlayersPerSide + 2 * capacities.maxPlayersPerSide;
@@ -202,7 +186,6 @@ const snake = (name: string): string => name.replace(/([a-z0-9])([A-Z])/g, '$1_$
 interface Scalar {
   readonly name: string;
   readonly value: number;
-  /** Rust const name when it differs from the TS name (battle widths). */
   readonly rustName?: string;
 }
 
@@ -292,7 +275,6 @@ interface BlockSpec {
   readonly objectName: string;
   readonly typeName: string;
   readonly block: BlockOffsets;
-  /** Rust const prefix when it differs from the TS prefix. */
   readonly rustPrefix?: string;
 }
 
@@ -486,7 +468,6 @@ function renderTs(): string {
   return lines.join('\n');
 }
 
-/** Rust integer literal with underscore group separators (e.g. 131_072). */
 function rustInt(value: number): string {
   return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, '_');
 }

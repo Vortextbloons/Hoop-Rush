@@ -1,10 +1,5 @@
 import { z } from 'zod';
 
-/**
- * Rewrite achievements are evaluated from completed run facts and awarded to
- * the selected player profile, so their ids must remain readable after a
- * criterion changes.
- */
 export const REWRITE_ACHIEVEMENT_IDS = [
   'rewrite-takeover',
   'rewrite-matched-history',

@@ -38,7 +38,6 @@ describe('cached assets', () => {
     expect(failed).toHaveProperty('error');
     expect(await settled(assets.load())).toEqual({ value: 'catalog' });
     expect(build).toHaveBeenCalledTimes(2);
-    // The successful load stays cached.
     expect(await settled(assets.load())).toEqual({ value: 'catalog' });
     expect(build).toHaveBeenCalledTimes(2);
   });

@@ -189,11 +189,6 @@ export interface CapRushLeagueBaseline {
   readonly hasMutationScoring: boolean;
 }
 
-/**
- * League MVP over the five signed slots plus the frozen opponents, using the
- * shared value formulas. Team-only scoring stays on the team and never enters a
- * participant total.
- */
 export function capRushLeagueMvp(input: {
   readonly locked: Pick<CapRushLockedInputs, 'human' | 'opponents'>;
   readonly games: readonly CapRushStoredGame[];

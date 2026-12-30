@@ -141,10 +141,8 @@ describe.skipIf(process.env.HOOP_RUSH_PERF_STRICT !== '1')('game performance goa
     simulateGame(input, ctx);
     const samples: number[] = [];
     for (let i = 0; i < 100; i += 1) {
-      // eslint-disable-next-line no-restricted-globals -- perf-gated timing probe only, never sim input
       const start = performance.now();
       simulateGame(input, ctx);
-      // eslint-disable-next-line no-restricted-globals -- perf-gated timing probe only, never sim input
       samples.push(performance.now() - start);
     }
     samples.sort((a, b) => a - b);
@@ -226,10 +224,5 @@ describe('lineup strength across fixtures', () => {
     assert(homeWins, awayWins);
   });
 });
-// Re-pinned for the intentional nonlinear skill-curve + reconstructed-3PT
-// skill change in shooting.ts (verified stable across repeated runs; all
-// determinism, accounting, and strength-ordering assertions still pass).
-// v30 recalibration: home-court edge, late-game clock management, smoothed
-// fatigue, anchored-3P and rebound-evidence rebalance.
 const GOLDEN_EQUAL_FIXTURE_V30_HASH = 3314795085;
 const GOLDEN_STRONG_WEAK_V30_HASH = 2354248168;

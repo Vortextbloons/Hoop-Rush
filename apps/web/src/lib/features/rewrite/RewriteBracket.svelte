@@ -48,7 +48,6 @@
       : { franchiseId: team.teamId, teamExternalId: '', abbreviation: team.abbreviation };
   }
 
-  /** Rewrite slots are per-conference (0..3, 0..1, 0), unlike the shared Cap Rush scheme. */
   function placementOf(entry: BracketSeries): BracketPlacement | null {
     if (entry.round === 4) return { conference: 'finals', order: 0 };
     const conference = teamById.get(entry.highTeamId)?.conference;

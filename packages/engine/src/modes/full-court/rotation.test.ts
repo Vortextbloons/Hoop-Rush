@@ -373,7 +373,6 @@ describe('rotation plan construction', () => {
     expect(unknown.anchors).toBeUndefined();
     expect(staminaProfileOf(unknown).source).toBe('prior');
 
-    // Sparse evidence shrinks toward the neutral prior instead of trusting 40 mpg.
     const sparseScale = staminaProfileOf(sparse).capacityScale;
     expect(sparseScale).toBeGreaterThan(low.capacityScale);
     expect(sparseScale).toBeLessThan(high.capacityScale);
@@ -400,7 +399,6 @@ describe('rotation plan construction', () => {
     expect(fatigueLevelOf(0)).toBe(FULL_COURT_FATIGUE_STEPS);
     expect(fatiguePenaltyOf(0)).toBe(0);
     expect(fatiguePenaltyOf(FULL_COURT_FATIGUE_STEPS)).toBe(1);
-    // The first step is visible, and later steps cost progressively more.
     expect(fatiguePenaltyOf(1)).toBeGreaterThan(0);
     expect(fatiguePenaltyOf(2) - fatiguePenaltyOf(1)).toBeGreaterThan(
       fatiguePenaltyOf(1) - fatiguePenaltyOf(0),
@@ -417,7 +415,6 @@ describe('rotation plan construction', () => {
     expect(tired.ratings.ballHandling).toBeLessThan(base.ratings.ballHandling);
     expect(tired.ratings.threePoint).toBeLessThan(base.ratings.threePoint);
     expect(tired.ratings.defensiveIq).toBeLessThan(base.ratings.defensiveIq);
-    // Fatigue must not turn a starter into a non-player.
     for (const key of Object.keys(base.ratings) as Array<keyof SimulationPlayer['ratings']>) {
       expect(tired.ratings[key]).toBeGreaterThanOrEqual(40);
     }
@@ -450,7 +447,6 @@ describe('substitution decisions', () => {
   });
 
   it('uses emergency continuation when nobody can replace a disqualified player', () => {
-    // Five players, all disqualified: the rules leave nobody to come in.
     const plan = resolveRotationPlan(fullCourtTestRoster('stuck', FULL_COURT_MIN_ROSTER));
     const fouls = plan.roster.map(() => FULL_COURT_FOUL_LIMIT);
     const decision = planSubstitution(snapshotOfPlan(plan, { fouls }), EARLY);
@@ -480,7 +476,6 @@ describe('substitution decisions', () => {
     const fouls = plan.roster.map((_player, index) =>
       index === pointGuard ? FULL_COURT_FOUL_LIMIT : 0,
     );
-    // The ineligible forward has the most remaining need, so the old picker chose him.
     const playedSeconds = plan.roster.map((_player, index) =>
       index === 7 ? 0 : (plan.targetSeconds[index] ?? 0),
     );
@@ -741,12 +736,10 @@ describe('substitution decisions', () => {
     expect(isClosingWindow(CLOSING)).toBe(true);
     expect(isClosingWindow({ ...CLOSING, period: 2 })).toBe(false);
     expect(isClosingWindow({ ...CLOSING, scoreMargin: 25 })).toBe(false);
-    // Overtime is always a closing window.
     expect(isClosingWindow({ ...CLOSING, period: 4, scoreMargin: 25 })).toBe(true);
   });
 
   it('keeps the pace threshold generous enough for a 48-minute game', () => {
-    // A 36-minute starter is never 150 seconds "ahead" of plan at quarter speed.
     const plan = resolveRotationPlan(fullCourtTestRoster('pace2', 8));
     const expectedAtQuarter = plan.roster.map(
       (_player, index) => (plan.targetSeconds[index] ?? 0) * 0.25,
@@ -784,8 +777,6 @@ describe('star staggering', () => {
     leadSeconds: number,
   ): FullCourtRotationSnapshot {
     const playedSeconds = plan.roster.map(() => 0);
-    // Both assigned scorers have already played their fill, so the ordinary
-    // pace choice would bring back a non-scorer reserve.
     playedSeconds[0] = (plan.targetSeconds[0] ?? 0) + leadSeconds;
     playedSeconds[1] = (plan.targetSeconds[1] ?? 0) + leadSeconds;
     return snapshotOfPlan(plan, {
