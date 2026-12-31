@@ -7,7 +7,13 @@
     UNIVERSE_TWO_WAY_GAME_LIMIT,
     UNIVERSE_TWO_WAY_MAX,
   } from '@hoop-rush/data-contracts';
-  import { buyoutTermsFor, rosterCountsForTeam, rosterSlotOf, twoWayEligibilityReason } from '@hoop-rush/engine';
+  import {
+    buyoutTermsFor,
+    rosterCountsForTeam,
+    rosterSlotOf,
+    twoWayConversionReason,
+    twoWayEligibilityReason,
+  } from '@hoop-rush/engine';
   import { ArrowLeftRight, Clock, Lock, Search, UserPlus } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
@@ -387,11 +393,9 @@
       {#each roster as player (player.playerId)}
         {@const slot = rosterSlotOf(player)}
         {@const twoWayReason =
-          slot === 'standard'
-            ? `Guaranteed standard contracts cannot be converted down to a two-way deal.`
-            : counts.twoWay >= UNIVERSE_TWO_WAY_MAX
-              ? `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`
-              : twoWayEligibilityReason(player)}
+          slot !== 'standard' && counts.twoWay >= UNIVERSE_TWO_WAY_MAX
+            ? `Two-way slots full (${counts.twoWay}/${UNIVERSE_TWO_WAY_MAX})`
+            : twoWayConversionReason(player)}
         {@const standardReason =
           slot === 'two-way' && counts.standardSlotsUsed >= UNIVERSE_MAX_ROSTER_SIZE
             ? `Standard slots full (${counts.standardSlotsUsed}/${UNIVERSE_MAX_ROSTER_SIZE})`

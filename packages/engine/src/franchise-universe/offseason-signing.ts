@@ -24,7 +24,7 @@ import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
-import { restorePlayerHealthToTeam } from './roster.ts';
+import { addPlayerToFreeAgentPool, restorePlayerHealthToTeam } from './roster.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { compareIds } from './util.ts';
 import { _currentWaveOf, _nextSeasonKeyOf } from './offseason-session.ts';
@@ -264,6 +264,7 @@ function progressForWave(session: UniverseOffseasonState, wave: OffseasonWave): 
 }
 
 function completeWave(
+  state: UniverseState,
   session: UniverseOffseasonState,
   wave: OffseasonWave,
   progress: NonNullable<UniverseOffseasonState['waveProgress']>,
@@ -282,14 +283,26 @@ function completeWave(
     session.freeAgents.filter((fa) => wave === 'wave-3-roster-fill' || fa.wave === wave).map((fa) => fa.player.playerId),
   );
   session.userOffers = session.userOffers.filter((offer) => !wavePlayerIds.has(offer.playerId));
-  session.unsignedPlayerIds = session.freeAgents
-    .filter((fa) => !session.signings.some((signing) => signing.playerId === fa.player.playerId))
-    .map((fa) => fa.player.playerId)
-    .sort(compareIds);
+  const signedIds = new Set(session.signings.map((signing) => signing.playerId));
+  const unsigned = session.freeAgents
+    .filter((fa) => !signedIds.has(fa.player.playerId))
+    .sort((left, right) => compareIds(left.player.playerId, right.player.playerId));
+  session.unsignedPlayerIds = unsigned.map((fa) => fa.player.playerId);
   if (session.waves.length >= OFFSEASON_WAVE_ORDER.length) {
     session.stage = 'completed';
     session.completed = true;
     session.pendingOptions = [];
+    // Flush unsigned players into the persistent free-agent pool immediately
+    // so annual progression ages, develops/regresses, and retires them.
+    for (const fa of unsigned) {
+      addPlayerToFreeAgentPool(state, {
+        ...fa.player,
+        rosterSlot: 'standard' as const,
+        tenDayExpiresAtSlot: null,
+        consecutiveTenDayStints: 0,
+        tenDayTeamId: null,
+      });
+    }
   }
 }
 
@@ -369,7 +382,7 @@ export function _advanceOneFreeAgencyDay(
   const stillRemaining = _waveCandidates(state, session, wave).filter((fa) => !nextProcessed.has(fa.player.playerId));
   let waveCompleted = false;
   if (stillRemaining.length === 0) {
-    completeWave(session, wave, progress, progress.processedCount);
+    completeWave(state, session, wave, progress, progress.processedCount);
     waveCompleted = true;
   }
   syncUniverseCoaching(state);

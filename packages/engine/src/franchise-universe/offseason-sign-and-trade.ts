@@ -22,6 +22,7 @@ import {
 } from '../offseason/index.ts';
 import { universeTradeVerdict } from './trade-tools.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
+import { restorePlayerHealthToTeam } from './roster.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { universeTeamPayrollDollars, signAndTradeHardCapLock, upsertHardCapLock } from './hard-cap.ts';
@@ -314,8 +315,10 @@ export function executeUniverseSignAndTrade(
   for (const playerId of outgoingPlayerIds) {
     const player = state.players.find((entry) => entry.playerId === playerId);
     if (player !== undefined) {
+      const fromTeamId = player.teamId;
       player.starPatience = universePatienceAfterTeamMove(player.starPatience);
       player.teamId = incumbentTeamId as FranchiseId;
+      restorePlayerHealthToTeam(state, incumbentTeamId, player.playerId, fromTeamId);
     }
   }
   for (const assetId of outgoingAssetIds) {
@@ -346,6 +349,7 @@ export function executeUniverseSignAndTrade(
   });
   session.signings.push(signing);
   state.players.push(_computeSignedPlayer(fa, state.userTeamId, offer, _nextSeasonKeyOf(state)));
+  restorePlayerHealthToTeam(state, state.userTeamId, fa.player.playerId, fa.incumbentTeamId);
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
   upsertHardCapLock(state, signAndTradeHardCapLock(state));
   session.dailySignings = [

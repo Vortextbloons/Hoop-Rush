@@ -461,16 +461,6 @@ export function advanceUniverseProgression(
   const regularStatsRows = universeRegularStatsRows(state);
   const regularStatsByPlayer = new Map(regularStatsRows.map((row) => [row.playerId, row] as const));
   const hasRegularStatsSnapshot = regularStatsRows.length > 0;
-  const regularGamesByTeam = new Map<string, number>();
-  for (const game of state.season.games) {
-    if (game.phase !== 'regular') continue;
-    regularGamesByTeam.set(game.homeTeamId, (regularGamesByTeam.get(game.homeTeamId) ?? 0) + 1);
-    regularGamesByTeam.set(game.awayTeamId, (regularGamesByTeam.get(game.awayTeamId) ?? 0) + 1);
-  }
-  const regularMaxGamesByTeam = new Map<string, number>();
-  for (const row of regularStatsRows) {
-    regularMaxGamesByTeam.set(row.teamId, Math.max(regularMaxGamesByTeam.get(row.teamId) ?? 0, row.gamesPlayed));
-  }
   const impactByPlayer = new Map(buildUniverseLeagueImpact(state).rows.map((row) => [row.player.playerId, row] as const));
   const seasonIndex = Math.max(0, state.seasonYear - state.header.startedSeasonYear);
   const retirements: UniverseRetirementRecord[] = [];
@@ -501,13 +491,6 @@ export function advanceUniverseProgression(
       usageLeaderByTeam.set(entry.teamId, entry.playerId);
     }
   }
-  const teamRegularGamesFor = (teamId: string): number => {
-    const scheduled = regularGamesByTeam.get(teamId);
-    if (scheduled !== undefined && scheduled > 0) return Math.min(82, scheduled);
-    const maxFromStats = regularMaxGamesByTeam.get(teamId);
-    if (maxFromStats !== undefined && maxFromStats > 0) return Math.min(82, maxFromStats);
-    return 0;
-  };
   const thermostat = leagueTalentThermostat(state.players);
   const isUserTeam = (player: UniversePlayer): boolean => player.teamId === state.userTeamId;
 
@@ -532,7 +515,6 @@ export function advanceUniverseProgression(
       continue;
     }
     const regularStats = regularStatsByPlayer.get(player.playerId);
-    const teamRegularGames = teamRegularGamesFor(player.teamId);
     // Minutes actually played drive development. A zero-appearance season
     // (including a player omitted by the box-score accumulator when a
     // regular-season snapshot exists) earns only capped practice reps.
@@ -545,8 +527,9 @@ export function advanceUniverseProgression(
           ? regularStats.seconds / 60 / regularStats.gamesPlayed
           : clamp(minutesBaselineOf(player) * 0.35, 0, 8);
     const minutesPerGame = clamp(Math.round(minutes * 10) / 10, 0, 48);
-    const gamesMissedThisSeason =
-      hasRegularStatsSnapshot && teamRegularGames > 0 ? Math.max(0, teamRegularGames - (regularStats?.gamesPlayed ?? 0)) : 0;
+    // Physical injury absences (from the medical record) drive lost-summer
+    // growth penalties and durability loss — healthy coach DNPs do not.
+    const injuryGamesMissed = Math.max(0, healthEntry?.gamesMissed ?? 0);
     const role: ProgressionRole = progressionRoleOf(player.summaryRatings.overallRating, minutesPerGame);
     const careerSeed = universeProgressionCareerSeed(state.runSeed, player.playerId);
     const mentorshipLevel = mentorshipFor(state, player);
@@ -646,7 +629,7 @@ export function advanceUniverseProgression(
     ) {
       growthScale *= 0.65;
     }
-    if (player.age <= 26 && gamesMissedThisSeason >= 18) growthScale *= 0.55;
+    if (player.age <= 26 && injuryGamesMissed >= 18) growthScale *= 0.55;
     const growthScaledRatings = applyGrowthScaleToRatings({
       ratings: identityRatings,
       familyDeltas: last.familyDeltas,
@@ -729,7 +712,7 @@ export function advanceUniverseProgression(
     const isIronman = player.identity?.traits.includes('iron-man') === true;
     const durabilityLoss =
       (last.age >= 32 && !(isIronman && last.age <= 35 && last.age % 2 === 1) ? 1 : 0) +
-      (gamesMissedThisSeason >= 25 && last.age <= 30 ? 1 : 0);
+      (injuryGamesMissed >= 25 && last.age <= 30 ? 1 : 0);
     const nextDurability = { ...player.durability, rating: clamp(Math.round(player.durability.rating - durabilityLoss), 45, 95) };
 
     progressed += 1;

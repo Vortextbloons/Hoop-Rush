@@ -42,11 +42,29 @@ export function hardCapLimitDollarsForLock(rules: OffseasonCapRules, lock: Unive
   return lock.hardCap === 'second-apron' ? rules.secondApronDollars : rules.firstApronDollars;
 }
 
-export function universeTeamPayrollDollars(state: Pick<UniverseState, 'players' | 'buyouts' | 'seasonKey'>, teamId: string): number {
-  const salaries = state.players.reduce((sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum), 0);
-  const deadMoney = state.buyouts
-    .filter((buyout) => buyout.teamId === teamId && buyout.seasonKey === state.seasonKey)
+export function universeTargetCapSeasonKey(
+  state: Pick<UniverseState, 'seasonYear' | 'seasonKey'> & { readonly phase?: UniverseState['phase'] },
+): UniverseState['seasonKey'] {
+  return state.phase === 'options-extensions-fa' ? seasonKeyForYear(state.seasonYear + 1) : state.seasonKey;
+}
+
+export function deadMoneyDueForSeason(
+  state: Pick<UniverseState, 'buyouts'>,
+  teamId: string,
+  seasonKey: UniverseState['seasonKey'],
+): number {
+  return state.buyouts
+    .filter((buyout) => buyout.teamId === teamId && buyout.seasonKey === seasonKey)
     .reduce((sum, buyout) => sum + buyout.dueThisSeasonDollars, 0);
+}
+
+export function universeTeamPayrollDollars(
+  state: Pick<UniverseState, 'players' | 'buyouts' | 'seasonKey' | 'seasonYear'> & { readonly phase?: UniverseState['phase'] },
+  teamId: string,
+): number {
+  const targetSeasonKey = universeTargetCapSeasonKey(state);
+  const salaries = state.players.reduce((sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum), 0);
+  const deadMoney = deadMoneyDueForSeason(state, teamId, targetSeasonKey);
   return salaries + deadMoney;
 }
 

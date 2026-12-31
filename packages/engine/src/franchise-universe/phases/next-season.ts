@@ -1,6 +1,7 @@
 import {
   UNIVERSE_MAX_ROSTER_SIZE,
   UNIVERSE_MIN_ROSTER_SIZE,
+  type FranchiseTimeline,
   type UniversePlayer,
   type UniverseSeasonArchive,
   type UniverseState,
@@ -14,6 +15,7 @@ import { createUniverseReplacementPlayer } from '../replacement-player.ts';
 import { pruneHardCapLocksForSeason, syncSecondApronPickFreezes } from '../hard-cap.ts';
 import { freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
+import { universeCpuTimelineForTeam } from '../game-plan.ts';
 import { UNIVERSE_FREE_AGENT_HEALTH_KEY, addPlayerToFreeAgentPool, rosterSlotOf } from '../roster.ts';
 import { expireUniverseIncomingOffers } from '../trade-tools.ts';
 import { emptySeasonState, ensureFutureDraftAssets, syncUniverseCoaching } from '../state.ts';
@@ -48,16 +50,46 @@ export interface UniverseRollSummary {
   readonly replacementCount: number;
 }
 
-function retentionScoreForCut(player: UniversePlayer, roster: readonly UniversePlayer[]): number {
+function retentionScoreForCut(
+  player: UniversePlayer,
+  roster: readonly UniversePlayer[],
+  timeline: FranchiseTimeline,
+): number {
   const overall = player.summaryRatings.overallRating;
   const potentialHeadroom = Math.max(0, player.potentialOverall - overall);
-  const youthBonus = player.age <= 22 ? 6 : player.age <= 25 ? 3 : player.age >= 33 ? -3 : 0;
-  const rookieBonus = player.isRookie || player.contract.rookieScale ? 4 : 0;
-  const contractYearsBonus = Math.max(0, player.contract.yearsRemaining - 1) * 1.5;
+  const rebuilding = timeline === 'full-tank' || timeline === 'soft-retool';
+  const contending = timeline === 'all-in-contender';
+  const youthBonus = rebuilding
+    ? player.age <= 22
+      ? 9
+      : player.age <= 25
+        ? 4.5
+        : player.age >= 32
+          ? -4
+          : 0
+    : contending
+      ? player.age <= 22
+        ? 1
+        : player.age >= 27 && player.age <= 32
+          ? 2
+          : 0
+      : player.age <= 22
+        ? 4
+        : player.age <= 25
+          ? 2
+          : player.age >= 33
+            ? -2
+            : 0;
+  const potentialWeight = rebuilding ? 0.55 : contending ? 0.12 : 0.3;
+  const rookieBonus = player.isRookie || player.contract.rookieScale ? (rebuilding ? 5 : contending ? 1.5 : 3) : 0;
   const samePosCount = roster.filter((other) => other.positions.primary === player.positions.primary).length;
   const scarcityBonus = samePosCount <= 2 ? 2.5 : samePosCount >= 5 ? -1.5 : 0;
-  const costPenalty = Math.min(4, player.contract.salaryDollars / 15_000_000);
-  return overall + potentialHeadroom * 0.45 + youthBonus + rookieBonus + contractYearsBonus + scarcityBonus - costPenalty * 0.35;
+  // Multi-year deals are assets only for young players or strong contributors;
+  // extra years on a declining low-overall vet are a negative.
+  const extraYears = Math.max(0, player.contract.yearsRemaining - 1);
+  const contractValueAdjust = player.age <= 25 || overall >= 78 ? extraYears * 0.75 : -extraYears * 0.5;
+  const costPenalty = Math.min(4, player.contract.salaryDollars / 15_000_000) * 0.35;
+  return overall + potentialHeadroom * potentialWeight + youthBonus + rookieBonus + scarcityBonus + contractValueAdjust - costPenalty;
 }
 
 function enforceRosterBounds(
@@ -102,10 +134,13 @@ function enforceRosterBounds(
       standard.push(replacement);
       replacementCount += 1;
     }
+    const teamPlanTimeline =
+      state.livingAi?.plans.find((entry) => entry.teamId === team.teamId)?.timeline ?? universeCpuTimelineForTeam(state, team.teamId);
     while (standard.length > UNIVERSE_MAX_ROSTER_SIZE) {
       const sorted = [...standard].sort(
         (left, right) =>
-          retentionScoreForCut(left, standard) - retentionScoreForCut(right, standard) || compareIds(left.playerId, right.playerId),
+          retentionScoreForCut(left, standard, teamPlanTimeline) - retentionScoreForCut(right, standard, teamPlanTimeline) ||
+          compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;
@@ -117,7 +152,8 @@ function enforceRosterBounds(
     while (twoWays.length > 2) {
       const sorted = [...twoWays].sort(
         (left, right) =>
-          retentionScoreForCut(left, roster) - retentionScoreForCut(right, roster) || compareIds(left.playerId, right.playerId),
+          retentionScoreForCut(left, roster, teamPlanTimeline) - retentionScoreForCut(right, roster, teamPlanTimeline) ||
+          compareIds(left.playerId, right.playerId),
       );
       const cut = sorted[0];
       if (cut === undefined) break;

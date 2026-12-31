@@ -13,7 +13,12 @@ import {
   type UniverseState,
 } from '@hoop-rush/data-contracts';
 import { contractSalaryScheduleDollars, offseasonCapRulesFor } from '../offseason/index.ts';
-import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
+import {
+  deadMoneyDueForSeason,
+  universeHardCapViolationMessage,
+  universeTargetCapSeasonKey,
+  universeTeamPayrollDollars,
+} from './hard-cap.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
@@ -146,11 +151,9 @@ export function buyoutTermsFor(player: UniversePlayer, negotiated: boolean, stat
   return { remainingGuaranteedDollars, buyoutDollars, dueThisSeasonDollars, futureYears };
 }
 
-/** Dead money due this season for one team (counts toward payroll). */
+/** Dead money due for the active cap season (upcoming year during offseason free agency). */
 export function deadMoneyDueThisSeason(state: UniverseState, teamId: string): number {
-  return state.buyouts
-    .filter((buyout) => buyout.teamId === teamId && buyout.seasonKey === state.seasonKey)
-    .reduce((sum, buyout) => sum + buyout.dueThisSeasonDollars, 0);
+  return deadMoneyDueForSeason(state, teamId, universeTargetCapSeasonKey(state));
 }
 
 /** Move a player's medical record into the persistent free-agent pool bucket. */
@@ -209,13 +212,36 @@ export function restorePlayerHealthToTeam(
   }
 }
 
-/** Trim buyout history to 200 entries without ever discarding active or future-season obligations. */
+/** Trim buyout history to 200 entries without ever losing active or future-season dollar obligations. */
 function pruneBuyoutLedger(buyouts: UniverseBuyout[], activeSeasonKey: UniverseState['seasonKey']): UniverseBuyout[] {
   if (buyouts.length <= 200) return buyouts;
-  const activeOrFuture = buyouts.filter((entry) => entry.seasonKey >= activeSeasonKey);
+  let activeOrFuture = buyouts.filter((entry) => entry.seasonKey >= activeSeasonKey);
   const historical = buyouts.filter((entry) => entry.seasonKey < activeSeasonKey);
+  if (activeOrFuture.length > 200) {
+    // Collapse active/future entries by (teamId, seasonKey) so every dollar
+    // obligation stays accounted for even when individual entries exceed 200.
+    const collapsed = new Map<string, UniverseBuyout>();
+    for (const entry of activeOrFuture) {
+      const key = `${entry.teamId}:${entry.seasonKey}`;
+      const existing = collapsed.get(key);
+      if (existing === undefined) {
+        collapsed.set(key, { ...entry });
+      } else {
+        collapsed.set(key, {
+          ...existing,
+          displayName: 'Multiple buyouts',
+          negotiated: existing.negotiated && entry.negotiated,
+          remainingGuaranteedDollars: existing.remainingGuaranteedDollars + entry.remainingGuaranteedDollars,
+          buyoutDollars: existing.buyoutDollars + entry.buyoutDollars,
+          dueThisSeasonDollars: existing.dueThisSeasonDollars + entry.dueThisSeasonDollars,
+        });
+      }
+    }
+    activeOrFuture = [...collapsed.values()];
+  }
   const remainingSlots = Math.max(0, 200 - activeOrFuture.length);
-  return [...historical.slice(-remainingSlots), ...activeOrFuture].slice(0, 200);
+  const keptHistorical = remainingSlots > 0 ? historical.slice(-remainingSlots) : [];
+  return [...keptHistorical, ...activeOrFuture].slice(0, 200);
 }
 
 /** Move a player out of the league roster into the unsigned pool while preserving medical state. */
@@ -308,6 +334,9 @@ export function signFreeAgentToTeam(input: {
   const player = state.freeAgentPlayers[poolIndex];
   if (poolIndex < 0 || player === undefined) {
     throw new Error(`hot seat roster: ${playerId} is not an unsigned free agent`);
+  }
+  if (state.season.health[UNIVERSE_FREE_AGENT_HEALTH_KEY]?.players[player.playerId]?.careerEnding === true) {
+    throw new Error(`hot seat roster: ${player.displayName} suffered a career-ending injury and cannot be signed`);
   }
   const counts = rosterCountsForTeam(state, teamId);
   const previousTeamId = player.teamId;

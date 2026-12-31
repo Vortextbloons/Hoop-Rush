@@ -18,7 +18,8 @@ import { ensureUniverseAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
 import { applyUniverseStarPatience, universePatienceAfterTeamMove, universePlayoffResultsByTeam } from '../patience.ts';
-import { restorePlayerHealthToTeam } from '../roster.ts';
+import { addPlayerToFreeAgentPool, restorePlayerHealthToTeam } from '../roster.ts';
+import { universeHardCapViolationMessage, universeTeamPayrollDollars } from '../hard-cap.ts';
 import { runUniverseOffseasonAiTrades } from '../ai-gm.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { universeOffseasonSeed } from '../seeds.ts';
@@ -156,15 +157,61 @@ export function advanceUniverseOffseason(state: UniverseState): {
       nextPlayers.push(injuredPlayer);
     }
   }
+  const priorPlayers = [...state.players];
   const keptIds = new Set(nextPlayers.map((player) => player.playerId as string));
-  const removedIds = state.players
-    .filter((player) => !keptIds.has(player.playerId) && finalById.get(player.playerId) === undefined)
-    .map((player) => player.playerId);
+  const unsignedPlayers = priorPlayers
+    .filter((player) => !keptIds.has(player.playerId) && !careerEndingIds.has(player.playerId))
+    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  const removedIds = unsignedPlayers.map((player) => player.playerId);
   state.players = nextPlayers.sort((left, right) => compareIds(left.playerId, right.playerId));
+  // Enforce hard-cap parity on any RFA match returned by the direct simulation
+  // path: if matching violates the incumbent's upcoming-season lock, honor
+  // the runner-up offer when present.
+  const validatedSignings = result.signings.map((entry) => {
+    if (!entry.reason.startsWith('Restricted Free Agent:')) return entry;
+    const incumbentRosterPlayer = state.players.find((p) => p.playerId === entry.playerId);
+    if (incumbentRosterPlayer === undefined || incumbentRosterPlayer.teamId !== entry.incumbentTeamId) return entry;
+    const projectedPayroll = universeTeamPayrollDollars(state, entry.incumbentTeamId);
+    if (universeHardCapViolationMessage(state, entry.incumbentTeamId, projectedPayroll) === null) return entry;
+    if (entry.runnerUpTeamId !== null && entry.runnerUpContract !== null) {
+      const fromTeamId = incumbentRosterPlayer.teamId;
+      incumbentRosterPlayer.teamId = entry.runnerUpTeamId;
+      incumbentRosterPlayer.contract = contractForPlayer({
+        existing: incumbentRosterPlayer.contract,
+        finalSalaryDollars: entry.runnerUpContract.firstYearSalaryDollars,
+        finalYearsRemaining: entry.runnerUpContract.years,
+        nextSeasonKey,
+        signing: { ...entry, teamId: entry.runnerUpTeamId, contract: entry.runnerUpContract },
+        rookieScale: entry.runnerUpContract.contractType === 'rookie-scale',
+        birdRights: entry.runnerUpContract.contractType === 'bird-rights',
+      });
+      restorePlayerHealthToTeam(state, entry.runnerUpTeamId, incumbentRosterPlayer.playerId, fromTeamId);
+      return {
+        ...entry,
+        teamId: entry.runnerUpTeamId,
+        teamName: entry.runnerUpTeamName ?? entry.runnerUpTeamId,
+        contract: entry.runnerUpContract,
+        reason: `Signed with ${entry.runnerUpTeamName ?? entry.runnerUpTeamId} (incumbent could not match under hard cap).`,
+      };
+    }
+    return entry;
+  });
+  state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
+  // Move every unsigned player into the persistent free-agent pool right away
+  // so annual progression ages them and none disappear at rollover.
+  for (const player of unsignedPlayers) {
+    addPlayerToFreeAgentPool(state, {
+      ...player,
+      rosterSlot: 'standard' as const,
+      tenDayExpiresAtSlot: null,
+      consecutiveTenDayStints: 0,
+      tenDayTeamId: null,
+    });
+  }
   state.offseason = {
     optionDecisions: result.optionDecisions.map((entry) => ({ ...entry })),
     extensions: result.extensions.map((entry) => ({ ...entry })),
-    signings: result.signings.map((entry) => ({ ...entry })),
+    signings: validatedSignings.map((entry) => ({ ...entry })),
     waves: result.waves.map((entry) => ({ ...entry })),
     expiredPlayerIds: result.expiredPlayerIds as PlayerId[],
     unsignedPlayerIds: [...new Set([...(result.unsignedPlayerIds as PlayerId[]), ...removedIds])].sort(compareIds),

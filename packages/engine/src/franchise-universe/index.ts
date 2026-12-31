@@ -325,6 +325,7 @@ export {
   rosterSlotOf,
   rotationOptionsForState,
   signFreeAgentToTeam,
+  twoWayConversionReason,
   twoWayEligibilityReason,
   twoWayGamesPlayedForTeam,
   waivePlayerFromTeam,

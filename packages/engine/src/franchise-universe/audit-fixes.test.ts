@@ -20,10 +20,13 @@ import {
   signFreeAgentToTeam,
   waivePlayerFromTeam,
 } from './roster.ts';
-import { startUniverseOffseason } from './offseason-session.ts';
+import { startUniverseOffseason, advanceUniverseFreeAgencyDay } from './offseason-session.ts';
+import { _payscaleForTeam } from './offseason-session-support.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
+import { advanceUniverseOffseason } from './phases/offseason.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { advanceUniverseNextSeason } from './phases/next-season.ts';
+import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('franchise-universe-audit-fixes'));
@@ -242,5 +245,299 @@ describe('franchise universe audit fixes', () => {
     expect(rolled.roll?.cutCount).toBe(1);
     expect(state.players.some((player) => player.playerId === 'extra-0')).toBe(true);
     expect(state.freeAgentPlayers.some((player) => player.playerId === 'extra-1')).toBe(true);
+  });
+
+  test('offseason cap sheet and payroll use upcoming-season dead money after late-season buyout', () => {
+    const state = buildMinimalLeague(2026);
+    state.phase = 'regular-season';
+    state.season.completedRegularSlots = 81;
+    const star = state.players.find((player) => player.teamId === state.userTeamId)!;
+    star.contract = {
+      ...star.contract,
+      salaryDollars: 30_000_000,
+      yearsRemaining: 4,
+      salaryScheduleDollars: [30_000_000, 31_000_000, 32_000_000, 33_000_000],
+    };
+    waivePlayerFromTeam({ state, teamId: state.userTeamId, playerId: star.playerId, negotiated: true });
+    expect(deadMoneyDueThisSeason(state, state.userTeamId)).toBe(Math.round(30_000_000 * 0.85 * 0.05));
+
+    // Enter offseason for 2027-28 contracts
+    state.phase = 'options-extensions-fa';
+    const session = startUniverseOffseason(state);
+    const expected2027DeadMoney = Math.round(31_000_000 * 0.85);
+    expect(deadMoneyDueThisSeason(state, state.userTeamId)).toBe(expected2027DeadMoney);
+    const payscale = _payscaleForTeam(state, session, state.userTeamId);
+    expect(payscale.capSheet.deadMoneyDollars).toBe(expected2027DeadMoney);
+    const rosterSalaries = state.players.filter((p) => p.teamId === state.userTeamId).reduce((sum, p) => sum + p.contract.salaryDollars, 0);
+    expect(universeTeamPayrollDollars(state, state.userTeamId)).toBe(rosterSalaries + expected2027DeadMoney);
+  });
+
+  test('interactive and delegated offseasons preserve and age unsigned players through rollover', () => {
+    // Interactive path
+    const interactive = buildMinimalLeague(2026);
+    for (let i = 0; i < 10; i += 1) {
+      interactive.players.push(
+        makePlayer({
+          id: `int-exp-${String(i)}`,
+          teamId: interactive.userTeamId,
+          seasonYear: 2026,
+          position: POSITIONS[i % POSITIONS.length]!,
+          age: 23,
+          overall: 62,
+          yearsRemaining: 1,
+          salaryDollars: 2_000_000,
+        }),
+      );
+    }
+    const priorInteractiveCount = interactive.players.length;
+    interactive.phase = 'options-extensions-fa';
+    startUniverseOffseason(interactive);
+    interactive.offseason!.stage = 'free-agency';
+    for (let guard = 0; guard < 20 && !interactive.offseason!.completed; guard += 1) {
+      advanceUniverseFreeAgencyDay(interactive);
+    }
+    expect(interactive.offseason!.completed).toBe(true);
+    const intUnsigned = interactive.offseason!.unsignedPlayerIds;
+    expect(intUnsigned.length).toBeGreaterThan(0);
+    for (const id of intUnsigned) {
+      expect(interactive.freeAgentPlayers.some((p) => p.playerId === id)).toBe(true);
+    }
+    const intProg = advanceUniverseProgression(interactive);
+    const intRetiredIds = new Set(intProg.retirements.map((r) => r.playerId as string));
+    for (const id of intUnsigned) {
+      if (intRetiredIds.has(id)) continue;
+      const fa = interactive.freeAgentPlayers.find((p) => p.playerId === id);
+      expect(fa?.age).toBe(24);
+    }
+    advanceUniverseNextSeason(interactive);
+    expect(interactive.players.length + interactive.freeAgentPlayers.length + intRetiredIds.size).toBeGreaterThanOrEqual(
+      priorInteractiveCount,
+    );
+
+    // Direct/delegated path
+    const delegated = buildMinimalLeague(2026);
+    for (let i = 0; i < 10; i += 1) {
+      delegated.players.push(
+        makePlayer({
+          id: `del-exp-${String(i)}`,
+          teamId: delegated.userTeamId,
+          seasonYear: 2026,
+          position: POSITIONS[i % POSITIONS.length]!,
+          age: 23,
+          overall: 62,
+          yearsRemaining: 1,
+          salaryDollars: 2_000_000,
+        }),
+      );
+    }
+    const priorDelegatedIds = new Set(delegated.players.map((p) => p.playerId as string));
+    delegated.phase = 'options-extensions-fa';
+    advanceUniverseOffseason(delegated);
+    const delUnsigned = delegated.offseason!.unsignedPlayerIds;
+    expect(delUnsigned.length).toBeGreaterThan(0);
+    for (const id of delUnsigned) {
+      expect(delegated.freeAgentPlayers.some((p) => p.playerId === id)).toBe(true);
+    }
+    const delProg = advanceUniverseProgression(delegated);
+    const delRetiredIds = new Set(delProg.retirements.map((r) => r.playerId as string));
+    for (const id of delUnsigned) {
+      if (delRetiredIds.has(id)) continue;
+      const fa = delegated.freeAgentPlayers.find((p) => p.playerId === id);
+      expect(fa?.age).toBe(24);
+    }
+    advanceUniverseNextSeason(delegated);
+    const accountedIds = new Set([
+      ...delegated.players.map((p) => p.playerId as string),
+      ...delegated.freeAgentPlayers.map((p) => p.playerId as string),
+      ...delRetiredIds,
+    ]);
+    for (const id of priorDelegatedIds) {
+      expect(accountedIds.has(id)).toBe(true);
+    }
+  });
+
+  test('career-ending waived player cannot be re-signed from unsigned pool', () => {
+    const state = buildMinimalLeague();
+    const star = state.players.find((player) => player.teamId === state.userTeamId)!;
+    state.season.health[state.userTeamId]!.players[star.playerId] = {
+      playerId: star.playerId,
+      fatigue: 10,
+      injuryGamesRemaining: 82,
+      injuryLabel: 'Achilles rupture',
+      injurySeverity: 'season-ending',
+      careerEnding: true,
+      gamesMissed: 30,
+      totalMinutes: 400,
+      gamesPlayed: 15,
+    };
+    waivePlayerFromTeam({ state, teamId: state.userTeamId, playerId: star.playerId, negotiated: false });
+    expect(() =>
+      signFreeAgentToTeam({ state, teamId: state.userTeamId, playerId: star.playerId, contractKind: 'standard-minimum', years: 1 }),
+    ).toThrow(/career-ending injury/i);
+  });
+
+  test('buyout ledger collapses past 200 entries without losing active or future dollar obligations', () => {
+    const state = buildMinimalLeague(2026);
+    const historicalTeam = state.teams[1]!.teamId;
+    state.buyouts = Array.from({ length: 199 }, (_, index) => ({
+      buyoutId: `old-${String(index)}`,
+      teamId: historicalTeam,
+      playerId: playerIdSchema.parse(`old-p-${String(index)}`),
+      displayName: `Old ${String(index)}`,
+      seasonKey: seasonKeyForYear(2026),
+      slot: 1,
+      negotiated: false,
+      remainingGuaranteedDollars: 100_000,
+      buyoutDollars: 100_000,
+      dueThisSeasonDollars: 100_000,
+    }));
+    const star = state.players.find((player) => player.teamId === state.userTeamId)!;
+    star.contract = { ...star.contract, salaryDollars: 20_000_000, yearsRemaining: 2, salaryScheduleDollars: [20_000_000, 22_000_000] };
+    const terms = buyoutTermsFor(star, true, state);
+    waivePlayerFromTeam({ state, teamId: state.userTeamId, playerId: star.playerId, negotiated: true });
+    expect(state.buyouts.length).toBeLessThanOrEqual(200);
+    expect(deadMoneyDueThisSeason(state, state.userTeamId)).toBe(terms.dueThisSeasonDollars);
+    expect(deadMoneyDueThisSeason(state, historicalTeam)).toBe(19_900_000);
+    const future2027Total = state.buyouts
+      .filter((b) => b.teamId === state.userTeamId && b.seasonKey === seasonKeyForYear(2027))
+      .reduce((sum, b) => sum + b.dueThisSeasonDollars, 0);
+    expect(future2027Total).toBe(terms.futureYears[0]!.dueDollars);
+    expect(universeStateSchema.safeParse(state).success).toBe(true);
+  });
+
+  test('healthy reserve with 30 DNPs takes no injury durability loss in progression', () => {
+    const state = buildMinimalLeague(2026);
+    const reserve = state.players.find((player) => player.teamId === state.userTeamId)!;
+    reserve.age = 24;
+    const startingDurability = reserve.durability.rating;
+    state.season.health[state.userTeamId]!.players[reserve.playerId] = {
+      playerId: reserve.playerId,
+      fatigue: 5,
+      injuryGamesRemaining: 0,
+      injuryLabel: null,
+      gamesMissed: 0,
+      totalMinutes: 500,
+      gamesPlayed: 52,
+    };
+    state.season.regularPlayerStats = [
+      {
+        playerId: reserve.playerId,
+        teamId: state.userTeamId,
+        gamesPlayed: 52,
+        starts: 0,
+        seconds: 30_000,
+        points: 200,
+        rebounds: 80,
+        offRebounds: 20,
+        assists: 40,
+        steals: 10,
+        blocks: 5,
+        turnovers: 20,
+        fouls: 40,
+        fgm: 80,
+        fga: 180,
+        tpm: 20,
+        tpa: 60,
+        ftm: 20,
+        fta: 25,
+      },
+    ];
+    advanceUniverseProgression(state);
+    const after = state.players.find((player) => player.playerId === reserve.playerId)!;
+    expect(after.durability.rating).toBe(startingDurability);
+  });
+
+  test('timeline-aware rollover cuts keep vets on contenders and prospects on rebuilders', () => {
+    const makeScenario = (timeline: 'all-in-contender' | 'full-tank') => {
+      const state = buildMinimalLeague(2026);
+      state.livingAi = {
+        seasonYear: 2026,
+        plans: [
+          {
+            teamId: state.userTeamId,
+            timeline,
+            baseTimeline: timeline,
+            gmPersonality: 'analytics-lab',
+            targetWindow: timeline === 'full-tank' ? 'sell' : 'buy',
+            need: 'best-available',
+            replacementPlayerIds: [],
+            shutdownPlayerIds: [],
+            developmentPlayerId: null,
+            rotationSize: 9,
+            pivoted: false,
+            pivotNote: null,
+            tradeCount: 0,
+            winPct: timeline === 'full-tank' ? 0.25 : 0.72,
+            last10Pct: timeline === 'full-tank' ? 0.2 : 0.8,
+          },
+        ],
+        recentTransactions: [],
+      } as unknown as NonNullable<UniverseState['livingAi']>;
+      const base = state.players.filter((p) => p.teamId === state.userTeamId);
+      for (const p of base) {
+        p.summaryRatings.overallRating = 80;
+        p.contract = { ...p.contract, yearsRemaining: 2, signedSeasonKey: seasonKeyForYear(2027) };
+      }
+      const prospect = makePlayer({
+        id: 'prospect',
+        teamId: state.userTeamId,
+        seasonYear: 2026,
+        position: 'SF',
+        age: 20,
+        overall: 60,
+        yearsRemaining: 3,
+        salaryDollars: 3_000_000,
+      });
+      prospect.summaryRatings.overallRating = 60;
+      prospect.potentialOverall = 85;
+      prospect.isRookie = true;
+      prospect.contract = { ...prospect.contract, rookieScale: true, signedSeasonKey: seasonKeyForYear(2027) };
+      const vet = makePlayer({
+        id: 'vet-rot',
+        teamId: state.userTeamId,
+        seasonYear: 2026,
+        position: 'SF',
+        age: 34,
+        overall: 74,
+        yearsRemaining: 1,
+        salaryDollars: 10_000_000,
+      });
+      vet.summaryRatings.overallRating = 74;
+      vet.potentialOverall = 74;
+      vet.contract = { ...vet.contract, yearsRemaining: 2, signedSeasonKey: seasonKeyForYear(2027) };
+      const fill1 = makePlayer({
+        id: 'fill-1',
+        teamId: state.userTeamId,
+        seasonYear: 2026,
+        position: 'PG',
+        age: 26,
+        overall: 80,
+        yearsRemaining: 2,
+      });
+      fill1.summaryRatings.overallRating = 80;
+      fill1.contract = { ...fill1.contract, signedSeasonKey: seasonKeyForYear(2027) };
+      const fill2 = makePlayer({
+        id: 'fill-2',
+        teamId: state.userTeamId,
+        seasonYear: 2026,
+        position: 'SG',
+        age: 26,
+        overall: 80,
+        yearsRemaining: 2,
+      });
+      fill2.summaryRatings.overallRating = 80;
+      fill2.contract = { ...fill2.contract, signedSeasonKey: seasonKeyForYear(2027) };
+      state.players.push(prospect, vet, fill1, fill2);
+      advanceUniverseNextSeason(state);
+      return state;
+    };
+
+    const contender = makeScenario('all-in-contender');
+    expect(contender.players.some((p) => p.playerId === 'vet-rot')).toBe(true);
+    expect(contender.freeAgentPlayers.some((p) => p.playerId === 'prospect')).toBe(true);
+
+    const rebuilder = makeScenario('full-tank');
+    expect(rebuilder.players.some((p) => p.playerId === 'prospect')).toBe(true);
+    expect(rebuilder.freeAgentPlayers.some((p) => p.playerId === 'vet-rot')).toBe(true);
   });
 });

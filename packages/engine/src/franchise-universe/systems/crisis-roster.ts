@@ -9,8 +9,8 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createUniverseReplacementPlayer } from '../replacement-player.ts';
-import { universeVeteranMinimumDollarsForState, rosterCountsForTeam, signFreeAgentToTeam } from '../roster.ts';
-import { emptyUniversePlayerHealth, normalizeUniversePlayerHealth } from '../health.ts';
+import { restorePlayerHealthToTeam, universeVeteranMinimumDollarsForState, rosterCountsForTeam, signFreeAgentToTeam } from '../roster.ts';
+import { normalizeUniversePlayerHealth } from '../health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
 import { compareIds, round1, teamRoster } from './util.ts';
@@ -348,18 +348,10 @@ function directHardshipSigning(input: {
       signedSeasonKey: state.seasonKey,
     },
   };
+  const previousTeamId = player.teamId;
   state.players.push(signed);
   state.players.sort((left, right) => compareIds(left.playerId, right.playerId));
-  let teamHealth = state.season.health[teamId];
-  if (teamHealth === undefined) {
-    teamHealth = { teamId: teamId as FranchiseId, players: {}, trainingLoad: 20 };
-    state.season.health[teamId] = teamHealth;
-  }
-  if (teamHealth.players[player.playerId] === undefined) {
-    teamHealth.players[player.playerId] = normalizeUniversePlayerHealth(
-      emptyUniversePlayerHealth(player.playerId as UniversePlayer['playerId']),
-    );
-  }
+  restorePlayerHealthToTeam(state, teamId, player.playerId, previousTeamId);
 }
 
 function resetSeasonIfNeeded(teamState: TeamCrisisState, seasonYear: number): void {
