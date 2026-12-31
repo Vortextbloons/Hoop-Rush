@@ -35,7 +35,7 @@ import {
   createSyntheticHotSeatPlayer,
   freezeCompletedHotSeatOutcome,
   HOT_SEAT_GAME_PLAN_SCHEMES,
-  hotSeatCoachingExperimentApplies,
+  universeCoachingExperimentApplies,
   hotSeatGamePlanIsActive,
   hotSeatTeamCoachingFor,
   hotSeatTeamSchemeFor,
@@ -524,8 +524,8 @@ describe('hot seat decisions and interactive systems', () => {
     const secondCpu = cpuTeams[1];
     if (firstCpu === undefined || secondCpu === undefined) throw new Error('missing CPU teams');
     // Fresh saves carry a user plan, so the experiment shapes every game.
-    expect(hotSeatCoachingExperimentApplies(state, firstCpu, state.userTeamId)).toBe(true);
-    expect(hotSeatCoachingExperimentApplies(state, firstCpu, secondCpu)).toBe(true);
+    expect(universeCoachingExperimentApplies(state, firstCpu, state.userTeamId)).toBe(true);
+    expect(universeCoachingExperimentApplies(state, firstCpu, secondCpu)).toBe(true);
     // Legacy saves (no user scheme/prep): CPU staffs still run their systems
     // against each other, while the user's own games stay baseline until
     // they install a plan in the War Room.
@@ -533,9 +533,9 @@ describe('hot seat decisions and interactive systems', () => {
     delete legacy.coaching.schemeId;
     delete legacy.coaching.prepId;
     expect(hotSeatGamePlanIsActive(legacy)).toBe(false);
-    expect(hotSeatCoachingExperimentApplies(legacy, firstCpu, secondCpu)).toBe(true);
-    expect(hotSeatCoachingExperimentApplies(legacy, firstCpu, legacy.userTeamId)).toBe(false);
-    expect(hotSeatCoachingExperimentApplies(legacy, legacy.userTeamId, secondCpu)).toBe(false);
+    expect(universeCoachingExperimentApplies(legacy, firstCpu, secondCpu)).toBe(true);
+    expect(universeCoachingExperimentApplies(legacy, firstCpu, legacy.userTeamId)).toBe(false);
+    expect(universeCoachingExperimentApplies(legacy, legacy.userTeamId, secondCpu)).toBe(false);
   });
 
   test('trade block, pick shopping, and legal counters validate and execute through existing rules', () => {

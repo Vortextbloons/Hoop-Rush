@@ -7,7 +7,7 @@ import type {
 import { createHotSeatFranchiseAiDriver } from './ai-experiment.ts';
 import {
   createHotSeatCoachingExperiment,
-  hotSeatCoachingExperimentApplies,
+  universeCoachingExperimentApplies,
   hotSeatCpuTimelineForTeam,
 } from './game-plan.ts';
 import { hotSeatGameSeed } from './seeds.ts';
@@ -180,7 +180,7 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
       const livingGame = living?.gameExperimentFor?.(input) ?? null;
       let coachingGame: HotSeatRuntimeGameExperiment | null = null;
       if (
-        hotSeatCoachingExperimentApplies(
+        universeCoachingExperimentApplies(
           input.state,
           input.descriptor.homeTeamId,
           input.descriptor.awayTeamId,

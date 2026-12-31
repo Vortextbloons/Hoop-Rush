@@ -70,7 +70,7 @@ import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
 import {
   createHotSeatCoachingExperiment,
-  hotSeatCoachingExperimentApplies,
+  universeCoachingExperimentApplies,
 } from '../game-plan.ts';
 import type {
   HotSeatRuntimeHooks,
@@ -958,7 +958,7 @@ export function simulateHotSeatGame(
     }) ?? null;
   const labGame =
     externalLabGame ??
-    (hotSeatCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)
+    (universeCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)
       ? createHotSeatCoachingExperiment({
           state,
           descriptor,

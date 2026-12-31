@@ -327,7 +327,7 @@ export function hotSeatGamePlanIsActive(state: HotSeatState): boolean {
  * baseline basketball. The user's own games stay baseline until they pick
  * a plan in the War Room, preserving their untouched seeded results.
  */
-export function hotSeatCoachingExperimentApplies(
+export function universeCoachingExperimentApplies(
   state: HotSeatState,
   homeTeamId: string,
   awayTeamId: string,
