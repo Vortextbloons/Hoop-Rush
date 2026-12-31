@@ -23,7 +23,7 @@ All six systems were promoted into shipped gameplay:
 - **Coaching**: production game plans already used the coaching/scheme engine;
   staff market hires now feed head-coach scheme preference, scheme-fit level, and
   assistant/scout prep bonuses through `game-plan.ts`.
-- **Living AI**: `createHotSeatFranchiseAiDriver` runs for standard Hot Seat,
+- **Living AI**: `createUniverseFranchiseAiDriver` runs for standard Hot Seat,
   Franchise, and Fantasy Draft runs while keeping the user team user-controlled.
   Historical challenges stay canonical and omit living AI.
 - **Persisted morale / historical identities**: production `persisted-morale.ts`
@@ -41,14 +41,14 @@ All six systems were promoted into shipped gameplay:
 - **Era fidelity / evolution**: moved to
   `packages/engine/src/franchise/era-fidelity.ts`. Every Hot Seat run reprices
   contracts once on its opening command using era cap shares and position/age
-  curves. The worker and lab runner pass `hotSeatEraProfileForSeason` into the
+  curves. The worker and lab runner pass `universeEraProfileForSeason` into the
   sim, interpolating historical style anchors to the exact season year and
   applying deterministic forward style evolution.
-- **Persistence**: `HotSeatState.franchiseSystems` (optional, additive schema)
+- **Persistence**: `UniverseState.franchiseSystems` (optional, additive schema)
   stores the era reprice marker plus staff and crisis snapshots. Existing saves
   without it initialize systems on their next command. Living AI continues to
-  persist on `HotSeatState.livingAi`.
-- **Runtime integration**: `createHotSeatRuntimeDriver` wraps living AI, staff,
+  persist on `UniverseState.livingAi`.
+- **Runtime integration**: `createUniverseRuntimeDriver` wraps living AI, staff,
   crisis, era, progression, and coaching game experiments. Command dispatch
   calls `prepare` before handlers and `afterCommand` after accepted commands so
   systems initialize, persist, and roll seasons inside worker and CLI flows.
