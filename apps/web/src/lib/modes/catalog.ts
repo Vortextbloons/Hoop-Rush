@@ -24,7 +24,7 @@ export const modeCatalog: readonly ModeDefinition[] = [
       highlights: ['Franchise', 'Hot Seat', 'Fantasy Draft'],
     },
     solo: {
-      href: '/mynba',
+      href: '/franchise-universe',
       warmPlayersIndex: true,
       loadResume: mynbaResumeLoader,
     },

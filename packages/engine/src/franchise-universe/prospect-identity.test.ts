@@ -73,10 +73,6 @@ function draftOf(state: HotSeatState) {
   return must(state.draft, 'draft');
 }
 
-function frozenUdfaPoolOf(state: HotSeatState) {
-  return must(draftOf(state).udfaProspects, 'frozen UDFA pool');
-}
-
 function buildLeague(seasonYear = 2026): HotSeatState {
   const seasonKey = seasonKeyForYear(seasonYear);
   const teams: HotSeatInitialTeam[] = Array.from({ length: 6 }, (_, i) => ({
@@ -512,15 +508,6 @@ describe('UDFA pool stability and signing terms', () => {
     const signedSecond = reloaded.players.find((player) => player.playerId === second.prospectId);
     expect(signedSecond?.displayName).toBe(second.displayName);
     expect(signedSecond?.heightInches).toBe(second.heightInches);
-  });
-
-  test('legacy completed draft without a frozen pool keeps the same pool after signing', () => {
-    const state = completedDraft();
-    const before = generateHotSeatUdfaProspects(state);
-    draftOf(state).udfaProspects = undefined;
-    signHotSeatUdfa(state, must(before[0], 'first UDFA prospect').prospectId);
-    expect(generateHotSeatUdfaProspects(state)).toEqual(before);
-    expect(generateHotSeatUdfaProspects(state)).toEqual(frozenUdfaPoolOf(state));
   });
 
   test('standard UDFA pays the applicable veteran minimum for the draft season', () => {

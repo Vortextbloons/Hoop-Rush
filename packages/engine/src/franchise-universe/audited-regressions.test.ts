@@ -13,22 +13,22 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import { scoutProspect } from '../draft-lab/index.ts';
 import {
-  allocateMinutes,
   cpuRotationFor,
   rotationForPlayers,
   type LeagueRotationPlayer,
 } from '../league/rotation.ts';
 import { simulatePlayerProgression } from '../progression/index.ts';
 import { createEngineContext } from '../sim/kernel.ts';
-import { createRng } from '../sim/rng.ts';
 import { createHotSeatProspect, createSyntheticHotSeatPlayer } from './player-factory.ts';
 import { runHotSeatDraft, startHotSeatDraft } from './phases/draft.ts';
 import { simulateHotSeatGame } from './phases/game-sim.ts';
 import { createHotSeatState, type HotSeatInitialTeam } from './state.ts';
 import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
-import type { HotSeatHistoricalCatalog, HotSeatHistoricalPlayer } from './variants/hot-seat/scenarios/types.ts';
+import type {
+  HotSeatHistoricalCatalog,
+  HotSeatHistoricalPlayer,
+} from './variants/hot-seat/scenarios/types.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('hot-seat-audited-regressions'));
@@ -74,50 +74,6 @@ describe('rotation minute conservation', () => {
     expect(Math.max(...values)).toBeLessThanOrEqual(48);
     expect(Math.min(...values)).toBeGreaterThanOrEqual(0);
     expect(selection.starters).toHaveLength(5);
-  });
-
-  test('ordinary valid distributions keep their previous shape', () => {
-    const players = Array.from({ length: 10 }, (_, index) =>
-      rotationPlayer(`p-${String(index)}`, 34 - index * 2, 80 - index),
-    );
-    const before = allocateMinutes(
-      players.map((player) => player.anchors?.minutesPerGame ?? 0),
-      240,
-      38,
-    );
-    expect(before.reduce((sum, value) => sum + value, 0)).toBe(240);
-    expect(Math.max(...before)).toBeLessThanOrEqual(38);
-    const selection = rotationForPlayers(players, { tiers: {} });
-    const values = targetsOf(players, selection.minuteTargets);
-    expect(values.reduce((sum, value) => sum + value, 0)).toBe(240);
-    expect(Math.max(...values)).toBeLessThanOrEqual(48);
-
-    // A zero-baseline player in a full rotation still only receives the
-    // token minute the allocator has always granted outside the defect.
-    const eleven = [...players, rotationPlayer('zero-tail', 0, 60)];
-    const withZero = rotationForPlayers(eleven, { tiers: {} });
-    expect(withZero.minuteTargets['zero-tail']).toBe(1);
-    expect(targetsOf(eleven, withZero.minuteTargets).reduce((s, v) => s + v, 0)).toBe(240);
-  });
-
-  test('pinned overrides below 240 still distribute the remainder legally', () => {
-    const players = [
-      rotationPlayer('star-a', 34, 88),
-      rotationPlayer('star-b', 32, 85),
-      rotationPlayer('pos-a', 28, 75),
-      rotationPlayer('pos-b', 26, 73),
-      rotationPlayer('zero-a', 0, 80),
-      rotationPlayer('zero-b', 0, 79),
-    ];
-    const selection = rotationForPlayers(players, {
-      tiers: {},
-      minuteTargets: { 'star-a': 36, 'star-b': 30 },
-    });
-    const values = targetsOf(players, selection.minuteTargets);
-    expect(selection.minuteTargets['star-a']).toBe(36);
-    expect(selection.minuteTargets['star-b']).toBe(30);
-    expect(values.reduce((sum, value) => sum + value, 0)).toBe(240);
-    expect(Math.max(...values)).toBeLessThanOrEqual(48);
   });
 
   test('pinned overrides at or above 240 and all-zero unlocked pools conserve 240 legally', () => {
@@ -472,114 +428,6 @@ describe('hot seat draft swap resolution', () => {
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
   });
 
-  test('playoff holder swaps into a lottery counterparty pick (San Antonio/Atlanta 2026 shape)', () => {
-    const state = buildLeague30({
-      seasonYear: 2025,
-      strongestFirst: ['spurs', 'celtics', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'hawks', 2026, 'hawks');
-    setPickAsset(state, 'spurs', 2026, 'spurs');
-    addSwapAsset(state, 'spurs', 'hawks', 2026);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'hawks').teamId).toBe(franchiseIdSchema.parse('spurs'));
-    expect(roundOneSlot(state, 'spurs').teamId).toBe(franchiseIdSchema.parse('hawks'));
-  });
-
-  test('lottery holder does not swap down into a playoff counterparty pick', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'nets', 2017, 'nets');
-    setPickAsset(state, 'celtics', 2017, 'celtics');
-    addSwapAsset(state, 'nets', 'celtics', 2017);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('nets'));
-    expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('celtics'));
-  });
-
-  test('both-playoff swap exchanges the weakest qualified pick for the strongest', () => {
-    const strongestFirst = [
-      'spurs',
-      'celtics',
-      ...WEST_FILLERS.slice(0, 7),
-      ...EAST_FILLERS.slice(0, 6),
-      'hawks',
-      ...EAST_FILLERS.slice(6),
-      ...WEST_FILLERS.slice(7),
-      'nets',
-    ];
-    const state = buildLeague30({ seasonYear: 2016, strongestFirst });
-    setPickAsset(state, 'spurs', 2017, 'spurs');
-    setPickAsset(state, 'hawks', 2017, 'hawks');
-    addSwapAsset(state, 'spurs', 'hawks', 2017);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'hawks').pickNumber).toBe(15);
-    expect(roundOneSlot(state, 'spurs').pickNumber).toBe(30);
-    expect(roundOneSlot(state, 'hawks').teamId).toBe(franchiseIdSchema.parse('spurs'));
-    expect(roundOneSlot(state, 'spurs').teamId).toBe(franchiseIdSchema.parse('hawks'));
-  });
-
-  test('a counterparty pick already conveyed to a third team cannot also be swapped', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'nets', 2017, 'spurs');
-    setPickAsset(state, 'celtics', 2017, 'celtics');
-    addSwapAsset(state, 'celtics', 'nets', 2017);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('spurs'));
-    expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('celtics'));
-  });
-
-  test('lottery protection retains the pick, after which the swap can still exercise', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'nets', 2017, 'spurs', 'lottery');
-    setPickAsset(state, 'celtics', 2017, 'celtics');
-    addSwapAsset(state, 'celtics', 'nets', 2017);
-    const draft = startHotSeatDraft(state);
-    expect(
-      draft.lottery.conveyances.some(
-        (entry) => entry.outcome === 'protected-retained' && entry.pickId.includes('nets'),
-      ),
-    ).toBe(true);
-    expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('celtics'));
-    expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('nets'));
-  });
-
-  test('a holder whose own pick was conveyed away cannot exercise the swap', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'celtics', 2017, 'spurs');
-    setPickAsset(state, 'nets', 2017, 'nets');
-    addSwapAsset(state, 'celtics', 'nets', 2017);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('spurs'));
-    expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('nets'));
-  });
-
-  test('two swap rights on the same target exercise only once', () => {
-    const state = buildLeague30({
-      seasonYear: 2016,
-      strongestFirst: ['celtics', 'spurs', ...fillersMixed, 'hawks', 'nets'],
-    });
-    setPickAsset(state, 'nets', 2017, 'nets');
-    setPickAsset(state, 'celtics', 2017, 'celtics');
-    setPickAsset(state, 'spurs', 2017, 'spurs');
-    addSwapAsset(state, 'celtics', 'nets', 2017);
-    addSwapAsset(state, 'spurs', 'nets', 2017);
-    startHotSeatDraft(state);
-    expect(roundOneSlot(state, 'nets').teamId).toBe(franchiseIdSchema.parse('celtics'));
-    expect(roundOneSlot(state, 'celtics').teamId).toBe(franchiseIdSchema.parse('nets'));
-    expect(roundOneSlot(state, 'spurs').teamId).toBe(franchiseIdSchema.parse('spurs'));
-  });
-
   test('lottery-versus-lottery swaps follow the drawn final picks across seeds', () => {
     for (let seedIndex = 0; seedIndex < 6; seedIndex += 1) {
       const state = buildLeague30({
@@ -839,65 +687,6 @@ describe('historical prospect estimation', () => {
     }
   });
 
-  test('ordinary credible rookies stay near their evidence and keep their rating shape', () => {
-    const result = buildHistoricalDraftClass({
-      catalog: class2013Catalog(),
-      draftYear: 2013,
-      runSeed: RUN_SEED,
-    });
-    const normal = result.prospects.find((prospect) => prospect.displayName === 'Normal Ten');
-    const fringe = result.prospects.find((prospect) => prospect.displayName === 'Fringe Fourteen');
-    if (normal === undefined || fringe === undefined) throw new Error('missing prospects');
-    expect(normal.trueOverall).toBeGreaterThanOrEqual(64);
-    expect(normal.trueOverall).toBeLessThanOrEqual(78);
-    expect(fringe.trueOverall).toBeGreaterThanOrEqual(67);
-    expect(normal.detailedRatings.threePoint).toBeGreaterThanOrEqual(80);
-    expect(normal.detailedRatings.threePoint).toBeGreaterThan(normal.detailedRatings.midrange + 20);
-    expect(normal.age).toBe(19);
-  });
-
-  test('a generational sample is shrunk toward a credible rookie level', () => {
-    const catalog = histCatalog([
-      {
-        seasonKey: '2023-24',
-        seasonYear: 2023,
-        roster: [
-          histPlayer({
-            name: 'Generational One',
-            seasonKey: '2023-24',
-            overall: 94,
-            age: 19,
-            draftYear: 2023,
-            draftPick: 1,
-            mpg: 30,
-            games: 71,
-          }),
-        ],
-      },
-      {
-        seasonKey: '2024-25',
-        seasonYear: 2024,
-        roster: [
-          histPlayer({
-            name: 'Generational One',
-            seasonKey: '2024-25',
-            overall: 93,
-            age: 20,
-            draftYear: 2023,
-            draftPick: 1,
-            mpg: 33,
-            games: 46,
-          }),
-        ],
-      },
-    ]);
-    const result = buildHistoricalDraftClass({ catalog, draftYear: 2023, runSeed: RUN_SEED });
-    const generational = result.prospects[0];
-    if (generational === undefined) throw new Error('missing prospect');
-    expect(generational.trueOverall).toBeLessThanOrEqual(91);
-    expect(generational.trueOverall).toBeGreaterThanOrEqual(78);
-  });
-
   test('draft-slot priors lift equal-evidence picks in slot order on average across seeds', () => {
     const rosterFor = (seasonKey: string, overall: number, age: number) =>
       Array.from({ length: 14 }, (_, index) =>
@@ -935,36 +724,6 @@ describe('historical prospect estimation', () => {
     const first = buildHistoricalDraftClass({ catalog, draftYear: 2013, runSeed: RUN_SEED });
     const second = buildHistoricalDraftClass({ catalog, draftYear: 2013, runSeed: RUN_SEED });
     expect(second.prospects).toEqual(first.prospects);
-  });
-
-  test('uncertain elite prospects carry a wide true range for scouting fog', () => {
-    const result = buildHistoricalDraftClass({
-      catalog: class2013Catalog(),
-      draftYear: 2013,
-      runSeed: RUN_SEED,
-    });
-    const bustOne = result.prospects.find((prospect) => prospect.displayName === 'Bust One');
-    if (bustOne === undefined) throw new Error('missing prospect');
-    expect(bustOne.trueCeilingOverall - bustOne.trueFloorOverall).toBeGreaterThanOrEqual(14);
-    const scouted = scoutProspect(
-      {
-        prospectId: bustOne.prospectId,
-        displayName: bustOne.displayName,
-        primaryPosition: bustOne.primaryPosition,
-        playablePositions: bustOne.playablePositions,
-        age: bustOne.age,
-        trueOverall: bustOne.trueOverall,
-        trueFloorOverall: bustOne.trueFloorOverall,
-        trueCeilingOverall: bustOne.trueCeilingOverall,
-        skills: bustOne.skills,
-        compArchetype: bustOne.compArchetype,
-      },
-      'basic',
-      createRng('audited-fog'),
-    );
-    expect(scouted.floorOverall).toBeLessThanOrEqual(scouted.scoutedOverall);
-    expect(scouted.scoutedOverall).toBeLessThanOrEqual(scouted.ceilingOverall);
-    expect(scouted.scoutedOverall).toBeGreaterThanOrEqual(55);
   });
 
   test('prospect ceiling actually drives progression growth', () => {

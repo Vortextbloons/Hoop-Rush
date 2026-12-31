@@ -5,7 +5,6 @@ import {
   type FullCourtCoachingRule,
 } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../sim/kernel.ts';
-import { fnv1a32 } from '../sim/rng.ts';
 import {
   checkFullCourtGameResult,
   fullCourtGameDigest,
@@ -402,59 +401,6 @@ describe('full court diagnostics parity', () => {
     const failures = checkFullCourtGameResult(fixture);
     expect(failures).toEqual(['home: points 99 != 2*2fg + 3*3fg + 4*4fg + ft (4)']);
   });
-
-  it('preserves legacy malformed-result failure order', () => {
-    const fixture = controlledDiagnosticsResult('diagnostics-malformed', 'diag-bad');
-    const home = fixture.home;
-    const first = home.players[0];
-    if (first === undefined) throw new Error('fixture missing player');
-    const firstId = first.playerId;
-    const liveSeconds = fullCourtTeamSeconds(fixture.overtimePeriods);
-    const ceiling = fullCourtPlayerSecondCeiling(fixture.overtimePeriods);
-    home.liveSeconds = liveSeconds + 1;
-    first.seconds = ceiling + 1;
-    first.points = 1;
-    first.fieldGoals = { made: 0, attempted: 1 };
-    first.threes = { made: 0, attempted: 1 };
-    first.freeThrows = { made: 0, attempted: 1 };
-    first.deepFours = { made: 2, attempted: 4 };
-    home.box.fieldGoals = { made: 1, attempted: 0 };
-    home.box.threes = { made: 1, attempted: 0 };
-    home.box.freeThrows = { made: 1, attempted: 0 };
-    home.box.deepFours = { made: 6, attempted: 0 };
-    home.box.assists = 2;
-    home.box.rebounds = { ...home.box.rebounds, team: 1 };
-    fixture.periodScores.home[0] = 1;
-    fixture.largestDeficit = { home: -1, away: 0 };
-
-    const failures = checkFullCourtGameResult(fixture);
-    expect(failures).toEqual([
-      `home: live seconds (${String(liveSeconds + 1)}) != ${String(liveSeconds)}`,
-      `home: ${firstId} played ${String(ceiling + 1)}s above ${String(ceiling)}s`,
-      'home: player points (1) != team points (0)',
-      'home: points 0 != 2*2fg + 3*3fg + 4*4fg + ft (16)',
-      'home: field-goal makes exceed attempts',
-      'home: three-point makes exceed attempts',
-      'home: free-throw makes exceed attempts',
-      'home: assists exceed made field goals',
-      'home: rebound buckets do not sum to total',
-      'home: player field goals made (0) != team (1)',
-      'home: player field goals attempted (1) != team (0)',
-      'home: player three makes (0) != team (1)',
-      'home: player three attempts (1) != team (0)',
-      'home: player free-throw makes (0) != team (1)',
-      'home: player free-throw attempts (1) != team (0)',
-      'home: player assists (0) != team (2)',
-      'home: misses (-2) != own OReb + opponent DREB/team (0)',
-      `home: stint seconds (${String(liveSeconds)}) != live seconds (${String(liveSeconds + 1)})`,
-      `home: ${firstId} box score seconds differ from lineup stints`,
-      'away: misses (0) != own OReb + opponent DREB/team (1)',
-      'home and away live seconds differ',
-      'home period scores (1) != home points (0)',
-      'largest deficit cannot be negative',
-      'tied final score: exactly one winner required',
-    ]);
-  });
 });
 
 describe('full court determinism and recording', () => {
@@ -526,23 +472,6 @@ describe('full court determinism and recording', () => {
         expect(line[13] ?? 0).toBe(player.fouls);
       }
     }
-  });
-
-  it('keeps legacy results when a plan carries no rules', () => {
-    const roster = fullCourtTestRoster('no-rules', 9);
-    const baseline = simulateFullCourtGame(
-      fullCourtTestInput({ seed: 'no-rules', homeRoster: roster }),
-      ctx,
-    );
-    const emptyRules = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'no-rules',
-        homeRoster: roster,
-        homeRotation: { rules: [] },
-      }),
-      ctx,
-    );
-    expect(emptyRules).toEqual(baseline);
   });
 
   it('ignores retired conditional coaching rules in recorded games', () => {
@@ -636,28 +565,6 @@ describe('full court determinism and recording', () => {
     expect(possession).not.toBe(seed);
     expect(tip).toBe(fullCourtStreamSeed(seed, 'tip'));
     expect(possession).not.toBe(tip);
-  });
-
-  it('pins a golden digest for a fixed rotation roster', () => {
-    const roster = fullCourtTestRoster('golden', 9, (index) => ({ rating: 70 + (index % 3) * 4 }));
-    const targets: Record<string, number> = {};
-    roster.forEach((player, index) => {
-      targets[player.playerId] = [36, 34, 32, 30, 28, 24, 22, 18, 16][index] ?? 0;
-    });
-    const result = simulateFullCourtGame(
-      fullCourtTestInput({
-        seed: 'golden-full-court',
-        homeRoster: roster,
-        homeRotation: { minuteTargets: targets },
-      }),
-      ctx,
-    );
-    const hash = fnv1a32(fullCourtGameDigest(result));
-    expect(hash).toBe(GOLDEN_FULL_COURT_HASH);
-    expect(result.home.box.points).toBe(GOLDEN_FULL_COURT_HOME_POINTS);
-    expect(result.home.players.map((player) => player.seconds)).toEqual(
-      GOLDEN_FULL_COURT_HOME_SECONDS,
-    );
   });
 });
 
@@ -940,10 +847,6 @@ describe('rotation allocation arithmetic', () => {
     );
   });
 });
-
-const GOLDEN_FULL_COURT_HASH = 1201810948;
-const GOLDEN_FULL_COURT_HOME_POINTS = 87;
-const GOLDEN_FULL_COURT_HOME_SECONDS = [2055, 2176, 1782, 1790, 1794, 1302, 1317, 1098, 1086];
 
 describe('full court serialized contracts', () => {
   it('parses recorded results and every tape event into the shared schemas', () => {

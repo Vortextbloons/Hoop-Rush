@@ -1,5 +1,5 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { createRng } from '../sim/rng.ts';
+import { createRng, shuffle } from '../sim/rng.ts';
 import { expireHotSeatIncomingOffers } from './trade-tools.ts';
 import { hotSeatOffseasonTradeSeed, hotSeatTradeMarketSeed } from './seeds.ts';
 import { compareIds } from './util.ts';
@@ -255,23 +255,44 @@ export function runProactiveAiTrades(
   }
   // If deadline day ends with zero completed deals, let AI front offices
   // explore broader rotation swaps (still strictly player-for-player and
-  // gated by every legality, salary, roster, and acceptance check).
+  // gated by every legality, salary, roster, and acceptance check). The
+  // pool is seller-need aware — the market builder's tanked-vet, expiring,
+  // and salary-dump candidates first, then each team's rotation players
+  // (ranks 3-8 by overall; the top two stay untouchable as everywhere
+  // else) — instead of only the league's twelve highest overalls, which
+  // are precisely the players nobody will move at the deadline.
   if (slot === deadline && tradesExecuted === 0 && seasonDeals < 14) {
-    const fallbackPlayers = [...state.players]
-      .filter((player) => includeUserTeamAsAi || player.teamId !== state.userTeamId)
-      .sort(
-        (left, right) =>
-          right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-          compareIds(left.playerId, right.playerId),
-      )
-      .slice(0, 12);
-    for (const player of fallbackPlayers) {
-      const candidate: _MarketCandidate = {
-        sellerTeamId: player.teamId,
-        playerId: player.playerId,
-        assetId: null,
-        kind: 'quiet-feeler',
-      };
+    const isAiTeam = (teamId: string): boolean =>
+      includeUserTeamAsAi || teamId !== state.userTeamId;
+    const pool: _MarketCandidate[] = _preferFreshCandidates(
+      _marketCandidates(state, dealRng, includeUserTeamAsAi),
+      state,
+      slot,
+    ).filter((candidate) => candidate.playerId !== null);
+    const seen = new Set(pool.map((candidate) => `${candidate.sellerTeamId}:${candidate.playerId}`));
+    for (const team of state.teams) {
+      if (!isAiTeam(team.teamId)) continue;
+      const rotation = [...state.players]
+        .filter((player) => player.teamId === team.teamId)
+        .sort(
+          (left, right) =>
+            right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+            compareIds(left.playerId, right.playerId),
+        )
+        .slice(2, 8);
+      for (const player of rotation) {
+        const key = `${team.teamId}:${player.playerId}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        pool.push({
+          sellerTeamId: team.teamId,
+          playerId: player.playerId,
+          assetId: null,
+          kind: 'quiet-feeler',
+        });
+      }
+    }
+    for (const candidate of shuffle(pool, dealRng).slice(0, 24)) {
       const found = _findProposalForCandidate(state, candidate, dealRng, {
         allowThreeTeam: true,
         includeUserTeamAsAi,

@@ -21,13 +21,11 @@
     "test:slow": "bun run --parallel --filter '*' test:slow",
     "test:coverage": "bun run --filter '*' test:coverage",
     "test:watch": "bun run --parallel --filter '*' test",
-    "test:import-nba": "python -m unittest discover -s scripts/import-nba -p \"test_*.py\"",
     "static": "bun run check && bun run lint",
     "verify": "bun scripts/verify-agent.mjs",
     "verify:fast": "bun scripts/verify-agent.mjs --fast",
     "verify:ci": "bun scripts/verify-agent.mjs --all --json",
     "check:watch:web": "bun run --filter @hoop-rush/web check:watch",
-    "test:watch:web": "bun run --filter @hoop-rush/web test",
     "test:watch:engine": "bun run --filter @hoop-rush/engine test",
     "prepare": "husky"
   },

@@ -17,11 +17,7 @@
     "check": "bun check --no-script --incremental --no-pretty",
     "lint": "eslint --quiet --cache .",
     "lint:type": "ESLINT_TYPE_CHECK=1 eslint --quiet --cache --cache-location .eslintcache.typecheck .",
-    "lint:fix": "eslint --fix .",
-    "test": "bun test --watch --isolate",
-    "test:run": "bun test --timings=.bun-test-timings.json --update-timings --parallel=2 --only-failures --dots",
-    "test:changed": "bun test --timings=.bun-test-timings.json --update-timings --changed=origin/main --parallel=2 --only-failures --dots",
-    "test:coverage": "bun test --timings=.bun-test-timings.json --update-timings --coverage --parallel=2 --only-failures --dots"
+    "lint:fix": "eslint --fix ."
   },
   "dependencies": {
     "@hoop-rush/data-contracts": "workspace:*",

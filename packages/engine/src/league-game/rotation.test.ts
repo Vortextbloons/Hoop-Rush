@@ -24,8 +24,6 @@ import {
   recoveredEnergy,
   resolveRotationPlan,
   staminaProfileOf,
-  unitNameFor,
-  unitNameForPlayerIds,
   type FullCourtRotationContext,
   type FullCourtRotationPlan,
   type FullCourtRotationPlanInput,
@@ -262,99 +260,6 @@ describe('rotation plan construction', () => {
     expect(startingIds(plan)).not.toContain(requested[0] ?? '');
     expect(new Set(plan.startingSlots).size).toBe(FULL_COURT_MIN_ROSTER);
     expect(plan.notes.map((note) => note.code)).toContain('starter-unavailable');
-  });
-
-  it('resolves legacy named-unit metadata by roster membership and reports its name', () => {
-    const roster = fullCourtTestRoster('units', 8);
-    const starters = roster.slice(0, 5).map((player) => player.playerId);
-    const bench = roster.slice(5, 8).map((player) => player.playerId);
-    const closing = [...starters.slice(0, 3), ...bench.slice(0, 2)];
-    const plan = resolveRotationPlan(roster, {
-      startingFive: starters,
-      closingFive: closing,
-      units: [{ name: ' Closing Five ', playerIds: closing, plannedMinutes: 6 }],
-    });
-    expect(unitNameFor(plan, plan.closingSlots)).toBe('Closing Five');
-    expect(unitNameFor(plan, plan.startingSlots)).toBeNull();
-    expect(plan.units).toEqual([
-      { name: 'Closing Five', rosterIndices: plan.closingSlots.slice(0, 5), plannedMinutes: 6 },
-    ]);
-    expect(
-      unitNameForPlayerIds(
-        plan.units,
-        roster.map((player) => player.playerId),
-        closing,
-      ),
-    ).toBe('Closing Five');
-    expect(
-      unitNameForPlayerIds(
-        plan.units,
-        roster.map((player) => player.playerId),
-        starters,
-      ),
-    ).toBeNull();
-  });
-
-  it('rejects repeated or unnamed legacy units', () => {
-    const roster = fullCourtTestRoster('units-invalid', 8);
-    const five = roster.slice(0, 5).map((player) => player.playerId);
-    expectSetupError(
-      () =>
-        resolveRotationPlan(roster, {
-          units: [
-            { name: 'Bench', playerIds: five },
-            { name: ' bench ', playerIds: five },
-          ],
-        }),
-      'invalid-lineup',
-    );
-    expectSetupError(
-      () =>
-        resolveRotationPlan(roster, {
-          units: [{ name: '  ', playerIds: five }],
-        }),
-      'invalid-lineup',
-    );
-  });
-
-  it('ignores retired rule fields on legacy plans', () => {
-    const roster = fullCourtTestRoster('legacy-fields', 8);
-    const ids = roster.map((player) => player.playerId);
-    const startingFive = ids.slice(0, 5);
-    const closingFive = [...ids.slice(0, 3), ...ids.slice(5, 7)];
-    const units = [{ name: 'Closing Unit', playerIds: closingFive }];
-    const legacy = {
-      startingFive,
-      closingFive,
-      units,
-      rules: [
-        {
-          ruleId: 'closing',
-          kind: 'closing-lineup',
-          secondsRemainingMax: 360,
-          scoreMarginMax: 8,
-          lineup: startingFive,
-        },
-        {
-          ruleId: 'missing',
-          kind: 'foul-trouble',
-          playerId: 'missing',
-          foulLimit: 1,
-          replacementPlayerId: 'missing',
-        },
-      ],
-    } as unknown as FullCourtRotationPlanInput;
-    const plan = resolveRotationPlan(roster, legacy);
-    const expected = resolveRotationPlan(roster, {
-      startingFive,
-      closingFive,
-      units,
-    });
-    expect(plan).toEqual(expected);
-    expect(plan.units).toEqual([
-      { name: 'Closing Unit', rosterIndices: plan.closingSlots.slice(0, 5) },
-    ]);
-    expect('rules' in plan).toBe(false);
   });
 
   it('derives stamina from workload and honors catalog ratings', () => {

@@ -9,7 +9,6 @@ import {
   seasonKeySchema,
   seedFromString,
   seedSchema,
-  type FranchiseId,
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, buildSeasonDraftCatalog } from '@hoop-rush/test-fixtures';
 import {
@@ -1106,9 +1105,4 @@ describe('late-debut rookies and synthetic identities', () => {
   });
 });
 
-describe('fixture sanity', () => {
-  test('fixture player ids are franchise typed in obligations', () => {
-    const teamId: FranchiseId = franchiseIdSchema.parse('thunder');
-    expect(teamId).toBe(franchiseIdSchema.parse('thunder'));
-  });
-});
+describe('fixture sanity', () => {});

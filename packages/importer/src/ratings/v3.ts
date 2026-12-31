@@ -1,7 +1,6 @@
 import {
   RATING_MODEL_VERSION,
   individualHonorSchema,
-  offenseDefenseOf,
   overallForScore,
   type ArchetypeMemberships,
   type CalibratedImpact,

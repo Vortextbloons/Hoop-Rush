@@ -317,4 +317,23 @@ export function hotSeatGamePlanIsActive(state: HotSeatState): boolean {
   return state.coaching.schemeId !== undefined || state.coaching.prepId !== undefined;
 }
 
+/**
+ * Whether the coaching game experiment (per-team schemes, prep, closing
+ * lineups) should shape a given game. Saves with a user plan run it for
+ * every game. Legacy saves (created before the plan existed, so the user
+ * has made no scheme choice) still run it for CPU-vs-CPU games: every AI
+ * staff installs its preferred system, so the league the user reads in
+ * standings and leaders has real style variance instead of identical
+ * baseline basketball. The user's own games stay baseline until they pick
+ * a plan in the War Room, preserving their untouched seeded results.
+ */
+export function hotSeatCoachingExperimentApplies(
+  state: HotSeatState,
+  homeTeamId: string,
+  awayTeamId: string,
+): boolean {
+  if (hotSeatGamePlanIsActive(state)) return true;
+  return homeTeamId !== state.userTeamId && awayTeamId !== state.userTeamId;
+}
+
 /** The user's selected prep for the next game, if they chose one explicitly. */

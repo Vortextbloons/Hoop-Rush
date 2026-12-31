@@ -68,7 +68,10 @@ import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotat
 import { moodAdjustedRatings } from '../persisted-morale.ts';
 import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
-import { createHotSeatCoachingExperiment, hotSeatGamePlanIsActive } from '../game-plan.ts';
+import {
+  createHotSeatCoachingExperiment,
+  hotSeatCoachingExperimentApplies,
+} from '../game-plan.ts';
 import type {
   HotSeatRuntimeHooks,
   HotSeatRuntimeGameExperiment,
@@ -955,7 +958,7 @@ export function simulateHotSeatGame(
     }) ?? null;
   const labGame =
     externalLabGame ??
-    (hotSeatGamePlanIsActive(state)
+    (hotSeatCoachingExperimentApplies(state, descriptor.homeTeamId, descriptor.awayTeamId)
       ? createHotSeatCoachingExperiment({
           state,
           descriptor,

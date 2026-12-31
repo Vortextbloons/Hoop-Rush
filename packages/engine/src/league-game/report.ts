@@ -3,7 +3,6 @@ import {
   FULL_COURT_MAX_GAME_LINEUP_FACTS,
   FULL_COURT_MAX_GAME_LINEUP_PAIRS,
   type FullCourtGameLineups,
-  type FullCourtPlayerGameStats,
   type FullCourtSeasonScore,
 } from '@hoop-rush/data-contracts';
 import type {

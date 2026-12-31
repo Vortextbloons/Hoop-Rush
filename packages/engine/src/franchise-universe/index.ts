@@ -48,6 +48,7 @@ export {
   type HotSeatHonorTeamView,
 } from './awards.ts';
 export * from './game-plan.ts';
+export * from './systems/index.ts';
 export { scheduleForState as hotSeatScheduleForState } from './phases/game-sim.ts';
 export { advanceHotSeatRegular } from './phases/regular-season.ts';
 export {

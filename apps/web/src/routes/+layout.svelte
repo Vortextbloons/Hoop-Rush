@@ -29,7 +29,7 @@
   function shellModeForRoute(id: string | null): ShellMode {
     if (id?.startsWith('/havoc')) return 'havoc';
     if (id?.startsWith('/rewrite')) return 'rewrite';
-    if (id?.startsWith('/hot-seat') || id?.startsWith('/mynba')) return 'hotseat';
+    if (id?.startsWith('/hot-seat') || id?.startsWith('/franchise-universe')) return 'hotseat';
     return 'default';
   }
   const shellMode = $derived(shellModeForRoute(routeId));
@@ -38,7 +38,7 @@
   // MyNBA / Hot Seat run full-bleed with their own chrome (back-to-modes link
   // and lite toggle live in the mode shell header), so the global app bar
   // steps aside.
-  const isHotSeat = $derived(routeId === '/hot-seat' || routeId === '/mynba');
+  const isHotSeat = $derived(routeId === '/hot-seat' || routeId === '/franchise-universe');
   const showBottomNav = $derived(
     routeId === '/' ||
       routeId === '/roster' ||

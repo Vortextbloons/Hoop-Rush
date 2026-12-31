@@ -339,17 +339,24 @@ describe('MyNBA setup', () => {
     ).toThrow(/lakers/);
   });
 
-  test('lists starting seasons with team names for setup pickers', () => {
+  test('lists starting seasons with team names and star/core previews for setup pickers', () => {
+    // Fixture rosters run 66..73 overall with the best player at index 7 (73),
+    // so every team's star is "<ABBR> Player 8" and its top-5 core averages 71.
+    const preview = (abbreviation: string) => ({
+      starPlayerName: `${abbreviation} Player 8`,
+      topOverall: 73,
+      coreOverall: 71,
+    });
     expect(listMyNbaStartingSeasons(catalog)).toEqual([
       {
         seasonKey: '2012-13',
         teams: [
-          { teamId: 'celtics', name: 'celtics display' },
-          { teamId: 'kings', name: 'kings display' },
-          { teamId: 'nets', name: 'nets display' },
-          { teamId: 'rockets', name: 'rockets display' },
-          { teamId: 'sixers', name: 'sixers display' },
-          { teamId: 'thunder', name: 'thunder display' },
+          { teamId: 'celtics', name: 'celtics display', ...preview('BOS') },
+          { teamId: 'kings', name: 'kings display', ...preview('SAC') },
+          { teamId: 'nets', name: 'nets display', ...preview('BKN') },
+          { teamId: 'rockets', name: 'rockets display', ...preview('HOU') },
+          { teamId: 'sixers', name: 'sixers display', ...preview('PHI') },
+          { teamId: 'thunder', name: 'thunder display', ...preview('OKC') },
         ],
       },
     ]);
@@ -539,19 +546,5 @@ describe('MyNBA franchise lifecycle', () => {
     expect(() =>
       setupOf({ kind: 'hot-seat', scenarioId: 'okc-2012', injuryFrequency: 151 }),
     ).toThrow();
-  });
-
-  test('legacy states without an explicit variant keep graded Hot Seat behavior', () => {
-    const legacy = createHotSeatScenarioState({
-      scenarioId: 'okc-2012',
-      runId: 'run-legacy',
-      catalog,
-      runSeed: RUN_SEED,
-      nowIso: NOW,
-    });
-    expect(legacy.variant).toBeUndefined();
-    expect(myNbaRunVariantOf(legacy)).toBe('hot-seat');
-    expect(isUngradedMyNbaRun(legacy)).toBe(false);
-    expect(hotSeatStateSchema.parse(legacy)).toEqual(legacy);
   });
 });

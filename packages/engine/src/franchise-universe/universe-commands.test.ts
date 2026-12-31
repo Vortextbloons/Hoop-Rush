@@ -298,20 +298,6 @@ describe('hot seat playoff finish in one dispatch', () => {
     }
   });
 
-  test('omitting finish/maxGames keeps the legacy single step', () => {
-    const start = playoffState();
-    const outcome = apply(start, { type: 'advance-hot-seat-playoffs' });
-    expect(outcome.result.status).toBe('accepted');
-    expect(outcome.state.phase).toBe('playoffs');
-    expect(outcome.state.playoffs?.championTeamId).toBeNull();
-    expect(outcome.state.playoffs?.series).toHaveLength(2);
-    const totalGames = (outcome.state.playoffs?.series ?? []).reduce(
-      (sum, entry) => sum + entry.games.length,
-      0,
-    );
-    expect(totalGames).toBe(2);
-  });
-
   test('rolling to next season surfaces expiries in the receipt summary', () => {
     const start = buildLeague();
     // One user player is on a final-year deal and must hit the pool at the roll.

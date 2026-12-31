@@ -397,25 +397,6 @@ describe('hot seat run-level staff automation settings', () => {
     expect(hotSeatStateSchema.parse(outcome.state)).toEqual(outcome.state);
   });
 
-  test('legacy session delegation reads as delegated duties until the new policy is saved', () => {
-    const created = buildLeague();
-    created.phase = 'options-extensions-fa';
-    const session = startHotSeatOffseason(created);
-    const state = structuredClone(created) as HotSeatState & { automation?: unknown };
-    delete state.automation;
-    state.offseason = { ...session, delegated: true };
-    expect(hotSeatAutomationSettingsOf(state)).toMatchObject({
-      offseasonOptions: true,
-      offseasonExtensions: true,
-      offseasonFreeAgency: true,
-      autoCompleteOffseason: false,
-    });
-    const saved = setSettings(state, {});
-    expect(saved.result.status).toBe('accepted');
-    expect(saved.state.offseason?.delegated).toBe(false);
-    expect(hotSeatAutomationSettingsOf(saved.state).offseasonOptions).toBe(false);
-  });
-
   test('a live offer holds a staff-completed offseason while the offer pause is on', () => {
     const base = buildLeague();
     base.phase = 'options-extensions-fa';

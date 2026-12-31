@@ -52,7 +52,7 @@ export function hotSeatResumeEntry(state: HotSeatState | null): ModeResumeEntry 
 export function myNbaResumeEntry(state: HotSeatState | null): ModeResumeEntry | null {
   if (state === null) return null;
   return {
-    href: 'mynba/',
+    href: 'franchise-universe/',
     ...franchiseResumeFields(state, `Resume ${FRANCHISE_UNIVERSE_NAME}`),
   };
 }

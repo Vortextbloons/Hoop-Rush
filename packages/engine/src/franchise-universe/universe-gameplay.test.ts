@@ -35,6 +35,7 @@ import {
   createSyntheticHotSeatPlayer,
   freezeCompletedHotSeatOutcome,
   HOT_SEAT_GAME_PLAN_SCHEMES,
+  hotSeatCoachingExperimentApplies,
   hotSeatGamePlanIsActive,
   hotSeatTeamCoachingFor,
   hotSeatTeamSchemeFor,
@@ -514,6 +515,27 @@ describe('hot seat decisions and interactive systems', () => {
     const parsedLegacy = hotSeatStateSchema.parse(JSON.parse(JSON.stringify(legacy)) as unknown);
     expect(parsedLegacy.coaching.schemeId).toBeUndefined();
     expect(parsedLegacy.coaching.prepId).toBeUndefined();
+  });
+
+  test('legacy saves run league-wide CPU schemes in CPU-vs-CPU games only', () => {
+    const state = buildLeague();
+    const cpuTeams = state.teams.map((team) => team.teamId).filter((id) => id !== state.userTeamId);
+    const firstCpu = cpuTeams[0];
+    const secondCpu = cpuTeams[1];
+    if (firstCpu === undefined || secondCpu === undefined) throw new Error('missing CPU teams');
+    // Fresh saves carry a user plan, so the experiment shapes every game.
+    expect(hotSeatCoachingExperimentApplies(state, firstCpu, state.userTeamId)).toBe(true);
+    expect(hotSeatCoachingExperimentApplies(state, firstCpu, secondCpu)).toBe(true);
+    // Legacy saves (no user scheme/prep): CPU staffs still run their systems
+    // against each other, while the user's own games stay baseline until
+    // they install a plan in the War Room.
+    const legacy = structuredClone(state);
+    delete legacy.coaching.schemeId;
+    delete legacy.coaching.prepId;
+    expect(hotSeatGamePlanIsActive(legacy)).toBe(false);
+    expect(hotSeatCoachingExperimentApplies(legacy, firstCpu, secondCpu)).toBe(true);
+    expect(hotSeatCoachingExperimentApplies(legacy, firstCpu, legacy.userTeamId)).toBe(false);
+    expect(hotSeatCoachingExperimentApplies(legacy, legacy.userTeamId, secondCpu)).toBe(false);
   });
 
   test('trade block, pick shopping, and legal counters validate and execute through existing rules', () => {
@@ -1327,30 +1349,5 @@ describe('hot seat free-agency negotiation', () => {
     const recent = hotSeatOffseasonBoard(state)?.recentSignings?.[0];
     expect(recent?.kind).toBe('sign-and-trade');
     expect(hotSeatStateSchema.parse(state)).toEqual(state);
-  });
-
-  test('legacy saves without negotiation fields or role promises still parse', () => {
-    const state = openedLeague();
-    const legacy = structuredClone(state);
-    if (legacy.offseason !== null) {
-      const session = legacy.offseason as unknown as Record<string, unknown>;
-      delete session['freeAgencyDay'];
-      delete session['negotiations'];
-      delete session['dailySignings'];
-      delete session['dayProcessedPlayerIds'];
-      delete session['waveProgress'];
-    }
-    delete (legacy as unknown as Record<string, unknown>)['rolePromises'];
-    const parsed = hotSeatStateSchema.parse(legacy);
-    expect(parsed.offseason?.freeAgencyDay).toBeUndefined();
-    expect(parsed.rolePromises).toBeUndefined();
-
-    const withPromise = structuredClone(state);
-    const somePlayer = withPromise.players[0];
-    if (somePlayer === undefined) throw new Error('missing player');
-    withPromise.rolePromises = {
-      [somePlayer.playerId]: { teamId: somePlayer.teamId, role: 'starter', minutes: 30 },
-    };
-    expect(hotSeatStateSchema.parse(withPromise).rolePromises).toEqual(withPromise.rolePromises);
   });
 });

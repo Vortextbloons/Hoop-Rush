@@ -4,7 +4,6 @@
 export * from './cap-rush/index.ts';
 export * from './fixed-five/index.ts';
 export * from './havoc/index.ts';
-export * from './hot-seat/index.ts';
 export * from './rewrite/index.ts';
 export * from './sandbox/index.ts';
 export * from './shared/index.ts';
