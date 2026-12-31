@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { franchiseTimelineSchema } from './franchise-lab.ts';
+import { franchiseTimelineSchema } from './hot-seat-franchise.ts';
 import { hotSeatTrainingFocusSchema, hotSeatTrainingIntensitySchema } from './hot-seat-coaching.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 

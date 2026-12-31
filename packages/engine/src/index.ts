@@ -6,7 +6,6 @@ export * from './bracket/index.ts';
 export * from './challenge/index.ts';
 export * from './domain/index.ts';
 export * from './draft-lab/index.ts';
-export * from './franchise-lab/index.ts';
 export * from './franchise/index.ts';
 export * from './impact/index.ts';
 export * from './league-game/index.ts';

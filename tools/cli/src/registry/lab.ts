@@ -26,8 +26,8 @@ export const labCommands: CommandSpec[] = [
     options: {},
     help: `  lab info <lab>         Show full help, options, engine systems, output sections,
                          examples, and the smoke command for one lab.
-                         <lab> accepts the id (e.g. franchise) or full command
-                         (e.g. "lab franchise" or lab franchise).
+                         <lab> accepts the id (e.g. hot-seat) or full command
+                         (e.g. "lab hot-seat" or lab hot-seat).
                          --verbose            Also print output section details`,
     run: async (args) => {
       const { labInfo } = await import('../commands/lab-overview.ts');
@@ -55,41 +55,6 @@ export const labCommands: CommandSpec[] = [
         only: s(args, 'only'),
         jobs: s(args, 'jobs'),
         'timeout-ms': s(args, 'timeout-ms'),
-      });
-    },
-  },
-  {
-    name: 'lab coaching-experiment',
-    options: {
-      seed: 'string',
-      games: 'string',
-      era: 'string',
-      'season-teams': 'string',
-      'season-games': 'string',
-      manifest: 'string',
-    },
-    help: `  lab coaching-experiment  TEMPORARY headless A/B lab (no UI, no persistence, no
-                         shipped-default edits): Baseline vs Scheme + Prep Only vs
-                         Schemes + In-Game Levers over the same seeded games.
-                         Prints scheme/prep rock-paper-scissors matrices, style
-                         fingerprints, lever impact, clutch spotlight traces, a
-                         full-season AI coaching identity spot check, and
-                         league-wide calibration guardrails.
-                         --seed <n|hex>       Run seed (folder default 1)
-                         --games N            Sample games per arm, 20..400 (default 100)
-                         --era <eraId>        Packaged era profile (default 2020s)
-                         --season-teams N     Even stratified season league, 4..18 (default 6)
-                         --season-games N     Games per team in the round-robin season (default 82)
-                         --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
-    run: async (args) => {
-      const { labCoachingExperiment } = await import('../commands/lab-coaching-experiment.ts');
-      return labCoachingExperiment({
-        seed: s(args, 'seed'),
-        games: s(args, 'games'),
-        era: s(args, 'era'),
-        seasonTeams: s(args, 'season-teams'),
-        seasonGames: s(args, 'season-games'),
-        manifest: s(args, 'manifest'),
       });
     },
   },
@@ -335,142 +300,6 @@ export const labCommands: CommandSpec[] = [
         cooldown: s(args, 'cooldown'),
         seed: s(args, 'seed'),
         'deck-manifest': s(args, 'deck-manifest'),
-      });
-    },
-  },
-  {
-    name: 'lab ai-management',
-    options: {
-      seed: 'string',
-      teams: 'string',
-      season: 'string',
-      flags: 'string',
-      manifest: 'string',
-    },
-    help: `  lab ai-management      TEMPORARY headless A/B lab (no UI, no persistence, no
-                         shipped default changes): Generic Baseline AI vs
-                         Timeline-Aware Living AI over the same seeded league and
-                         the same 82-game regular season (+ deadline checkpoint).
-                         Prints standings/parity diff, rotation & health reality
-                         check, transaction & deadline digest with why tags,
-                         storyline density, and balance sanity flags.
-                         Experimental flags (living arm): rotations, rest,
-                         training, injury-cover, pivots, trades (default all;
-                         pass e.g. --flags rotations,rest or --flags none)
-                         --seed <n|hex>        Run seed (default 1)
-                         --teams <even 6..30>  League size (default 30)
-                         --season <year>       Snapshot season year (default latest)
-                         --flags <list|all|none>  Living-AI feature flags
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
-    run: async (args) => {
-      const { labAiManagement } = await import('../commands/lab-ai-management.ts');
-      return labAiManagement({
-        seed: s(args, 'seed'),
-        teams: s(args, 'teams'),
-        season: s(args, 'season'),
-        flags: s(args, 'flags'),
-        manifest: s(args, 'manifest'),
-      });
-    },
-  },
-  {
-    name: 'lab franchise',
-    options: {
-      seed: 'string',
-      teams: 'string',
-      seasons: 'string',
-      team: 'string',
-      scenario: 'string',
-      'scenario-catalog': 'string',
-      manifest: 'string',
-      coaching: 'flag',
-      'living-ai': 'flag',
-      'morale-identity': 'flag',
-      'staff-market': 'flag',
-      'crisis-roster': 'flag',
-      'era-fidelity': 'flag',
-      'era-evolution': 'flag',
-      all: 'flag',
-      baseline: 'flag',
-      compare: 'flag',
-      'stress-drama': 'flag',
-    },
-    help: `  lab franchise          Headless six-system franchise proving ground: game-day coaching,
-                         living 82-game AI, persisted morale/identities, staff market,
-                         crisis roster, and era fidelity/evolution behind opt-in flags.
-                         All-off runs the shipped Hot Seat path untouched.
-                         Flags (combine freely; default enables all six):
-                           --coaching --living-ai --morale-identity --staff-market
-                           --crisis-roster --era-fidelity --era-evolution
-                           --all             Enable all six (add --era-evolution for drift)
-                           --baseline        Run all-off baseline only (inspection)
-                           --compare         Run baseline + selected arm and print win/guardrail deltas
-                           --stress-drama    Force a season-ending injury crunch (DPE + hardship)
-                                             and a disgruntled star formal demand at season start;
-                                             ideal with --teams 30 --seasons 1 --all (diagnostic
-                                             stress only; cannot combine with --baseline/--compare)
-                         Other options:
-                           --seed <n|hex>    Run seed (default 1)
-                           --teams <6..30 even>  League size (default 6; scenario fixed 30)
-                           --seasons <1..5>  Seasons to run before stopping (default 2)
-                           --team <id>       User franchise for synthetic leagues
-                           --scenario <id>   okc-2012|phi-2013|bkn-2013|sas-2023
-                           --manifest <path> Manifest path (default apps/web/static/data/manifest.json)
-                           --verbose         Print the full event timeline and extra run details`,
-    run: async (args) => {
-      const { labFranchise } = await import('../commands/lab-franchise.ts');
-      return labFranchise({
-        seed: s(args, 'seed'),
-        teams: s(args, 'teams'),
-        seasons: s(args, 'seasons'),
-        team: s(args, 'team'),
-        scenario: s(args, 'scenario'),
-        scenarioCatalog: s(args, 'scenario-catalog'),
-        manifest: s(args, 'manifest'),
-        coaching: hasOption(args, 'coaching'),
-        livingAi: hasOption(args, 'living-ai'),
-        moraleIdentity: hasOption(args, 'morale-identity'),
-        staffMarket: hasOption(args, 'staff-market'),
-        crisisRoster: hasOption(args, 'crisis-roster'),
-        eraFidelity: hasOption(args, 'era-fidelity'),
-        eraEvolution: hasOption(args, 'era-evolution'),
-        all: hasOption(args, 'all'),
-        baseline: hasOption(args, 'baseline'),
-        compare: hasOption(args, 'compare'),
-        stressDrama: hasOption(args, 'stress-drama'),
-        verbose: hasOption(args, 'verbose'),
-      });
-    },
-  },
-  {
-    name: 'lab morale-experiment',
-    options: {
-      seed: 'string',
-      teams: 'string',
-      seasons: 'string',
-      'probe-slots': 'string',
-      manifest: 'string',
-    },
-    help: `  lab morale-experiment  TEMPORARY headless A/B lab (no UI, no persistence):
-                         Display-Only Baseline vs Persisted Morale + Historical
-                         Identities over the same seeded Hot Seat league.
-                         Prints the box-score mood-shift probe, drama/trade-demand
-                         audit, historical identity spotlight, and the talent-vs-
-                         vibes guardrail. Shipped defaults are never changed.
-                         --seed <n|hex>       Run seed (folder default 1)
-                         --teams <even 6..30> League size (default 6)
-                         --seasons <1..3>      Seasons per arm (default 3)
-                         --probe-slots <1..41>  Schedule slots per forced-mood
-                                              probe condition (default 30)
-                         --manifest <path>     Manifest path (default apps/web/static/data/manifest.json)`,
-    run: async (args) => {
-      const { labMoraleExperiment } = await import('../commands/lab-morale-experiment.ts');
-      return labMoraleExperiment({
-        seed: s(args, 'seed'),
-        teams: s(args, 'teams'),
-        seasons: s(args, 'seasons'),
-        probeSlots: s(args, 'probe-slots'),
-        manifest: s(args, 'manifest'),
       });
     },
   },

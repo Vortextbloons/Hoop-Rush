@@ -2,6 +2,7 @@ import type {
   EraSimulationProfile,
   FullCourtOffensiveHierarchy,
   FullCourtTactics,
+  HotSeatCommand,
   HotSeatPlayer,
   HotSeatState,
   HotSeatTeamHealth,
@@ -87,10 +88,18 @@ export interface HotSeatLabSlotInfo {
 }
 
 export interface HotSeatLabDriver {
-  /** Lab-only: treat every franchise (including the nominal user team) as AI-controlled. */
+  /** Treat every franchise (including the nominal user team) as AI-controlled. */
   readonly allTeamsAi?: boolean;
-  /** Lab-only: the driver owns the AI market tick and skips the shipped one. */
+  /** The driver owns the AI market tick and skips the shipped one. */
   readonly skipDefaultAiMarket?: boolean;
+  /** One-time setup before a command handler runs on the cloned next state. */
+  prepare?(state: HotSeatState): void;
+  /** Post-command hook after a successful handler, before state validation. */
+  afterCommand?(
+    state: HotSeatState,
+    command: HotSeatCommand,
+    phaseBefore: HotSeatState['phase'],
+  ): void;
   beforeSlot?(state: HotSeatState, slot: number, phase: 'regular' | 'playoff'): void;
   afterSlot?(
     state: HotSeatState,

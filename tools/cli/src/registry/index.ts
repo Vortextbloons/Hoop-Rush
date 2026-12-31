@@ -59,10 +59,6 @@ lab draft
 lab trade
 lab free-agency
 lab hot-seat
-lab ai-management
-lab franchise
-lab morale-experiment
-lab coaching-experiment
 lab prospect-gen
 lab portrait-deck
 benchmark

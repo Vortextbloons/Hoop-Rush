@@ -8,8 +8,8 @@ import {
   waivePlayerFromTeam,
 } from '../roster.ts';
 import { syncHotSeatCoaching } from '../state.ts';
-import { prepLabel } from '../../../franchise-lab/coaching.ts';
-import { SCHEME_DEFINITIONS } from '../../../franchise-lab/schemes.ts';
+import { prepLabel } from '../../../franchise/coaching.ts';
+import { SCHEME_DEFINITIONS } from '../../../franchise/schemes.ts';
 import {
   counted,
   guard,

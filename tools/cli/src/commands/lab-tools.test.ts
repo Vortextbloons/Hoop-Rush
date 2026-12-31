@@ -24,10 +24,10 @@ describe('lab catalog and overview', () => {
       related: Array<{ command: string }>;
     };
     expect(payload.wiring.ok).toBe(true);
-    expect(payload.wiring.experiments).toBe(12);
+    expect(payload.wiring.experiments).toBe(8);
     expect(payload.wiring.tools).toBe(3);
     expect(payload.wiring.registeredCount).toBe(labCommands.length);
-    expect(payload.experiments).toHaveLength(12);
+    expect(payload.experiments).toHaveLength(8);
     expect(payload.experiments.every((entry) => entry.systems.length > 0)).toBe(true);
     expect(payload.experiments.every((entry) => entry.smokeArgs !== null)).toBe(true);
     expect(payload.tools.map((entry) => entry.id)).toEqual(['overview', 'info', 'smoke']);
@@ -35,7 +35,7 @@ describe('lab catalog and overview', () => {
     const text = report.details.join('\n');
     expect(text).toContain('wiring OK');
     expect(text).toContain('Related engine harnesses:');
-    expect(text).toContain('lab franchise');
+    expect(text).toContain('lab hot-seat');
     expect(text).toContain('sim challenge');
   });
 
@@ -51,20 +51,18 @@ describe('lab catalog and overview', () => {
 
 describe('lab info', () => {
   test('resolves ids and full lab commands and prints help/options/examples', () => {
-    const byId = labInfo({ id: 'franchise' });
+    const byId = labInfo({ id: 'hot-seat' });
     expect(byId.ok).toBe(true);
     const payload = byId.payload as {
       lab: { command: string; id: string; options: Record<string, boolean>; help: string };
     };
-    expect(payload.lab.command).toBe('lab franchise');
-    expect(payload.lab.id).toBe('franchise');
-    expect(payload.lab.options.all).toBe(false);
+    expect(payload.lab.command).toBe('lab hot-seat');
+    expect(payload.lab.id).toBe('hot-seat');
+    expect(payload.lab.options.variant).toBe(true);
     expect(payload.lab.options.seed).toBe(true);
-    expect(payload.lab.help).toContain('--stress-drama');
     const text = byId.details.join('\n');
-    expect(text).toContain('lab franchise — Franchise proving ground');
-    expect(text).toContain('Smoke: bun run hoop-rush lab franchise');
-    expect(text).toContain('bun run hoop-rush lab franchise --seed 7');
+    expect(text).toContain('lab hot-seat');
+    expect(text).toContain('--variant');
 
     const byCommand = labInfo({ id: 'lab hot-seat' });
     expect((byCommand.payload as { lab: { id: string } }).lab.id).toBe('hot-seat');

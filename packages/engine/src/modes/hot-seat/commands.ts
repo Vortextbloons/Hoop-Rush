@@ -148,8 +148,10 @@ export function applyHotSeatCommand(
     };
   }
   const next = structuredClone(state);
+  const phaseBefore = next.phase;
   let outcome: CommandHandlerResult;
   try {
+    env.experiment?.prepare?.(next);
     const handler = commandHandlers[command.type] as (ctx: unknown) => CommandHandlerResult;
     outcome = handler({ next, command, env });
   } catch (error) {
@@ -168,6 +170,17 @@ export function applyHotSeatCommand(
   next.revision = state.revision + 1;
   next.updatedAtIso = env.nowIso;
   syncHotSeatCoaching(next);
+  try {
+    env.experiment?.afterCommand?.(next, command, phaseBefore);
+  } catch (error) {
+    return {
+      state,
+      result: rejectionResult(state, command, {
+        code: 'command-failed',
+        message: error instanceof Error ? error.message.slice(0, 320) : 'Command failed.',
+      }),
+    };
+  }
   const validated = hotSeatStateSchema.parse(next);
   return {
     state: validated,

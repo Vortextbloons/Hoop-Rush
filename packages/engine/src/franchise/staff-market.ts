@@ -6,13 +6,14 @@ import {
   type FranchiseStaffMember,
   type FranchiseStaffRole,
   type FranchiseTimeline,
+  type HotSeatStaffSnapshot,
   type HotSeatState,
   type HotSeatTrainingStaffQuality,
   type Seed,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
-import { labSeed, clamp, compareIds, round1 } from './util.ts';
-import type { LabEventSink } from './events.ts';
+import { franchiseSeed, clamp, compareIds, round1 } from './util.ts';
+import type { FranchiseEventSink } from './events.ts';
 
 const FIRST_NAMES = [
   'Adrian',
@@ -172,6 +173,7 @@ export interface StaffMarketState {
   }>;
   /** Fired coaches cannot return to the same team until this season year. */
   readonly coachCooldowns: Map<string, number>;
+  lastRolledSeasonYear: number | null;
   nextStaffIndex: number;
 }
 
@@ -336,7 +338,13 @@ function makeStaffMember(input: {
   readonly staffIndex: number;
   readonly takenNames: Set<string>;
 }): FranchiseStaffMember {
-  const seed = labSeed(input.runSeed, 'staff', input.seasonYear, input.role, input.staffIndex);
+  const seed = franchiseSeed(
+    input.runSeed,
+    'staff',
+    input.seasonYear,
+    input.role,
+    input.staffIndex,
+  );
   const rng = createRng(seed);
   const quality = clamp(Math.round(input.quality), 25, 96);
   const attributes = attributesForRole(input.role, quality, rng);
@@ -367,7 +375,7 @@ function defaultBudgetForTeam(
   runSeed: Seed,
   timelineBonus: number,
 ): number {
-  const rng = createRng(labSeed(runSeed, 'staff-budget', teamId));
+  const rng = createRng(franchiseSeed(runSeed, 'staff-budget', teamId));
   const marketBase = 17_000_000 + rng.nextInt(0, 5) * 1_000_000;
   const scale = Math.pow(1.04, Math.max(0, seasonYear - baseSeasonYear));
   return roundToHundredThousands((marketBase + timelineBonus) * scale);
@@ -464,14 +472,14 @@ export function applyStaffQualityToHealthSettings(
 export function createStaffMarketState(input: {
   readonly state: HotSeatState;
   readonly runSeed: Seed;
-  readonly emit: LabEventSink;
+  readonly emit: FranchiseEventSink;
 }): StaffMarketState {
   const seasonYear = input.state.seasonYear;
   const baseSeasonYear = input.state.header.startedSeasonYear;
   const takenNames = new Set<string>();
   const teams = new Map<string, StaffTeamState>();
   let staffIndex = 0;
-  const rng = createRng(labSeed(input.runSeed, 'staff-initial', seasonYear));
+  const rng = createRng(franchiseSeed(input.runSeed, 'staff-initial', seasonYear));
   for (const team of [...input.state.teams].sort((left, right) =>
     compareIds(left.teamId, right.teamId),
   )) {
@@ -586,6 +594,7 @@ export function createStaffMarketState(input: {
     history: [],
     hireLog: [],
     coachCooldowns: new Map(),
+    lastRolledSeasonYear: null,
     nextStaffIndex: staffIndex + 1,
   };
   for (const team of input.state.teams) {
@@ -640,7 +649,7 @@ export interface StaffSeasonRollInput {
   readonly staffState: StaffMarketState;
   readonly timelines: ReadonlyMap<string, FranchiseTimeline>;
   readonly winsByTeam: ReadonlyMap<string, { wins: number; losses: number }>;
-  readonly emit: LabEventSink;
+  readonly emit: FranchiseEventSink;
 }
 
 /**
@@ -736,7 +745,9 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
     for (const role of FRANCHISE_STAFF_ROLES) {
       const index = staffState.nextStaffIndex;
       staffState.nextStaffIndex += 1;
-      const rng = createRng(labSeed(state.runSeed, 'staff-refresh', nextSeasonYear, role, index));
+      const rng = createRng(
+        franchiseSeed(state.runSeed, 'staff-refresh', nextSeasonYear, role, index),
+      );
       const quality = clamp(Math.round(40 + rng.nextInt(0, 50)), 28, 95);
       staffState.freeAgents.push(
         makeStaffMember({
@@ -936,4 +947,88 @@ export function staffSummary(
     averageDevelopment: avg(rows.map((row) => row.developmentSkill)),
     averageCrunchIq: avg(rows.map((row) => row.crunchIq)),
   };
+}
+
+function emptyStaffRecord(): Record<FranchiseStaffRole, FranchiseStaffMember | null> {
+  return {
+    'head-coach': null,
+    'assistant-coach': null,
+    'development-coach': null,
+    'performance-staff': null,
+    scout: null,
+  };
+}
+
+export function serializeStaffMarketState(state: StaffMarketState): HotSeatStaffSnapshot {
+  return {
+    version: 1,
+    baseSeasonYear: state.baseSeasonYear,
+    teams: [...state.teams.values()]
+      .sort((left, right) => compareIds(left.teamId, right.teamId))
+      .map((team) => ({
+        teamId: team.teamId as HotSeatStaffSnapshot['teams'][number]['teamId'],
+        budgetDollars: team.budgetDollars,
+        staff: {
+          'head-coach': team.staff['head-coach'] ?? null,
+          'assistant-coach': team.staff['assistant-coach'] ?? null,
+          'development-coach': team.staff['development-coach'] ?? null,
+          'performance-staff': team.staff['performance-staff'] ?? null,
+          scout: team.staff['scout'] ?? null,
+        },
+      })),
+    freeAgents: state.freeAgents.map((member) => ({ ...member })),
+    takenNames: [...state.takenNames].sort(),
+    history: state.history.slice(-300).map((entry) => ({ ...entry })),
+    hireLog: state.hireLog.slice(-200).map((entry) => ({
+      ...entry,
+      teamId: entry.teamId as HotSeatStaffSnapshot['hireLog'][number]['teamId'],
+    })),
+    coachCooldowns: [...state.coachCooldowns.entries()]
+      .sort(([left], [right]) => compareIds(left, right))
+      .map(([key, untilSeasonYear]) => ({ key, untilSeasonYear })),
+    nextStaffIndex: state.nextStaffIndex,
+    lastRolledSeasonYear: state.lastRolledSeasonYear,
+  };
+}
+
+export function hydrateStaffMarketState(snapshot: HotSeatStaffSnapshot): StaffMarketState {
+  const teams = new Map<string, StaffTeamState>();
+  for (const team of snapshot.teams) {
+    const staff = emptyStaffRecord();
+    staff['head-coach'] = team.staff['head-coach'] ?? null;
+    staff['assistant-coach'] = team.staff['assistant-coach'] ?? null;
+    staff['development-coach'] = team.staff['development-coach'] ?? null;
+    staff['performance-staff'] = team.staff['performance-staff'] ?? null;
+    staff.scout = team.staff.scout ?? null;
+    teams.set(team.teamId, {
+      teamId: team.teamId,
+      budgetDollars: team.budgetDollars,
+      staff,
+    });
+  }
+  return {
+    baseSeasonYear: snapshot.baseSeasonYear,
+    teams,
+    freeAgents: snapshot.freeAgents.map((member) => ({ ...member })),
+    takenNames: new Set(snapshot.takenNames),
+    history: snapshot.history.map((entry) => ({ ...entry })),
+    hireLog: snapshot.hireLog.map((entry) => ({ ...entry })),
+    coachCooldowns: new Map(
+      snapshot.coachCooldowns.map((entry) => [entry.key, entry.untilSeasonYear]),
+    ),
+    lastRolledSeasonYear: snapshot.lastRolledSeasonYear,
+    nextStaffIndex: snapshot.nextStaffIndex,
+  };
+}
+
+/** Effective training-staff tier for a team from the persisted staff snapshot. */
+export function hotSeatStaffQualityForTeam(
+  state: Pick<HotSeatState, 'franchiseSystems'>,
+  teamId: string,
+): HotSeatTrainingStaffQuality | null {
+  const snapshot = state.franchiseSystems?.staff;
+  if (snapshot === undefined) return null;
+  const team = snapshot.teams.find((entry) => entry.teamId === teamId);
+  const performance = team?.staff['performance-staff'] ?? null;
+  return performance === null ? 'standard' : performanceStaffQualityTier(performance.quality);
 }

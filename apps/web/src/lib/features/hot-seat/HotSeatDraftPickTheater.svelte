@@ -15,8 +15,7 @@
   // Reduced motion: no slam choreography and no auto-advance — the player
   // clicks through each pick at their own pace.
   const reducedMotion =
-    typeof window !== 'undefined' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const SPARKS = [
     { sx: '-88px', sy: '-74px', rot: '-52deg', delay: '0ms', dur: '1100ms', tone: 'gold' },

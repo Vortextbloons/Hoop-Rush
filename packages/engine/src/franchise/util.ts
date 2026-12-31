@@ -26,7 +26,12 @@ export function average(values: readonly number[]): number {
   return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
 }
 
-export function labSeed(runSeed: Seed, ...parts: readonly (string | number)[]): Seed {
+/**
+ * Deterministic seed stream for franchise systems. The seed domain keeps
+ * its original value so tuned staff/crisis/coaching outcomes stay stable
+ * across the promotion from prototype to shipped systems.
+ */
+export function franchiseSeed(runSeed: Seed, ...parts: readonly (string | number)[]): Seed {
   return seedSchema.parse(
     seasonDigestHex(['hoop-rush-franchise-lab-v1', runSeed, ...parts.map(String)].join('\u0000')),
   );

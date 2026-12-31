@@ -12,7 +12,7 @@ import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-ga
 import type { EffectsHook } from '../game/effects.ts';
 import type { HotSeatLabGameExperiment, HotSeatLabTeamPlan } from '../modes/hot-seat/lab-hooks.ts';
 import { createRng as createEngineRng } from '../sim/rng.ts';
-import { labSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
+import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import {
   SCHEME_DEFINITIONS,
   buildSchemeHierarchy,
@@ -21,7 +21,9 @@ import {
   type SchemeFitState,
   type SchemeEffectsProfile,
 } from './schemes.ts';
-import type { LabEventSink } from './events.ts';
+import type { FranchiseEventSink } from './events.ts';
+
+export type CoachingEventSink = FranchiseEventSink;
 
 export interface CoachingIdentity {
   readonly label: string;
@@ -436,7 +438,7 @@ export interface CoachingGameInput {
   readonly awayCoaching: TeamCoachingState;
   readonly homePrepId?: FranchisePrepId;
   readonly awayPrepId?: FranchisePrepId;
-  readonly emit: LabEventSink;
+  readonly emit: FranchiseEventSink;
   readonly stats: CoachingRuntimeStats;
 }
 
@@ -565,7 +567,7 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
     .sort((left, right) => compareIds(left.playerId, right.playerId));
   const homeProfile = opponentTendencyProfile(homeRoster);
   const awayProfile = opponentTendencyProfile(awayRoster);
-  const prepRngSeed = labSeed(
+  const prepRngSeed = franchiseSeed(
     input.seed,
     'coaching-prep',
     input.homeTeamId,
@@ -693,7 +695,13 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
   let lastAwayPoints = 0;
   const recentScoring: Array<{ home: number; away: number }> = [];
   const challengeRng = createEngineRng(
-    labSeed(input.seed, 'coaching-challenge', input.homeTeamId, input.awayTeamId, input.gameNumber),
+    franchiseSeed(
+      input.seed,
+      'coaching-challenge',
+      input.homeTeamId,
+      input.awayTeamId,
+      input.gameNumber,
+    ),
   );
 
   const millionths = (probabilityDelta: number): number => Math.round(probabilityDelta * 1_000_000);
@@ -758,7 +766,7 @@ export function createCoachingGameExperiment(input: CoachingGameInput): HotSeatL
     const opponentProfile = profileOf((1 - side) as 0 | 1);
     if (identity.experimentation >= 0.65) {
       const pickRng = createEngineRng(
-        labSeed(
+        franchiseSeed(
           input.seed,
           'closing-style',
           teamIdOf(side),

@@ -123,6 +123,10 @@ export {
   type SyntheticPlayerInput,
 } from './player-factory.ts';
 export {
+  createHotSeatRuntimeDriver,
+  type HotSeatRuntimeDriver,
+} from './franchise-runtime.ts';
+export {
   DEFAULT_HOT_SEAT_LIVING_AI_FLAGS,
   HOT_SEAT_LIVING_AI_FLAG_IDS,
   HOT_SEAT_PLAYER_ROLES,

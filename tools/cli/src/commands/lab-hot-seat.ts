@@ -29,9 +29,10 @@ import {
   buildTradeLeagueSnapshot,
   championHistoryOf,
   createEngineContext,
-  createHotSeatFranchiseAiDriver,
+  createHotSeatRuntimeDriver,
   createHotSeatState,
   createSyntheticHotSeatPlayer,
+  hotSeatEraProfileForSeason,
   hotSeatTradeOffersForPlayer,
   hotSeatTradeOffersForUserBestPlayer,
   seasonKeyForYear,
@@ -340,10 +341,15 @@ export function runHotSeatLab(
   let state: HotSeatState = structuredClone(initialState);
   let commandCounter = 0;
   const commandNotes: string[] = [];
-  const commandEnv = (): HotSeatCommandEnvironment => {
-    const driver = createHotSeatFranchiseAiDriver(state);
-    return driver === null ? env : { ...env, experiment: driver };
-  };
+  const baseProfile = env.profile;
+  const commandEnv = (): HotSeatCommandEnvironment => ({
+    ...env,
+    profile: hotSeatEraProfileForSeason(baseProfile, {
+      seasonYear: state.seasonYear,
+      baseSeasonYear: state.header.startedSeasonYear,
+    }),
+    experiment: createHotSeatRuntimeDriver(state),
+  });
   const ungradedVariant = state.variant === 'franchise' || state.variant === 'fantasy-draft';
   const runCommand = (command: HotSeatCommandDraft) => {
     commandCounter += 1;

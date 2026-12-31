@@ -1,6 +1,7 @@
 import type {
   FranchisePrepId,
   FranchiseSchemeId,
+  FranchiseStaffMember,
   FranchiseTimeline,
   HotSeatPlayer,
   HotSeatState,
@@ -9,14 +10,14 @@ import {
   chooseCoachingIdentity,
   type CoachingIdentity,
   type TeamCoachingState,
-} from '../../franchise-lab/coaching.ts';
-import { initialSchemeFitState, teamSchemeFit } from '../../franchise-lab/schemes.ts';
-import { compareIds } from '../../franchise-lab/util.ts';
+} from '../../franchise/coaching.ts';
+import { initialSchemeFitState, teamSchemeFit } from '../../franchise/schemes.ts';
+import { clamp, compareIds } from '../../franchise/util.ts';
 
 /**
  * The five validated on-court systems exposed in the Hot Seat War Room.
- * Modern Developmental remains a franchise-lab experiment; the shipped game
- * plan uses the same five identities tested by the coaching lab.
+ * Modern Developmental remains a developmental option for staff-driven AI
+ * systems; the shipped game plan exposes the same five identities users pick from.
  */
 export const HOT_SEAT_GAME_PLAN_SCHEMES = [
   'pace-and-space',
@@ -65,7 +66,10 @@ export function recommendedHotSeatScheme(
   return best;
 }
 
-function cpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimeline {
+export function hotSeatCpuTimelineForTeam(
+  state: HotSeatState,
+  teamId: string,
+): FranchiseTimeline {
   const ranked = state.teams
     .map((team) => ({
       teamId: team.teamId,
@@ -84,9 +88,42 @@ function cpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimel
   return 'full-tank';
 }
 
+function headCoachForState(state: HotSeatState, teamId: string): FranchiseStaffMember | null {
+  const team = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId);
+  return team?.staff['head-coach'] ?? null;
+}
+
+function staffPrepBonusForState(
+  state: HotSeatState,
+  teamId: string,
+): { readonly prepSkillDelta: number; readonly leverIqDelta: number } {
+  const team = state.franchiseSystems?.staff?.teams.find((entry) => entry.teamId === teamId);
+  if (team === undefined) return { prepSkillDelta: 0, leverIqDelta: 0 };
+  const assistant = team.staff['assistant-coach'];
+  const scout = team.staff.scout;
+  return {
+    prepSkillDelta: Math.round(
+      ((assistant?.attributes.tactics ?? 50) - 55) * 0.16 +
+        ((scout?.attributes.scouting ?? 50) - 55) * 0.08,
+    ),
+    leverIqDelta: Math.round(((assistant?.attributes.tactics ?? 50) - 55) * 0.08),
+  };
+}
+
+function coachSchemeLevelFor(
+  head: FranchiseStaffMember | null,
+  schemeId: FranchiseSchemeId,
+): number {
+  if (head === null || head.preferredScheme !== schemeId) return 0;
+  const blend = head.attributes.tactics * 0.6 + head.attributes.adaptability * 0.4;
+  return clamp(Math.round((blend - 50) * 0.35), -12, 12);
+}
+
 export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string): CoachingIdentity {
-  if (teamId === state.userTeamId) {
-    return {
+  const head = headCoachForState(state, teamId);
+  let identity: CoachingIdentity;
+  if (teamId === state.userTeamId && head === null) {
+    identity = {
       label: 'Your coaching staff',
       archetype: 'steady-hand',
       personality: 'Player-coach',
@@ -98,12 +135,23 @@ export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string):
       preferredScheme: state.coaching.schemeId ?? null,
       staffId: null,
     };
+  } else {
+    identity = chooseCoachingIdentity({
+      teamId,
+      timeline: hotSeatCpuTimelineForTeam(state, teamId),
+      staff: head,
+    });
+    if (teamId === state.userTeamId && state.coaching.schemeId !== undefined) {
+      identity = { ...identity, preferredScheme: state.coaching.schemeId };
+    }
   }
-  return chooseCoachingIdentity({
-    teamId,
-    timeline: cpuTimelineForTeam(state, teamId),
-    staff: null,
-  });
+  const bonus = staffPrepBonusForState(state, teamId);
+  if (bonus.prepSkillDelta === 0 && bonus.leverIqDelta === 0) return identity;
+  return {
+    ...identity,
+    prepSkill: clamp(identity.prepSkill + bonus.prepSkillDelta, 0, 100),
+    leverIq: clamp(identity.leverIq + bonus.leverIqDelta, 0, 100),
+  };
 }
 
 /** Resolve the scheme a team will actually run next game. */
@@ -112,8 +160,17 @@ export function hotSeatTeamSchemeFor(state: HotSeatState, teamId: string): Franc
     return state.coaching.schemeId;
   }
   const roster = rosterForTeam(state, teamId);
-  if (teamId === state.userTeamId) return recommendedHotSeatScheme(roster);
-  return recommendedHotSeatScheme(roster);
+  const recommended = recommendedHotSeatScheme(roster);
+  if (teamId !== state.userTeamId) {
+    const preferred = headCoachForState(state, teamId)?.preferredScheme ?? null;
+    if (
+      preferred !== null &&
+      (HOT_SEAT_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)
+    ) {
+      return preferred as HotSeatGamePlanSchemeId;
+    }
+  }
+  return recommended;
 }
 
 export function hotSeatTeamSchemeFitFor(
@@ -122,7 +179,13 @@ export function hotSeatTeamSchemeFitFor(
 ): { readonly schemeId: FranchiseSchemeId; readonly fit: number } {
   const roster = rosterForTeam(state, teamId);
   const schemeId = hotSeatTeamSchemeFor(state, teamId);
-  return { schemeId, fit: teamSchemeFit(roster, schemeId).fit };
+  const head = headCoachForState(state, teamId);
+  return {
+    schemeId,
+    fit: teamSchemeFit(roster, schemeId, {
+      coachSchemeLevel: coachSchemeLevelFor(head, schemeId),
+    }).fit,
+  };
 }
 
 /** Build the team coaching setup used by both the game sim and War Room preview. */
@@ -130,20 +193,30 @@ export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): Tea
   const roster = rosterForTeam(state, teamId);
   const identity = hotSeatCoachingIdentityFor(state, teamId);
   const schemeId = hotSeatTeamSchemeFor(state, teamId);
-  const fit = initialSchemeFitState(teamId, schemeId, roster, state.seasonYear, 0);
+  const head = headCoachForState(state, teamId);
+  const coachSchemeLevel = coachSchemeLevelFor(head, schemeId);
+  const fit = initialSchemeFitState(
+    teamId,
+    schemeId,
+    roster,
+    state.seasonYear,
+    coachSchemeLevel,
+  );
   const reason =
     teamId === state.userTeamId
       ? state.coaching.schemeId === undefined
         ? 'Recommended best fit; install a scheme in the War Room'
         : 'Installed from your War Room game plan'
-      : 'Opposing staff installed its best-fit system';
+      : head === null
+        ? 'Opposing staff installed its best-fit system'
+        : `Opposing staff installed ${identity.label}`;
   return {
     teamId,
     schemeId,
     reason,
     identity,
     fit,
-    coachSchemeLevel: 0,
+    coachSchemeLevel,
   };
 }
 

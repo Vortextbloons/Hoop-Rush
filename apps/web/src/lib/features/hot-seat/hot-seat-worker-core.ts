@@ -31,11 +31,12 @@ import {
   buildHotSeatWireFeed,
   computeHotSeatStandings,
   createEngineContext,
-  createHotSeatFranchiseAiDriver,
+  createHotSeatRuntimeDriver,
   createMyNbaState,
   evaluateHotSeatDraftTrade,
   evaluateTradeProposal,
   hotSeatDraftBoard,
+  hotSeatEraProfileForSeason,
   hotSeatLegalTradeCounters,
   hotSeatLotteryRevealView,
   hotSeatOffseasonBoard,
@@ -499,19 +500,23 @@ export class HotSeatWorkerCore {
         result: remembered.result,
       };
     }
-    const profile = await this.profileForSeason(request.manifestUrl, state.seasonYear);
+    const baseProfile = await this.profileForSeason(request.manifestUrl, state.seasonYear);
     this.throwIfCancelled(request.requestId);
+    const profile = hotSeatEraProfileForSeason(baseProfile, {
+      seasonYear: state.seasonYear,
+      baseSeasonYear: state.header.startedSeasonYear,
+    });
     const historicalCatalog = DRAFT_COMMAND_TYPES.has(command.type)
       ? await this.catalogFor(request.catalogUrl)
       : undefined;
     this.throwIfCancelled(request.requestId);
-    const experiment = createHotSeatFranchiseAiDriver(state);
+    const experiment = createHotSeatRuntimeDriver(state);
     const outcome = applyHotSeatCommand(state, command, {
       nowIso,
       profile,
       context: this.engineContext,
       ...(historicalCatalog === undefined ? {} : { historicalCatalog }),
-      ...(experiment === null ? {} : { experiment }),
+      experiment,
     });
     const accepted = outcome.result.status === 'accepted';
     const stateToken = accepted

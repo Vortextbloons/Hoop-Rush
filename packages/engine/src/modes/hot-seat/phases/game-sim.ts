@@ -68,7 +68,7 @@ import { moodAdjustedRatings } from '../persisted-morale.ts';
 import {
   createCoachingGameExperiment,
   createCoachingRuntimeStats,
-} from '../../../franchise-lab/coaching.ts';
+} from '../../../franchise/coaching.ts';
 import { hotSeatGamePlanIsActive, hotSeatTeamCoachingFor } from '../game-plan.ts';
 import type {
   HotSeatLabDriver,

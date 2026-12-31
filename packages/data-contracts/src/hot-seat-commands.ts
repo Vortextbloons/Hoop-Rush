@@ -20,7 +20,7 @@ import {
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
-import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './franchise-lab.ts';
+import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './hot-seat-franchise.ts';
 
 export const HOT_SEAT_COMMAND_SCHEMA_VERSION = 1 as const;
 

@@ -10,7 +10,7 @@ import {
   type HotSeatState,
   type ShotZone,
 } from '@hoop-rush/data-contracts';
-import type { LabEventSink } from './events.ts';
+import type { FranchiseEventSink } from './events.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
 /**
@@ -381,6 +381,23 @@ export function eraEconomicSnapshot(input: {
  * simulation profile. The base profile is returned untouched when both flags
  * are off, preserving baseline bit-for-bit.
  */
+/**
+ * Shipped-era profile transform: interpolate the historical style anchors to
+ * the exact season year and apply deterministic forward style evolution.
+ */
+export function hotSeatEraProfileForSeason(
+  profile: EraSimulationProfile,
+  input: { readonly seasonYear: number; readonly baseSeasonYear: number },
+): EraSimulationProfile {
+  return applyEraFidelityToProfile({
+    profile,
+    seasonYear: input.seasonYear,
+    baseSeasonYear: input.baseSeasonYear,
+    eraFidelity: true,
+    eraEvolution: true,
+  });
+}
+
 export function applyEraFidelityToProfile(input: {
   readonly profile: EraSimulationProfile;
   readonly seasonYear: number;
@@ -501,7 +518,7 @@ export function eraFairSalaryDollarsForPlayer(
 
 export function repriceContractsForEra(input: {
   readonly state: HotSeatState;
-  readonly emit: LabEventSink;
+  readonly emit: FranchiseEventSink;
   readonly blend?: number;
 }): EraRepriceSummary {
   const blend = input.blend ?? 0.55;

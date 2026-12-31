@@ -647,9 +647,9 @@
                 </div>
 
                 {#key offseason.stage}
-                  <div class="hs-enter-fast grid min-w-0 gap-4">
+                  <div class="hs-enter-fast flex min-w-0 flex-col gap-4">
                     {#if offseason.stage === 'options-and-extensions'}
-                      <section class="grid gap-2.5" aria-label="Team options">
+                      <section class="grid min-w-0 gap-3" aria-label="Team options">
                         <div class="flex flex-wrap items-end justify-between gap-2">
                           <div>
                             <p class="hs-kicker">Offseason desk</p>
@@ -660,31 +660,33 @@
                           </Badge>
                         </div>
                         {#if offseason.pendingOptions.length === 0}
-                          <p class="m-0 text-xs text-[var(--hs-muted)]">
+                          <p class="m-0 text-sm text-[var(--hs-muted)]">
                             All team options resolved.
                           </p>
                         {:else}
-                          <ol class="hs-option-list">
+                          <ol class="hs-oc-grid">
                             {#each offseason.pendingOptions as opt (opt.playerId)}
-                              <li class="hs-option-row">
-                                <span class="hs-option-face" aria-hidden="true">
-                                  <PlayerPortrait
-                                    playerId={opt.playerId}
-                                    displayName={opt.displayName}
-                                    variant="circle"
-                                  />
-                                </span>
-                                <span class="hs-option-id">
+                              <li class="hs-glass hs-oc-card">
+                                <div class="hs-oc-hero">
+                                  <span class="hs-oc-face" aria-hidden="true">
+                                    <PlayerPortrait
+                                      playerId={opt.playerId}
+                                      displayName={opt.displayName}
+                                      variant="circle"
+                                    />
+                                  </span>
+                                </div>
+                                <span class="hs-oc-id">
                                   <strong>{opt.displayName}</strong>
-                                  <span class="hs-option-salary">
+                                  <span class="hs-oc-meta">
                                     {formatMoneyForScenario(opt.salaryDollars, scenarioId)} team option
                                   </span>
-                                  <span class="hs-option-rec">{opt.recommendation}</span>
+                                  <span class="hs-oc-rec">{opt.recommendation}</span>
                                 </span>
-                                <span class="hs-option-actions">
+                                <div class="hs-oc-actions">
                                   <Button
-                                    size="sm"
                                     tone="primary"
+                                    class="hs-oc-action-btn"
                                     disabled={controller.busy}
                                     onclick={() =>
                                       void controller.dispatch(
@@ -696,11 +698,11 @@
                                         { busyLabel: `Exercising ${opt.displayName}…` },
                                       )}
                                   >
-                                    <CheckCircle2 size={14} aria-hidden="true" /> Exercise
+                                    <CheckCircle2 size={16} aria-hidden="true" /> Exercise
                                   </Button>
                                   <Button
-                                    size="sm"
                                     tone="secondary"
+                                    class="hs-oc-action-btn"
                                     disabled={controller.busy}
                                     onclick={() =>
                                       void controller.dispatch(
@@ -712,16 +714,16 @@
                                         { busyLabel: `Declining ${opt.displayName}…` },
                                       )}
                                   >
-                                    <XCircle size={14} aria-hidden="true" /> Decline
+                                    <XCircle size={16} aria-hidden="true" /> Decline
                                   </Button>
-                                </span>
+                                </div>
                               </li>
                             {/each}
                           </ol>
                         {/if}
                       </section>
 
-                      <section class="grid gap-2.5" aria-label="Early extensions">
+                      <section class="grid min-w-0 gap-3" aria-label="Early extensions">
                         <div class="flex flex-wrap items-end justify-between gap-2">
                           <div>
                             <p class="hs-kicker">Early extensions</p>
@@ -732,37 +734,44 @@
                           </Badge>
                         </div>
                         {#if offseason.extensionCandidates.length === 0}
-                          <p class="m-0 text-xs text-[var(--hs-muted)]">
+                          <p class="m-0 text-sm text-[var(--hs-muted)]">
                             No eligible extensions right now.
                           </p>
                         {:else}
-                          <ol class="hs-option-list">
+                          <ol class="hs-oc-grid">
                             {#each offseason.extensionCandidates as cand (cand.playerId)}
-                              <li class="hs-option-row hs-ext-row">
-                                <span class="hs-option-face" aria-hidden="true">
-                                  <PlayerPortrait
-                                    playerId={cand.playerId}
-                                    displayName={cand.displayName}
-                                    variant="circle"
-                                  />
-                                </span>
-                                <span class="hs-option-id">
+                              <li class="hs-glass hs-oc-card">
+                                <div class="hs-oc-hero">
+                                  <span class="hs-oc-face" aria-hidden="true">
+                                    <PlayerPortrait
+                                      playerId={cand.playerId}
+                                      displayName={cand.displayName}
+                                      variant="circle"
+                                    />
+                                  </span>
+                                  <span class="hs-oc-ring">
+                                    <RatingRing overall={cand.overall} size="md" />
+                                  </span>
+                                </div>
+                                <span class="hs-oc-id">
                                   <strong>{cand.displayName}</strong>
-                                  <span class="hs-option-salary">
-                                    {cand.overall} OVR · Age {cand.age} · Ask {formatMoneyForScenario(
+                                  <span class="hs-oc-meta">
+                                    Age {cand.age} · Ask {formatMoneyForScenario(
                                       cand.expectedSalaryDollars,
                                       scenarioId,
                                     )} / {cand.offeredYearsRemaining}y
                                   </span>
                                 </span>
-                                <Badge tone={patienceBandTone(cand.band)}>
-                                  <span
-                                    class="hs-mood-dot mr-1"
-                                    style:background={moodDotColor(cand.patience)}
-                                    aria-hidden="true"
-                                  ></span>
-                                  {patienceBandLabel(cand.band)} · {cand.patience}
-                                </Badge>
+                                <div class="hs-oc-badge-row">
+                                  <Badge tone={patienceBandTone(cand.band)}>
+                                    <span
+                                      class="hs-mood-dot mr-1"
+                                      style:background={moodDotColor(cand.patience)}
+                                      aria-hidden="true"
+                                    ></span>
+                                    {patienceBandLabel(cand.band)} · {cand.patience}
+                                  </Badge>
+                                </div>
 
                                 {#if cand.offered}
                                   <p class="hs-ext-result">
@@ -776,10 +785,9 @@
                                     {cand.reason}
                                   </p>
                                 {:else}
-                                  <div class="hs-ext-form">
+                                  <div class="hs-ext-fields">
                                     <TextField
                                       label={`$/yr (M · ${displayDollarYearLabelForRun(run)})`}
-                                      size="sm"
                                       type="number"
                                       step="0.5"
                                       min="1"
@@ -794,7 +802,6 @@
                                     />
                                     <TextField
                                       label="Yrs"
-                                      size="sm"
                                       type="number"
                                       min="1"
                                       max="5"
@@ -807,20 +814,21 @@
                                         };
                                       }}
                                     />
-                                    <Button
-                                      size="sm"
-                                      tone="secondary"
-                                      disabled={controller.busy}
-                                      onclick={() =>
-                                        void sendExtension(
-                                          cand.playerId,
-                                          cand.expectedSalaryDollars,
-                                          cand.offeredYearsRemaining,
-                                        )}
-                                    >
-                                      Offer
-                                    </Button>
                                   </div>
+                                  <Button
+                                    tone="primary"
+                                    class="hs-oc-offer-btn"
+                                    disabled={controller.busy}
+                                    onclick={() =>
+                                      void sendExtension(
+                                        cand.playerId,
+                                        cand.expectedSalaryDollars,
+                                        cand.offeredYearsRemaining,
+                                      )}
+                                  >
+                                    Offer ${extSalaryOf(cand.playerId, cand.expectedSalaryDollars)}M
+                                    · {extYearsOf(cand.playerId, cand.offeredYearsRemaining)} yrs
+                                  </Button>
                                 {/if}
                               </li>
                             {/each}
@@ -828,11 +836,18 @@
                         {/if}
                       </section>
 
-                      <div
-                        class="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--hs-line-soft)] pt-3"
-                      >
+                      <div class="hs-oc-progress">
+                        {#if offseason.pendingOptions.length > 0}
+                          <p class="m-0 text-sm text-[var(--hs-muted)]">
+                            Decide {offseason.pendingOptions.length} team option
+                            {offseason.pendingOptions.length === 1 ? '' : 's'} to open free agency.
+                          </p>
+                        {:else}
+                          <span></span>
+                        {/if}
                         <Button
                           tone="primary"
+                          class="hs-oc-progress-btn"
                           disabled={controller.busy || offseason.pendingOptions.length > 0}
                           onclick={() =>
                             void controller.dispatch(
@@ -1666,97 +1681,157 @@
       gap: 0.35rem;
     }
   }
-  /* Option/extension rows — portrait-led hairline rows like the other
-     Hot Seat menus, replacing the old boxed cards. */
-  .hs-option-list {
+  /* Option/extension cards — wide auto-fit card grid so a full offseason
+     desk reads in a row or two instead of a long scroll of hairline rows.
+     Each card centers a big portrait face (flanked by the OVR ring on
+     extensions), oversized centered type, and full-width actions pinned
+     to the card bottom. */
+  .hs-oc-grid {
     display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 21rem), 1fr));
+    gap: 0.85rem;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  .hs-option-row {
+  .hs-oc-card {
     display: grid;
-    grid-template-columns: 3rem minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 0.3rem 0.85rem;
-    padding: 0.7rem 0.15rem;
-    border-bottom: 1px solid var(--hs-line-soft);
-  }
-  .hs-option-list li:last-child {
-    border-bottom: 0;
-  }
-  .hs-option-face {
-    display: inline-grid;
-    flex: none;
-    place-items: center;
-    width: 2.9rem;
-    height: 2.9rem;
-    overflow: hidden;
-    border-radius: 999px;
-    background: rgb(18 21 30 / 0.9);
-  }
-  .hs-option-id {
-    display: grid;
-    gap: 0.05rem;
+    align-content: start;
+    gap: 0.85rem;
     min-width: 0;
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.5rem;
+    background:
+      linear-gradient(160deg, rgb(243 241 235 / 0.05), transparent 55%), rgb(13 16 23 / 0.72);
   }
-  .hs-option-id strong {
+  /* Centered hero cluster: portrait face with the OVR ring flanking it at
+     the same height, name/meta centered underneath — the card reads as one
+     symmetric unit instead of lopsided left/right pieces. */
+  .hs-oc-hero {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9rem;
+  }
+  .hs-oc-face {
+    display: block;
+    flex: none;
+    width: 5rem;
+    height: 5rem;
+    overflow: hidden;
+    border: 2px solid color-mix(in oklab, var(--hs-line-strong) 72%, transparent);
+    border-radius: 999px;
+    background: radial-gradient(circle at 50% 25%, #2a3040 0%, #12151d 85%);
+    box-shadow: 0 12px 26px -12px rgb(0 0 0 / 0.85);
+  }
+  .hs-oc-face :global(.hs-portrait) {
+    width: 100%;
+    height: 100%;
+  }
+  .hs-oc-id {
+    display: grid;
+    justify-items: center;
+    gap: 0.18rem;
+    min-width: 0;
+    text-align: center;
+  }
+  .hs-oc-id strong {
     font-family: var(--hs-font-display);
-    font-size: 1.15rem;
+    font-size: 1.5rem;
     font-weight: 800;
-    line-height: 1.1;
+    line-height: 1.05;
     letter-spacing: 0.01em;
     text-transform: uppercase;
   }
-  .hs-option-salary {
+  .hs-oc-meta {
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.72rem;
+    font-size: 0.82rem;
     font-variant-numeric: tabular-nums;
   }
-  .hs-option-rec {
+  .hs-oc-rec {
+    max-width: 26rem;
     color: var(--hs-muted);
-    font-size: 0.8rem;
-    line-height: 1.45;
+    font-size: 0.9rem;
+    line-height: 1.5;
   }
-  .hs-option-actions {
+  .hs-oc-ring {
+    flex: none;
+  }
+  .hs-oc-badge-row {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
+    justify-content: center;
+    gap: 0.4rem;
   }
-  .hs-option-actions :global(.ui-btn) {
-    min-height: 2.4rem;
-    padding-inline: 0.85rem;
-  }
-  .hs-ext-form {
+  .hs-oc-actions {
     display: grid;
-    grid-template-columns: minmax(9rem, 1fr) 5.5rem auto;
-    grid-column: 1 / -1;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+    margin-top: auto;
+  }
+  .hs-oc-action-btn {
+    min-height: 2.9rem;
+  }
+  .hs-ext-fields {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
     align-items: end;
-    gap: 0.5rem;
-    margin-top: 0.25rem;
+    gap: 0.6rem;
+  }
+  .hs-oc-offer-btn {
+    width: 100%;
+    min-height: 2.9rem;
+    margin-top: auto;
   }
   .hs-ext-result {
-    grid-column: 1 / -1;
-    margin: 0.2rem 0 0;
+    margin: 0;
     color: var(--hs-muted);
-    font-size: 0.8rem;
-    line-height: 1.45;
+    font-size: 0.9rem;
+    line-height: 1.55;
+  }
+  /* Sticky progress bar: the Open Free Agency action stays pinned to the
+     bottom of the scroll area so advancing never requires scrolling past
+     the whole desk first. */
+  .hs-oc-progress {
+    position: sticky;
+    bottom: 0.75rem;
+    z-index: 6;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.6rem;
+    margin-inline: 0.5rem;
+    padding: 0.8rem 0.9rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.5rem;
+    background: color-mix(in oklab, #0b0e14 88%, transparent);
+    box-shadow: 0 -14px 36px -18px rgb(0 0 0 / 0.85);
+    backdrop-filter: blur(10px);
+  }
+  .hs-oc-progress-btn {
+    min-height: 3rem;
+    padding-inline: 1.5rem;
+    font-size: 1rem;
   }
   @media (max-width: 640px) {
-    .hs-option-row {
-      grid-template-columns: 2.6rem minmax(0, 1fr);
+    .hs-oc-card {
+      padding: 0.9rem;
     }
-    .hs-option-face {
-      width: 2.6rem;
-      height: 2.6rem;
+    .hs-oc-face {
+      width: 4.25rem;
+      height: 4.25rem;
     }
-    .hs-option-actions {
-      grid-column: 1 / -1;
+    .hs-oc-id strong {
+      font-size: 1.3rem;
     }
-    .hs-ext-row > :global(.ui-badge) {
-      grid-column: 2;
-      justify-self: start;
+    .hs-oc-progress {
+      margin-inline: 0;
+    }
+    .hs-oc-progress-btn {
+      flex: 1 1 auto;
     }
   }
 </style>
