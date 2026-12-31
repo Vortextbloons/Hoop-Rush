@@ -186,6 +186,19 @@ Commands:
                            done
                          (repeat with bkn-2013, sas-2023, det-2023; a fired outcome is a
                          legitimate terminal result, not a lab failure)
+  lab dynamics           Controlled A/B dynamics tests (LeBron/Nash/Jokic/Curry
+                         spacing/usage-cannibalization/defense-anchor/torture lineups):
+                         fixed shells with one swapped slot, every variant against
+                         the same mirror league-average five over identical paired
+                         seeds (half home / half away). Reports paired-difference
+                         deltas with standard errors — at margin SD ~18.7pts an
+                         82-game sample has SE ~±2.1pts, so the recommended minimum
+                         is 1,000 games per variant (SE ~±0.59pts; paired diffs tighter).
+                          --games <even N>     Paired games per variant (default 1000)
+                          --only <A,B1,C...>   Subset of tests: A,B1,B2,C1,C2,D1,D2,E1,E2,F,S,T1,T2
+                          --era <eraId>        Override every test's era profile
+                          --seed <label>       Paired-seed base label (default lab-dynamics-1)
+                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)
   lab prospect-gen       Generate consecutive headless draft classes with culturally
                          grounded names, origin-path bios/profiles, hidden arcs, and
                          anti-clone portrait deck assignments; print class spotlights and

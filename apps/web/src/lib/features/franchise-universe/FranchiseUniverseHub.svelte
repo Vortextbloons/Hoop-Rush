@@ -185,8 +185,8 @@
     display: grid;
     flex: none;
     place-items: center;
-    width: 1.75rem;
-    height: 1.75rem;
+    width: 2.25rem;
+    height: 2.25rem;
     border: 0;
     border-radius: 0.4rem;
     background: transparent;

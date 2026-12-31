@@ -9,12 +9,7 @@
     boxModal,
     onClose,
     animate = false,
-  }: {
-    run: UniverseState;
-    boxModal: UniverseBoxScoreModalPayload | null;
-    onClose: () => void;
-    animate?: boolean;
-  } = $props();
+  }: { run: UniverseState; boxModal: UniverseBoxScoreModalPayload | null; onClose: () => void; animate?: boolean } = $props();
 </script>
 
 <DialogShell
@@ -22,7 +17,8 @@
   onOpenChange={(open) => {
     if (!open) onClose();
   }}
-  layout="center"
+  layout="sheet"
+  grabHandle
   size="xl"
   contentClass="hs-dialog hs-theme"
   overlayClass="hs-dialog-overlay"

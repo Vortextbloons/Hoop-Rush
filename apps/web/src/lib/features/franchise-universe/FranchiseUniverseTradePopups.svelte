@@ -1,12 +1,5 @@
 <script lang="ts">
-  import type {
-    FranchiseId,
-    UniverseIncomingTradeOffer,
-    UniverseState,
-    PlayerId,
-    TradeOffer,
-    TradeProposal,
-  } from '@hoop-rush/data-contracts';
+  import type { FranchiseId, UniverseIncomingTradeOffer, UniverseState, PlayerId, TradeOffer } from '@hoop-rush/data-contracts';
   import FranchiseUniverseIncomingOffersDialog from './FranchiseUniverseIncomingOffersDialog.svelte';
   import FranchiseUniverseShopOffersDialog from './FranchiseUniverseShopOffersDialog.svelte';
   import FranchiseUniverseTradeConfirmDialog from './FranchiseUniverseTradeConfirmDialog.svelte';

@@ -458,7 +458,7 @@
 
   const sectionOptions: readonly { readonly value: UniverseFrontOfficeSection; readonly label: string }[] = [
     { value: 'trade', label: 'Trade' },
-    { value: 'transition', label: 'Season Transition' },
+    { value: 'transition', label: 'Transition' },
     { value: 'assets', label: 'Cap & Assets' },
   ];
 </script>

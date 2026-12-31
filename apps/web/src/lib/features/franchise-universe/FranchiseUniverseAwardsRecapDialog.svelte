@@ -116,7 +116,8 @@
 <DialogShell
   {open}
   {onOpenChange}
-  layout="center"
+  layout="sheet"
+  grabHandle
   size="fill"
   padding="default"
   width="min(52rem, calc(100vw - 2rem))"
@@ -308,7 +309,7 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-awards-recap-dialog) {
+  :global(.ui-dialog-sheet.hs-awards-recap-dialog) {
     --ui-dialog-pad-top: 1.15rem;
     --ui-dialog-pad-inline-start: max(1.25rem, env(safe-area-inset-left));
     --ui-dialog-pad-inline-end: max(1.25rem, env(safe-area-inset-right));
@@ -612,7 +613,7 @@
   }
 
   @media (max-width: 640px) {
-    :global(.ui-dialog-center.hs-awards-recap-dialog) {
+    :global(.ui-dialog-sheet.hs-awards-recap-dialog) {
       --ui-dialog-pad-top: 0.9rem;
       --ui-dialog-pad-inline-start: max(0.8rem, env(safe-area-inset-left));
       --ui-dialog-pad-inline-end: max(0.8rem, env(safe-area-inset-right));

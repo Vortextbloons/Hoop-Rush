@@ -239,13 +239,6 @@ export function playerSnapshot(player: UniversePlayer): UniverseExperimentPlayer
   };
 }
 
-export function findPlayerByName(state: UniverseState, displayName: string): UniversePlayer | undefined {
-  return (
-    state.players.find((player) => player.displayName === displayName) ??
-    state.freeAgentPlayers.find((player) => player.displayName === displayName)
-  );
-}
-
 export function teamNeedRole(roster: readonly UniversePlayer[]): UniversePlayerRole {
   const countAt = (position: string): number => roster.filter((player) => player.positions.primary === position).length;
   if (countAt('PG') === 0) return 'ballhandler';

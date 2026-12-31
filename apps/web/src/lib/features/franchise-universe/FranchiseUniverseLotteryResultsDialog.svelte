@@ -42,7 +42,8 @@
 <DialogShell
   open={open && lottery !== null}
   {onOpenChange}
-  layout="center"
+  layout="sheet"
+  grabHandle
   size="fill"
   maxWidth="min(48rem, calc(100vw - 1rem))"
   width="min(48rem, calc(100vw - 1rem))"
@@ -118,7 +119,7 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-dialog.hs-lottery-results-dialog) {
+  :global(.ui-dialog-sheet.hs-dialog.hs-lottery-results-dialog) {
     --ui-dialog-pad-top: 1.15rem;
     --ui-dialog-pad-inline-start: 1.25rem;
     --ui-dialog-pad-inline-end: 1.25rem;
@@ -227,7 +228,7 @@
   }
 
   @media (max-width: 640px) {
-    :global(.ui-dialog-center.hs-dialog.hs-lottery-results-dialog) {
+    :global(.ui-dialog-sheet.hs-dialog.hs-lottery-results-dialog) {
       --ui-dialog-pad-top: 0.9rem;
       --ui-dialog-pad-inline-start: 0.8rem;
       --ui-dialog-pad-inline-end: 0.8rem;

@@ -134,7 +134,7 @@
     if (developmentView === next) return;
     developmentView = next;
     const tabs = document.getElementById('hs-profile-dev-tabs');
-    const scroller = tabs?.closest('.ui-dialog-center');
+    const scroller = tabs?.closest('.ui-dialog-sheet, .ui-dialog-center');
     if (tabs === null || tabs === undefined || scroller === null || scroller === undefined) return;
     const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     tabs.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
@@ -908,7 +908,8 @@
       onOpenChange={(open) => {
         if (!open) boxGame = null;
       }}
-      layout="center"
+      layout="sheet"
+      grabHandle
       size="xl"
       zLayer="top"
       contentClass="hs-dialog hs-theme"

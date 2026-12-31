@@ -1212,16 +1212,36 @@ impl Trip<'_> {
             return;
         }
         self.foul_index += 1;
-        // Intentional late foul: a defense trailing by one possession in the
-        // final 75s (or by up to nine in the final 30s) fouls the handler
-        // instead of letting the leader run clock. This manufactures the
-        // extra possessions behind real endgame comebacks and overtime.
+        // Intentional late foul ladder (deficit from the defense's view is
+        // the offense's score margin): fouling too early hands a good FT
+        // team points and expiry of the comeback window, so one-possession
+        // deficits play straight up until the leader can nearly kill the
+        // clock, while two-possession deficits foul earlier. Deficits of
+        // 10+ are conceded.
+        let deficit = self.score_margin;
+        let foul_window = if deficit >= 1.0 && deficit <= 2.0 {
+            self.remaining <= 26.0
+        } else if deficit > 2.0 && deficit < 4.0 {
+            self.remaining <= 14.0
+        } else if deficit >= 4.0 && deficit < 5.0 {
+            self.remaining <= 40.0
+        } else if deficit >= 5.0 && deficit < 6.0 {
+            self.remaining <= 44.0
+        } else if deficit >= 6.0 && deficit < 7.0 {
+            self.remaining <= 48.0
+        } else if deficit >= 7.0 && deficit < 8.0 {
+            self.remaining <= 38.0
+        } else if deficit >= 8.0 && deficit < 9.0 {
+            self.remaining <= 34.0
+        } else if deficit >= 9.0 && deficit < 10.0 {
+            self.remaining <= 30.0
+        } else {
+            false
+        };
         let intentional = !self.c.has_havoc
             && self.period_index >= 3
             && self.remaining > 4.0
-            && self.score_margin >= 1.0
-            && ((self.remaining <= 75.0 && self.score_margin <= 6.0)
-                || (self.remaining <= 30.0 && self.score_margin <= 9.0));
+            && foul_window;
         if !intentional && !self.rng.chance(self.c.non_shooting_foul) {
             self.phase_shot();
             return;
@@ -1484,7 +1504,21 @@ impl Trip<'_> {
         }
         let zones = self.teams[offense].zones;
         let offset = (shooter * 7 + action) * 6;
-        let zone = self.rng.pick(&zones[offset..offset + 6]);
+        let mut zone = self.rng.pick(&zones[offset..offset + 6]);
+        // Closing shot selection (generic path; battle trips always carry a
+        // zero margin so they never enter these branches): down 3 late hunt
+        // the tying three; down 1-2 inside 20s avoid the rushed pull-up
+        // three in favor of a higher-percentage look.
+        if self.period_index >= 3 && self.remaining <= 35.0 && self.score_margin <= -3.0 && self.score_margin > -4.0 {
+            for _ in 0..3 {
+                if zone >= 3 {
+                    break;
+                }
+                zone = self.rng.pick(&zones[offset..offset + 6]);
+            }
+        } else if self.period_index >= 3 && self.remaining <= 20.0 && self.score_margin >= -2.0 && self.score_margin <= -1.0 && zone >= 3 {
+            zone = self.rng.pick(&zones[offset..offset + 6]);
+        }
         let mut plan = if self.c.has_havoc {
             self.host_plan(offense, defense, shooter, zone, action, passed)
         } else {

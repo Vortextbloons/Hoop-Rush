@@ -479,7 +479,7 @@
                     columns={4}
                     mobile={2}
                     gap="sm"
-                    class="max-h-[24.5rem] overflow-y-auto p-0.5"
+                    class="fu-team-grid max-h-[24.5rem] overflow-y-auto p-0.5"
                     role="group"
                     aria-label={`Teams in ${seasonKey}`}
                   >
@@ -616,6 +616,30 @@
     </div>
   </section>
 
+  <!-- Phone/tablet primary action: the preview aside's Start button sits
+       below a long team grid on stacked layouts, so mirror it in a sticky
+       bar at the stage's end. The aside copy is hidden at these widths
+       (display:none also removes it from the accessibility tree). -->
+  {#if variant === 'franchise' && selectedTeam !== null}
+    {#snippet startIconMobile()}
+      <ArrowRight size={17} aria-hidden="true" />
+    {/snippet}
+    <div class="fu-mobile-startbar">
+      <DraftActionBar
+        align="start"
+        primaryWidth="100%"
+        hint={franchiseStartReason}
+        primary={{
+          label: 'Start franchise',
+          icon: startIconMobile,
+          loading: controller.busy,
+          disabled: !canStartFranchise,
+          onclick: startFranchise,
+        }}
+      />
+    </div>
+  {/if}
+
   <FranchiseUniverseSaveList {controller} />
 </div>
 
@@ -625,6 +649,12 @@
     max-width: var(--shell-max-width, 80rem);
     margin-inline: auto;
     padding-bottom: 0.25rem;
+  }
+
+  /* Desktop uses the preview aside's Start button; the sticky mirror
+     bar only exists on stacked layouts (see the 919px block below). */
+  .fu-mobile-startbar {
+    display: none;
   }
 
   /* --------------------------------------------------------------------------
@@ -1516,11 +1546,11 @@
 
   @media (max-width: 759px) {
     .fu-hero {
-      gap: 0.9rem;
-      padding: 1rem;
+      gap: 0.8rem;
+      padding: 0.85rem;
     }
     .fu-hero-title {
-      font-size: clamp(2.2rem, 9vw, 2.9rem);
+      font-size: clamp(1.95rem, 8.5vw, 2.6rem);
     }
     .fu-hero-pills li {
       flex: 1 1 auto;
@@ -1611,10 +1641,39 @@
       grid-column: 1 / -1;
     }
     .fu-preview :global(.fu-start-btn) {
-      grid-column: 1 / -1;
+      /* Replaced by the sticky mirror bar below the stage. */
+      display: none;
     }
     .fu-preview-empty {
       grid-column: 1 / -1;
+    }
+    /* The team grid scrolls with the page on stacked layouts — a nested
+       scroll well traps touch scrolling inside the page. :global +
+       !important: the grid root lives in CardGrid (no scope hash reaches
+       it) and the max-h/overflow utilities must lose. */
+    :global(.fu-team-grid) {
+      max-height: none !important;
+      overflow: visible !important;
+    }
+    .fu-root {
+      padding-bottom: 6.5rem;
+    }
+    .fu-mobile-startbar {
+      display: block;
+      position: sticky;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+      z-index: 30;
+      margin-top: 0.75rem;
+      padding: 0.6rem 0.7rem;
+      border: 1px solid var(--hs-line-strong);
+      border-radius: 0.55rem;
+      background: color-mix(in oklab, var(--hs-surface-2) 92%, transparent);
+      box-shadow: 0 18px 34px -18px rgb(0 0 0 / 0.85);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .fu-mobile-startbar :global(.ui-draft-action-bar-hint) {
+      margin-top: 0.35rem;
     }
   }
 
@@ -1640,6 +1699,14 @@
     .fu-variant-slot :global(.fu-variant-card .ui-mode-card-description) {
       min-height: 0;
     }
+    /* Facts repeat the description ("Open-ended · Any team") — dropping
+       them on phones keeps each choice to title + one-line gist + CTA. */
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-facts) {
+      display: none;
+    }
+    .fu-variant-slot :global(.fu-variant-card .ui-mode-card-progress) {
+      display: none;
+    }
     .fu-variant-slot :global(.fu-variant-card .ui-mode-card-cta) {
       align-self: center;
       padding: 0.65rem 0.8rem 0.65rem 0.4rem;
@@ -1649,10 +1716,30 @@
       display: none;
     }
     .fu-stage-body {
-      padding: 0.9rem;
+      padding: 0.75rem;
     }
     .fu-stage-head {
-      padding: 0.9rem;
+      padding: 0.75rem;
+    }
+    .fu-options {
+      padding-inline: 0.75rem;
+    }
+    /* Sim-style / destiny segment groups stretch to equal cells instead
+       of ragged natural widths on phones. */
+    .fu-options :global(.ui-segmented) {
+      display: flex;
+      width: 100%;
+    }
+    .fu-options :global(.ui-segmented button) {
+      flex: 1 1 0;
+    }
+    .fu-franchise-intro {
+      padding-inline: 0.15rem;
+    }
+    /* Team rows: tighter, still 44px+ targets via the row button. */
+    :global(.fu-team-grid .ui-draft-prospect-row) {
+      gap: 0.5rem;
+      padding: 0.45rem 0.6rem;
     }
   }
 </style>

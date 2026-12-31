@@ -102,11 +102,7 @@
   const tabOptions = $derived([
     { value: 'home' as const, label: 'Home', badge: null },
     { value: 'team' as const, label: 'Team', badge: injuredCount > 0 ? String(injuredCount) : null },
-    {
-      value: 'office' as const,
-      label: 'Front Office',
-      badge: liveOfferCount > 0 ? String(liveOfferCount) : officeNeedsAction ? '!' : null,
-    },
+    { value: 'office' as const, label: 'Office', badge: liveOfferCount > 0 ? String(liveOfferCount) : officeNeedsAction ? '!' : null },
     { value: 'league' as const, label: 'League', badge: null },
     { value: 'history' as const, label: 'History', badge: null },
   ] satisfies readonly { value: UniverseShellTab; label: string; badge: string | null }[]);
@@ -124,7 +120,7 @@
           <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span>{run.seasonKey}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
-          <span>{clockLabelForRun(run, variant)}</span>
+          <span class="hs-shell-clock">{clockLabelForRun(run, variant)}</span>
           <span class="hs-meta-sep" aria-hidden="true">·</span>
           <span class="hs-shell-phase">{phaseLabel(run.phase)}</span>
           {#if controller.saveStatus !== 'idle'}
@@ -701,33 +697,44 @@
      full-width thumb target. Nothing wraps into a ragged scatter. */
   @media (max-width: 639px) {
     .hs-shell-header {
-      padding: 0.75rem 0.75rem 0.55rem;
-      gap: 0.5rem;
+      padding: 0.6rem 0.65rem 0.5rem;
+      gap: 0.45rem;
     }
     .hs-shell-banner {
       display: grid;
       grid-template-columns: minmax(0, 1fr);
-      gap: 0.6rem;
+      gap: 0.5rem;
     }
     .hs-shell-identity {
-      gap: 0.6rem;
+      gap: 0.55rem;
     }
     .hs-shell-crest {
-      width: 3.1rem;
-      height: 3.1rem;
+      width: 2.6rem;
+      height: 2.6rem;
     }
     .hs-shell-team {
-      font-size: clamp(1.35rem, 6vw, 1.65rem);
+      font-size: clamp(1.25rem, 5.6vw, 1.5rem);
     }
     .hs-shell-kicker {
       font-size: 0.62rem;
       letter-spacing: 0.04em;
-      line-height: 1.35;
+      line-height: 1.3;
+      /* Season + phase + save status carry the context on phones; the
+         brand and clock duplicate the page title and the deadline strip. */
+      .hs-shell-brand,
+      .hs-shell-clock {
+        display: none;
+      }
+      .hs-shell-brand + .hs-meta-sep,
+      .hs-shell-clock + .hs-meta-sep {
+        display: none;
+      }
     }
     .hs-shell-seed {
       min-width: 0;
       min-height: 1.4rem;
       padding: 0.15rem 0.45rem;
+      font-size: 0.68rem;
     }
     .hs-shell-right {
       display: grid;
@@ -749,10 +756,11 @@
     .hs-shell-record {
       flex-direction: column;
       align-items: center;
-      gap: 0.15rem;
+      justify-content: center;
+      gap: 0.12rem;
       width: auto;
       min-width: 0;
-      padding: 0.5rem 0.4rem 0.45rem;
+      padding: 0.4rem 0.4rem;
       text-align: center;
     }
     .hs-shell-record-label {
@@ -761,17 +769,29 @@
     .hs-shell-record-value {
       font-size: 1.15rem;
     }
+    /* Payroll mirrors the record cell: amount row + cap bar, centered
+       against the record. The tier badge drops out on phones — the
+       payroll block's aria-label still announces it, and the Cap &
+       Assets screen carries it visually. */
     .hs-shell-payroll {
       flex-direction: column;
       align-items: center;
-      gap: 0.3rem;
+      justify-content: center;
+      gap: 0.22rem;
       min-width: 0;
-      padding: 0.5rem 0.5rem 0.45rem;
+      padding: 0.4rem 0.5rem;
       border-left: 1px solid var(--hs-line-soft);
       text-align: center;
     }
     .hs-payroll-id {
-      justify-items: center;
+      display: flex;
+      align-items: baseline;
+      justify-content: center;
+      gap: 0.4rem;
+      min-width: 0;
+    }
+    .hs-shell-payroll :global(.ui-badge) {
+      display: none;
     }
     .hs-payroll-amount {
       min-width: 0;
@@ -789,12 +809,14 @@
       grid-column: 1 / -1;
       justify-content: center;
       min-width: 0;
-      padding: 0.45rem 0.5rem;
+      min-height: 0;
+      padding: 0.32rem 0.5rem;
       border-top: 1px solid var(--hs-line-soft);
       background: rgb(243 241 235 / 0.03);
     }
     .hs-shell-deadline {
       min-width: 0;
+      min-height: 0;
       font-size: 0.75rem;
       line-height: 1.25;
       white-space: normal;
@@ -807,15 +829,30 @@
       width: 100%;
     }
     .hs-shell-nav-actions {
-      flex: 1 1 auto;
+      flex: none;
     }
+    /* Utility row: Modes / Saves / Settings collapse to 44px icon
+       buttons (their aria-labels carry the meaning and the visible row
+       stays one line), leaving Wire as the flexible labeled button. */
     .hs-shell-nav-actions .hs-shell-modes {
-      flex: 1 1 auto;
+      flex: none;
+      width: 2.75rem;
       justify-content: center;
+      padding-inline: 0;
+    }
+    .hs-shell-nav-actions .hs-shell-modes > span {
+      display: none;
+    }
+    .hs-shell-tool-actions {
+      flex: 1 1 auto;
     }
     .hs-shell-nav-actions :global(.ui-btn),
     .hs-shell-tool-actions :global(.ui-btn) {
       flex: none;
+    }
+    .hs-shell-tool-actions :global(.ui-btn.hs-shell-wire) {
+      flex: 1 1 auto;
+      justify-content: center;
     }
     .hs-shell-actions :global(.ui-btn) {
       min-height: 2.75rem;
@@ -827,7 +864,7 @@
       padding-left: 0;
       border: 0;
       --sim-action-primary-width: auto;
-      --sim-action-primary-height: 3rem;
+      --sim-action-primary-height: 2.75rem;
     }
     .hs-shell-sim-cluster :global(.ui-sim-action-cluster) {
       display: flex;
@@ -840,7 +877,7 @@
     .hs-shell-sim-cluster :global(.ui-sim-action-cluster-primary) {
       flex: 1 1 auto;
       width: auto;
-      min-height: 3rem;
+      min-height: 2.75rem;
     }
     .hs-shell-sim-cluster :global(.ui-sim-action-primary) {
       font-size: 0.95rem;

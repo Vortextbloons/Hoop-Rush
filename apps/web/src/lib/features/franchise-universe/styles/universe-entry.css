@@ -118,6 +118,25 @@
 }
 
 /* --------------------------------------------------------------------------
+ * Phone sheets: Universe dialogs open as full-width bottom sheets.
+ * Custom dialog rules keep their own widths on desktop, where the sheet
+ * layout centers like the old center layout; below 640px every hs-dialog
+ * sheet spans the viewport edge to edge, square at the bottom, with the
+ * safe-area padding the sheet base already honors.
+ * ------------------------------------------------------------------------ */
+
+@media (max-width: 639px) {
+  .ui-dialog-sheet.hs-dialog {
+    width: 100% !important;
+    max-width: 100% !important;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-left-width: 0;
+    border-right-width: 0;
+  }
+}
+
+/* --------------------------------------------------------------------------
  * Narrow-screen tuning down to 390px
  * ------------------------------------------------------------------------ */
 

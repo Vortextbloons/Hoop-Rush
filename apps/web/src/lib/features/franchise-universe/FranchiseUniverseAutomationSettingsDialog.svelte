@@ -138,7 +138,8 @@
   {open}
   {onOpenChange}
   size="fill"
-  layout="center"
+  layout="sheet"
+  grabHandle
   maxWidth="min(40rem, calc(100vw - 1rem))"
   width="min(40rem, calc(100vw - 1rem))"
   closeLabel="Close staff settings"
@@ -344,7 +345,7 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-dialog.hs-automation-dialog) {
+  :global(.ui-dialog-sheet.hs-dialog.hs-automation-dialog) {
     --ui-dialog-pad-top: 1rem;
     --ui-dialog-pad-inline-start: 1.15rem;
     --ui-dialog-pad-inline-end: 1.15rem;

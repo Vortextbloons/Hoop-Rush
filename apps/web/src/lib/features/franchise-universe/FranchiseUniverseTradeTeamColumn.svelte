@@ -786,6 +786,50 @@
     }
   }
 
+  /* Phones: the 32rem-container compact mode above never engages at
+     ~360px column widths, so rows truncated names mid-word. Same recipe
+     here — value pill folds away (the package ledger and confirm dialog
+     carry values), meta wraps instead of ellipsising, ring/avatar slim
+     down — plus the 32px profile shortcut drops out (Roster rows keep a
+     proper 44px profile button); it was neither tappable nor free. */
+  @media (max-width: 639px) {
+    /* Page scrolls through the whole board on phones — a nested 26rem
+       scroll well inside a page scroll traps the thumb between lists. */
+    .trade-slot-scroll {
+      max-height: none;
+      overflow: visible;
+    }
+    .trade-row-wrap {
+      gap: 0;
+    }
+    .trade-row-wrap :global(.ui-icon-btn) {
+      display: none;
+    }
+    .trade-slot-list :global(.trade-piece-row) {
+      gap: 0.5rem;
+      padding: 0.4rem 0.5rem;
+    }
+    .trade-slot-list :global(.trade-piece-row[data-kind='player'] .trade-piece-avatar) {
+      width: 1.95rem;
+      height: 1.95rem;
+    }
+    .trade-slot-list :global(.trade-piece-meta) {
+      white-space: normal;
+      overflow: visible;
+      text-overflow: clip;
+    }
+    .trade-slot-list :global(.trade-piece-value) {
+      display: none;
+    }
+    .trade-slot-list :global(.trade-piece-trailing) {
+      gap: 0.35rem;
+    }
+    .trade-slot-list :global(.trade-piece-trailing .ui-rating-ring[data-size='sm']) {
+      width: 2.15rem;
+      height: 2.15rem;
+    }
+  }
+
   @media (max-width: 959px) {
     .trade-slot-scroll {
       max-height: 26rem;

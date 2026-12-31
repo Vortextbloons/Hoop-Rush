@@ -158,7 +158,8 @@
   open={pickerOpen}
   onOpenChange={handleOpenChange}
   size="xl"
-  layout="center"
+  layout="sheet"
+  grabHandle
   maxWidth="min(58rem, calc(100vw - 1rem))"
   width="min(58rem, calc(100vw - 1rem))"
   closeLabel={`Close ${title.toLowerCase()} picker`}

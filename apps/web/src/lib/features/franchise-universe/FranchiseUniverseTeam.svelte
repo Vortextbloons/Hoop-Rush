@@ -75,20 +75,19 @@
   }
 
   /* Phones: four long labels ("Coaching & War Room" …) as an even 2×2
-     grid instead of four squeezed cells with ragged wrap heights. */
+     grid instead of four squeezed cells with ragged wrap heights. The
+     grid itself lives in universe-primitives.css (it must outrank the
+     hub-tab flex rule there); this file owns the hairline joins. */
   @media (max-width: 639px) {
-    :global(.hs-team-tabs.ui-tabs[data-variant='underline']) {
-      flex-wrap: wrap;
-      overflow-x: visible;
-    }
     :global(.hs-team-tabs.ui-tabs[data-variant='underline'] .ui-tab) {
-      flex: 1 1 40%;
-      padding-inline: 0.4rem;
       font-size: 0.88rem;
       letter-spacing: 0.01em;
     }
     :global(.hs-team-tabs.ui-tabs[data-variant='underline'] .ui-tab:nth-child(3)) {
       border-left: 0;
+    }
+    :global(.hs-team-tabs.ui-tabs[data-variant='underline'] .ui-tab:nth-child(n + 3)) {
+      border-top: 1px solid var(--hs-line-soft);
     }
   }
 </style>

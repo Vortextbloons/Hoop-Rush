@@ -1,8 +1,9 @@
-/* Hot Seat stylesheet hub. Sections split by subdomain; import order is the
-   cascade order (tokens first, motion last). Edit the section files. */
-@import './hot-seat-tokens.css';
-@import './hot-seat-shell.css';
-@import './hot-seat-primitives.css';
-@import './hot-seat-scale.css';
-@import './hot-seat-entry.css';
-@import './hot-seat-motion.css';
+/* Franchise Universe stylesheet hub. Sections split by subdomain; import
+   order is the cascade order (tokens first, motion last). Edit the section
+   files. */
+@import './universe-tokens.css';
+@import './universe-shell.css';
+@import './universe-primitives.css';
+@import './universe-scale.css';
+@import './universe-entry.css';
+@import './universe-motion.css';

@@ -327,8 +327,12 @@
     .hs-marquee-abbr {
       font-size: 1.35rem;
     }
+    /* The big abbreviation + logo already identify each team (and the
+       section's aria-label spells the matchup out); the full name at
+       this width only truncated mid-word and starved the record/seed
+       line beneath it. */
     .hs-marquee-name {
-      font-size: 0.68rem;
+      display: none;
     }
     .hs-marquee-team-meta {
       font-size: 0.66rem;

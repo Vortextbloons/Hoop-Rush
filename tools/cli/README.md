@@ -74,6 +74,7 @@ runs a quick parallel pass over all labs (`--only hot-seat,trade`,
 | Lab | What it exercises | Signature options |
 | --- | --- | --- |
 | `lab hot-seat` | Full Franchise Universe lifecycle: regular season, playoffs, lottery/draft, offseason, progression, next season; Hot Seat / Franchise / Fantasy Draft variants; persisted morale; living AI | `--seed`, `--years`, `--teams`, `--team`, `--roster`, `--scenario`, `--variant`, `--destiny`, `--legacy-morale`, `--manifest` |
+| `lab dynamics` | Controlled lineup A/Bs (floor-raiser, playmaker elevation, spacing gravity, usage cannibalization, defensive anchors, slot-swap, archetype ecosystems, historical anchors, torture lineups) vs a mirror league-average opponent over identical paired seeds, with standard errors on every delta | `--games` (default 1000), `--only A,B1,...`, `--era`, `--seed` |
 | `lab progression` | Offseason aging over seeded 19/25/33-year-old cohorts (up to 30 offseasons): trajectories, breakouts, retirements, OVR-inflation flags | `--seed` (required), `--years`, `--mentorship none\|standard\|elite` |
 | `lab trade` | Trade engine on a real 30-team snapshot: GM personalities, Shop Player/Pick offers, cheese stress tests (bench-for-star, contract dump, second-apron aggregation) | `--season 2002-<latest>`, `--seed` |
 | `lab free-agency` | Offseason engine: options, extensions, aprons/exceptions, 3-wave motivation-tagged market, star-patience stress test (28-win collapse vs 58-win stability) | `--season`, `--seed` |
@@ -204,6 +205,50 @@ Reaction-focused experiments worth running against the custom roster:
   `--legacy-morale`, to isolate the persisted mood/demand pipeline.
 - **Market abuse**: `lab trade` cheese suite and `lab free-agency` across
   seeds/seasons; any `EXPLOIT ACCEPTED` is a realism bug.
+- **Player dynamics**: `lab dynamics` (below) for playmaker/spacing/usage/
+  defense questions with proper sample sizes.
+
+### `lab dynamics` in detail
+
+Fixed shells with one swapped slot; every variant faces the same mirror
+league-average five (~75-76 OVR per slot from the test season's catalog)
+over identical paired seeds — half home, half away, same seed across
+variants — so comparisons are paired per-game differences with standard
+errors, not independent-sample noise.
+
+**Sample-size guardrail (do not skip).** Game-margin SD is ≈15-19pts, so
+SE(mean margin) ≈ SD/√N: 82 games ≈ ±1.7-2.1pts (too noisy for 2-point
+effects), 500 ≈ ±0.8, 1,000 paired ≈ ±0.6, 2,500 paired ≈ ±0.35. The
+default is 1,000 games per variant; runs below that print a NOT MET
+guardrail warning and are wiring checks only. At ~0.3ms/game in the batch
+simulator, 2,500 is cheap — prefer it for subtle effects.
+
+Tests: `A` floor-raiser (LeBron vs iso scorer vs average wing on the
+2008-09 Cavs shell), `B1` Nash→finisher elevation, `B2` Jokić point-center,
+`C1` Curry spacing gravity, `C2` shooters-vs-brick-walls around Curry,
+`D1` adding Durant to 2015-16 GSW, `D2` five alphas vs glue five, `E1` rim
+anchor (Gobert/Wallace), `E2` perimeter stopper (Kawhi/Allen), `F` solitary
+ultra-usage carry (Sixers profile), `S` PG↔C slot swap, `L2` five archetype
+fives vs mirror (fingerprint check), `H96`/`H04`/`H18` historical anchors
+vs era mirrors, `T1` zero-creator paint clog, `T2` five-shooter glass
+cannon. Players resolve to exact catalog seasons where available;
+nearest-season substitutions are reported per player (the draft catalog is
+sparse — e.g. there is no 1995-96 Jordan row).
+
+```powershell
+bun run hoop-rush lab dynamics --games 2500 --only A,B1,B2
+bun tools/cli/src/index.ts lab dynamics --games 2500 --only C1,C2,D1,D2 --format json
+bun run hoop-rush lab dynamics --games 1000 --only D1 --era 1990s   # era-clash spot check
+```
+
+Report per variant: Net/ORtg/DRtg/Pace, eFG/TS, 3PAr, AST% and assisted-FG%,
+TOV%, ORB%/DRB%, rim FG% and rate, opponent rim FG%/ORB%/TOV%/eFG%, plus
+per-player PPG/APG/FGA/FG splits/rim/USG. Per comparison vs baseline:
+paired Δmargin, ΔORtg, ΔNet, Δteammate-eFG (percentage points), swapped-slot
+ΔPPG, and common-player ΔPPG — each with SE (text shows ±1.96·SE). Caveats:
+absolute ORtg/DRtg levels are inflated against mirror defenses (compare
+deltas and Net, not raw levels vs NBA benchmarks); pace tracks the era
+profile strongly; fixed-five games play every player ~48 MPG by design.
 - **Long-horizon drift**: `lab progression --years 30` plus multi-season
   hot-seat runs; watch league OVR mean drift, payroll-tier clustering, and
   contract anomalies in diagnostics.

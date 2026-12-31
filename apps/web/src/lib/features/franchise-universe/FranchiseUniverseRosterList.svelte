@@ -66,12 +66,15 @@
       if (flavor?.moodTell !== null && flavor?.moodTell !== undefined) {
         badges.push({ label: flavor.moodTell, kind: 'warn' });
       }
+      // Contract tags ahead of the flavor text: on narrow rows the meta
+      // line truncates, and the option/Bird rights are the decision-
+      // relevant part — the archetype/trait tail can give way first.
       const metaParts = [
         `${formatPositions(player.positions.playable)} · Age ${player.age}`,
-        ...(flavor !== null ? [flavor.archetype] : []),
-        ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
         ...(player.contract.optionType !== 'none' ? [player.contract.optionType === 'team' ? 'TO' : 'PO'] : []),
         ...(player.contract.birdRights ? ['Bird'] : []),
+        ...(flavor !== null ? [flavor.archetype] : []),
+        ...(flavor?.topTrait != null ? [flavor.topTrait] : []),
         ...(flavor?.developmentTell != null && flavor.topTrait === null ? [flavor.developmentTell] : []),
       ];
       return {
@@ -106,3 +109,64 @@
     </IconButton>
   {/snippet}
 </RosterList>
+
+<style>
+  /* Phone rows: the shared row spends ~125px on the OVR ring, minutes,
+     and two horizontal 38px icon buttons, squeezing the name/meta column
+     to ~112px — the meta line (positions · age · archetype · trait ·
+     option · Bird rights) truncated before it reached the contract tags.
+     On phones: smaller avatar/ring, meta wraps to two lines, and the
+     row actions stack vertically at a full 44px touch target, giving
+     the text column its width back. */
+  @media (max-width: 639px) {
+    :global(.hs-root .roster-list .roster-rows) {
+      gap: 0.3rem;
+      padding: 0.3rem;
+    }
+    :global(.hs-root .roster-list .roster-row) {
+      gap: 0.45rem;
+      min-height: 3.75rem;
+      padding: 0.45rem 0.4rem;
+    }
+    :global(.hs-root .roster-list .roster-avatar) {
+      width: 2.25rem;
+      height: 2.25rem;
+    }
+    :global(.hs-root .roster-list .roster-ovr .ui-rating-ring[data-size='sm']) {
+      width: 2.15rem;
+      height: 2.15rem;
+    }
+    :global(.hs-root .roster-list .roster-identity) {
+      gap: 0.5rem;
+    }
+    :global(.hs-root .roster-list .roster-min) {
+      min-width: 2.2rem;
+      font-size: 0.95rem;
+    }
+    :global(.hs-root .roster-list .roster-meta) {
+      display: -webkit-box;
+      overflow: hidden;
+      white-space: normal;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      line-clamp: 2;
+      text-overflow: ellipsis;
+    }
+    :global(.hs-root .roster-list .roster-badge) {
+      font-size: 0.66rem;
+    }
+    :global(.hs-root .roster-list .roster-row-actions) {
+      flex-direction: column;
+      align-self: stretch;
+      justify-content: center;
+      gap: 0.2rem;
+      padding: 0.2rem 0.3rem 0.2rem 0;
+    }
+    :global(.hs-root .roster-list .roster-row-action.ui-icon-btn) {
+      width: 2.75rem;
+      height: 2.75rem;
+      min-width: 2.75rem;
+      min-height: 2.75rem;
+    }
+  }
+</style>

@@ -35,7 +35,7 @@
     if (!open) onClose();
   }}
   size="fill"
-  layout="center"
+  layout="sheet"
   padding="none"
   maxWidth="min(72rem, calc(100vw - 0.75rem))"
   width="min(72rem, calc(100vw - 0.75rem))"
@@ -63,7 +63,7 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-dialog.hs-profile-dialog) {
+  :global(.ui-dialog-sheet.hs-dialog.hs-profile-dialog) {
     max-height: 92dvh;
     overflow-x: hidden;
     overscroll-behavior: contain;
@@ -76,13 +76,13 @@
   }
 
   @media (max-width: 640px) {
-    :global(.ui-dialog-center.hs-dialog.hs-profile-dialog) {
+    :global(.ui-dialog-sheet.hs-dialog.hs-profile-dialog) {
       max-height: 94dvh;
       border-radius: 0.4rem;
     }
   }
 
-  :global(.ui-dialog-center .hs-profile-dialog-head) {
+  :global(.ui-dialog-sheet .hs-profile-dialog-head) {
     position: sticky;
     top: 0;
     z-index: 20;
@@ -95,9 +95,9 @@
 
   :global(.hs-profile-dialog-close.ui-icon-btn) {
     pointer-events: auto;
-    width: 2.1rem;
-    height: 2.1rem;
-    margin: 0.65rem 0.65rem 0 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin: 0.5rem 0.5rem 0 0;
     border: 1px solid rgb(243 241 235 / 0.24);
     border-radius: 999px;
     background: rgb(9 11 15 / 0.84);

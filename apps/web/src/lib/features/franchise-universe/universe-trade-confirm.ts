@@ -12,10 +12,7 @@ export interface PendingTradeConfirmation {
 }
 
 /** Dispatches the confirmed trade/offer action and closes the offer decks on success. */
-export async function confirmPendingTrade(
-  controller: UniverseController,
-  pending: PendingTradeConfirmation,
-): Promise<boolean> {
+export async function confirmPendingTrade(controller: UniverseController, pending: PendingTradeConfirmation): Promise<boolean> {
   let ok = false;
   if (pending.action === 'decline-all') {
     ok = (await controller.declineAllLiveOffers(pending.offerIds ?? [])) > 0;

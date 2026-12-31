@@ -113,7 +113,7 @@
       <span class="min-w-0 flex-1">{controller.notice.text}</span>
       <button
         type="button"
-        class="grid shrink-0 cursor-pointer place-items-center rounded-[0.35rem] p-1.5 text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
+        class="grid min-h-[2.75rem] min-w-[2.75rem] shrink-0 cursor-pointer place-items-center rounded-[0.35rem] p-1.5 text-[var(--hs-muted)] hover:bg-white/[0.06] hover:text-[var(--hs-ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--hs-select)]"
         aria-label="Dismiss notification"
         onclick={() => controller?.clearNotice()}
       >
@@ -127,7 +127,7 @@
   as="section"
   width="full"
   padding="none"
-  class="hs-mode-page px-2 pt-2 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-3 sm:pt-3 md:px-4 md:pt-3.5 md:pb-10"
+  class="hs-mode-page px-1.5 pt-1.5 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-3 sm:pt-3 md:px-4 md:pt-3.5 md:pb-10"
 >
   <div class="hs-root hs-shell" data-scenario={activeScenarioId} style={themeVarsForScenario(activeScenarioId)}>
     <FranchiseUniverseArenaBackdrop mode={backdropMode} />
@@ -196,7 +196,7 @@
               onOpenChange={(open) => {
                 if (!open) controller?.closePlayback();
               }}
-              layout="center"
+              layout="sheet"
               size="xl"
               contentClass="hs-dialog hs-theme hs-gamecast-dialog"
               overlayClass="hs-dialog-overlay hs-gamecast-overlay"
@@ -294,22 +294,16 @@
     outline-offset: 2px;
   }
 
-  /* Centered replay dialog. Wider than the xl cap so the two box-score
-     panels sit side by side, but always inside viewport gutters and capped
-     at 92dvh with the panel scrolling internally, so the title/close row
+  /* Replay dialog: a sheet (bottom sheet on phones, centered card on
+     larger screens via the shared sheet layout). Wider than the xl cap
+     so the two box-score panels sit side by side on desktop, capped at
+     92dvh with the panel scrolling internally, so the title/close row
      and the final actions stay reachable at any window size. */
-  :global(.ui-dialog-center.hs-gamecast-dialog) {
-    left: 50%;
-    top: 50%;
-    transform: translate(-50%, -50%);
-    width: min(68rem, calc(100vw - 2rem)) !important;
-    max-width: min(68rem, calc(100vw - 2rem)) !important;
+  :global(.ui-dialog-sheet.hs-gamecast-dialog) {
+    width: min(68rem, calc(100vw - 2rem));
+    max-width: min(68rem, calc(100vw - 2rem));
     max-height: 92dvh;
     overflow-y: auto;
-  }
-
-  :global(.ui-dialog-center.hs-gamecast-dialog[data-state='open']) {
-    animation: hs-gamecast-in 240ms var(--hs-ease-out, ease-out) both;
   }
 
   /* The playback content is taller than the dialog, so the whole panel
@@ -326,36 +320,10 @@
     background: inherit;
   }
 
-  :global(.ui-dialog-center.hs-dialog.hs-gamecast-dialog[data-state='closed']) {
-    animation: hs-gamecast-out 180ms ease-in both;
-  }
-
-  @keyframes hs-gamecast-in {
-    from {
-      opacity: 0;
-      transform: translate(-50%, -50%) translateX(24px);
-    }
-    to {
-      opacity: 1;
-      transform: translate(-50%, -50%) translateX(0);
-    }
-  }
-
-  @keyframes hs-gamecast-out {
-    from {
-      opacity: 1;
-      transform: translate(-50%, -50%) translateX(0);
-    }
-    to {
-      opacity: 0;
-      transform: translate(-50%, -50%) translateX(24px);
-    }
-  }
-
   @media (max-width: 639px) {
-    :global(.ui-dialog-center.hs-gamecast-dialog) {
-      width: calc(100vw - 1rem) !important;
-      max-width: calc(100vw - 1rem) !important;
+    :global(.ui-dialog-sheet.hs-gamecast-dialog) {
+      width: 100% !important;
+      max-width: 100% !important;
     }
   }
 </style>

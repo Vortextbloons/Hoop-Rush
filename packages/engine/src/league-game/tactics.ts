@@ -12,7 +12,7 @@ import { withShotVolumePenalties, type TeamPrep } from '../sim/prepare.ts';
 import type { SideIndex } from '../sim/recorder.ts';
 import { buildTrustedWeightedPickTable } from '../sim/rng.ts';
 import { twoPointAnchorFactor } from '../sim/shooting.ts';
-import { ACTION_TYPES, applyZonePulls, type ActionType, type TeammateShots, type ZonePrep } from '../sim/usage.ts';
+import { ACTION_TYPES, applyZonePulls, rescaleZoneWeights, type ActionType, type TeammateShots, type ZonePrep } from '../sim/usage.ts';
 
 const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = { slow: 0.94, balanced: 1, fast: 1.06 };
 
@@ -116,7 +116,8 @@ export function applyFullCourtTacticsToPrep(
 
   let next = prep;
   if (zoneChanged) {
-    next = withTacticalZonePrep(next, players, profile, combinedZoneScale(own.offense, opponentDefense));
+    const scales = tacticalZoneScales(own.offense, opponentDefense);
+    next = withTacticalZonePrep(next, players, profile, scales.own, scales.faced);
   }
   if (own.offense === 'ball-movement' || own.ballMovement === true) {
     next = { ...next, passP: adjustedPassProbabilities(next.passP) };
@@ -313,17 +314,29 @@ function tacticValue<T extends string>(value: T | undefined, allowed: readonly T
   return value;
 }
 
-function combinedZoneScale(offense: FullCourtTactics['offense'], defense: FullCourtTactics['defense']): readonly number[] {
+function tacticalZoneScales(
+  offense: FullCourtTactics['offense'],
+  defense: FullCourtTactics['defense'],
+): { readonly own: readonly number[]; readonly faced: readonly number[] } {
   const own = offense === 'perimeter' || offense === 'interior' ? OFFENSE_ZONE_SCALE[offense] : undefined;
   const faced = defense === 'protect-paint' ? PROTECT_PAINT_ZONE_SCALE : undefined;
-  return SHOT_ZONES.map((zone) => (own?.[zone] ?? 1) * (faced?.[zone] ?? 1));
+  return {
+    own: SHOT_ZONES.map((zone) => own?.[zone] ?? 1),
+    faced: SHOT_ZONES.map((zone) => faced?.[zone] ?? 1),
+  };
+}
+
+function threeShareOf(values: readonly number[]): number {
+  const total = totalOf(values);
+  return total > 0 ? ((values[3] ?? 0) + (values[4] ?? 0)) / total : 0;
 }
 
 function withTacticalZonePrep(
   prep: TeamPrep,
   players: readonly SimulationPlayer[],
   profile: EraSimulationProfile,
-  scale: readonly number[],
+  ownScale: readonly number[],
+  facedScale: readonly number[],
 ): TeamPrep {
   const zonePrep = new Map(prep.zonePrep);
   const twoPointAnchor = new Map(prep.twoPointAnchor);
@@ -331,8 +344,14 @@ function withTacticalZonePrep(
     const key = prep.keyOf(player);
     const zones = prep.zonePrep.get(key);
     if (zones === undefined) continue;
-    const blend = normalized(scaled(zones.blend, scale));
-    const base = scaled(zones.base, scale);
+    // Opponent paint protection shifts the diet for real; the offense's own
+    // scheme tilt is mean-centered so it redistributes within 2PT/3PT groups
+    // without double-counting tendencies that already encode the scheme.
+    const afterFaced = scaled(zones.base, facedScale);
+    const facedThreeShare = threeShareOf(afterFaced);
+    const base = rescaleZoneWeights(scaled(afterFaced, ownScale), facedThreeShare);
+    const blendAfterFaced = scaled(zones.blend, facedScale);
+    const blend = normalized(rescaleZoneWeights(scaled(blendAfterFaced, ownScale), threeShareOf(blendAfterFaced)));
     const baseTotal = totalOf(base);
     const actionPickTables = Object.fromEntries(
       ACTION_TYPES.map((action) => [action, buildTrustedWeightedPickTable(applyZonePulls(action, base, zones.driveRate))]),

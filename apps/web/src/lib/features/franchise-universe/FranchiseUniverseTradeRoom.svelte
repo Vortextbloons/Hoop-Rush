@@ -137,13 +137,14 @@
   let profilePlayer = $state<UniversePlayer | null>(null);
 
   let pendingProposal = $state<
-    (PendingTradeConfirmation & {
-      readonly proposal: TradeProposal;
-      readonly partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
-      readonly blockers?: readonly TradeBlockerView[];
-      readonly canExecute?: boolean;
-      readonly canAskCounters?: boolean;
-    }) | null
+    | (PendingTradeConfirmation & {
+        readonly proposal: TradeProposal;
+        readonly partnerEvaluation?: UniverseTeamTradeEvaluationView | null;
+        readonly blockers?: readonly TradeBlockerView[];
+        readonly canExecute?: boolean;
+        readonly canAskCounters?: boolean;
+      })
+    | null
   >(null);
 
   const {
@@ -778,7 +779,7 @@
   {#key view}
     <div class="hs-enter min-w-0">
       {#if view === 'builder'}
-        <div class="hs-grid-safe grid min-w-0 gap-4">
+        <div class="hs-grid-safe trade-builder-wrap flex min-w-0 flex-col gap-4">
           <!-- Deal status bar — verdict and primary actions at the top of
                the builder, above the board it describes. -->
           <section class="deal-tray hs-glass" data-tone={verdict.tone} aria-label="Current trade package">
@@ -900,6 +901,64 @@
             onSwitchPartner={() => (partnerPickerOpen = true)}
             onSwitchThird={() => (thirdPickerOpen = true)}
           />
+
+          <!-- Phone deal bar: the board stacks ~800px per team column, so
+               the tray's actions (hidden on phones below) mirror here as
+               a sticky bottom bar that follows the thumb. The tray above
+               keeps the full verdict detail. -->
+          <div class="deal-tray deal-bar-mobile" data-tone={verdict.tone} role="region" aria-label="Current trade package actions">
+            <div class="deal-tray-verdict deal-bar-mobile-verdict">
+              <span class="deal-tray-verdict-icon" aria-hidden="true">
+                {#if verdict.tone === 'approved'}
+                  <CheckCircle2 size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'declined'}
+                  <XCircle size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'illegal' || verdict.tone === 'error'}
+                  <CircleAlert size={16} aria-hidden="true" />
+                {:else if verdict.tone === 'locked'}
+                  <Lock size={15} aria-hidden="true" />
+                {:else if verdict.tone === 'pending'}
+                  <RefreshCw size={15} class="animate-spin" aria-hidden="true" />
+                {:else}
+                  <Scale size={15} aria-hidden="true" />
+                {/if}
+              </span>
+              <strong>{verdict.label}</strong>
+            </div>
+            <div class="deal-bar-mobile-actions">
+              {#if hasAnySelection}
+                <Button size="sm" tone="ghost" onclick={clearBuilder}>Clear</Button>
+              {/if}
+              <Button
+                size="sm"
+                tone="secondary"
+                loading={countersBusy}
+                disabled={!hasCompleteSides || !deadline.open || controller.busy}
+                onclick={openCountersDialog}
+              >
+                <Sparkles size={14} aria-hidden="true" /> Ask counters
+                {#if counters !== null && countersKey === proposalFingerprint}
+                  <span class="counters-count inline-grid place-items-center rounded-full hs-type-micro font-extrabold tabular-nums"
+                    >{counters.length}</span
+                  >
+                {/if}
+              </Button>
+              <Button
+                size="sm"
+                tone="primary"
+                disabled={!hasAnySelection || partnerTeam === null || controller.busy}
+                loading={controller.busy}
+                onclick={openBuilderDeal}
+              >
+                {#if verdict.canExecute}
+                  {editingOfferId !== null ? 'Send counter' : 'Execute trade'}
+                {:else}
+                  Review deal
+                {/if}
+                <ArrowRight size={13} aria-hidden="true" />
+              </Button>
+            </div>
+          </div>
         </div>
       {:else if view === 'shop'}
         <div class="hs-grid-safe grid min-w-0 gap-4">
@@ -1340,6 +1399,59 @@
     flex-wrap: wrap;
     align-items: center;
     gap: 0.4rem;
+  }
+
+  /* Phone deal bar (see markup): hidden on desktop, where the tray at
+     the top of the builder is always within reach of the side-by-side
+     board. */
+  .deal-bar-mobile {
+    display: none;
+  }
+
+  @media (max-width: 639px) {
+    /* The sticky mirror bar owns the actions on phones; the tray keeps
+       only the verdict + detail so the two never duplicate visibly. */
+    .deal-tray-actions {
+      display: none;
+    }
+    .trade-builder-wrap {
+      padding-bottom: 5.25rem;
+    }
+    .deal-bar-mobile {
+      display: flex;
+      position: sticky;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem);
+      z-index: 25;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 0.6rem;
+      box-shadow: 0 18px 34px -18px rgb(0 0 0 / 0.85);
+    }
+    .deal-bar-mobile-verdict {
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+    /* Icon only on phones: the label squeezed to "B…" next to two
+       buttons. The tray above announces the verdict (role=status);
+       this bar is a controls mirror, tone carried by the icon color. */
+    .deal-bar-mobile-verdict strong {
+      display: none;
+    }
+    .deal-bar-mobile-verdict {
+      flex: none;
+    }
+    .deal-bar-mobile-actions {
+      display: flex;
+      flex: none;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .deal-bar-mobile-actions :global(.ui-btn) {
+      min-height: 2.75rem;
+    }
+    .deal-bar-mobile-actions :global(.ui-btn:last-child) {
+      flex: 1 1 auto;
+    }
   }
 
   /* Trade toolbar — incoming offers and the builder tools share one

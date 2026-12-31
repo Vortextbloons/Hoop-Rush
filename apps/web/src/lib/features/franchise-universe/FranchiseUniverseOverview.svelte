@@ -33,20 +33,28 @@
       {#key run.phase}
         <div class="hs-enter grid min-w-0 gap-[0.9rem]">
           {#if run.phase === 'regular-season'}
-            <FranchiseUniverseOverviewMarquee {run} />
-            <FranchiseUniverseOverviewSchedule {run} />
+            <div class="hs-ov-slot hs-ov-slot-marquee">
+              <FranchiseUniverseOverviewMarquee {run} />
+            </div>
+            <div class="hs-ov-slot hs-ov-slot-schedule">
+              <FranchiseUniverseOverviewSchedule {run} />
+            </div>
           {:else if run.phase === 'playoffs'}
-            <div class="hs-overview-playoffs">
+            <div class="hs-ov-slot hs-overview-playoffs">
               <FranchiseUniverseGameDay {run} />
             </div>
           {:else}
-            <FranchiseUniversePhaseDesk {run} />
+            <div class="hs-ov-slot">
+              <FranchiseUniversePhaseDesk {run} />
+            </div>
           {/if}
         </div>
       {/key}
     </div>
 
-    <FranchiseUniverseOverviewStakes {run} />
+    <div class="hs-ov-slot hs-ov-slot-stakes">
+      <FranchiseUniverseOverviewStakes {run} />
+    </div>
   </div>
 
   {#if ownerPressure && run.seatAssessments.length > 0}
@@ -146,6 +154,35 @@
     .hs-overview-grid {
       grid-template-columns: minmax(0, 1fr) minmax(23rem, 27rem);
       gap: 1.1rem;
+    }
+  }
+
+  /* Phones: the mandate/core briefing sits between the next-game marquee
+     and the 82-game schedule instead of after all of it. The wrappers
+     become flex items in reading order; desktop keeps the 2-col grid. */
+  @media (max-width: 1099px) {
+    .hs-overview-grid {
+      display: flex;
+      flex-direction: column;
+    }
+    .hs-overview-main {
+      display: contents;
+    }
+    .hs-overview-main > * {
+      display: contents;
+    }
+    .hs-ov-slot-marquee,
+    .hs-overview-playoffs {
+      order: 1;
+    }
+    .hs-ov-slot-stakes {
+      order: 2;
+    }
+    .hs-ov-slot-schedule {
+      order: 3;
+    }
+    .hs-ov-slot {
+      min-width: 0;
     }
   }
 

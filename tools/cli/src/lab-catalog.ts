@@ -148,6 +148,37 @@ export const LAB_CATALOG: readonly LabCatalogEntry[] = [
     ],
   },
   {
+    id: 'dynamics',
+    command: 'lab dynamics',
+    title: 'Player dynamics A/B tests',
+    kind: 'experiment',
+    temporary: false,
+    summary:
+      'Controlled lineup A/Bs (floor-raiser, playmaker-to-finisher, spacing gravity, usage cannibalization, defensive anchors, slot-swap, torture lineups) against a mirror league-average opponent over identical paired seeds, with standard errors on every delta. Default 1,000 paired games per variant per the margin-SD guardrail.',
+    systems: [
+      'possession-engine',
+      'usage-allocation',
+      'position-responsibilities',
+      'spacing',
+      'zone-mix',
+      'security',
+      'rebounding',
+      'fouls',
+    ],
+    output: [
+      'per-variant team rates (ORtg/DRtg/Net, pace, eFG/TS, 3PAr, AST%, assisted%, TOV%, ORB%, rim%, opp rim/ORB)',
+      'per-player lines (PPG/APG/TOV, FG/eFG/TS, 3PA, rim attempts, usage share, MPG)',
+      'paired deltas vs baseline with SEs (margin, ORtg, Net, teammate eFG, swapped-slot and common-player PPG)',
+      'resolved catalog seasons + substitutions, guardrail status, invariant failures',
+    ],
+    smokeArgs: ['--games', '20', '--only', 'A'],
+    examples: [
+      'bun run hoop-rush lab dynamics --games 1000 --only A,B1,B2',
+      'bun run hoop-rush lab dynamics --games 1000 --only C1,C2,D1,D2 --format json',
+      'bun run hoop-rush lab dynamics --games 1000 --only E1,E2,F,S,T1,T2',
+    ],
+  },
+  {
     id: 'prospect-gen',
     command: 'lab prospect-gen',
     title: 'Prospect generation',

@@ -169,6 +169,20 @@
       padding: 0.75rem 0.8rem;
       gap: 0.6rem;
     }
+    /* Month jump becomes one swipeable rail instead of two ragged rows;
+       the partly-visible next chip hints that it scrolls. */
+    .hs-schedule-body :global(.cal-jump) {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      padding-bottom: 0.35rem;
+      scrollbar-width: none;
+    }
+    .hs-schedule-body :global(.cal-jump::-webkit-scrollbar) {
+      display: none;
+    }
+    .hs-schedule-body :global(.cal-jump-btn) {
+      flex: none;
+    }
     /* Game / Record / Deadline as three equal cells instead of ragged
        wrapped pills under the title. */
     .hs-schedule-meta {

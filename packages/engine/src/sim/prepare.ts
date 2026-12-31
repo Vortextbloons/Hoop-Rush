@@ -40,38 +40,17 @@ export interface TeamPrepOptions {
   rebounderWeightScale?: (player: SimulationPlayer) => number;
   reboundMeanReach?: (player: SimulationPlayer) => number;
   /**
-   * League-scoped talent gain compression: fraction of each rating's
-   * deviation from the league anchor (70) retained when building tables.
-   * 1 (default) is identity; battle modes omit it so their pinned seeded
-   * behavior is untouched.
+   * League-scoped talent gain compression: fraction of each player's
+   * anchor-derived make-percentage deviation from league targets retained
+   * when building tables. Ratings themselves are untouched (compressing
+   * them breaks the pinned fatigue-fade behavior). 1 (default) is identity;
+   * battle modes omit it so their pinned seeded behavior is untouched.
    */
   talentCompression?: number;
 }
 
-/** Fraction of rating deviation from league mean retained in league prep. */
-export const LEAGUE_TALENT_COMPRESSION = 0.45;
-/** Per-rating league means (2020s packaged pools) used as compression anchors. */
-const TALENT_COMPRESSION_ANCHORS: Readonly<Partial<Record<keyof SimulationPlayer['ratings'], number>>> = {
-  ballHandling: 61.9,
-  block: 59.0,
-  closeShot: 61.3,
-  defensiveIq: 64.9,
-  defensiveRebound: 60.0,
-  freeThrow: 76.2,
-  insideScoring: 64.9,
-  interiorDefense: 52.2,
-  midrange: 60.2,
-  offensiveIq: 63.1,
-  offensiveRebound: 47.4,
-  passing: 64.1,
-  perimeterDefense: 63.4,
-  speed: 67.8,
-  steal: 60.1,
-  strength: 59.6,
-  threePoint: 60.2,
-  vertical: 64.2,
-};
-const TALENT_COMPRESSION_ANCHOR = 70;
+/** Fraction of anchor make-% deviation from league mean retained in league prep. */
+export const LEAGUE_TALENT_COMPRESSION = 0.6;
 
 const compressedPlayerCache = new WeakMap<SimulationPlayer, Map<string, SimulationPlayer>>();
 
@@ -84,12 +63,6 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
   }
   const cached = byKeep.get(cacheKey);
   if (cached !== undefined) return cached;
-  const ratings = { ...player.ratings };
-  for (const key of Object.keys(ratings) as Array<keyof typeof ratings>) {
-    const value = ratings[key];
-    const anchor = TALENT_COMPRESSION_ANCHORS[key] ?? TALENT_COMPRESSION_ANCHOR;
-    ratings[key] = Math.min(100, Math.max(0, anchor + (value - anchor) * keep));
-  }
   // Anchor-derived make percentages carry most of the talent spread; pull
   // their deviations from league targets toward zero by the same fraction.
   const leagueFg = profile.targets.fieldGoalPct.value;
@@ -116,7 +89,6 @@ function compressedPlayerFor(player: SimulationPlayer, keep: number, profile: Er
         };
   const compressed = {
     ...player,
-    ratings,
     ...(anchors !== undefined ? { anchors } : {}),
     ...(reconstructed !== undefined ? { reconstructedThreePoint: reconstructed } : {}),
   };

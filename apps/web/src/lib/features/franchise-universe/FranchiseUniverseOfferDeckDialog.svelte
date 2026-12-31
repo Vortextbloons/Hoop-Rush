@@ -96,7 +96,8 @@
   {open}
   {onOpenChange}
   size="fill"
-  layout="center"
+  layout="sheet"
+  grabHandle
   maxWidth="min(56rem, calc(100vw - 1rem))"
   width="min(56rem, calc(100vw - 1rem))"
   {closeLabel}
@@ -163,7 +164,7 @@
 </DialogShell>
 
 <style>
-  :global(.ui-dialog-center.hs-dialog.hs-offer-dialog) {
+  :global(.ui-dialog-sheet.hs-dialog.hs-offer-dialog) {
     --ui-dialog-pad-top: 1.05rem;
     --ui-dialog-pad-inline-start: 1.15rem;
     --ui-dialog-pad-inline-end: 1.15rem;
@@ -310,7 +311,7 @@
   }
 
   @media (max-width: 639px) {
-    :global(.ui-dialog-center.hs-dialog.hs-offer-dialog) {
+    :global(.ui-dialog-sheet.hs-dialog.hs-offer-dialog) {
       --ui-dialog-pad-top: 0.85rem;
       --ui-dialog-pad-inline-start: 0.8rem;
       --ui-dialog-pad-inline-end: 0.8rem;

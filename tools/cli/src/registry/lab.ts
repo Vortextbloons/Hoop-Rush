@@ -231,6 +231,33 @@ export const labCommands: CommandSpec[] = [
     },
   },
   {
+    name: 'lab dynamics',
+    options: { games: 'string', only: 'string', era: 'string', seed: 'string', manifest: 'string' },
+    help: `  lab dynamics           Controlled A/B dynamics tests (LeBron/Nash/Jokic/Curry
+                         spacing/usage-cannibalization/defense-anchor/torture lineups):
+                         fixed shells with one swapped slot, every variant against
+                         the same mirror league-average five over identical paired
+                         seeds (half home / half away). Reports paired-difference
+                         deltas with standard errors — at margin SD ~18.7pts an
+                         82-game sample has SE ~±2.1pts, so the recommended minimum
+                         is 1,000 games per variant (SE ~±0.59pts; paired diffs tighter).
+                          --games <even N>     Paired games per variant (default 1000)
+                          --only <A,B1,C...>   Subset of tests: ${'A,B1,B2,C1,C2,D1,D2,E1,E2,F,S,T1,T2'}
+                          --era <eraId>        Override every test's era profile
+                          --seed <label>       Paired-seed base label (default lab-dynamics-1)
+                          --manifest <path>    Manifest path (default apps/web/static/data/manifest.json)`,
+    run: async (args) => {
+      const { labDynamics } = await import('../commands/lab-dynamics.ts');
+      return labDynamics({
+        games: s(args, 'games'),
+        only: s(args, 'only'),
+        era: s(args, 'era'),
+        seed: s(args, 'seed'),
+        manifest: s(args, 'manifest'),
+      });
+    },
+  },
+  {
     name: 'lab prospect-gen',
     options: {
       classes: 'string',
