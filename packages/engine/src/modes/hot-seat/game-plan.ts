@@ -8,9 +8,11 @@ import type {
 } from '@hoop-rush/data-contracts';
 import {
   chooseCoachingIdentity,
+  createCoachingGameExperiment,
   type CoachingIdentity,
   type TeamCoachingState,
 } from '../../franchise/coaching.ts';
+import type { HotSeatRuntimeGameExperiment } from './runtime-hooks.ts';
 import { initialSchemeFitState, teamSchemeFit } from '../../franchise/schemes.ts';
 import { clamp, compareIds } from '../../franchise/util.ts';
 
@@ -66,23 +68,70 @@ export function recommendedHotSeatScheme(
   return best;
 }
 
-export function hotSeatCpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimeline {
-  const ranked = state.teams
+interface GamePlanCacheEntry {
+  readonly signature: string;
+  readonly rankedTeams: Array<{ readonly teamId: string; readonly strength: number }>;
+  readonly timelines: Map<string, FranchiseTimeline>;
+  readonly identities: Map<string, CoachingIdentity>;
+  readonly schemes: Map<string, FranchiseSchemeId>;
+  readonly coaching: Map<string, TeamCoachingState>;
+}
+
+const gamePlanCache = new WeakMap<HotSeatState, GamePlanCacheEntry>();
+
+function gamePlanSignature(state: HotSeatState): string {
+  let signature = `${state.revision}|${state.seasonYear}|${state.userTeamId}|${state.coaching.schemeId ?? ''}|${state.teams.length}`;
+  for (const player of state.players) {
+    const ratings = player.detailedRatings;
+    const tendencies = player.tendencies;
+    signature += `|${player.playerId}@${player.teamId}:${player.summaryRatings.overallRating}:${player.age}:${ratings.threePoint}:${ratings.midrange}:${ratings.closeShot}:${ratings.insideScoring}:${ratings.ballHandling}:${ratings.passing}:${ratings.offensiveIq}:${ratings.perimeterDefense}:${ratings.interiorDefense}:${ratings.defensiveIq}:${ratings.steal}:${ratings.block}:${ratings.speed}:${ratings.strength}:${ratings.offensiveRebound}:${ratings.defensiveRebound}:${tendencies.usageRate}:${tendencies.spotUpRate}:${tendencies.isolationRate}:${tendencies.cutRate}:${tendencies.passRate}:${tendencies.postUpRate}:${tendencies.rimFrequency}:${tendencies.cornerThreeFrequency}:${tendencies.aboveBreakThreeFrequency}`;
+  }
+  return signature;
+}
+
+function gamePlanCacheFor(state: HotSeatState): GamePlanCacheEntry {
+  const signature = gamePlanSignature(state);
+  const cached = gamePlanCache.get(state);
+  if (cached !== undefined && cached.signature === signature) return cached;
+  const rankedTeams = state.teams
     .map((team) => ({
       teamId: team.teamId,
       strength: rosterStrength(rosterForTeam(state, team.teamId)),
     }))
     .sort((left, right) => right.strength - left.strength || compareIds(left.teamId, right.teamId));
+  const next: GamePlanCacheEntry = {
+    signature,
+    rankedTeams,
+    timelines: new Map(),
+    identities: new Map(),
+    schemes: new Map(),
+    coaching: new Map(),
+  };
+  gamePlanCache.set(state, next);
+  return next;
+}
+
+export function hotSeatCpuTimelineForTeam(state: HotSeatState, teamId: string): FranchiseTimeline {
+  const cache = gamePlanCacheFor(state);
+  const cached = cache.timelines.get(teamId);
+  if (cached !== undefined) return cached;
   const index = Math.max(
     0,
-    ranked.findIndex((entry) => entry.teamId === teamId),
+    cache.rankedTeams.findIndex((entry) => entry.teamId === teamId),
   );
-  const percentile = ranked.length <= 1 ? 0.5 : index / (ranked.length - 1);
-  if (percentile <= 0.18) return 'all-in-contender';
-  if (percentile <= 0.42) return 'playoff-hopeful';
-  if (percentile <= 0.65) return 'stuck-in-the-middle';
-  if (percentile <= 0.85) return 'soft-retool';
-  return 'full-tank';
+  const percentile = cache.rankedTeams.length <= 1 ? 0.5 : index / (cache.rankedTeams.length - 1);
+  const timeline: FranchiseTimeline =
+    percentile <= 0.18
+      ? 'all-in-contender'
+      : percentile <= 0.42
+        ? 'playoff-hopeful'
+        : percentile <= 0.65
+          ? 'stuck-in-the-middle'
+          : percentile <= 0.85
+            ? 'soft-retool'
+            : 'full-tank';
+  cache.timelines.set(teamId, timeline);
+  return timeline;
 }
 
 function headCoachForState(state: HotSeatState, teamId: string): FranchiseStaffMember | null {
@@ -117,6 +166,9 @@ function coachSchemeLevelFor(
 }
 
 export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string): CoachingIdentity {
+  const cache = gamePlanCacheFor(state);
+  const cached = cache.identities.get(teamId);
+  if (cached !== undefined) return cached;
   const head = headCoachForState(state, teamId);
   let identity: CoachingIdentity;
   if (teamId === state.userTeamId && head === null) {
@@ -143,12 +195,17 @@ export function hotSeatCoachingIdentityFor(state: HotSeatState, teamId: string):
     }
   }
   const bonus = staffPrepBonusForState(state, teamId);
-  if (bonus.prepSkillDelta === 0 && bonus.leverIqDelta === 0) return identity;
-  return {
+  if (bonus.prepSkillDelta === 0 && bonus.leverIqDelta === 0) {
+    cache.identities.set(teamId, identity);
+    return identity;
+  }
+  const adjusted: CoachingIdentity = {
     ...identity,
     prepSkill: clamp(identity.prepSkill + bonus.prepSkillDelta, 0, 100),
     leverIq: clamp(identity.leverIq + bonus.leverIqDelta, 0, 100),
   };
+  cache.identities.set(teamId, adjusted);
+  return adjusted;
 }
 
 /** Resolve the scheme a team will actually run next game. */
@@ -156,18 +213,23 @@ export function hotSeatTeamSchemeFor(state: HotSeatState, teamId: string): Franc
   if (teamId === state.userTeamId && state.coaching.schemeId !== undefined) {
     return state.coaching.schemeId;
   }
+  const cache = gamePlanCacheFor(state);
+  const cached = cache.schemes.get(teamId);
+  if (cached !== undefined) return cached;
   const roster = rosterForTeam(state, teamId);
   const recommended = recommendedHotSeatScheme(roster);
+  let scheme: FranchiseSchemeId = recommended;
   if (teamId !== state.userTeamId) {
     const preferred = headCoachForState(state, teamId)?.preferredScheme ?? null;
     if (
       preferred !== null &&
       (HOT_SEAT_GAME_PLAN_SCHEMES as readonly string[]).includes(preferred)
     ) {
-      return preferred as HotSeatGamePlanSchemeId;
+      scheme = preferred as HotSeatGamePlanSchemeId;
     }
   }
-  return recommended;
+  cache.schemes.set(teamId, scheme);
+  return scheme;
 }
 
 export function hotSeatTeamSchemeFitFor(
@@ -187,6 +249,9 @@ export function hotSeatTeamSchemeFitFor(
 
 /** Build the team coaching setup used by both the game sim and War Room preview. */
 export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): TeamCoachingState {
+  const cache = gamePlanCacheFor(state);
+  const cached = cache.coaching.get(teamId);
+  if (cached !== undefined) return cached;
   const roster = rosterForTeam(state, teamId);
   const identity = hotSeatCoachingIdentityFor(state, teamId);
   const schemeId = hotSeatTeamSchemeFor(state, teamId);
@@ -201,7 +266,7 @@ export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): Tea
       : head === null
         ? 'Opposing staff installed its best-fit system'
         : `Opposing staff installed ${identity.label}`;
-  return {
+  const coaching: TeamCoachingState = {
     teamId,
     schemeId,
     reason,
@@ -209,6 +274,42 @@ export function hotSeatTeamCoachingFor(state: HotSeatState, teamId: string): Tea
     fit,
     coachSchemeLevel,
   };
+  cache.coaching.set(teamId, coaching);
+  return coaching;
+}
+
+/** Single builder for the coaching game experiment shared by runtime and game sim. */
+export function createHotSeatCoachingExperiment(input: {
+  readonly state: HotSeatState;
+  readonly descriptor: Parameters<typeof createCoachingGameExperiment>[0]['descriptor'] & {
+    readonly homeTeamId: string;
+    readonly awayTeamId: string;
+  };
+  readonly seed: Parameters<typeof createCoachingGameExperiment>[0]['seed'];
+  readonly gameNumber: number;
+  readonly emit: Parameters<typeof createCoachingGameExperiment>[0]['emit'];
+  readonly stats: Parameters<typeof createCoachingGameExperiment>[0]['stats'];
+}): HotSeatRuntimeGameExperiment {
+  const { state, descriptor } = input;
+  const prepId = state.coaching.prepId;
+  return createCoachingGameExperiment({
+    state,
+    descriptor: input.descriptor,
+    seed: input.seed,
+    gameNumber: input.gameNumber,
+    homeTeamId: descriptor.homeTeamId,
+    awayTeamId: descriptor.awayTeamId,
+    homeCoaching: hotSeatTeamCoachingFor(state, descriptor.homeTeamId),
+    awayCoaching: hotSeatTeamCoachingFor(state, descriptor.awayTeamId),
+    ...(prepId !== undefined && descriptor.homeTeamId === state.userTeamId
+      ? { homePrepId: prepId }
+      : {}),
+    ...(prepId !== undefined && descriptor.awayTeamId === state.userTeamId
+      ? { awayPrepId: prepId }
+      : {}),
+    emit: input.emit,
+    stats: input.stats,
+  });
 }
 
 /** True once a save has opted into the scheme/prep plan. Legacy saves stay baseline. */

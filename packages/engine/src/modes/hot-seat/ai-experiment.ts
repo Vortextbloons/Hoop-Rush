@@ -32,7 +32,7 @@ import {
   _rosterCountsAfter,
 } from './ai-gm-support.ts';
 import { hotSeatLoadProfileFor } from './health.ts';
-import { evaluateHotSeatMorale } from './morale.ts';
+import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
 import type { HotSeatRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { computeHotSeatStandings, toTradeLeagueIndex } from './projections.ts';
 import { hotSeatLedgerEntryId, hotSeatScheduleSeed } from './seeds.ts';
@@ -1899,11 +1899,12 @@ export function createHotSeatAiExperiment(
         teamId: string;
         moraleDriven: boolean;
       }> = [];
+      const moraleContext = buildHotSeatMoraleContext(state);
       for (const team of state.teams) {
         if (!includeUserTeamAsAi && team.teamId === state.userTeamId) continue;
         if ((teamTradeCounts.get(team.teamId) ?? 0) >= 3) continue;
         const moraleDemandIds = new Set(
-          evaluateHotSeatMorale(state, team.teamId).publicDemands.map(
+          evaluateHotSeatMoraleWithContext(moraleContext, team.teamId).publicDemands.map(
             (assessment) => assessment.playerId,
           ),
         );

@@ -380,7 +380,13 @@ export function draftAssetMarketValue(
     const team = index.teamById.get(teamId);
     const wins = team?.wins ?? NBA_REGULAR_SEASON_GAMES_PER_TEAM / 2;
     const winPct = wins / NBA_REGULAR_SEASON_GAMES_PER_TEAM;
-    const slotFactor = 1.34 - 0.9 * winPct;
+    let slotFactor = 1.34 - 0.9 * winPct;
+    // An imminent pick's slot is nearly known (next draft, current wins),
+    // while a distant pick is mostly variance — so steepen the slot curve
+    // only for next-draft picks instead of treating #1 and #29 alike.
+    if (yearsOut === 1) {
+      slotFactor = Math.max(0.25, 1 + (slotFactor - 1) * 1.5);
+    }
     return base * protectionMultiplier * slotFactor * yearDecay;
   };
 

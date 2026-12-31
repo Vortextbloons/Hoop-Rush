@@ -102,34 +102,15 @@ export function applyScenarioPickObligations(
     }
   }
 
-  const next: HotSeatState = {
+  return {
     ...state,
     draftAssets: assets.sort((left, right) => compareIds(left.pickId, right.pickId)),
   };
-  return hotSeatStateSchema.parse(next);
 }
 
-/**
- * Attach `header.scenarioId` when the state schema carries it.
- * The schema is owned elsewhere; while it does not, Zod strips the
- * field and this returns an equivalent valid state without it.
- */
+/** Attach `header.scenarioId`; the state schema carries the optional field. */
 export function withHeaderScenarioId(state: HotSeatState, scenarioId: string): HotSeatState {
-  const withId = structuredClone(state) as HotSeatState & {
-    header: HotSeatState['header'] & { scenarioId?: string };
-  };
-  withId.header.scenarioId = scenarioId;
-  try {
-    const parsed = hotSeatStateSchema.parse(withId) as HotSeatState & {
-      header: HotSeatState['header'] & { scenarioId?: string };
-    };
-    if (parsed.header.scenarioId === scenarioId) return parsed;
-    const stripped = structuredClone(state);
-    delete (stripped.header as { scenarioId?: string }).scenarioId;
-    return hotSeatStateSchema.parse(stripped);
-  } catch {
-    return hotSeatStateSchema.parse(structuredClone(state));
-  }
+  return { ...state, header: { ...state.header, scenarioId } };
 }
 
 export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInput): HotSeatState {
@@ -191,5 +172,5 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     healthSettings: hotSeatHealthSettingsForSetup(input.injuryFrequency),
   });
   const withPicks = applyScenarioPickObligations(base, definition);
-  return withHeaderScenarioId(withPicks, definition.id);
+  return hotSeatStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));
 }

@@ -447,6 +447,22 @@ function themeForClass(classSeed: Seed, draftYear: number): ProspectClassTheme {
   return chooseClassTheme(createRng(`${classSeed}:theme:${String(draftYear)}`));
 }
 
+const CLASS_STRENGTH_OFFSETS: readonly number[] = [-3, -2, -1, 0, 1, 2, 3];
+const CLASS_STRENGTH_WEIGHTS: readonly number[] = [7, 13, 20, 24, 18, 11, 7];
+
+/**
+ * Whole-class talent shift for one draft year, on its own seed stream so it
+ * never perturbs per-prospect draws: some years are loaded drafts, some are
+ * thin, most land near the slot curve. Applied to every non-unicorn slot
+ * target in the class.
+ */
+export function classStrengthOffsetFor(classSeed: Seed, draftYear: number): number {
+  return createRng(`${String(classSeed)}:class-strength:${String(draftYear)}`).weightedPick(
+    CLASS_STRENGTH_OFFSETS,
+    CLASS_STRENGTH_WEIGHTS,
+  );
+}
+
 function unicornForIndex(
   classSeed: Seed,
   draftYear: number,
@@ -594,7 +610,16 @@ export function createHotSeatProspect(input: {
         : input.index >= 5 && input.index < 18 && surpriseRoll > 0.88
           ? -rng.nextInt(4, 7)
           : 0;
-  const slotTarget = Math.round(clamp(baseBySlot + (rng.next() * 4 - 2) + surprise, 52, 86));
+  const slotTarget = Math.round(
+    clamp(
+      baseBySlot +
+        classStrengthOffsetFor(input.classSeed, input.draftYear) +
+        (rng.next() * 4 - 2) +
+        surprise,
+      52,
+      86,
+    ),
+  );
   const targetOverall = isUnicorn
     ? clamp(
         91 +

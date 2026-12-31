@@ -14,7 +14,7 @@ import {
   HOT_SEAT_AI_TRADE_NEUTRAL_MAX_RATIO,
   HOT_SEAT_AI_TRADE_NEUTRAL_MIN_RATIO,
   _neutralTradeRatiosForIndex,
-  hotSeatTeamTradeAcceptance,
+  hotSeatTeamTradeAcceptanceForIndex,
   hotSeatTradeRosterBoundsForPhase,
 } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
@@ -313,7 +313,7 @@ export function _executeAiTrade(
   for (let sideIndex = 0; sideIndex < proposal.sides.length; sideIndex += 1) {
     const side = proposal.sides[sideIndex];
     if (side === undefined) return false;
-    const acceptance = hotSeatTeamTradeAcceptance(state, proposal, side.teamId);
+    const acceptance = hotSeatTeamTradeAcceptanceForIndex(index, proposal, side.teamId);
     if (acceptance === null) return false;
     const neutralRatio = neutralRatios[sideIndex] ?? null;
     if (demandDriven) {

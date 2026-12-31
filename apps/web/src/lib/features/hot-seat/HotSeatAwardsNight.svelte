@@ -11,6 +11,7 @@
   import { useCeremonyDeck } from '#lib/ui/ceremony.svelte.js';
   import {
     archiveToAwardsView,
+    awardsNightAutoOpenReady,
     awardsNightSlideHoldMs,
     buildAwardsNightSlides,
     markAwardsNightSeen,
@@ -32,13 +33,7 @@
     RISING_EMBERS,
   } from './hot-seat-awards-night-fx.js';
 
-  let {
-    run,
-    suppressed = false,
-  }: {
-    run: HotSeatState;
-    suppressed?: boolean;
-  } = $props();
+  let { run }: { run: HotSeatState } = $props();
 
   interface ActivePresentation {
     readonly seasonKey: string;
@@ -114,9 +109,10 @@
 
   // Auto-open once per (runId, seasonKey) right when regular season finishes and playoffs begin with 0 games played.
   $effect(() => {
-    if (suppressed || open || recapOpen) return;
+    if (open || recapOpen) return;
     const autoKey = `${run.runId}:${run.seasonKey}`;
     if (handledAutoKeys.has(autoKey)) return;
+    if (!awardsNightAutoOpenReady(run)) return;
     const liveView = resolveHotSeatAwardsView(run);
     if (!shouldAutoOpenAwardsNight(run, liveView)) return;
     handledAutoKeys.add(autoKey);

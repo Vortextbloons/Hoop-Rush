@@ -10,6 +10,7 @@ import type {
   TradeProposal,
 } from '@hoop-rush/data-contracts';
 import {
+  capTierFor,
   draftAssetTradeValue,
   hotSeatAutomationSettingsOf,
   playerTradeValue,
@@ -19,11 +20,8 @@ import {
   capPresentationForState,
   deadlineStatusOf,
   formatMoneyForScenario,
-  formatPlayerStatsShort,
   frozenAssetIdsOf,
-  teamCapPresentationOf,
   teamColorsOf,
-  teamPayrollDollarsOf,
   userRosterOf,
   userTeamOf,
 } from './hot-seat-presentation.js';
@@ -71,6 +69,48 @@ export interface HotSeatTradeRoomModelInput {
   readonly evalKey: string;
   readonly evalBusy: boolean;
   readonly evalError: string | null;
+}
+
+interface TradeValueMaps {
+  readonly playerValues: Map<string, number>;
+  readonly assetValues: Map<string, number>;
+}
+
+const tradeValueCache = new WeakMap<HotSeatState, TradeValueMaps>();
+
+function tradeValuesFor(run: HotSeatState, tradeBlock: HotSeatTradeBlock | null): TradeValueMaps {
+  const cached = tradeValueCache.get(run);
+  if (cached !== undefined) return cached;
+  try {
+    const index = toTradeLeagueIndex(run);
+    const playerValues = new Map<string, number>();
+    const assetValues = new Map<string, number>();
+    for (const player of run.players) {
+      playerValues.set(
+        player.playerId,
+        Math.round(playerTradeValue(index, player.playerId, run.userTeamId)),
+      );
+    }
+    for (const asset of run.draftAssets) {
+      assetValues.set(
+        asset.pickId,
+        Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)),
+      );
+    }
+    const values = { playerValues, assetValues };
+    tradeValueCache.set(run, values);
+    return values;
+  } catch {
+    const playerValues = new Map<string, number>();
+    const assetValues = new Map<string, number>();
+    for (const p of tradeBlock?.players ?? []) {
+      playerValues.set(p.playerId, Math.round(p.tradeValue));
+    }
+    for (const a of tradeBlock?.assets ?? []) {
+      assetValues.set(a.assetId, Math.round(a.tradeValue));
+    }
+    return { playerValues, assetValues };
+  }
 }
 
 export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
@@ -160,15 +200,37 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     .slice(-8)
     .reverse();
   const teamRecords = teamRecordsMapOf(run);
+  const payrollByTeamId = new Map<string, number>();
+  for (const team of run.teams) payrollByTeamId.set(team.teamId, 0);
+  for (const player of run.players) {
+    payrollByTeamId.set(
+      player.teamId,
+      (payrollByTeamId.get(player.teamId) ?? 0) + player.contract.salaryDollars,
+    );
+  }
+  for (const buyout of run.buyouts ?? []) {
+    if (buyout.seasonKey !== run.seasonKey) continue;
+    payrollByTeamId.set(
+      buyout.teamId,
+      (payrollByTeamId.get(buyout.teamId) ?? 0) + buyout.dueThisSeasonDollars,
+    );
+  }
+  const tierForTeamPayroll = (payrollDollars: number): string => {
+    try {
+      return capTierFor(payrollDollars, run.seasonYear, run.header.startedSeasonYear);
+    } catch {
+      const lines = capPresentation.lines;
+      if (payrollDollars <= lines.capLineDollars) return 'under-cap';
+      if (payrollDollars <= lines.firstApronDollars) return 'over-cap-below-first-apron';
+      if (payrollDollars <= lines.secondApronDollars) return 'between-aprons';
+      return 'above-second-apron';
+    }
+  };
   const capTierByTeamId = new Map<string, string>();
   capTierByTeamId.set(run.userTeamId, capPresentation.tier);
   for (const team of run.teams) {
     if (team.teamId === run.userTeamId) continue;
-    capTierByTeamId.set(team.teamId, teamCapPresentationOf(run, team.teamId).tier);
-  }
-  const payrollByTeamId = new Map<string, number>();
-  for (const team of run.teams) {
-    payrollByTeamId.set(team.teamId, teamPayrollDollarsOf(run, team.teamId));
+    capTierByTeamId.set(team.teamId, tierForTeamPayroll(payrollByTeamId.get(team.teamId) ?? 0));
   }
   const hotTeamIds = new Set<string>();
   for (const offer of pendingOffers) hotTeamIds.add(offer.partnerTeamId);
@@ -180,47 +242,19 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     }
   }
   const statLineByPlayerId = new Map<string, string>();
+  const statsByPlayerId = new Map(
+    run.season.playerStats.map((row) => [row.playerId, row] as const),
+  );
   for (const player of run.players) {
-    const text = formatPlayerStatsShort(run, player.playerId);
-    if (text !== '0 GP') {
-      const parts = text.split(' / ');
-      if (parts.length === 3) {
-        statLineByPlayerId.set(
-          player.playerId,
-          `${parts[0]} PTS · ${parts[1]} REB · ${parts[2]} AST`,
-        );
-      } else {
-        statLineByPlayerId.set(player.playerId, text);
-      }
-    }
+    const line = statsByPlayerId.get(player.playerId);
+    if (line === undefined || line.gamesPlayed === 0) continue;
+    const games = line.gamesPlayed;
+    statLineByPlayerId.set(
+      player.playerId,
+      `${(line.points / games).toFixed(1)} PTS · ${(line.rebounds / games).toFixed(1)} REB · ${(line.assists / games).toFixed(1)} AST`,
+    );
   }
-  const tradeValues = (() => {
-    const playerValues = new Map<string, number>();
-    const assetValues = new Map<string, number>();
-    try {
-      const index = toTradeLeagueIndex(run);
-      for (const player of run.players) {
-        playerValues.set(
-          player.playerId,
-          Math.round(playerTradeValue(index, player.playerId, run.userTeamId)),
-        );
-      }
-      for (const asset of run.draftAssets) {
-        assetValues.set(
-          asset.pickId,
-          Math.round(draftAssetTradeValue(index, asset.pickId, run.userTeamId)),
-        );
-      }
-    } catch {
-      for (const p of tradeBlock?.players ?? []) {
-        playerValues.set(p.playerId, Math.round(p.tradeValue));
-      }
-      for (const a of tradeBlock?.assets ?? []) {
-        assetValues.set(a.assetId, Math.round(a.tradeValue));
-      }
-    }
-    return { playerValues, assetValues };
-  })();
+  const tradeValues = tradeValuesFor(run, tradeBlock);
   const playerValueById = tradeValues.playerValues;
   const assetValueById = tradeValues.assetValues;
   const userPlayerTagsById = new Map(
@@ -303,12 +337,12 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
       value: formatMoneyForScenario(Math.abs(secondRoom), scenarioId),
     };
   })();
-  const partnerPayrollSim = teamPayrollDollarsOf(run, effectivePartnerId);
+  const partnerPayrollSim = payrollByTeamId.get(effectivePartnerId) ?? 0;
   const salaryOfPlayer = (id: string): number | undefined =>
     playerById.get(id as PlayerId)?.contract.salaryDollars;
   const outgoingSalarySim = sumTradeSalaries(sendPlayerIds, salaryOfPlayer);
   const incomingSalarySim = sumTradeSalaries(recvPlayerIds, salaryOfPlayer);
-  const thirdPayrollSim = teamPayrollDollarsOf(run, effectiveThirdId);
+  const thirdPayrollSim = payrollByTeamId.get(effectiveThirdId) ?? 0;
   const thirdOutgoingSalarySim = sumTradeSalaries(thirdPlayerIds, salaryOfPlayer);
   const userIncomingSalarySim =
     effectiveThirdId !== '' ? thirdOutgoingSalarySim : incomingSalarySim;
@@ -376,7 +410,7 @@ export function buildHotSeatTradeRoomModel(input: HotSeatTradeRoomModelInput) {
     shopOffers !== null && shopOffersRevision === run.revision ? shopOffers : null;
   const sortedShopOffers = currentShopOffers === null ? null : sortOffersByValue(currentShopOffers);
   const capLinesOfProposal = (proposal: TradeProposal): TradeCapLineDisplay[] =>
-    tradeCapLinesOf(proposal, (teamId) => teamPayrollDollarsOf(run, teamId), salaryOfPlayer).map(
+    tradeCapLinesOf(proposal, (teamId) => payrollByTeamId.get(teamId) ?? 0, salaryOfPlayer).map(
       (line) => ({ label: abbrOf(line.teamId), ...line }),
     );
   const lineExtras = {

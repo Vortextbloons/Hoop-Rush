@@ -294,7 +294,7 @@
             {/if}
           </div>
         {:else if section === 'news'}
-          <HotSeatAroundLeague {run} embedded />
+          <HotSeatAroundLeague {run} />
         {/if}
       </div>
     {/key}

@@ -1,6 +1,7 @@
 import type { HotSeatState } from '@hoop-rush/data-contracts';
-import { buildHotSeatLeagueImpact, hotSeatRegularStatsRows } from '@hoop-rush/engine';
+import { hotSeatRegularStatsRows } from '@hoop-rush/engine';
 import { buildHotSeatClassBoards } from './hot-seat-classes.ts';
+import { leagueImpactOf } from './hot-seat-league-impact.ts';
 import {
   LEADER_BOARD_LIMIT,
   QUALIFYING_GAMES_SHARE,
@@ -28,7 +29,7 @@ function buildPlayerImpactLeaderBoard(
   meta: LeaderCategoryMeta,
   scope: LeaderScope,
 ): LeaderBoardView {
-  const impact = buildHotSeatLeagueImpact(state);
+  const impact = leagueImpactOf(state);
   const note = `${String(impact.gamesRecorded)} of ${String(impact.regularGames)} games with lineup facts`;
   if (impact.rows.length === 0) {
     return {

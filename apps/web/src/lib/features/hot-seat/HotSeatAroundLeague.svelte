@@ -7,7 +7,6 @@
   } from '@hoop-rush/data-contracts';
   import { WIRE_PERSONAS } from '@hoop-rush/data-contracts';
   import {
-    ArrowRight,
     BadgeCheck,
     BookOpen,
     ChevronDown,
@@ -32,14 +31,7 @@
   import { wireLeagueRumors } from './hot-seat-wire-rumors.js';
   import { findWireTeam, personasInFeed, wireTrendingTopics } from './hot-seat-wire-social.js';
 
-  let {
-    run,
-    embedded = false,
-  }: {
-    run: HotSeatState;
-    /** Rendered inside the League tab's News section: skip the page header. */
-    embedded?: boolean;
-  } = $props();
+  let { run }: { run: HotSeatState } = $props();
 
   const controller = useHotSeatController();
 
@@ -200,42 +192,6 @@
 </script>
 
 <div class="hs-around grid min-w-0 gap-4" aria-label="Around the League">
-  {#if !embedded}
-    <header class="hs-around-head">
-      <div class="min-w-0">
-        <p
-          class="hs-wire-live-line inline-flex items-center m-0 font-mono hs-type-micro font-bold uppercase"
-        >
-          <span class="hs-wire-live-dot" aria-hidden="true"></span>
-          League pulse · {run.seasonKey}
-          {#if allPosts.length > 0}
-            · {allPosts.length} on the Wire
-          {/if}
-        </p>
-        <h2 class="hs-wire-title text-[var(--hs-ink)] font-display font-extrabold uppercase">
-          Around the League
-        </h2>
-      </div>
-      <div class="hs-around-head-actions">
-        {#if feedPersonas.length > 0}
-          <div class="hs-wire-avatar-stack" aria-hidden="true">
-            {#each feedPersonas.slice(0, 4) as persona (persona)}
-              <span class="hs-wire-avatar-stack-item">
-                <HotSeatWireAvatar {persona} size="sm" />
-              </span>
-            {/each}
-          </div>
-        {/if}
-        <Button size="sm" tone="secondary" onclick={() => controller.setWireOpen(true)}>
-          <Newspaper size={14} aria-hidden="true" /> Open Wire
-        </Button>
-        <Button size="sm" tone="ghost" onclick={() => controller.setTab('league')}>
-          League center <ArrowRight size={13} aria-hidden="true" />
-        </Button>
-      </div>
-    </header>
-  {/if}
-
   <div class="hs-around-grid">
     <!-- Hoop Wire timeline -->
     <section class="hs-around-feed" aria-label="Hoop Wire timeline">
@@ -715,48 +671,6 @@
 <style>
   .hs-around {
     min-width: 0;
-  }
-  .hs-wire-live-line {
-    gap: 0.4rem;
-    color: var(--hs-rim-text);
-    letter-spacing: 0.06em;
-  }
-  .hs-wire-live-dot {
-    width: 0.42rem;
-    height: 0.42rem;
-    border-radius: 999px;
-    background: var(--hs-rim);
-    box-shadow: 0 0 0 3px color-mix(in oklab, var(--hs-rim) 22%, transparent);
-  }
-  .hs-wire-title {
-    margin: 0.18rem 0 0;
-    font-size: clamp(1.9rem, 3.2vw, 2.6rem);
-    line-height: 0.92;
-    letter-spacing: -0.01em;
-  }
-  .hs-around-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 0.75rem;
-  }
-  .hs-around-head-actions {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.45rem;
-  }
-  .hs-wire-avatar-stack {
-    display: inline-flex;
-    align-items: center;
-    padding-left: 0.4rem;
-  }
-  .hs-wire-avatar-stack-item {
-    display: inline-flex;
-    margin-left: -0.4rem;
-    border: 2px solid var(--hs-surface-1);
-    border-radius: 999px;
   }
   .hs-around-grid {
     display: grid;

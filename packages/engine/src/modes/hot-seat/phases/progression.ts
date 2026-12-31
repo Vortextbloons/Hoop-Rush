@@ -23,7 +23,11 @@ import { ensureHotSeatAwardsLocks, hotSeatRegularStatsRows } from '../awards.ts'
 import { buildHotSeatDevelopmentStats } from '../development-history.ts';
 import { buildHotSeatLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster, hotSeatPlayerStatsMap } from './game-sim.ts';
-import { evaluateHotSeatMorale, type PlayerMoraleAssessment } from '../morale.ts';
+import {
+  buildHotSeatMoraleContext,
+  evaluateHotSeatMoraleWithContext,
+  type PlayerMoraleAssessment,
+} from '../morale.ts';
 import { hotSeatProgressionCareerSeed } from '../seeds.ts';
 import { syncHotSeatCoaching } from '../state.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';
@@ -416,8 +420,9 @@ export function advanceHotSeatProgression(
   // Morale is evaluated once per team before anyone ages, so every player
   // is judged on the season that was actually played.
   const moraleByPlayer = new Map<string, PlayerMoraleAssessment>();
+  const moraleContext = buildHotSeatMoraleContext(state);
   for (const team of state.teams) {
-    for (const assessment of evaluateHotSeatMorale(state, team.teamId).players) {
+    for (const assessment of evaluateHotSeatMoraleWithContext(moraleContext, team.teamId).players) {
       moraleByPlayer.set(assessment.playerId, assessment);
     }
   }

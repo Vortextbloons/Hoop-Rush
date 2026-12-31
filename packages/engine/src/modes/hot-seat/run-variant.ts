@@ -16,5 +16,3 @@ export function isUngradedMyNbaRun(state: Pick<HotSeatState, 'variant'>): boolea
   const variant = myNbaRunVariantOf(state);
   return variant === 'franchise' || variant === 'fantasy-draft';
 }
-
-export const isEndlessMyNbaRun = isUngradedMyNbaRun;

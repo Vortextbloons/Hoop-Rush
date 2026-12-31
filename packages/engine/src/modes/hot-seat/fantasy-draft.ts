@@ -345,6 +345,3 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   }
   return tagged;
 }
-
-/** Alias matching the createMyNbaState delegation naming. */
-export const createMyNbaFantasyDraftState = buildFantasyDraftState;

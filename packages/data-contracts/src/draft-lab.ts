@@ -209,6 +209,7 @@ export const autoDraftPickSchema = z.object({
     positionalNeed: z.number(),
     personality: z.number(),
     centerAdjustment: z.number(),
+    skillFit: z.number(),
   }),
   reasoning: z.string().min(1).max(320),
 });

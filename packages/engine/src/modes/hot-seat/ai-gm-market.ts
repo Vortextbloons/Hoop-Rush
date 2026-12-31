@@ -9,7 +9,7 @@ import { shuffle, type Rng } from '../../sim/rng.ts';
 import { validateTrade } from '../../trade/legality.ts';
 import type { TradeLeagueIndex } from '../../trade/valuation.ts';
 import { patienceBandFor } from '../../offseason/patience.ts';
-import { evaluateHotSeatMorale } from './morale.ts';
+import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
 import { buildHotSeatPatienceBoard } from './patience.ts';
 import {
   _passesNeutralFairnessForIndex,
@@ -55,9 +55,11 @@ export function _marketCandidates(
   );
   // Also fold locker-room public demands (e.g. broken promises / benching)
   // so unhappy players actually spark rumors and trades.
+  const moraleContext = buildHotSeatMoraleContext(state);
   for (const team of state.teams) {
     if (!isAiTeam(team.teamId)) continue;
-    for (const assessment of evaluateHotSeatMorale(state, team.teamId).publicDemands) {
+    for (const assessment of evaluateHotSeatMoraleWithContext(moraleContext, team.teamId)
+      .publicDemands) {
       if (assessment.overall >= 78) demandIds.add(assessment.playerId);
     }
   }

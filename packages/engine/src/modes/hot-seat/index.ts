@@ -7,7 +7,6 @@ export {
   buildInitialDraftAssets,
   emptySeasonState,
   initialRosterBounds,
-  playerContractForSeason,
   syncHotSeatCoaching,
   type CreateHotSeatStateInput,
   type HotSeatInitialTeam,
@@ -145,7 +144,6 @@ export {
   HOT_SEAT_TEAM_TIMELINES,
   HOT_SEAT_TEAM_TIMELINE_LABELS,
   classifyHotSeatPlayerRole,
-  createHotSeatAiExperiment,
   createHotSeatFranchiseAiDriver,
   roleFitScoreFor,
   roleNeedForHotSeatPlayer,
@@ -442,7 +440,6 @@ export * from './scenarios/index.ts';
 export {
   FANTASY_DRAFT_ROSTER_SIZE,
   buildFantasyDraftState,
-  createMyNbaFantasyDraftState,
   fantasyDraftCanFieldStartingFive,
   validateFantasyDraftSelection,
   type BuildFantasyDraftStateInput,
@@ -453,10 +450,9 @@ export {
 export {
   FRANCHISE_CLOCK_YEARS,
   buildFranchiseState,
-  createMyNbaFranchiseState,
   listMyNbaStartingSeasons,
   type BuildFranchiseStateInput,
   type MyNbaStartingSeasonSummary,
 } from './franchise.ts';
 export { createMyNbaState, type CreateMyNbaStateInput } from './mynba.ts';
-export { isEndlessMyNbaRun, isUngradedMyNbaRun, myNbaRunVariantOf } from './run-variant.ts';
+export { isUngradedMyNbaRun, myNbaRunVariantOf } from './run-variant.ts';

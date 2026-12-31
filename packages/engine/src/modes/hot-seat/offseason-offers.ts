@@ -359,8 +359,9 @@ export function _pitchForTeam(
   teamId: string,
   role: ProjectedRole,
   promise?: HotSeatRolePromise,
+  providedScores?: TeamPitchScores,
 ): FreeAgentPitch {
-  const scores = _pitchScoresForTeam(state, fa, teamId);
+  const scores = providedScores ?? _pitchScoresForTeam(state, fa, teamId);
   if (promise === undefined) {
     return { development: scores.development, city: scores.city };
   }
@@ -385,10 +386,11 @@ export function _offerEvaluationCandidate(input: {
 }): FreeAgentOfferCandidate {
   const { state, fa, offer, teamId, promise } = input;
   const roster = state.players.filter((player) => player.teamId === teamId);
+  const tradePlayer = _tradePlayerFromEntry(fa);
   const role: ProjectedRole = projectRoleForPlayer(
     {
-      overall: offer.playerId === fa.player.playerId ? _tradePlayerFromEntry(fa).overall : 70,
-      positions: _tradePlayerFromEntry(fa).positions,
+      overall: offer.playerId === tradePlayer.playerId ? tradePlayer.overall : 70,
+      positions: tradePlayer.positions,
     },
     _rosterRolePlayers(roster),
   );

@@ -259,19 +259,12 @@ export class DexieHotSeatRepository {
     stateValidated = false,
   ): { readonly run: StoredHotSeatRun; readonly summary: StoredHotSeatSlotSummary } {
     const validatedState = stateValidated ? state : hotSeatStateSchema.parse(state);
-    const run: StoredHotSeatRun = stateValidated
-      ? {
-          saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
-          runId: validatedState.runId,
-          updatedAtIso: validatedState.updatedAtIso,
-          state: validatedState,
-        }
-      : hotSeatRunRecordSchema.parse({
-          saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
-          runId: validatedState.runId,
-          updatedAtIso: validatedState.updatedAtIso,
-          state: validatedState,
-        });
+    const run: StoredHotSeatRun = {
+      saveSchemaVersion: HOT_SEAT_STATE_SCHEMA_VERSION,
+      runId: validatedState.runId,
+      updatedAtIso: validatedState.updatedAtIso,
+      state: validatedState,
+    };
     const scenarioId = validatedState.header.scenarioId;
     const record = slotRecordOf(validatedState);
     const seed = slotSeedOf(validatedState);
@@ -291,6 +284,7 @@ export class DexieHotSeatRepository {
       losses: record.losses,
       ...(seed === undefined ? {} : { seed }),
       ...(seasonIndex === undefined ? {} : { seasonIndex }),
+      revision: validatedState.revision,
     });
     return { run, summary };
   }
@@ -357,6 +351,9 @@ export class DexieHotSeatRepository {
         ? existingFinal
         : { runId: state.runId, frozenOutcome, capturedAtIso: state.updatedAtIso };
 
+    if (existing !== null && best === existing.best && final === existing.final) {
+      return;
+    }
     if (
       existing !== null &&
       canonicalEquals(existing.best, best) &&
@@ -516,22 +513,25 @@ export class DexieHotSeatRepository {
               `hot seat save run ${validated.runId} does not match the active run ${pointer.runId}`,
             );
           }
-          const runRow = await this.db.hotSeatRuns.get(validated.runId);
-          if (runRow === undefined) {
-            throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
-          }
-          const existing = this.parseRunRecord(runRow, validated.runId);
-          if (existing.state.revision !== expectedRevision) {
-            throw new SaveStaleError(
-              `hot seat save is stale: expected revision ${String(expectedRevision)}, stored ${String(existing.state.revision)}`,
-              { expected: expectedRevision, actual: existing.state.revision },
-            );
-          }
           const summaryRow = await this.db.hotSeatSlotSummaries.get(validated.runId);
           if (summaryRow === undefined) {
             throw corruptSave(`hot seat slot ${validated.runId} summary is missing`);
           }
           const existingSummary = this.parseSummaryRecord(summaryRow, validated.runId);
+          let storedRevision = existingSummary.revision;
+          if (storedRevision === undefined) {
+            const runRow = await this.db.hotSeatRuns.get(validated.runId);
+            if (runRow === undefined) {
+              throw corruptSave(`active hot seat pointer references missing run ${pointer.runId}`);
+            }
+            storedRevision = this.parseRunRecord(runRow, validated.runId).state.revision;
+          }
+          if (storedRevision !== expectedRevision) {
+            throw new SaveStaleError(
+              `hot seat save is stale: expected revision ${String(expectedRevision)}, stored ${String(storedRevision)}`,
+              { expected: expectedRevision, actual: storedRevision },
+            );
+          }
           const { run, summary } = this.recordsForState(validated, existingSummary.name, true);
           await this.db.hotSeatRuns.put(run);
           await this.db.hotSeatSlotSummaries.put(summary);
@@ -612,7 +612,7 @@ export class DexieHotSeatRepository {
           throw new SaveConflictError(`a hot seat save with run ${branchRunId} already exists`);
         }
         const branched: HotSeatState = {
-          ...structuredClone(source.state),
+          ...source.state,
           runId: branchRunId as HotSeatState['runId'],
           revision: 0,
           updatedAtIso: nowIso,

@@ -77,8 +77,6 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatSta
   });
 }
 
-export const createMyNbaFranchiseState = buildFranchiseState;
-
 export interface MyNbaStartingSeasonSummary {
   readonly seasonKey: string;
   readonly teams: readonly { readonly teamId: string; readonly name: string }[];

@@ -55,7 +55,6 @@ import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-sign
 import { hotSeatAutomationSettingsOf } from './automation-settings.ts';
 
 export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonState {
-  pruneHardCapLocksForOffseason(state);
   const existing = state.offseason;
   if (existing !== null) {
     if (existing.completed || existing.stage === 'completed') {
@@ -63,6 +62,7 @@ export function startHotSeatOffseason(state: HotSeatState): HotSeatOffseasonStat
     }
     return existing;
   }
+  pruneHardCapLocksForOffseason(state);
   ensureHotSeatAwardsLocks(state);
   applyHotSeatStarPatience(state);
   const nextSeasonKey = seasonKeyForYear(state.seasonYear + 1);
@@ -261,9 +261,8 @@ export function setHotSeatOffseasonDelegation(
   state: HotSeatState,
   delegated: boolean,
 ): HotSeatState {
-  const next = structuredClone(state);
-  _ensureSession(next).delegated = delegated;
-  return next;
+  _ensureSession(state).delegated = delegated;
+  return state;
 }
 
 export function _currentWaveOf(session: HotSeatOffseasonState): OffseasonWave | null {

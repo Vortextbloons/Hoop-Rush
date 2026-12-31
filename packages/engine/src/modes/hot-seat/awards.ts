@@ -663,24 +663,28 @@ export function ensureHotSeatAwardsLocks(state: HotSeatState): void {
   ) {
     state.season.regularPlayerStats = state.season.playerStats.map((row) => ({ ...row }));
   }
-  const statsRows = hotSeatRegularStatsRows(state);
-  if (
+  const needsAllStar =
     state.season.completedRegularSlots >= HOT_SEAT_ALL_STAR_SLOT &&
-    state.season.allStarTeams === undefined
-  ) {
-    const projection = computeAwardsProjection(state, statsRows);
-    state.season.allStarTeams = projection.allStarTeams;
-  }
-  if (state.season.completedRegularSlots >= 82 && state.season.regularAwards === undefined) {
-    const projection = computeAwardsProjection(state, statsRows);
-    if (state.season.allStarTeams === undefined) {
+    state.season.allStarTeams === undefined;
+  const needsRegularAwards =
+    state.season.completedRegularSlots >= 82 && state.season.regularAwards === undefined;
+  if (needsAllStar || needsRegularAwards) {
+    const statsRows = hotSeatRegularStatsRows(state);
+    if (needsAllStar) {
+      const projection = computeAwardsProjection(state, statsRows);
       state.season.allStarTeams = projection.allStarTeams;
     }
-    state.season.regularAwards = {
-      races: projection.races,
-      winners: projection.winners,
-      honorTeams: projection.regularTeams,
-    };
+    if (needsRegularAwards) {
+      const projection = computeAwardsProjection(state, statsRows);
+      if (state.season.allStarTeams === undefined) {
+        state.season.allStarTeams = projection.allStarTeams;
+      }
+      state.season.regularAwards = {
+        races: projection.races,
+        winners: projection.winners,
+        honorTeams: projection.regularTeams,
+      };
+    }
   }
   if (state.playoffs?.championTeamId != null) {
     lockHotSeatFinalsMvp(state);

@@ -171,26 +171,20 @@ export function nextUnconsumedDraftYear(state: FrozenPickState): number {
   return state.seasonYear + 1;
 }
 
-function hasFutureFirstRoundPick(
-  state: FrozenPickState,
-  originalTeamId: string,
-  draftYear: number,
-): boolean {
-  const inAssets = state.draftAssets.some(
-    (asset) =>
-      asset.kind === 'pick' &&
-      asset.round === 1 &&
-      asset.draftYear === draftYear &&
-      asset.originalTeamId === originalTeamId,
-  );
-  if (inAssets) return true;
+function futureFirstRoundPickKeys(state: FrozenPickState, draftYear: number): Set<string> {
+  const keys = new Set<string>();
+  for (const asset of state.draftAssets) {
+    if (asset.kind === 'pick' && asset.round === 1 && asset.draftYear === draftYear) {
+      keys.add(asset.originalTeamId);
+    }
+  }
   const draft = state.draft;
-  return (
-    draft !== null &&
-    !draft.completed &&
-    draft.draftYear === draftYear &&
-    draft.order.some((slot) => slot.round === 1 && slot.originalTeamId === originalTeamId)
-  );
+  if (draft !== null && !draft.completed && draft.draftYear === draftYear) {
+    for (const slot of draft.order) {
+      if (slot.round === 1) keys.add(slot.originalTeamId);
+    }
+  }
+  return keys;
 }
 
 /**
@@ -214,9 +208,24 @@ export function activeFrozenFirstRoundPicks(state: FrozenPickState): FrozenFirst
     });
   }
   const rules = hotSeatCapRulesFor(state);
+  const payrollByTeam = new Map<string, number>();
+  for (const player of state.players) {
+    payrollByTeam.set(
+      player.teamId,
+      (payrollByTeam.get(player.teamId) ?? 0) + player.contract.salaryDollars,
+    );
+  }
+  for (const buyout of state.buyouts) {
+    if (buyout.seasonKey !== state.seasonKey) continue;
+    payrollByTeam.set(
+      buyout.teamId,
+      (payrollByTeam.get(buyout.teamId) ?? 0) + buyout.dueThisSeasonDollars,
+    );
+  }
+  const futurePicks = futureFirstRoundPickKeys(state, nextDraftYear);
   for (const team of state.teams) {
-    if (hotSeatTeamPayrollDollars(state, team.teamId) <= rules.secondApronDollars) continue;
-    if (!hasFutureFirstRoundPick(state, team.teamId, nextDraftYear)) continue;
+    if ((payrollByTeam.get(team.teamId) ?? 0) <= rules.secondApronDollars) continue;
+    if (!futurePicks.has(team.teamId)) continue;
     byKey.set(frozenPickKey(team.teamId, nextDraftYear), {
       originalTeamId: team.teamId,
       draftYear: nextDraftYear,

@@ -10,7 +10,8 @@ import {
   offseasonCapRulesFor,
 } from '../../offseason/cap.ts';
 import { buildHotSeatCapSummary, capTierFor } from './insights.ts';
-import { deadMoneyDueThisSeason } from './roster.ts';
+import { hotSeatTeamPayrollDollars } from './hard-cap.ts';
+import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
 import { hotSeatRotationProjectionFor } from './rotation.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
 import { compareIds } from './util.ts';
@@ -52,10 +53,13 @@ export function deadMoneyDollarsOf(state: HotSeatState, teamId: string): number 
 }
 
 export function teamPayrollDollarsOf(state: HotSeatState, teamId: string): number {
-  const salaries = state.players
-    .filter((player) => player.teamId === teamId)
-    .reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-  return salaries + deadMoneyDollarsOf(state, teamId);
+  if (!Array.isArray(state.buyouts)) {
+    return state.players.reduce(
+      (sum, player) => (player.teamId === teamId ? sum + player.contract.salaryDollars : sum),
+      0,
+    );
+  }
+  return hotSeatTeamPayrollDollars(state, teamId);
 }
 
 export function capSummaryForState(
@@ -307,11 +311,7 @@ export function hotSeatRotationProjection(state: HotSeatState): HotSeatRotationP
     state.season.health[state.userTeamId],
     {
       phase: state.phase,
-      twoWayGamesPlayed: new Map(
-        Object.entries(state.season.health[state.userTeamId]?.players ?? {}).map(
-          ([playerId, entry]) => [playerId, entry.gamesPlayed],
-        ),
-      ),
+      twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
     },
   );
 }

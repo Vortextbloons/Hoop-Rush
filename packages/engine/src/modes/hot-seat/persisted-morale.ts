@@ -14,8 +14,8 @@ import {
   nextTeamChemistryResolved,
   type MoodIdentityProxies,
 } from '../../franchise/mood.ts';
-import { evaluateHotSeatMorale } from './morale.ts';
-import { clamp, compareIds, round1 } from './util.ts';
+import { buildHotSeatMoraleContext, evaluateHotSeatMoraleWithContext } from './morale.ts';
+import { clamp, round1 } from './util.ts';
 
 /**
  * MyNBA franchise application of the universal mood substrate
@@ -96,19 +96,35 @@ export function moodAdjustedRatings(
   };
 }
 
-function recentWindowWinPct(state: HotSeatState, teamId: string): number {
-  const games = state.season.games.filter(
-    (game) =>
-      game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId),
-  );
-  const window = games.slice(-10);
-  if (window.length === 0) return 0.5;
-  const wins = window.filter((game) =>
-    game.homeTeamId === teamId
-      ? game.homePoints > game.awayPoints
-      : game.awayPoints > game.homePoints,
-  ).length;
-  return wins / window.length;
+function recentWindowWinPctByTeam(state: HotSeatState): Map<string, number> {
+  const resultsByTeam = new Map<string, boolean[]>();
+  for (const game of state.season.games) {
+    if (game.phase !== 'regular') continue;
+    const homeWon = game.homePoints > game.awayPoints;
+    let homeResults = resultsByTeam.get(game.homeTeamId);
+    if (homeResults === undefined) {
+      homeResults = [];
+      resultsByTeam.set(game.homeTeamId, homeResults);
+    }
+    homeResults.push(homeWon);
+    let awayResults = resultsByTeam.get(game.awayTeamId);
+    if (awayResults === undefined) {
+      awayResults = [];
+      resultsByTeam.set(game.awayTeamId, awayResults);
+    }
+    awayResults.push(!homeWon);
+  }
+  const winPctByTeam = new Map<string, number>();
+  for (const team of state.teams) {
+    const window = (resultsByTeam.get(team.teamId) ?? []).slice(-10);
+    if (window.length === 0) {
+      winPctByTeam.set(team.teamId, 0.5);
+      continue;
+    }
+    const wins = window.filter((won) => won).length;
+    winPctByTeam.set(team.teamId, wins / window.length);
+  }
+  return winPctByTeam;
 }
 
 /**
@@ -120,15 +136,15 @@ export function advancePersistedMorale(state: HotSeatState): void {
   const store = state.persistedMorale;
   if (store === undefined) return;
 
+  const moraleContext = buildHotSeatMoraleContext(state);
+  const windowWinPctByTeam = recentWindowWinPctByTeam(state);
   for (const team of state.teams) {
     const teamId = team.teamId;
-    const roster = state.players
-      .filter((player) => player.teamId === teamId)
-      .sort((left, right) => compareIds(left.playerId, right.playerId));
+    const roster = moraleContext.rosters.get(teamId) ?? [];
     if (roster.length === 0) continue;
-    const board = evaluateHotSeatMorale(state, teamId);
+    const board = evaluateHotSeatMoraleWithContext(moraleContext, teamId);
     const derivedById = new Map(board.players.map((p) => [p.playerId, p]));
-    const windowWinPct = recentWindowWinPct(state, teamId);
+    const windowWinPct = windowWinPctByTeam.get(teamId) ?? 0.5;
 
     const losingSlots = windowWinPct < 0.4 ? (store.losingSlots[teamId] ?? 0) + 1 : 0;
     store.losingSlots[teamId] = losingSlots;

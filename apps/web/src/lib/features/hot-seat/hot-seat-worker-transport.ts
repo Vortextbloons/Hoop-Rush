@@ -2,11 +2,8 @@ import {
   HOT_SEAT_WORKER_WIRE_SCHEMA_VERSION,
   hotSeatWorkerMessageSchema,
   hotSeatWorkerRequestSchema,
-  type HotSeatOffseasonOfferPreviewQuery,
   type HotSeatState,
-  type HotSeatTradeShopRequest,
   type HotSeatWorkerMessage,
-  type TradeProposal,
 } from '@hoop-rush/data-contracts';
 import type {
   HotSeatCreateMyNbaRunRequest,
@@ -260,94 +257,12 @@ export class HotSeatWorkerTransport implements HotSeatWorkerPort {
     return spec.pick(message) as HotSeatQueryResult<K>;
   }
 
-  draftBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('draftBoard', state, undefined, options);
-  }
-
-  lotteryView(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('lotteryView', state, undefined, options);
-  }
-
   tradeBlock(state: HotSeatState, options: HotSeatQueryOptions = {}) {
     return this.query('tradeBlock', state, undefined, options);
   }
 
-  shopTrade(
-    state: HotSeatState,
-    shopRequest: HotSeatTradeShopRequest,
-    options: HotSeatQueryOptions = {},
-  ) {
-    return this.query('shopTrade', state, { shopRequest }, options);
-  }
-
-  evaluateTrade(state: HotSeatState, proposal: TradeProposal, options: HotSeatQueryOptions = {}) {
-    return this.query('evaluateTrade', state, { proposal }, options);
-  }
-
-  draftTradePreview(
-    state: HotSeatState,
-    proposal: TradeProposal,
-    options: HotSeatQueryOptions = {},
-  ) {
-    return this.query('draftTradePreview', state, { proposal }, options);
-  }
-
-  tradeCounters(
-    state: HotSeatState,
-    proposal: TradeProposal,
-    input: { readonly maxCounters?: number } & HotSeatQueryOptions = {},
-  ) {
-    const { maxCounters, ...options } = input;
-    return this.query(
-      'tradeCounters',
-      state,
-      { proposal, ...(maxCounters === undefined ? {} : { maxCounters }) },
-      options,
-    );
-  }
-
   rotation(state: HotSeatState, options: HotSeatQueryOptions = {}) {
     return this.query('rotation', state, undefined, options);
-  }
-
-  capSummary(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('capSummary', state, undefined, options);
-  }
-
-  standings(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('standings', state, undefined, options);
-  }
-
-  offseasonBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('offseasonBoard', state, undefined, options);
-  }
-
-  offseasonOfferPreview(
-    state: HotSeatState,
-    query: HotSeatOffseasonOfferPreviewQuery['offer'] & {
-      readonly playerId: HotSeatOffseasonOfferPreviewQuery['playerId'];
-    },
-    options: HotSeatQueryOptions = {},
-  ) {
-    const { playerId, ...offer } = query;
-    return this.query('offseasonOfferPreview', state, { playerId, offer }, options);
-  }
-
-  patienceBoard(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('patienceBoard', state, undefined, options);
-  }
-
-  seatOutlook(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('seatOutlook', state, undefined, options);
-  }
-
-  outcomeView(state: HotSeatState, options: HotSeatQueryOptions = {}) {
-    return this.query('outcomeView', state, undefined, options);
-  }
-
-  wireFeed(state: HotSeatState, input: { readonly maxSparks?: number } & HotSeatQueryOptions = {}) {
-    const { maxSparks, ...options } = input;
-    return this.query('wireFeed', state, maxSparks === undefined ? {} : { maxSparks }, options);
   }
 
   /** Cancel one in-flight request by id (also rejects its promise). */

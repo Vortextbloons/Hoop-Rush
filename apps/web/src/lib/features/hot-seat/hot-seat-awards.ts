@@ -341,20 +341,29 @@ export function markAwardsNightSeen(
   }
 }
 
-export function shouldAutoOpenAwardsNight(
+/** Cheap guards checked before building the full awards view. */
+export function awardsNightAutoOpenReady(
   run: HotSeatState,
-  view: HotSeatAwardsView,
   storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
 ): boolean {
   if (run.status === 'fired' || run.status === 'completed') return false;
   if (run.phase !== 'playoffs') return false;
   if (run.playoffs?.championTeamId != null) return false;
   if (playoffGamesPlayedCount(run) > 0) return false;
+  if (isAwardsNightSeen(run.runId, run.seasonKey, storage)) return false;
+  return true;
+}
+
+export function shouldAutoOpenAwardsNight(
+  run: HotSeatState,
+  view: HotSeatAwardsView,
+  storage: Pick<Storage, 'getItem'> | null = safeLocalStorage(),
+): boolean {
+  if (!awardsNightAutoOpenReady(run, storage)) return false;
   const regularDone = view.regularFinal || run.season.completedRegularSlots >= 82;
   if (!regularDone) return false;
   const hasRealContent = view.winners.length > 0 || view.teams.some((t) => t.players.length > 0);
   if (!hasRealContent) return false;
-  if (isAwardsNightSeen(run.runId, run.seasonKey, storage)) return false;
   return true;
 }
 

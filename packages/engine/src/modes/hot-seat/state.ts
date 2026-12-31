@@ -8,7 +8,6 @@ import {
   hotSeatStateSchema,
   type FranchiseId,
   type HotSeatCoaching,
-  type HotSeatContract,
   type HotSeatDraftAsset,
   type HotSeatHeader,
   type HotSeatHealthSettings,
@@ -38,6 +37,7 @@ import { compareIds, seasonKeyForYear } from './util.ts';
 import { defaultHotSeatStartingFive, resolveHotSeatRotation } from './rotation.ts';
 import { emptyPersistedMoraleStore } from './persisted-morale.ts';
 import { recommendedHotSeatScheme } from './game-plan.ts';
+import { twoWayGamesPlayedForTeam } from './roster.ts';
 
 export interface HotSeatInitialTeam {
   readonly teamId: FranchiseId;
@@ -345,11 +345,7 @@ export function syncHotSeatCoaching(state: HotSeatState): void {
     null,
     {
       phase: state.phase,
-      twoWayGamesPlayed: new Map(
-        Object.entries(state.season.health[state.userTeamId]?.players ?? {}).map(
-          ([playerId, entry]) => [playerId, entry.gamesPlayed],
-        ),
-      ),
+      twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
     },
   );
   const startingFive = coaching.startingFive === undefined ? undefined : [...resolution.starters];
@@ -408,13 +404,6 @@ export function emptySeasonState(
     };
   }
   return { completedRegularSlots: 0, games: [], playerStats: [], health };
-}
-
-export function freshSeasonHealthForState(
-  teams: readonly { readonly teamId: string }[],
-  players: readonly { readonly playerId: string; readonly teamId: string }[],
-): HotSeatSeasonState['health'] {
-  return emptySeasonState(teams, players).health;
 }
 
 export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState {
@@ -531,28 +520,6 @@ export function createHotSeatState(input: CreateHotSeatStateInput): HotSeatState
       : {}),
   };
   return hotSeatStateSchema.parse(state);
-}
-
-export function playerContractForSeason(
-  contract: HotSeatContract,
-  nextSeasonKey: HotSeatState['seasonKey'],
-): HotSeatContract {
-  if (contract.signedSeasonKey === nextSeasonKey) return contract;
-  const yearsRemaining = Math.max(0, contract.yearsRemaining - 1);
-  if (contract.salaryScheduleDollars === undefined || yearsRemaining <= 0) {
-    return { ...contract, yearsRemaining };
-  }
-  const schedule = contract.salaryScheduleDollars;
-  const nextSchedule = schedule.slice(1, 1 + yearsRemaining);
-  while (nextSchedule.length < yearsRemaining) {
-    nextSchedule.push(nextSchedule[nextSchedule.length - 1] ?? contract.salaryDollars);
-  }
-  return {
-    ...contract,
-    salaryDollars: nextSchedule[0] ?? contract.salaryDollars,
-    salaryScheduleDollars: nextSchedule,
-    yearsRemaining,
-  };
 }
 
 export function initialRosterBounds(): { min: number; max: number } {

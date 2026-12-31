@@ -441,6 +441,44 @@ describe('rotation-aware auto-draft', () => {
     expect(picks[0]?.scoreComponents.positionalNeed).toBeGreaterThan(3);
   });
 
+  test('skill fit breaks a tie between same-position prospects toward the better bundle', () => {
+    const team = makeTeam({ rosterPositions: ['PG', 'SG', 'SF', 'C'] });
+    const glassEater = makeScouted({
+      prospectId: 'pf-glass',
+      displayName: 'Glass PF',
+      primaryPosition: 'PF',
+      scoutedOverall: 82,
+      scoutedSkills: {
+        shooting: 62,
+        creation: 55,
+        defense: 90,
+        rebounding: 95,
+        athleticism: 72,
+      },
+    });
+    const softTouch = makeScouted({
+      prospectId: 'pf-soft',
+      displayName: 'Soft PF',
+      primaryPosition: 'PF',
+      scoutedOverall: 82,
+      scoutedSkills: {
+        shooting: 62,
+        creation: 55,
+        defense: 62,
+        rebounding: 58,
+        athleticism: 72,
+      },
+    });
+    const picks = runAutoDraft({
+      order: [{ pickNumber: 1, round: 1, teamId: tid('team-a') }],
+      board: [softTouch, glassEater],
+      teams: [team],
+    });
+    expect(picks[0]?.prospectId).toBe('pf-glass');
+    expect(picks[0]?.scoreComponents.skillFit).toBeGreaterThan(1);
+    expect(picks[0]?.reasoning.toLowerCase()).toContain('frontcourt');
+  });
+
   test('win-now and youth-movement GMs split on age, floor, and ceiling', () => {
     const veteran = makeScouted({
       prospectId: 'veteran',

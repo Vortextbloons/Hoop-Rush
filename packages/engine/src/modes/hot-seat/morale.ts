@@ -1,5 +1,6 @@
 import type {
   HotSeatPlayer,
+  HotSeatPlayerSeasonStats,
   HotSeatRoleExpectation,
   HotSeatRolePromise,
   HotSeatState,
@@ -66,17 +67,7 @@ export interface RoleExpectation {
   readonly overallRank: number;
 }
 
-/** What a player of this talent/age/potential should expect to play. */
-export function expectedRoleForHotSeatPlayer(
-  player: HotSeatPlayer,
-  roster: readonly HotSeatPlayer[],
-): RoleExpectation {
-  const byOverall = [...roster].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
-  );
-  const overallRank = byOverall.findIndex((entry) => entry.playerId === player.playerId) + 1;
+function expectedRoleForRankedPlayer(player: HotSeatPlayer, overallRank: number): RoleExpectation {
   const overall = Math.round(player.summaryRatings.overallRating);
   const headroom = Math.round(player.potentialOverall) - overall;
   let role: HotSeatRoleExpectation;
@@ -97,6 +88,20 @@ export function expectedRoleForHotSeatPlayer(
     expectedUsage: ROLE_EXPECTED_USAGE[role],
     overallRank: Math.max(1, overallRank),
   };
+}
+
+/** What a player of this talent/age/potential should expect to play. */
+export function expectedRoleForHotSeatPlayer(
+  player: HotSeatPlayer,
+  roster: readonly HotSeatPlayer[],
+): RoleExpectation {
+  const byOverall = [...roster].sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  );
+  const overallRank = byOverall.findIndex((entry) => entry.playerId === player.playerId) + 1;
+  return expectedRoleForRankedPlayer(player, overallRank);
 }
 
 export type PromiseStatus = 'none' | 'pending' | 'kept' | 'broken' | 'void';
@@ -192,26 +197,66 @@ function signedForFutureSeason(state: HotSeatState, player: HotSeatPlayer): bool
   return signedSeasonKey !== undefined && signedSeasonKey > state.seasonKey;
 }
 
-function teamWinPct(state: HotSeatState, teamId: string): number {
-  let wins = 0;
-  let losses = 0;
-  for (const game of state.season.games) {
-    if (game.phase !== 'regular') continue;
-    if (game.homeTeamId === teamId) {
-      if (game.homePoints > game.awayPoints) wins += 1;
-      else losses += 1;
-    } else if (game.awayTeamId === teamId) {
-      if (game.awayPoints > game.homePoints) wins += 1;
-      else losses += 1;
-    }
-  }
-  const total = wins + losses;
-  return total === 0 ? 0.5 : wins / total;
+export interface HotSeatMoraleContext {
+  readonly state: HotSeatState;
+  readonly rosters: Map<string, HotSeatPlayer[]>;
+  readonly statsByPlayer: Map<string, HotSeatPlayerSeasonStats>;
+  readonly teamUsagePerGame: Map<string, number>;
+  readonly winPctByTeam: Map<string, number>;
+  readonly teamGamesPlayed: Map<string, number>;
 }
 
-function teamStrength(state: HotSeatState, teamId: string): number {
-  const top = state.players
-    .filter((player) => player.teamId === teamId)
+export function buildHotSeatMoraleContext(state: HotSeatState): HotSeatMoraleContext {
+  const rosters = new Map<string, HotSeatPlayer[]>();
+  for (const player of state.players) {
+    let roster = rosters.get(player.teamId);
+    if (roster === undefined) {
+      roster = [];
+      rosters.set(player.teamId, roster);
+    }
+    roster.push(player);
+  }
+  for (const roster of rosters.values()) {
+    roster.sort((left, right) => compareIds(left.playerId, right.playerId));
+  }
+  const statsByPlayer = new Map<string, HotSeatPlayerSeasonStats>();
+  const teamUsagePerGame = new Map<string, number>();
+  for (const row of state.season.playerStats) {
+    statsByPlayer.set(row.playerId, row);
+    teamUsagePerGame.set(
+      row.teamId,
+      (teamUsagePerGame.get(row.teamId) ?? 0) +
+        (row.fga + row.fta * 0.44 + row.turnovers) / Math.max(1, row.gamesPlayed),
+    );
+  }
+  const winsByTeam = new Map<string, number>();
+  const lossesByTeam = new Map<string, number>();
+  const teamGamesPlayed = new Map<string, number>();
+  for (const game of state.season.games) {
+    teamGamesPlayed.set(game.homeTeamId, (teamGamesPlayed.get(game.homeTeamId) ?? 0) + 1);
+    teamGamesPlayed.set(game.awayTeamId, (teamGamesPlayed.get(game.awayTeamId) ?? 0) + 1);
+    if (game.phase !== 'regular') continue;
+    const homeWon = game.homePoints > game.awayPoints;
+    if (homeWon) {
+      winsByTeam.set(game.homeTeamId, (winsByTeam.get(game.homeTeamId) ?? 0) + 1);
+      lossesByTeam.set(game.awayTeamId, (lossesByTeam.get(game.awayTeamId) ?? 0) + 1);
+    } else {
+      winsByTeam.set(game.awayTeamId, (winsByTeam.get(game.awayTeamId) ?? 0) + 1);
+      lossesByTeam.set(game.homeTeamId, (lossesByTeam.get(game.homeTeamId) ?? 0) + 1);
+    }
+  }
+  const winPctByTeam = new Map<string, number>();
+  for (const team of state.teams) {
+    const wins = winsByTeam.get(team.teamId) ?? 0;
+    const losses = lossesByTeam.get(team.teamId) ?? 0;
+    const total = wins + losses;
+    winPctByTeam.set(team.teamId, total === 0 ? 0.5 : wins / total);
+  }
+  return { state, rosters, statsByPlayer, teamUsagePerGame, winPctByTeam, teamGamesPlayed };
+}
+
+function teamStrength(context: HotSeatMoraleContext, teamId: string): number {
+  const top = (context.rosters.get(teamId) ?? [])
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left)
     .slice(0, 5);
@@ -223,13 +268,21 @@ export function demandDestinationFor(
   state: HotSeatState,
   fromTeamId: string,
 ): { teamId: string; teamName: string } | null {
+  return demandDestinationWithContext(buildHotSeatMoraleContext(state), fromTeamId);
+}
+
+function demandDestinationWithContext(
+  context: HotSeatMoraleContext,
+  fromTeamId: string,
+): { teamId: string; teamName: string } | null {
+  const { state } = context;
   const candidates = state.teams
     .filter((team) => team.teamId !== fromTeamId)
     .map((team) => ({
       teamId: team.teamId,
       teamName: team.displayName,
-      winPct: teamWinPct(state, team.teamId),
-      strength: teamStrength(state, team.teamId),
+      winPct: context.winPctByTeam.get(team.teamId) ?? 0.5,
+      strength: teamStrength(context, team.teamId),
     }))
     .sort(
       (left, right) =>
@@ -263,24 +316,28 @@ export function moralePatienceAdjustment(assessment: PlayerMoraleAssessment): nu
 }
 
 export function evaluateHotSeatMorale(state: HotSeatState, teamId: string): TeamMoraleBoard {
-  const roster = state.players
-    .filter((player) => player.teamId === teamId)
-    .sort((left, right) => compareIds(left.playerId, right.playerId));
+  return evaluateHotSeatMoraleWithContext(buildHotSeatMoraleContext(state), teamId);
+}
+
+export function evaluateHotSeatMoraleWithContext(
+  context: HotSeatMoraleContext,
+  teamId: string,
+): TeamMoraleBoard {
+  const { state } = context;
+  const roster = context.rosters.get(teamId) ?? [];
   const isUser = teamId === state.userTeamId;
   const health = state.season.health[teamId];
-  const winPct = teamWinPct(state, teamId);
+  const winPct = context.winPctByTeam.get(teamId) ?? 0.5;
 
   // Minutes: played mpg when this team/season has data, else the rotation
   // the sim will run (user coaching plan / CPU baseline). Stats earned for
   // another team, or in the season before a next-season signing, never
   // count as minutes under the current promise — they are projected away.
-  const statsByPlayer = new Map(state.season.playerStats.map((row) => [row.playerId, row]));
+  const statsByPlayer = context.statsByPlayer;
   const resolution = isUser ? resolveHotSeatRotation(roster, state.coaching, health ?? null) : null;
   const projected = new Map<string, number>(Object.entries(resolution?.minuteTargets ?? {}));
   const starterIds = new Set<string>(resolution?.starters ?? []);
-  const teamGamesPlayed = state.season.games.filter(
-    (game) => game.homeTeamId === teamId || game.awayTeamId === teamId,
-  ).length;
+  const teamGamesPlayed = context.teamGamesPlayed.get(teamId) ?? 0;
   const currentRowOf = (player: HotSeatPlayer) => {
     if (signedForFutureSeason(state, player)) return null;
     const row = statsByPlayer.get(player.playerId);
@@ -316,15 +373,9 @@ export function evaluateHotSeatMorale(state: HotSeatState, teamId: string): Team
   const usageOf = (player: HotSeatPlayer): number | null => {
     const row = currentRowOf(player);
     if (row === null || row.gamesPlayed === 0) return null;
-    const teamRows = state.season.playerStats.filter((entry) => entry.teamId === teamId);
     // Per-game usage share (opponent possessions cancel out at team level).
     const ownPerGame = (row.fga + row.fta * 0.44 + row.turnovers) / row.gamesPlayed;
-    const teamPerGame =
-      teamRows.reduce(
-        (sum, entry) =>
-          sum + (entry.fga + entry.fta * 0.44 + entry.turnovers) / Math.max(1, entry.gamesPlayed),
-        0,
-      ) || 1;
+    const teamPerGame = context.teamUsagePerGame.get(teamId) || 1;
     return clamp(ownPerGame / teamPerGame, 0, 0.45);
   };
   const minutesRank = new Map<string, number>();
@@ -339,40 +390,45 @@ export function evaluateHotSeatMorale(state: HotSeatState, teamId: string): Team
   const hasVeteranMentor = roster.some(
     (entry) => entry.age >= 30 && entry.summaryRatings.overallRating >= 80,
   );
-  const topEight = [...roster]
-    .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
-    )
-    .slice(0, 8);
+  const sortedByOverall = [...roster].sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  );
+  const overallRankByPlayer = new Map<string, number>();
+  sortedByOverall.forEach((entry, index) => overallRankByPlayer.set(entry.playerId, index + 1));
+  const topEight = sortedByOverall.slice(0, 8);
   const distinctPrimary = new Set(topEight.map((entry) => entry.positions.primary)).size;
-  const starCongestion = (player: HotSeatPlayer): boolean => {
-    const groupOf = (entry: HotSeatPlayer): string =>
-      entry.positions.playable.includes('C')
-        ? 'C'
-        : entry.positions.playable.some((pos) => pos === 'PG' || pos === 'SG')
-          ? 'G'
-          : 'F';
-    const group = groupOf(player);
-    return (
-      roster.filter((entry) => entry.summaryRatings.overallRating >= 84 && groupOf(entry) === group)
-        .length >= 3
-    );
-  };
+  const groupOf = (entry: HotSeatPlayer): string =>
+    entry.positions.playable.includes('C')
+      ? 'C'
+      : entry.positions.playable.some((pos) => pos === 'PG' || pos === 'SG')
+        ? 'G'
+        : 'F';
+  const starGroupCounts = new Map<string, number>();
+  for (const entry of roster) {
+    if (entry.summaryRatings.overallRating < 84) continue;
+    const group = groupOf(entry);
+    starGroupCounts.set(group, (starGroupCounts.get(group) ?? 0) + 1);
+  }
+  const starCongestion = (player: HotSeatPlayer): boolean =>
+    (starGroupCounts.get(groupOf(player)) ?? 0) >= 3;
   const intensity = isUser ? (state.coaching.trainingIntensity ?? 'standard') : 'standard';
   const devPlayerId = isUser ? (state.coaching.developmentPlayerId ?? null) : null;
 
   let cachedDemandDestination: ReturnType<typeof demandDestinationFor> | undefined;
   const demandDestination = () => {
     if (cachedDemandDestination === undefined) {
-      cachedDemandDestination = demandDestinationFor(state, teamId);
+      cachedDemandDestination = demandDestinationWithContext(context, teamId);
     }
     return cachedDemandDestination;
   };
 
   const players: PlayerMoraleAssessment[] = roster.map((player) => {
-    const expectation = expectedRoleForHotSeatPlayer(player, roster);
+    const expectation = expectedRoleForRankedPlayer(
+      player,
+      overallRankByPlayer.get(player.playerId) ?? 0,
+    );
     const overall = Math.round(player.summaryRatings.overallRating);
     const headroom = Math.round(player.potentialOverall) - overall;
     const minutes = minutesOf(player);

@@ -366,6 +366,18 @@ describe('draft pick and swap valuation', () => {
     expect(valuableSwap).toBeGreaterThan(0);
     expect(worthlessSwap).toBe(0);
   });
+
+  it('steepens the slot curve for imminent picks but not distant ones', () => {
+    const weakImminent = draftAssetTradeValue(index, 'pick-weak-2027-u', 'balanced');
+    const strongImminent = draftAssetTradeValue(index, 'pick-strong-2027-u', 'balanced');
+    // Weak won 15, strong won 67: the old linear curve priced this gap at
+    // ~1.9x; a next-draft pick's slot is nearly known, so it must widen.
+    expect(weakImminent / strongImminent).toBeGreaterThan(2.4);
+    const weakDistant = draftAssetTradeValue(index, 'pick-weak-2031-u', 'balanced');
+    // Distant picks keep the flatter curve, so imminent-vs-distant for the
+    // same original team falls slower than pure year decay (0.86^4 ≈ 0.55).
+    expect(weakImminent / weakDistant).toBeGreaterThan(1.9);
+  });
 });
 
 describe('GM personality assignment', () => {

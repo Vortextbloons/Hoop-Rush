@@ -17,7 +17,11 @@ import {
 } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
-import { createHotSeatProspect, createHotSeatProspectClass } from './player-factory.ts';
+import {
+  classStrengthOffsetFor,
+  createHotSeatProspect,
+  createHotSeatProspectClass,
+} from './player-factory.ts';
 import { ORIGIN_PATH_DEFINITIONS } from '../../prospect-gen/backgrounds.ts';
 import {
   advanceHotSeatProgression,
@@ -32,8 +36,10 @@ import {
   inviteHotSeatSummerLeague,
   revealHotSeatLottery,
   runHotSeatDraft,
+  scoutHotSeatProspect,
   scoutReportFor,
   signHotSeatUdfa,
+  simulateHotSeatDraftPicks,
   startHotSeatDraft,
   type HotSeatInitialTeam,
 } from './index.ts';
@@ -1247,5 +1253,74 @@ describe('historical identity derivation (catalog veterans)', () => {
     expect(injuryRiskMultiplier(worn.identity)).toBeGreaterThan(
       injuryRiskMultiplier(converted.identity),
     );
+  });
+});
+
+describe('draft variance and AI scouting boards', () => {
+  test('class strength shifts whole classes between thin and loaded years', () => {
+    const years = Array.from({ length: 40 }, (_, index) => 2027 + index);
+    const scanned = years.map((year) => ({
+      year,
+      offset: classStrengthOffsetFor(RUN_SEED, year),
+    }));
+    const weak = must(
+      scanned.reduce((a, b) => (a.offset <= b.offset ? a : b)),
+      'weakest year',
+    );
+    const strong = must(
+      scanned.reduce((a, b) => (a.offset >= b.offset ? a : b)),
+      'strongest year',
+    );
+    expect(strong.offset - weak.offset).toBeGreaterThanOrEqual(4);
+    const meanOverall = (draftYear: number): number => {
+      const prospects = createHotSeatProspectClass({
+        draftYear,
+        classSeed: RUN_SEED,
+        profileSeedFor: (index) => testSeed(`class-strength-${String(index)}`),
+      });
+      return prospects.reduce((sum, prospect) => sum + prospect.trueOverall, 0) / prospects.length;
+    };
+    expect(meanOverall(strong.year)).toBeGreaterThan(meanOverall(weak.year) + 2);
+  });
+
+  test('round 2 follows pre-lottery order, not the drawn top four', () => {
+    const state = buildLeague();
+    startHotSeatDraft(state);
+    const draft = draftOf(state);
+    const preLotteryOrder = [...draft.lottery.reveal]
+      .sort((left, right) => left.preLotterySlot - right.preLotterySlot)
+      .map((entry) => entry.teamId);
+    const roundTwoOriginals = draft.order
+      .filter((slot) => slot.round === 2)
+      .slice(0, preLotteryOrder.length)
+      .map((slot) => slot.originalTeamId);
+    expect(roundTwoOriginals).toEqual(preLotteryOrder);
+  });
+
+  test('user workouts do not leak into AI boards, and AI picks stay deterministic', () => {
+    let compared = 0;
+    for (let attempt = 0; attempt < 12 && compared < 3; attempt += 1) {
+      const runSeed = testSeed(`ai-board-leak-${String(attempt)}`);
+      const plain = buildLeague();
+      plain.runSeed = runSeed;
+      startHotSeatDraft(plain);
+      revealHotSeatLottery(plain, 99);
+      const plainResult = simulateHotSeatDraftPicks(plain);
+      if (plainResult.picksMade === 0) continue;
+      const expected = draftOf(plain).picks.map((pick) => [pick.pickNumber, pick.prospectId]);
+
+      const workedOut = buildLeague();
+      workedOut.runSeed = runSeed;
+      startHotSeatDraft(workedOut);
+      scoutHotSeatProspect(workedOut, 'hs-2027-p001');
+      revealHotSeatLottery(workedOut, 99);
+      const workedResult = simulateHotSeatDraftPicks(workedOut);
+      expect(workedResult.picksMade).toBe(plainResult.picksMade);
+      expect(draftOf(workedOut).picks.map((pick) => [pick.pickNumber, pick.prospectId])).toEqual(
+        expected,
+      );
+      compared += 1;
+    }
+    expect(compared).toBeGreaterThan(0);
   });
 });

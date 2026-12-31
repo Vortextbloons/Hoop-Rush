@@ -189,6 +189,7 @@
   const undraftedEntries = $derived(undraftedEntriesOf(draftBoard.entries));
   const summerLineByProspectId = $derived(summerLineByProspectIdOf(draftBoard));
   const userTwoWayCount = $derived(userTwoWayCountOf(run));
+  const tickerPicks = $derived([...draftBoard.picks].reverse().slice(0, 24));
 
   function dispatchInvite(prospectId: string, displayName: string): void {
     void controller.dispatch(
@@ -802,7 +803,7 @@
               class="hs-draft-ticker"
             >
               <div class="hs-draft-ticker-list">
-                {#each [...draftBoard.picks].reverse().slice(0, 24) as pick (pick.pickNumber)}
+                {#each tickerPicks as pick (pick.pickNumber)}
                   {@const isUser = pick.teamId === run.userTeamId}
                   <div
                     animate:flip={{ duration: flipDuration }}

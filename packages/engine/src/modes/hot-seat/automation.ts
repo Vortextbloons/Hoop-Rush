@@ -20,6 +20,7 @@ import type { HotSeatHistoricalCatalog } from './scenarios/types.ts';
 import { autoDeclineIncomingOffers } from './trade-desk.ts';
 import { hotSeatPendingIncomingOffers } from './trade-offers.ts';
 import { compareIds } from './util.ts';
+import { counted } from './commands/command-support.ts';
 
 export interface HotSeatStaffAutomationOutcome {
   readonly notes: readonly string[];
@@ -35,10 +36,6 @@ const WAVE_LABELS: Readonly<Record<string, string>> = {
   'wave-2-starter': 'starter wave',
   'wave-3-roster-fill': 'roster-fill wave',
 };
-
-function counted(count: number, singular: string, plural = `${singular}s`): string {
-  return `${String(count)} ${count === 1 ? singular : plural}`;
-}
 
 function hasLiveOffseasonOffer(state: HotSeatState): boolean {
   return hotSeatPendingIncomingOffers(state).some((offer) => offer.marketWindow === 'offseason');

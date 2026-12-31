@@ -30,13 +30,7 @@
 
   const flipDuration = flipDurationMs();
 
-  let {
-    run,
-    onReplay = undefined,
-  }: {
-    run: HotSeatState;
-    onReplay?: ((seasonKey: string) => void) | undefined;
-  } = $props();
+  let { run }: { run: HotSeatState } = $props();
 
   let selectedSeasonKey = $state<string>('__current__');
 
@@ -120,11 +114,7 @@
 
   function handleReplay(): void {
     const targetSeason = selectedArchive?.seasonKey ?? run.seasonKey;
-    if (onReplay) {
-      onReplay(targetSeason);
-    } else {
-      requestHotSeatAwardsNightReplay(run.runId, targetSeason);
-    }
+    requestHotSeatAwardsNightReplay(run.runId, targetSeason);
   }
 </script>
 

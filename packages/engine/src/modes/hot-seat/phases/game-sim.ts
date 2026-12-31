@@ -66,11 +66,9 @@ import { hotSeatGameInjurySeed, hotSeatGameSeed, hotSeatScheduleSeed } from '../
 import { clamp, compareIds, round1, round2 } from '../util.ts';
 import { applyHotSeatReturnMinuteLimits, resolveHotSeatRotation } from '../rotation.ts';
 import { moodAdjustedRatings } from '../persisted-morale.ts';
-import {
-  createCoachingGameExperiment,
-  createCoachingRuntimeStats,
-} from '../../../franchise/coaching.ts';
-import { hotSeatGamePlanIsActive, hotSeatTeamCoachingFor } from '../game-plan.ts';
+import { createCoachingRuntimeStats } from '../../../franchise/coaching.ts';
+import { rotationOptionsForState } from '../roster.ts';
+import { createHotSeatCoachingExperiment, hotSeatGamePlanIsActive } from '../game-plan.ts';
 import type {
   HotSeatRuntimeHooks,
   HotSeatRuntimeGameExperiment,
@@ -268,12 +266,7 @@ function selectSide(
     const resolution = resolveHotSeatRotation(roster, state.coaching, teamHealth, {
       phase: state.phase,
       dayOffset,
-      twoWayGamesPlayed: new Map(
-        Object.entries(teamHealth.players).map(([playerId, entry]) => [
-          playerId,
-          entry.gamesPlayed,
-        ]),
-      ),
+      twoWayGamesPlayed: rotationOptionsForState(state, teamId).twoWayGamesPlayed,
     });
     for (const playerId of resolution.forcedIds) {
       clearUnavailableForForced(teamHealth.players[playerId]);
@@ -444,22 +437,65 @@ function selectSide(
   };
 }
 
-const hotSeatSimulationPlayerCache = new WeakMap<
-  HotSeatPlayer,
-  { readonly key: string; readonly player: SimulationPlayer }
->();
+interface SimulationPlayerCacheEntry {
+  readonly player: SimulationPlayer;
+  readonly chemistry: number | undefined;
+  readonly detailedRatings: HotSeatPlayer['detailedRatings'];
+  readonly tendencies: HotSeatPlayer['tendencies'];
+  readonly summaryRatings: HotSeatPlayer['summaryRatings'];
+  readonly positions: HotSeatPlayer['positions']['playable'];
+  readonly anchors: HotSeatPlayer['anchors'];
+  readonly reconstructedThreePoint: HotSeatPlayer['reconstructedThreePoint'];
+  readonly playerVersionId: HotSeatPlayer['playerVersionId'];
+  readonly displayName: HotSeatPlayer['displayName'];
+  readonly heightInches: HotSeatPlayer['heightInches'];
+  readonly weightLbs: HotSeatPlayer['weightLbs'];
+  readonly persistedMood: HotSeatPlayer['persistedMood'];
+}
+
+const hotSeatSimulationPlayerCache = new WeakMap<HotSeatPlayer, SimulationPlayerCacheEntry>();
 
 function simulationPlayerFor(state: HotSeatState, player: HotSeatPlayer): SimulationPlayer {
+  const chemistry = state.persistedMorale?.teamChemistry[player.teamId];
+  const cached = hotSeatSimulationPlayerCache.get(player);
+  if (
+    cached !== undefined &&
+    cached.chemistry === chemistry &&
+    cached.detailedRatings === player.detailedRatings &&
+    cached.tendencies === player.tendencies &&
+    cached.summaryRatings === player.summaryRatings &&
+    cached.positions === player.positions.playable &&
+    cached.anchors === player.anchors &&
+    cached.reconstructedThreePoint === player.reconstructedThreePoint &&
+    cached.playerVersionId === player.playerVersionId &&
+    cached.displayName === player.displayName &&
+    cached.heightInches === player.heightInches &&
+    cached.weightLbs === player.weightLbs &&
+    cached.persistedMood === player.persistedMood
+  ) {
+    return cached.player;
+  }
   const simPlayer = toSimulationPlayer(player);
   const adjusted = moodAdjustedRatings(state, player);
   const candidate: SimulationPlayer =
     adjusted === undefined
       ? simPlayer
       : { ...simPlayer, ratings: adjusted.ratings, tendencies: adjusted.tendencies };
-  const key = JSON.stringify(candidate);
-  const cached = hotSeatSimulationPlayerCache.get(player);
-  if (cached !== undefined && cached.key === key) return cached.player;
-  hotSeatSimulationPlayerCache.set(player, { key, player: candidate });
+  hotSeatSimulationPlayerCache.set(player, {
+    player: candidate,
+    chemistry,
+    detailedRatings: player.detailedRatings,
+    tendencies: player.tendencies,
+    summaryRatings: player.summaryRatings,
+    positions: player.positions.playable,
+    anchors: player.anchors,
+    reconstructedThreePoint: player.reconstructedThreePoint,
+    playerVersionId: player.playerVersionId,
+    displayName: player.displayName,
+    heightInches: player.heightInches,
+    weightLbs: player.weightLbs,
+    persistedMood: player.persistedMood,
+  });
   return candidate;
 }
 
@@ -484,9 +520,7 @@ function teamInput(state: HotSeatState, side: SelectedSide): FullCourtTeamGameIn
     rotation: {
       startingFive: side.starters,
       minuteTargets: side.minuteTargets,
-      substitutionPriority: Object.fromEntries(
-        Object.entries(side.minuteTargets).map(([playerId, minutes]) => [playerId, minutes]),
-      ),
+      substitutionPriority: side.minuteTargets,
       ...(Object.keys(minuteLimits).length > 0 ? { minuteLimits } : {}),
     },
     availability: side.selected.map((player) => {
@@ -928,21 +962,11 @@ export function simulateHotSeatGame(
   const labGame =
     externalLabGame ??
     (hotSeatGamePlanIsActive(state)
-      ? createCoachingGameExperiment({
+      ? createHotSeatCoachingExperiment({
           state,
           descriptor,
           seed,
           gameNumber,
-          homeTeamId: descriptor.homeTeamId,
-          awayTeamId: descriptor.awayTeamId,
-          homeCoaching: hotSeatTeamCoachingFor(state, descriptor.homeTeamId),
-          awayCoaching: hotSeatTeamCoachingFor(state, descriptor.awayTeamId),
-          ...(state.coaching.prepId !== undefined && descriptor.homeTeamId === state.userTeamId
-            ? { homePrepId: state.coaching.prepId }
-            : {}),
-          ...(state.coaching.prepId !== undefined && descriptor.awayTeamId === state.userTeamId
-            ? { awayPrepId: state.coaching.prepId }
-            : {}),
           emit: () => {},
           stats: createCoachingRuntimeStats(),
         })

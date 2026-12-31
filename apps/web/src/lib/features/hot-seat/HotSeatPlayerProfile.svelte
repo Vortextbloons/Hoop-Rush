@@ -8,10 +8,10 @@
   } from '@hoop-rush/data-contracts';
   import {
     PROMISE_OPPORTUNITY_GAMES,
-    buildHotSeatLeagueImpact,
     evaluateHotSeatMorale,
     hotSeatRotationProjection,
   } from '@hoop-rush/engine';
+  import { leagueImpactOf } from './hot-seat-league-impact.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
@@ -116,7 +116,7 @@
   const perGame = $derived(perGameOf(seasonLineOf(run.season.playerStats, player.playerId)));
   const ratingGroups = $derived(playerProfileRatingGroupsOf(player));
   const ratingColumns = $derived(playerProfileRatingColumnsOf(ratingGroups));
-  const leagueImpact = $derived(buildHotSeatLeagueImpact(run));
+  const leagueImpact = $derived(leagueImpactOf(run));
   const impactRow = $derived(
     leagueImpact.rows.find((row) => row.player.playerId === player.playerId) ?? null,
   );

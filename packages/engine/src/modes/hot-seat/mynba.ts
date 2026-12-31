@@ -38,24 +38,22 @@ export function createMyNbaState(input: CreateMyNbaStateInput): HotSeatState {
       return hotSeatStateSchema.parse({ ...state, variant: 'hot-seat' });
     }
     case 'franchise': {
-      const state = buildFranchiseState({
+      return buildFranchiseState({
         setup,
         catalog: input.catalog,
         runId: input.runId,
         runSeed: input.runSeed,
         nowIso: input.nowIso,
       });
-      return hotSeatStateSchema.parse({ ...state, variant: 'franchise' });
     }
     case 'fantasy-draft': {
-      const state = buildFantasyDraftState({
+      return buildFantasyDraftState({
         setup,
         catalog: input.catalog,
         runId: input.runId,
         runSeed: input.runSeed,
         nowIso: input.nowIso,
       });
-      return hotSeatStateSchema.parse({ ...state, variant: 'fantasy-draft' });
     }
   }
 }

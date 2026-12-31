@@ -71,6 +71,8 @@ export const hotSeatSlotSummaryRecordSchema = z.object({
   /** Current-season conference seed and run year at last save, for the shelf. */
   seed: z.number().int().min(1).max(30).optional(),
   seasonIndex: z.number().int().min(1).max(60).optional(),
+  /** Stored state revision, so saveRun CAS avoids loading/parsing the full row. */
+  revision: z.number().int().nonnegative().optional(),
 });
 export type StoredHotSeatSlotSummary = z.infer<typeof hotSeatSlotSummaryRecordSchema>;
 

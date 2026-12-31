@@ -15,6 +15,12 @@ export interface AutoDraftInput {
   board: readonly ScoutedProspect[];
   teams: readonly DraftTeam[];
   seed?: string;
+  /**
+   * Primary positions already drafted by each team in earlier calls (e.g.
+   * per-pick auto-draft loops). Seeded into each team's drafted history so
+   * positional-need and center-logjam reads match a single batch call.
+   */
+  draftedPositionsByTeam?: Readonly<Record<string, readonly Position[]>>;
 }
 
 interface TeamState {
@@ -30,6 +36,7 @@ interface CandidateScore {
   positionalNeed: number;
   personality: number;
   centerAdjustment: number;
+  skillFit: number;
   hardSkip: boolean;
   chaosCrush: boolean;
 }
@@ -114,6 +121,26 @@ function personalityBonus(personality: GmPersonality, prospect: ScoutedProspect)
   );
 }
 
+/**
+ * Small fit bonus from the scouted skill bundle a position leans on
+ * (creators create, wings shoot/stop, bigs rebound/stop). Kept inside
+ * ±2.4 so it breaks near-ties toward the better-fitting prospect without
+ * letting a skill grade outrank a clear talent gap — and flat skill
+ * bundles score identically at every position, preserving prior order.
+ */
+function skillFitBonus(prospect: ScoutedProspect): number {
+  const skills = prospect.scoutedSkills;
+  const fit =
+    prospect.primaryPosition === 'PG'
+      ? skills.creation
+      : prospect.primaryPosition === 'SG'
+        ? skills.shooting
+        : prospect.primaryPosition === 'SF'
+          ? (skills.shooting + skills.defense) / 2
+          : (skills.rebounding + skills.defense) / 2;
+  return clamp((fit - 70) * 0.08, -2.4, 2.4);
+}
+
 function scoreCandidate(
   state: TeamState,
   prospect: ScoutedProspect,
@@ -122,6 +149,7 @@ function scoreCandidate(
 ): CandidateScore {
   const positionalNeed = positionalNeedBonus(state, prospect);
   const personality = personalityBonus(state.team.gmPersonality, prospect);
+  const skillFit = skillFitBonus(prospect);
   let centerAdjustment = 0;
   let hardSkip = false;
   if (prospect.primaryPosition === 'C') {
@@ -138,7 +166,13 @@ function scoreCandidate(
   }
   const crushBonus = chaosCrush ? 9.5 : 0;
   const score =
-    prospect.scoutedOverall + positionalNeed + personality + centerAdjustment + jitter + crushBonus;
+    prospect.scoutedOverall +
+    positionalNeed +
+    personality +
+    centerAdjustment +
+    skillFit +
+    jitter +
+    crushBonus;
   return {
     prospect,
     score,
@@ -146,6 +180,7 @@ function scoreCandidate(
     positionalNeed,
     personality,
     centerAdjustment,
+    skillFit,
     hardSkip,
     chaosCrush,
   };
@@ -204,6 +239,17 @@ function reasoningFor(
       weight: 2,
     });
   }
+  if (picked.skillFit >= 1.5) {
+    const fitWord =
+      prospect.primaryPosition === 'PG'
+        ? 'creation'
+        : prospect.primaryPosition === 'SG'
+          ? 'shooting'
+          : prospect.primaryPosition === 'SF'
+            ? 'two-way wing play'
+            : 'frontcourt defense and glass work';
+    needDrivers.push({ text: `brings the ${fitWord} the rotation lacked`, weight: 2 });
+  }
   needDrivers.sort((a, b) => b.weight - a.weight);
   drivers.push(...needDrivers.slice(0, 2).map((driver) => driver.text));
   if (drivers.length === 0 || prospect.scoutedOverall >= bestOverallRemaining) {
@@ -233,7 +279,12 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
   const states = new Map<string, TeamState>();
   for (const team of input.teams) {
     if (states.has(team.teamId)) throw new Error(`runAutoDraft: duplicate team ${team.teamId}`);
-    states.set(team.teamId, { team, draftedPrimaryPositions: [], draftedCenters: 0 });
+    const priorDrafted = [...(input.draftedPositionsByTeam?.[team.teamId as string] ?? [])];
+    states.set(team.teamId, {
+      team,
+      draftedPrimaryPositions: priorDrafted,
+      draftedCenters: priorDrafted.filter((position) => position === 'C').length,
+    });
   }
   const remaining = new Map(input.board.map((prospect) => [prospect.prospectId, prospect]));
   if (remaining.size !== input.board.length) {
@@ -310,6 +361,7 @@ export function runAutoDraft(input: AutoDraftInput): AutoDraftPick[] {
         positionalNeed: round2(picked.positionalNeed),
         personality: round2(picked.personality),
         centerAdjustment: round2(picked.centerAdjustment),
+        skillFit: round2(picked.skillFit),
       },
       reasoning: reasoningFor(state, picked, bestOverallRemaining),
     });

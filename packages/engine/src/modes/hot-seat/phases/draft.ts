@@ -9,7 +9,6 @@ import {
   playerVersionId as makePlayerVersionId,
 } from '@hoop-rush/data-contracts';
 import type {
-  DraftOrderSlot,
   DraftTeam,
   FranchiseId,
   HotSeatDraftOrderSlot,
@@ -22,7 +21,8 @@ import type {
   HotSeatSummerLeagueLine,
   PlayerId,
 } from '@hoop-rush/data-contracts';
-import { runAutoDraft } from '../../../draft-lab/index.ts';
+import { runAutoDraft, scoutProspect } from '../../../draft-lab/index.ts';
+import { createRng } from '../../../sim/rng.ts';
 import { assignProgressionTrajectory } from '../../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../../prospect-gen/adapters.ts';
 import { offseasonApronPenaltyForPayroll } from '../../../offseason/index.ts';
@@ -32,6 +32,7 @@ import {
   hotSeatDraftClassSeed,
   hotSeatLedgerEntryId,
   hotSeatProgressionCareerSeed,
+  hotSeatScoutingSeed,
 } from '../seeds.ts';
 import {
   activeFrozenFirstRoundPicks,
@@ -50,7 +51,7 @@ import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
 import { _buildLottery } from './draft-lottery.ts';
 import type { _LotteryBuild } from './draft-lottery.ts';
-import { generateHotSeatProspects } from './draft-prospects.ts';
+import { _prospectToDraftProspect, generateHotSeatProspects } from './draft-prospects.ts';
 import {
   _freezeHotSeatUdfaPool,
   _scoutingBoardOf,
@@ -73,7 +74,8 @@ function buildDraftOrder(
   const order: HotSeatDraftOrderSlot[] = [];
   let pickNumber = 1;
   for (const round of [1, 2] as const) {
-    for (const originalTeamId of originalOrder) {
+    const roundOrder = round === 1 ? originalOrder : resolution.roundTwoOrder;
+    for (const originalTeamId of roundOrder) {
       const asset = state.draftAssets.find(
         (entry) =>
           entry.kind === 'pick' &&
@@ -255,26 +257,41 @@ export function scoutHotSeatProspect(
   };
 }
 
-function draftTeamsForState(state: HotSeatState, draft: HotSeatDraftState): DraftTeam[] {
-  const draftedPositionsByTeam = new Map<string, string[]>();
+/** Below this overall a rostered player does not fill a positional need. */
+const DRAFT_NEED_MIN_OVERALL = 62;
+/** A center only blocks other centers when he is actually a franchise-caliber one. */
+const FRANCHISE_CENTER_MIN_OVERALL = 80;
+
+function draftedPositionsByTeamOf(
+  draft: HotSeatDraftState,
+): Record<string, HotSeatDraftPickResult['primaryPosition'][]> {
+  const byTeam: Record<string, HotSeatDraftPickResult['primaryPosition'][]> = {};
   for (const pick of draft.picks) {
-    const list = draftedPositionsByTeam.get(pick.teamId) ?? [];
+    const list = byTeam[pick.teamId as string] ?? [];
     list.push(pick.primaryPosition);
-    draftedPositionsByTeam.set(pick.teamId, list);
+    byTeam[pick.teamId as string] = list;
   }
+  return byTeam;
+}
+
+function draftTeamsForState(state: HotSeatState): DraftTeam[] {
   return state.teams
     .map((team) => {
       const roster = state.players.filter((player) => player.teamId === team.teamId);
-      const rosterPositions = [
-        ...roster.map((player) => player.positions.primary),
-        ...(draftedPositionsByTeam.get(team.teamId) ?? []),
-      ].slice(0, 20);
+      const rosterPositions = roster
+        .filter((player) => player.summaryRatings.overallRating >= DRAFT_NEED_MIN_OVERALL)
+        .map((player) => player.positions.primary)
+        .slice(0, 20);
       return {
         teamId: team.teamId,
         displayName: team.displayName.slice(0, 64),
         gmPersonality: _mapGmPersonality(team.gmPersonality),
         rosterPositions: rosterPositions as DraftTeam['rosterPositions'],
-        hasFranchiseCenter: roster.some((player) => player.positions.playable.includes('C')),
+        hasFranchiseCenter: roster.some(
+          (player) =>
+            player.positions.playable.includes('C') &&
+            player.summaryRatings.overallRating >= FRANCHISE_CENTER_MIN_OVERALL,
+        ),
       };
     })
     .sort((left, right) => compareIds(left.teamId, right.teamId));
@@ -287,39 +304,57 @@ function advanceDraftWithAutoPicks(
   historicalCatalog?: HotSeatHistoricalCatalog,
 ): number {
   if (slotsToRun.length === 0) return 0;
-  const { prospects, scouted } = _scoutingBoardOf(state, draft, historicalCatalog);
+  const { prospects } = _scoutingBoardOf(state, draft, historicalCatalog);
   const prospectById = new Map(prospects.map((prospect) => [prospect.prospectId, prospect]));
-  const scoutedById = new Map(scouted.map((prospect) => [prospect.prospectId, prospect]));
-  const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));
-  const remainingScouted = scouted.filter((prospect) => !pickedIds.has(prospect.prospectId));
-  const order: DraftOrderSlot[] = slotsToRun.map((slot) => ({
-    pickNumber: slot.pickNumber,
-    round: slot.round,
-    teamId: slot.teamId,
-  }));
-  const picks = runAutoDraft({
-    order,
-    board: remainingScouted,
-    teams: draftTeamsForState(state, draft),
-    seed: hotSeatAutoDraftSeed(state.runSeed, draft.draftYear),
-  });
+  const scoutingSeed = hotSeatScoutingSeed(state.runSeed, draft.draftYear);
+  const autoDraftSeed = hotSeatAutoDraftSeed(state.runSeed, draft.draftYear);
   let picksMade = 0;
-  for (const autoPick of picks) {
-    const slot = draft.order.find((entry) => entry.pickNumber === autoPick.pickNumber);
-    if (slot === undefined)
-      throw new Error(`hot seat draft: missing slot ${String(autoPick.pickNumber)}`);
+  // One pick at a time so every AI team drafts off its own scouting board:
+  // each team re-reads the remaining class through its own seeded fog at
+  // 'basic' (analytics-lab front offices get the sharper full-workout
+  // read). The user's workouts sharpen only the user's board — AI teams
+  // never see them, and the user's own auto picks keep the shared board
+  // (including workout upgrades) exactly as manual picks read it.
+  // Per-pick seeds keep the result identical regardless of how the caller
+  // batches slots around the user's picks.
+  const workoutIds = new Set(draft.workoutProspectIds);
+  for (const slot of slotsToRun) {
+    const team = state.teams.find((entry) => entry.teamId === slot.teamId);
+    const isUserSlot = slot.teamId === state.userTeamId;
+    const pickedIds = new Set(draft.picks.map((pick) => pick.prospectId));
+    const board = prospects
+      .filter((prospect) => !pickedIds.has(prospect.prospectId))
+      .map((prospect) => {
+        if (isUserSlot) {
+          const level = workoutIds.has(prospect.prospectId) ? 'full-workout' : draft.scoutingLevel;
+          return scoutProspect(
+            _prospectToDraftProspect(prospect),
+            level,
+            createRng(`${scoutingSeed}:scouting:${prospect.prospectId}`),
+          );
+        }
+        const level: 'basic' | 'full-workout' =
+          team?.gmPersonality === 'analytics-lab' ? 'full-workout' : 'basic';
+        return scoutProspect(
+          _prospectToDraftProspect(prospect),
+          level,
+          createRng(`${scoutingSeed}:ai-board:${slot.teamId}:${prospect.prospectId}`),
+        );
+      });
+    const [autoPick] = runAutoDraft({
+      order: [{ pickNumber: slot.pickNumber, round: slot.round, teamId: slot.teamId }],
+      board,
+      teams: draftTeamsForState(state),
+      seed: autoDraftSeed,
+      draftedPositionsByTeam: draftedPositionsByTeamOf(draft),
+    });
+    if (autoPick === undefined)
+      throw new Error(`hot seat draft: missing auto pick ${String(slot.pickNumber)}`);
     const prospect = prospectById.get(autoPick.prospectId);
     if (prospect === undefined) {
       throw new Error(`hot seat draft: unknown prospect ${autoPick.prospectId}`);
     }
-    const scoutedProspect = scoutedById.get(prospect.prospectId);
-    const result = _makeDraftPickResult(
-      state,
-      draft,
-      slot,
-      prospect,
-      scoutedProspect?.scoutedOverall ?? autoPick.scoutedOverall,
-    );
+    const result = _makeDraftPickResult(state, draft, slot, prospect, autoPick.scoutedOverall);
     draft.picks.push(result);
     _ledgerDraftPick(state, draft, slot, prospect, result.scoutedOverall);
     picksMade += 1;

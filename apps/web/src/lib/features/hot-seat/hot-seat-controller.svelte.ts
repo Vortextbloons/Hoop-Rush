@@ -714,7 +714,14 @@ export class HotSeatController {
       this.batchActive = false;
       this.batchSimulating = false;
       this.simStopRequested = false;
+      this.refreshAfterBatch(advancedAny);
     }
+  }
+
+  private refreshAfterBatch(advancedAny: boolean): void {
+    if (!advancedAny || this.isDisposed()) return;
+    if (this.viewMode === 'report') void this.ensureOutcome();
+    else void this.loadVisibleQueries();
   }
 
   private async runRegularQuick(
@@ -780,6 +787,7 @@ export class HotSeatController {
       this.batchActive = false;
       this.batchSimulating = false;
       this.simStopRequested = false;
+      this.refreshAfterBatch(advancedAny);
     }
   }
 
@@ -890,6 +898,7 @@ export class HotSeatController {
       this.batchActive = false;
       this.batchSimulating = false;
       this.simStopRequested = false;
+      this.refreshAfterBatch(advancedAny);
     }
   }
 
@@ -934,6 +943,7 @@ export class HotSeatController {
       this.batchActive = false;
       this.batchSimulating = false;
       this.simStopRequested = false;
+      this.refreshAfterBatch(advancedAny);
     }
   }
 
@@ -1025,7 +1035,7 @@ export class HotSeatController {
       // them on return; skipping this read keeps stepped sims and moves snappy.
       if (this.viewMode === 'report') {
         void this.ensureOutcome();
-      } else {
+      } else if (options.fromBatch !== true) {
         void this.loadVisibleQueries();
       }
       if (this.wireOpen) void this.ensureWire();

@@ -202,14 +202,13 @@ export function _payscaleForTeam(
   teamId: string,
 ) {
   const roster = state.players.filter((player) => player.teamId === teamId);
+  const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
   const payrollDollars =
-    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
-    deadMoneyDueThisSeason(state, teamId);
+    roster.reduce((sum, player) => sum + player.contract.salaryDollars, 0) + deadMoneyDollars;
+  const signedPlayerIds = new Set(session.signings.map((signing) => signing.playerId));
   const unsignedBirdFas = session.freeAgents.filter(
     (fa) =>
-      fa.incumbentTeamId === teamId &&
-      fa.birdRights &&
-      !session.signings.some((signing) => signing.playerId === fa.player.playerId),
+      fa.incumbentTeamId === teamId && fa.birdRights && !signedPlayerIds.has(fa.player.playerId),
   );
   const birdRightsFreeAgentIds = unsignedBirdFas.map((fa) => fa.player.playerId);
   let capHoldDollars = 0;
@@ -221,7 +220,6 @@ export function _payscaleForTeam(
     );
   }
   const usedTools = _usedToolsForTeam(session, teamId);
-  const deadMoneyDollars = deadMoneyDueThisSeason(state, teamId);
   const baseCapSheet = buildOffseasonCapSheet({
     teamId,
     payrollDollars,
@@ -240,12 +238,39 @@ export function _payscaleForTeam(
   return { roster, payrollDollars, capSheet, usedTools };
 }
 
+const standingsRecordCache = new WeakMap<
+  HotSeatState,
+  {
+    readonly gamesLength: number;
+    readonly records: Map<string, { wins: number; losses: number; gamesPlayed: number }>;
+  }
+>();
+
+function cachedStandingsRecords(
+  state: HotSeatState,
+): Map<string, { wins: number; losses: number; gamesPlayed: number }> {
+  const cached = standingsRecordCache.get(state);
+  if (cached !== undefined && cached.gamesLength === state.season.games.length) {
+    return cached.records;
+  }
+  const standings = computeHotSeatStandings(state);
+  const records = new Map<string, { wins: number; losses: number; gamesPlayed: number }>();
+  for (const row of [...standings.east, ...standings.west]) {
+    records.set(row.teamId, {
+      wins: row.wins,
+      losses: row.losses,
+      gamesPlayed: row.gamesPlayed,
+    });
+  }
+  standingsRecordCache.set(state, { gamesLength: state.season.games.length, records });
+  return records;
+}
+
 export function _standingsRecord(
   state: HotSeatState,
   teamId: string,
 ): { wins: number; losses: number } {
-  const standings = computeHotSeatStandings(state);
-  const row = [...standings.east, ...standings.west].find((entry) => entry.teamId === teamId);
+  const row = cachedStandingsRecords(state).get(teamId);
   if (row !== undefined && row.gamesPlayed > 0) {
     return { wins: row.wins, losses: row.losses };
   }

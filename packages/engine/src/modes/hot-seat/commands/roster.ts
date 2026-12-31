@@ -20,7 +20,7 @@ import {
   type CommandHandlerResult,
 } from './command-support.ts';
 
-function nextUserGameDayOffset(state: HotSeatState): number | null {
+export function nextUserGameDayOffset(state: HotSeatState): number | null {
   if (state.phase === 'regular-season') {
     const next = scheduleForState(state).find(
       (game) =>
@@ -289,8 +289,4 @@ export function handleConvertRosterSlot(
         : `Converted ${outcome.playerName} to a standard veteran-minimum deal.`,
     );
   });
-}
-
-export function nextUserGameDayOffsetFor(state: HotSeatState): number | null {
-  return nextUserGameDayOffset(state);
 }

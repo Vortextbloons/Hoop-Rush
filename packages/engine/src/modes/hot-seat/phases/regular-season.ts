@@ -19,16 +19,14 @@ import type { HotSeatRuntimeHooks } from '../runtime-hooks.ts';
 import { scheduleForState, simulateHotSeatGame } from './game-sim.ts';
 
 function userWinStreak(state: HotSeatState): number {
-  const games = state.season.games.filter(
-    (game) =>
-      game.phase === 'regular' &&
-      (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
-  );
+  const userTeamId = state.userTeamId;
   let streak = 0;
-  for (let index = games.length - 1; index >= 0; index -= 1) {
-    const game = games[index];
+  for (let index = state.season.games.length - 1; index >= 0; index -= 1) {
+    const game = state.season.games[index];
     if (game === undefined) break;
-    const userIsHome = game.homeTeamId === state.userTeamId;
+    if (game.phase !== 'regular') continue;
+    const userIsHome = game.homeTeamId === userTeamId;
+    if (!userIsHome && game.awayTeamId !== userTeamId) continue;
     const userWon = userIsHome
       ? game.homePoints > game.awayPoints
       : game.awayPoints > game.homePoints;

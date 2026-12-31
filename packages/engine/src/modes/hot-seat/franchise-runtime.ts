@@ -6,20 +6,17 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { createHotSeatFranchiseAiDriver } from './ai-experiment.ts';
 import {
+  createHotSeatCoachingExperiment,
   hotSeatCpuTimelineForTeam,
   hotSeatGamePlanIsActive,
-  hotSeatTeamCoachingFor,
 } from './game-plan.ts';
 import { hotSeatGameSeed } from './seeds.ts';
 import type {
-  HotSeatRuntimeHooks,
   HotSeatRuntimeGameExperiment,
+  HotSeatRuntimeHooks,
   HotSeatRuntimeProgressionPlan,
 } from './runtime-hooks.ts';
-import {
-  createCoachingGameExperiment,
-  createCoachingRuntimeStats,
-} from '../../franchise/coaching.ts';
+import { createCoachingRuntimeStats } from '../../franchise/coaching.ts';
 import { NO_FRANCHISE_EVENTS } from '../../franchise/events.ts';
 import { clamp, round2, teamGamesPlayed } from '../../franchise/util.ts';
 import { repriceContractsForEra } from '../../franchise/era-fidelity.ts';
@@ -188,23 +185,11 @@ export function createHotSeatRuntimeDriver(initialState: HotSeatState): HotSeatR
           input.state.seasonYear,
           input.descriptor.gameId,
         );
-        coachingGame = createCoachingGameExperiment({
+        coachingGame = createHotSeatCoachingExperiment({
           state: input.state,
           descriptor: input.descriptor,
           seed,
           gameNumber: input.gameNumber,
-          homeTeamId: input.descriptor.homeTeamId,
-          awayTeamId: input.descriptor.awayTeamId,
-          homeCoaching: hotSeatTeamCoachingFor(input.state, input.descriptor.homeTeamId),
-          awayCoaching: hotSeatTeamCoachingFor(input.state, input.descriptor.awayTeamId),
-          ...(input.state.coaching.prepId !== undefined &&
-          input.descriptor.homeTeamId === input.state.userTeamId
-            ? { homePrepId: input.state.coaching.prepId }
-            : {}),
-          ...(input.state.coaching.prepId !== undefined &&
-          input.descriptor.awayTeamId === input.state.userTeamId
-            ? { awayPrepId: input.state.coaching.prepId }
-            : {}),
           emit: NO_FRANCHISE_EVENTS,
           stats: createCoachingRuntimeStats(),
         });

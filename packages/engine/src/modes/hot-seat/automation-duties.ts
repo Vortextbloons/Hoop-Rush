@@ -2,7 +2,8 @@ import type { HotSeatCoaching, HotSeatPlayer, HotSeatState } from '@hoop-rush/da
 import { HOT_SEAT_STARTING_FIVE_SIZE } from '@hoop-rush/data-contracts';
 import { hotSeatRestingForDay, hotSeatTrainingIntensityOf } from './health.ts';
 import { recommendedHotSeatScheme } from './game-plan.ts';
-import { scheduleForState } from './phases/game-sim.ts';
+import { nextUserGameDayOffset } from './commands/roster.ts';
+import { twoWayGamesPlayedForTeam } from './roster.ts';
 import { resolveHotSeatRotation, hotSeatTwoWayLockedIds } from './rotation.ts';
 import { compareIds } from './util.ts';
 
@@ -16,24 +17,6 @@ function userRosterOf(state: HotSeatState): HotSeatPlayer[] {
   return state.players
     .filter((player) => player.teamId === state.userTeamId)
     .sort((left, right) => compareIds(left.playerId, right.playerId));
-}
-
-function nextUserGameDayOffset(state: HotSeatState): number | null {
-  if (state.phase === 'regular-season') {
-    const next = scheduleForState(state).find(
-      (game) =>
-        game.slot > state.season.completedRegularSlots &&
-        (game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId),
-    );
-    return next?.dayOffset ?? null;
-  }
-  if (state.phase === 'playoffs') {
-    const last = state.season.games.findLast(
-      (game) => game.homeTeamId === state.userTeamId || game.awayTeamId === state.userTeamId,
-    );
-    return last === undefined ? 249 : last.dayOffset + 3;
-  }
-  return null;
 }
 
 function sameNumberRecord(
@@ -75,12 +58,7 @@ export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
     {
       phase: state.phase,
       ...(dayOffset === null ? {} : { dayOffset }),
-      twoWayGamesPlayed: new Map(
-        Object.entries(teamHealth?.players ?? {}).map(([playerId, entry]) => [
-          playerId,
-          entry.gamesPlayed,
-        ]),
-      ),
+      twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
     },
   );
   const startingFive = resolution.starters.slice(0, HOT_SEAT_STARTING_FIVE_SIZE);
@@ -108,15 +86,9 @@ export function applyHotSeatAutoRotation(state: HotSeatState): string | null {
 
 /** Whether a two-way player is locked out by the regular-season appearance limit. */
 function lockedTwoWayIdsFor(state: HotSeatState, roster: readonly HotSeatPlayer[]): Set<string> {
-  const teamHealth = state.season.health[state.userTeamId];
   return hotSeatTwoWayLockedIds(roster, {
     phase: state.phase,
-    twoWayGamesPlayed: new Map(
-      Object.entries(teamHealth?.players ?? {}).map(([playerId, entry]) => [
-        playerId,
-        entry.gamesPlayed,
-      ]),
-    ),
+    twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
   });
 }
 

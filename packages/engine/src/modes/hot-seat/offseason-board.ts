@@ -20,7 +20,6 @@ import { clamp, compareIds } from './util.ts';
 import { _currentWaveOf } from './offseason-session.ts';
 import {
   _freeAgencyDayOf,
-  _negotiationOf,
   _payscaleForTeam,
   _rosterRolePlayers,
   _toTradePlayer,
@@ -52,11 +51,11 @@ export function _boardFromSession(
         right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
         compareIds(left.playerId, right.playerId),
     );
+  const extensionByPlayer = new Map<string, (typeof session.extensions)[number]>();
+  for (const entry of session.extensions) extensionByPlayer.set(entry.playerId, entry);
   const extensionCandidates: HotSeatOffseasonExtensionCandidate[] = [];
   for (const player of userRoster) {
-    const existing = [...session.extensions]
-      .reverse()
-      .find((entry) => entry.playerId === player.playerId);
+    const existing = extensionByPlayer.get(player.playerId);
     const tradePlayer = _toTradePlayer(player);
     const eligible = isEarlyExtensionEligible(tradePlayer);
     if (!eligible && existing === undefined) continue;
@@ -84,6 +83,17 @@ export function _boardFromSession(
           : 'Not eligible for an early extension.'),
     });
   }
+  const signedPlayerIds = new Set(session.signings.map((signing) => signing.playerId));
+  const userOfferByPlayer = new Map<string, (typeof session.userOffers)[number]>();
+  for (const offer of session.userOffers) {
+    if (offer.teamId === state.userTeamId) userOfferByPlayer.set(offer.playerId, offer);
+  }
+  const negotiationByPlayer = new Map(
+    (session.negotiations ?? []).map((entry) => [entry.playerId, entry] as const),
+  );
+  const userRolePlayers = _rosterRolePlayers(
+    state.players.filter((player) => player.teamId === state.userTeamId),
+  );
   const freeAgents = [...session.freeAgents]
     .sort(
       (left, right) =>
@@ -92,25 +102,19 @@ export function _boardFromSession(
         compareIds(left.player.playerId, right.player.playerId),
     )
     .map((fa) => {
-      const signed = session.signings.some((signing) => signing.playerId === fa.player.playerId);
-      const userOffer = [...session.userOffers]
-        .reverse()
-        .find(
-          (offer) => offer.playerId === fa.player.playerId && offer.teamId === state.userTeamId,
-        );
+      const signed = signedPlayerIds.has(fa.player.playerId);
+      const userOffer = userOfferByPlayer.get(fa.player.playerId);
       const tradePlayer = _tradePlayerFromEntry(fa);
-      const negotiation = _negotiationOf(session, fa.player.playerId);
+      const negotiation = negotiationByPlayer.get(fa.player.playerId) ?? null;
       const scores = _pitchScoresForTeam(state, fa, state.userTeamId);
-      const userRole = projectRoleForPlayer(
-        tradePlayer,
-        _rosterRolePlayers(state.players.filter((player) => player.teamId === state.userTeamId)),
-      );
+      const userRole = projectRoleForPlayer(tradePlayer, userRolePlayers);
       const userPitch = _pitchForTeam(
         state,
         fa,
         state.userTeamId,
         userRole,
         negotiation?.rolePromise,
+        scores,
       );
       const effectiveUserRole =
         userPitch.role !== undefined

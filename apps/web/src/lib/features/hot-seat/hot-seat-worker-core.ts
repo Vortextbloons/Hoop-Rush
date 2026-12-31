@@ -649,6 +649,11 @@ export class HotSeatWorkerCore {
     const reportByProspectId = new Map(board.reports.map((report) => [report.prospectId, report]));
     const inviteIds = new Set(draft.summerLeagueInviteIds);
     const signedIds = new Set(draft.udfaSignedProspectIds);
+    const undraftedPoolIds = new Set(
+      board.prospects
+        .filter((prospect) => Number(prospect.prospectId.split('-p').at(-1) ?? 0) > 60)
+        .map((prospect) => prospect.prospectId),
+    );
     const currentSlot = draft.completed ? undefined : draft.order[draft.picks.length];
     const nextUserSlot = draft.order
       .slice(draft.picks.length)
@@ -685,14 +690,7 @@ export class HotSeatWorkerCore {
         const draftedPickNumber = pickByProspectId.get(scouted.prospectId) ?? null;
         const report = reportByProspectId.get(scouted.prospectId);
         const undrafted =
-          draft.completed &&
-          draftedPickNumber === null &&
-          board.prospects.some(
-            (prospect) =>
-              prospect.prospectId === scouted.prospectId &&
-              // UDFA pool sits past the 60 drafted slots (prospect suffix > 60).
-              Number(scouted.prospectId.split('-p').at(-1) ?? 0) > 60,
-          );
+          draft.completed && draftedPickNumber === null && undraftedPoolIds.has(scouted.prospectId);
         const prospect = prospectByProspectId.get(scouted.prospectId);
         return {
           scouted,

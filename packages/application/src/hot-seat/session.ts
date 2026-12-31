@@ -5,7 +5,6 @@ import {
   hotSeatPhaseSchema,
   hotSeatScenarioIdSchema,
   hotSeatStatusSchema,
-  hotSeatStateSchema,
   idSchema,
   myNbaRunVariantSchema,
   myNbaSetupSchema,
@@ -172,10 +171,6 @@ function assertCreatedMyNbaState(state: HotSeatState, setup: MyNbaSetup, runId: 
   }
 }
 
-function parseState(value: unknown): HotSeatState {
-  return hotSeatStateSchema.parse(value);
-}
-
 /**
  * Browser-facing Hot Seat session: one active save, all simulation behind
  * the injected worker port, and durable-before-visible state transitions.
@@ -264,15 +259,6 @@ export class HotSeatSession {
         throw storageError(error, 'unknown hot seat storage failure');
       }
       this.recordTiming('session-load-active', loadStart);
-      if (loaded !== null) {
-        const parseStart = this.startTiming();
-        try {
-          loaded = parseState(loaded);
-        } catch {
-          throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-        }
-        this.recordTiming('session-load-active-parse', parseStart);
-      }
       this.state = loaded;
       return { state: loaded };
     });
@@ -435,19 +421,11 @@ export class HotSeatSession {
       if (loaded === null) {
         throw new HotSeatServiceError('storage', 'that save slot could not be found');
       }
-      const parseStart = this.startTiming();
-      let parsed: HotSeatState;
-      try {
-        parsed = parseState(loaded);
-      } catch {
-        throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
-      }
-      this.recordTiming('session-load-run-parse', parseStart);
-      if (parsed.runId !== requestedId) {
+      if (loaded.runId !== requestedId) {
         throw new HotSeatServiceError('storage', 'that save slot could not be opened');
       }
-      this.state = parsed;
-      return parsed;
+      this.state = loaded;
+      return loaded;
     });
   }
 
@@ -463,8 +441,7 @@ export class HotSeatSession {
       if (wasActive) {
         this.state = null;
         try {
-          const loaded = await this.repository.loadActiveRun();
-          this.state = loaded === null ? null : parseState(loaded);
+          this.state = await this.repository.loadActiveRun();
         } catch {
           this.state = null;
         }
@@ -495,11 +472,6 @@ export class HotSeatSession {
       }
       if (source === null) {
         throw new HotSeatServiceError('storage', 'that save slot could not be found');
-      }
-      try {
-        parseState(source);
-      } catch {
-        throw new HotSeatServiceError('corrupt-save', CORRUPT_SAVE_MESSAGE);
       }
       const summaries = await this.listSlots();
       const sourceSummary = summaries.find((slot) => slot.runId === requestedId);

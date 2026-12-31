@@ -122,6 +122,8 @@ function resolveFirstRoundOwners(
 export interface _LotteryBuild {
   readonly lottery: HotSeatLotteryResult;
   readonly fullOrder: FranchiseId[];
+  /** Round 2 runs in pre-lottery inverse-standings order, not the drawn top-4 order. */
+  readonly roundTwoOrder: FranchiseId[];
   readonly ownersByOriginal: ReadonlyMap<string, FranchiseId>;
 }
 
@@ -189,6 +191,12 @@ export function _buildLottery(state: HotSeatState): _LotteryBuild {
     ...finalOrder.map((entry) => entry.teamId as FranchiseId),
     ...nonLotteryOrder,
   ];
+  const roundTwoOrder: FranchiseId[] = [
+    ...[...entries]
+      .sort((left, right) => left.preLotterySlot - right.preLotterySlot)
+      .map((entry) => entry.teamId as FranchiseId),
+    ...nonLotteryOrder,
+  ];
   if (fullOrder.length !== state.teams.length) {
     throw new Error('hot seat draft: draft order does not cover every team');
   }
@@ -207,5 +215,5 @@ export function _buildLottery(state: HotSeatState): _LotteryBuild {
     conveyances,
     resolvedPicks: resolved,
   });
-  return { lottery, fullOrder, ownersByOriginal: resolution.ownersByOriginal };
+  return { lottery, fullOrder, roundTwoOrder, ownersByOriginal: resolution.ownersByOriginal };
 }

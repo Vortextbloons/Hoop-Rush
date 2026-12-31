@@ -122,6 +122,16 @@ export function leagueReferencesOf(
   return buildPlayerProfileReferences(leagueSamplesOf(state));
 }
 
+const referencesCache = new WeakMap<HotSeatState, PlayerProfileReferences>();
+
+function referencesForState(state: HotSeatState): PlayerProfileReferences {
+  const cached = referencesCache.get(state);
+  if (cached !== undefined) return cached;
+  const references = leagueReferencesOf(state);
+  referencesCache.set(state, references);
+  return references;
+}
+
 interface FlavorContext {
   readonly references: PlayerProfileReferences;
   readonly scenarioId: string | undefined;
@@ -377,18 +387,38 @@ export function playerFlavorOf(player: HotSeatPlayer, context: FlavorContext): H
   };
 }
 
+const EMPTY_PROJECTION: FlavorContext['projectionByPlayerId'] = new Map();
+const flavorMapCache = new WeakMap<
+  HotSeatState,
+  Map<FlavorContext['projectionByPlayerId'], Map<string, HotSeatPlayerFlavor>>
+>();
+
 /**
  * Flavor for every rostered player in one pass. Callers build this once per
  * save state (`$derived`) and share the map across rows, profile, and trade.
  */
 export function flavorMapOf(
   state: HotSeatState,
-  projectionByPlayerId: FlavorContext['projectionByPlayerId'] = new Map(),
-  references: PlayerProfileReferences = leagueReferencesOf(state),
+  projectionByPlayerId?: FlavorContext['projectionByPlayerId'],
+  references?: PlayerProfileReferences,
 ): Map<string, HotSeatPlayerFlavor> {
-  const context = buildFlavorContext(state, references, projectionByPlayerId);
+  const projection = projectionByPlayerId ?? EMPTY_PROJECTION;
+  const cacheable = references === undefined;
+  if (cacheable) {
+    const cached = flavorMapCache.get(state)?.get(projection);
+    if (cached !== undefined) return cached;
+  }
+  const context = buildFlavorContext(state, references ?? referencesForState(state), projection);
   const map = new Map<string, HotSeatPlayerFlavor>();
   for (const player of state.players) map.set(player.playerId, playerFlavorOf(player, context));
+  if (cacheable) {
+    let byProjection = flavorMapCache.get(state);
+    if (byProjection === undefined) {
+      byProjection = new Map();
+      flavorMapCache.set(state, byProjection);
+    }
+    byProjection.set(projection, map);
+  }
   return map;
 }
 
@@ -396,9 +426,13 @@ export function flavorMapOf(
 export function playerFlavorForState(
   state: HotSeatState,
   player: HotSeatPlayer,
-  projectionByPlayerId: FlavorContext['projectionByPlayerId'] = new Map(),
+  projectionByPlayerId?: FlavorContext['projectionByPlayerId'],
 ): HotSeatPlayerFlavor {
-  const context = buildFlavorContext(state, leagueReferencesOf(state), projectionByPlayerId);
+  const context = buildFlavorContext(
+    state,
+    referencesForState(state),
+    projectionByPlayerId ?? EMPTY_PROJECTION,
+  );
   return playerFlavorOf(player, context);
 }
 
@@ -506,7 +540,22 @@ function rankOf(
   return sorted.findIndex((line) => line.teamId === teamId) + 1;
 }
 
+const teamFlavorCache = new WeakMap<HotSeatState, Map<string, TeamFlavor>>();
+
 export function teamFlavorOf(state: HotSeatState, teamId: string): TeamFlavor {
+  const cached = teamFlavorCache.get(state)?.get(teamId);
+  if (cached !== undefined) return cached;
+  const flavor = computeTeamFlavorOf(state, teamId);
+  let byTeam = teamFlavorCache.get(state);
+  if (byTeam === undefined) {
+    byTeam = new Map();
+    teamFlavorCache.set(state, byTeam);
+  }
+  byTeam.set(teamId, flavor);
+  return flavor;
+}
+
+function computeTeamFlavorOf(state: HotSeatState, teamId: string): TeamFlavor {
   const lines = teamRateLinesOf(state);
   const leagueSize = lines.length;
   const mine = lines.find((line) => line.teamId === teamId);

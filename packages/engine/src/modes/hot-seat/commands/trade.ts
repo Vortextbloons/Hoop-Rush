@@ -12,11 +12,8 @@ import { hotSeatPatienceAfterTeamMove } from '../patience.ts';
 import { toTradeLeagueIndex } from '../projections.ts';
 import { hotSeatLedgerEntryId } from '../seeds.ts';
 import { syncHotSeatCoaching } from '../state.ts';
-import {
-  expireHotSeatIncomingOffers,
-  hotSeatTradeVerdict,
-  isHotSeatIncomingOfferExpired,
-} from '../trade-tools.ts';
+import { expireHotSeatIncomingOffers, isHotSeatIncomingOfferExpired } from '../trade-tools.ts';
+import { _hotSeatTradeVerdictWithIndex } from '../trade-verdict.ts';
 import { compareIds } from '../util.ts';
 import { ok, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
@@ -145,11 +142,12 @@ function applyTradeMutation(
   return createdNote;
 }
 
-export function executeHotSeatTrade(
+function executeHotSeatTradeWithIndex(
   next: HotSeatState,
   proposal: TradeProposal,
+  index: ReturnType<typeof toTradeLeagueIndex>,
 ): CommandHandlerResult {
-  const verdict = hotSeatTradeVerdict(next, proposal);
+  const verdict = _hotSeatTradeVerdictWithIndex(next, proposal, index);
   if (verdict.rejection !== null) return { ok: false, rejection: verdict.rejection };
   const partnerNames = proposal.sides
     .filter((side) => side.teamId !== next.userTeamId)
@@ -158,7 +156,6 @@ export function executeHotSeatTrade(
     )
     .join(' + ');
   const partnerName = partnerNames === '' ? 'Partner' : partnerNames;
-  const index = toTradeLeagueIndex(next);
   const proposalEval = evaluateTradeProposal(index, proposal);
   const note = applyTradeMutation(next, proposal, proposalEval.teams);
   const executedKey = proposalSidesKey(proposal);
@@ -170,6 +167,13 @@ export function executeHotSeatTrade(
     }
   }
   return ok(`Executed trade with ${partnerName}.`, note === null ? [] : [note]);
+}
+
+export function executeHotSeatTrade(
+  next: HotSeatState,
+  proposal: TradeProposal,
+): CommandHandlerResult {
+  return executeHotSeatTradeWithIndex(next, proposal, toTradeLeagueIndex(next));
 }
 
 export function proposalSidesKey(proposal: TradeProposal): string {
@@ -256,7 +260,8 @@ export function handleEditIncomingOffer(
       rejection: { code: 'trade-invalid', message: 'Edited package must include your team.' },
     };
   }
-  const verdict = hotSeatTradeVerdict(next, command.proposal);
+  const index = toTradeLeagueIndex(next);
+  const verdict = _hotSeatTradeVerdictWithIndex(next, command.proposal, index);
   if (!verdict.executable) {
     return {
       ok: false,
@@ -266,7 +271,7 @@ export function handleEditIncomingOffer(
       },
     };
   }
-  const executed = executeHotSeatTrade(next, command.proposal);
+  const executed = executeHotSeatTradeWithIndex(next, command.proposal, index);
   if (!executed.ok) return executed;
   offer.proposal = command.proposal;
   offer.edited = true;
