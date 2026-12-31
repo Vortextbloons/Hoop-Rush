@@ -1,27 +1,5 @@
-import type {
-  HavocComparison,
-  HavocDifference,
-  HavocGameResult,
-  HavocMatchedGame,
-  HavocMutationStat,
-  HavocMvp,
-  HavocSeasonTotals,
-  HavocSlotComparison,
-  HavocSlotParticipantLine,
-  HavocSlotSide,
-  HavocStatLine,
-  HavocTeamResult,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_COMPARISON_VERSION,
-  HAVOC_MUTATION_IDS,
-  HAVOC_MVP_INDEX_WEIGHTS,
-  HAVOC_MVP_INDEX_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  POSITIONS,
-  havocComparisonSchema,
-  havocGameSeed,
-} from '@hoop-rush/data-contracts';
+import type { HavocComparison, HavocDifference, HavocGameResult, HavocMatchedGame, HavocMutationStat, HavocMvp, HavocSeasonTotals, HavocSlotComparison, HavocSlotParticipantLine, HavocSlotSide, HavocStatLine, HavocTeamResult } from '@hoop-rush/data-contracts';
+import { HAVOC_COMPARISON_VERSION, HAVOC_MUTATION_IDS, HAVOC_MVP_INDEX_WEIGHTS, HAVOC_MVP_INDEX_VERSION, HAVOC_SCHEMA_VERSION, POSITIONS, havocComparisonSchema, havocGameSeed } from '@hoop-rush/data-contracts';
 import type { CompareHavocSeasonsInput, HavocStoredGame } from './api.ts';
 import { addHavocStatLine, zeroHavocStatLine } from './aggregate.ts';
 

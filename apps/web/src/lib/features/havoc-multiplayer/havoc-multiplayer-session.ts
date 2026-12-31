@@ -1,23 +1,12 @@
-import {
-  HavocMultiplayerSession,
-  type HavocMultiplayerSessionDeps,
-} from '@hoop-rush/application/havoc-multiplayer';
+import { HavocMultiplayerSession, type HavocMultiplayerSessionDeps } from '@hoop-rush/application/havoc-multiplayer';
 import { newRequestId } from '#lib/ids.js';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler';
 import { getPersistence } from '#lib/persistence.js';
 import { loadHavocMultiplayerAssets } from './havoc-multiplayer-assets';
 import { getHavocMultiplayerTransport } from './havoc-multiplayer-transport';
 import { HavocMultiplayerRunner } from './havoc-multiplayer-runner';
-import {
-  friendlyHavocMultiplayerError,
-  loadHavocMultiplayerMembership,
-  saveHavocMultiplayerMembership,
-} from './havoc-multiplayer-identity';
-import {
-  profileRepository,
-  selectedProfile,
-  withRepositoryHooks,
-} from '#lib/features/profile/profile.js';
+import { friendlyHavocMultiplayerError, loadHavocMultiplayerMembership, saveHavocMultiplayerMembership } from './havoc-multiplayer-identity';
+import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/features/profile/profile.js';
 import { rematchAchievementHooks } from '#lib/features/profile/rematch-achievement.js';
 
 function profileAwareHavocMultiplayerRepository(

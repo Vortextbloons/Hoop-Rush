@@ -2,11 +2,7 @@ import { capRushValidateLeagueField } from '@hoop-rush/engine';
 import { readFileSync } from 'node:fs';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { generateSchedule, scheduleInvariants, validateBracketContent } from '@hoop-rush/engine';
-import {
-  opponentBracketSchema,
-  type HoopRushManifest,
-  type OpponentBracket,
-} from '@hoop-rush/data-contracts';
+import { opponentBracketSchema, type HoopRushManifest, type OpponentBracket } from '@hoop-rush/data-contracts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { bracketAuditReportSchema } from '../report-schemas.ts';
 import { readJson, sha256Hex } from '../io.ts';

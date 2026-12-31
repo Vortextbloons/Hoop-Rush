@@ -1,20 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import {
-  DERIVATION_METHOD_VERSION,
-  LINEAGE_RULE_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SELECTION_SCORE_VERSION,
-  SOURCE_VERSION,
-} from '@hoop-rush/data-contracts';
-import {
-  NBA_ROOT,
-  primaryPositionForSource,
-  ratings,
-  resolveHistoricalIdentity,
-} from '@hoop-rush/importer';
+import { DERIVATION_METHOD_VERSION, LINEAGE_RULE_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SELECTION_SCORE_VERSION, SOURCE_VERSION } from '@hoop-rush/data-contracts';
+import { NBA_ROOT, primaryPositionForSource, ratings, resolveHistoricalIdentity } from '@hoop-rush/importer';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 const stintRowSchema = z.looseObject({
   playerExternalId: z.unknown().optional(),

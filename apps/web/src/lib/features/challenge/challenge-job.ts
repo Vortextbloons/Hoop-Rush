@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import { workerMessageSchema, workerRequestSchema } from '@hoop-rush/data-contracts';
-import type {
-  ChallengeJobEvents,
-  ChallengeJobPort,
-  ChallengeJobSimulationInput,
-} from '@hoop-rush/application/challenge';
+import type { ChallengeJobEvents, ChallengeJobPort, ChallengeJobSimulationInput } from '@hoop-rush/application/challenge';
 import { newRequestId } from '#lib/ids.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';
 

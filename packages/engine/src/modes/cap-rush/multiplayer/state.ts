@@ -1,60 +1,13 @@
 import { createEngineContext } from '../../../sim/kernel.ts';
-import {
-  capRushMultiplayerPlayoffPlans,
-  capRushMultiplayerHumanFinals,
-  simulateCapRushMultiplayerPlayoffGame,
-} from './postseason.ts';
-import type {
-  CapRushCatalogSource,
-  CapRushDraftPick,
-  CapRushLeagueGame,
-  CapRushMultiplayerCommand,
-  CapRushMultiplayerCommandRejectionCode,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerSeasonState,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerSeatLock,
-  CapRushMultiplayerState,
-  CapRushMultiplayerVariant,
-  CapRushMultiplayerVersionLocks,
-  CapRushSpinReceipt,
-  EraSimulationProfile,
-  OpponentBracket,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  POSITIONS,
-  canonicalJson,
-  capRushMultiplayerMutationSeed,
-  capRushMultiplayerStateSchema,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
-import {
-  applyCapRushMultiplayerBid,
-  cancelCapRushMultiplayerBid,
-  capRushMultiplayerCloseDueAuctions,
-  capRushMultiplayerRecruitmentComplete,
-  createCapRushMultiplayerRecruitment,
-} from './auction.ts';
+import { capRushMultiplayerPlayoffPlans, capRushMultiplayerHumanFinals, simulateCapRushMultiplayerPlayoffGame } from './postseason.ts';
+import type { CapRushCatalogSource, CapRushDraftPick, CapRushLeagueGame, CapRushMultiplayerCommand, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeasonState, CapRushMultiplayerSeatId, CapRushMultiplayerSeatLock, CapRushMultiplayerState, CapRushMultiplayerVariant, CapRushMultiplayerVersionLocks, CapRushSpinReceipt, EraSimulationProfile, OpponentBracket, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_BLOCK_ENDPOINTS, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, canonicalJson, capRushMultiplayerMutationSeed, capRushMultiplayerStateSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
+import { applyCapRushMultiplayerBid, cancelCapRushMultiplayerBid, capRushMultiplayerCloseDueAuctions, capRushMultiplayerRecruitmentComplete, createCapRushMultiplayerRecruitment } from './auction.ts';
 import { buildCapRushMultiplayerMarket } from './market.ts';
 import { buildCapRushMultiplayerSeatLock } from './roster.ts';
-import {
-  buildCapRushMultiplayerLockedInputs,
-  capRushMultiplayerAssignFranchises,
-} from './locked.ts';
-import {
-  capRushMultiplayerAcceptedThrough,
-  simulateCapRushMultiplayerSlot,
-  capRushMultiplayerH2HSlots,
-  capRushMultiplayerSlotEntries,
-} from './league.ts';
-import {
-  capRushMultiplayerApplyPlayoffStep,
-  capRushMultiplayerCurrentRound,
-  capRushMultiplayerOpenPostseason,
-} from './postseason.ts';
+import { buildCapRushMultiplayerLockedInputs, capRushMultiplayerAssignFranchises } from './locked.ts';
+import { capRushMultiplayerAcceptedThrough, simulateCapRushMultiplayerSlot, capRushMultiplayerH2HSlots, capRushMultiplayerSlotEntries } from './league.ts';
+import { capRushMultiplayerApplyPlayoffStep, capRushMultiplayerCurrentRound, capRushMultiplayerOpenPostseason } from './postseason.ts';
 import { buildCapRushMultiplayerReport } from './report.ts';
 import { buildCapRushSpinReceipt, capRushSpinEligibility } from '../spin.ts';
 import { capRushLeagueFieldOf } from '../league-schedule.ts';

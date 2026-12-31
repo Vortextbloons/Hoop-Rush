@@ -5,11 +5,7 @@ import { readJson } from '../json.ts';
 import { deriveLeagueAggregates } from './aggregates.ts';
 import { poolShotMixAndAnchors, type ZoneMix } from './shot-mix.ts';
 import { getEra } from '../ratings/era.ts';
-import {
-  DERIVATION_METHOD_VERSION,
-  SOURCE_VERSION,
-  type ProvenanceKind,
-} from '@hoop-rush/data-contracts';
+import { DERIVATION_METHOD_VERSION, SOURCE_VERSION, type ProvenanceKind } from '@hoop-rush/data-contracts';
 export const ESTIMATE_TO_TRIPS_FACTOR = 0.93;
 export const PROFILE_VERSION_PREFIX = 'm3';
 export const ERA_PROFILE_DATA_VERSION = 'm3.5';

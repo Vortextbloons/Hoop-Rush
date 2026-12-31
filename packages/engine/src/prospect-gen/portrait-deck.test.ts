@@ -1,34 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  PORTRAIT_AGE_LOOKS,
-  PORTRAIT_BUILD_VIBES,
-  PORTRAIT_FACE_GEAR_TAGS,
-  PORTRAIT_OVERLAY_FACE_GEAR_TAGS,
-  PORTRAIT_REGION_BUCKETS,
-  PORTRAIT_STYLE_TAGS,
-  PROSPECT_PORTRAIT_DECK_VERSION,
-  PROSPECT_PORTRAIT_HERO_FRAMING_SPEC,
-  PROSPECT_PORTRAIT_STYLE_SPEC,
-  portraitDeckManifestSchema,
-  portraitDeckSlotSchema,
-  portraitSourceSchema,
-  prospectPortraitDescriptorSchema,
-  type PortraitDeckManifest,
-  type PortraitDeckSlot,
-  type PortraitRegionBucket,
-} from '@hoop-rush/data-contracts';
-import {
-  buildPortraitGenerationBlueprint,
-  countPortraitDeckTags,
-  createMockPortraitDeckManifest,
-  createPortraitDeckState,
-  dealClassPortraits,
-  fillPortraitPromptTemplate,
-  retirePortraitDealsBeforeYear,
-  rollPortraitRecipe,
-  simulateProspectDynasty,
-  type PortraitDealCandidate,
-} from './index.ts';
+import { PORTRAIT_AGE_LOOKS, PORTRAIT_BUILD_VIBES, PORTRAIT_FACE_GEAR_TAGS, PORTRAIT_OVERLAY_FACE_GEAR_TAGS, PORTRAIT_REGION_BUCKETS, PORTRAIT_STYLE_TAGS, PROSPECT_PORTRAIT_DECK_VERSION, PROSPECT_PORTRAIT_HERO_FRAMING_SPEC, PROSPECT_PORTRAIT_STYLE_SPEC, portraitDeckManifestSchema, portraitDeckSlotSchema, portraitSourceSchema, prospectPortraitDescriptorSchema, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitRegionBucket } from '@hoop-rush/data-contracts';
+import { buildPortraitGenerationBlueprint, countPortraitDeckTags, createMockPortraitDeckManifest, createPortraitDeckState, dealClassPortraits, fillPortraitPromptTemplate, retirePortraitDealsBeforeYear, rollPortraitRecipe, simulateProspectDynasty, type PortraitDealCandidate } from './index.ts';
 
 function slot(overrides: Partial<PortraitDeckSlot> & { portraitId: string }): PortraitDeckSlot {
   const tier =

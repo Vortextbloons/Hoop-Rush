@@ -1,21 +1,9 @@
-import type {
-  HavocGameAudit,
-  HavocGameInput,
-  HavocGameResult,
-  HavocGameTape,
-} from '@hoop-rush/data-contracts';
+import type { HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } from '@hoop-rush/data-contracts';
 import { havocGameInputSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { havocGameInputDigest } from '../digests.ts';
-import {
-  battleToSoloResultValidated,
-  battleToSoloTapeValidated,
-  soloToBattleInputValidated,
-} from '../core/battle-adapters.ts';
-import {
-  simulateHavocBattleSummary,
-  simulateValidatedHavocBattleGame,
-} from '../core/battle-game.ts';
+import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../core/battle-adapters.ts';
+import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../core/battle-game.ts';
 import { simulateAuditedHavocBattleGame } from '../core/battle-game-audited.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';
 

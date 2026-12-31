@@ -1,18 +1,7 @@
 import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
-import {
-  LEADER_BOARD_LIMIT,
-  fallbackAbbreviation,
-  finalizeEntries,
-  sortLeaderDrafts,
-  type LeaderDraft,
-} from './universe-leaders-core.ts';
-import type {
-  LeaderBoardView,
-  LeaderCategory,
-  LeaderCategoryMeta,
-  LeaderValueMode,
-} from './universe-leaders-meta.ts';
+import { LEADER_BOARD_LIMIT, fallbackAbbreviation, finalizeEntries, sortLeaderDrafts, type LeaderDraft } from './universe-leaders-core.ts';
+import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta, LeaderValueMode } from './universe-leaders-meta.ts';
 
 interface TeamAggregate {
   gamesPlayed: number;

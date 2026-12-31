@@ -1,4 +1,3 @@
-import { z } from 'zod';
 
 export const FULL_COURT_ACHIEVEMENT_IDS = [
   'bench-mob',
@@ -47,23 +46,7 @@ export const FULL_COURT_ACHIEVEMENT_IDS = [
   'the-30-million-bench',
 ] as const;
 
-export type FullCourtAchievementId = (typeof FULL_COURT_ACHIEVEMENT_IDS)[number];
-
-export const fullCourtAchievementIdSchema = z.enum(FULL_COURT_ACHIEVEMENT_IDS);
-
-export type FullCourtAchievementCategory =
-  'roster' | 'coaching' | 'injuries' | 'championship' | 'front-office';
-
-export type FullCourtAchievementRarity = 'rare' | 'epic' | 'legendary' | 'mythic';
-
-export interface FullCourtAchievementDefinition {
-  readonly name: string;
-  readonly description: string;
-  readonly category: FullCourtAchievementCategory;
-  readonly rarity: FullCourtAchievementRarity;
-}
-
-export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
+export type FullCourtAchievementId = (typeof FULL_COURT_ACHIEVEMENT_IDS)[number];export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
   Record<FullCourtAchievementId, FullCourtAchievementDefinition>
 > = {
   'bench-mob': {
@@ -345,9 +328,3 @@ export const FULL_COURT_ACHIEVEMENT_CATALOG: Readonly<
     rarity: 'epic',
   },
 };
-
-export const fullCourtAchievementUnlockSchema = z.object({
-  id: fullCourtAchievementIdSchema,
-  evidence: z.string().min(1).max(250),
-});
-export type FullCourtAchievementUnlock = z.infer<typeof fullCourtAchievementUnlockSchema>;

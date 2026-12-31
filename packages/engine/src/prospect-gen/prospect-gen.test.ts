@@ -1,31 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  PROGRESSION_TENDENCY_KEYS,
-  PROSPECT_HIDDEN_ARCS,
-  PROSPECT_REGIONS,
-  REQUIRED_RATING_KEYS,
-  bloodlineParentSchema,
-  draftProspectSchema,
-  franchiseIdSchema,
-  prospectClassThemeSchema,
-  prospectDraftClassSchema,
-  prospectProfileSchema,
-  type DraftTeam,
-} from '@hoop-rush/data-contracts';
+import { PROGRESSION_TENDENCY_KEYS, PROSPECT_HIDDEN_ARCS, PROSPECT_REGIONS, REQUIRED_RATING_KEYS, bloodlineParentSchema, draftProspectSchema, franchiseIdSchema, prospectClassThemeSchema, prospectDraftClassSchema, prospectProfileSchema, type DraftTeam } from '@hoop-rush/data-contracts';
 import { runAutoDraft } from '../draft-lab/auto-draft.ts';
 import { scoutProspect } from '../draft-lab/scouting.ts';
 import { createRng } from '../sim/rng.ts';
-import {
-  generateProspectDraftClass,
-  generateProspectName,
-  isRealLegendName,
-  normalizeNameKey,
-  progressionTrajectoryForArc,
-  REGION_NAME_POOLS,
-  simulateProspectDynasty,
-  toDraftProspect,
-  toScoutedProspect,
-} from './index.ts';
+import { generateProspectDraftClass, generateProspectName, isRealLegendName, normalizeNameKey, progressionTrajectoryForArc, REGION_NAME_POOLS, simulateProspectDynasty, toDraftProspect, toScoutedProspect } from './index.ts';
 import { ORIGIN_PATH_DEFINITIONS } from './backgrounds.ts';
 import { generateProspectCore } from './profiles.ts';
 import { heritageForName } from './names.ts';

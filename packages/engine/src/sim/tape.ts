@@ -1,10 +1,4 @@
-import type {
-  GameTapeEvent,
-  GameTapeStatLine,
-  GameTapeTrip,
-  GameResult,
-  GameSimulationInput,
-} from '@hoop-rush/data-contracts';
+import type { GameTapeEvent, GameTapeStatLine, GameTapeTrip, GameResult, GameSimulationInput } from '@hoop-rush/data-contracts';
 import { simulateGame, type GameObservers } from './game.ts';
 import type { EngineContext } from './kernel.ts';
 

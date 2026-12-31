@@ -1,14 +1,4 @@
-import type {
-  FranchiseId,
-  UniverseAwardRace,
-  UniverseAwardWinner,
-  UniverseHonorTeam,
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseState,
-  FranchiseUniverseTeam,
-  PlayerId,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseAwardRace, UniverseAwardWinner, UniverseHonorTeam, UniversePlayer, UniversePlayerSeasonStats, UniverseState, FranchiseUniverseTeam, PlayerId } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from './projections.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { compareIds } from './util.ts';

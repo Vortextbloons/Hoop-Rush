@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { eraIdSchema, franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionUnionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  reconstructedThreePointProfileSchema,
-  simulationAnchorsSchema,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
+import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 import { havocAuthoritativeChannelSchema } from './havoc-mutations.ts';
 
 export const havocInstanceIdSchema = z.string().regex(/^hvi-[0-9a-f]{32}$/);

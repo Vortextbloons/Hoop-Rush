@@ -1,9 +1,6 @@
 import { z } from 'zod';
 import { franchiseTimelineSchema } from './universe-systems.ts';
-import {
-  universeTrainingFocusSchema,
-  universeTrainingIntensitySchema,
-} from './universe-coaching.ts';
+import { universeTrainingFocusSchema, universeTrainingIntensitySchema } from './universe-coaching.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
 
 /**
@@ -40,8 +37,6 @@ export const universeLivingAiPlanSchema = z.object({
   winPct: z.number().min(0).max(1),
   last10Pct: z.number().min(0).max(1),
 });
-export type UniverseLivingAiPlan = z.infer<typeof universeLivingAiPlanSchema>;
-
 const teamTimelineSchema = z.object({
   teamId: snapshotIdSchema,
   timeline: franchiseTimelineSchema,

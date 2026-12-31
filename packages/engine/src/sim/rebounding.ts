@@ -1,9 +1,4 @@
-import type {
-  EraSimulationProfile,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
 export function teamMean(

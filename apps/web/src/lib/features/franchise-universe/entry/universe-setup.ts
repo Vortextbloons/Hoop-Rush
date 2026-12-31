@@ -1,7 +1,5 @@
 import { UNIVERSE_SETUP_KINDS, universeSetupSchema } from '@hoop-rush/data-contracts';
-import type { UniverseSetup } from '@hoop-rush/data-contracts';
-import type { UniverseSaveSummary } from '@hoop-rush/application/franchise-universe';
-import type { UniverseKind } from './universe-types.js';
+import type { UniverseSetup } from '@hoop-rush/data-contracts';import type { UniverseKind } from './universe-types.js';
 
 export const UNIVERSE_KINDS: readonly UniverseKind[] = UNIVERSE_SETUP_KINDS;
 
@@ -28,13 +26,6 @@ export function parseUniverseVariant(value: string | null | undefined): Universe
     ? (normalized as UniverseKind)
     : null;
 }
-
-/** A short display label for a saved slot, e.g. "Franchise · 2012-13". */
-export function slotMetaLabel(slot: UniverseSaveSummary): string {
-  const parts = [UNIVERSE_KIND_LABELS[slot.kind], slot.seasonKey];
-  return parts.filter((part) => part.length > 0).join(' · ');
-}
-
 /** Sensible default save name for a setup the player has not named yet. */
 export function defaultSaveName(setup: UniverseSetup, teamName?: string): string {
   switch (setup.kind) {
@@ -80,8 +71,4 @@ export function validateUniverseSetup(setup: unknown): UniverseSetupValidation {
     ok: false,
     message: issue === undefined ? 'That setup is incomplete.' : issue.message,
   };
-}
-
-export function isValidUniverseSetup(setup: unknown): boolean {
-  return validateUniverseSetup(setup).ok;
 }

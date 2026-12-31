@@ -1,22 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  OFFSEASON_MOTIVATION_TAGS,
-  offseasonContractGuaranteedDollarsFor,
-  offseasonContractTotalDollarsFor,
-  seedFromString,
-  seedSchema,
-  type OffseasonMotivation,
-} from '@hoop-rush/data-contracts';
+import { OFFSEASON_MOTIVATION_TAGS, offseasonContractGuaranteedDollarsFor, offseasonContractTotalDollarsFor, seedFromString, seedSchema, type OffseasonMotivation } from '@hoop-rush/data-contracts';
 import { makeTradeSnapshot } from '../trade/trade-test-support.ts';
-import {
-  applyEarlyExtension,
-  buildExtensionRecord,
-  decideOption,
-  evaluateEarlyExtensionDecision,
-  rosterNeedFor,
-  runOffseasonFreeAgency,
-  waveForOverall,
-} from './index.ts';
+import { applyEarlyExtension, buildExtensionRecord, decideOption, evaluateEarlyExtensionDecision, rosterNeedFor, runOffseasonFreeAgency, waveForOverall } from './index.ts';
 
 const SEED = seedSchema.parse(seedFromString('offseason-market-test-seed'));
 const OTHER_SEED = seedSchema.parse(seedFromString('offseason-market-test-seed-2'));

@@ -3,12 +3,7 @@ import { addIssue } from './validation-issue.ts';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
-import {
-  NBA_CONFERENCE_PLAYOFF_TEAMS,
-  NBA_CONFERENCE_SIZE,
-  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-  NBA_TEAM_COUNT,
-} from './nba-league-format.ts';
+import { NBA_CONFERENCE_PLAYOFF_TEAMS, NBA_CONFERENCE_SIZE, NBA_REGULAR_SEASON_GAMES_PER_TEAM, NBA_TEAM_COUNT } from './nba-league-format.ts';
 import { capRushParticipantCountingShape, leagueValueTotalsShape } from './schema-primitives.ts';
 import { immutableCanonicalSchema } from './season-hash.ts';
 
@@ -204,13 +199,6 @@ export const capRushLeagueResultSchema = z
     }
   });
 export type CapRushLeagueResult = z.infer<typeof capRushLeagueResultSchema>;
-
-export function capRushLeagueResultOf(game: CapRushLeagueGame): CapRushLeagueResult {
-  const { box: _box, ...result } = game;
-  void _box;
-  return result;
-}
-
 export const capRushLeaguePlayerAggregateSchema = z.object({
   playerId: playerIdSchema,
   teamId: z.string().min(1).max(64),
@@ -235,17 +223,6 @@ export const capRushLeagueAggregateSchema = z.object({
   players: z.array(capRushLeaguePlayerAggregateSchema).max(600),
 });
 export type CapRushLeagueAggregate = z.infer<typeof capRushLeagueAggregateSchema>;
-
-export function capRushEmptyLeagueAggregate(): CapRushLeagueAggregate {
-  return {
-    version: CAP_RUSH_LEAGUE_AGGREGATE_VERSION,
-    games: 0,
-    gameIds: [],
-    teams: [],
-    players: [],
-  };
-}
-
 export const capRushLeagueStandingsEntrySchema = z
   .object({
     teamId: z.string().min(1).max(64),

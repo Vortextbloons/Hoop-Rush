@@ -165,15 +165,6 @@ export function nextPlayoffGamePlan(input: {
 export interface PlayoffSeriesEvidence extends PlayoffSeriesLike {
   readonly games: readonly { readonly winnerTeamId: string }[];
 }
-
-export function playoffChampion(
-  series: readonly PlayoffSeriesEvidence[],
-  finalsRound: number,
-): string | null {
-  const finals = series.find((entry) => entry.round === finalsRound);
-  return finals === undefined ? null : capRushSeriesWinner(finals);
-}
-
 export function headToHeadWinsOf<Game>(
   games: readonly Game[],
   leftTeamId: string,
@@ -206,13 +197,6 @@ export function playoffSeriesForTeam<Series extends PlayoffSeriesLike>(
   );
   return round === undefined ? matching.at(-1) : matching.find((entry) => entry.round === round);
 }
-
-export type PlayoffUserOutcome<FinalsRound extends number = number> =
-  | { readonly status: 'not-qualified'; readonly round: null }
-  | { readonly status: 'pending'; readonly round: null }
-  | { readonly status: 'eliminated'; readonly round: number }
-  | { readonly status: 'champion'; readonly round: FinalsRound };
-
 export interface PlayoffRoundTeam {
   readonly teamId: string;
   readonly seed: number;

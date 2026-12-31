@@ -1,8 +1,4 @@
-import type {
-  EraSimulationProfile,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { expectedNonShootingFouls } from './fouls.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';

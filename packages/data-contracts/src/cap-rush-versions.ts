@@ -38,12 +38,6 @@ export const capRushBucketSchema = z.enum([
   'wildcard',
 ]);
 export type CapRushBucket = z.infer<typeof capRushBucketSchema>;
-
-export interface CapRushSalaryAnchor {
-  readonly overall: number;
-  readonly thousands: number;
-}
-
 export const CAP_RUSH_SALARY_ANCHORS: readonly CapRushSalaryAnchor[] = [
   { overall: 40, thousands: 1_100 },
   { overall: 60, thousands: 3_100 },
@@ -57,14 +51,6 @@ export const CAP_RUSH_SALARY_ANCHORS: readonly CapRushSalaryAnchor[] = [
   { overall: 98, thousands: 56_500 },
   { overall: 99, thousands: 60_870 },
 ];
-
-export interface CapRushOfferBucketRule {
-  readonly bucket: CapRushBucket;
-  readonly count: number;
-  readonly minOverall: number;
-  readonly maxOverall: number;
-}
-
 export const CAP_RUSH_OFFER_RECIPE: readonly CapRushOfferBucketRule[] = [
   { bucket: 'elite', count: 1, minOverall: 95, maxOverall: CAP_RUSH_MAX_OVERALL },
   { bucket: 'star', count: 1, minOverall: 90, maxOverall: CAP_RUSH_MAX_OVERALL },

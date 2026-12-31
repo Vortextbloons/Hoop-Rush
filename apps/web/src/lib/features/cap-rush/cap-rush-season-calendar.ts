@@ -1,10 +1,6 @@
 import type { CapRushGameSummary, CapRushScheduleEntry } from '@hoop-rush/data-contracts';
 import type { TeamIdentity } from '#lib/assets/shared-art.js';
-import {
-  buildSeasonCalendarModel,
-  type SeasonCalendarGame,
-  type SeasonCalendarMonth,
-} from '#lib/components/basketball/season-calendar.ts';
+import { buildSeasonCalendarModel, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
 import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
 export const CAP_RUSH_CALENDAR_SEASON_YEAR = 2024;

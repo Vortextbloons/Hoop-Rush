@@ -1,9 +1,4 @@
-import {
-  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
-  universeWorkerMessageSchema,
-  universeWorkerRequestSchema,
-  type UniverseWorkerMessage,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_WORKER_WIRE_SCHEMA_VERSION, universeWorkerMessageSchema, universeWorkerRequestSchema, type UniverseWorkerMessage } from '@hoop-rush/data-contracts';
 import { UniverseWorkerCore } from '../lib/features/franchise-universe/universe-worker-core';
 import { createCodedErrorPoster, listenForWorkerRequests } from '../lib/workers/worker-protocol';
 

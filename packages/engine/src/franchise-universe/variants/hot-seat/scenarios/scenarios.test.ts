@@ -1,34 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  UNIVERSE_MIN_ROSTER_SIZE,
-  OFFSEASON_CAP_LINE_DOLLARS,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MIN_ROSTER_SIZE, OFFSEASON_CAP_LINE_DOLLARS, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, buildSeasonDraftCatalog } from '@hoop-rush/test-fixtures';
-import {
-  HOT_SEAT_SCENARIO_IDS,
-  HOT_SEAT_SCENARIOS,
-  buildHistoricalDraftClass,
-  createHotSeatScenarioState,
-  historicalCatalogFromDraftCatalog,
-  historicalCatalogFromRewrite,
-  historicalOpeningCapDollarsForScenario,
-  historicalOpeningCapDollarsForYear,
-  hotSeatDisplayDollars,
-  hotSeatScenarioDollarsScale,
-  universeSimulationDollars,
-  hotSeatScenarioDefinition,
-  parseUniverseHistoricalCatalog,
-  withHeaderScenarioId,
-  type UniverseHistoricalCatalog,
-  type UniverseHistoricalPlayer,
-} from './index.ts';
+import { HOT_SEAT_SCENARIO_IDS, HOT_SEAT_SCENARIOS, buildHistoricalDraftClass, createHotSeatScenarioState, historicalCatalogFromDraftCatalog, historicalCatalogFromRewrite, historicalOpeningCapDollarsForScenario, historicalOpeningCapDollarsForYear, hotSeatDisplayDollars, hotSeatScenarioDollarsScale, universeSimulationDollars, hotSeatScenarioDefinition, parseUniverseHistoricalCatalog, withHeaderScenarioId, type UniverseHistoricalCatalog, type UniverseHistoricalPlayer } from './index.ts';
 
 const RUN_SEED = seedSchema.parse(seedFromString('hot-seat-scenario-test'));
 const testSeed = (label: string) => seedSchema.parse(seedFromString(label));

@@ -194,7 +194,3 @@ export function defaultFrontOfficeSectionFor(
   }
   return descriptor.defaultFrontOfficeSection;
 }
-
-export function universePhaseCommands(phase: UniversePhase): readonly UniverseCommand['type'][] {
-  return universePhaseDescriptor(phase).commands;
-}

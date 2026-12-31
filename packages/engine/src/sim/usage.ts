@@ -1,10 +1,5 @@
-import type {
-  EraSimulationProfile,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import type { Rng, WeightedPickTable } from './rng.ts';
+import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import type { WeightedPickTable } from './rng.ts';
 import { buildTrustedWeightedPickTable, buildWeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
@@ -33,13 +28,7 @@ const ACTION_INDEX: Record<ActionType, number> = {
   spotUp: 4,
   cut: 5,
   transition: 6,
-};
-export interface ShotSelection {
-  shooter: SimulationPlayer;
-  initiator: SimulationPlayer;
-  passed: boolean;
-}
-export function initiatorWeight(
+};export function initiatorWeight(
   player: SimulationPlayer,
   modifiers: PositionResponsibilityModifiers,
 ): number {
@@ -113,23 +102,7 @@ export function buildActionStartTables(weights: readonly number[]): ActionStartT
     byStart[start] = buildWeightedPickTable(scaledActionWeights(weights, start));
   }
   return { byStart };
-}
-export function pickPreparedAction(
-  tables: ActionStartTables,
-  rng: Rng,
-  start: PossessionStartType,
-): ActionType {
-  return rng.weightedPickTable(ACTION_TYPES, tables.byStart[start]);
-}
-export function pickAction(
-  _initiator: SimulationPlayer,
-  weights: readonly number[],
-  rng: Rng,
-  start: PossessionStartType = 'neutral',
-): ActionType {
-  return pickPreparedAction(buildActionStartTables(weights), rng, start);
-}
-export function passProbability(initiator: SimulationPlayer, action: ActionType): number {
+}export function passProbability(initiator: SimulationPlayer, action: ActionType): number {
   const actionBase =
     action === 'spotUp' || action === 'cut' || action === 'transition'
       ? 0.9
@@ -173,31 +146,7 @@ export function teammateShotWeightsFor(
           : spacingWeight(p)),
   );
   return { teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
-}
-export function pickShot(
-  shots: TeammateShots,
-  initiator: SimulationPlayer,
-  action: ActionType,
-  rng: Rng,
-  passP?: readonly number[],
-): ShotSelection {
-  const pass =
-    passP === undefined
-      ? passProbability(initiator, action)
-      : (passP[ACTION_INDEX[action]] ?? passProbability(initiator, action));
-  if (!rng.chance(pass)) {
-    return { shooter: initiator, initiator, passed: false };
-  }
-  const selected = shots.byAction[ACTION_INDEX[action]];
-  if (selected === undefined) throw new Error(`missing finishing distribution for ${action}`);
-  if (selected.teammates.length === 0) return { shooter: initiator, initiator, passed: false };
-  return {
-    shooter: rng.weightedPickTable(selected.teammates, selected.pickTable),
-    initiator,
-    passed: true,
-  };
-}
-function defenderWeight(defender: SimulationPlayer, zone: ShotZone): number {
+}function defenderWeight(defender: SimulationPlayer, zone: ShotZone): number {
   const zoneRating =
     zone === 'rim' || zone === 'shortMid'
       ? defender.ratings.interiorDefense
@@ -407,5 +356,8 @@ export function zoneSkillRating(player: SimulationPlayer, zone: ShotZone): numbe
     case 'cornerThree':
     case 'aboveBreakThree':
       return player.ratings.threePoint;
+  }
+}
+ePoint;
   }
 }

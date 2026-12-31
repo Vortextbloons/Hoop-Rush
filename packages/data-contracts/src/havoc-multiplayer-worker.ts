@@ -1,15 +1,8 @@
 import { z } from 'zod';
 import { idSchema } from './ids.ts';
 import { havocDigestSchema } from './havoc-versions.ts';
-import {
-  havocBattleInputSchema,
-  havocBattleResultSchema,
-  havocBattleTapeSchema,
-} from './havoc-battle.ts';
-import {
-  HAVOC_MULTIPLAYER_SERIES_GAMES,
-  HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
-} from './havoc-multiplayer-versions.ts';
+import { havocBattleInputSchema, havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
+import { HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION } from './havoc-multiplayer-versions.ts';
 
 export const havocMultiplayerWorkerRequestSchema = z.object({
   schemaVersion: z.literal(HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION),

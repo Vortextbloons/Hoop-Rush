@@ -46,4 +46,3 @@ export const universeRecentLoadSchema = z.object({
   dayOffset: z.number().int().nonnegative(),
   minutes: z.number().min(0).max(96),
 });
-export type UniverseRecentLoad = z.infer<typeof universeRecentLoadSchema>;

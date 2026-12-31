@@ -1,10 +1,5 @@
 import type { PlayerBoxScore, StoredRunRecord } from '@hoop-rush/data-contracts';
-import {
-  evaluateIndividualGameAchievements,
-  evaluateRunAchievements,
-  individualGameLineFromBoxScore,
-  type IndividualGamePlayerLine,
-} from '@hoop-rush/engine';
+import { evaluateIndividualGameAchievements, evaluateRunAchievements, individualGameLineFromBoxScore, type IndividualGamePlayerLine } from '@hoop-rush/engine';
 import type { DexieProfileRepository } from './profile.ts';
 
 /**

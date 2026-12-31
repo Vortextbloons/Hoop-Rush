@@ -30,9 +30,7 @@ export const calibrationTargetSchema = z.object({
   value: z.number(),
   tolerance: z.number().nonnegative(),
   minimumSample: z.number().int().nonnegative(),
-});
-export type CalibrationTarget = z.infer<typeof calibrationTargetSchema>;
-export const eraCalibrationTargetsSchema = z.object({
+});export const eraCalibrationTargetsSchema = z.object({
   possessionsPerGame: calibrationTargetSchema,
   pointsPerGame: calibrationTargetSchema,
   offensiveRating: calibrationTargetSchema,

@@ -1,14 +1,5 @@
 import { z } from 'zod';
-import {
-  franchiseIdSchema,
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  OFFSEASON_CAP_LINE_DOLLARS,
-  seasonKeySchema,
-  type UniversePlayer,
-  type UniverseReportCard,
-  type UniverseState,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, OFFSEASON_CAP_LINE_DOLLARS, seasonKeySchema, type UniversePlayer, type UniverseReportCard, type UniverseState } from '@hoop-rush/data-contracts';
 import { offseasonPayrollTierFor, patienceBandFor } from '@hoop-rush/engine';
 import { mean, median, percentile, round1, round2, spread } from '../stats.ts';
 
@@ -129,8 +120,6 @@ export const universeContractAnomalyKindSchema = z.enum([
   'future-signed-contract',
   'rookie-scale-too-long',
 ]);
-export type UniverseContractAnomalyKind = z.infer<typeof universeContractAnomalyKindSchema>;
-
 export const universeContractAnomalySchema = z.object({
   playerId: z.string().min(1).max(80),
   displayName: z.string().min(1).max(96),
@@ -828,6 +817,10 @@ export function createUniverseDiagnosticsCollector(
     },
     get contractAnomalies() {
       return [...anomalies];
+    },
+  };
+}
+];
     },
   };
 }

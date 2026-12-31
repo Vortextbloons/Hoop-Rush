@@ -2,12 +2,7 @@ import type { CapRushBucket } from './cap-rush-versions.ts';
 import { seedSchema } from './ids.ts';
 import { seasonDigestHex } from './season-hash.ts';
 import { positionSchema, type Position } from './positions.ts';
-import {
-  CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION,
-  CAP_RUSH_MULTIPLAYER_SEED_ROOT,
-  capRushMultiplayerSeatIdSchema,
-  type CapRushMultiplayerSeatId,
-} from './cap-rush-multiplayer-versions.ts';
+import { CAP_RUSH_MULTIPLAYER_SEED_DERIVATION_VERSION, CAP_RUSH_MULTIPLAYER_SEED_ROOT, capRushMultiplayerSeatIdSchema, type CapRushMultiplayerSeatId } from './cap-rush-multiplayer-versions.ts';
 
 type Seed = ReturnType<typeof seedSchema.parse>;
 

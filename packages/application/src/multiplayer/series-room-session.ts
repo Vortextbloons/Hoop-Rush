@@ -1,24 +1,11 @@
 import { canonicalJson, idSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
 import { GameExecution } from './game-execution.ts';
-import {
-  otherSeriesParticipant,
-  proposalsForGame,
-  withVerificationEntry,
-  type SeriesParticipantId,
-} from './series-coordinator.ts';
+import { otherSeriesParticipant, proposalsForGame, withVerificationEntry, type SeriesParticipantId } from './series-coordinator.ts';
 import { type RecoveredCommandReceipt } from './command-execution.ts';
 import { DeadlineRecovery } from './deadline-recovery.ts';
 import { RoomActions } from './room-actions.ts';
 import { shouldCreateRematch } from './room-lifecycle.ts';
-import {
-  RoomSession,
-  type RoomSessionConfig,
-  type RoomSessionDeps,
-  type RoomSessionModel,
-  type RoomSyncTransport,
-  type SeriesGameOutput,
-  type SeriesVerification,
-} from './room-session.ts';
+import { RoomSession, type RoomSessionConfig, type RoomSessionDeps, type RoomSessionModel, type RoomSyncTransport, type SeriesGameOutput, type SeriesVerification } from './room-session.ts';
 
 export type {
   RoomSessionConfig,

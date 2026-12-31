@@ -1,12 +1,4 @@
-import {
-  CLASSIC_DRAFT_SCHEMA_VERSION,
-  type ClassicDraftCatalog,
-  type ClassicDraftState,
-  type HoopRushManifest,
-  type PlayersIndex,
-  type PlayersIndexEntry,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { CLASSIC_DRAFT_SCHEMA_VERSION, type ClassicDraftCatalog, type ClassicDraftState, type HoopRushManifest, type PlayersIndex, type PlayersIndexEntry, type Seed } from '@hoop-rush/data-contracts';
 import { challengeRepository } from '#lib/features/challenge/challenge-repo.js';
 import { sortDraftRows, type DraftPresentation } from '#lib/draft-presentation.js';
 import { generateSeed } from '#lib/quick-play-url.js';

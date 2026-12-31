@@ -1,23 +1,5 @@
-import type {
-  CapRushLeagueGame,
-  CapRushLeagueScheduleEntry,
-  CapRushMultiplayerAuction,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerCommandRejectionCode,
-  CapRushMultiplayerMarketPlayer,
-  CapRushMultiplayerRecruitment,
-  CapRushMultiplayerRound,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerState,
-  CapRushPayrollStatus,
-  CapRushPostseasonUserOutcome,
-  Position,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS,
-  CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS,
-  POSITIONS,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushMultiplayerAuction, CapRushMultiplayerLockedInputs, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerMarketPlayer, CapRushMultiplayerRecruitment, CapRushMultiplayerRound, CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushPayrollStatus, CapRushPostseasonUserOutcome, Position } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS, POSITIONS } from '@hoop-rush/data-contracts';
 import { capRushPayrollStatus } from '@hoop-rush/engine';
 import { formatMillions } from '#lib/format.js';
 

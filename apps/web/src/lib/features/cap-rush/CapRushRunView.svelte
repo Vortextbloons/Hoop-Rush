@@ -198,7 +198,7 @@
 
 <PageShell
   as="section"
-  width="lg"
+  width="xl"
   padding="md"
   aria-label={inPostseason ? 'Cap Rush postseason' : 'Cap Rush season'}
 >

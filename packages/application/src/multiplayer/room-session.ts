@@ -1,17 +1,6 @@
 import { idSchema, type Id } from '@hoop-rush/data-contracts';
-import {
-  CoalescedTask,
-  SessionEvents,
-  TickLoop,
-  intervalTickScheduler,
-  type TickScheduler,
-} from '../runtime/index.ts';
-import {
-  RoomLifecycle,
-  type RoomAttachment,
-  type RoomSessionRepository,
-  type RoomSessionTransport,
-} from './room-lifecycle.ts';
+import { CoalescedTask, SessionEvents, TickLoop, intervalTickScheduler, type TickScheduler } from '../runtime/index.ts';
+import { RoomLifecycle, type RoomAttachment, type RoomSessionRepository, type RoomSessionTransport } from './room-lifecycle.ts';
 import { SeriesCoordinator, type SeriesParticipantId } from './series-coordinator.ts';
 import { PendingReadyCoordinator } from './pending-ready.ts';
 import { RoomSynchronization } from './room-synchronization.ts';

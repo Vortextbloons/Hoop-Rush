@@ -1,9 +1,4 @@
-import type {
-  CapRushCommand,
-  CapRushCommandResult,
-  CommandOutcome,
-  CapRushDraftState,
-} from '@hoop-rush/data-contracts';
+import type { CapRushCommand, CapRushCommandResult, CommandOutcome, CapRushDraftState } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_SCHEMA_VERSION, capRushCommandResultSchema } from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
 import type { CapRushCatalogIndex } from './catalog.ts';

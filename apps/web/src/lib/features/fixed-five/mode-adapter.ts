@@ -1,17 +1,5 @@
 import type { Component } from 'svelte';
-import {
-  CLASSIC_ROLL_VERSION,
-  FIXED_FIVE_AUTOPICK_VERSION,
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  defaultFixedFiveVersionLocks,
-  fixedFiveSetupSchema,
-  fixedFiveTimeoutMsForMode,
-  type FixedFiveRoomMode,
-  type MultiplayerFormatId,
-  type MultiplayerSetup,
-} from '@hoop-rush/data-contracts';
+import { CLASSIC_ROLL_VERSION, FIXED_FIVE_AUTOPICK_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, defaultFixedFiveVersionLocks, fixedFiveSetupSchema, fixedFiveTimeoutMsForMode, type FixedFiveRoomMode, type MultiplayerFormatId, type MultiplayerSetup } from '@hoop-rush/data-contracts';
 import { ENGINE_VERSION } from '@hoop-rush/engine';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';

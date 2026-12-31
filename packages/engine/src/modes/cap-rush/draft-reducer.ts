@@ -1,57 +1,16 @@
-import type {
-  CapRushChoosePositionCommand,
-  CapRushCommand,
-  CapRushCreateDraftCommand,
-  CapRushDraftState,
-  CapRushLockLineupCommand,
-  CapRushOffer,
-  CapRushPurchaseSpinCommand,
-  CapRushRerollOfferCommand,
-  CapRushSignCardCommand,
-  CapRushSkipSpinCommand,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_HARD_LIMIT_DOLLARS,
-  CAP_RUSH_PLAYOFF_FORMULA_VERSION,
-  CAP_RUSH_REROLL_LIMIT,
-  CAP_RUSH_SCHEMA_VERSION,
-  capRushCreateDraftCommandSchema,
-  capRushDraftStateSchema,
-  capRushEmptySeasonState,
-} from '@hoop-rush/data-contracts';
+import type { CapRushChoosePositionCommand, CapRushCommand, CapRushCreateDraftCommand, CapRushDraftState, CapRushLockLineupCommand, CapRushOffer, CapRushPurchaseSpinCommand, CapRushRerollOfferCommand, CapRushSignCardCommand, CapRushSkipSpinCommand } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_PLAYOFF_FORMULA_VERSION, CAP_RUSH_REROLL_LIMIT, CAP_RUSH_SCHEMA_VERSION, capRushCreateDraftCommandSchema, capRushDraftStateSchema, capRushEmptySeasonState } from '@hoop-rush/data-contracts';
 import type { CapRushCatalogIndex } from './catalog.ts';
 import { assertCapRushCatalogSourceMatches } from './catalog.ts';
-import {
-  acceptCapRushCommand,
-  rejectCapRushCommand,
-  validateRunAndRevision,
-  type CapRushCommandEnvironment,
-  type CapRushCommandOutcome,
-} from './command-outcome.ts';
+import { acceptCapRushCommand, rejectCapRushCommand, validateRunAndRevision, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
 import { CapRushCatalogCoverageError, CapRushGenerationError } from './errors.ts';
-import {
-  assertCapRushCatalogCoverage,
-  capRushAssessSigning,
-  capRushOfferLegalCardIds,
-} from './feasibility.ts';
+import { assertCapRushCatalogCoverage, capRushAssessSigning, capRushOfferLegalCardIds } from './feasibility.ts';
 import { buildCapRushHistoricalField } from './historical-field.ts';
-import {
-  buildCapRushLeagueSchedule,
-  capRushAssignFranchise,
-  capRushLeagueFieldOf,
-} from './league-schedule.ts';
-import {
-  buildCapRushLockedInputs,
-  capRushPlayoffProfilesOf,
-  type CapRushLockSources,
-} from './lock.ts';
+import { buildCapRushLeagueSchedule, capRushAssignFranchise, capRushLeagueFieldOf } from './league-schedule.ts';
+import { buildCapRushLockedInputs, capRushPlayoffProfilesOf, type CapRushLockSources } from './lock.ts';
 import { generateCapRushOffer, generateCapRushReplacementOffer } from './offers.ts';
 import { buildCapRushSpinReceipt, capRushPayrollDollars, capRushSpinEligibility } from './spin.ts';
-import {
-  parseCapRushOfferSlice,
-  parseCapRushPickSlice,
-  parseCapRushSpinSlice,
-} from './state-slice-parse.ts';
+import { parseCapRushOfferSlice, parseCapRushPickSlice, parseCapRushSpinSlice } from './state-slice-parse.ts';
 export type CapRushDraftCommand = Extract<
   CapRushCommand,
   {

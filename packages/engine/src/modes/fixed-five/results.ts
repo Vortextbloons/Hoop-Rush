@@ -1,19 +1,7 @@
-import type {
-  FixedFiveDuelResult,
-  FixedFiveShared82Result,
-  GameResult,
-  OpponentBracket,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { FixedFiveDuelResult, FixedFiveShared82Result, GameResult, OpponentBracket, Seed } from '@hoop-rush/data-contracts';
 import { seedSchema } from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
-import {
-  FIXED_FIVE_TIEBREAK_PATH,
-  fixedFiveDuelGameSeed,
-  fixedFiveH2HSeed,
-  fixedFiveSharedGameSeed,
-  fixedFiveTiebreakWinner,
-} from './seeds.ts';
+import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveDuelGameSeed, fixedFiveH2HSeed, fixedFiveSharedGameSeed, fixedFiveTiebreakWinner } from './seeds.ts';
 import { findWeakestOpponent, h2hGameNumbersFor } from './shared82.ts';
 function assertClean(result: GameResult, label: string): void {
   const failures = checkGameResult(result);

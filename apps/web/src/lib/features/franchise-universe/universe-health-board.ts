@@ -1,24 +1,6 @@
-import type {
-  UniverseInjurySeverity,
-  UniversePlayer,
-  UniversePlayerHealth,
-  UniverseState,
-  UniverseTrainingStaffQuality,
-} from '@hoop-rush/data-contracts';
-import {
-  universeDurabilityProfile,
-  universeHealthSettingsOf,
-  universeInjurySeverityFromGames,
-  universeInjurySeverityOf,
-  universeLoadProfileFor,
-  universeTrainingProfileOf,
-} from '@hoop-rush/engine';
-import {
-  durabilityHistoryLabel,
-  healthStatusLabel,
-  healthStatusOf,
-  type HealthStatus,
-} from './universe-health-presentation.js';
+import type { UniverseInjurySeverity, UniversePlayer, UniversePlayerHealth, UniverseState, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
+import { universeDurabilityProfile, universeHealthSettingsOf, universeInjurySeverityFromGames, universeInjurySeverityOf, universeLoadProfileFor, universeTrainingProfileOf } from '@hoop-rush/engine';
+import { durabilityHistoryLabel, healthStatusLabel, healthStatusOf, type HealthStatus } from './universe-health-presentation.js';
 import { userRosterOf, userTeamOf } from './universe-presentation.js';
 
 export type MeterTone = 'positive' | 'warning' | 'negative';

@@ -1,9 +1,4 @@
-import type {
-  UniverseIncomingTradeOffer,
-  UniversePlayer,
-  UniverseState,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { UniverseIncomingTradeOffer, UniversePlayer, UniverseState, Position } from '@hoop-rush/data-contracts';
 import { rosterNeedFor } from '../offseason/market.ts';
 import { tradeIncomingRefs } from '../trade/legality.ts';
 import { universeUserTradeEvaluation } from './trade-counters.ts';

@@ -1,9 +1,5 @@
 import type { CapRushCatalogSource, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
-import {
-  adaptSourceCatalog,
-  buildCatalogIndex,
-  type SourceCatalogIndex,
-} from '../shared/catalog.ts';
+import { adaptSourceCatalog, buildCatalogIndex, type SourceCatalogIndex } from '../shared/catalog.ts';
 
 export {
   adaptSourceCatalog as adaptCapRushCatalog,

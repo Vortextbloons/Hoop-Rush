@@ -1,24 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { commandIdSchema, idSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
 import { randomUUID } from '#lib/ids.js';
-import {
-  commitRoomFallback,
-  createRealtimeRoomRegistry,
-  ensureAnonymous,
-  ensureAnonymousUser,
-  fetchRoomRows,
-  parseRoomCommandRows,
-  parseRoomCode,
-  readRoomParticipant,
-  readRoomSync,
-  resolveRoomTimeout,
-  roomPreviewFields,
-  rpcChallenge,
-  rpcCommandResult,
-  rpcRoomPayload,
-  submitRoomVerification,
-  type RoomCommandRow,
-} from '#lib/supabase-runtime.js';
+import { commitRoomFallback, createRealtimeRoomRegistry, ensureAnonymous, ensureAnonymousUser, fetchRoomRows, parseRoomCommandRows, parseRoomCode, readRoomParticipant, readRoomSync, resolveRoomTimeout, roomPreviewFields, rpcChallenge, rpcCommandResult, rpcRoomPayload, submitRoomVerification, type RoomCommandRow } from '#lib/supabase-runtime.js';
 
 export type RoomParticipantId = 'p1' | 'p2';
 

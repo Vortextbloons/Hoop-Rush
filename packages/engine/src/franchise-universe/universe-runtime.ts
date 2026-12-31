@@ -1,42 +1,14 @@
-import type {
-  UniverseCommand,
-  UniverseState,
-  ProgressionSkillFamily,
-  UniverseTrainingIntensity,
-} from '@hoop-rush/data-contracts';
+import type { UniverseCommand, UniverseState, ProgressionSkillFamily, UniverseTrainingIntensity } from '@hoop-rush/data-contracts';
 import { createUniverseFranchiseAiDriver } from './ai-experiment.ts';
-import {
-  createUniverseCoachingExperiment,
-  universeCoachingExperimentApplies,
-  universeCpuTimelineForTeam,
-} from './game-plan.ts';
+import { createUniverseCoachingExperiment, universeCoachingExperimentApplies, universeCpuTimelineForTeam } from './game-plan.ts';
 import { universeGameSeed } from './seeds.ts';
-import type {
-  UniverseRuntimeGameExperiment,
-  UniverseRuntimeHooks,
-  UniverseRuntimeProgressionPlan,
-} from './runtime-hooks.ts';
+import type { UniverseRuntimeGameExperiment, UniverseRuntimeHooks, UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { createCoachingRuntimeStats } from './systems/coaching.ts';
 import { NO_FRANCHISE_EVENTS } from './systems/events.ts';
 import { clamp, round2, teamGamesPlayed } from './systems/util.ts';
 import { repriceContractsForEra } from './systems/era-fidelity.ts';
-import {
-  advanceStaffMarket,
-  applyStaffQualityToHealthSettings,
-  createStaffMarketState,
-  hydrateStaffMarketState,
-  serializeStaffMarketState,
-  staffDevelopmentMultiplier,
-  staffPerformanceForTeam,
-  type StaffMarketState,
-} from './systems/staff-market.ts';
-import {
-  createCrisisRosterState,
-  hydrateCrisisRosterState,
-  runCrisisManagement,
-  serializeCrisisRosterState,
-  type CrisisRosterState,
-} from './systems/crisis-roster.ts';
+import { advanceStaffMarket, applyStaffQualityToHealthSettings, createStaffMarketState, hydrateStaffMarketState, serializeStaffMarketState, staffDevelopmentMultiplier, staffPerformanceForTeam, type StaffMarketState } from './systems/staff-market.ts';
+import { createCrisisRosterState, hydrateCrisisRosterState, runCrisisManagement, serializeCrisisRosterState, type CrisisRosterState } from './systems/crisis-roster.ts';
 import type { FranchiseTimeline } from '@hoop-rush/data-contracts';
 
 export interface UniverseRuntimeDriver extends UniverseRuntimeHooks {

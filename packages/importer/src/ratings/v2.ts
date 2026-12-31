@@ -1,20 +1,4 @@
-import {
-  DERIVATION_METHOD_VERSION,
-  SOURCE_VERSION,
-  THREE_POINT_RECONSTRUCTION_VERSION,
-  type Confidence,
-  type ProvenanceKind,
-  type ProvenanceMap,
-  type ReconstructedThreePointProfile,
-  type SimulationAnchors,
-  type SimulationRatings,
-  type SimulationTendencies,
-  type SummaryRatings,
-  type RatingProfile,
-  type RatingsModelArtifact,
-  type ThreePointReconstructionArtifact,
-  type PostseasonPlayerStats,
-} from '@hoop-rush/data-contracts';
+import { DERIVATION_METHOD_VERSION, SOURCE_VERSION, THREE_POINT_RECONSTRUCTION_VERSION, type Confidence, type ProvenanceKind, type ProvenanceMap, type ReconstructedThreePointProfile, type SimulationAnchors, type SimulationRatings, type SimulationTendencies, type SummaryRatings, type RatingProfile, type RatingsModelArtifact, type ThreePointReconstructionArtifact, type PostseasonPlayerStats } from '@hoop-rush/data-contracts';
 import { clamp, clampRating, clampUnitInterval, safeFloat } from '../json.ts';
 import { FIELD_AVAILABILITY } from '../config.ts';
 import { deriveRatingProfile } from './v3.ts';

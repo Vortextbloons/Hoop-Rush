@@ -1,97 +1,20 @@
 import Dexie, { type EntityTable, type Table } from 'dexie';
-import type {
-  PlayerProfile,
-  ProfileBinding,
-  ProfileGame,
-  ProfileSelection,
-} from '@hoop-rush/data-contracts';
+import type { PlayerProfile, ProfileBinding, ProfileGame, ProfileSelection } from '@hoop-rush/data-contracts';
 import { SAVE_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import { challengeRunProgressDigest } from '@hoop-rush/engine';
-import {
-  classicDraftRecordSchema,
-  type StoredClassicDraft,
-} from '../schemas/classic-draft-record.ts';
-import {
-  activeGameRowSchema,
-  activeRunCheckpointSchema,
-  checkpointFromRun,
-  completedRunIndexSchema,
-  runFromCheckpoint,
-  storedRunRecordSchema,
-  type ActiveGameAppend,
-  type ActiveRunCheckpoint,
-  type ActiveGameRow,
-  type CompletedRunIndex,
-  type StoredRunRecord,
-} from '../schemas/run-record.ts';
+import { classicDraftRecordSchema, type StoredClassicDraft } from '../schemas/classic-draft-record.ts';
+import { activeGameRowSchema, activeRunCheckpointSchema, checkpointFromRun, completedRunIndexSchema, runFromCheckpoint, storedRunRecordSchema, type ActiveGameAppend, type ActiveRunCheckpoint, type ActiveGameRow, type CompletedRunIndex, type StoredRunRecord } from '../schemas/run-record.ts';
 import type { PromoteActiveToCompletedExpectation } from '@hoop-rush/data-contracts';
-import type {
-  StoredFixedFiveActive,
-  StoredFixedFiveCommandRow,
-  StoredFixedFiveCompleted,
-  StoredFixedFiveHistoryIndex,
-  StoredFixedFivePendingResult,
-} from '../schemas/fixed-five-record.ts';
-import type {
-  StoredHavocActiveRun,
-  StoredHavocLockedInputs,
-  StoredHavocCommandRow,
-  StoredHavocCompletedRun,
-  StoredHavocGameRow,
-  StoredHavocHistoryRow,
-  StoredHavocRetainedTape,
-} from '../schemas/havoc-record.ts';
-import type {
-  StoredHavocMultiplayerActive,
-  StoredHavocMultiplayerCommandRow,
-  StoredHavocMultiplayerCompleted,
-  StoredHavocMultiplayerHistoryIndex,
-  StoredHavocMultiplayerResultRow,
-} from '../schemas/havoc-multiplayer-record.ts';
-import {
-  type StoredCapRushCommandRow,
-  type StoredCapRushDraftProgressRow,
-  type StoredCapRushGameRow,
-  type StoredCapRushHistoryRow,
-  type StoredCapRushLeagueGameRow,
-  type StoredCapRushLockedInputsRow,
-  type StoredCapRushPlaybackCursorRow,
-  type StoredCapRushPlaybackEvidenceRow,
-  type StoredCapRushPlayoffGameRow,
-  type StoredCapRushReportRow,
-} from '../schemas/cap-rush-record.ts';
-import type {
-  StoredCapRushMultiplayerActiveRow,
-  StoredCapRushMultiplayerCommandRow,
-  StoredCapRushMultiplayerCompletedRow,
-  StoredCapRushMultiplayerGameRow,
-  StoredCapRushMultiplayerHistoryRow,
-} from '../schemas/cap-rush-multiplayer-record.ts';
-import type {
-  StoredUniverseActive,
-  StoredUniverseRun,
-  StoredHotSeatScenarioRecord,
-  StoredUniverseSlotSummary,
-} from '../schemas/universe-record.ts';
+import type { StoredFixedFiveActive, StoredFixedFiveCommandRow, StoredFixedFiveCompleted, StoredFixedFiveHistoryIndex, StoredFixedFivePendingResult } from '../schemas/fixed-five-record.ts';
+import type { StoredHavocActiveRun, StoredHavocLockedInputs, StoredHavocCommandRow, StoredHavocCompletedRun, StoredHavocGameRow, StoredHavocHistoryRow, StoredHavocRetainedTape } from '../schemas/havoc-record.ts';
+import type { StoredHavocMultiplayerActive, StoredHavocMultiplayerCommandRow, StoredHavocMultiplayerCompleted, StoredHavocMultiplayerHistoryIndex, StoredHavocMultiplayerResultRow } from '../schemas/havoc-multiplayer-record.ts';
+import { type StoredCapRushCommandRow, type StoredCapRushDraftProgressRow, type StoredCapRushGameRow, type StoredCapRushHistoryRow, type StoredCapRushLeagueGameRow, type StoredCapRushLockedInputsRow, type StoredCapRushPlaybackCursorRow, type StoredCapRushPlaybackEvidenceRow, type StoredCapRushPlayoffGameRow, type StoredCapRushReportRow } from '../schemas/cap-rush-record.ts';
+import type { StoredCapRushMultiplayerActiveRow, StoredCapRushMultiplayerCommandRow, StoredCapRushMultiplayerCompletedRow, StoredCapRushMultiplayerGameRow, StoredCapRushMultiplayerHistoryRow } from '../schemas/cap-rush-multiplayer-record.ts';
+import type { StoredUniverseActive, StoredUniverseRun, StoredHotSeatScenarioRecord, StoredUniverseSlotSummary } from '../schemas/universe-record.ts';
 import { getParsedRecord, listCompletedHistory } from './support.ts';
 import { DexieProfileRepository } from './profile.ts';
-import {
-  awardChallengeGameAchievements,
-  awardChallengeSeasonAchievements,
-} from './profile-awards.ts';
-import {
-  clearStores,
-  FULL_COURT_SAVE_TABLES,
-  GAME_MODE_SAVE_TABLES,
-  HOOP_RUSH_DATABASE_STORES_V15,
-  HOOP_RUSH_DATABASE_STORES_V25,
-  HOOP_RUSH_DATABASE_STORES_V32,
-  HOOP_RUSH_DATABASE_STORES_V33,
-  HOOP_RUSH_DATABASE_STORES_V34,
-  HOOP_RUSH_DATABASE_STORES_V35,
-  HOOP_RUSH_DATABASE_STORES_V36,
-  HOOP_RUSH_DATABASE_STORES_V37,
-} from './dexie-stores.ts';
+import { awardChallengeGameAchievements, awardChallengeSeasonAchievements } from './profile-awards.ts';
+import { clearStores, FULL_COURT_SAVE_TABLES, GAME_MODE_SAVE_TABLES, HOOP_RUSH_DATABASE_STORES_V15, HOOP_RUSH_DATABASE_STORES_V25, HOOP_RUSH_DATABASE_STORES_V32, HOOP_RUSH_DATABASE_STORES_V33, HOOP_RUSH_DATABASE_STORES_V34, HOOP_RUSH_DATABASE_STORES_V35, HOOP_RUSH_DATABASE_STORES_V36, HOOP_RUSH_DATABASE_STORES_V37 } from './dexie-stores.ts';
 
 export {
   HOOP_RUSH_DATABASE_STORES,

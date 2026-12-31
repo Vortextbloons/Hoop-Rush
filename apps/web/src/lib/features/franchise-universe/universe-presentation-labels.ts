@@ -1,10 +1,4 @@
-import type {
-  HotSeatGrade,
-  UniverseTrainingIntensity,
-  LeaguePlayoffFinish,
-  StarPatienceBand,
-  TradeGmPersonality,
-} from '@hoop-rush/data-contracts';
+import type { HotSeatGrade, UniverseTrainingIntensity, LeaguePlayoffFinish, StarPatienceBand, TradeGmPersonality } from '@hoop-rush/data-contracts';
 import { roleExpectationLabel, userRosterOf } from '@hoop-rush/engine';
 
 export function playoffFinishLabel(finish: LeaguePlayoffFinish | null): string {

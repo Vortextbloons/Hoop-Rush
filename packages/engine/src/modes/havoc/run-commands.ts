@@ -1,21 +1,8 @@
-import type {
-  HavocAbandonRunCommand,
-  HavocAcceptGameCommand,
-  HavocAcceptNormalGameCommand,
-  HavocCommand,
-  HavocCompleteComparisonCommand,
-  HavocRunState,
-} from '@hoop-rush/data-contracts';
+import type { HavocAbandonRunCommand, HavocAcceptGameCommand, HavocAcceptNormalGameCommand, HavocCommand, HavocCompleteComparisonCommand, HavocRunState } from '@hoop-rush/data-contracts';
 import { HAVOC_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { HavocCommandOutcome, HavocLockSources } from './api.ts';
 import { FoldHavocAggregate } from './aggregate.ts';
-import {
-  acceptHavocCommand,
-  applyHavocDraftCommand,
-  rejectHavocCommand,
-  validateHavocRunAndRevision as validateRunAndRevision,
-  type HavocCommandEnvironment,
-} from './draft-commands.ts';
+import { acceptHavocCommand, applyHavocDraftCommand, rejectHavocCommand, validateHavocRunAndRevision as validateRunAndRevision, type HavocCommandEnvironment } from './draft-commands.ts';
 
 function isFinished(state: HavocRunState): boolean {
   return state.completionState === 'complete' || state.completionState === 'abandoned';

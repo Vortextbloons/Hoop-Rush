@@ -2,40 +2,12 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { commandIdSchema, contentHashSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  havocDigestSchema,
-} from './havoc-versions.ts';
-import {
-  havocCardIdSchema,
-  havocDraftCardSchema,
-  havocDraftOfferSchema,
-  havocOfferIdSchema,
-} from './havoc-draft.ts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, havocDigestSchema } from './havoc-versions.ts';
+import { havocCardIdSchema, havocDraftCardSchema, havocDraftOfferSchema, havocOfferIdSchema } from './havoc-draft.ts';
 import { havocClaimKeySchema } from './havoc-profile.ts';
-import {
-  leavePayloadSchema,
-  rematchConfirmPayloadSchema,
-  rematchRequestPayloadSchema,
-  roomCodeSchema,
-  roomMemberBaseShape,
-  roomMembershipSchema,
-  roomParticipantIdSchema,
-  stringVersionLockFields,
-  type SharedRoomTransport,
-} from './multiplayer-room.ts';
+import { leavePayloadSchema, rematchConfirmPayloadSchema, rematchRequestPayloadSchema, roomCodeSchema, roomMemberBaseShape, roomMembershipSchema, roomParticipantIdSchema, stringVersionLockFields, type SharedRoomTransport } from './multiplayer-room.ts';
 import { havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
-import {
-  HAVOC_CURATED_RATING_BANDS,
-  HAVOC_CURATED_RATING_BAND_NAMES,
-  HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
-  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-  HAVOC_MULTIPLAYER_SERIES_GAMES,
-  HAVOC_MULTIPLAYER_SERIES_WINS,
-  HAVOC_MULTIPLAYER_TURNS,
-  HAVOC_MULTIPLAYER_VERSION,
-} from './havoc-multiplayer-versions.ts';
+import { HAVOC_CURATED_RATING_BANDS, HAVOC_CURATED_RATING_BAND_NAMES, HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_SERIES_WINS, HAVOC_MULTIPLAYER_TURNS, HAVOC_MULTIPLAYER_VERSION } from './havoc-multiplayer-versions.ts';
 
 export const havocMultiplayerVariantSchema = z.enum(['standard', 'curated']);
 export type HavocMultiplayerVariant = z.infer<typeof havocMultiplayerVariantSchema>;

@@ -1,19 +1,4 @@
-import {
-  PLAYER_VERSION_ID_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
-  eraIdSchema,
-  franchiseIdSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonDraftCatalogSchema,
-  type SeasonDraftCandidate,
-  type SeasonDraftCatalog,
-  type SeasonDraftCatalogPool,
-} from '@hoop-rush/data-contracts';
+import { PLAYER_VERSION_ID_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, eraIdSchema, franchiseIdSchema, playerIdSchema, playerVersionId, seasonDraftCatalogSchema, type SeasonDraftCandidate, type SeasonDraftCatalog, type SeasonDraftCatalogPool } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from './season-draft.ts';
 
 export const CAP_RUSH_TEST_OVERALLS = [

@@ -374,8 +374,6 @@ export const classicAuditReportSchema = z.object({
   deterministic: z.boolean(),
   pass: z.boolean(),
 });
-export type ClassicAuditReport = z.infer<typeof classicAuditReportSchema>;
-
 export const sandboxAuditReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('sandbox audit'),
@@ -391,8 +389,6 @@ export const sandboxAuditReportSchema = z.object({
   ),
   pass: z.boolean(),
 });
-export type SandboxAuditReport = z.infer<typeof sandboxAuditReportSchema>;
-
 export const rewriteAuditReportSchema = z.object({
   schemaVersion: z.literal(1),
   command: z.literal('rewrite audit'),
@@ -411,8 +407,6 @@ export const rewriteAuditReportSchema = z.object({
   ),
   pass: z.boolean(),
 });
-export type RewriteAuditReport = z.infer<typeof rewriteAuditReportSchema>;
-
 const perfSectionSchema = z.object({
   id: z.string().min(1).max(64),
   ok: z.boolean(),
@@ -460,8 +454,6 @@ export const perfLatencyReportSchema = z.object({
   ),
   pass: z.boolean(),
 });
-export type PerfLatencyReport = z.infer<typeof perfLatencyReportSchema>;
-
 const byteStatsSchema = z.object({
   sampleCount: z.number().int().nonnegative(),
   medianBytes: z.number().nonnegative(),
@@ -514,8 +506,6 @@ export const perfUniverseReportSchema = z.object({
   }),
   baselineComparison: benchmarkBaselineComparisonSchema,
 });
-export type PerfUniverseReport = z.infer<typeof perfUniverseReportSchema>;
-
 const harnessTimingDeltaSchema = z.object({
   metric: z.string().min(1).max(64),
   label: z.string().min(1).max(128),

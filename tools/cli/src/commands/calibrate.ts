@@ -1,32 +1,9 @@
 import type { z } from 'zod';
-import {
-  checkGameResult,
-  createChallenge,
-  createEngineContext,
-  evaluateLineupStrength,
-  simulateChallenge,
-  toSimulationPlayer,
-} from '@hoop-rush/engine';
+import { checkGameResult, createChallenge, createEngineContext, evaluateLineupStrength, simulateChallenge, toSimulationPlayer } from '@hoop-rush/engine';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import {
-  POSITION_SLOTS,
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  type EraSimulationProfile,
-  type FranchiseEraPool,
-  type GameResult,
-  type GameSimulationInput,
-  type SimulationTeam,
-  playableSlotGroups,
-  slotGroupOf,
-} from '@hoop-rush/data-contracts';
+import { POSITION_SLOTS, franchiseIdSchema, idSchema, playerIdSchema, type EraSimulationProfile, type FranchiseEraPool, type GameResult, type GameSimulationInput, type SimulationTeam, playableSlotGroups, slotGroupOf } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
-import {
-  calibrationMetricSchema,
-  calibrateRunReportSchema,
-  calibrateSensitivityReportSchema,
-} from '../report-schemas.ts';
+import { calibrationMetricSchema, calibrateRunReportSchema, calibrateSensitivityReportSchema } from '../report-schemas.ts';
 import { buildInput, fixtureSeed, loadFixture, runSingleGame, UsageError } from './sim.ts';
 import { buildSensitivityFixture } from '../gen-fixtures.ts';
 import { simFixtureSchema } from '../fixture-schema.ts';

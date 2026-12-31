@@ -1,10 +1,5 @@
 import type { EraSimulationProfile, LeagueRecord, Seed } from '@hoop-rush/data-contracts';
-import {
-  leagueWorkerMessageSchema,
-  leagueWorkerRequestSchema,
-  type LeagueWorkerMessage,
-  type OpponentBracketCore,
-} from '@hoop-rush/data-contracts';
+import { leagueWorkerMessageSchema, leagueWorkerRequestSchema, type LeagueWorkerMessage, type OpponentBracketCore } from '@hoop-rush/data-contracts';
 import { newRequestId } from '#lib/ids.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import { StreamingWorkerRunner } from '#lib/workers/streaming-worker.js';

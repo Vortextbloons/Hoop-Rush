@@ -1,22 +1,10 @@
-import type {
-  ClassicDraftCatalog,
-  ClassicDraftState,
-  FixedFiveRoomMode,
-  PlayerId,
-  Seed,
-  SlotIndex,
-} from '@hoop-rush/data-contracts';
+import type { ClassicDraftCatalog, ClassicDraftState, FixedFiveRoomMode, PlayerId, Seed, SlotIndex } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement } from '../../domain/lineup.ts';
 import { classicRollCandidates } from '../classic/draft.ts';
 import { createRng } from '../../sim/rng.ts';
 import { fixedFiveAutopickSeed, fixedFiveAutopickSeedPath } from './seeds.ts';
-import {
-  enumerateSandboxSafeMoves,
-  selectionKeepsFeasibility,
-  type FixedFiveCandidate,
-  type SandboxBuilderState,
-} from './sandbox-builder.ts';
+import { enumerateSandboxSafeMoves, selectionKeepsFeasibility, type FixedFiveCandidate, type SandboxBuilderState } from './sandbox-builder.ts';
 import type { DuelDraftState } from './duel.ts';
 import { sandboxDuelPicker, type SandboxDuelState } from './sandbox-duel.ts';
 export interface ClassicSafeMove {

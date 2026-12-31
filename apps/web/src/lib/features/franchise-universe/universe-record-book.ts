@@ -1,10 +1,4 @@
-import type {
-  UniversePlayerGameRecordCategory,
-  UniverseSeasonGameRecord,
-  UniverseSeasonPlayerGameRecord,
-  UniverseSeasonRecordBook,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayerGameRecordCategory, UniverseSeasonGameRecord, UniverseSeasonPlayerGameRecord, UniverseSeasonRecordBook, UniverseState } from '@hoop-rush/data-contracts';
 import { buildUniverseSeasonRecordBook, universeRegularStatsRows } from '@hoop-rush/engine';
 
 export type RecordBookGameKey =

@@ -1,32 +1,8 @@
-import {
-  FULL_COURT_LINEUP_SUMMARY_VERSION,
-  FULL_COURT_MAX_GAME_LINEUP_FACTS,
-  FULL_COURT_MAX_GAME_LINEUP_PAIRS,
-  type FullCourtGameLineups,
-  type FullCourtSeasonScore,
-} from '@hoop-rush/data-contracts';
-import type {
-  FullCourtGameLineupFacts,
-  FullCourtGameResult,
-  FullCourtLineupFactRow,
-  FullCourtLineupPairFactRow,
-  FullCourtPlayerLine,
-  FullCourtTapeEvent,
-} from './game.ts';
+import { FULL_COURT_LINEUP_SUMMARY_VERSION, FULL_COURT_MAX_GAME_LINEUP_FACTS, FULL_COURT_MAX_GAME_LINEUP_PAIRS, type FullCourtGameLineups } from '@hoop-rush/data-contracts';
+import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtLineupFactRow, FullCourtLineupPairFactRow, FullCourtPlayerLine, FullCourtTapeEvent } from './game.ts';
 import { checkFullCourtGameResult } from './game.ts';
 import { round1 } from '../domain/math.ts';
-import {
-  addLineupTotals,
-  applyLineupPairDeltas,
-  emptyLineupTotals,
-  lineupFactKey,
-  lineupPairAccumulatorFor,
-  lineupPairFactOf,
-  lineupPossessions,
-  rawLineupNetRatingPer100,
-  type FullCourtLineupPairAccumulator,
-  type FullCourtLineupRowAccumulator,
-} from './lineup-facts.ts';
+import { addLineupTotals, applyLineupPairDeltas, emptyLineupTotals, lineupFactKey, lineupPairAccumulatorFor, lineupPairFactOf, lineupPossessions, rawLineupNetRatingPer100, type FullCourtLineupPairAccumulator, type FullCourtLineupRowAccumulator } from './lineup-facts.ts';
 
 export const FULL_COURT_LINEUP_SAMPLE_POSSESSIONS = 100;
 
@@ -34,48 +10,7 @@ export type FullCourtReportSide = 'home' | 'away';
 
 function oppositeSide(side: FullCourtReportSide): FullCourtReportSide {
   return side === 'home' ? 'away' : 'home';
-}
-
-type FullCourtScoreLike = Pick<FullCourtSeasonScore, 'homeTeamId' | 'awayTeamId' | 'outcome'>;
-
-export interface FullCourtUserGameView {
-  readonly userSide: FullCourtReportSide;
-  readonly opponentTeamId: string;
-  readonly userPoints: number;
-  readonly opponentPoints: number;
-  readonly won: boolean | null;
-}
-
-export function fullCourtUserGameView(
-  score: FullCourtScoreLike,
-  userTeamId: string,
-): FullCourtUserGameView {
-  const userSide: FullCourtReportSide = score.homeTeamId === userTeamId ? 'home' : 'away';
-  const opponentTeamId = userSide === 'home' ? score.awayTeamId : score.homeTeamId;
-  if (score.outcome.kind === 'played') {
-    const userPoints = userSide === 'home' ? score.outcome.homePoints : score.outcome.awayPoints;
-    const opponentPoints =
-      userSide === 'home' ? score.outcome.awayPoints : score.outcome.homePoints;
-    return {
-      userSide,
-      opponentTeamId,
-      userPoints,
-      opponentPoints,
-      won: userPoints > opponentPoints,
-    };
-  }
-  const userForfeit = score.outcome.losingSides.includes(userSide);
-  const opponentForfeit = score.outcome.losingSides.includes(oppositeSide(userSide));
-  return {
-    userSide,
-    opponentTeamId,
-    userPoints: 0,
-    opponentPoints: 0,
-    won: userForfeit ? (opponentForfeit ? null : false) : true,
-  };
-}
-
-export function fullCourtLineupKey(playerIds: readonly string[]): string {
+}export function fullCourtLineupKey(playerIds: readonly string[]): string {
   if (playerIds.length === 0) throw new Error('Full Court lineup requires at least one player');
   if (new Set(playerIds).size !== playerIds.length) {
     throw new Error('Full Court lineup repeats a player');
@@ -720,20 +655,6 @@ export function buildFullCourtGameReport(
 ): FullCourtGameReport {
   return input.kind === 'played' ? playedReport(input, options) : forfeitReport(input);
 }
-
-export function buildFullCourtGameLineups(
-  input: FullCourtPlayedGameInput,
-  options: FullCourtLineupFactsOptions = {},
-): FullCourtGameLineups {
-  const maxLineups = lineupCapOf(options);
-  const threshold = sampleThresholdOf(options);
-  checkedPlayedResult(input.result, input.gameId);
-  const pairRows = new Map<string, PairAccumulator>();
-  const rowsBySide = verifiedTapeRows(input.result, input.tape, input.gameId, pairRows);
-  const pairs: FullCourtLineupPairFactRow[] = [...pairRows.values()].map(lineupPairFactOf);
-  return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, pairs);
-}
-
 export function buildFullCourtGameLineupsFromFacts(
   input: FullCourtPlayedGameFactsInput,
   options: FullCourtLineupFactsOptions = {},

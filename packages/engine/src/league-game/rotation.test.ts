@@ -1,35 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
-import {
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_FATIGUE_STEPS,
-  FULL_COURT_HARD_CAP_BUFFER_SECONDS,
-  FULL_COURT_MAX_PLAYER_SECONDS,
-  FULL_COURT_MAX_ROSTER,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_PACE_DEVIATION_SECONDS,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-  FULL_COURT_SEVERE_FATIGUE_ENERGY,
-  FULL_COURT_TIRED_ENERGY,
-  FullCourtSetupError,
-  drainedEnergy,
-  fatigueLevelOf,
-  fatiguePenaltyOf,
-  fatiguedPlayer,
-  fullCourtHardCapReached,
-  isClosingWindow,
-  planSubstitution,
-  projectFullCourtRotation,
-  recoveredEnergy,
-  resolveRotationPlan,
-  staminaProfileOf,
-  type FullCourtRotationContext,
-  type FullCourtRotationPlan,
-  type FullCourtRotationPlanInput,
-  type FullCourtRotationSnapshot,
-  type FullCourtSetupErrorCode,
-} from './rotation.ts';
+import { FULL_COURT_FOUL_LIMIT, FULL_COURT_FATIGUE_STEPS, FULL_COURT_HARD_CAP_BUFFER_SECONDS, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, drainedEnergy, fatigueLevelOf, fatiguePenaltyOf, fatiguedPlayer, fullCourtHardCapReached, isClosingWindow, isGarbageTimeWindow, planSubstitution, projectFullCourtRotation, recoveredEnergy, resolveRotationPlan, staminaProfileOf, type FullCourtRotationContext, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationSnapshot, type FullCourtSetupErrorCode } from './rotation.ts';
 import { fullCourtTestPlayer, fullCourtTestRoster } from './game-test-support.ts';
 
 function expectSetupError(run: () => unknown, code: FullCourtSetupErrorCode): void {
@@ -678,6 +649,33 @@ describe('substitution decisions', () => {
     expect(isClosingWindow({ ...CLOSING, period: 2 })).toBe(false);
     expect(isClosingWindow({ ...CLOSING, scoreMargin: 25 })).toBe(false);
     expect(isClosingWindow({ ...CLOSING, period: 4, scoreMargin: 25 })).toBe(true);
+  });
+
+  it('empties the bench in a decided fourth quarter instead of closing with starters', () => {
+    const garbage: FullCourtRotationContext = {
+      globalSeconds: 2580,
+      period: 3,
+      periodSecondsRemaining: 300,
+      scoreMargin: 24,
+    };
+    expect(isGarbageTimeWindow(garbage)).toBe(true);
+    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 19 })).toBe(false);
+    expect(isGarbageTimeWindow({ ...garbage, periodSecondsRemaining: 361 })).toBe(false);
+    expect(isGarbageTimeWindow({ ...garbage, period: 2 })).toBe(false);
+
+    const plan = resolveRotationPlan(fullCourtTestRoster('garbage-time', 8));
+    const decision = planSubstitution(snapshotOfPlan(plan), garbage);
+    expect(decision.kind).toBe('swap');
+    if (decision.kind === 'swap') {
+      expect(decision.reason).toBe('garbage-time');
+      expect(plan.startingSlots).toContain(decision.outIndex);
+      expect(plan.startingSlots).not.toContain(decision.inIndex);
+    }
+
+    // Same margin earlier in the quarter is not garbage time yet.
+    expect(
+      planSubstitution(snapshotOfPlan(plan), { ...garbage, periodSecondsRemaining: 400 }).kind,
+    ).toBe('none');
   });
 
   it('keeps the pace threshold generous enough for a 48-minute game', () => {

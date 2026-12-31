@@ -4,39 +4,12 @@ import { idSchema, seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { havocTeamInputSchema } from './havoc-game.ts';
 import { capRushCatalogSourceSchema, capRushPayrollStatusSchema } from './cap-rush-versions.ts';
-import {
-  capRushFranchiseAssignmentSchema,
-  capRushFrozenOpponentSchema,
-  capRushHighestPaidTargetSchema,
-  capRushLockedPickSchema,
-} from './cap-rush-lock.ts';
-import {
-  CAP_RUSH_CONFERENCE_GAMES,
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_TAKEOVER_TEAMS,
-  capRushAlignmentOf,
-  capRushConferenceStandingsSchema,
-  capRushLeagueGameSchema,
-  capRushLeagueScheduleEntrySchema,
-} from './cap-rush-league.ts';
-import {
-  capRushConferenceSeriesSchema,
-  capRushFinalsMvpSchema,
-  capRushPostseasonUserOutcomeSchema,
-} from './cap-rush-postseason.ts';
+import { capRushFranchiseAssignmentSchema, capRushFrozenOpponentSchema, capRushHighestPaidTargetSchema, capRushLockedPickSchema } from './cap-rush-lock.ts';
+import { CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, CAP_RUSH_TAKEOVER_TEAMS, capRushAlignmentOf, capRushConferenceStandingsSchema, capRushLeagueGameSchema, capRushLeagueScheduleEntrySchema } from './cap-rush-league.ts';
+import { capRushConferenceSeriesSchema, capRushFinalsMvpSchema, capRushPostseasonUserOutcomeSchema } from './cap-rush-postseason.ts';
 import { capRushSpinReceiptSchema } from './cap-rush-spin.ts';
 import { capRushPlayoffPerformanceSchema } from './cap-rush-playoff.ts';
-import {
-  CAP_RUSH_MULTIPLAYER_BLOCK_COUNT,
-  CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS,
-  CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION,
-  CAP_RUSH_MULTIPLAYER_REPORT_VERSION,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  capRushMultiplayerBlockChoiceSchema,
-  capRushMultiplayerSeatIdSchema,
-  capRushMultiplayerVariantSchema,
-  capRushMultiplayerVersionLocksSchema,
-} from './cap-rush-multiplayer-versions.ts';
+import { CAP_RUSH_MULTIPLAYER_BLOCK_COUNT, CAP_RUSH_MULTIPLAYER_HARD_LIMIT_DOLLARS, CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION, CAP_RUSH_MULTIPLAYER_REPORT_VERSION, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerBlockChoiceSchema, capRushMultiplayerSeatIdSchema, capRushMultiplayerVariantSchema, capRushMultiplayerVersionLocksSchema } from './cap-rush-multiplayer-versions.ts';
 
 export const capRushMultiplayerSeatLockSchema = z.object({
   seat: capRushMultiplayerSeatIdSchema,
@@ -230,19 +203,7 @@ export const capRushMultiplayerReportSchema = z.object({
   finalsMvp: capRushFinalsMvpSchema.nullable(),
   completedAtIso: z.iso.datetime(),
 });
-export type CapRushMultiplayerReport = z.infer<typeof capRushMultiplayerReportSchema>;
-
-export const capRushMultiplayerCheckpointSchema = z.object({
-  revision: z.number().int().nonnegative(),
-  commandCount: z.number().int().nonnegative(),
-  stateDigest: z.string().min(1).max(64),
-  acceptedThroughSlot: z.number().int().min(0).max(CAP_RUSH_CONFERENCE_GAMES_PER_TEAM),
-  gamesDigest: z.string().min(1).max(64),
-  standingsDigest: z.string().min(1).max(64).nullable(),
-});
-export type CapRushMultiplayerCheckpoint = z.infer<typeof capRushMultiplayerCheckpointSchema>;
-
-export const capRushMultiplayerOutcomeSchema = z.object({
+export type CapRushMultiplayerReport = z.infer<typeof capRushMultiplayerReportSchema>;export const capRushMultiplayerOutcomeSchema = z.object({
   championTeamId: z.string().min(1).max(64),
   completedAtIso: z.iso.datetime(),
 });

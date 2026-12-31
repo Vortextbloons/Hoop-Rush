@@ -1,10 +1,5 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
-import {
-  universeAutomationSettingsOf,
-  universePhaseDescriptor,
-  offseasonPrimaryActionOf,
-  regularSeasonPacingOf,
-} from '@hoop-rush/engine';
+import { universeAutomationSettingsOf, universePhaseDescriptor, offseasonPrimaryActionOf, regularSeasonPacingOf } from '@hoop-rush/engine';
 import type { UniverseController } from './universe-controller.svelte.js';
 
 export interface UniversePrimaryAction {

@@ -1,31 +1,7 @@
-import {
-  UNIVERSE_MAX_HISTORY_SEASONS,
-  universeReportCardSchema,
-  type UniversePlayerLeader,
-  type UniverseReportCard,
-  type UniverseSeasonArchive,
-  type UniverseState,
-  type UniverseStandingRow,
-  type HotSeatScoreComponent,
-  type StarPlayoffResult,
-} from '@hoop-rush/data-contracts';
-import {
-  buildUniverseAwardsView,
-  ensureUniverseAwardsLocks,
-  universeRegularStatsRows,
-} from './awards.ts';
+import { UNIVERSE_MAX_HISTORY_SEASONS, universeReportCardSchema, type UniversePlayerLeader, type UniverseReportCard, type UniverseSeasonArchive, type UniverseState, type UniverseStandingRow, type HotSeatScoreComponent, type StarPlayoffResult } from '@hoop-rush/data-contracts';
+import { buildUniverseAwardsView, ensureUniverseAwardsLocks, universeRegularStatsRows } from './awards.ts';
 import { computeUniverseStandings } from './projections.ts';
-import {
-  addUniverseCareerTotals,
-  applyHotSeatMandateGradePolicy,
-  buildUniverseCapSummary,
-  collectUniverseRunMetrics,
-  describeTradePieces,
-  draftLedgerStats,
-  evaluateHotSeatMandate,
-  universeArchiveTotalsOf,
-  tradeLedgerStats,
-} from './insights.ts';
+import { addUniverseCareerTotals, applyHotSeatMandateGradePolicy, buildUniverseCapSummary, collectUniverseRunMetrics, describeTradePieces, draftLedgerStats, evaluateHotSeatMandate, universeArchiveTotalsOf, tradeLedgerStats } from './insights.ts';
 import { hotSeatDisplayDollars } from './variants/hot-seat/scenarios/economics.ts';
 import { buildUniverseSeasonRecordBook } from './records.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';

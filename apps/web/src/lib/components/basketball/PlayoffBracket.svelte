@@ -1478,7 +1478,7 @@
   }
 
   @media (min-width: 1024px) {
-    @container (min-width: 55.01rem) {
+    @container (min-width: 72.01rem) {
       .bracket .mobile-toolbar {
         display: none;
       }

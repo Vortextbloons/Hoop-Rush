@@ -1,18 +1,5 @@
-import type {
-  CapRushConference,
-  CapRushConferenceStandings,
-  CapRushConferenceTable,
-  CapRushLeagueStandingsEntry,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_CONFERENCE_GAMES,
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  NBA_CONFERENCE_PLAYOFF_TEAMS,
-  CAP_RUSH_LEAGUE_VERSION,
-  CAP_RUSH_TAKEOVER_TEAMS,
-  capRushConferenceStandingsSchema,
-  capRushDivisionSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushConference, CapRushConferenceStandings, CapRushConferenceTable, CapRushLeagueStandingsEntry } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, NBA_CONFERENCE_PLAYOFF_TEAMS, CAP_RUSH_LEAGUE_VERSION, CAP_RUSH_TAKEOVER_TEAMS, capRushConferenceStandingsSchema, capRushDivisionSchema } from '@hoop-rush/data-contracts';
 import { ratioCompare } from '../../league/tiebreak.ts';
 import { finalsHomeCourtOf, headToHeadWinsOf } from '../../league/playoffs.ts';
 import { buildNbaConferenceStandings, type TeamTotals } from '../../league/standings.ts';

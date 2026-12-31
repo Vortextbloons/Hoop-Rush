@@ -1,15 +1,7 @@
 import { HIGH_USAGE } from './runtime-test-support.ts';
 import { RIM_ATTACK } from './runtime-test-support.ts';
 import { describe, expect, it } from 'bun:test';
-import type {
-  HavocBattleEvent,
-  HavocBattleInput,
-  HavocTeamInput,
-  Position,
-  Seed,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleEvent, HavocBattleInput, HavocTeamInput, Position, Seed, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
 import { havocBattleInputSchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
 import { buildHavocLockedInputs } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';

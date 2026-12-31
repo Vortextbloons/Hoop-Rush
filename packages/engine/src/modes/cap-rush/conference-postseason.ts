@@ -1,26 +1,6 @@
-import type {
-  CapRushConferencePostseason,
-  CapRushConferenceStandings,
-  CapRushConferenceSeries,
-  CapRushFinalsMvp,
-  CapRushLeagueStandingsEntry,
-  CapRushPlayoffGamePlan,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  NBA_PLAYOFF_ROUNDS,
-  capRushPlayoffSeriesId,
-  capRushSeriesConferenceOf,
-  capRushSeriesComplete,
-  capRushSeriesWins,
-  capRushSeriesWinner,
-} from '@hoop-rush/data-contracts';
-import {
-  advancePlayoffRound,
-  openingSeries,
-  playoffSeriesFields,
-  playoffSeriesForTeam,
-} from '../../league/playoffs.ts';
+import type { CapRushConferencePostseason, CapRushConferenceStandings, CapRushConferenceSeries, CapRushFinalsMvp, CapRushLeagueStandingsEntry, CapRushPlayoffGamePlan, Seed } from '@hoop-rush/data-contracts';
+import { NBA_PLAYOFF_ROUNDS, capRushPlayoffSeriesId, capRushSeriesConferenceOf, capRushSeriesComplete, capRushSeriesWins, capRushSeriesWinner } from '@hoop-rush/data-contracts';
+import { advancePlayoffRound, openingSeries, playoffSeriesFields, playoffSeriesForTeam } from '../../league/playoffs.ts';
 import { capRushFinalsMvpOf, capRushNextPlayoffGamePlan } from './playoff-shared.ts';
 import { capRushFinalsHomeCourtOf } from './conference-standings.ts';
 

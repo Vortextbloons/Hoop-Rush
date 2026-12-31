@@ -1,19 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  STAR_PATIENCE_CONTENT_MIN,
-  STAR_PATIENCE_EXTENSION_REFUSAL_MIN,
-  STAR_PATIENCE_RESTLESS_MIN,
-  starPatienceEventSchema,
-} from '@hoop-rush/data-contracts';
-import {
-  STAR_PATIENCE_BAND_LABELS,
-  buildStarPatienceStressTest,
-  evaluateStarPatienceCheck,
-  evaluateStarPatienceSeason,
-  isExtensionRefused,
-  patienceBandFor,
-  runStarPatienceTimeline,
-} from './index.ts';
+import { STAR_PATIENCE_CONTENT_MIN, STAR_PATIENCE_EXTENSION_REFUSAL_MIN, STAR_PATIENCE_RESTLESS_MIN, starPatienceEventSchema } from '@hoop-rush/data-contracts';
+import { STAR_PATIENCE_BAND_LABELS, buildStarPatienceStressTest, evaluateStarPatienceCheck, evaluateStarPatienceSeason, isExtensionRefused, patienceBandFor, runStarPatienceTimeline } from './index.ts';
 import type { ProjectedRole } from './motivation.ts';
 
 const STAR_ROLE: ProjectedRole = {

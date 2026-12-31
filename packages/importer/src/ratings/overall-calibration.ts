@@ -1,19 +1,7 @@
 import { createHash } from 'node:crypto';
 import { join, resolve } from 'node:path';
 import { z } from 'zod';
-import {
-  COHORT_NORMALIZATION_VERSION,
-  RATING_MODEL_VERSION,
-  RATINGS_VERSION,
-  overallBandForPercentile,
-  overallScaleSchema,
-  ratingsModelArtifactSchema,
-  type OverallScale,
-  recognitionPriorsSchema,
-  individualHonorSchema,
-  type IndividualHonor,
-  type RecognitionPriors,
-} from '@hoop-rush/data-contracts';
+import { COHORT_NORMALIZATION_VERSION, RATING_MODEL_VERSION, RATINGS_VERSION, overallBandForPercentile, overallScaleSchema, ratingsModelArtifactSchema, type OverallScale } from '@hoop-rush/data-contracts';
 import { NBA_ROOT, PUBLIC_DATA, REPO_ROOT, DEFAULT_SEASONS } from '../config.ts';
 import { readJson, writeJsonRetry } from '../json.ts';
 import { DEFAULT_RATINGS_MODEL_ARTIFACT } from './artifact.ts';
@@ -21,13 +9,7 @@ import { derivePlayerRecord } from './v2.ts';
 import { eraAdjustmentFor } from './v3.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
 import { loadEvidenceMap, seasonContext } from './compute.ts';
-import {
-  loadOverallEvidence,
-  loadOverallTracking,
-  loadPostseasonEvidence,
-  loadTeamRecords,
-  observedTeamRecord,
-} from './overall-evidence.ts';
+import { loadOverallEvidence, loadOverallTracking, loadPostseasonEvidence, loadTeamRecords, observedTeamRecord } from './overall-evidence.ts';
 import { primaryPositionForSource } from '../positions/normalize.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 
@@ -59,61 +41,6 @@ const referenceRosterSchema = z.looseObject({
   weightLbs: z.number().nullable().optional(),
   age: z.number().nullable().optional(),
 });
-export function fitRecognitionPriors(
-  samples: readonly {
-    key: string;
-    score: number;
-    defense: number;
-    honors: readonly IndividualHonor[];
-  }[],
-): RecognitionPriors {
-  const byKey = new Map<string, (typeof samples)[number]>();
-  for (const sample of samples) {
-    const previous = byKey.get(sample.key);
-    if (
-      previous &&
-      (previous.score !== sample.score ||
-        previous.defense !== sample.defense ||
-        [...previous.honors].sort().join(',') !== [...sample.honors].sort().join(','))
-    )
-      throw new Error(`conflicting recognition reference season ${sample.key}`);
-    byKey.set(sample.key, sample);
-  }
-  const unique = [...byKey.values()].sort((a, b) => a.key.localeCompare(b.key));
-  const mean = (values: readonly number[]) =>
-    values.reduce((sum, value) => sum + value, 0) / values.length;
-  const variance = (values: readonly number[]) => {
-    const center = mean(values);
-    return (
-      values.reduce((sum, value) => sum + (value - center) ** 2, 0) / Math.max(1, values.length - 1)
-    );
-  };
-  const entries: RecognitionPriors['entries'] = {};
-  for (const honor of individualHonorSchema.options) {
-    const values = unique
-      .filter((sample) => sample.honors.includes(honor))
-      .map((sample) => (honor.startsWith('DEF') ? sample.defense : sample.score));
-    if (values.length >= 2)
-      entries[honor] = {
-        mean: mean(values),
-        variance: Math.max(1, variance(values)),
-        sampleCount: values.length,
-      };
-  }
-  return recognitionPriorsSchema.parse({
-    version: 'recognition-priors-v1',
-    referenceStandardDeviation: Math.sqrt(
-      Math.max(1, variance(unique.map((sample) => sample.score))),
-    ),
-    population: {
-      mean: mean(unique.map((sample) => sample.score)),
-      variance: Math.max(1, variance(unique.map((sample) => sample.score))),
-      sampleCount: unique.length,
-    },
-    entries,
-  });
-}
-
 export function buildOverallScale(
   samples: readonly { key: string; score: number }[],
   reference: Partial<OverallScale['reference']> = {},
@@ -321,6 +248,12 @@ export function calibrateOverallScale(
     modelVersion: RATING_MODEL_VERSION,
     ratingsVersion: RATINGS_VERSION,
     overallScale: scale,
+    generatedAt: '2026-11-12T00:00:00.000Z',
+  });
+  writeJsonRetry(output, artifact);
+  return scale;
+}
+  overallScale: scale,
     generatedAt: '2026-11-12T00:00:00.000Z',
   });
   writeJsonRetry(output, artifact);

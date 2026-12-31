@@ -1,15 +1,6 @@
-import type {
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-  HavocHomeAway,
-  HavocParticipantKind,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocHomeAway, HavocParticipantKind } from '@hoop-rush/data-contracts';
 import type { SideIndex } from '../../../sim/recorder.ts';
-import {
-  BATTLE_EVENT_KIND_NAMES,
-  BATTLE_EVENT_KINDS,
-} from '../../../sim/wasm/possession-layout.gen.ts';
+import { BATTLE_EVENT_KIND_NAMES, BATTLE_EVENT_KINDS } from '../../../sim/wasm/possession-layout.gen.ts';
 
 export type AuditHandle = string | number;
 export type AuditSide = string | number;

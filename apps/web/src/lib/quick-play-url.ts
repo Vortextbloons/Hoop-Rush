@@ -1,17 +1,5 @@
-import type {
-  HoopRushManifest,
-  PlayersIndex,
-  PlayersIndexEntry,
-  RunPlayerSelection,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  eraIdSchema,
-  franchiseIdSchema,
-  LINEUP_STRUCTURE,
-  playerIdSchema,
-  seedSchema,
-} from '@hoop-rush/data-contracts';
+import type { HoopRushManifest, PlayersIndex, PlayersIndexEntry, RunPlayerSelection, Seed } from '@hoop-rush/data-contracts';
+import { eraIdSchema, franchiseIdSchema, LINEUP_STRUCTURE, playerIdSchema, seedSchema } from '@hoop-rush/data-contracts';
 import { validateLineup } from '@hoop-rush/engine/domain';
 import { randomHex } from '#lib/ids.js';
 export interface QuickPlayUrlState {

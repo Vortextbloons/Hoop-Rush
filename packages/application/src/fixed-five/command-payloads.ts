@@ -1,16 +1,4 @@
-import {
-  playerVersionId,
-  type FixedFiveCommand,
-  type FixedFiveCommandPayload,
-  type FixedFiveDuelGameOutput,
-  type FixedFiveParticipantId,
-  type FixedFiveRoomMode,
-  type FixedFiveRoomPhase,
-  type FixedFiveRoomSnapshot,
-  type FixedFiveShared82H2HGameOutput,
-  type PlayersIndexEntry,
-  type SlotIndex,
-} from '@hoop-rush/data-contracts';
+import { playerVersionId, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveDuelGameOutput, type FixedFiveParticipantId, type FixedFiveRoomMode, type FixedFiveRoomPhase, type FixedFiveRoomSnapshot, type FixedFiveShared82H2HGameOutput, type PlayersIndexEntry, type SlotIndex } from '@hoop-rush/data-contracts';
 import { computeDueAutopick, isFixedFiveDraftTurn, type DraftReplay } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import type { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';

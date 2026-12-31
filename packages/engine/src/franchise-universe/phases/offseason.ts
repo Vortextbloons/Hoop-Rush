@@ -1,27 +1,9 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  type UniverseContract,
-  type UniversePlayer,
-  type UniverseState,
-  type OffseasonExtension,
-  type OffseasonOptionDecision,
-  type OffseasonSigning,
-  type PlayerId,
-} from '@hoop-rush/data-contracts';
-import {
-  CONTENT_BIRD_INCUMBENT_POLICY,
-  contractYearlySalariesFor,
-  isNoTradeClauseEligible,
-  runOffseasonFreeAgency,
-} from '../../offseason/index.ts';
+import { UNIVERSE_MAX_ROSTER_SIZE, type UniverseContract, type UniversePlayer, type UniverseState, type OffseasonExtension, type OffseasonOptionDecision, type OffseasonSigning, type PlayerId } from '@hoop-rush/data-contracts';
+import { CONTENT_BIRD_INCUMBENT_POLICY, contractYearlySalariesFor, isNoTradeClauseEligible, runOffseasonFreeAgency } from '../../offseason/index.ts';
 import { ensureUniverseAwardsLocks } from '../awards.ts';
 import { toTradeGmAssignments, toTradeLeagueSnapshot } from '../projections.ts';
 import { ensureHealthForRoster } from './game-sim.ts';
-import {
-  applyUniverseStarPatience,
-  universePatienceAfterTeamMove,
-  universePlayoffResultsByTeam,
-} from '../patience.ts';
+import { applyUniverseStarPatience, universePatienceAfterTeamMove, universePlayoffResultsByTeam } from '../patience.ts';
 import { runUniverseOffseasonAiTrades } from '../ai-gm.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { universeOffseasonSeed } from '../seeds.ts';

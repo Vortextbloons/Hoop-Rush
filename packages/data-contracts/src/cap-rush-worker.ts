@@ -5,16 +5,8 @@ import { idSchema } from './ids.ts';
 import { capRushGameSummarySchema } from './cap-rush-season.ts';
 import { capRushLockedInputsSchema } from './cap-rush-lock.ts';
 import { capRushLeagueGameSchema } from './cap-rush-league.ts';
-import {
-  capRushPlayoffGamePlanSchema,
-  capRushStoredPlayoffGameSchema,
-} from './cap-rush-postseason.ts';
-import {
-  havocGameAuditSchema,
-  havocGameInputSchema,
-  havocGameResultSchema,
-  havocGameTapeSchema,
-} from './havoc-game.ts';
+import { capRushPlayoffGamePlanSchema, capRushStoredPlayoffGameSchema } from './cap-rush-postseason.ts';
+import { havocGameAuditSchema, havocGameInputSchema, havocGameResultSchema, havocGameTapeSchema } from './havoc-game.ts';
 import { havocBattleInputSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import { workerEnvelopeShape } from './command-envelope.ts';
 

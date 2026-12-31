@@ -1,9 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import {
-  hoopRushManifestSchema,
-  type CoverageSummary,
-  type HoopRushManifest,
-} from '@hoop-rush/data-contracts';
+import { hoopRushManifestSchema, type CoverageSummary, type HoopRushManifest } from '@hoop-rush/data-contracts';
 import { FIELD_AVAILABILITY } from '@hoop-rush/importer';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { DEFAULT_MANIFEST } from './data-loader.ts';

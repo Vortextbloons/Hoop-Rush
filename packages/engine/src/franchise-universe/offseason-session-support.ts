@@ -1,36 +1,12 @@
-import type {
-  FranchiseId,
-  UniverseOffseasonFreeAgent,
-  UniverseNegotiation,
-  UniverseOffseasonState,
-  UniversePlayer,
-  UniverseRoleExpectation,
-  UniverseRolePromise,
-  UniverseState,
-  OffseasonContractOffer,
-  OffseasonContractOption,
-  OffseasonContractType,
-  OffseasonWave,
-  TradePlayer,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseOffseasonFreeAgent, UniverseNegotiation, UniverseOffseasonState, UniversePlayer, UniverseRoleExpectation, UniverseRolePromise, UniverseState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonWave, TradePlayer } from '@hoop-rush/data-contracts';
 import { fnv1a32, hex32 } from '../sim/rng.ts';
-import {
-  ROLE_PROMISE_TEMPLATES,
-  buildOffseasonCapSheet,
-  expectedMarketSalaryDollars,
-  isOneTimeOffseasonTool,
-  motivationForPlayer,
-} from '../offseason/index.ts';
+import { ROLE_PROMISE_TEMPLATES, buildOffseasonCapSheet, expectedMarketSalaryDollars, isOneTimeOffseasonTool, motivationForPlayer } from '../offseason/index.ts';
 import type { RoleRosterPlayer } from '../offseason/index.ts';
 import { birdRightsCapHoldDollarsFor, waveForOverall } from '../offseason/market.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { universeOffseasonSeed } from './seeds.ts';
 import { deadMoneyDueThisSeason, rosterSlotOf } from './roster.ts';
-import {
-  activeHardCapLockForTeam,
-  applyActiveFrozenPickToCapSheet,
-  applyHardCapLockToCapSheet,
-} from './hard-cap.ts';
+import { activeHardCapLockForTeam, applyActiveFrozenPickToCapSheet, applyHardCapLockToCapSheet } from './hard-cap.ts';
 import { clamp, compareIds } from './util.ts';
 
 export function _standardSlotCountFor(state: UniverseState, teamId: string): number {

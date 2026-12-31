@@ -1,24 +1,7 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import {
-  LINEUP_STRUCTURE,
-  SAVE_SCHEMA_VERSION,
-  type ClassicDraftState,
-  type EraSimulationProfile,
-  type LeagueRecord,
-  type OpponentBracket,
-  type PeakPlayerSeason,
-  type RunPlayerSelection,
-  type Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  classic,
-  createChallenge,
-  createEngineContext,
-  deriveAttemptSeed,
-  toSimulationPlayer,
-  type ChallengeCreation,
-} from '@hoop-rush/engine';
+import { LINEUP_STRUCTURE, SAVE_SCHEMA_VERSION, type ClassicDraftState, type EraSimulationProfile, type LeagueRecord, type OpponentBracket, type PeakPlayerSeason, type RunPlayerSelection, type Seed } from '@hoop-rush/data-contracts';
+import { classic, createChallenge, createEngineContext, deriveAttemptSeed, toSimulationPlayer, type ChallengeCreation } from '@hoop-rush/engine';
 import { getManifest } from '#lib/data.js';
 import { randomUUID } from '#lib/ids.js';
 import { resolvePlayerRefs } from '#lib/player-refs.js';

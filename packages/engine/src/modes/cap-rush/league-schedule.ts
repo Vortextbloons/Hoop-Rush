@@ -1,19 +1,6 @@
-import type {
-  CapRushFranchiseAssignment,
-  CapRushLeagueScheduleEntry,
-  OpponentBracketCore,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { CapRushFranchiseAssignment, CapRushLeagueScheduleEntry, OpponentBracketCore, Seed } from '@hoop-rush/data-contracts';
 import { NBA_LEAGUE_RULES } from '../../league/nba.ts';
-import {
-  assignLeagueFranchise,
-  buildLeagueSchedule,
-  leagueFieldOf,
-  leagueUserScheduleOf,
-  validateLeagueField,
-  validateLeagueSchedule,
-  type LeagueFieldTeam,
-} from '../../league/schedule.ts';
+import { assignLeagueFranchise, buildLeagueSchedule, leagueFieldOf, leagueUserScheduleOf, validateLeagueField, type LeagueFieldTeam } from '../../league/schedule.ts';
 
 export type CapRushLeagueField = LeagueFieldTeam;
 
@@ -45,14 +32,6 @@ export function buildCapRushLeagueSchedule(input: {
 }): CapRushLeagueSchedule {
   return buildLeagueSchedule({ ...input, rules: CAP_RUSH_LEAGUE_RULES });
 }
-
-export function validateCapRushLeagueSchedule(
-  games: readonly CapRushLeagueScheduleEntry[],
-  field: readonly CapRushLeagueField[],
-): string[] {
-  return validateLeagueSchedule(games, field, CAP_RUSH_LEAGUE_RULES);
-}
-
 export function capRushUserScheduleOf(input: {
   readonly games: readonly CapRushLeagueScheduleEntry[];
   readonly userTeamId: string;

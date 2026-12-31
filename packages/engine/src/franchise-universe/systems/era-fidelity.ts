@@ -1,15 +1,4 @@
-import {
-  OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_FIRST_APRON_RATIO,
-  OFFSEASON_SECOND_APRON_RATIO,
-  OFFSEASON_TAX_LINE_RATIO,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-  type EraSimulationProfile,
-  type FranchiseEraSnapshot,
-  type UniversePlayer,
-  type UniverseState,
-  type ShotZone,
-} from '@hoop-rush/data-contracts';
+import { OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_RATIO, OFFSEASON_SECOND_APRON_RATIO, OFFSEASON_TAX_LINE_RATIO, OFFSEASON_VETERAN_MINIMUM_DOLLARS, type EraSimulationProfile, type FranchiseEraSnapshot, type UniversePlayer, type UniverseState, type ShotZone } from '@hoop-rush/data-contracts';
 import type { FranchiseEventSink } from './events.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 

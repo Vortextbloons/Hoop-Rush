@@ -45,28 +45,9 @@ export function seasonCalendarDateFromKey(seasonKey: string, dayOffset: number):
 
 export function formatSeasonShortDateFromDate(date: Date): string {
   return `${SEASON_MONTH_SHORT[date.getUTCMonth()] ?? 'Oct'} ${String(date.getUTCDate())}`;
-}
-
-export function formatSeasonShortDate(startYear: number, dayOffset: number): string {
-  return formatSeasonShortDateFromDate(seasonCalendarDate(startYear, dayOffset));
-}
-
-export function formatSeasonMonthYearFromDate(date: Date): string {
-  return `${SEASON_MONTH_LONG[date.getUTCMonth()] ?? 'October'} ${String(date.getUTCFullYear())}`;
-}
-
-export function formatSeasonMonthYear(startYear: number, dayOffset: number): string {
-  return formatSeasonMonthYearFromDate(seasonCalendarDate(startYear, dayOffset));
-}
-
-export function seasonMonthKeyFromDate(date: Date): string {
+}export function seasonMonthKeyFromDate(date: Date): string {
   return `${String(date.getUTCFullYear())}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 }
-
-export function seasonMonthKey(startYear: number, dayOffset: number): string {
-  return seasonMonthKeyFromDate(seasonCalendarDate(startYear, dayOffset));
-}
-
 export function parseSeasonMonthKey(monthKey: string): {
   readonly year: number;
   readonly monthIndex: number;

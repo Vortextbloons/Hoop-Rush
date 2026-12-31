@@ -1,46 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  playerIdSchema,
-  rewriteRunStateSchema,
-  rewriteScenarioSchema,
-  seedSchema,
-  type RewriteGameResult,
-  type RewritePlayerBox,
-  type RewriteRunState,
-  type RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import { playerIdSchema, rewriteRunStateSchema, rewriteScenarioSchema, seedSchema, type RewriteGameResult, type RewritePlayerBox, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE, buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
-import {
-  advanceRewritePlayoffs,
-  advanceRewriteRegular,
-  buildRewriteSchedule,
-  computeRewriteMinutePlan,
-  createRewriteRun,
-  evaluateRewriteAchievements,
-  rewriteAwards,
-  rewriteFidelity,
-  rewriteGameplanPreview,
-  rewriteHistoryTracker,
-  rewriteLeaderboards,
-  rewriteNextUserFixture,
-  rewriteLastTenRecord,
-  rewritePlayoffDayOffset,
-  rewritePlayerAggregates,
-  rewritePlayerIdentityFit,
-  rewriteRosterStats,
-  rewriteSeriesNeededWins,
-  rewriteSeriesWinner,
-  rewriteStandings,
-  rewriteStoryMoments,
-  rewriteTeamStats,
-} from './index.ts';
+import { advanceRewritePlayoffs, advanceRewriteRegular, buildRewriteSchedule, computeRewriteMinutePlan, createRewriteRun, evaluateRewriteAchievements, rewriteAwards, rewriteFidelity, rewriteGameplanPreview, rewriteHistoryTracker, rewriteLeaderboards, rewriteNextUserFixture, rewriteLastTenRecord, rewritePlayoffDayOffset, rewritePlayerAggregates, rewritePlayerIdentityFit, rewriteRosterStats, rewriteSeriesNeededWins, rewriteSeriesWinner, rewriteStandings, rewriteStoryMoments, rewriteTeamStats } from './index.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
-import {
-  recoverRewriteFatigue,
-  rewriteCpuRotation,
-  rewriteGameStrain,
-  rewriteInjuryProbability,
-} from './internal.ts';
+import { recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain, rewriteInjuryProbability } from './internal.ts';
 
 const RUN_SEED = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';

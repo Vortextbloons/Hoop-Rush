@@ -1,24 +1,9 @@
 import type { FranchiseId, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
-import {
-  buildPlayerProfileReferences,
-  type PlayerProfileReference,
-  type PlayerProfileReferences,
-  type ProfileSample,
-} from '#lib/players/player-profile-references.ts';
+import { buildPlayerProfileReferences, type PlayerProfileReference, type PlayerProfileReferences, type ProfileSample } from '#lib/players/player-profile-references.ts';
 import { archetypeOf, defaultSlotForPositions } from '#lib/players/player-profile-archetypes.ts';
-import {
-  HABIT_RULES,
-  MAX_STRENGTHS,
-  MAX_WEAKNESSES,
-  STRENGTH_RULES,
-  WEAKNESS_RULES,
-  allTraitsOf,
-  summaryOf,
-  traitsOf,
-  type TraitContext,
-} from '#lib/players/player-profile-traits.ts';
+import { HABIT_RULES, MAX_STRENGTHS, MAX_WEAKNESSES, STRENGTH_RULES, WEAKNESS_RULES, allTraitsOf, summaryOf, traitsOf, type TraitContext } from '#lib/players/player-profile-traits.ts';
 import { formatMoneyForScenario, motivationLabel } from './universe-presentation.js';
 import { ordinal } from './universe-ordinal.js';
 

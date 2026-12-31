@@ -1,24 +1,12 @@
 import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
-import type {
-  UniverseState,
-  UniverseTradeShopTarget,
-  PlayerId,
-  TradeOffer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniverseState, UniverseTradeShopTarget, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
 import { playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { rosterSlotOf } from './roster.ts';
 import { compareIds } from './util.ts';
-import {
-  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
-  UNIVERSE_YOUNG_CORE_MAX_AGE,
-  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
-  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
-  universeTradeRosterBoundsForPhase,
-} from './trade-tools.ts';
+import { UNIVERSE_TRADE_GAIN_RATIO_LIMIT, UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL, UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO, universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import { _standardSlotCounts, _twoWayCounts } from './trade-support.ts';
 import { _rawPackageValueFor } from './trade-acceptance.ts';
 import { _hardCapViolationsForProposal, _universeTradePhaseRejection } from './trade-verdict.ts';
@@ -176,15 +164,6 @@ export function universeShopTradeAsset(
 ): TradeOffer[] {
   return universeShopTradeTarget(state, { kind: 'draft-asset', assetId }, options);
 }
-
-export function universeTradeOffersForDraftAsset(
-  state: UniverseState,
-  assetId: string,
-  options: { readonly maxOffers?: number } = {},
-): TradeOffer[] {
-  return universeShopTradeAsset(state, assetId, options);
-}
-
 export function _universeIncomingTradeOffersWithIndex(
   state: UniverseState,
   index: ReturnType<typeof toTradeLeagueIndex>,
@@ -243,11 +222,4 @@ export function _universeIncomingTradeOffersWithIndex(
     if (!added) break;
   }
   return offers;
-}
-
-export function universeIncomingTradeOffers(
-  state: UniverseState,
-  options: { readonly maxOffers?: number } = {},
-): TradeOffer[] {
-  return _universeIncomingTradeOffersWithIndex(state, toTradeLeagueIndex(state), options);
 }

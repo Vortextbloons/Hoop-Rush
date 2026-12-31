@@ -21,10 +21,7 @@ export type PortraitTier = z.infer<typeof portraitTierSchema>;
 
 export const PORTRAIT_BUILD_VIBES = ['guard', 'wing', 'big'] as const;
 export const portraitBuildVibeSchema = z.enum(PORTRAIT_BUILD_VIBES);
-export type PortraitBuildVibe = z.infer<typeof portraitBuildVibeSchema>;
-export const PORTRAIT_BUILD_TAGS = PORTRAIT_BUILD_VIBES;
-export const portraitBuildTagSchema = portraitBuildVibeSchema;
-export type PortraitBuildTag = PortraitBuildVibe;
+export type PortraitBuildVibe = z.infer<typeof portraitBuildVibeSchema>;export type PortraitBuildTag = PortraitBuildVibe;
 
 export const PORTRAIT_AGE_LOOKS = ['rookie', 'prime', 'vet'] as const;
 export const portraitAgeLookSchema = z.enum(PORTRAIT_AGE_LOOKS);
@@ -40,9 +37,7 @@ export const PORTRAIT_REGION_BUCKETS = [
   'pacific-islander',
 ] as const;
 export const portraitRegionBucketSchema = z.enum(PORTRAIT_REGION_BUCKETS);
-export type PortraitRegionBucket = z.infer<typeof portraitRegionBucketSchema>;
-export const PORTRAIT_HERITAGE_BUCKETS = PORTRAIT_REGION_BUCKETS;
-export const portraitHeritageBucketSchema = portraitRegionBucketSchema;
+export type PortraitRegionBucket = z.infer<typeof portraitRegionBucketSchema>;export const portraitHeritageBucketSchema = portraitRegionBucketSchema;
 export type PortraitHeritageBucket = PortraitRegionBucket;
 
 export const PORTRAIT_FACE_GEAR_TAGS = [
@@ -69,13 +64,7 @@ export const PORTRAIT_OVERLAY_FACE_GEAR_TAGS = [
   'earring',
   'nose-tape',
 ] as const;
-export const portraitOverlayFaceGearSchema = z.enum(PORTRAIT_OVERLAY_FACE_GEAR_TAGS);
-export type PortraitOverlayFaceGear = z.infer<typeof portraitOverlayFaceGearSchema>;
-export const PORTRAIT_GEAR_TAGS = PORTRAIT_OVERLAY_FACE_GEAR_TAGS;
-export const portraitGearTagSchema = portraitOverlayFaceGearSchema;
-export type PortraitGearTag = PortraitOverlayFaceGear;
-
-export const PORTRAIT_CROP_VARIANTS = ['tight', 'standard', 'wide'] as const;
+export const portraitOverlayFaceGearSchema = z.enum(PORTRAIT_OVERLAY_FACE_GEAR_TAGS);export const PORTRAIT_CROP_VARIANTS = ['tight', 'standard', 'wide'] as const;
 export const portraitCropVariantSchema = z.enum(PORTRAIT_CROP_VARIANTS);
 export type PortraitCropVariant = z.infer<typeof portraitCropVariantSchema>;
 
@@ -187,8 +176,6 @@ export const portraitSourceSchema = z.discriminatedUnion('kind', [
     })
     .strict(),
 ]);
-export type PortraitSource = z.infer<typeof portraitSourceSchema>;
-
 export const PORTRAIT_FALLBACK_REASONS = [
   'age-look-relaxed',
   'region-bucket-relaxed',

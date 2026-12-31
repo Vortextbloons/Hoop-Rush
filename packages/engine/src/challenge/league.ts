@@ -1,21 +1,5 @@
-import type {
-  EraSimulationProfile,
-  GameResult,
-  LeaguePlayerTotals,
-  LeagueRecord,
-  LeagueTeamRecord,
-  OpponentBracketCore,
-  Seed,
-  SimulationPlayer,
-  TeamResult,
-} from '@hoop-rush/data-contracts';
-import {
-  LEAGUE_RECORD_VERSION,
-  LEAGUE_SCHEDULE_VERSION,
-  franchiseIdSchema,
-  leagueRecordDigest,
-  leagueRecordSchema,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, GameResult, LeaguePlayerTotals, LeagueRecord, LeagueTeamRecord, OpponentBracketCore, Seed, SimulationPlayer, TeamResult } from '@hoop-rush/data-contracts';
+import { LEAGUE_RECORD_VERSION, LEAGUE_SCHEDULE_VERSION, franchiseIdSchema, leagueRecordDigest, leagueRecordSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
 import { createGameBatchSimulator } from '../sim/game.ts';
 import { checkGameResult } from '../sim/invariants.ts';
@@ -345,10 +329,4 @@ export function createLeagueSimulation(
       return leagueRecordSchema.parse({ ...material, digest: leagueRecordDigest(material) });
     },
   };
-}
-
-export function simulateLeague(input: LeagueSimulationInput, context: EngineContext): LeagueRecord {
-  const simulation = createLeagueSimulation(input, context);
-  simulation.advance(simulation.gamesTotal);
-  return simulation.finish();
 }

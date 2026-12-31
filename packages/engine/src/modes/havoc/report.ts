@@ -1,17 +1,5 @@
-import type {
-  HavocDifference,
-  HavocReport,
-  HavocSeasonAggregate,
-  HavocSeasonTotals,
-  HavocWildGame,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_REPORT_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  havocGameSeed,
-  havocReportSchema,
-} from '@hoop-rush/data-contracts';
+import type { HavocDifference, HavocReport, HavocSeasonAggregate, HavocSeasonTotals, HavocWildGame, Seed } from '@hoop-rush/data-contracts';
+import { HAVOC_REPORT_VERSION, HAVOC_SCHEMA_VERSION, havocGameSeed, havocReportSchema } from '@hoop-rush/data-contracts';
 import type { DeriveHavocReportInput, HavocStoredGame } from './api.ts';
 import { havocHumanTeamOf, havocOpponentTeamOf, havocSeasonTotalsOf } from './comparison.ts';
 

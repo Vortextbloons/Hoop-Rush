@@ -1,28 +1,9 @@
-import type {
-  TradeDraftAsset,
-  TradeOffer,
-  TradePlayer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
-import {
-  canonicalJson,
-  fnv1a32,
-  franchiseIdSchema,
-  hex32,
-  tradeOfferSchema,
-} from '@hoop-rush/data-contracts';
+import type { TradeDraftAsset, TradeOffer, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
+import { canonicalJson, fnv1a32, franchiseIdSchema, hex32, tradeOfferSchema } from '@hoop-rush/data-contracts';
 import { compareIds } from '../domain/math.ts';
 import { evaluateTeamTradeSide } from './gm.ts';
 import { validateTrade } from './legality.ts';
-import {
-  draftAssetTradeValue,
-  packageTradeValue,
-  packageTradeValueForTeam,
-  playerContractSurplusDollars,
-  playerTradeValue,
-  type TradeAssetRefs,
-  type TradeLeagueIndex,
-} from './valuation.ts';
+import { draftAssetTradeValue, packageTradeValue, packageTradeValueForTeam, playerContractSurplusDollars, playerTradeValue, type TradeAssetRefs, type TradeLeagueIndex } from './valuation.ts';
 
 export type TradeShopTarget =
   | {

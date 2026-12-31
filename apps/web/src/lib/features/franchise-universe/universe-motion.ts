@@ -1,7 +1,4 @@
-import {
-  flipDurationMs as sharedFlipDurationMs,
-  revealTabPanel as sharedRevealTabPanel,
-} from '#lib/ui/motion.js';
+import { flipDurationMs as sharedFlipDurationMs, revealTabPanel as sharedRevealTabPanel } from '#lib/ui/motion.js';
 
 /**
  * Hot Seat motion helpers. Shared logic lives in `#lib/ui/motion.ts`; these

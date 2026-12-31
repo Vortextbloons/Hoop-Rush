@@ -1,8 +1,4 @@
-import type {
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 
 export interface ClassBoardEntry {

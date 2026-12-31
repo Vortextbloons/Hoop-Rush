@@ -1,10 +1,4 @@
-import type {
-  DraftLotteryResult,
-  DraftPickObligation,
-  LotteryEntry,
-  PickConveyance,
-  PickProtection,
-} from '@hoop-rush/data-contracts';
+import type { DraftLotteryResult, DraftPickObligation, LotteryEntry, PickConveyance, PickProtection } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 
 export const NBA_LOTTERY_ODDS_PCT: readonly number[] = [

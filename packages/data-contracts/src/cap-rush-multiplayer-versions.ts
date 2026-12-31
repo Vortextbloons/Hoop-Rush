@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { roomParticipantIdSchema } from './multiplayer-room.ts';
 import { versionLockTailShape } from './schema-primitives.ts';
-import {
-  CAP_RUSH_HARD_LIMIT_DOLLARS,
-  CAP_RUSH_MAX_OVERALL,
-  capRushBucketSchema,
-  capRushVariantSchema,
-} from './cap-rush-versions.ts';
+import { CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_MAX_OVERALL, capRushVariantSchema } from './cap-rush-versions.ts';
 
 export const CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION = 1;
 export const CAP_RUSH_MULTIPLAYER_VERSION = 'cap-rush-multiplayer-v2';
@@ -52,14 +47,6 @@ export const capRushMultiplayerPhaseSchema = z.enum([
 export type CapRushMultiplayerPhase = z.infer<typeof capRushMultiplayerPhaseSchema>;
 
 export const capRushMultiplayerBlockChoiceSchema = z.enum(['sim', 'simcast']);
-
-export interface CapRushMultiplayerBucketRule {
-  readonly bucket: z.infer<typeof capRushBucketSchema>;
-  readonly count: number;
-  readonly minOverall: number;
-  readonly maxOverall: number;
-}
-
 export const CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE: readonly CapRushMultiplayerBucketRule[] = [
   { bucket: 'elite', count: 2, minOverall: 95, maxOverall: CAP_RUSH_MAX_OVERALL },
   { bucket: 'star', count: 2, minOverall: 90, maxOverall: CAP_RUSH_MAX_OVERALL },
@@ -85,8 +72,6 @@ export const capRushMultiplayerSettingsSchema = z.object({
   variant: capRushMultiplayerVariantSchema,
   versionLocks: capRushMultiplayerVersionLocksSchema,
 });
-export type CapRushMultiplayerSettings = z.infer<typeof capRushMultiplayerSettingsSchema>;
-
 export const capRushMultiplayerSetupSchema = z.object({
   variant: capRushMultiplayerVariantSchema,
 });

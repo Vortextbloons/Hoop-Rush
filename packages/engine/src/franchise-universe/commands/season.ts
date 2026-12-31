@@ -1,22 +1,12 @@
 import { archiveUniverseSeason } from '../history.ts';
 import { isUngradedUniverseRun } from '../run-variant.ts';
-import {
-  applyHotSeatPostseasonAssessment,
-  freezeCompletedHotSeatOutcome,
-} from '../variants/hot-seat/seat.ts';
+import { applyHotSeatPostseasonAssessment, freezeCompletedHotSeatOutcome } from '../variants/hot-seat/seat.ts';
 import { ensureUniverseDraftStarted } from '../phases/draft.ts';
 import { advanceUniversePlayoffs } from '../phases/playoffs.ts';
 import { advanceUniverseRegular } from '../phases/regular-season.ts';
 import { advanceUniverseProgression } from '../phases/progression.ts';
 import { advanceUniverseNextSeason, continueUniverseRunState } from '../phases/next-season.ts';
-import {
-  counted,
-  ok,
-  reject,
-  requirePhase,
-  type CommandContext,
-  type CommandHandlerResult,
-} from './command-support.ts';
+import { counted, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 export function handleAdvanceRegular(
   ctx: CommandContext<

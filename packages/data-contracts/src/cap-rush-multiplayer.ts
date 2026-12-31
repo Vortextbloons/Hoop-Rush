@@ -3,21 +3,8 @@ import { commandIdSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts'
 import { capRushLeagueGameSchema } from './cap-rush-league.ts';
 import { capRushPlayoffGameSummarySchema } from './cap-rush-postseason.ts';
 import { capRushFranchiseAssignmentSchema } from './cap-rush-lock.ts';
-import {
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  capRushMultiplayerBlockChoiceSchema,
-  capRushMultiplayerPhaseSchema,
-  capRushMultiplayerSeatIdSchema,
-  capRushMultiplayerSettingsSchema,
-  type CapRushMultiplayerSeatId,
-} from './cap-rush-multiplayer-versions.ts';
-import {
-  capRushMultiplayerLockedInputsSchema,
-  capRushMultiplayerOutcomeSchema,
-  capRushMultiplayerPlayoffStateSchema,
-  capRushMultiplayerReportSchema,
-  capRushMultiplayerSeasonStateSchema,
-} from './cap-rush-multiplayer-league.ts';
+import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerBlockChoiceSchema, capRushMultiplayerPhaseSchema, capRushMultiplayerSeatIdSchema, capRushMultiplayerSettingsSchema, type CapRushMultiplayerSeatId } from './cap-rush-multiplayer-versions.ts';
+import { capRushMultiplayerLockedInputsSchema, capRushMultiplayerOutcomeSchema, capRushMultiplayerPlayoffStateSchema, capRushMultiplayerReportSchema, capRushMultiplayerSeasonStateSchema } from './cap-rush-multiplayer-league.ts';
 import { capRushMultiplayerRecruitmentSchema } from './cap-rush-multiplayer-market.ts';
 import { capRushSpinPurchaseSchema } from './cap-rush-versions.ts';
 import { roomCommandReceiptShape } from './schema-primitives.ts';

@@ -1,31 +1,9 @@
-import type {
-  FixedFiveCompetitionRun,
-  FixedFiveDuelGameOutput,
-  FixedFiveShared82H2HGameOutput,
-  FixedFiveWorkerResultEntry,
-  FixedFiveWorkerTeam,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  assembleCompetitionRun,
-  computeCompetitionDigest,
-  findWeakestOpponent,
-  h2hGameNumbersFor,
-  summarizeWorkerEntries,
-  type DraftReplay,
-  type FixedFivePickRef,
-} from '@hoop-rush/engine';
+import type { FixedFiveCompetitionRun, FixedFiveDuelGameOutput, FixedFiveShared82H2HGameOutput, FixedFiveWorkerResultEntry, FixedFiveWorkerTeam, Seed } from '@hoop-rush/data-contracts';
+import { assembleCompetitionRun, computeCompetitionDigest, findWeakestOpponent, h2hGameNumbersFor, summarizeWorkerEntries, type DraftReplay, type FixedFivePickRef } from '@hoop-rush/engine';
 import { FixedFiveFlowBase } from './flow-base.ts';
 import { FixedFiveSimulationGate, type FixedFiveSimulationReason } from './simulation-gate.ts';
 import { refsForParticipant } from './pick-refs.ts';
-import type {
-  FixedFiveFlowContext,
-  FixedFiveLocalResult,
-  FixedFiveRoomSession,
-  FixedFiveRoomSessionDeps,
-  FixedFiveRoomSessionSnapshot,
-  FixedFiveRunnerPort,
-} from './session.ts';
+import type { FixedFiveFlowContext, FixedFiveLocalResult, FixedFiveRoomSession, FixedFiveRoomSessionDeps, FixedFiveRoomSessionSnapshot, FixedFiveRunnerPort } from './session.ts';
 
 type CompetitionSnapshot = Pick<
   FixedFiveRoomSessionSnapshot,

@@ -1,16 +1,8 @@
 import type { PlayerId, Seed, SlotIndex } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement } from '../../domain/lineup.ts';
-import {
-  applyLineupPlacements,
-  planLineupReposition,
-  type LineupRepositionPlayer,
-} from '../../domain/lineup-reposition.ts';
-import {
-  fixedFiveFirstPicker,
-  fixedFiveSandboxDraftPicker,
-  fixedFiveSandboxFirstPicker,
-} from './seeds.ts';
+import { applyLineupPlacements, planLineupReposition, type LineupRepositionPlayer } from '../../domain/lineup-reposition.ts';
+import { fixedFiveFirstPicker, fixedFiveSandboxDraftPicker, fixedFiveSandboxFirstPicker } from './seeds.ts';
 import { selectionKeepsFeasibility, type FixedFiveCandidate } from './sandbox-builder.ts';
 export interface SandboxDuelPick {
   pickOrdinal: number;

@@ -1,13 +1,4 @@
-import type {
-  CapRushApronFact,
-  CapRushLeagueGame,
-  CapRushLeagueScheduleEntry,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerSeatId,
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-} from '@hoop-rush/data-contracts';
+import type { CapRushApronFact, CapRushLeagueGame, CapRushLeagueScheduleEntry, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatId, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
 import { capRushLeagueGameSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';

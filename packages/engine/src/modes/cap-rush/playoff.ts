@@ -1,25 +1,6 @@
-import type {
-  CapRushPlayoffPerformance,
-  CapRushPlayoffPlayer,
-  HavocSourcePlayer,
-  HavocTeamInput,
-  PlayoffPerformance,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_PLAYOFF_FORMULA_VERSION,
-  CAP_RUSH_PLAYOFF_MAX_PLAYERS,
-  CAP_RUSH_PLAYOFF_SAMPLE_MINUTES,
-  capRushPlayoffPerformanceSchema,
-} from '@hoop-rush/data-contracts';
-import {
-  adjustedAnchors,
-  adjustedTendencies,
-  playoffEffectOf,
-  playoffIsNeutral,
-  playoffObservedOf,
-  playoffSampleWeight,
-  playoffStatLine,
-} from '../shared/playoff-performance.ts';
+import type { CapRushPlayoffPerformance, CapRushPlayoffPlayer, HavocSourcePlayer, HavocTeamInput, PlayoffPerformance } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_PLAYOFF_FORMULA_VERSION, CAP_RUSH_PLAYOFF_MAX_PLAYERS, CAP_RUSH_PLAYOFF_SAMPLE_MINUTES, capRushPlayoffPerformanceSchema } from '@hoop-rush/data-contracts';
+import { adjustedAnchors, adjustedTendencies, playoffEffectOf, playoffIsNeutral, playoffObservedOf, playoffSampleWeight, playoffStatLine } from '../shared/playoff-performance.ts';
 
 export {
   PLAYOFF_EFFECT_FORMULA as CAP_RUSH_PLAYOFF_FORMULA,

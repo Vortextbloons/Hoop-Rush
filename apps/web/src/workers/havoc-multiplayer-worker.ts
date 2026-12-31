@@ -1,17 +1,5 @@
-import {
-  HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
-  havocMultiplayerWorkerRequestSchema,
-  havocMultiplayerWorkerResponseSchema,
-  type HavocMultiplayerWorkerGameOutput,
-} from '@hoop-rush/data-contracts';
-import {
-  auditHavocBattleGame,
-  createEngineContext,
-  havocBattleGameInputDigest,
-  havocBattleGameResultDigest,
-  havocBattleGameTapeDigest,
-  simulateHavocBattleGame,
-} from '@hoop-rush/engine';
+import { HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, havocMultiplayerWorkerRequestSchema, havocMultiplayerWorkerResponseSchema, type HavocMultiplayerWorkerGameOutput } from '@hoop-rush/data-contracts';
+import { auditHavocBattleGame, createEngineContext, havocBattleGameInputDigest, havocBattleGameResultDigest, havocBattleGameTapeDigest, simulateHavocBattleGame } from '@hoop-rush/engine';
 import * as worker from '../lib/workers/worker-protocol';
 
 let currentRequestId: string | null = null;

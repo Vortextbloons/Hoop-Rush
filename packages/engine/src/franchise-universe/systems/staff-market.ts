@@ -1,18 +1,6 @@
-import {
-  FRANCHISE_SCHEMES,
-  FRANCHISE_STAFF_ROLES,
-  type FranchiseSchemeId,
-  type FranchiseStaffBudget,
-  type FranchiseStaffMember,
-  type FranchiseStaffRole,
-  type FranchiseTimeline,
-  type UniverseStaffSnapshot,
-  type UniverseState,
-  type UniverseTrainingStaffQuality,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { FRANCHISE_SCHEMES, FRANCHISE_STAFF_ROLES, type FranchiseSchemeId, type FranchiseStaffBudget, type FranchiseStaffMember, type FranchiseStaffRole, type FranchiseTimeline, type UniverseStaffSnapshot, type UniverseState, type UniverseTrainingStaffQuality, type Seed } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
-import { franchiseSeed, clamp, compareIds, round1 } from './util.ts';
+import { franchiseSeed, clamp, compareIds } from './util.ts';
 import type { FranchiseEventSink } from './events.ts';
 
 const FIRST_NAMES = [
@@ -866,75 +854,7 @@ export function advanceStaffMarket(input: StaffSeasonRollInput): {
   }
   applyStaffQualityToHealthSettings(state, staffState);
   return { fired, hired, expired };
-}
-
-export function staffBudgetRows(
-  state: UniverseState,
-  staffState: StaffMarketState,
-): Array<{
-  teamId: string;
-  teamName: string;
-  budgetDollars: number;
-  committedDollars: number;
-  headCoach: string;
-  preferredScheme: string | null;
-  personality: string | null;
-  performanceTier: string;
-  developmentSkill: number;
-  crunchIq: number;
-}> {
-  return [...state.teams]
-    .sort((left, right) => compareIds(left.teamId, right.teamId))
-    .map((team) => {
-      const teamState = staffState.teams.get(team.teamId);
-      const head = staffMemberFor(staffState, team.teamId, 'head-coach');
-      const perf = staffPerformanceForTeam(staffState, team.teamId);
-      return {
-        teamId: team.teamId,
-        teamName: team.displayName,
-        budgetDollars: teamState?.budgetDollars ?? 0,
-        committedDollars: teamState === undefined ? 0 : committedDollars(teamState),
-        headCoach: head?.displayName ?? 'vacant',
-        preferredScheme: head?.preferredScheme ?? null,
-        personality: head?.personality ?? null,
-        performanceTier: perf.tier,
-        developmentSkill: head?.attributes.development ?? 0,
-        crunchIq: head?.attributes.crunchIq ?? 0,
-      };
-    });
-}
-
-export function staffSummary(
-  state: UniverseState,
-  staffState: StaffMarketState,
-): {
-  teams: number;
-  averageBudget: number;
-  averageCommitted: number;
-  totalHires: number;
-  totalFires: number;
-  userHeadCoach: string | null;
-  userTrainingTier: string;
-  averageDevelopment: number;
-  averageCrunchIq: number;
-} {
-  const rows = staffBudgetRows(state, staffState);
-  const avg = (values: number[]): number =>
-    values.length === 0 ? 0 : round1(values.reduce((sum, value) => sum + value, 0) / values.length);
-  return {
-    teams: rows.length,
-    averageBudget: avg(rows.map((row) => row.budgetDollars)),
-    averageCommitted: avg(rows.map((row) => row.committedDollars)),
-    totalHires: staffState.hireLog.filter((entry) => entry.kind === 'hire').length,
-    totalFires: staffState.hireLog.filter((entry) => entry.kind === 'fire').length,
-    userHeadCoach: headCoachFor(staffState, state.userTeamId)?.displayName ?? null,
-    userTrainingTier: staffPerformanceForTeam(staffState, state.userTeamId).tier,
-    averageDevelopment: avg(rows.map((row) => row.developmentSkill)),
-    averageCrunchIq: avg(rows.map((row) => row.crunchIq)),
-  };
-}
-
-function emptyStaffRecord(): Record<FranchiseStaffRole, FranchiseStaffMember | null> {
+}function emptyStaffRecord(): Record<FranchiseStaffRole, FranchiseStaffMember | null> {
   return {
     'head-coach': null,
     'assistant-coach': null,

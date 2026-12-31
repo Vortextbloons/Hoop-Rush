@@ -1,20 +1,7 @@
 import type { SimulationPlayer } from '@hoop-rush/data-contracts';
 import { GameRecorder, type SideIndex } from '../sim/recorder.ts';
-import {
-  applyLineupPairDeltas,
-  lineupFactKey,
-  lineupPairAccumulatorFor,
-  lineupPairFactOf,
-  type FullCourtLineupPairAccumulator,
-  type FullCourtLineupRowAccumulator,
-} from './lineup-facts.ts';
-import type {
-  FullCourtGameLineupFacts,
-  FullCourtGameResult,
-  FullCourtLineupFactRow,
-  FullCourtTapePlayerDelta,
-  FullCourtTeamResult,
-} from './game-runtime.ts';
+import { applyLineupPairDeltas, lineupFactKey, lineupPairAccumulatorFor, lineupPairFactOf, type FullCourtLineupPairAccumulator, type FullCourtLineupRowAccumulator } from './lineup-facts.ts';
+import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtLineupFactRow, FullCourtTapePlayerDelta, FullCourtTeamResult } from './game-runtime.ts';
 
 interface OpponentLineupFactRow {
   readonly key: string;

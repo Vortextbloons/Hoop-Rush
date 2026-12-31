@@ -1,33 +1,4 @@
-import {
-  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
-  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  UNIVERSE_STATE_SCHEMA_VERSION,
-  UNIVERSE_TRADE_DEADLINE_SLOT,
-  universeStateSchema,
-  type FranchiseId,
-  type FranchiseUniverseCoaching,
-  type UniverseDraftAsset,
-  type UniverseHeader,
-  type UniverseHealthSettings,
-  type HotSeatMandate,
-  type UniversePlayer,
-  type UniversePlayerHealth,
-  type HotSeatScenarioId,
-  type UniverseSeasonState,
-  type UniverseState,
-  type FranchiseUniverseTeam,
-  type UniverseTeamHealth,
-  type UniverseRunVariant,
-  type PickProtection,
-  type Seed,
-  type TradeDraftAsset,
-  type TradeGmAssignment,
-  type TradeLeagueSnapshot,
-  type TradePlayer,
-  tradeLeagueSnapshotSchema,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, UNIVERSE_DEFAULT_HEALTH_SETTINGS, UNIVERSE_STATE_SCHEMA_VERSION, UNIVERSE_TRADE_DEADLINE_SLOT, universeStateSchema, type FranchiseId, type FranchiseUniverseCoaching, type UniverseDraftAsset, type UniverseHeader, type UniverseHealthSettings, type HotSeatMandate, type UniversePlayer, type UniversePlayerHealth, type HotSeatScenarioId, type UniverseSeasonState, type UniverseState, type FranchiseUniverseTeam, type UniverseTeamHealth, type UniverseRunVariant, type PickProtection, type Seed, type TradeDraftAsset, type TradeGmAssignment, type TradeLeagueSnapshot, type TradePlayer, tradeLeagueSnapshotSchema } from '@hoop-rush/data-contracts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import { createRng } from '../sim/rng.ts';
 import { emptyUniversePlayerHealth } from './health.ts';
@@ -520,8 +491,4 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
       : {}),
   };
   return universeStateSchema.parse(state);
-}
-
-export function initialRosterBounds(): { min: number; max: number } {
-  return { min: UNIVERSE_MIN_ROSTER_SIZE, max: UNIVERSE_MAX_ROSTER_SIZE };
 }

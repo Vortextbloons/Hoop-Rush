@@ -1,13 +1,4 @@
-import type {
-  HavocBattleEvent,
-  HavocBattleResult,
-  HavocBattleScoringEntry,
-  HavocBattleTape,
-  HavocEvent,
-  HavocHomeAway,
-  HavocMutationId,
-  HavocSide,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleEvent, HavocBattleResult, HavocBattleScoringEntry, HavocBattleTape, HavocEvent, HavocHomeAway, HavocMutationId, HavocSide } from '@hoop-rush/data-contracts';
 import { havocMutationDefinitionOf } from '@hoop-rush/engine';
 import { gamecastPeriodLabel } from './gamecast-broadcast-view';
 import { clampedCursorCount, gamecastRevealedCount } from './gamecast-playback';
@@ -252,18 +243,6 @@ export function gamecastBattleAbilityLineOf(
     summary: ownerName && !summary.includes(ownerName) ? `${ownerName}: ${summary}` : summary,
   };
 }
-
-export function gamecastBattleAbilityLines(
-  result: Pick<HavocBattleResult, 'home' | 'away'>,
-  events: readonly HavocBattleEvent[],
-): GamecastBattleAbilityLine[] {
-  const source = gamecastBattleAbilityNames(result);
-  return events.flatMap((event) => {
-    const line = gamecastBattleAbilityLineOf(event, source);
-    return line === null ? [] : [line];
-  });
-}
-
 const ABILITY_LINE_LIMIT = 64;
 
 export interface GamecastBattleAbilityFeed {
@@ -479,14 +458,6 @@ export function gamecastBattlePlaybackFold(
 ): GamecastBattlePlaybackFold {
   return new IncrementalFold(items);
 }
-
-export function gamecastBattleVisibleState(
-  items: readonly GamecastBattlePlaybackItem[],
-  visibleCount: number,
-): GamecastBattleVisibleState {
-  return new IncrementalFold(items).visibleAt(visibleCount);
-}
-
 export function gamecastBattleParticipantNames(
   output: Pick<GamecastBattleOutput, 'result'>,
 ): Map<string, string> {
@@ -528,15 +499,6 @@ export function gamecastBattleFeedLineOf(
     points: item.scoring.points,
   };
 }
-
-export function gamecastBattleFeedLines(
-  output: GamecastBattleOutput,
-  items: readonly GamecastBattlePlaybackItem[],
-  visibleCount: number,
-): GamecastBattleFeedLine[] {
-  return new FeedAppender(output, items).linesAt(visibleCount);
-}
-
 export interface GamecastBattleFeedCursor {
   linesAt(visibleCount: number): GamecastBattleFeedLine[];
 }

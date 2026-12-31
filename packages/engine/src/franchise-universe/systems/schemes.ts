@@ -1,23 +1,4 @@
-import type {
-  FranchiseSchemeId,
-  FullCourtOffensiveHierarchy,
-  FullCourtTactics,
-  UniversePlayer,
-} from '@hoop-rush/data-contracts';
-import type { HistoricalIdentityProfile } from '../prospect-identity.ts';
-import { clamp, projectMinutes, round1 } from './util.ts';
-
-export interface SchemeDefinition {
-  readonly id: FranchiseSchemeId;
-  readonly label: string;
-  readonly tagline: string;
-  readonly strengths: readonly string[];
-  readonly tradeoffs: readonly string[];
-  readonly tactics: FullCourtTactics;
-  /** How quickly system fit grows with reps: window schemes top out early, modern keeps growing. */
-  readonly fitGrowth: 'window' | 'developmental';
-}
-
+import type { FranchiseSchemeId, FullCourtOffensiveHierarchy, UniversePlayer } from '@hoop-rush/data-contracts';import { clamp, projectMinutes } from './util.ts';
 export const SCHEME_DEFINITIONS: Readonly<Record<FranchiseSchemeId, SchemeDefinition>> = {
   'pace-and-space': {
     id: 'pace-and-space',
@@ -586,54 +567,5 @@ export function initialSchemeFitState(
     fitByPlayer,
     seasonsInScheme: 0,
     lastSeasonYear: seasonYear,
-  };
-}
-
-export function growSchemeFit(
-  current: SchemeFitState,
-  roster: readonly UniversePlayer[],
-  input: {
-    readonly seasonYear: number;
-    readonly minutesByPlayer: Readonly<Record<string, number>>;
-    readonly identities?: ReadonlyMap<string, HistoricalIdentityProfile>;
-    readonly coachDevelopment?: number;
-  },
-): { state: SchemeFitState; growthNotes: string[] } {
-  const definition = SCHEME_DEFINITIONS[current.schemeId];
-  const next: Record<string, number> = {};
-  const notes: string[] = [];
-  const seasons = Math.max(0, input.seasonYear - current.lastSeasonYear);
-  for (const player of roster) {
-    const existing =
-      current.fitByPlayer[player.playerId] ?? playerSchemeFit(player, current.schemeId);
-    const minutes = input.minutesByPlayer[player.playerId] ?? projectMinutes(player);
-    const identity = input.identities?.get(player.playerId);
-    const workEthic = (identity?.workEthicScore ?? 55) / 100;
-    const ageFactor = player.age <= 24 ? 1 : player.age <= 28 ? 0.55 : 0.2;
-    const reps = clamp(minutes / 30, 0, 1);
-    const growthBase = definition.fitGrowth === 'developmental' ? 9 : 3.2;
-    const ceiling =
-      definition.fitGrowth === 'developmental'
-        ? clamp(existing + 10 + ageFactor * 10, 5, 94)
-        : clamp(existing + 3 + ageFactor * 3, 5, 92);
-    const step =
-      growthBase * ageFactor * reps * (0.55 + workEthic * 0.65) +
-      (input.coachDevelopment !== undefined ? input.coachDevelopment / 100 : 0) * ageFactor * 2.5;
-    const target = Math.min(ceiling, existing + step * Math.max(1, seasons));
-    next[player.playerId] = clamp(round1(target), 5, 99);
-    if (target - existing >= 0.5 && ageFactor > 0) {
-      notes.push(
-        `${player.displayName} ${existing.toFixed(0)} -> ${target.toFixed(0)} ${SCHEME_DEFINITIONS[current.schemeId].label} fit`,
-      );
-    }
-  }
-  return {
-    state: {
-      ...current,
-      fitByPlayer: next,
-      seasonsInScheme: current.seasonsInScheme + Math.max(1, seasons),
-      lastSeasonYear: input.seasonYear,
-    },
-    growthNotes: notes.slice(0, 5),
   };
 }

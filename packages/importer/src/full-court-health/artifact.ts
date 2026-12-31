@@ -1,10 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  fullCourtHealthProfileSetSchema,
-  seasonDraftCatalogSchema,
-  type FullCourtHealthProfileSet,
-} from '@hoop-rush/data-contracts';
+import { fullCourtHealthProfileSetSchema, seasonDraftCatalogSchema, type FullCourtHealthProfileSet } from '@hoop-rush/data-contracts';
 import { fileExists, readJson, sha256Hex, sha256File, writeJsonCompact } from '../json.ts';
 import { RAW_CACHE } from '../config.ts';
 import { deriveFullCourtHealthProfiles } from './index.ts';

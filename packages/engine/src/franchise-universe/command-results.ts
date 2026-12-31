@@ -1,11 +1,4 @@
-import {
-  universeCommandResultSchema,
-  type UniverseCommand,
-  type UniverseCommandRejection,
-  type UniverseCommandResult,
-  type UniverseGamePlayback,
-  type UniverseState,
-} from '@hoop-rush/data-contracts';
+import { universeCommandResultSchema, type UniverseCommand, type UniverseCommandRejection, type UniverseCommandResult, type UniverseGamePlayback, type UniverseState } from '@hoop-rush/data-contracts';
 import type { EraSimulationProfile } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../sim/kernel.ts';
 import type { UniverseRuntimeHooks } from './runtime-hooks.ts';

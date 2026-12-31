@@ -1,15 +1,5 @@
-import type {
-  HavocMutationDefinition,
-  HavocMutationId,
-  HavocProfileOperation,
-  HavocSpecialistCategory,
-  HavocTier,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_SPECIALIST_CATEGORY_IDS,
-  HAVOC_SPECIALIST_CATEGORY_RATINGS,
-  HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
-} from '@hoop-rush/data-contracts';
+import type { HavocMutationDefinition, HavocMutationId, HavocProfileOperation, HavocSpecialistCategory, HavocTier } from '@hoop-rush/data-contracts';
+import { HAVOC_SPECIALIST_CATEGORY_IDS, HAVOC_SPECIALIST_CATEGORY_RATINGS, HAVOC_SPECIALIST_CATEGORY_TENDENCIES } from '@hoop-rush/data-contracts';
 
 export interface HavocCompatibleBundle {
   readonly tier: HavocTier;

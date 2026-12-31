@@ -13,8 +13,6 @@ export const leagueWorkerComputeRequestSchema = z.object({
   bracket: opponentBracketCoreSchema,
   profile: eraSimulationProfileSchema,
 });
-export type LeagueWorkerComputeRequest = z.infer<typeof leagueWorkerComputeRequestSchema>;
-
 export const leagueWorkerCancelRequestSchema = z.object({
   ...workerEnvelopeShape(LEAGUE_WORKER_WIRE_SCHEMA_VERSION, 'cancel'),
 });

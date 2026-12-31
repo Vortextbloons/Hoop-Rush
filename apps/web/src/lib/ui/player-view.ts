@@ -24,12 +24,6 @@ export function splitPlayerName(displayName: string): PlayerNameParts {
     lastName: parts[parts.length - 1] ?? '',
   };
 }
-
-export function cycleRosterIndex(current: number, delta: number, length: number): number {
-  if (length <= 0) return 0;
-  return (((current + delta) % length) + length) % length;
-}
-
 /* -------------------------------------------------------------------------- */
 /* Roster list                                                                */
 /* -------------------------------------------------------------------------- */
@@ -108,12 +102,6 @@ export interface SpotlightProduction {
   readonly emptyTitle?: string;
   readonly emptyCopy?: string;
 }
-
-export interface SpotlightAttribute {
-  readonly label: string;
-  readonly value: number;
-}
-
 export interface SpotlightPlayer {
   readonly id: string;
   readonly name: string;

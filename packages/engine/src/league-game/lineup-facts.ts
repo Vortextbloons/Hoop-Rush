@@ -1,12 +1,6 @@
 import { FULL_COURT_TAPE_STAT_FIELDS } from '@hoop-rush/data-contracts';
 import type { FullCourtLineupPairFactRow, FullCourtTapePlayerDelta } from './game-runtime.ts';
-import {
-  addLineupTotals as addSharedLineupTotals,
-  emptyLineupTotals,
-  lineupPossessions,
-  rawLineupNetRatingPer100,
-  type LineupTotals as FullCourtLineupTotals,
-} from '../impact/lineup-totals.ts';
+import { addLineupTotals as addSharedLineupTotals, emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type LineupTotals as FullCourtLineupTotals } from '../impact/lineup-totals.ts';
 
 export {
   emptyLineupTotals,

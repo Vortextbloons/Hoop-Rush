@@ -1,20 +1,6 @@
-import type {
-  Confidence,
-  ProvenanceKind,
-  SimulationRatings,
-  ReconstructedThreePointProfile,
-} from '@hoop-rush/data-contracts';
+import type { Confidence, ProvenanceKind, SimulationRatings, ReconstructedThreePointProfile } from '@hoop-rush/data-contracts';
 import { clamp } from '../json.ts';
-import {
-  observed,
-  possessionExposure,
-  ratePer100,
-  shootingRate,
-  stabilizedRate,
-  effectiveTrueShooting,
-  usageFor,
-  fieldPossessionExposure,
-} from './season-evidence.ts';
+import { observed, possessionExposure, ratePer100, shootingRate, stabilizedRate, effectiveTrueShooting, usageFor, fieldPossessionExposure } from './season-evidence.ts';
 import type { StatsRow } from './stats.ts';
 import type { DerivationInput, SeasonContext } from './v2.ts';
 

@@ -7,15 +7,7 @@ import { gameTapeEventSchema } from './game-tape.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { opponentBracketCoreSchema, opponentBracketSchema } from './bracket.ts';
 import { FIXED_FIVE_WORKER_WIRE_VERSION } from './fixed-five-versions.ts';
-import {
-  fixedFiveCommandSchema,
-  fixedFiveCompetitionResultSchema,
-  fixedFiveDuelGameOutputSchema,
-  fixedFiveShared82H2HGameOutputSchema,
-  fixedFiveLineupEntrySchema,
-  fixedFiveVerificationReceiptSchema,
-  fixedFiveVersionLocksSchema,
-} from './fixed-five-multiplayer.ts';
+import { fixedFiveCommandSchema, fixedFiveCompetitionResultSchema, fixedFiveDuelGameOutputSchema, fixedFiveShared82H2HGameOutputSchema, fixedFiveLineupEntrySchema, fixedFiveVerificationReceiptSchema, fixedFiveVersionLocksSchema } from './fixed-five-multiplayer.ts';
 export const fixedFiveWorkerTeamSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),

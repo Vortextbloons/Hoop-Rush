@@ -1,8 +1,4 @@
-import type {
-  UniverseInjurySeverity,
-  UniversePlayerHealth,
-  UniverseTrainingStaffQuality,
-} from '@hoop-rush/data-contracts';
+import type { UniverseInjurySeverity, UniversePlayerHealth, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
 import { universeInjurySeverityOf, universeRestingForDay } from '@hoop-rush/engine';
 
 export type HealthStatus = 'out' | 'resting' | 'returning' | 'load-watch' | 'available';

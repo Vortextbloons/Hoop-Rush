@@ -1,10 +1,6 @@
 import { friendlyMultiplayerError } from '../multiplayer/errors';
 import { multiplayerInviteLink } from '../multiplayer/invite-link';
-import {
-  havocMultiplayerRoomCodeSchema,
-  havocMultiplayerRoomMembershipSchema,
-  type HavocMultiplayerRoomMembership,
-} from '@hoop-rush/data-contracts';
+import { havocMultiplayerRoomCodeSchema, havocMultiplayerRoomMembershipSchema, type HavocMultiplayerRoomMembership } from '@hoop-rush/data-contracts';
 import { createMembershipStore } from '#lib/multiplayer-membership.js';
 
 export function inviteLinkForHavocMultiplayerCode(code: string): string {

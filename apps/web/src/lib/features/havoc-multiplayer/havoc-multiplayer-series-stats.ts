@@ -1,13 +1,5 @@
-import type {
-  HavocBattleResult,
-  HavocMultiplayerParticipantId,
-  HavocMultiplayerSeriesGame,
-} from '@hoop-rush/data-contracts';
-import {
-  gamecastBattleFinalBoxes,
-  type GamecastBattleParticipantLine,
-  type GamecastBattleSideBox,
-} from '#lib/gamecast/gamecast-battle-view.js';
+import type { HavocBattleResult, HavocMultiplayerParticipantId, HavocMultiplayerSeriesGame } from '@hoop-rush/data-contracts';
+import { gamecastBattleFinalBoxes, type GamecastBattleParticipantLine, type GamecastBattleSideBox } from '#lib/gamecast/gamecast-battle-view.js';
 
 type SeriesResult = Pick<HavocBattleResult, 'home' | 'away' | 'rollups'>;
 type Ability = HavocBattleResult['rollups'][number];

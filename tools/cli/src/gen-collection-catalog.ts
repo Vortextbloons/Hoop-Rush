@@ -2,45 +2,11 @@ import { writeJsonRetry } from '@hoop-rush/importer';
 import { mkdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  collectionCardIdSchema,
-  collectionCatalogSchema,
-  collectionIndexSchema,
-  seasonDigestHex,
-  playerVersionId,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-  simulationAnchorsSchema,
-  summaryRatingsSchema,
-  playerIdSchema,
-  franchiseIdSchema,
-  eraIdSchema,
-  seasonKeySchema,
-  reconstructedThreePointProfileSchema,
-  seasonDraftCatalogIdentityHash,
-  type CollectionCatalog,
-  type CollectionCardDefinition,
-  type CollectionRarity,
-  type SeasonDraftCandidate,
-} from '@hoop-rush/data-contracts';
-import {
-  COLLECTION_CATALOG_VERSION,
-  COLLECTION_OVERLAY_VERSION,
-  COLLECTION_SCHEMA_VERSION,
-  COLLECTION_SPECIALS_VERSION,
-  COLLECTION_VERSION,
-  summaryRatingsOfRatings,
-} from '@hoop-rush/data-contracts';
+import { POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_DRAFT_CATALOG_VERSION, collectionCardIdSchema, collectionCatalogSchema, collectionIndexSchema, seasonDigestHex, playerVersionId, simulationRatingsSchema, simulationTendenciesSchema, simulationAnchorsSchema, summaryRatingsSchema, playerIdSchema, franchiseIdSchema, eraIdSchema, seasonKeySchema, reconstructedThreePointProfileSchema, seasonDraftCatalogIdentityHash, type CollectionCatalog, type CollectionCardDefinition, type CollectionRarity, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
+import { COLLECTION_CATALOG_VERSION, COLLECTION_OVERLAY_VERSION, COLLECTION_SCHEMA_VERSION, COLLECTION_SPECIALS_VERSION, COLLECTION_VERSION, summaryRatingsOfRatings } from '@hoop-rush/data-contracts';
 import { readJson, atomicWriteFileSync, sha256Hex } from './io.ts';
 import { z } from 'zod';
-import {
-  COLLECTION_SPECIALS,
-  COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION,
-  type AuthoredSpecial,
-} from './collection-specials.ts';
+import { COLLECTION_SPECIALS, COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION, type AuthoredSpecial } from './collection-specials.ts';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../../../');
 const STATIC_DATA = resolve(REPO_ROOT, 'apps/web/static/data');

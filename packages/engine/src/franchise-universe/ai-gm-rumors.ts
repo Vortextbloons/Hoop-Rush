@@ -1,19 +1,7 @@
-import type {
-  UniverseIncomingTradeOffer,
-  UniverseState,
-  UniverseTradeRumor,
-  UniverseTradeRumorKind,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniverseIncomingTradeOffer, UniverseState, UniverseTradeRumor, UniverseTradeRumorKind, TradeProposal } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import {
-  _neutralTradeRatiosForIndex,
-  universePendingIncomingOffers,
-  universeShopTradeAsset,
-  universeShopTradePlayer,
-  universeTeamTradeAcceptance,
-} from './trade-tools.ts';
+import { _neutralTradeRatiosForIndex, universePendingIncomingOffers, universeShopTradeAsset, universeShopTradePlayer, universeTeamTradeAcceptance } from './trade-tools.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { compareIds, round1 } from './util.ts';
 import { _proposalKey, _teamNameOf } from './ai-gm-support.ts';

@@ -1,20 +1,5 @@
-import {
-  evaluateIndividualGameAchievements,
-  evaluateIndividualSeasonAchievements,
-  type IndividualAchievement,
-  type IndividualGamePlayerLine,
-} from './individual.ts';
-import type {
-  CapRushVariant,
-  Position,
-  CapRushDraftState,
-  CapRushStoredGame,
-  CapRushStoredPlayoffGame,
-  CapRushLeagueGame,
-  CapRushReport,
-  CapRushTeamBox,
-  HavocGameResult,
-} from '@hoop-rush/data-contracts';
+import { evaluateIndividualGameAchievements, evaluateIndividualSeasonAchievements, type IndividualAchievement, type IndividualGamePlayerLine } from './individual.ts';
+import type { CapRushVariant, Position, CapRushDraftState, CapRushStoredGame, CapRushStoredPlayoffGame, CapRushLeagueGame, CapRushReport, CapRushTeamBox, HavocGameResult } from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 
 export const CAP_RUSH_ACHIEVEMENT_IDS = [

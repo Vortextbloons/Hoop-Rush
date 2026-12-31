@@ -1,20 +1,9 @@
 import { z } from 'zod';
-import {
-  franchiseIdSchema,
-  eraIdSchema,
-  playerIdSchema,
-  seasonKeySchema,
-  seedSchema,
-} from './ids.ts';
+import { franchiseIdSchema, eraIdSchema, playerIdSchema, seasonKeySchema, seedSchema } from './ids.ts';
 import { difficultyProfileSchema } from './difficulty.ts';
 import { lineupSchema } from './lineup.ts';
 import { simulationPlayerSchema } from './simulation.ts';
-import {
-  gameResultSchema,
-  playerBoxScoreSchema,
-  teamBoxScoreSchema,
-  type GameResult,
-} from './result.ts';
+import { gameResultSchema, playerBoxScoreSchema, teamBoxScoreSchema, type GameResult } from './result.ts';
 import { opponentBracketCoreSchema } from './bracket.ts';
 import { leagueRecordSchema } from './league.ts';
 import { RUN_SCHEMA_VERSION, SAVE_SCHEMA_VERSION } from './versions.ts';

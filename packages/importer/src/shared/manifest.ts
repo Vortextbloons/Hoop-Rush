@@ -7,9 +7,6 @@ import { readJsonLoose, writeJsonRetry } from '../json.ts';
 export function manifestPath(): string {
   return join(PUBLIC_DATA, 'manifest.json');
 }
-
-export const MANIFEST_PATH = manifestPath();
-
 const manifestEraSchema = z.looseObject({
   eraId: z.string(),
   label: z.string().optional(),

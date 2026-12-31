@@ -1,14 +1,4 @@
-import {
-  DexieCapRushRepository,
-  DexieCapRushMultiplayerRepository,
-  DexieChallengeRepository,
-  DexieFixedFiveRepository,
-  DexieHavocMultiplayerRepository,
-  DexieHavocRepository,
-  DexieUniverseRepository,
-  DexieProfileRepository,
-  HoopRushDatabase,
-} from '@hoop-rush/persistence';
+import { DexieCapRushRepository, DexieCapRushMultiplayerRepository, DexieChallengeRepository, DexieFixedFiveRepository, DexieHavocMultiplayerRepository, DexieHavocRepository, DexieUniverseRepository, DexieProfileRepository, HoopRushDatabase } from '@hoop-rush/persistence';
 
 export interface Persistence {
   db: HoopRushDatabase;

@@ -1,8 +1,4 @@
-import type {
-  CollectionCardDefinition,
-  CollectionFamily,
-  CollectionRarity,
-} from '@hoop-rush/data-contracts';
+import type { CollectionCardDefinition, CollectionFamily, CollectionRarity } from '@hoop-rush/data-contracts';
 
 export const COLLECTION_SPECIALS_VERSION: string = 'collection-specials-v6';
 

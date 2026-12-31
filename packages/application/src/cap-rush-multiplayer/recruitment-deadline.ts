@@ -1,8 +1,4 @@
-import type {
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerState,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
 import { capRushMultiplayerAcceptedThrough } from '@hoop-rush/engine';
 
 export interface CapRushMultiplayerNextDeadline {

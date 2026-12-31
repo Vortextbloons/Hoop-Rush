@@ -1,30 +1,9 @@
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import { z } from 'zod';
-import {
-  bbrefIdSchema,
-  eraIdSchema,
-  franchiseIdSchema,
-  playerExternalIdSchema,
-  playerIdSchema,
-  seasonKeySchema,
-} from './ids.ts';
-import {
-  positionNormalizationVersionSchema,
-  positionSchema,
-  positionUnionSchema,
-  sourcePositionSchema,
-} from './positions.ts';
-import {
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-  simulationAnchorsSchema,
-  reconstructedThreePointProfileSchema,
-} from './simulation.ts';
-import {
-  historicalTeamIdentitySchema,
-  provenanceMapSchema,
-  coverageSummarySchema,
-} from './provenance.ts';
+import { bbrefIdSchema, eraIdSchema, franchiseIdSchema, playerExternalIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
+import { positionNormalizationVersionSchema, positionSchema, positionUnionSchema, sourcePositionSchema } from './positions.ts';
+import { simulationRatingsSchema, simulationTendenciesSchema, simulationAnchorsSchema, reconstructedThreePointProfileSchema } from './simulation.ts';
+import { historicalTeamIdentitySchema, provenanceMapSchema, coverageSummarySchema } from './provenance.ts';
 import { ratingProfileSchema } from './ratings-model.ts';
 export const playerSeasonStatsSchema = z.object({
   gamesPlayed: z.number().int().nonnegative(),

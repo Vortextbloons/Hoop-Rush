@@ -1,8 +1,4 @@
-import type {
-  HotSeatMandate,
-  HotSeatRequirementResult,
-  HotSeatScenarioId,
-} from '@hoop-rush/data-contracts';
+import type { HotSeatMandate, HotSeatRequirementResult, HotSeatScenarioId } from '@hoop-rush/data-contracts';
 
 export interface HotSeatScenarioCorePlayer {
   readonly key: string;

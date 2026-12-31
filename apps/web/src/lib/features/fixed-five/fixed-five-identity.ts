@@ -1,8 +1,5 @@
 import { friendlyMultiplayerError } from '../multiplayer/errors';
-import {
-  fixedFiveRoomMembershipSchema,
-  type FixedFiveRoomMembership,
-} from '@hoop-rush/data-contracts';
+import { fixedFiveRoomMembershipSchema, type FixedFiveRoomMembership } from '@hoop-rush/data-contracts';
 import { createMembershipStore } from '#lib/multiplayer-membership.js';
 export function friendlyFixedFiveJoinError(error: unknown): string {
   return friendlyMultiplayerError(error, (message) => {

@@ -1,10 +1,6 @@
 import { z } from 'zod';
 import type { CapRushBucket } from './cap-rush-versions.ts';
-import {
-  CAP_RUSH_DRAFT_ROUNDS,
-  CAP_RUSH_SEED_DERIVATION_VERSION,
-  CAP_RUSH_SEED_ROOT,
-} from './cap-rush-versions.ts';
+import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_SEED_DERIVATION_VERSION, CAP_RUSH_SEED_ROOT } from './cap-rush-versions.ts';
 import { positionSchema, type Position } from './positions.ts';
 import { seedSchema } from './ids.ts';
 import { seasonDigestHex } from './season-hash.ts';

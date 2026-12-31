@@ -1,15 +1,5 @@
-import type {
-  HotSeatScenarioId,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  BKN_2013_SCENARIO,
-  DET_2023_SCENARIO,
-  OKC_2012_SCENARIO,
-  PHI_2013_SCENARIO,
-  SAS_2023_SCENARIO,
-} from '@hoop-rush/engine';
+import type { HotSeatScenarioId, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { BKN_2013_SCENARIO, DET_2023_SCENARIO, OKC_2012_SCENARIO, PHI_2013_SCENARIO, SAS_2023_SCENARIO } from '@hoop-rush/engine';
 import { themeVarsForTeamColors } from './entry/universe-shell.js';
 
 export type UniverseHubTab = 'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';

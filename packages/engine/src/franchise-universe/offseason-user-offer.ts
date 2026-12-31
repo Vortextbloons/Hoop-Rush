@@ -1,37 +1,13 @@
 import { UNIVERSE_MAX_ROSTER_SIZE, universeOfferInterestSchema } from '@hoop-rush/data-contracts';
-import type {
-  UniverseOffseasonFreeAgent,
-  UniverseOffseasonState,
-  UniverseOfferInterest,
-  UniverseRolePromise,
-  UniverseState,
-  OffseasonContractOffer,
-} from '@hoop-rush/data-contracts';
-import {
-  buildContractOffer,
-  counterOfferForFreeAgent,
-  evaluateFreeAgentOffers,
-  evaluateOfferLegality,
-  projectRoleForPlayer,
-  yearsOfServiceForPlayer,
-} from '../offseason/index.ts';
+import type { UniverseOffseasonFreeAgent, UniverseOffseasonState, UniverseOfferInterest, UniverseRolePromise, UniverseState, OffseasonContractOffer } from '@hoop-rush/data-contracts';
+import { buildContractOffer, counterOfferForFreeAgent, evaluateFreeAgentOffers, evaluateOfferLegality, projectRoleForPlayer, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import type { FreeAgentOfferCandidate } from '../offseason/index.ts';
 import { isRestrictedFreeAgent } from '../offseason/market.ts';
 import { universeHardCapViolationMessage } from './hard-cap.ts';
 import { compareIds, round1 } from './util.ts';
-import {
-  _offerIdFor,
-  _payscaleForTeam,
-  _promiseFromInput,
-  _rosterRolePlayers,
-  _standardSlotCountFor,
-} from './offseason-session-support.ts';
+import { _offerIdFor, _payscaleForTeam, _promiseFromInput, _rosterRolePlayers, _standardSlotCountFor } from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
-import {
-  _generateOfferForTeam,
-  _offerEvaluationCandidate,
-  _tradePlayerFromEntry,
-} from './offseason-offers.ts';
+import { _generateOfferForTeam, _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 
 function evaluateUserOfferDetailed(
   state: UniverseState,

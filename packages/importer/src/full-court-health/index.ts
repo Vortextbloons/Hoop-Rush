@@ -1,12 +1,4 @@
-import {
-  FULL_COURT_HEALTH_PROFILE_VERSION,
-  fullCourtHealthProfileSetSchema,
-  playerExternalIdSchema,
-  seasonDraftCatalogSchema,
-  seasonKeySchema,
-  type FullCourtHealthProfileSet,
-  type SeasonDraftCandidate,
-} from '@hoop-rush/data-contracts';
+import { FULL_COURT_HEALTH_PROFILE_VERSION, fullCourtHealthProfileSetSchema, playerExternalIdSchema, seasonDraftCatalogSchema, seasonKeySchema, type FullCourtHealthProfileSet, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { readJson, sha256File, writeJson } from '../json.ts';
 

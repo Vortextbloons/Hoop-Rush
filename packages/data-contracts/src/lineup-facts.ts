@@ -44,6 +44,3 @@ export const lineupPairOmittedSchema = z.object({
   pairs: nonnegativeIntegerSchema,
   ...lineupPairTotalsShape,
 });
-
-export type LineupPairFact = z.infer<typeof lineupPairFactSchema>;
-export type LineupPairOmitted = z.infer<typeof lineupPairOmittedSchema>;

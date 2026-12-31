@@ -1,8 +1,4 @@
-import type {
-  PlayersIndexEntry,
-  PlayerSeasonStats,
-  RosterDetailsEntry,
-} from '@hoop-rush/data-contracts';
+import type { PlayersIndexEntry, PlayerSeasonStats, RosterDetailsEntry } from '@hoop-rush/data-contracts';
 import { oneDecimal, percentOneDecimal } from './format';
 export type RosterRow = PlayersIndexEntry & { detail: RosterDetailsEntry | null };
 export type RosterListItem<T = RosterRow> =

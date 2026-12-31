@@ -1,11 +1,7 @@
 import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS } from '@hoop-rush/data-contracts';
 import { capRushApronProgress, capRushApronReductions } from '@hoop-rush/engine';
-import type {
-  PlayerApronReduction,
-  PlayerApronStatus,
-  PlayerApronView,
-} from '#lib/players/player-apron.js';
+import type { PlayerApronReduction, PlayerApronStatus, PlayerApronView } from '#lib/players/player-apron.js';
 import { apronHeadlineReductions, apronTierShortLabel } from '#lib/players/player-apron.js';
 
 const APRON_RULES: Readonly<

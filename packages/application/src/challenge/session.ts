@@ -1,22 +1,8 @@
 import { ChallengeResultQueue } from './result-queue.ts';
-import {
-  SAVE_SCHEMA_VERSION,
-  type ActiveGameAppend,
-  type ChallengeRun,
-  type CompletedRunIndex,
-  type EraSimulationProfile,
-  type GameResult,
-  type StoredRunRecord,
-} from '@hoop-rush/data-contracts';
+import { SAVE_SCHEMA_VERSION, type ActiveGameAppend, type ChallengeRun, type CompletedRunIndex, type EraSimulationProfile, type GameResult, type StoredRunRecord } from '@hoop-rush/data-contracts';
 import { acceptGameResult, challengeRunProgressDigest } from '@hoop-rush/engine';
 import { SessionEvents } from '../runtime/index.ts';
-import type {
-  ChallengeAssetPort,
-  ChallengeClockPort,
-  ChallengeJobEvents,
-  ChallengeJobPort,
-  ChallengeRunRepositoryPort,
-} from './ports.ts';
+import type { ChallengeAssetPort, ChallengeClockPort, ChallengeJobEvents, ChallengeJobPort, ChallengeRunRepositoryPort } from './ports.ts';
 
 export const REVEAL_INTERVAL_MS = 36;
 export type ChallengePhase =

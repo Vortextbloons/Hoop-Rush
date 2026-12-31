@@ -10,8 +10,6 @@ export const UNIVERSE_INCOMING_OFFER_POLICIES = [
   'decline-all',
 ] as const;
 export const universeIncomingOfferPolicySchema = z.enum(UNIVERSE_INCOMING_OFFER_POLICIES);
-export type UniverseIncomingOfferPolicy = z.infer<typeof universeIncomingOfferPolicySchema>;
-
 export const universeAutomationSettingsSchema = z.object({
   /** Staff decides your pending team options when the offseason desk opens. */
   offseasonOptions: z.boolean().default(false),

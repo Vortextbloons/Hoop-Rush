@@ -1,17 +1,8 @@
-import type {
-  UniversePlayer,
-  UniverseState,
-  TradeGmPersonality,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniverseState, TradeGmPersonality, TradeProposal } from '@hoop-rush/data-contracts';
 import { canPlay } from '../domain/positions.ts';
 import { TRADE_GM_PERSONALITY_LABELS } from '../trade/valuation.ts';
 import { compareIds, round1 } from './util.ts';
-import type {
-  UniverseExperimentPlayerSnapshot,
-  UniversePlayerRole,
-  UniverseTeamTimeline,
-} from './ai-experiment-model.ts';
+import type { UniverseExperimentPlayerSnapshot, UniversePlayerRole, UniverseTeamTimeline } from './ai-experiment-model.ts';
 
 import { mean } from '../domain/math.ts';
 export { mean };

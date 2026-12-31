@@ -1,28 +1,6 @@
-import type {
-  UniverseOffseasonBoard,
-  UniverseNegotiation,
-  UniverseOffseasonOptionPrompt,
-  UniverseOffseasonState,
-  UniverseOfferInterest,
-  UniverseState,
-  OffseasonExtension,
-  OffseasonOptionDecision,
-  OffseasonWave,
-} from '@hoop-rush/data-contracts';
+import type { UniverseOffseasonBoard, UniverseNegotiation, UniverseOffseasonOptionPrompt, UniverseOffseasonState, UniverseOfferInterest, UniverseState, OffseasonExtension, OffseasonOptionDecision, OffseasonWave } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
-import {
-  agentFocusForMotivation,
-  buildExtensionRecord,
-  decideOption,
-  evaluateEarlyExtensionDecision,
-  extensionSalaryDollars,
-  extensionYearsRemaining,
-  formatOffseasonMoneyCompact,
-  isEarlyExtensionEligible,
-  isExtensionRefused,
-  patienceBandFor,
-  roundToHundredThousands,
-} from '../offseason/index.ts';
+import { agentFocusForMotivation, buildExtensionRecord, decideOption, evaluateEarlyExtensionDecision, extensionSalaryDollars, extensionYearsRemaining, formatOffseasonMoneyCompact, isEarlyExtensionEligible, isExtensionRefused, patienceBandFor, roundToHundredThousands } from '../offseason/index.ts';
 import { OFFSEASON_WAVE_ORDER, isRestrictedFreeAgent } from '../offseason/market.ts';
 import { ensureUniverseAwardsLocks } from './awards.ts';
 import { runUniverseOffseasonAiTrades } from './ai-gm.ts';
@@ -32,23 +10,10 @@ import { universeOffseasonSeed, universeOffseasonSessionSeed } from './seeds.ts'
 import { syncUniverseCoaching } from './state.ts';
 import { pruneHardCapLocksForOffseason } from './hard-cap.ts';
 import { clamp, compareIds, seasonKeyForYear } from './util.ts';
-import {
-  _freeAgencyDayOf,
-  _negotiationOf,
-  _playerOf,
-  _promiseFromInput,
-  _teamOf,
-  _toTradePlayer,
-  _upsertNegotiation,
-} from './offseason-session-support.ts';
+import { _freeAgencyDayOf, _negotiationOf, _playerOf, _promiseFromInput, _teamOf, _toTradePlayer, _upsertNegotiation } from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _pitchScoresForTeam, _tradePlayerFromEntry } from './offseason-offers.ts';
-import {
-  _applyExtensionRecord,
-  _applyOptionDecisionToPlayer,
-  _expirePlayerToFreeAgency,
-  _resolveAiExtensions,
-} from './offseason-extensions.ts';
+import { _applyExtensionRecord, _applyOptionDecisionToPlayer, _expirePlayerToFreeAgency, _resolveAiExtensions } from './offseason-extensions.ts';
 import { _boardFromSession } from './offseason-board.ts';
 import { _counterAskForBid, _legalityForUserOffer } from './offseason-user-offer.ts';
 import { _advanceOneFreeAgencyDay, _autoUserBidsForWave } from './offseason-signing.ts';
@@ -633,12 +598,7 @@ export function autoCompleteUniverseOffseason(state: UniverseState): {
 export { UNIVERSE_FREE_AGENCY_DAY_LIMIT } from './offseason-session-support.ts';
 export type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 export { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
-export {
-  evaluateUniverseSignAndTrade,
-  executeUniverseSignAndTrade,
-  universeOffseasonOfferPreview,
-  universeUsedToolsForSession,
-} from './offseason-sign-and-trade.ts';
+export { evaluateUniverseSignAndTrade, executeUniverseSignAndTrade, universeOffseasonOfferPreview } from './offseason-sign-and-trade.ts';
 export type {
   UniverseSignAndTradeEvaluation,
   UniverseSignAndTradeInput,

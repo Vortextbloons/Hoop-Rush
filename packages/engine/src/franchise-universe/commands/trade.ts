@@ -1,11 +1,5 @@
-import type {
-  FranchiseId,
-  UniverseDraftAsset,
-  UniverseCommandRejection,
-  UniverseState,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
-import { evaluateTradeProposal, evaluateTeamTradeSide } from '../../trade/gm.ts';
+import type { FranchiseId, UniverseDraftAsset, UniverseCommandRejection, UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
+import { evaluateTradeProposal } from '../../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs } from '../../trade/legality.ts';
 import { describeTradePieces } from '../insights.ts';
 import { universePatienceAfterTeamMove } from '../patience.ts';
@@ -289,26 +283,4 @@ export function handleExecuteTrade(
   >,
 ): TradeDispatchOutcome {
   return executeUniverseTrade(ctx.next, ctx.command.proposal);
-}
-
-export function universeTradeEvaluationForPartner(
-  state: UniverseState,
-  proposal: TradeProposal,
-  partnerTeamId: string,
-) {
-  const index = toTradeLeagueIndex(state);
-  const partnerIndex = proposal.sides.findIndex((side) => side.teamId === partnerTeamId);
-  const partnerSide = partnerIndex >= 0 ? proposal.sides[partnerIndex] : undefined;
-  if (partnerSide === undefined || partnerIndex < 0) {
-    return evaluateTeamTradeSide(
-      index,
-      partnerTeamId,
-      { playerIds: [], assetIds: [] },
-      { playerIds: [], assetIds: [] },
-    );
-  }
-  return evaluateTeamTradeSide(index, partnerTeamId, tradeIncomingRefs(proposal, partnerIndex), {
-    playerIds: partnerSide.playerIds,
-    assetIds: partnerSide.assetIds,
-  });
 }

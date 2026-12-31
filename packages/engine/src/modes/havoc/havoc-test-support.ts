@@ -1,55 +1,9 @@
-import type {
-  EraSimulationProfile,
-  HavocCatalog,
-  HavocCatalogSource,
-  HavocCreateDraftCommand,
-  HavocGameResult,
-  HavocHighlight,
-  HavocLockedInputs,
-  HavocMutationRollup,
-  HavocParticipant,
-  HavocParticipantLine,
-  HavocStatLine,
-  HavocTeamResult,
-  Position,
-  SeasonDraftCandidate,
-  SeasonDraftCatalog,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  PLAYER_VERSION_ID_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
-  contentHashSchema,
-  eraSimulationProfileSchema,
-  havocCreateDraftCommandSchema,
-  havocGameResultSchema,
-  havocGameSeed,
-  playerIdSchema,
-  playerVersionId,
-  seasonDraftCandidateSchema,
-  seasonDraftCatalogSchema,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
-} from '@hoop-rush/data-contracts';
-import {
-  buildHavocEraProfile,
-  buildHavocVersionSet,
-  buildSeasonDraftCandidate,
-  buildSeasonDraftCatalog,
-} from '@hoop-rush/test-fixtures';
+import type { EraSimulationProfile, HavocCatalog, HavocCatalogSource, HavocCreateDraftCommand, HavocGameResult, HavocHighlight, HavocLockedInputs, HavocMutationRollup, HavocParticipant, HavocParticipantLine, HavocStatLine, HavocTeamResult, Position, SeasonDraftCandidate, SeasonDraftCatalog, Seed } from '@hoop-rush/data-contracts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, PLAYER_VERSION_ID_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, contentHashSchema, eraSimulationProfileSchema, havocCreateDraftCommandSchema, havocGameResultSchema, havocGameSeed, playerIdSchema, playerVersionId, seasonDraftCandidateSchema, seasonDraftCatalogSchema, seasonKeySchema, seedFromString, seedSchema } from '@hoop-rush/data-contracts';
+import { buildHavocEraProfile, buildHavocVersionSet, buildSeasonDraftCandidate, buildSeasonDraftCatalog } from '@hoop-rush/test-fixtures';
 import { createRng } from '../../sim/rng.ts';
 import type { HavocStoredGame } from './api.ts';
-import { AdaptHavocCatalog } from './catalog.ts';
-import { havocSeasonTotalsOf } from './comparison.ts';
-import { havocGameResultDigest } from './digests.ts';
+import { AdaptHavocCatalog } from './catalog.ts';import { havocGameResultDigest } from './digests.ts';
 import type { HavocCommandEnvironment } from './draft-commands.ts';
 import { createHavocCommandEnvironment } from './draft-commands.ts';
 import { HAVOC_MUTATION_DEFINITIONS } from './mutations.ts';
@@ -281,19 +235,6 @@ export function mutationRollup(
     ...overrides,
   };
 }
-
-export function aggregateOf(games: readonly HavocStoredGame[]) {
-  const totals = havocSeasonTotalsOf(games);
-  return {
-    games: totals.games,
-    wins: totals.wins,
-    losses: totals.losses,
-    pointsFor: totals.pointsFor,
-    pointsAgainst: totals.pointsAgainst,
-    adjustments: totals.adjustments,
-  };
-}
-
 export function testSeed(value: string): Seed {
   return seedSchema.parse(seedFromString(value));
 }

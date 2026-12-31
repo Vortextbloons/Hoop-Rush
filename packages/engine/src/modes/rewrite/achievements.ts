@@ -1,9 +1,4 @@
-import type {
-  AchievementUnlock,
-  RewriteAchievementId,
-  RewriteRunState,
-  RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import type { AchievementUnlock, RewriteAchievementId, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
 import { rewriteAwards, rewriteFidelity } from './stats.ts';
 
 function evidence(text: string): string {

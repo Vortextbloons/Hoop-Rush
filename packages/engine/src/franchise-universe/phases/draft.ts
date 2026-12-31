@@ -1,51 +1,14 @@
-import {
-  UNIVERSE_DRAFT_WORKOUT_LIMIT,
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT,
-  UNIVERSE_TWO_WAY_MAX,
-  UNIVERSE_UDFA_SIGN_LIMIT,
-  universeDraftStateSchema,
-  universeLotteryRevealViewSchema,
-  playerVersionId as makePlayerVersionId,
-} from '@hoop-rush/data-contracts';
-import type {
-  DraftTeam,
-  FranchiseId,
-  UniverseDraftOrderSlot,
-  UniverseDraftPickResult,
-  UniverseDraftState,
-  UniverseLotteryRevealView,
-  UniversePlayer,
-  UniverseProspect,
-  UniverseState,
-  UniverseSummerLeagueLine,
-  PlayerId,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DRAFT_WORKOUT_LIMIT, UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_SUMMER_LEAGUE_INVITE_LIMIT, UNIVERSE_TWO_WAY_MAX, UNIVERSE_UDFA_SIGN_LIMIT, universeDraftStateSchema, universeLotteryRevealViewSchema, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
+import type { DraftTeam, FranchiseId, UniverseDraftOrderSlot, UniverseDraftPickResult, UniverseDraftState, UniverseLotteryRevealView, UniversePlayer, UniverseProspect, UniverseState, UniverseSummerLeagueLine, PlayerId } from '@hoop-rush/data-contracts';
 import { runAutoDraft, scoutProspect } from '../../draft-lab/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { offseasonApronPenaltyForPayroll } from '../../offseason/index.ts';
 import { ensureUniverseAwardsLocks } from '../awards.ts';
-import {
-  universeAutoDraftSeed,
-  universeDraftClassSeed,
-  universeLedgerEntryId,
-  universeProgressionCareerSeed,
-  universeScoutingSeed,
-} from '../seeds.ts';
-import {
-  activeFrozenFirstRoundPicks,
-  universeHardCapViolationMessage,
-  universeTeamPayrollDollars,
-  syncSecondApronPickFreezes,
-} from '../hard-cap.ts';
-import {
-  deadMoneyDueThisSeason,
-  universeTwoWaySalaryDollarsForSeason,
-  rosterCountsForTeam,
-  twoWayEligibilityReason,
-} from '../roster.ts';
+import { universeAutoDraftSeed, universeDraftClassSeed, universeLedgerEntryId, universeProgressionCareerSeed, universeScoutingSeed } from '../seeds.ts';
+import { activeFrozenFirstRoundPicks, universeHardCapViolationMessage, universeTeamPayrollDollars, syncSecondApronPickFreezes } from '../hard-cap.ts';
+import { deadMoneyDueThisSeason, universeTwoWaySalaryDollarsForSeason, rosterCountsForTeam, twoWayEligibilityReason } from '../roster.ts';
 import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds, seasonKeyForYear } from '../util.ts';
 import { _mapGmPersonality } from './draft-support.ts';
@@ -53,13 +16,7 @@ import { executeUniverseDraftTrade } from './draft-trade.ts';
 import { _buildLottery } from './draft-lottery.ts';
 import type { _LotteryBuild } from './draft-lottery.ts';
 import { _prospectToDraftProspect, generateUniverseProspects } from './draft-prospects.ts';
-import {
-  _freezeUniverseUdfaPool,
-  _scoutingBoardOf,
-  _summerLeagueLineFor,
-  generateUniverseUdfaProspects,
-  universeUdfaMinimumDollars,
-} from './draft-board.ts';
+import { _freezeUniverseUdfaPool, _scoutingBoardOf, _summerLeagueLineFor, generateUniverseUdfaProspects, universeUdfaMinimumDollars } from './draft-board.ts';
 import { _completeDraft, _ledgerDraftPick, _makeDraftPickResult } from './draft-picks.ts';
 
 function buildDraftOrder(

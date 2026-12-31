@@ -1,50 +1,17 @@
 import { goto } from '$app/navigation';
 import { resolve } from '$app/paths';
-import {
-  fixedFiveTimeoutMsForMode,
-  playerVersionId,
-  type ContentHash,
-  type FixedFiveDuelGameOutput,
-  type FixedFiveRoomSnapshot,
-  type FixedFiveShared82H2HGameOutput,
-  type FixedFiveVerificationReceipt,
-  type FixedFiveWorkerResultEntry,
-  type PlayersIndexEntry,
-  type SlotIndex,
-} from '@hoop-rush/data-contracts';
+import { fixedFiveTimeoutMsForMode, playerVersionId, type ContentHash, type FixedFiveDuelGameOutput, type FixedFiveRoomSnapshot, type FixedFiveShared82H2HGameOutput, type FixedFiveVerificationReceipt, type FixedFiveWorkerResultEntry, type PlayersIndexEntry, type SlotIndex } from '@hoop-rush/data-contracts';
 import { isLiteMode } from '#lib/device-capabilities.js';
 import { PlaybackCadence, presentationIntervalMs } from '#lib/playback-cadence.js';
 import { presentationForVariant } from '#lib/draft-presentation.js';
 import { newRequestId } from '#lib/ids.js';
-import {
-  friendlyFixedFiveJoinError,
-  loadFixedFiveMembership,
-  saveFixedFiveMembership,
-} from './fixed-five-identity';
-import {
-  aggregateFixedFivePlayerStats,
-  type FixedFivePlayerStats,
-} from './fixed-five-player-stats';
+import { friendlyFixedFiveJoinError, loadFixedFiveMembership, saveFixedFiveMembership } from './fixed-five-identity';
+import { aggregateFixedFivePlayerStats, type FixedFivePlayerStats } from './fixed-five-player-stats';
 import { fixedFiveRepository } from './fixed-five-repo';
-import {
-  deriveEffectivePhase,
-  loadActivityAt,
-  loadFixedFiveAssets,
-  overlaySnapshotProgress,
-  roomLogFacts,
-  saveActivityNow,
-  type DraftReplay,
-  type FixedFiveAssets,
-} from './fixed-five-room-state';
+import { deriveEffectivePhase, loadActivityAt, loadFixedFiveAssets, overlaySnapshotProgress, roomLogFacts, saveActivityNow, type DraftReplay, type FixedFiveAssets } from './fixed-five-room-state';
 import { rollAnimationFor } from './fixed-five-roll-animation';
 import { FixedFiveRunner } from './fixed-five-runner';
-import {
-  FixedFiveRoomSession,
-  type DuelGameVerification,
-  type FixedFiveLocalResult,
-  type FixedFiveRoomSessionDeps,
-  type FixedFiveRoomSessionSnapshot,
-} from '@hoop-rush/application/fixed-five';
+import { FixedFiveRoomSession, type DuelGameVerification, type FixedFiveLocalResult, type FixedFiveRoomSessionDeps, type FixedFiveRoomSessionSnapshot } from '@hoop-rush/application/fixed-five';
 import { buildSimulationTeam } from './fixed-five-room-state';
 import { getFixedFiveTransport } from './fixed-five-transport';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler';

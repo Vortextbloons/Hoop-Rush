@@ -1,9 +1,5 @@
 import type { CapRushPayrollStatus, SimulationRatings } from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MAX_OVERALL,
-  CAP_RUSH_MIN_OVERALL,
-  CAP_RUSH_SALARY_ANCHORS,
-} from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, CAP_RUSH_SALARY_ANCHORS } from '@hoop-rush/data-contracts';
 
 type RatingField = keyof SimulationRatings;
 
@@ -141,12 +137,6 @@ export function effectiveRatings(
 ): SimulationRatings {
   return reducedRatings(ratings, apronReductionsAtProgress(apronProgress(payrollDollars, money)));
 }
-
-export interface ApronPreview {
-  readonly firstApron: SimulationRatings;
-  readonly secondApron: SimulationRatings;
-}
-
 export interface ApronReduction {
   readonly field: RatingField;
   readonly reduction: number;
@@ -160,11 +150,4 @@ export function apronReductions(
   return (Object.keys(table) as RatingField[])
     .map((field) => ({ field, reduction: table[field] ?? 0 }))
     .filter((entry) => entry.reduction > 0);
-}
-
-export function apronPreview(profile: { readonly ratings: SimulationRatings }): ApronPreview {
-  return {
-    firstApron: reducedRatings(profile.ratings, apronReductionsAtProgress(0.5)),
-    secondApron: reducedRatings(profile.ratings, apronReductionsAtProgress(1)),
-  };
 }

@@ -1,8 +1,4 @@
-import {
-  seasonDraftCatalogIdentityHash,
-  type HoopRushManifest,
-  type SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
+import { seasonDraftCatalogIdentityHash, type HoopRushManifest, type SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 export function seasonDraftCatalogSourceOf<TBracket>(
   manifest: HoopRushManifest,
   catalog: SeasonDraftCatalog,

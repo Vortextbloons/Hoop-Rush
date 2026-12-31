@@ -1,27 +1,12 @@
 import { describe, expect, it } from 'bun:test';
 import type { HavocLockedInputs } from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MVP_INDEX_WEIGHTS,
-  canonicalJson,
-  havocGameSeed,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
-import {
-  buildHavocLockedInputs,
-  buildHavocParticipant,
-  buildHavocTeamInput,
-} from '@hoop-rush/test-fixtures';
+import { HAVOC_MVP_INDEX_WEIGHTS, canonicalJson, havocGameSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
+import { buildHavocLockedInputs, buildHavocParticipant, buildHavocTeamInput } from '@hoop-rush/test-fixtures';
 import type { HavocStoredGame } from './api.ts';
 import { compareHavocSeasons, havocProductionIndex, havocSeasonTotalsOf } from './comparison.ts';
 import { havocGameResultDigest } from './digests.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
-import {
-  GAME_COUNT,
-  buildStoredSet,
-  mutationRollup,
-  syntheticStoredGame,
-  zeroLine,
-} from './havoc-test-support.ts';
+import { GAME_COUNT, buildStoredSet, mutationRollup, syntheticStoredGame, zeroLine } from './havoc-test-support.ts';
 import { buildHavocGameInput } from './input.ts';
 import { simulateHavocGame } from './game.ts';
 

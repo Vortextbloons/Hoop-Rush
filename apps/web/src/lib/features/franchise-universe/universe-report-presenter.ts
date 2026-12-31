@@ -1,17 +1,6 @@
-import type {
-  HotSeatOutcomeView,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { HotSeatOutcomeView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { collectPostseasonHonors, teamLookupOf } from './universe-awards.js';
-import {
-  isGoldGrade,
-  scenarioMetaForId,
-  teamColorsOf,
-  teamIdentityOf,
-  titlesWonByUser,
-  userTeamOf,
-} from './universe-presentation.js';
+import { isGoldGrade, scenarioMetaForId, teamColorsOf, teamIdentityOf, titlesWonByUser, userTeamOf } from './universe-presentation.js';
 
 export interface UniverseReportModelInput {
   readonly run: UniverseState;

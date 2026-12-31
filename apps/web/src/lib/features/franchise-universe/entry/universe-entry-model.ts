@@ -1,13 +1,6 @@
 import { franchiseAbbreviation, type UniverseSetup } from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
 import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
-
-export interface VariantCardMeta {
-  readonly blurb: string;
-  readonly facts: readonly string[];
-  readonly stageTitle: string;
-}
-
 export const VARIANT_CARDS: Record<UniverseKind, VariantCardMeta> = {
   franchise: {
     blurb: 'Pick any season and any team. Build a dynasty on your own clock.',

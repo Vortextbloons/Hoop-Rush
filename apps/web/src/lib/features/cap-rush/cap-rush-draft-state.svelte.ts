@@ -1,8 +1,4 @@
-import {
-  CapRushServiceError,
-  type CapRushDraftView,
-  type CapRushService,
-} from '@hoop-rush/application/cap-rush';
+import { CapRushServiceError, type CapRushDraftView, type CapRushService } from '@hoop-rush/application/cap-rush';
 import type { CapRushSpinPurchaseId, CapRushVariant, Position } from '@hoop-rush/data-contracts';
 
 import { errorMessageOf } from '#lib/errors.js';

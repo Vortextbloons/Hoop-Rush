@@ -1,48 +1,9 @@
-import type {
-  FranchiseId,
-  UniverseCapSummary,
-  UniverseIncomingTradeOffer,
-  UniverseState,
-  UniverseTradeBlock,
-  UniverseTradeEvaluationView,
-  PlayerId,
-  TradeOffer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
-import {
-  capTierFor,
-  draftAssetTradeValue,
-  universeAutomationSettingsOf,
-  playerTradeValue,
-  toTradeLeagueIndex,
-} from '@hoop-rush/engine';
-import {
-  capPresentationForState,
-  deadlineStatusOf,
-  formatMoneyForScenario,
-  frozenAssetIdsOf,
-  teamColorsOf,
-  userRosterOf,
-  userTeamOf,
-} from './universe-presentation.js';
+import type { FranchiseId, UniverseCapSummary, UniverseIncomingTradeOffer, UniverseState, UniverseTradeBlock, UniverseTradeEvaluationView, PlayerId, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
+import { capTierFor, draftAssetTradeValue, universeAutomationSettingsOf, playerTradeValue, toTradeLeagueIndex } from '@hoop-rush/engine';
+import { capPresentationForState, deadlineStatusOf, formatMoneyForScenario, frozenAssetIdsOf, teamColorsOf, userRosterOf, userTeamOf } from './universe-presentation.js';
 import { ownerAbbrOf } from './universe-presentation-teams.ts';
 import { flavorMapOf } from './universe-flavor.js';
-import {
-  incomingOfferExpiryLabel,
-  liveUniverseIncomingOffers,
-  sortOffersByValue,
-  sumTradeSalaries,
-  teamRecordsMapOf,
-  tradeMarketPulseOf,
-  tradeCapLinesOf,
-  tradeEvaluationBlockersOf,
-  tradeMarketWindowOf,
-  tradePartnerClosenessOf,
-  tradeProposalLines,
-  tradeSalaryImpact,
-  tradeVerdictOf,
-  type TradeCapLineDisplay,
-} from './universe-trade.js';
+import { incomingOfferExpiryLabel, liveUniverseIncomingOffers, sortOffersByValue, sumTradeSalaries, teamRecordsMapOf, tradeMarketPulseOf, tradeCapLinesOf, tradeEvaluationBlockersOf, tradeMarketWindowOf, tradePartnerClosenessOf, tradeProposalLines, tradeSalaryImpact, tradeVerdictOf, type TradeCapLineDisplay } from './universe-trade.js';
 
 export interface UniverseTradeRoomModelInput {
   readonly run: UniverseState;
@@ -605,5 +566,3 @@ export function buildUniverseTradeRoomModel(input: UniverseTradeRoomModelInput) 
     evalBlockers,
   };
 }
-
-export type UniverseTradeRoomModel = ReturnType<typeof buildUniverseTradeRoomModel>;

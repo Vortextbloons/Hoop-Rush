@@ -1,12 +1,4 @@
-import type {
-  FixedFiveCommand,
-  FixedFiveCommandPayload,
-  FixedFiveCommandReceipt,
-  FixedFiveMultiplayerTransport,
-  FixedFiveParticipantId,
-  Id,
-  CommandId,
-} from '@hoop-rush/data-contracts';
+import type { FixedFiveCommand, FixedFiveCommandPayload, FixedFiveCommandReceipt, FixedFiveMultiplayerTransport, FixedFiveParticipantId, Id, CommandId } from '@hoop-rush/data-contracts';
 import { executeMultiplayerCommand } from '../multiplayer/command-execution.ts';
 import { FIXED_FIVE_COMMAND_POLICY, FIXED_FIVE_SINGLE_ATTEMPT_POLICY } from './policies.ts';
 

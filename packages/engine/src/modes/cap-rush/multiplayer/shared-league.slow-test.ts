@@ -1,35 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import type {
-  CapRushMultiplayerCommand,
-  CapRushMultiplayerCommandPayload,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerState,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  commandIdSchema,
-  idSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerCommand, CapRushMultiplayerCommandPayload, CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, commandIdSchema, idSchema } from '@hoop-rush/data-contracts';
 import { capRushTestSetup } from '../cap-rush-test-support.ts';
 import { createEngineContext } from '../../../sim/kernel.ts';
-import {
-  applyCapRushMultiplayerCommand,
-  capRushMultiplayerLockDigest,
-  capRushMultiplayerStateDigest,
-  createCapRushMultiplayerState,
-} from './state.ts';
+import { applyCapRushMultiplayerCommand, capRushMultiplayerLockDigest, capRushMultiplayerStateDigest, createCapRushMultiplayerState } from './state.ts';
 import { replayCapRushMultiplayerLog } from './replay.ts';
 import { capRushMultiplayerAcceptedThrough, simulateCapRushMultiplayerSlot } from './league.ts';
-import {
-  capRushMultiplayerCurrentRound,
-  capRushMultiplayerPlayoffPlans,
-  simulateCapRushMultiplayerPlayoffGame,
-} from './postseason.ts';
-import {
-  capRushTestDate,
-  capRushTestEnvironment,
-  capRushTestRootSeed,
-} from './shared-league.test-support.ts';
+import { capRushMultiplayerCurrentRound, capRushMultiplayerPlayoffPlans, simulateCapRushMultiplayerPlayoffGame } from './postseason.ts';
+import { capRushTestDate, capRushTestEnvironment, capRushTestRootSeed } from './shared-league.test-support.ts';
 
 describe('cap rush multiplayer shared league', () => {
   test('runs recruitment, a full season with two head-to-head games, the playoffs, and a report', () => {

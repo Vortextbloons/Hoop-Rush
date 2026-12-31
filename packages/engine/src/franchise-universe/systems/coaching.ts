@@ -1,31 +1,12 @@
-import {
-  FRANCHISE_SCHEMES,
-  type FranchisePrepId,
-  type FranchiseSchemeId,
-  type FranchiseStaffMember,
-  type FranchiseTimeline,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { type FranchisePrepId, type FranchiseSchemeId, type FranchiseStaffMember, type FranchiseTimeline, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../../league-game/game.ts';
 import type { EffectsHook } from '../../game/effects.ts';
 import type { UniverseRuntimeGameExperiment, UniverseRuntimeTeamPlan } from '../runtime-hooks.ts';
 import { createRng as createEngineRng } from '../../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
 import { round2 } from '../../domain/math.ts';
-import {
-  SCHEME_DEFINITIONS,
-  buildSchemeHierarchy,
-  schemeEffectsProfile,
-  teamSchemeFit,
-  type SchemeFitState,
-  type SchemeEffectsProfile,
-} from './schemes.ts';
+import { SCHEME_DEFINITIONS, buildSchemeHierarchy, schemeEffectsProfile, type SchemeFitState, type SchemeEffectsProfile } from './schemes.ts';
 import type { FranchiseEventSink } from './events.ts';
-
-export type CoachingEventSink = FranchiseEventSink;
-
 export interface CoachingIdentity {
   readonly label: string;
   readonly archetype:
@@ -375,49 +356,6 @@ export function chooseCoachingIdentity(input: {
     staffId: staff.staffId,
   };
 }
-
-export function chooseSchemeForTeam(input: {
-  readonly roster: readonly UniversePlayer[];
-  readonly identity: CoachingIdentity;
-  readonly fitOverrides?: Readonly<Record<string, number>>;
-  readonly coachSchemeLevel?: number;
-}): { schemeId: FranchiseSchemeId; reason: string; fit: number } {
-  const scored = FRANCHISE_SCHEMES.map((schemeId) => {
-    const fit = teamSchemeFit(input.roster, schemeId, {
-      ...(input.fitOverrides === undefined ? {} : { fitOverrides: input.fitOverrides }),
-      ...(input.coachSchemeLevel === undefined ? {} : { coachSchemeLevel: input.coachSchemeLevel }),
-    });
-    let score = fit.fit;
-    const preferred = input.identity.preferredScheme === schemeId;
-    if (preferred) {
-      // A head coach installs his own system; roster fit only decides when
-      // there is no preferred scheme. Strong comfort keeps identity visible
-      // even when the roster fit is rough.
-      const comfort = 28 + input.identity.prepSkill * 0.12 + input.identity.ego * 0.12;
-      score += comfort;
-    }
-    if (schemeId === 'modern' && !preferred) {
-      const youngCount = input.roster.filter((player) => player.age <= 24).length;
-      if (input.identity.experimentation >= 0.6) score += 4 + youngCount * 0.4;
-      else if (input.identity.archetype === 'development-whisperer') {
-        score += 2 + youngCount * 0.3;
-      }
-    }
-    return { schemeId, fit: fit.fit, score };
-  }).sort((left, right) => right.score - left.score || compareIds(left.schemeId, right.schemeId));
-  const chosen = scored[0];
-  if (chosen === undefined) {
-    return { schemeId: 'pace-and-space', reason: 'fallback', fit: 50 };
-  }
-  const reason =
-    input.identity.preferredScheme === chosen.schemeId
-      ? `${input.identity.label} installs preferred ${SCHEME_DEFINITIONS[chosen.schemeId].label}`
-      : chosen.schemeId === 'modern'
-        ? `${input.identity.label} experiments with ${SCHEME_DEFINITIONS[chosen.schemeId].label}`
-        : `${SCHEME_DEFINITIONS[chosen.schemeId].label} is the best roster fit (${String(chosen.fit)})`;
-  return { schemeId: chosen.schemeId, reason, fit: chosen.fit };
-}
-
 export interface CoachingGameInput {
   readonly state: UniverseState;
   readonly descriptor: {

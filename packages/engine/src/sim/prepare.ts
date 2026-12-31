@@ -1,22 +1,5 @@
-import type {
-  EraSimulationProfile,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  ACTION_TYPES,
-  actionWeights,
-  buildActionStartTables,
-  defenderBase,
-  passProbability,
-  teamInitiatorWeights,
-  teammateShotWeightsFor,
-  zonePrep,
-  type ActionStartTables,
-  type DefenderBase,
-  type TeammateShots,
-  type ZonePrep,
-} from './usage.ts';
+import type { EraSimulationProfile, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { ACTION_TYPES, actionWeights, buildActionStartTables, defenderBase, passProbability, teamInitiatorWeights, teammateShotWeightsFor, zonePrep, type ActionStartTables, type DefenderBase, type TeammateShots, type ZonePrep } from './usage.ts';
 import { buildWeightedPickTable, type WeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { teamSpacing, twoPointAnchorFactor } from './shooting.ts';
@@ -25,14 +8,7 @@ import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
 import { responsibilityModifiersForSlot } from './position-responsibilities.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
-import {
-  baselineAttemptsPer36,
-  finishingDemand,
-  OFFENSIVE_ALLOCATION_VERSION,
-  shotVolumePenalty,
-  teamFieldGoalAttemptsPer36,
-  type FinishingDemand,
-} from './offense.ts';
+import { baselineAttemptsPer36, finishingDemand, OFFENSIVE_ALLOCATION_VERSION, shotVolumePenalty, teamFieldGoalAttemptsPer36, type FinishingDemand } from './offense.ts';
 export function enginePlayerKey(player: SimulationPlayer): string {
   return player.playerVersionId ?? player.playerId;
 }

@@ -25,8 +25,6 @@ export const leaguePlayoffSeriesGameSchema = z.object({
   awayPoints: nonnegativeInt,
   winnerTeamId: idString,
 });
-export type LeaguePlayoffSeriesGame = z.infer<typeof leaguePlayoffSeriesGameSchema>;
-
 export const leaguePlayoffSeriesSchema = z
   .object({
     seriesId: idString,

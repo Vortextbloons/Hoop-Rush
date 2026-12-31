@@ -1,10 +1,4 @@
-import {
-  DRAFT_LAB_VERSION,
-  type DraftNightGradingEntry,
-  type DraftNightInput,
-  type DraftNightResult,
-  type DraftOrderSlot,
-} from '@hoop-rush/data-contracts';
+import { DRAFT_LAB_VERSION, type DraftNightGradingEntry, type DraftNightInput, type DraftNightResult, type DraftOrderSlot } from '@hoop-rush/data-contracts';
 import { runAutoDraft } from './auto-draft.ts';
 import { resolveDraftLottery } from './lottery.ts';
 import { scoutProspects } from './scouting.ts';

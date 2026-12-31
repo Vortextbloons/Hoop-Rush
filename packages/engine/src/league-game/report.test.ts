@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  buildFullCourtGameReport,
-  fullCourtCompletedGameFacts,
-  fullCourtLineupKey,
-  type FullCourtForfeitGameReport,
-  type FullCourtGameReport,
-  type FullCourtPlayedGameReport,
-} from './report.ts';
+import { buildFullCourtGameReport, fullCourtCompletedGameFacts, fullCourtLineupKey, type FullCourtForfeitGameReport, type FullCourtGameReport, type FullCourtPlayedGameReport } from './report.ts';
 import { simulateRecordedFullCourtGame } from './game.ts';
 import { fullCourtTestInput, fullCourtTestRoster } from './game-test-support.ts';
 

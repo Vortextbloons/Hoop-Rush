@@ -18,8 +18,6 @@ export const tradeContractSchema = z.object({
   optionType: z.enum(['none', 'team', 'player', 'early-termination']).optional(),
   noTradeClause: z.boolean().optional(),
 });
-export type TradeContract = z.infer<typeof tradeContractSchema>;
-
 export const tradePlayerSchema = z.object({
   playerId: playerIdSchema,
   displayName: z.string().min(1).max(96),
@@ -49,8 +47,6 @@ export const tradeDraftPickAssetSchema = z.object({
   year: z.number().int().min(1900).max(2100),
   protection: pickProtectionSchema,
 });
-export type TradeDraftPickAsset = z.infer<typeof tradeDraftPickAssetSchema>;
-
 export const tradePickSwapAssetSchema = z.object({
   assetId: tradeAssetIdSchema,
   kind: z.literal('swap'),
@@ -59,8 +55,6 @@ export const tradePickSwapAssetSchema = z.object({
   year: z.number().int().min(1900).max(2100),
   protection: pickProtectionSchema,
 });
-export type TradePickSwapAsset = z.infer<typeof tradePickSwapAssetSchema>;
-
 export const tradeDraftAssetSchema = z.discriminatedUnion('kind', [
   tradeDraftPickAssetSchema,
   tradePickSwapAssetSchema,
@@ -92,8 +86,6 @@ export const tradeApronThresholdsSchema = z.object({
   firstApronDollars: z.number().int().positive(),
   secondApronDollars: z.number().int().positive(),
 });
-export type TradeApronThresholdsSnapshot = z.infer<typeof tradeApronThresholdsSchema>;
-
 export const tradeLeagueSnapshotSchema = z
   .object({
     schemaVersion: z.literal(TRADE_SCHEMA_VERSION),

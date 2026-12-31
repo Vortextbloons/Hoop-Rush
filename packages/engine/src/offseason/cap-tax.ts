@@ -1,8 +1,4 @@
-import type {
-  OffseasonContractType,
-  OffseasonHardCap,
-  OffseasonPayrollTier,
-} from '@hoop-rush/data-contracts';
+import type { OffseasonContractType, OffseasonHardCap, OffseasonPayrollTier } from '@hoop-rush/data-contracts';
 import { OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
 import { assertSeasonYear, offseasonCapRulesFor, offseasonPayrollTierFor } from './cap-rules.ts';
 

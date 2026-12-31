@@ -1,32 +1,12 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import {
-  eraIdSchema,
-  franchiseIdSchema,
-  playerExternalIdSchema,
-  playerIdSchema,
-  seasonKeySchema,
-} from './ids.ts';
-import {
-  positionNormalizationVersionSchema,
-  positionSchema,
-  positionUnionSchema,
-} from './positions.ts';
+import { eraIdSchema, franchiseIdSchema, playerExternalIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
+import { positionNormalizationVersionSchema, positionSchema, positionUnionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  PLAYER_VERSION_ID_VERSION,
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
-} from './season-versions.ts';
-import {
-  reconstructedThreePointProfileSchema,
-  simulationAnchorsSchema,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
+import { PLAYER_VERSION_ID_VERSION, SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION } from './season-versions.ts';
+import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 export const seasonDraftCatalogPoolSchema = z.object({
   franchiseId: franchiseIdSchema,
   eraId: eraIdSchema,

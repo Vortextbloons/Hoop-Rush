@@ -1,24 +1,11 @@
-import {
-  FULL_COURT_DEFAULT_TACTICS,
-  type EraSimulationProfile,
-  type FullCourtOffensiveHierarchy,
-  type FullCourtTactics,
-  type ShotZone,
-  type SimulationPlayer,
-} from '@hoop-rush/data-contracts';
+import { FULL_COURT_DEFAULT_TACTICS, type EraSimulationProfile, type FullCourtOffensiveHierarchy, type FullCourtTactics, type ShotZone, type SimulationPlayer } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import type { EffectsHook } from '../game/effects.ts';
 import { withShotVolumePenalties, type TeamPrep } from '../sim/prepare.ts';
 import type { SideIndex } from '../sim/recorder.ts';
 import { buildTrustedWeightedPickTable } from '../sim/rng.ts';
 import { twoPointAnchorFactor } from '../sim/shooting.ts';
-import {
-  ACTION_TYPES,
-  applyZonePulls,
-  type ActionType,
-  type TeammateShots,
-  type ZonePrep,
-} from '../sim/usage.ts';
+import { ACTION_TYPES, applyZonePulls, type ActionType, type TeammateShots, type ZonePrep } from '../sim/usage.ts';
 
 const PACE_SCALE: Readonly<Record<FullCourtTactics['pace'], number>> = {
   slow: 0.94,

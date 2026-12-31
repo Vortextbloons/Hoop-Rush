@@ -3,11 +3,7 @@ import { havocSetupSchema } from '@hoop-rush/data-contracts';
 import type { MultiplayerModeAdapter, SettingsChoice } from '#lib/modes/types.js';
 import { loadHavocMultiplayerVersionLocks } from './havoc-multiplayer-assets';
 import { getHavocMultiplayerTransport } from './havoc-multiplayer-transport';
-import {
-  inviteLinkForHavocMultiplayerCode,
-  saveHavocMultiplayerMembership,
-  loadLastHavocMultiplayerRoomId,
-} from './havoc-multiplayer-identity';
+import { inviteLinkForHavocMultiplayerCode, saveHavocMultiplayerMembership, loadLastHavocMultiplayerRoomId } from './havoc-multiplayer-identity';
 const settingsFields: readonly SettingsChoice[] = [
   {
     key: 'variant',

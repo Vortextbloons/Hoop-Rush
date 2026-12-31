@@ -1,8 +1,4 @@
-import {
-  PROGRESSION_TRAJECTORIES,
-  type ProgressionTrajectory,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { PROGRESSION_TRAJECTORIES, type ProgressionTrajectory, type Seed } from '@hoop-rush/data-contracts';
 import { createRng, type Rng } from '../sim/rng.ts';
 import { clamp, interpolateKeyframes } from './utils.ts';
 
@@ -44,11 +40,6 @@ const TRAJECTORY_WEIGHTS: Readonly<Record<ProgressionTrajectory, number>> = {
   'Boom-or-Bust': 0.2,
   'Ageless Ironman': 0.12,
 };
-
-export function progressionTrajectoryWeights(): Readonly<Record<ProgressionTrajectory, number>> {
-  return TRAJECTORY_WEIGHTS;
-}
-
 export function assignProgressionTrajectory(seed: Seed, playerId: string): ProgressionTrajectory {
   const rng = createRng(`${seed}/progression/${playerId}/trajectory`);
   const weights = PROGRESSION_TRAJECTORIES.map((trajectory) => TRAJECTORY_WEIGHTS[trajectory]);

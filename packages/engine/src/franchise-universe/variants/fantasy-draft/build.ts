@@ -1,32 +1,10 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  LINEUP_STRUCTURE,
-  canPlay,
-  universeStateSchema,
-  type FranchiseId,
-  type UniverseFantasyDraftSetup,
-  type UniversePlayer,
-  type UniverseState,
-  type PlayerId,
-  type Position,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, LINEUP_STRUCTURE, canPlay, universeStateSchema, type FranchiseId, type UniverseFantasyDraftSetup, type UniversePlayer, type UniverseState, type PlayerId, type Position, type Seed } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
 import { createUniverseReplacementPlayer } from '../../replacement-player.ts';
 import { historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
 import { toUniverseHistoricalPlayer } from '../../variants/hot-seat/scenarios/players.ts';
-import type {
-  UniverseHistoricalCatalog,
-  UniverseHistoricalPlayer,
-  UniverseHistoricalSeason,
-  UniverseHistoricalTeam,
-} from '../../variants/hot-seat/scenarios/types.ts';
-import {
-  createUniverseBaseState,
-  universeHealthSettingsForSetup,
-  type UniverseInitialTeam,
-} from '../../state.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer, UniverseHistoricalSeason, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
+import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
 import { compareIds } from '../../util.ts';
 
 /**

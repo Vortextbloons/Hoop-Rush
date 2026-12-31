@@ -1,9 +1,4 @@
-import type {
-  HoopRushManifest,
-  PeakPlayerSeason,
-  PlayersIndex,
-  PlayersIndexEntry,
-} from '@hoop-rush/data-contracts';
+import type { HoopRushManifest, PeakPlayerSeason, PlayersIndex, PlayersIndexEntry } from '@hoop-rush/data-contracts';
 import { getManifest, getPlayersIndex } from '#lib/data.js';
 import { errorMessageOf } from '#lib/errors.js';
 import { resolvePlayerRefs, type PlayerRef } from '#lib/player-refs.js';

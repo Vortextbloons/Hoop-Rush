@@ -1,11 +1,4 @@
-import type {
-  UniverseGameSummary,
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseStandingRowView,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniverseGameSummary, UniversePlayer, UniversePlayerSeasonStats, UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 
 /**
  * Section ownership for the single League and History tabs. The shell only
@@ -114,11 +107,6 @@ export function rosterOfPlayers(
         left.displayName.localeCompare(right.displayName),
     );
 }
-
-export function payrollOfPlayers(players: readonly UniversePlayer[]): number {
-  return players.reduce((sum, player) => sum + player.contract.salaryDollars, 0);
-}
-
 /** Average overall across the top `count` players (the everyday rotation). */
 export function rotationAverageOverall(
   players: readonly UniversePlayer[],
@@ -129,21 +117,7 @@ export function rotationAverageOverall(
     .sort((left, right) => right.summaryRatings.overallRating - left.summaryRatings.overallRating)
     .slice(0, Math.max(1, count));
   return top.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / top.length;
-}
-
-export type OverallTier = 'elite' | 'strong' | 'rotation' | 'depth';
-
-export function overallTierOf(overall: number): {
-  readonly tier: OverallTier;
-  readonly label: string;
-} {
-  if (overall >= 90) return { tier: 'elite', label: 'Elite' };
-  if (overall >= 82) return { tier: 'strong', label: 'Impact starter' };
-  if (overall >= 74) return { tier: 'rotation', label: 'Rotation' };
-  return { tier: 'depth', label: 'Depth' };
-}
-
-/** Games behind from wins/losses: ((leaderW - W) + (L - leaderL)) / 2. */
+}/** Games behind from wins/losses: ((leaderW - W) + (L - leaderL)) / 2. */
 export function gamesBehindOf(
   leader: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
   row: Pick<UniverseStandingRowView, 'wins' | 'losses'>,
@@ -162,12 +136,6 @@ export function formatWinPct(pct: number): string {
   if (clamped >= 1) return '1.000';
   return clamped.toFixed(3).replace(/^0/, '');
 }
-
-export function formatPct(pct: number | null): string {
-  if (pct === null || !Number.isFinite(pct)) return '—';
-  return formatWinPct(pct);
-}
-
 export function formatStreak(streak: number): string {
   if (streak > 0) return `W${String(streak)}`;
   if (streak < 0) return `L${String(-streak)}`;
@@ -322,37 +290,5 @@ export function teamSplitsOf(
     last10Wins,
     last10Losses: last10.length - last10Wins,
     lastGame,
-  };
-}
-
-export interface TeamLeaders {
-  readonly scorer: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
-  readonly playmaker: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
-  readonly rebounder: { readonly player: UniversePlayer; readonly perGame: PlayerPerGame } | null;
-}
-
-function leaderBy(
-  players: readonly UniversePlayer[],
-  lines: readonly UniversePlayerSeasonStats[],
-  key: 'pointsPerGame' | 'assistsPerGame' | 'reboundsPerGame',
-): TeamLeaders['scorer'] {
-  let best: TeamLeaders['scorer'] = null;
-  for (const player of players) {
-    const perGame = perGameOf(seasonLineOf(lines, player.playerId));
-    if (perGame === null) continue;
-    if (best === null || perGame[key] > best.perGame[key]) best = { player, perGame };
-  }
-  return best;
-}
-
-/** Scoring, playmaking, and rebounding leaders among players who have played. */
-export function teamLeadersOf(
-  players: readonly UniversePlayer[],
-  lines: readonly UniversePlayerSeasonStats[],
-): TeamLeaders {
-  return {
-    scorer: leaderBy(players, lines, 'pointsPerGame'),
-    playmaker: leaderBy(players, lines, 'assistsPerGame'),
-    rebounder: leaderBy(players, lines, 'reboundsPerGame'),
   };
 }

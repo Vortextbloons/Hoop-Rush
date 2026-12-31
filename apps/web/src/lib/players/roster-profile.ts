@@ -1,12 +1,6 @@
 import type { PlayoffPerformance, RosterDetailsEntry } from '@hoop-rush/data-contracts';
 import { formatSigned } from '#lib/format.js';
-import {
-  defaultSlotForPositions,
-  type PlayerProfileInput,
-  type PlayerProfileStatGroup,
-  type PlayerProfileStats,
-  type ProfileSample,
-} from '#lib/players/player-profile.js';
+import { defaultSlotForPositions, type PlayerProfileInput, type PlayerProfileStatGroup, type PlayerProfileStats, type ProfileSample } from '#lib/players/player-profile.js';
 
 type RosterStats = RosterDetailsEntry['stats'];
 

@@ -1,18 +1,4 @@
-import {
-  OFFSEASON_MOTIVATION_TAGS,
-  PROSPECT_CLASS_THEMES,
-  PROSPECT_REGIONS,
-  type BloodlineParent,
-  type OffseasonMotivation,
-  type Position,
-  type ProspectClassStrengthTier,
-  type ProspectClassTheme,
-  type ProspectHiddenArc,
-  type ProspectOriginPath,
-  type ProspectRegion,
-  type SimulationRatings,
-  type SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import { OFFSEASON_MOTIVATION_TAGS, PROSPECT_CLASS_THEMES, PROSPECT_REGIONS, type BloodlineParent, type OffseasonMotivation, type Position, type ProspectClassStrengthTier, type ProspectClassTheme, type ProspectHiddenArc, type ProspectOriginPath, type ProspectRegion, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 import backgroundsData from './data/backgrounds.json';
 

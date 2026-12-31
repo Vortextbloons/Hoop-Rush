@@ -1,11 +1,4 @@
-import type {
-  FranchiseId,
-  UniverseDraftBoardEntry,
-  UniverseDraftBoardView,
-  UniverseDraftPickResult,
-  UniverseState,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseDraftBoardEntry, UniverseDraftBoardView, UniverseDraftPickResult, UniverseState, Position } from '@hoop-rush/data-contracts';
 import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
 export type PositionFilter = 'ALL' | Position;

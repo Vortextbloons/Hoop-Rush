@@ -1,12 +1,5 @@
 import { idSchema, seedSchema } from '@hoop-rush/data-contracts';
-import {
-  membershipError,
-  phaseError,
-  type InMemoryRoomRecord,
-  type InMemoryRoomSnapshot,
-  type InMemoryRoomStore,
-  type RoomDeadlineOf,
-} from './in-memory-room-store.ts';
+import { membershipError, phaseError, type InMemoryRoomRecord, type InMemoryRoomSnapshot, type InMemoryRoomStore, type RoomDeadlineOf } from './in-memory-room-store.ts';
 
 export type RoomParticipantId = 'p1' | 'p2';
 

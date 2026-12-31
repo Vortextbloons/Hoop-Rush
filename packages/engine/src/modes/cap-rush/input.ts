@@ -1,16 +1,5 @@
-import type {
-  CapRushLockedInputs,
-  HavocGameInput,
-  HavocVersionSet,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  HAVOC_SEED_DERIVATION_VERSION,
-  capRushGameSeed,
-  havocGameInputSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLockedInputs, HavocGameInput, HavocVersionSet } from '@hoop-rush/data-contracts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, capRushGameSeed, havocGameInputSchema } from '@hoop-rush/data-contracts';
 
 export function capRushBattleVersionSet(locked: CapRushLockedInputs): HavocVersionSet {
   return {

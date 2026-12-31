@@ -7,9 +7,7 @@ export const lineupStructureSchema = z.tuple([
   z.literal('SF'),
   z.literal('PF'),
   z.literal('C'),
-]);
-export type LineupStructure = z.infer<typeof lineupStructureSchema>;
-export const LINEUP_STRUCTURE: LineupStructure = ['PG', 'SG', 'SF', 'PF', 'C'];
+]);export const LINEUP_STRUCTURE: LineupStructure = ['PG', 'SG', 'SF', 'PF', 'C'];
 export const slotIndexSchema = z.number().int().min(0).max(4);
 export type SlotIndex = z.infer<typeof slotIndexSchema>;
 export const lineupAssignmentSchema = z.object({

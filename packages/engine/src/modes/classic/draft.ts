@@ -1,25 +1,5 @@
-import type {
-  ClassicCompletedDraft,
-  ClassicDraftCatalog,
-  ClassicDraftCatalogEntry,
-  ClassicDraftState,
-  ClassicPick,
-  ClassicRollContext,
-  ClassicVariant,
-  EraSimulationProfile,
-  OpponentBracket,
-  PlayerId,
-  Position,
-  Seed,
-  SimulationPlayer,
-  SlotIndex,
-} from '@hoop-rush/data-contracts';
-import {
-  CLASSIC_DRAFT_SCHEMA_VERSION,
-  CLASSIC_ROLL_VERSION,
-  LINEUP_STRUCTURE,
-  classicDraftCatalogSchema,
-} from '@hoop-rush/data-contracts';
+import type { ClassicCompletedDraft, ClassicDraftCatalog, ClassicDraftCatalogEntry, ClassicDraftState, ClassicPick, ClassicRollContext, ClassicVariant, EraSimulationProfile, OpponentBracket, PlayerId, Position, Seed, SimulationPlayer, SlotIndex } from '@hoop-rush/data-contracts';
+import { CLASSIC_DRAFT_SCHEMA_VERSION, CLASSIC_ROLL_VERSION, LINEUP_STRUCTURE, classicDraftCatalogSchema } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement, validateLineup } from '../../domain/lineup.ts';
 import { planLineupReposition } from '../../domain/lineup-reposition.ts';

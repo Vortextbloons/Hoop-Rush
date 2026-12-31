@@ -1,14 +1,5 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  UNIVERSE_TWO_WAY_MAX,
-} from '@hoop-rush/data-contracts';
-import type {
-  FranchiseId,
-  UniverseDraftState,
-  UniverseState,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseDraftState, UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
 import { toTradeLeagueIndex } from '../projections.ts';
 import { evaluateTradeProposal } from '../../trade/gm.ts';
 import { validateTrade } from '../../trade/legality.ts';

@@ -1,33 +1,8 @@
 import { buildCapRushHistoricalField } from '../historical-field.ts';
-import type {
-  CapRushFranchiseAssignment,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerSeatLock,
-  CapRushMultiplayerVersionLocks,
-  CapRushPlayoffPerformance,
-  EraSimulationProfile,
-  HavocSourcePlayer,
-  HavocTeamInput,
-  OpponentBracket,
-  PlayoffPerformance,
-  Seed,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  CAP_RUSH_TAKEOVER_TEAMS,
-  capRushAlignmentOf,
-  capRushMultiplayerFranchiseSeed,
-  capRushMultiplayerLockedInputsSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushFranchiseAssignment, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatLock, CapRushMultiplayerVersionLocks, CapRushPlayoffPerformance, EraSimulationProfile, HavocSourcePlayer, HavocTeamInput, OpponentBracket, PlayoffPerformance, Seed, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, CAP_RUSH_TAKEOVER_TEAMS, capRushAlignmentOf, capRushMultiplayerFranchiseSeed, capRushMultiplayerLockedInputsSchema } from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
-import {
-  buildCapRushLeagueSchedule,
-  capRushLeagueFieldOf,
-  capRushValidateLeagueField,
-  type CapRushLeagueField,
-  type CapRushLeagueSchedule,
-} from '../league-schedule.ts';
+import { buildCapRushLeagueSchedule, capRushLeagueFieldOf, capRushValidateLeagueField, type CapRushLeagueField, type CapRushLeagueSchedule } from '../league-schedule.ts';
 import { capRushPlayoffPerformanceOf } from '../playoff.ts';
 import { capRushOpponentTeamOf } from '../team.ts';
 

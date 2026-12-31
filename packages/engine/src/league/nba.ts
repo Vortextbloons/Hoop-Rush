@@ -1,16 +1,4 @@
-import {
-  CAP_RUSH_CONFERENCE_DIVISIONS,
-  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-  CAP_RUSH_DIVISION_TEAMS,
-  CAP_RUSH_FRANCHISE_ALIGNMENT,
-  NBA_TEAM_COUNT,
-  capRushAlignmentOf,
-  capRushFranchiseAssignmentSeed,
-  capRushLeagueGameId,
-  capRushScheduleSeed,
-  type CapRushConference,
-  type CapRushDivision,
-} from '@hoop-rush/data-contracts';
+import { CAP_RUSH_CONFERENCE_DIVISIONS, NBA_REGULAR_SEASON_GAMES_PER_TEAM, CAP_RUSH_DIVISION_TEAMS, CAP_RUSH_FRANCHISE_ALIGNMENT, NBA_TEAM_COUNT, capRushAlignmentOf, capRushFranchiseAssignmentSeed, capRushLeagueGameId, capRushScheduleSeed, type CapRushConference, type CapRushDivision } from '@hoop-rush/data-contracts';
 import type { LeagueScheduleRules } from './schedule.ts';
 
 export const NBA_LEAGUE_RULES: LeagueScheduleRules<CapRushConference, CapRushDivision> = {

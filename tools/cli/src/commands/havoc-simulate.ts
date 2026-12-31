@@ -1,34 +1,8 @@
 import { HAVOC_MUTATION_DEFINITIONS } from '@hoop-rush/engine';
-import {
-  HAVOC_GAME_COUNT,
-  type HavocMutationDefinition,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { HAVOC_GAME_COUNT, type HavocMutationDefinition, type Seed } from '@hoop-rush/data-contracts';
 import { requireSeed, UsageError } from '../args.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
-import {
-  HavocCliError,
-  acceptHavocCliVariant,
-  adaptHavocCliCatalog,
-  canonicalHavocComparisonOf,
-  canonicalHavocReportOf,
-  havocCliDraftPlanOf,
-  havocCliGameNumbers,
-  havocCliLineupOf,
-  havocCliLockSourcesOf,
-  havocCliPicksSchema,
-  havocCliReportDigest,
-  havocSimulateReportSchema,
-  loadHavocCliAssets,
-  lockedInputsDigest,
-  readHavocJsonFile,
-  replayHavocCliDraft,
-  simulateHavocCliVariant,
-  type HavocCliAssets,
-  type HavocCliDraftPlan,
-  type HavocCliFailure,
-  type HavocSimulateReport,
-} from '../havoc-cli-support.ts';
+import { HavocCliError, acceptHavocCliVariant, adaptHavocCliCatalog, canonicalHavocComparisonOf, canonicalHavocReportOf, havocCliDraftPlanOf, havocCliGameNumbers, havocCliLineupOf, havocCliLockSourcesOf, havocCliPicksSchema, havocCliReportDigest, havocSimulateReportSchema, loadHavocCliAssets, lockedInputsDigest, readHavocJsonFile, replayHavocCliDraft, simulateHavocCliVariant, type HavocCliAssets, type HavocCliDraftPlan, type HavocCliFailure, type HavocSimulateReport } from '../havoc-cli-support.ts';
 import { createHavocCommandEnvironment, HavocStateDigest } from '@hoop-rush/engine';
 
 export interface HavocCliSimulationOptions {

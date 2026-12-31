@@ -10,11 +10,7 @@ export function round2(value: number): number {
 }
 export function round3(value: number): number {
   return roundTo(value, 3);
-}
-export function round4(value: number): number {
-  return roundTo(value, 4);
-}
-export function formatPercent(value: number, digits = 1): string {
+}export function formatPercent(value: number, digits = 1): string {
   return `${(value * 100).toFixed(digits)}%`;
 }
 export interface Spread {

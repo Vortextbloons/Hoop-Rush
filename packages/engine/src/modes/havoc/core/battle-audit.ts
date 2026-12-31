@@ -1,13 +1,4 @@
-import type {
-  HavocAuditFinding,
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-  HavocBattleTeamInput,
-  HavocGameAudit,
-  HavocParticipant,
-  HavocTeamResult,
-} from '@hoop-rush/data-contracts';
+import type { HavocAuditFinding, HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocBattleTeamInput, HavocGameAudit, HavocParticipant, HavocTeamResult } from '@hoop-rush/data-contracts';
 import { havocBattleResultSchema } from '@hoop-rush/data-contracts';
 import { OVERTIME_PERIOD_SECONDS, REGULATION_PERIOD_SECONDS } from '../../../sim/clock.ts';
 import type { SideIndex } from '../../../sim/recorder.ts';

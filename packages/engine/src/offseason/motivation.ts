@@ -1,10 +1,4 @@
-import type {
-  UniverseRoleExpectation,
-  OffseasonContractOffer,
-  OffseasonMotivation,
-  Position,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { UniverseRoleExpectation, OffseasonContractOffer, OffseasonMotivation, Position, Seed } from '@hoop-rush/data-contracts';
 import { OFFSEASON_MOTIVATION_TAGS, STAR_PATIENCE_CONTENT_MIN } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';

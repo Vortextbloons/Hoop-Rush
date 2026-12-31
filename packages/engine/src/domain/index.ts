@@ -5,4 +5,3 @@ export {
   type LineupRepositionMove,
   type LineupRepositionPlan,
 } from '../domain/lineup-reposition.ts';
-export { classifyArchetype } from '../domain/archetypes.ts';

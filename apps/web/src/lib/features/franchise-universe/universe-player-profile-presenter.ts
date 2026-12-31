@@ -1,25 +1,10 @@
-import type {
-  UniverseDevelopmentStats,
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDevelopmentStats, UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
 import { buildUniverseDevelopmentStats, universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatSigned } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import { seasonLineOf } from './universe-league.ts';
-import {
-  playerProfileDeltaLabel,
-  previousSeasonKeyOf,
-  type PlayerProfileDevelopment,
-  type PlayerProfileDevelopmentRow,
-  type PlayerProfileRatingGroup,
-} from './universe-player-profile.ts';
-import type {
-  PlayerProfileCareerChart,
-  PlayerProfileChartKey,
-  PlayerProfileChartPoint,
-} from './universe-profile-charts.ts';
+import { playerProfileDeltaLabel, previousSeasonKeyOf, type PlayerProfileDevelopment, type PlayerProfileDevelopmentRow, type PlayerProfileRatingGroup } from './universe-player-profile.ts';
+import type { PlayerProfileCareerChart, PlayerProfileChartKey, PlayerProfileChartPoint } from './universe-profile-charts.ts';
 
 export type PlayerProfileDevelopmentView = 'overview' | PlayerProfileChartKey;
 

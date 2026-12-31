@@ -13,12 +13,5 @@ export * from './schemas/havoc-multiplayer-record.ts';
 export * from './repositories/havoc-multiplayer.ts';
 export * from './schemas/cap-rush-multiplayer-record.ts';
 export * from './repositories/cap-rush-multiplayer.ts';
-export {
-  DexieUniverseRepository,
-  UNIVERSE_RUN_KINDS,
-  createUniverseRepository,
-  type UniverseRunKind,
-  type UniverseSaveSummary,
-  type HotSeatScenarioRecordView,
-} from './repositories/franchise-universe.ts';
+export { DexieUniverseRepository, type UniverseRunKind, type UniverseSaveSummary, type HotSeatScenarioRecordView } from './repositories/franchise-universe.ts';
 export * from './schemas/universe-record.ts';

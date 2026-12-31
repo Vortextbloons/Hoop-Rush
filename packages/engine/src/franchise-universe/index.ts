@@ -1,29 +1,5 @@
-export {
-  chooseOwnerMandate,
-  createDefaultCoaching,
-  createUniverseBaseState,
-  ensureFutureDraftAssets,
-  universeHealthSettingsForSetup,
-  buildInitialDraftAssets,
-  emptySeasonState,
-  initialRosterBounds,
-  syncUniverseCoaching,
-  type CreateUniverseBaseStateInput,
-  type UniverseInitialTeam,
-} from './state.ts';
-export {
-  clampUniversePlayerMinutes,
-  defaultUniverseStartingFive,
-  universeMinuteTargetTotal,
-  universeRotationProjectionFor,
-  rebalanceUniverseMinuteTargets,
-  universeTwoWayLockedIds,
-  resolveUniverseRotation,
-  type UniverseRotationDraftPlayer,
-  type UniverseRotationOptions,
-  type UniverseRotationInput,
-  type UniverseRotationResolution,
-} from './rotation.ts';
+export { chooseOwnerMandate, createDefaultCoaching, createUniverseBaseState, ensureFutureDraftAssets, universeHealthSettingsForSetup, buildInitialDraftAssets, emptySeasonState, syncUniverseCoaching, type CreateUniverseBaseStateInput, type UniverseInitialTeam } from './state.ts';
+export { clampUniversePlayerMinutes, defaultUniverseStartingFive, universeRotationProjectionFor, rebalanceUniverseMinuteTargets, universeTwoWayLockedIds, resolveUniverseRotation, type UniverseRotationDraftPlayer, type UniverseRotationOptions, type UniverseRotationInput, type UniverseRotationResolution } from './rotation.ts';
 export {
   computeUniverseStandings,
   playoffTeamsPerConferenceFor,
@@ -79,23 +55,7 @@ export {
   type UniverseDraftTradeViolation,
   type UniverseUdfaContractKind,
 } from './phases/draft.ts';
-export {
-  buildProspectIdentity,
-  careerFactsByPlayer,
-  careerFactsForCandidate,
-  coachabilityFor,
-  deriveHistoricalIdentity,
-  historicalArchetypeLabel,
-  historicalGrowthCurveLabel,
-  historicalSchemaIdentityFor,
-  injuryRiskMultiplier,
-  scoutReportFor,
-  workEthicGrowthMultiplier,
-  type HistoricalArchetype,
-  type HistoricalCareerFacts,
-  type HistoricalGrowthCurve,
-  type HistoricalIdentityProfile,
-} from './prospect-identity.ts';
+export { buildProspectIdentity, careerFactsForCandidate, coachabilityFor, deriveHistoricalIdentity, historicalArchetypeLabel, historicalSchemaIdentityFor, injuryRiskMultiplier, scoutReportFor, workEthicGrowthMultiplier, type HistoricalArchetype, type HistoricalCareerFacts, type HistoricalGrowthCurve, type HistoricalIdentityProfile } from './prospect-identity.ts';
 export { advanceUniverseOffseason } from './phases/offseason.ts';
 export { universeAutomationSettingsOf } from './automation-settings.ts';
 export {
@@ -117,16 +77,7 @@ export {
   continueUniverseRunState,
   type UniverseRollSummary,
 } from './phases/next-season.ts';
-export {
-  applyUniverseCommand,
-  executeUniverseTrade,
-  universeCommandRejectionMessage,
-  universeTradeEvaluationForPartner,
-  universeTradeOffersForPlayer,
-  universeTradeOffersForUserBestPlayer,
-  type UniverseCommandEnvironment,
-  type UniverseCommandOutcome,
-} from './commands.ts';
+export { applyUniverseCommand, executeUniverseTrade, universeTradeEvaluationForPartner, universeTradeOffersForPlayer, universeTradeOffersForUserBestPlayer, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './commands.ts';
 export {
   createUniverseProspect,
   createUniverseProspectClass,
@@ -137,63 +88,10 @@ export {
   type SyntheticPlayerInput,
 } from './player-factory.ts';
 export { createUniverseRuntimeDriver, type UniverseRuntimeDriver } from './universe-runtime.ts';
-export {
-  DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
-  UNIVERSE_LIVING_AI_FLAG_IDS,
-  UNIVERSE_PLAYER_ROLES,
-  UNIVERSE_PLAYER_ROLE_LABELS,
-  UNIVERSE_TEAM_TIMELINES,
-  UNIVERSE_TEAM_TIMELINE_LABELS,
-  classifyUniversePlayerRole,
-  createUniverseFranchiseAiDriver,
-  roleFitScoreFor,
-  roleNeedForUniversePlayer,
-  type CreateUniverseAiExperimentOptions,
-  type UniverseAiExperimentRuntime,
-  type UniverseExperimentCallupEvent,
-  type UniverseExperimentLog,
-  type UniverseExperimentPlayerSnapshot,
-  type UniverseExperimentRestEvent,
-  type UniverseExperimentSigningEvent,
-  type UniverseExperimentTimelinePivotEvent,
-  type UniverseExperimentTradeEvent,
-  type UniverseExperimentTradeSide,
-  type UniverseExperimentTrainingEvent,
-  type UniverseExperimentalRotationPlan,
-  type UniverseLivingAiFlagId,
-  type UniverseLivingAiFlags,
-  type UniversePlayerRole,
-  type UniverseTeamSeasonPlan,
-  type UniverseTeamTimeline,
-} from './ai-experiment.ts';
-export {
-  universeAiTradeSeed,
-  universeAutoDraftSeed,
-  universeDraftClassSeed,
-  universeGameSeed,
-  universeLotterySeed,
-  universeOffseasonSeed,
-  universeOffseasonSessionSeed,
-  universeOffseasonTradeSeed,
-  universeProgressionCareerSeed,
-  universeScheduleSeed,
-  universeScoutingSeed,
-  universeTradeMarketSeed,
-} from './seeds.ts';
+export { DEFAULT_UNIVERSE_LIVING_AI_FLAGS, UNIVERSE_PLAYER_ROLES, UNIVERSE_PLAYER_ROLE_LABELS, UNIVERSE_TEAM_TIMELINES, UNIVERSE_TEAM_TIMELINE_LABELS, classifyUniversePlayerRole, createUniverseFranchiseAiDriver, roleFitScoreFor, roleNeedForUniversePlayer, type CreateUniverseAiExperimentOptions, type UniverseAiExperimentRuntime, type UniverseExperimentCallupEvent, type UniverseExperimentLog, type UniverseExperimentPlayerSnapshot, type UniverseExperimentRestEvent, type UniverseExperimentSigningEvent, type UniverseExperimentTimelinePivotEvent, type UniverseExperimentTradeEvent, type UniverseExperimentTradeSide, type UniverseExperimentTrainingEvent, type UniverseExperimentalRotationPlan, type UniverseLivingAiFlags, type UniversePlayerRole, type UniverseTeamSeasonPlan, type UniverseTeamTimeline } from './ai-experiment.ts';
+export { universeAutoDraftSeed, universeDraftClassSeed, universeGameSeed, universeLotterySeed, universeOffseasonSeed, universeOffseasonSessionSeed, universeOffseasonTradeSeed, universeProgressionCareerSeed, universeScheduleSeed, universeScoutingSeed, universeTradeMarketSeed } from './seeds.ts';
 export { seasonKeyForYear } from './util.ts';
-export {
-  defaultFrontOfficeSectionFor,
-  universePhaseCommands,
-  universePhaseDescriptor,
-  UNIVERSE_PHASE_DESCRIPTORS,
-  phaseLabel,
-  seasonLoopSteps,
-  seasonTransitionSteps,
-  type UniversePhaseDescriptor,
-  type UniversePhaseStep,
-  type UniversePrimaryActionKind,
-  type UniverseWorkspaceSection,
-} from './phase-machine.ts';
+export { defaultFrontOfficeSectionFor, universePhaseDescriptor, UNIVERSE_PHASE_DESCRIPTORS, phaseLabel, seasonLoopSteps, seasonTransitionSteps, type UniversePhaseDescriptor, type UniversePhaseStep, type UniversePrimaryActionKind, type UniverseWorkspaceSection } from './phase-machine.ts';
 export {
   activeFrozenFirstRoundPicks,
   applyActiveFrozenPickToCapSheet,
@@ -213,49 +111,10 @@ export {
   type HotSeatScenarioExpectation,
   type HotSeatScenarioRule,
 } from './variants/hot-seat/scenario-rules.ts';
-export {
-  applyHotSeatMandateGradePolicy,
-  buildUniverseCapSummary,
-  capTierFor,
-  collectUniverseRunMetrics,
-  describeTradePieces,
-  draftLedgerStats,
-  evaluateHotSeatMandate,
-  expectedOverallForPick,
-  hotSeatGradeForScore,
-  playoffSeriesWinsForPlayoffs,
-  rosterBoundsFor,
-  scenarioRuleForState,
-  tradeLedgerStats,
-  userPayrollDollars,
-  userRosterOf,
-  winPctOf,
-  type DraftLedgerStats,
-  type HotSeatGradePolicy,
-  type HotSeatMandateEvaluation,
-  type UniverseRunMetricsOptions,
-  type TradeLedgerStats,
-} from './insights.ts';
-export { awardUniverseBadge, currentStretchBadges, type UniverseBadgeInput } from './badges.ts';
-export {
-  applyUniverseStarPatience,
-  buildUniversePatienceBoard,
-  evaluateUniverseStarPatience,
-  universePlayoffResultsByTeam,
-  patienceDeltaLabel,
-  recentPatienceEvents,
-  starPlayoffResultForTeam,
-  type UniversePatienceUpdate,
-} from './patience.ts';
-export {
-  applyHotSeatPostseasonAssessment,
-  buildHotSeatOutcomeView,
-  buildHotSeatSeatAssessment,
-  buildHotSeatSeatOutlook,
-  freezeCompletedHotSeatOutcome,
-  seatRequirementSummary,
-  type HotSeatSeatAssessmentOptions,
-} from './variants/hot-seat/seat.ts';
+export { applyHotSeatMandateGradePolicy, buildUniverseCapSummary, capTierFor, collectUniverseRunMetrics, describeTradePieces, draftLedgerStats, evaluateHotSeatMandate, expectedOverallForPick, hotSeatGradeForScore, playoffSeriesWinsForPlayoffs, tradeLedgerStats, userRosterOf, winPctOf, type DraftLedgerStats, type HotSeatGradePolicy, type HotSeatMandateEvaluation, type UniverseRunMetricsOptions, type TradeLedgerStats } from './insights.ts';
+export { awardUniverseBadge, type UniverseBadgeInput } from './badges.ts';
+export { applyUniverseStarPatience, buildUniversePatienceBoard, evaluateUniverseStarPatience, universePlayoffResultsByTeam, starPlayoffResultForTeam, type UniversePatienceUpdate } from './patience.ts';
+export { applyHotSeatPostseasonAssessment, buildHotSeatOutcomeView, buildHotSeatSeatAssessment, buildHotSeatSeatOutlook, freezeCompletedHotSeatOutcome, type HotSeatSeatAssessmentOptions } from './variants/hot-seat/seat.ts';
 export {
   UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
   UNIVERSE_TRADE_OFFSEASON_ROSTER_MIN,
@@ -319,107 +178,12 @@ export {
   type UniverseSignAndTradeEvaluation,
   type UniverseSignAndTradeInput,
 } from './offseason-session.ts';
-export {
-  capPresentationForState,
-  capSummaryForState,
-  deadlineStatusOf,
-  deadMoneyDollarsOf,
-  universeContractLedger,
-  universeRosterSummary,
-  universeRotationProjection,
-  offseasonPrimaryActionOf,
-  regularSeasonPacingOf,
-  seasonCapLinesFor,
-  teamCapPresentationOf,
-  teamPayrollDollarsOf,
-  type UniverseCapPresentation,
-  type UniverseOffseasonPrimaryAction,
-  type UniverseSeasonCapLines,
-  type UniverseTeamCapPresentation,
-} from './views.ts';
-export {
-  UNIVERSE_TEN_DAY_SALARY_DOLLARS,
-  UNIVERSE_TWO_WAY_SALARY_DOLLARS,
-  addPlayerToFreeAgentPool,
-  buyoutTermsFor,
-  convertRosterSlot,
-  deadMoneyDueThisSeason,
-  universeRosterBounds,
-  isTwoWayEligible,
-  maintainAiRosters,
-  playersForTeam,
-  processRosterExpirations,
-  rosterCountsForTeam,
-  rosterMovePhaseError,
-  rosterSlotOf,
-  rotationOptionsForState,
-  signFreeAgentToTeam,
-  standardPlayersForTeam,
-  standardSlotPlayersForTeam,
-  tenDayPlayersForTeam,
-  twoWayEligibilityReason,
-  twoWayGamesPlayedForTeam,
-  twoWayPlayersForTeam,
-  waivePlayerFromTeam,
-  type UniverseRosterCounts,
-  type UniverseSigningKind,
-} from './roster.ts';
-export {
-  PROMISE_OPPORTUNITY_GAMES,
-  ROLE_EXPECTED_MINUTES,
-  ROLE_EXPECTED_USAGE,
-  demandDestinationFor,
-  evaluateUniverseMorale,
-  evaluateUserMoraleBoard,
-  expectedRoleForUniversePlayer,
-  moralePatienceAdjustment,
-  roleExpectationLabel,
-  type MinutesSource,
-  type PlayerMoraleAssessment,
-  type PromiseStatus,
-  type RoleExpectation,
-  type TeamMoraleBoard,
-} from './morale.ts';
-export {
-  advancePersistedMorale,
-  emptyPersistedMoraleStore,
-  isPersistedMoraleEnabled,
-  moodAdjustedRatings,
-} from './persisted-morale.ts';
-export {
-  UNIVERSE_IN_GAME_INJURY_SHARE,
-  advanceUniverseInjuryAfterMissedGame,
-  advanceUniverseReturnAfterGame,
-  applyUniverseInjuryToHealth,
-  createUniverseInjuryEvent,
-  emptyUniversePlayerHealth,
-  universeDurabilityProfile,
-  universeEffectiveDurability,
-  universeHealthSettingsOf,
-  universeInjuryProbabilityFor,
-  universeInjurySeverityFromGames,
-  universeInjurySeverityOf,
-  universeLoadProfileFor,
-  universeRecoveryScaleOf,
-  universeRestingForDay,
-  universeReturnPlanFor,
-  universeTrainingIntensityOf,
-  universeTrainingProfileOf,
-  universeUnavailableReason,
-  normalizeUniversePlayerHealth,
-  sampleUniverseInjury,
-  type UniverseDurabilityProfile,
-  type UniverseInjuryContext,
-  type UniverseInjurySample,
-  type UniverseReturnPlan,
-} from './health.ts';
-export {
-  buildUniverseWireFeed,
-  buildUniverseWirePrompt,
-  universeWireEra,
-  projectUniverseStorySparks,
-  type UniverseWireOptions,
-} from './wire.ts';
+export { capPresentationForState, capSummaryForState, deadlineStatusOf, deadMoneyDollarsOf, universeContractLedger, universeRotationProjection, offseasonPrimaryActionOf, regularSeasonPacingOf, seasonCapLinesFor, teamCapPresentationOf, teamPayrollDollarsOf, type UniverseCapPresentation, type UniverseOffseasonPrimaryAction, type UniverseSeasonCapLines, type UniverseTeamCapPresentation } from './views.ts';
+export { UNIVERSE_TWO_WAY_SALARY_DOLLARS, addPlayerToFreeAgentPool, buyoutTermsFor, convertRosterSlot, deadMoneyDueThisSeason, maintainAiRosters, playersForTeam, processRosterExpirations, rosterCountsForTeam, rosterMovePhaseError, rosterSlotOf, rotationOptionsForState, signFreeAgentToTeam, twoWayEligibilityReason, twoWayGamesPlayedForTeam, waivePlayerFromTeam, type UniverseRosterCounts, type UniverseSigningKind } from './roster.ts';
+export { PROMISE_OPPORTUNITY_GAMES, ROLE_EXPECTED_MINUTES, ROLE_EXPECTED_USAGE, demandDestinationFor, evaluateUniverseMorale, moralePatienceAdjustment, roleExpectationLabel, type MinutesSource, type PlayerMoraleAssessment, type PromiseStatus, type RoleExpectation, type TeamMoraleBoard } from './morale.ts';
+export { advancePersistedMorale, emptyPersistedMoraleStore, moodAdjustedRatings } from './persisted-morale.ts';
+export { UNIVERSE_IN_GAME_INJURY_SHARE, advanceUniverseInjuryAfterMissedGame, advanceUniverseReturnAfterGame, applyUniverseInjuryToHealth, createUniverseInjuryEvent, emptyUniversePlayerHealth, universeDurabilityProfile, universeHealthSettingsOf, universeInjuryProbabilityFor, universeInjurySeverityFromGames, universeInjurySeverityOf, universeLoadProfileFor, universeRecoveryScaleOf, universeRestingForDay, universeReturnPlanFor, universeTrainingIntensityOf, universeTrainingProfileOf, normalizeUniversePlayerHealth, sampleUniverseInjury, type UniverseDurabilityProfile, type UniverseInjuryContext, type UniverseInjurySample, type UniverseReturnPlan } from './health.ts';
+export { buildUniverseWireFeed, universeWireEra, projectUniverseStorySparks, type UniverseWireOptions } from './wire.ts';
 export {
   buildUniverseImpact,
   buildUniverseLeagueImpact,

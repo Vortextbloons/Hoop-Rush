@@ -1,38 +1,9 @@
-import {
-  UNIVERSE_TWO_WAY_GAME_LIMIT,
-  type UniverseOffseasonProgram,
-  type UniversePlayer,
-  type UniverseRotationProjection,
-  type UniverseState,
-  type UniverseTeamHealth,
-  type UniverseTrainingFocus,
-  type UniverseTrainingIntensity,
-  type PlayerId,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_TWO_WAY_GAME_LIMIT, type UniverseOffseasonProgram, type UniversePlayer, type UniverseRotationProjection, type UniverseState, type UniverseTeamHealth, type UniverseTrainingFocus, type UniverseTrainingIntensity, type PlayerId } from '@hoop-rush/data-contracts';
 import { universeRotationProjectionFor } from '@hoop-rush/engine';
 import { formatPositions } from '#lib/player-positions.js';
 import type { RosterListBadge, RosterListRow } from '#lib/ui/player-view.js';
-import {
-  offseasonProgramLabel,
-  trainingFocusLabel,
-  trainingIntensityLabel,
-} from './universe-presentation.js';
-import {
-  rotationDraftCoaching,
-  rotationDraftSignature,
-  validateRotationDraft,
-  type UniverseRotationDraft,
-  type UniverseRotationPresetId,
-  type UniverseRotationValidation,
-} from './universe-rotation-draft.js';
-
-export interface UniverseRotationPresetOption {
-  readonly id: UniverseRotationPresetId;
-  readonly label: string;
-  readonly count: number;
-  readonly hint: string;
-}
-
+import { offseasonProgramLabel, trainingFocusLabel, trainingIntensityLabel } from './universe-presentation.js';
+import { rotationDraftCoaching, rotationDraftSignature, validateRotationDraft, type UniverseRotationDraft, type UniverseRotationValidation } from './universe-rotation-draft.js';
 export const UNIVERSE_ROTATION_PRESET_OPTIONS: ReadonlyArray<UniverseRotationPresetOption> = [
   { id: 'tight-8', label: 'Tight 8', count: 8, hint: 'Playoff crunch · heavy starter load' },
   {

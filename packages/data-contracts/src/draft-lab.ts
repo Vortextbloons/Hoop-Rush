@@ -140,16 +140,12 @@ export const lotteryRevealEntrySchema = z.object({
   oddsPct: z.number().min(0).max(100),
   movement: z.number().int(),
 });
-export type LotteryRevealEntry = z.infer<typeof lotteryRevealEntrySchema>;
-
 export const pickConveyanceOutcomeSchema = z.enum([
   'conveyed',
   'protected-retained',
   'swapped',
   'swap-declined',
 ]);
-export type PickConveyanceOutcome = z.infer<typeof pickConveyanceOutcomeSchema>;
-
 export const pickConveyanceSchema = z.object({
   pickId: z.string().min(1).max(64),
   finalPick: z.number().int().min(1).max(14),
@@ -165,8 +161,6 @@ export const resolvedLotteryPickSchema = z.object({
   originalTeamId: franchiseIdSchema,
   ownerTeamId: franchiseIdSchema,
 });
-export type ResolvedLotteryPick = z.infer<typeof resolvedLotteryPickSchema>;
-
 export const draftLotteryResultSchema = z.object({
   reveal: z.array(lotteryRevealEntrySchema).length(14),
   conveyances: z.array(pickConveyanceSchema),

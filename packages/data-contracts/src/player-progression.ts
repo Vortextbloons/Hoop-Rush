@@ -1,12 +1,8 @@
 import { z } from 'zod';
-import { playerIdSchema, seedSchema } from './ids.ts';
+import { playerIdSchema } from './ids.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { positionUnionSchema } from './positions.ts';
-import {
-  REQUIRED_RATING_KEYS,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
+import { REQUIRED_RATING_KEYS, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 import { addIssue } from './validation-issue.ts';
 
 export const PLAYER_PROGRESSION_VERSION = 'player-progression-v1';
@@ -84,18 +80,7 @@ export const progressionPlayerInputSchema = z
     baselineSummary: summaryRatingsSchema.optional(),
   })
   .strict();
-export type ProgressionPlayerInput = z.infer<typeof progressionPlayerInputSchema>;
-
-export const playerProgressionOptionsSchema = z
-  .object({
-    seed: seedSchema,
-    years: z.number().int().min(1).max(30),
-    minutesByYear: z.array(z.number().min(0).max(48)).min(1).max(30).optional(),
-  })
-  .strict();
-export type PlayerProgressionOptions = z.infer<typeof playerProgressionOptionsSchema>;
-
-export const progressionFamilyScoresSchema = z
+export type ProgressionPlayerInput = z.infer<typeof progressionPlayerInputSchema>;export const progressionFamilyScoresSchema = z
   .object({
     athleticism: z.number().min(0).max(100),
     shooting: z.number().min(0).max(100),

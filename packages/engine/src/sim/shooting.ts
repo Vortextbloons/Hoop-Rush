@@ -1,19 +1,8 @@
-import type {
-  EraSimulationProfile,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { positionDefenseOf, positionOfSlot } from './position-responsibilities.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { ENGINE_CONSTANTS } from './constants.ts';
-import {
-  blendedZoneWeights,
-  isThreePointZone,
-  twoPointZoneSharesFromBlend,
-  zoneSkillRating,
-  type ActionType,
-} from './usage.ts';
+import { blendedZoneWeights, isThreePointZone, twoPointZoneSharesFromBlend, zoneSkillRating, type ActionType } from './usage.ts';
 export interface ShotPrep {
   spacing: number;
   twoPointAnchor: number | null;

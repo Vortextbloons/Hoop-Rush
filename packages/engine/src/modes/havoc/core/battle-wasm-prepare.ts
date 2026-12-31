@@ -1,58 +1,18 @@
-import type {
-  EraSimulationProfile,
-  HavocBattleInput,
-  HavocBattleTeamInput,
-  HavocParticipant,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, HavocBattleInput, HavocBattleTeamInput, HavocParticipant, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { POSITIONS, REQUIRED_RATING_KEYS } from '@hoop-rush/data-contracts';
 import { prepareTeam } from '../../../sim/prepare.ts';
 import type { TeamPrep } from '../../../sim/prepare.ts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import type { HavocEvidence } from '../../../sim/havoc-runtime.ts';
-import {
-  encodeStruckTables,
-  encodeTeamActionAndShotTables,
-  encodeTeamPickTables,
-} from '../../../sim/possession-tables.ts';
+import { encodeStruckTables, encodeTeamActionAndShotTables, encodeTeamPickTables } from '../../../sim/possession-tables.ts';
 import { createRng } from '../../../sim/rng.ts';
 import type { WeightedPickTable } from '../../../sim/rng.ts';
 import { contestPenalty } from '../../../sim/shooting.ts';
 import { SHOT_ZONES } from '../../../domain/zones.ts';
-import {
-  buildAssistVariants,
-  buildBlockVariants,
-  buildShotVariants,
-} from '../../../sim/possession-wasm.ts';
+import { buildAssistVariants, buildBlockVariants, buildShotVariants } from '../../../sim/possession-wasm.ts';
 import { possessionProfileFields, shootingFoulRatesForPair } from '../../../sim/wasm-host.ts';
-import {
-  BATTLE_PARTICIPANT_SPEC_FIELDS,
-  BATTLE_MAGIC,
-  BATTLE_VERSION,
-  BATTLE_PARTICIPANT_SPEC_HEIGHT,
-  BATTLE_PARTICIPANT_SPEC_WEIGHT,
-  BATTLE_PARTICIPANT_SPEC_RATINGS,
-  BATTLE_PARTICIPANT_SPEC_TENDENCIES,
-  BATTLE_PARTICIPANT_SPEC_EVIDENCE_MASK,
-  BATTLE_PARTICIPANT_SPEC_SLOT_INDEX,
-  BATTLE_PARTICIPANT_SPEC_REBOUND_SCALE,
-  BATTLE_PARTICIPANT_SPEC_REACH_UNITS,
-  BATTLE_PARTICIPANT_KINDS,
-} from '../../../sim/wasm/possession-layout.gen.ts';
-import {
-  _ALL_AUTHORITATIVE,
-  _CHANNELS,
-  _battleParticipants,
-  _channelMask,
-  _collectPickTables,
-  _intern,
-  _kernel,
-  _mutationBits,
-  _pendingPickTables,
-  _scratch,
-  battleKernel,
-} from './battle-wasm.ts';
+import { BATTLE_PARTICIPANT_SPEC_FIELDS, BATTLE_MAGIC, BATTLE_VERSION, BATTLE_PARTICIPANT_SPEC_HEIGHT, BATTLE_PARTICIPANT_SPEC_WEIGHT, BATTLE_PARTICIPANT_SPEC_RATINGS, BATTLE_PARTICIPANT_SPEC_TENDENCIES, BATTLE_PARTICIPANT_SPEC_EVIDENCE_MASK, BATTLE_PARTICIPANT_SPEC_SLOT_INDEX, BATTLE_PARTICIPANT_SPEC_REBOUND_SCALE, BATTLE_PARTICIPANT_SPEC_REACH_UNITS, BATTLE_PARTICIPANT_KINDS } from '../../../sim/wasm/possession-layout.gen.ts';
+import { _ALL_AUTHORITATIVE, _CHANNELS, _battleParticipants, _channelMask, _collectPickTables, _intern, _mutationBits, _pendingPickTables, _scratch, battleKernel } from './battle-wasm.ts';
 import type { BattleApronSpec, _ParticipantBinding } from './battle-wasm.ts';
 import { _turnoverProbabilityFor } from './battle-wasm-decode.ts';
 

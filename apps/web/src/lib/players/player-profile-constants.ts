@@ -1,8 +1,4 @@
-import type {
-  SimulationAnchors,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import type { SimulationAnchors, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
 
 export type RatingKey = keyof SimulationRatings;
 export type TendencyKey = keyof SimulationTendencies;
@@ -59,12 +55,6 @@ export const ZERO_TENDENCIES: Readonly<SimulationTendencies> = {
   blockAttemptRate: 0,
   crashOffensiveGlassRate: 0,
 };
-
-export interface ProfileRatingGroup {
-  readonly title: string;
-  readonly keys: readonly RatingKey[];
-}
-
 export const PROFILE_RATING_GROUPS: readonly ProfileRatingGroup[] = [
   { title: 'Scoring', keys: ['insideScoring', 'closeShot', 'midrange', 'threePoint', 'freeThrow'] },
   { title: 'Playmaking', keys: ['ballHandling', 'passing', 'offensiveIq'] },

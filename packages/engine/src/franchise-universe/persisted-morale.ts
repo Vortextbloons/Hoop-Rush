@@ -1,43 +1,7 @@
-import type {
-  UniversePersistedMorale,
-  UniversePlayer,
-  UniverseState,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
-import {
-  DEMAND_STAGE_ORDER,
-  moodIdentityProxies,
-  moodNudgeFor,
-  nextDemandStage,
-  nextPersistedMood,
-  nextTeamChemistryResolved,
-  type MoodIdentityProxies,
-} from './systems/mood.ts';
+import type { UniversePersistedMorale, UniversePlayer, UniverseState, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
+import { DEMAND_STAGE_ORDER, moodIdentityProxies, moodNudgeFor, nextDemandStage, nextPersistedMood, nextTeamChemistryResolved, type MoodIdentityProxies } from './systems/mood.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import { clamp, round1 } from './util.ts';
-
-/**
- * MyNBA franchise application of the universal mood substrate
- * (`franchise/mood.ts`). The pure mood math — nudges, inertia,
- * escalation — lives in the shared franchise layer so every MyNBA
- * variant (Hot Seat clock, historical, franchise endless, fantasy
- * draft) and future franchise consumers use the same system. This
- * module owns only the UniverseState-bound parts: the persisted store,
- * per-slot advancement anchored on derived morale, patience sync, and
- * sim-input adjustments.
- *
- * Presence of `state.persistedMorale` is the feature flag: runs created
- * through `createUniverseBaseState` carry it (all MyNBA variants), legacy
- * saves lack it and keep derived-only behavior exactly. Everything here
- * is a pure function of recorded state, so worker/replay determinism
- * is preserved.
- */
-
-export function isPersistedMoraleEnabled(state: UniverseState): boolean {
-  return state.persistedMorale !== undefined;
-}
-
 export function emptyPersistedMoraleStore(teamIds: readonly string[]): UniversePersistedMorale {
   return {
     teamChemistry: Object.fromEntries(teamIds.map((teamId) => [teamId, 62])),

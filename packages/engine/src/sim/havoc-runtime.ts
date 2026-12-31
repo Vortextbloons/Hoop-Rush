@@ -1,9 +1,4 @@
-import type {
-  HavocAuthoritativeChannel,
-  HavocShotKind,
-  ShotZone,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
+import type { HavocAuthoritativeChannel, HavocShotKind, ShotZone, SimulationPlayer } from '@hoop-rush/data-contracts';
 import type { SideIndex } from './recorder.ts';
 import type { ActionType } from './usage.ts';
 

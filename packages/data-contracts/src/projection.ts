@@ -4,11 +4,7 @@ import type { EraSimulationProfile } from './era-sim-profile.ts';
 import { contentHashSchema, eraIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { seasonCheckpointDigestSchema } from './season-hash.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  PROJECTION_MODEL_VERSION,
-  PROJECTION_SCHEMA_VERSION,
-  PROJECTION_TARGETS_VERSION,
-} from './season-versions.ts';
+import { PROJECTION_MODEL_VERSION, PROJECTION_SCHEMA_VERSION, PROJECTION_TARGETS_VERSION } from './season-versions.ts';
 import type { SimulationPlayer } from './simulation.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 export const PROJECTION_SLOTS = ['PG', 'SG', 'SF', 'PF', 'C'] as const;

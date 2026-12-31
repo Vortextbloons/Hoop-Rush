@@ -1,10 +1,5 @@
 import { universeTradeCounterSchema, tradeProposalSchema } from '@hoop-rush/data-contracts';
-import type {
-  UniverseState,
-  UniverseTradeCounter,
-  TradeOffer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniverseState, UniverseTradeCounter, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide, evaluateTradeProposal } from '../trade/gm.ts';
 import { tradeIncomingRefs } from '../trade/legality.ts';
 import { findTradeOffers } from '../trade/finder.ts';

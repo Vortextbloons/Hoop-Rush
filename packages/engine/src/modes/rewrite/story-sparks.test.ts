@@ -1,14 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  rewriteScenarioSchema,
-  seedSchema,
-  storySparkReportSchema,
-  storySparkSchema,
-  type RewriteGameResult,
-  type RewritePlayerBox,
-  type RewriteRunState,
-  type RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import { rewriteScenarioSchema, seedSchema, storySparkReportSchema, storySparkSchema, type RewriteGameResult, type RewritePlayerBox, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { createRewriteRun } from './coaching.ts';
 import { buildStorySparkReport, detectStorySparks } from './story-sparks.ts';

@@ -1,37 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { isAbsolute, resolve } from 'node:path';
-import {
-  createChallenge,
-  createEngineContext,
-  deriveAttemptSeed,
-  simulateChallenge,
-  toSimulationPlayer,
-  type ChallengeCreation,
-  type EngineContext,
-} from '@hoop-rush/engine';
-import {
-  FIXED_SANDBOX_ERA,
-  LINEUP_STRUCTURE,
-  playerIdSchema,
-  simulationTeamSchema,
-  type ChallengeRun,
-  type EraSimulationProfile,
-  type PeakPlayerSeason,
-  type PlayersIndex,
-  type PlayersIndexEntry,
-  type SimulationPlayer,
-  type SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import { createChallenge, createEngineContext, deriveAttemptSeed, simulateChallenge, toSimulationPlayer, type ChallengeCreation, type EngineContext } from '@hoop-rush/engine';
+import { FIXED_SANDBOX_ERA, LINEUP_STRUCTURE, playerIdSchema, simulationTeamSchema, type ChallengeRun, type EraSimulationProfile, type PeakPlayerSeason, type PlayersIndex, type PlayersIndexEntry, type SimulationPlayer, type SimulationTeam } from '@hoop-rush/data-contracts';
 import { requireSeed, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simChallengeReportSchema } from '../report-schemas.ts';
 import { formatPercent, round3 } from '../stats.ts';
-import {
-  createPackagedData,
-  loadBracketFile,
-  PackagedData,
-  resolveEraProfile,
-} from './data-loader.ts';
+import { createPackagedData, loadBracketFile, PackagedData, resolveEraProfile } from './data-loader.ts';
 import { loadFixture } from './sim.ts';
 export function resolveUserTeam(lineup: string): SimulationTeam {
   if (lineup.endsWith('.json') || lineup.includes('/') || lineup.includes('\\')) {

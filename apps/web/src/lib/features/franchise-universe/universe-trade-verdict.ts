@@ -1,22 +1,7 @@
-import type {
-  UniverseDraftAsset,
-  UniversePlayer,
-  UniverseTeamTradeEvaluationView,
-  UniverseTradeEvaluationView,
-  PlayerId,
-  TradeProposal,
-  TradeSide,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftAsset, UniversePlayer, UniverseTeamTradeEvaluationView, UniverseTradeEvaluationView, PlayerId, TradeProposal, TradeSide } from '@hoop-rush/data-contracts';
 import type { TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
 import { assetShortLabel, teamColorsOf } from './universe-presentation.js';
-import {
-  playerTradePieceOf,
-  tradeValueLabelOf,
-  type TradeAssetLine,
-  type TradeHeadline,
-  type TradeProposalLines,
-  type TradeSideLineExtras,
-} from './universe-trade-pieces.ts';
+import { playerTradePieceOf, tradeValueLabelOf, type TradeAssetLine, type TradeProposalLines, type TradeSideLineExtras } from './universe-trade-pieces.ts';
 
 export interface TradeVerdictInput {
   readonly hasUserSide: boolean;
@@ -138,39 +123,6 @@ export function sortOffersByValue<
 >(offers: readonly T[]): T[] {
   return [...offers].sort((left, right) => offerValueDelta(right) - offerValueDelta(left));
 }
-
-export function headlineAssetFor(
-  roster: readonly UniversePlayer[],
-  selectedPlayerIds: readonly string[],
-  assets: readonly UniverseDraftAsset[],
-  selectedAssetIds: readonly string[],
-): TradeHeadline {
-  const selectedPlayer = selectedPlayerIds
-    .map((id) => roster.find((player) => player.playerId === id))
-    .find((player): player is UniversePlayer => player !== undefined);
-  if (selectedPlayer !== undefined) {
-    return { kind: 'player', player: selectedPlayer, selected: true };
-  }
-  const selectedAsset = selectedAssetIds
-    .map((id) => assets.find((asset) => asset.pickId === id))
-    .find((asset): asset is UniverseDraftAsset => asset !== undefined);
-  if (selectedAsset !== undefined) {
-    return { kind: 'pick', asset: selectedAsset, selected: true };
-  }
-  const bestPlayer = roster.reduce<UniversePlayer | null>((best, player) => {
-    if (best === null) return player;
-    return player.summaryRatings.overallRating > best.summaryRatings.overallRating ? player : best;
-  }, null);
-  if (bestPlayer !== null) {
-    return { kind: 'player', player: bestPlayer, selected: false };
-  }
-  const firstAsset = assets[0];
-  if (firstAsset !== undefined) {
-    return { kind: 'pick', asset: firstAsset, selected: false };
-  }
-  return null;
-}
-
 export function tradeVerdictOf(input: TradeVerdictInput): TradeVerdictView {
   if (input.evalError !== null) {
     return {

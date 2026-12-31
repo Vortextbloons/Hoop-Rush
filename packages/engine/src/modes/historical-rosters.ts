@@ -1,9 +1,4 @@
-import {
-  POSITIONS,
-  type SeasonDraftCandidate,
-  type SeasonDraftCatalog,
-  type SeasonKey,
-} from '@hoop-rush/data-contracts';
+import { POSITIONS, type SeasonDraftCandidate, type SeasonDraftCatalog, type SeasonKey } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
 
 const LEAGUE_TARGET_MIN = 65;

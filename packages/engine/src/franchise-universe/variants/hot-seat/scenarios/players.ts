@@ -1,45 +1,15 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  playerVersionId,
-  type FranchiseId,
-  type UniverseContract,
-  type UniversePlayer,
-  type PlayerId,
-  type Position,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, playerVersionId, type FranchiseId, type UniverseContract, type UniversePlayer, type PlayerId, type Position, type Seed } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor, rookieScaleDollarsFor } from '../../../../offseason/index.ts';
-import {
-  assignProgressionTrajectory,
-  careerPotentialOverall,
-  resolveCareerTrajectoryProfile,
-} from '../../../../progression/index.ts';
+import { assignProgressionTrajectory, careerPotentialOverall, resolveCareerTrajectoryProfile } from '../../../../progression/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
-import {
-  careerFactsForCandidate,
-  deriveHistoricalIdentity,
-  historicalSchemaIdentityFor,
-} from '../../../prospect-identity.ts';
+import { careerFactsForCandidate, deriveHistoricalIdentity, historicalSchemaIdentityFor } from '../../../prospect-identity.ts';
 import { createSyntheticUniversePlayer, syntheticNameForSeed } from '../../../player-factory.ts';
 import { createUniverseReplacementPlayer } from '../../../replacement-player.ts';
-import {
-  universeProgressionCareerSeed,
-  universeReplacementNameSeed,
-  universeReplacementSeed,
-} from '../../../seeds.ts';
+import { universeProgressionCareerSeed, universeReplacementNameSeed, universeReplacementSeed } from '../../../seeds.ts';
 import { clamp, compareIds } from '../../../util.ts';
-import type {
-  UniverseHistoricalPlayer,
-  UniverseHistoricalSeason,
-  HotSeatScenarioContractSpec,
-  HotSeatScenarioDefinition,
-} from './types.ts';
+import type { UniverseHistoricalPlayer, UniverseHistoricalSeason, HotSeatScenarioContractSpec, HotSeatScenarioDefinition } from './types.ts';
 
-import {
-  historicalOpeningCapDollarsForYear,
-  universeSimulationDollarsForSeasonYear,
-} from './economics.ts';
+import { historicalOpeningCapDollarsForYear, universeSimulationDollarsForSeasonYear } from './economics.ts';
 
 /**
  * Era-scaled salary band for players without a researched contract spec,

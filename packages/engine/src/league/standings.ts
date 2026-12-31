@@ -1,10 +1,4 @@
-import {
-  NBA_CONFERENCE_PLAYOFF_TEAMS,
-  NBA_CONFERENCE_SIZE,
-  capRushAlignmentOf,
-  type CapRushConference,
-  type CapRushDivision,
-} from '@hoop-rush/data-contracts';
+import { NBA_CONFERENCE_PLAYOFF_TEAMS, NBA_CONFERENCE_SIZE, capRushAlignmentOf, type CapRushConference, type CapRushDivision } from '@hoop-rush/data-contracts';
 import { compareCodeUnits, resolveConferenceTieGroup } from './tiebreak.ts';
 import type { LeagueAlignment, LeagueFieldTeam } from './types.ts';
 

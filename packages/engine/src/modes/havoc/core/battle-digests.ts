@@ -1,18 +1,5 @@
-import type {
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-  HavocBattleTeamInput,
-  JsonData,
-} from '@hoop-rush/data-contracts';
-import {
-  canonicalJson,
-  canonicalJsonDataDigest,
-  hasCachedCanonicalJson,
-  seasonDigestHex,
-  seasonDigestState,
-  type SeasonDigestState,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocBattleTeamInput, JsonData } from '@hoop-rush/data-contracts';
+import { canonicalJson, canonicalJsonDataDigest, hasCachedCanonicalJson, seasonDigestHex, seasonDigestState, type SeasonDigestState } from '@hoop-rush/data-contracts';
 
 export const HAVOC_BATTLE_INPUT_DIGEST_PREFIX = 'havoc-battle-input-v1:';
 export const HAVOC_BATTLE_RESULT_DIGEST_PREFIX = 'havoc-battle-result-v1:';

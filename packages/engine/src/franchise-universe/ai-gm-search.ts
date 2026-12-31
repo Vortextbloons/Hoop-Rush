@@ -1,27 +1,12 @@
-import type {
-  FranchiseId,
-  UniverseState,
-  PlayerId,
-  TradeOffer,
-  TradeProposal,
-  TradeSide,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseState, PlayerId, TradeOffer, TradeProposal, TradeSide } from '@hoop-rush/data-contracts';
 import { shuffle, type Rng } from '../sim/rng.ts';
 import { shopTradeDraftAsset, shopTradePlayer } from '../trade/finder.ts';
 import { validateTrade } from '../trade/legality.ts';
 import { draftAssetTradeValue, playerTradeValue } from '../trade/valuation.ts';
-import {
-  universeTeamTradeAcceptanceForIndex,
-  universeTradeRosterBoundsForPhase,
-} from './trade-tools.ts';
+import { universeTeamTradeAcceptanceForIndex, universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds } from './util.ts';
-import {
-  _aiTradePolicyViolation,
-  _baselineStandardCounts,
-  _proposalHardCapLegal,
-  _rosterCountsAfter,
-} from './ai-gm-support.ts';
+import { _aiTradePolicyViolation, _baselineStandardCounts, _proposalHardCapLegal, _rosterCountsAfter } from './ai-gm-support.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
 import type { _FoundProposal, _MarketCandidate } from './ai-gm-market.ts';
 

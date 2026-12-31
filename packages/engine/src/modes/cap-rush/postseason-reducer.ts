@@ -1,36 +1,8 @@
-import type {
-  CapRushAcceptPlayoffGameCommand,
-  CapRushAcceptStandingsCommand,
-  CapRushCommand,
-  CapRushConferencePostseason,
-  CapRushDraftState,
-  CapRushFinalizePostseasonCommand,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_CONFERENCE_AI_GAMES,
-  CAP_RUSH_CONFERENCE_GAMES,
-  CAP_RUSH_GAME_COUNT,
-  NBA_PLAYOFF_ROUNDS,
-  NBA_PLAYOFF_SERIES_MAX_GAMES,
-  CAP_RUSH_USER_TEAM_ID,
-  canonicalJson,
-  capRushEmptyConferencePostseason,
-  capRushPlayoffGameSeed,
-  capRushSeriesComplete,
-} from '@hoop-rush/data-contracts';
+import type { CapRushAcceptPlayoffGameCommand, CapRushAcceptStandingsCommand, CapRushCommand, CapRushConferencePostseason, CapRushDraftState, CapRushFinalizePostseasonCommand } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_GAME_COUNT, NBA_PLAYOFF_ROUNDS, NBA_PLAYOFF_SERIES_MAX_GAMES, CAP_RUSH_USER_TEAM_ID, canonicalJson, capRushEmptyConferencePostseason, capRushPlayoffGameSeed, capRushSeriesComplete } from '@hoop-rush/data-contracts';
 import { havocGameResultDigest } from '../havoc/digests.ts';
-import {
-  acceptCapRushCommand,
-  rejectCapRushCommand,
-  validateRunAndRevision,
-  type CapRushCommandEnvironment,
-  type CapRushCommandOutcome,
-} from './command-outcome.ts';
-import {
-  capRushConferenceFinalsMvp,
-  capRushConferenceOpeningSeries,
-  capRushRefreshConferencePostseason,
-} from './conference-postseason.ts';
+import { acceptCapRushCommand, rejectCapRushCommand, validateRunAndRevision, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
+import { capRushConferenceFinalsMvp, capRushConferenceOpeningSeries, capRushRefreshConferencePostseason } from './conference-postseason.ts';
 import { buildCapRushConferenceStandings } from './conference-standings.ts';
 import { capRushLeagueFieldOfLocked } from './league-simulation.ts';
 import { parseCapRushPostseasonSlice, parseCapRushSeriesSlice } from './state-slice-parse.ts';

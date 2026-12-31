@@ -1,9 +1,4 @@
-import type {
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-  HavocGameAudit,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocGameAudit } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { auditHavocBattleGame } from './battle-audit.ts';
 import { buildRun, type HavocBattleOptions } from './battle-run.ts';

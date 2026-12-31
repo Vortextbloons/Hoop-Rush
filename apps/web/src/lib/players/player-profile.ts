@@ -1,54 +1,11 @@
 import { initialsOf } from '#lib/branding.js';
 import { formatFixed, formatPercent } from '#lib/format.js';
-import {
-  ACTION_LABELS,
-  PROFILE_RATING_GROUPS,
-  PROFILE_RATING_LABELS,
-  SHOT_ZONE_KEYS,
-  SHOT_ZONE_LABELS,
-  type PlayerProfileInput,
-  type PlayerProfileShare,
-  type PlayerProfileStatGroup,
-  type PlayerProfileStats,
-  type PlayerProfileView,
-} from './player-profile-constants.ts';
+import { ACTION_LABELS, PROFILE_RATING_GROUPS, PROFILE_RATING_LABELS, SHOT_ZONE_KEYS, SHOT_ZONE_LABELS, type PlayerProfileInput, type PlayerProfileShare, type PlayerProfileStatGroup, type PlayerProfileStats, type PlayerProfileView } from './player-profile-constants.ts';
 import type { PlayerProfileReference } from './player-profile-references.ts';
-import {
-  HABIT_RULES,
-  MAX_HABITS,
-  MAX_STRENGTHS,
-  MAX_WEAKNESSES,
-  STRENGTH_RULES,
-  WEAKNESS_RULES,
-  allTraitsOf,
-  summaryOf,
-  traitsOf,
-  type TraitContext,
-} from './player-profile-traits.ts';
+import { HABIT_RULES, MAX_HABITS, MAX_STRENGTHS, MAX_WEAKNESSES, STRENGTH_RULES, WEAKNESS_RULES, allTraitsOf, summaryOf, traitsOf, type TraitContext } from './player-profile-traits.ts';
 import { archetypeOf } from './player-profile-archetypes.ts';
 
-export {
-  ACTION_LABELS,
-  PROFILE_RATING_GROUPS,
-  PROFILE_RATING_KEYS,
-  PROFILE_RATING_LABELS,
-  SHOT_ZONE_LABELS,
-  ZERO_RATINGS,
-  ZERO_TENDENCIES,
-  type PlayerProfileInput,
-  type PlayerProfileRatingGroup,
-  type PlayerProfileRatingRow,
-  type PlayerProfileShare,
-  type PlayerProfileStatGroup,
-  type PlayerProfileStatRow,
-  type PlayerProfileStats,
-  type PlayerProfileTrait,
-  type PlayerProfileView,
-  type PlayerProfileWorkload,
-  type ProfileRatingGroup,
-  type RatingKey,
-  type TendencyKey,
-} from './player-profile-constants.ts';
+export { ACTION_LABELS, PROFILE_RATING_GROUPS, PROFILE_RATING_KEYS, PROFILE_RATING_LABELS, SHOT_ZONE_LABELS, ZERO_RATINGS, ZERO_TENDENCIES, type PlayerProfileInput, type PlayerProfileRatingGroup, type PlayerProfileRatingRow, type PlayerProfileShare, type PlayerProfileStatGroup, type PlayerProfileStatRow, type PlayerProfileStats, type PlayerProfileTrait, type PlayerProfileView, type PlayerProfileWorkload, type RatingKey, type TendencyKey } from './player-profile-constants.ts';
 export { buildPlayerProfileReferences } from './player-profile-references.ts';
 export type {
   PlayerProfileReference,

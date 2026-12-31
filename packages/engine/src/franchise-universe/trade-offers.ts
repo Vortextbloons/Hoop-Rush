@@ -1,9 +1,4 @@
-import type {
-  UniverseIncomingTradeOffer,
-  UniverseState,
-  UniverseTradeBlockTag,
-  UniverseTradeDirection,
-} from '@hoop-rush/data-contracts';
+import type { UniverseIncomingTradeOffer, UniverseState, UniverseTradeBlockTag, UniverseTradeDirection } from '@hoop-rush/data-contracts';
 import { computeUniverseStandings } from './projections.ts';
 import { compareIds } from './util.ts';
 

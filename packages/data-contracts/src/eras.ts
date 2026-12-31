@@ -8,4 +8,3 @@ export const eraDefSchema = z.object({
   fromSeasonKey: seasonKeySchema,
   toSeasonKey: seasonKeySchema,
 });
-export type EraDef = z.infer<typeof eraDefSchema>;

@@ -1,38 +1,8 @@
-import type {
-  EraSimulationProfile,
-  PlayerId,
-  PlayerVersionId,
-  PositionUnion,
-  ReconstructedThreePointProfile,
-  Seed,
-  SimulationAnchors,
-  SimulationPlayer,
-  SimulationRatings,
-  SimulationTendencies,
-  SummaryRatings,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, PlayerId, PlayerVersionId, PositionUnion, ReconstructedThreePointProfile, Seed, SimulationAnchors, SimulationPlayer, SimulationRatings, SimulationTendencies, SummaryRatings } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../game/effects.ts';
-import {
-  checkFullCourtGameResult,
-  runFullCourtGame,
-  type FullCourtCoachContext,
-  type FullCourtCoachDecision,
-  type FullCourtGameInput,
-  type FullCourtGameLineupFacts,
-  type FullCourtGameResult,
-  type FullCourtInGameInjury,
-  type FullCourtTapeEvent,
-  type FullCourtTeamGameInput,
-} from '../league-game/game.ts';
+import { checkFullCourtGameResult, runFullCourtGame, type FullCourtCoachContext, type FullCourtCoachDecision, type FullCourtGameInput, type FullCourtGameLineupFacts, type FullCourtGameResult, type FullCourtInGameInjury, type FullCourtTapeEvent, type FullCourtTeamGameInput } from '../league-game/game.ts';
 import type { EngineContext } from '../sim/kernel.ts';
-import {
-  compareSimpleStandings,
-  createTeamTotals,
-  nextStreakValue,
-  recordPlayed,
-  winPctRounded,
-  type TeamTotals,
-} from './standings.ts';
+import { compareSimpleStandings, createTeamTotals, nextStreakValue, recordPlayed, winPctRounded, type TeamTotals } from './standings.ts';
 
 export interface SeasonSimulationPlayerProfile {
   readonly playerId: PlayerId;

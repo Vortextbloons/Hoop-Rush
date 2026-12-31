@@ -3,13 +3,7 @@ import { addIssue } from './validation-issue.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { capRushCardIdSchema } from './cap-rush-versions.ts';
-import {
-  CAP_RUSH_CAP_LINE_DOLLARS,
-  CAP_RUSH_DRAFT_ROUNDS,
-  CAP_RUSH_SPIN_PURCHASES,
-  capRushDigestSchema,
-  capRushSpinPurchaseSchema,
-} from './cap-rush-versions.ts';
+import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_SPIN_PURCHASES, capRushDigestSchema, capRushSpinPurchaseSchema } from './cap-rush-versions.ts';
 import { havocEffectiveProfileSchema } from './havoc-profile.ts';
 import { havocMutationEntrySchema, havocTierSchema } from './havoc-mutations.ts';
 

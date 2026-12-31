@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  FIXED_FIVE_ROOM_SCHEMA_VERSION,
-  fixedFiveCommandSchema,
-  fixedFiveCompetitionRunSchema,
-  fixedFiveRoomSnapshotSchema,
-} from '@hoop-rush/data-contracts';
+import { FIXED_FIVE_ROOM_SCHEMA_VERSION, fixedFiveCommandSchema, fixedFiveCompetitionRunSchema, fixedFiveRoomSnapshotSchema } from '@hoop-rush/data-contracts';
 export const storedFixedFiveActiveSchema = z.object({
   roomId: z.string().min(1).max(64),
   saveSchemaVersion: z.literal(FIXED_FIVE_ROOM_SCHEMA_VERSION),

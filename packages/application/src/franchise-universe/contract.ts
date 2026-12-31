@@ -1,26 +1,5 @@
-import type {
-  FranchiseId,
-  UniverseCommand,
-  UniverseCommandResult,
-  HotSeatFrozenOutcome,
-  HotSeatGrade,
-  UniversePhase,
-  HotSeatScenarioId,
-  UniverseStatus,
-  UniverseState,
-  UniverseSetup,
-  UniverseSetupKind,
-  PlayerId,
-  Position,
-  SeasonKey,
-} from '@hoop-rush/data-contracts';
-import {
-  ModeServiceError,
-  type CommandDraft,
-  type ModeDispatchOutcome,
-  type ModeDispatchService,
-  type ModeSnapshot,
-} from '../runtime/index.ts';
+import type { FranchiseId, UniverseCommand, UniverseCommandResult, HotSeatFrozenOutcome, HotSeatGrade, UniversePhase, HotSeatScenarioId, UniverseStatus, UniverseState, UniverseSetupKind, PlayerId, Position, SeasonKey } from '@hoop-rush/data-contracts';
+import { ModeServiceError, type CommandDraft, type ModeDispatchOutcome, type ModeSnapshot } from '../runtime/index.ts';
 
 export type UniverseServiceErrorCode =
   | 'no-active-run'
@@ -126,29 +105,4 @@ export interface UniverseDraftPlayer {
   readonly overall: number;
   /** Simulation-dollar salary the builder will assign this player (fantasy payroll preview). */
   readonly salaryDollars?: number;
-}
-
-export interface UniverseSessionService extends ModeDispatchService<
-  UniverseSnapshot,
-  UniverseCommandDraft,
-  UniverseDispatchOutcome
-> {
-  /**
-   * Starts a new independent MyNBA save slot from `setup` under `name` and
-   * makes it the active run. Existing slots are never overwritten.
-   */
-  startUniverse(setup: UniverseSetup, name: string): Promise<UniverseState>;
-  /** All save slots, most recently updated first. */
-  listSlots(): Promise<UniverseSaveSummary[]>;
-  /** Makes `runId` the active slot and adopts its state as the snapshot. */
-  selectSlot(runId: string): Promise<UniverseState>;
-  /** Deletes a slot; deleting the active slot leaves no active run. */
-  deleteSlot(runId: string): Promise<void>;
-  renameSlot(runId: string, name: string): Promise<void>;
-  /** Copies a slot into an independent branch (new run id, same seed/state); never activates it. */
-  branchSlot(runId: string): Promise<UniverseSaveSummary>;
-  listStartingSeasons(): Promise<UniverseStartingSeason[]>;
-  listDraftPlayers(seasonKey: string): Promise<UniverseDraftPlayer[]>;
-  loadScenarioRecord(scenarioId: HotSeatScenarioId): Promise<HotSeatScenarioRecord | null>;
-  listScenarioRecords(): Promise<HotSeatScenarioRecord[]>;
 }

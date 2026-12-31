@@ -1,13 +1,4 @@
-import type {
-  GameTapeStatLine,
-  GameResult,
-  PlayerBoxScore,
-  PlayerDiagnostics,
-  ShotZone,
-  TeamBoxScore,
-  TeamDiagnostics,
-  ShotZoneSummary,
-} from '@hoop-rush/data-contracts';
+import type { GameTapeStatLine, GameResult, PlayerBoxScore, PlayerDiagnostics, ShotZone, TeamBoxScore, TeamDiagnostics, ShotZoneSummary } from '@hoop-rush/data-contracts';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 export function usageOf(fga: number, fta: number, tov: number): number {

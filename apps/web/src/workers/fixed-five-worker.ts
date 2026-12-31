@@ -1,27 +1,5 @@
-import {
-  createEngineContext,
-  duelGameEvents,
-  duelGameSimulationInput,
-  findWeakestOpponent,
-  fixedFiveDuelGameInputDigest,
-  fixedFiveDuelGameResultDigest,
-  fixedFiveDuelGameTapeDigest,
-  shared82H2HGameInput,
-  simulateRecordedShared82H2HGame,
-  shared82GameEvents,
-  simulateRecordedDuelGame,
-  verifyFixedFiveCompetition,
-} from '@hoop-rush/engine';
-import {
-  FIXED_FIVE_DUEL_TAPE_VERSION,
-  FIXED_FIVE_WORKER_WIRE_VERSION,
-  fixedFiveWorkerMessageSchema,
-  fixedFiveWorkerRequestSchema,
-  type FixedFiveDuelGameOutput,
-  type FixedFiveShared82H2HGameOutput,
-  type FixedFiveWorkerResultEntry,
-  type OpponentBracket,
-} from '@hoop-rush/data-contracts';
+import { createEngineContext, duelGameEvents, duelGameSimulationInput, findWeakestOpponent, fixedFiveDuelGameInputDigest, fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest, shared82H2HGameInput, simulateRecordedShared82H2HGame, shared82GameEvents, simulateRecordedDuelGame, verifyFixedFiveCompetition } from '@hoop-rush/engine';
+import { FIXED_FIVE_DUEL_TAPE_VERSION, FIXED_FIVE_WORKER_WIRE_VERSION, fixedFiveWorkerMessageSchema, fixedFiveWorkerRequestSchema, type FixedFiveDuelGameOutput, type FixedFiveShared82H2HGameOutput, type FixedFiveWorkerResultEntry, type OpponentBracket } from '@hoop-rush/data-contracts';
 import * as worker from '../lib/workers/worker-protocol';
 const BATCH = 4;
 const PROGRESS_INTERVAL_MS = 250;

@@ -1,9 +1,4 @@
-import type {
-  UniversePlayer,
-  UniverseState,
-  UniverseTrainingFocus,
-  TradeGmPersonality,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniverseState, UniverseTrainingFocus, TradeGmPersonality } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { createRng } from '../sim/rng.ts';
 import { compareIds } from './util.ts';

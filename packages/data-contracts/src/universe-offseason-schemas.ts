@@ -1,24 +1,9 @@
 import { z } from 'zod';
 import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
-import {
-  offseasonContractOfferSchema,
-  offseasonContractOptionSchema,
-  offseasonExtensionSchema,
-  offseasonMotivationSchema,
-  offseasonOptionDecisionSchema,
-  offseasonHardCapSchema,
-  offseasonOptionTypeSchema,
-  offseasonSigningSchema,
-  offseasonWaveSchema,
-  offseasonWaveSummarySchema,
-} from './offseason.ts';
+import { offseasonContractOfferSchema, offseasonContractOptionSchema, offseasonExtensionSchema, offseasonMotivationSchema, offseasonOptionDecisionSchema, offseasonHardCapSchema, offseasonOptionTypeSchema, offseasonSigningSchema, offseasonWaveSchema, offseasonWaveSummarySchema } from './offseason.ts';
 import { _shortName } from './universe-core.ts';
 import { universePlayerSchema } from './universe-player.ts';
-import {
-  UNIVERSE_MAX_PLAYER_MINUTES,
-  universeRoleExpectationSchema,
-  universeRolePromiseSchema,
-} from './universe-coaching.ts';
+import { UNIVERSE_MAX_PLAYER_MINUTES, universeRoleExpectationSchema, universeRolePromiseSchema } from './universe-coaching.ts';
 
 export const universeOffseasonFreeAgentSchema = z.object({
   player: universePlayerSchema,
@@ -48,8 +33,6 @@ export const UNIVERSE_OFFSEASON_STAGES = [
   'completed',
 ] as const;
 export const universeOffseasonStageSchema = z.enum(UNIVERSE_OFFSEASON_STAGES);
-export type UniverseOffseasonStage = z.infer<typeof universeOffseasonStageSchema>;
-
 /**
  * The camp's counter-ask after a bid: the terms the agent says would get
  * the deal done. It is a negotiation position, not a legal contract — the
@@ -63,8 +46,6 @@ export const universeCounterAskSchema = z.object({
   minutes: z.number().int().min(0).max(UNIVERSE_MAX_PLAYER_MINUTES).optional(),
   note: z.string().min(1).max(320),
 });
-export type UniverseCounterAsk = z.infer<typeof universeCounterAskSchema>;
-
 export const UNIVERSE_NEGOTIATION_STATUSES = [
   'meeting',
   'bid-live',
@@ -77,8 +58,6 @@ export const UNIVERSE_NEGOTIATION_STATUSES = [
   'closed',
 ] as const;
 export const universeNegotiationStatusSchema = z.enum(UNIVERSE_NEGOTIATION_STATUSES);
-export type UniverseNegotiationStatus = z.infer<typeof universeNegotiationStatusSchema>;
-
 /**
  * One agent negotiation thread between the user club and a free agent's
  * camp. Persisted on the offseason session (optional there so pre-negotiation
@@ -105,8 +84,6 @@ export const universeDailySigningSchema = z.object({
   teamId: franchiseIdSchema.nullable(),
   kind: z.enum(['signing', 'sign-and-trade', 'rfa-match']),
 });
-export type UniverseDailySigning = z.infer<typeof universeDailySigningSchema>;
-
 /** Running totals for the wave currently being resolved day by day. */
 export const universeWaveProgressSchema = z.object({
   wave: offseasonWaveSchema,
@@ -115,8 +92,6 @@ export const universeWaveProgressSchema = z.object({
   signingCount: z.number().int().min(0).max(400),
   totalGuaranteedDollars: z.number().int().min(0),
 });
-export type UniverseWaveProgress = z.infer<typeof universeWaveProgressSchema>;
-
 /** Season-scoped hard-cap lock acquired outside the payroll tier (e.g. sign-and-trade). */
 export const universeHardCapLockSchema = z.object({
   teamId: franchiseIdSchema,
@@ -174,4 +149,3 @@ export const universeProgressionStateSchema = z.object({
   completed: z.boolean(),
   retirements: z.array(universeRetirementRecordSchema),
 });
-export type UniverseProgressionState = z.infer<typeof universeProgressionStateSchema>;

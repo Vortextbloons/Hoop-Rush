@@ -1,21 +1,7 @@
-import type {
-  HavocEvent,
-  HavocGameResult,
-  HavocMutationId,
-  HavocParticipantKind,
-  HavocScoringEntry,
-  HavocSide,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { HavocEvent, HavocGameResult, HavocMutationId, HavocParticipantKind, HavocScoringEntry, HavocSide, Position } from '@hoop-rush/data-contracts';
 import { POSITIONS } from '@hoop-rush/data-contracts';
 import type { HavocService, HavocWatchSession } from '@hoop-rush/application/havoc';
-import {
-  formatHavocClock,
-  havocEventMutationIdOf,
-  havocEventTextOf,
-  havocPeriodLabel,
-  havocScoringTextOf,
-} from './havoc-presentation';
+import { formatHavocClock, havocEventMutationIdOf, havocEventTextOf, havocPeriodLabel, havocScoringTextOf } from './havoc-presentation';
 import { errorMessageOf } from '#lib/errors.js';
 import { prefersReducedMotion } from '#lib/device-capabilities.js';
 import { GamecastPlaybackLifecycle } from '#lib/gamecast/gamecast-playback-lifecycle.svelte.js';

@@ -1,13 +1,4 @@
-import type {
-  EraSimulationProfile,
-  FixedFiveDuelResult,
-  FixedFiveParticipantId,
-  GameResult,
-  GameSimulationInput,
-  GameTapeEvent,
-  Seed,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, FixedFiveDuelResult, FixedFiveParticipantId, GameResult, GameSimulationInput, GameTapeEvent, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
 import { createGameBatchSimulator } from '../../sim/game.ts';
 import { simulateRecordedGame } from '../../sim/tape.ts';

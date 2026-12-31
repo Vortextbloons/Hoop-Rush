@@ -1,20 +1,5 @@
-import {
-  progressionMentorshipSchema,
-  progressionSanitySummarySchema,
-  seedFromString,
-  seedSchema,
-  type CollectionCatalog,
-  type PlayerProgressionResult,
-  type ProgressionMentorship,
-  type ProgressionSanitySummary,
-  type Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  createRng,
-  progressionSummaryOf,
-  shuffle,
-  simulatePlayerProgression,
-} from '@hoop-rush/engine';
+import { progressionMentorshipSchema, progressionSanitySummarySchema, seedFromString, seedSchema, type CollectionCatalog, type PlayerProgressionResult, type ProgressionMentorship, type ProgressionSanitySummary, type Seed } from '@hoop-rush/data-contracts';
+import { createRng, progressionSummaryOf, shuffle, simulatePlayerProgression } from '@hoop-rush/engine';
 import { parseCount, UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, type PackagedData } from './data-loader.ts';

@@ -6,11 +6,7 @@
 // dataset sample packs (see apps/web/static/portraits/README.md); the
 // matching 480x600 crops live in apps/web/static/portraits/. Attributes
 // are estimates from pixels/landmarks used for Photo Creator filters.
-import type {
-  PortraitHairColor,
-  PortraitNoseShape,
-  PortraitSkinTone,
-} from '@hoop-rush/data-contracts';
+import type { PortraitHairColor, PortraitNoseShape, PortraitSkinTone } from '@hoop-rush/data-contracts';
 import faceSourcesData from './data/fictional-face-sources.json';
 
 export interface FictionalFaceSource {

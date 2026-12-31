@@ -1,8 +1,4 @@
-import type {
-  AchievementUnlock,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerState,
-} from '@hoop-rush/data-contracts';
+import type { AchievementUnlock, CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
 import { capRushMultiplayerAchievements } from '@hoop-rush/application/cap-rush-multiplayer';
 import { profileRepository, selectedProfile } from '#lib/features/profile/profile.js';
 

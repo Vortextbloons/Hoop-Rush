@@ -1,28 +1,7 @@
-import type {
-  Seed,
-  TradeGmAssignment,
-  TradeGmPersonality,
-  TradeLeagueSnapshot,
-  TradePlayer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { Seed, TradeGmAssignment, TradeGmPersonality, TradeLeagueSnapshot, TradePlayer, TradeProposal } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
-import {
-  formatTradeDollars,
-  tradeIncomingRefs,
-  validateTrade,
-  type TradeLegalityResult,
-} from './legality.ts';
-import {
-  TRADE_GM_PERSONALITIES,
-  isAgingStar,
-  isImmediateStarter,
-  packageTradeValueForTeam,
-  playerContractSurplusDollars,
-  tradeGmWeightsFor,
-  type TradeAssetRefs,
-  type TradeLeagueIndex,
-} from './valuation.ts';
+import { formatTradeDollars, tradeIncomingRefs, validateTrade, type TradeLegalityResult } from './legality.ts';
+import { TRADE_GM_PERSONALITIES, isAgingStar, isImmediateStarter, packageTradeValueForTeam, playerContractSurplusDollars, tradeGmWeightsFor, type TradeAssetRefs, type TradeLeagueIndex } from './valuation.ts';
 
 export interface TeamTradeEvaluation {
   readonly teamId: string;

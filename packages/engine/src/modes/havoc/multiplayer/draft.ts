@@ -1,52 +1,5 @@
-import type {
-  EraSimulationProfile,
-  HavocAdaptedCandidate,
-  HavocBattleInput,
-  HavocBattleTeamInput,
-  HavocCatalog,
-  HavocCuratedRatingBand,
-  HavocDraftCard,
-  HavocDraftOffer,
-  HavocHomeAway,
-  HavocMultiplayerCommandPayload,
-  HavocMultiplayerCommandRejectionCode,
-  HavocMultiplayerDraftPick,
-  HavocMultiplayerDraftState,
-  HavocMultiplayerOfferStream,
-  HavocMultiplayerParticipantId,
-  HavocMultiplayerVariant,
-  HavocMutationDefinition,
-  HavocMutationId,
-  HavocTier,
-  HavocVersionSet,
-  Position,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT,
-  HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION,
-  HAVOC_MULTIPLAYER_TURNS,
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_OFFER_SIZE,
-  HAVOC_OFFER_TARGET_RADIUS,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  POSITIONS,
-  canonicalJson,
-  havocBattleInputSchema,
-  havocBattleTeamInputSchema,
-  havocClaimKeyOf,
-  havocDraftOfferSchema,
-  havocInstanceIdSchema,
-  havocInstanceSeed,
-  havocMultiplayerDraftStateSchema,
-  havocMultiplayerGameSeed,
-  havocMultiplayerOfferSeed,
-  havocMultiplayerRerollSeed,
-  havocMultiplayerTimeoutSeed,
-  havocOverallInCuratedBand,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, HavocAdaptedCandidate, HavocBattleInput, HavocBattleTeamInput, HavocCatalog, HavocCuratedRatingBand, HavocDraftCard, HavocDraftOffer, HavocHomeAway, HavocMultiplayerCommandPayload, HavocMultiplayerCommandRejectionCode, HavocMultiplayerDraftPick, HavocMultiplayerDraftState, HavocMultiplayerOfferStream, HavocMultiplayerParticipantId, HavocMultiplayerVariant, HavocMutationDefinition, HavocMutationId, HavocTier, HavocVersionSet, Position, Seed } from '@hoop-rush/data-contracts';
+import { HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT, HAVOC_MULTIPLAYER_SAVE_SCHEMA_VERSION, HAVOC_MULTIPLAYER_TURNS, HAVOC_MUTATION_CATALOG_VERSION, HAVOC_OFFER_SIZE, HAVOC_OFFER_TARGET_RADIUS, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, POSITIONS, canonicalJson, havocBattleInputSchema, havocBattleTeamInputSchema, havocClaimKeyOf, havocDraftOfferSchema, havocInstanceIdSchema, havocInstanceSeed, havocMultiplayerDraftStateSchema, havocMultiplayerGameSeed, havocMultiplayerOfferSeed, havocMultiplayerRerollSeed, havocMultiplayerTimeoutSeed, havocOverallInCuratedBand, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../../domain/math.ts';
 import { swapAt } from '../../../sim/rng.ts';
 import type { HavocDraftEnvironment } from '../api.ts';
@@ -56,13 +9,7 @@ import { enumerateHavocBundles } from '../compatibility.ts';
 import { copyHavocEffectiveProfile } from '../catalog.ts';
 import { teamExclusiveMutationIdsOf } from '../mutations.ts';
 import { generateHavocNickname } from '../nicknames.ts';
-import {
-  drawHavocCardTier,
-  enumerateHavocOverallWindows,
-  havocOverallInWindow,
-  materializeHavocBundle,
-  type HavocOverallWindow,
-} from '../offers.ts';
+import { drawHavocCardTier, enumerateHavocOverallWindows, havocOverallInWindow, materializeHavocBundle, type HavocOverallWindow } from '../offers.ts';
 import { applyHavocMutationPackage } from '../transform.ts';
 import { havocMultiplayerCuratedAssignments } from './curated.ts';
 import { havocMultiplayerByteDraw } from './seed-parity.ts';

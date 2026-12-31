@@ -1,10 +1,5 @@
 import { HAVOC_GAME_COUNT, HavocLoadError, type HavocGameSummary } from '@hoop-rush/data-contracts';
-import type {
-  HavocRunView,
-  HavocService,
-  HavocServiceEvent,
-  HavocSimulationProgress,
-} from '@hoop-rush/application/havoc';
+import type { HavocRunView, HavocService, HavocServiceEvent, HavocSimulationProgress } from '@hoop-rush/application/havoc';
 import { SaveLoadError } from '@hoop-rush/persistence';
 import { foldHavocSeasonStats, type HavocSeasonStats } from './havoc-presentation';
 import { HavocGamecastState } from './havoc-gamecast-state.svelte.ts';

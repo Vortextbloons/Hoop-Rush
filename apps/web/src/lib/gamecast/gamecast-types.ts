@@ -1,10 +1,4 @@
-import type {
-  GameResult,
-  GameTapeEvent,
-  PlayerExternalId,
-  PlayerId,
-  PlayersIndexAltIds,
-} from '@hoop-rush/data-contracts';
+import type { GameResult, GameTapeEvent, PlayerExternalId, PlayerId, PlayersIndexAltIds } from '@hoop-rush/data-contracts';
 
 export type GamecastParticipantId = 'p1' | 'p2';
 

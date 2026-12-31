@@ -1,7 +1,4 @@
-import {
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-  type FixedFiveRoomSettings,
-} from '@hoop-rush/data-contracts';
+import { FIXED_FIVE_MULTIPLAYER_VERSION, type FixedFiveRoomSettings } from '@hoop-rush/data-contracts';
 
 const DUEL_BROADCAST_VERSIONS: ReadonlySet<string> = new Set([FIXED_FIVE_MULTIPLAYER_VERSION]);
 

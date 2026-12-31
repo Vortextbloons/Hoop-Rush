@@ -1,22 +1,5 @@
-import type {
-  EraSimulationProfile,
-  FixedFiveCommand,
-  FixedFiveCompetitionResult,
-  FixedFiveLineupEntry,
-  FixedFiveParticipantId,
-  FixedFiveReceiptGameSeed,
-  FixedFiveVerificationReceipt,
-  FixedFiveVersionLocks,
-  OpponentBracket,
-  Seed,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  canonicalJson,
-  contentHashSchema,
-  fixedFiveCompetitionResultSchema,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, FixedFiveCommand, FixedFiveCompetitionResult, FixedFiveLineupEntry, FixedFiveParticipantId, FixedFiveReceiptGameSeed, FixedFiveVerificationReceipt, FixedFiveVersionLocks, OpponentBracket, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
+import { canonicalJson, contentHashSchema, fixedFiveCompetitionResultSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
 export type { FixedFiveReceiptGameSeed, FixedFiveVerificationReceipt };
 import type { EngineContext } from '../../sim/kernel.ts';
 import { fixedFiveResultDigest } from './digest.ts';

@@ -1,16 +1,4 @@
-import type {
-  HavocCommandResult,
-  HavocComparison,
-  HavocDraftCard,
-  HavocDraftState,
-  HavocGameResult,
-  HavocGameSummary,
-  HavocGameTape,
-  HavocMutationEntry,
-  HavocReport,
-  HavocVariant,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { HavocCommandResult, HavocComparison, HavocDraftCard, HavocDraftState, HavocGameResult, HavocGameSummary, HavocGameTape, HavocMutationEntry, HavocReport, HavocVariant, Position } from '@hoop-rush/data-contracts';
 import { ModeServiceError } from '../runtime/index.ts';
 
 export interface HavocHistoryView {

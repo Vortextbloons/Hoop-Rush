@@ -1,32 +1,9 @@
-import {
-  prospectDraftClassSchema,
-  type BloodlineParent,
-  type PortraitDeckManifest,
-  type ProspectBloodlineRelation,
-  type ProspectClassTheme,
-  type ProspectDraftClass,
-  type ProspectHypeTag,
-  type ProspectProfile,
-} from '@hoop-rush/data-contracts';
+import { prospectDraftClassSchema, type BloodlineParent, type PortraitDeckManifest, type ProspectBloodlineRelation, type ProspectClassTheme, type ProspectDraftClass, type ProspectHypeTag, type ProspectProfile } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
-import {
-  CLASS_THEME_DEFINITIONS,
-  MOCK_BLOODLINE_ARCHIVE,
-  ORIGIN_PATH_DEFINITIONS,
-  POSITIONS_ORDER,
-  chooseClassTheme,
-  chooseOriginPath,
-  choosePosition,
-  chooseRegion,
-} from './backgrounds.ts';
+import { CLASS_THEME_DEFINITIONS, MOCK_BLOODLINE_ARCHIVE, ORIGIN_PATH_DEFINITIONS, POSITIONS_ORDER, chooseClassTheme, chooseOriginPath, choosePosition, chooseRegion } from './backgrounds.ts';
 import { createMockPortraitDeckManifest } from './mock-deck.ts';
 import { generateHypeNickname, normalizeNameKey } from './names.ts';
-import {
-  createPortraitDeckState,
-  dealClassPortraits,
-  lotteryPickCountFor,
-  type PortraitDeckState,
-} from './portrait-deck.ts';
+import { createPortraitDeckState, dealClassPortraits, lotteryPickCountFor, type PortraitDeckState } from './portrait-deck.ts';
 import { generateProspectCore, retireAgeForArc, type ProspectCore } from './profiles.ts';
 import { clamp, seededRngSeed } from './util.ts';
 

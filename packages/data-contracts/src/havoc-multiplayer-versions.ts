@@ -14,9 +14,7 @@ export const HAVOC_MULTIPLAYER_REROLLS_PER_PARTICIPANT = 1;
 export const HAVOC_MULTIPLAYER_CODE_TTL_MS = 15 * 60 * 1000;
 export const HAVOC_MULTIPLAYER_ROOM_RETENTION_MS = 24 * 60 * 60 * 1000;
 
-export const HAVOC_CURATED_RATING_BAND_NAMES = ['under-80', '80-89', '90-plus'] as const;
-export type HavocCuratedRatingBandName = (typeof HAVOC_CURATED_RATING_BAND_NAMES)[number];
-export const HAVOC_CURATED_RATING_BANDS: Record<
+export const HAVOC_CURATED_RATING_BAND_NAMES = ['under-80', '80-89', '90-plus'] as const;export const HAVOC_CURATED_RATING_BANDS: Record<
   HavocCuratedRatingBandName,
   { readonly minOverall: number; readonly maxOverall: number }
 > = {

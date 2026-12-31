@@ -1,24 +1,5 @@
-import {
-  FULL_COURT_MAX_ROTATION_PLAYERS,
-  UNIVERSE_MAX_PLAYER_MINUTES,
-  UNIVERSE_MINUTE_TOTAL,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  UNIVERSE_STARTING_FIVE_SIZE,
-  UNIVERSE_TWO_WAY_GAME_LIMIT,
-  LINEUP_STRUCTURE,
-  universeRotationProjectionSchema,
-  type FranchiseUniverseCoaching,
-  type UniversePlayer,
-  type UniverseRotationProjection,
-  type UniverseTeamHealth,
-  type PlayerId,
-} from '@hoop-rush/data-contracts';
-import {
-  allocateMinutes,
-  minutesBaselineOf,
-  pickStarters,
-  rotationForPlayers,
-} from '../league/rotation.ts';
+import { FULL_COURT_MAX_ROTATION_PLAYERS, UNIVERSE_MAX_PLAYER_MINUTES, UNIVERSE_MINUTE_TOTAL, UNIVERSE_MIN_ROSTER_SIZE, UNIVERSE_STARTING_FIVE_SIZE, UNIVERSE_TWO_WAY_GAME_LIMIT, LINEUP_STRUCTURE, universeRotationProjectionSchema, type FranchiseUniverseCoaching, type UniversePlayer, type UniverseRotationProjection, type UniverseTeamHealth, type PlayerId } from '@hoop-rush/data-contracts';
+import { allocateMinutes, minutesBaselineOf, pickStarters, rotationForPlayers } from '../league/rotation.ts';
 import { canPlay } from '../domain/positions.ts';
 import { universeInjurySeverityOf, universeRestingForDay } from './health.ts';
 import { compareIds } from './util.ts';
@@ -50,24 +31,6 @@ export function clampUniversePlayerMinutes(minutes: number): number {
   if (!Number.isFinite(minutes)) return 0;
   return Math.max(0, Math.min(UNIVERSE_MAX_PLAYER_MINUTES, Math.round(minutes)));
 }
-
-export function universeMinuteTargetTotal(
-  targets: Readonly<Record<string, number>> | undefined,
-  rosterIds?: readonly string[],
-): number {
-  if (targets === undefined) return 0;
-  if (rosterIds === undefined) {
-    return Object.values(targets).reduce(
-      (sum, minutes) => sum + clampUniversePlayerMinutes(minutes),
-      0,
-    );
-  }
-  return rosterIds.reduce(
-    (sum, playerId) => sum + clampUniversePlayerMinutes(targets[playerId] ?? 0),
-    0,
-  );
-}
-
 export interface UniverseRotationDraftPlayer {
   readonly playerId: string;
   readonly displayName?: string | undefined;

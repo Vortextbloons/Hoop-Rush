@@ -1,12 +1,4 @@
-import {
-  slotGroupOf,
-  type AutoDraftPick,
-  type DraftOrderSlot,
-  type DraftTeam,
-  type GmPersonality,
-  type Position,
-  type ScoutedProspect,
-} from '@hoop-rush/data-contracts';
+import { slotGroupOf, type AutoDraftPick, type DraftOrderSlot, type DraftTeam, type GmPersonality, type Position, type ScoutedProspect } from '@hoop-rush/data-contracts';
 
 import { createRng } from '../sim/rng.ts';
 import { clamp, round2 } from '../domain/math.ts';

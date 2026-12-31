@@ -1,37 +1,10 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import {
-  eraIdSchema,
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  seedSchema,
-  seasonKeySchema,
-} from './ids.ts';
+import { eraIdSchema, franchiseIdSchema, idSchema, playerIdSchema, seedSchema, seasonKeySchema } from './ids.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  reconstructedThreePointProfileSchema,
-  simulationAnchorsSchema,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
-import {
-  CAP_RUSH_DRAFT_ROUNDS,
-  CAP_RUSH_GAME_COUNT,
-  CAP_RUSH_HARD_LIMIT_DOLLARS,
-  CAP_RUSH_MAX_OVERALL,
-  CAP_RUSH_MIN_OVERALL,
-  CAP_RUSH_OFFER_SIZE,
-  CAP_RUSH_REROLL_LIMIT,
-  CAP_RUSH_SCHEMA_VERSION,
-  capRushBucketSchema,
-  capRushCardIdSchema,
-  capRushCatalogSourceSchema,
-  capRushOfferIdSchema,
-  capRushVersionSetSchema,
-  capRushVariantSchema,
-} from './cap-rush-versions.ts';
+import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_GAME_COUNT, CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, CAP_RUSH_OFFER_SIZE, CAP_RUSH_REROLL_LIMIT, CAP_RUSH_SCHEMA_VERSION, capRushBucketSchema, capRushCardIdSchema, capRushCatalogSourceSchema, capRushOfferIdSchema, capRushVersionSetSchema, capRushVariantSchema } from './cap-rush-versions.ts';
 import { capRushSpinStateSchema } from './cap-rush-spin.ts';
 import { playoffPerformanceSchema } from './postseason-evidence.ts';
 import { capRushPlayoffFormulaVersionSchema } from './cap-rush-playoff.ts';
@@ -45,8 +18,6 @@ export const capRushPlayerProfileSchema = z.object({
   anchors: simulationAnchorsSchema.optional(),
   reconstructedThreePoint: reconstructedThreePointProfileSchema.optional(),
 });
-export type CapRushPlayerProfile = z.infer<typeof capRushPlayerProfileSchema>;
-
 export const capRushPhysicalSchema = z.object({
   heightInches: z.number().int().min(60).max(96).nullable(),
   weightLbs: z.number().int().min(120).max(400).nullable(),

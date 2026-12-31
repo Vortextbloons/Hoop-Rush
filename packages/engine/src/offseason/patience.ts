@@ -1,23 +1,5 @@
-import type {
-  StarPatienceBand,
-  StarPatienceCheck,
-  StarPatienceEvent,
-  StarPatienceEventKind,
-  StarPatienceFactValue,
-  StarPatienceTimeline,
-  StarPatienceTimelineRow,
-  StarPlayoffResult,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_MAX_SALARY_DOLLARS,
-  STAR_PATIENCE_CONTENT_MIN,
-  STAR_PATIENCE_EXTENSION_REFUSAL_MIN,
-  STAR_PATIENCE_INITIAL,
-  STAR_PATIENCE_RESTLESS_MIN,
-  starPatienceCheckSchema,
-  starPatienceEventSchema,
-  starPatienceTimelineSchema,
-} from '@hoop-rush/data-contracts';
+import type { StarPatienceBand, StarPatienceCheck, StarPatienceEvent, StarPatienceEventKind, StarPatienceFactValue, StarPatienceTimeline, StarPatienceTimelineRow, StarPlayoffResult } from '@hoop-rush/data-contracts';
+import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_CONTENT_MIN, STAR_PATIENCE_EXTENSION_REFUSAL_MIN, STAR_PATIENCE_INITIAL, STAR_PATIENCE_RESTLESS_MIN, starPatienceCheckSchema, starPatienceEventSchema, starPatienceTimelineSchema } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 import { clamp, round1 } from '../domain/math.ts';
 import { expectedRoleForOverall, roleUtilityFor, type ProjectedRole } from './motivation.ts';
@@ -28,14 +10,6 @@ export const STAR_PATIENCE_BAND_LABELS: Readonly<Record<StarPatienceBand, string
   'extension-refusal': 'Extension Refusal',
   'trade-demand': 'Formal Trade Demand',
 };
-
-export const STAR_PATIENCE_BAND_DESCRIPTIONS: Readonly<Record<StarPatienceBand, string>> = {
-  content: 'Content — committed to the franchise.',
-  restless: 'Restless — leaks and rumors surface.',
-  'extension-refusal': 'Extension Refusal — will not sign an early extension.',
-  'trade-demand': 'Formal Trade Demand — has asked to be traded.',
-};
-
 const PLAYOFF_DELTAS: Readonly<Record<StarPlayoffResult, number>> = {
   'missed-playoffs': -9,
   'first-round': -1,

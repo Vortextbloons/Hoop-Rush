@@ -1,34 +1,9 @@
-import type {
-  CapRushConferenceSeries,
-  CapRushApronFact,
-  CapRushConferencePostseason,
-  CapRushLeagueGame,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerPlayoffState,
-  CapRushMultiplayerSeatId,
-  CapRushPlayoffGamePlan,
-  CapRushPlayoffGameSummary,
-  CapRushPostseasonUserOutcome,
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_CONFERENCE_POSTSEASON_VERSION,
-  CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION,
-  NBA_PLAYOFF_ROUNDS,
-  capRushPlayoffGameSummarySchema,
-  capRushSeriesComplete,
-  capRushSeriesWinner,
-} from '@hoop-rush/data-contracts';
+import type { CapRushConferenceSeries, CapRushApronFact, CapRushConferencePostseason, CapRushLeagueGame, CapRushMultiplayerLockedInputs, CapRushMultiplayerPlayoffState, CapRushMultiplayerSeatId, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushPostseasonUserOutcome, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_CONFERENCE_POSTSEASON_VERSION, CAP_RUSH_MULTIPLAYER_POSTSEASON_VERSION, NBA_PLAYOFF_ROUNDS, capRushPlayoffGameSummarySchema, capRushSeriesComplete, capRushSeriesWinner } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import { simulateValidatedHavocBattleGame } from '../../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../../havoc/core/battle-digests.ts';
-import {
-  capRushConferenceFinalsMvp,
-  capRushConferenceOpeningSeries,
-  capRushRefreshConferencePostseason,
-} from '../conference-postseason.ts';
+import { capRushConferenceFinalsMvp, capRushConferenceOpeningSeries, capRushRefreshConferencePostseason } from '../conference-postseason.ts';
 import { capRushNextPlayoffGamePlan, capRushPlayoffSummaryOf } from '../playoff-shared.ts';
 import { capRushMultiplayerPlayoffInputFor } from './input.ts';
 import { capRushMultiplayerApronFor } from './apron.ts';

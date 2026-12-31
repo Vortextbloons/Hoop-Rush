@@ -87,9 +87,7 @@ export const reconstructionHoldoutSchema = z.object({
   attemptRate: reconstructionMetricsSchema,
   translatedAttemptRateModern: reconstructionMetricsSchema,
   foldCount: z.number().int().positive(),
-});
-export type ReconstructionMetrics = z.infer<typeof reconstructionMetricsSchema>;
-export const reconstructionAttemptTranslationSchema = z.object({
+});export const reconstructionAttemptTranslationSchema = z.object({
   factor: z.number().positive(),
   caps: reconstructionPosition2pSchema,
   description: z.string().min(1).max(256),

@@ -1,9 +1,4 @@
-import type {
-  RewriteGameResult,
-  RewriteLeagueTeam,
-  RewriteRunState,
-  RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import type { RewriteGameResult, RewriteLeagueTeam, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
 import { playerById, rewriteTeamOf, seriesWinner } from './internal.ts';
 import { perGame, rewritePlayerAggregates } from './stats-aggregates.ts';
 

@@ -1,12 +1,6 @@
 import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
-import {
-  boxCountingTailShape,
-  madeAttemptedBoxSchema,
-  reboundsBoxSchema,
-  shootingTrioShape,
-  teamReboundsBoxSchema,
-} from './schema-primitives.ts';
+import { boxCountingTailShape, madeAttemptedBoxSchema, reboundsBoxSchema, shootingTrioShape, teamReboundsBoxSchema } from './schema-primitives.ts';
 export const SHOT_ZONES = ['rim', 'shortMid', 'longMid', 'cornerThree', 'aboveBreakThree'] as const;
 export const shotZoneSchema = z.enum(SHOT_ZONES);
 export type ShotZone = z.infer<typeof shotZoneSchema>;

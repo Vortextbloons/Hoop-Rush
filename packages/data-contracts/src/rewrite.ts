@@ -6,8 +6,6 @@ import { boxCountingTailShape } from './schema-primitives.ts';
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
 
 export const REWRITE_RUN_SCHEMA_VERSION = 1;
-export const REWRITE_WORKER_WIRE_SCHEMA_VERSION = 1;
-
 const idString = z.string().min(1).max(64);
 const int = z.number().int();
 const nonnegativeInt = z.number().int().nonnegative();
@@ -37,17 +35,7 @@ export const REWRITE_SYSTEM_IDS = [
   'pace-and-space',
   'modern-development',
 ] as const;
-export const rewriteSystemIdSchema = z.enum(REWRITE_SYSTEM_IDS);
-export type RewriteSystemId = z.infer<typeof rewriteSystemIdSchema>;
-
-export interface RewriteSystemDefinition {
-  readonly id: RewriteSystemId;
-  readonly name: string;
-  readonly tagline: string;
-  readonly description: string;
-}
-
-export const REWRITE_SYSTEMS: readonly RewriteSystemDefinition[] = [
+export const rewriteSystemIdSchema = z.enum(REWRITE_SYSTEM_IDS);export const REWRITE_SYSTEMS: readonly RewriteSystemDefinition[] = [
   {
     id: 'inside-out',
     name: 'Inside-Out',
@@ -100,15 +88,8 @@ export const rewriteEmphasisSchema = z.enum([
 export type RewriteEmphasis = z.infer<typeof rewriteEmphasisSchema>;
 
 export const rewriteFocusSchema = z.enum(['shooting', 'conditioning', 'film', 'recovery']);
-export type RewriteFocus = z.infer<typeof rewriteFocusSchema>;
-
 export const rewriteTierSchema = z.enum(['star', 'rotation', 'bench']);
-export type RewriteTier = z.infer<typeof rewriteTierSchema>;
-
-export const rewriteFidelityGradeSchema = z.enum(['fell-short', 'matched', 'rewrote']);
-export type RewriteFidelityGrade = z.infer<typeof rewriteFidelityGradeSchema>;
-
-export const rewritePlayerSchema = seasonDraftCandidateSchema.extend({
+export type RewriteTier = z.infer<typeof rewriteTierSchema>;export const rewritePlayerSchema = seasonDraftCandidateSchema.extend({
   age: z.number().int().min(18).max(45),
   isRookie: z.boolean(),
 });
@@ -151,8 +132,6 @@ export const rewriteLeagueTeamSchema = z.object({
   roster: z.array(rewritePlayerSchema).min(5).max(20),
 });
 export type RewriteLeagueTeam = z.infer<typeof rewriteLeagueTeamSchema>;
-export type RewriteTeam = RewriteLeagueTeam;
-
 export const rewriteScenarioSchema = z.object({
   id: rewriteScenarioIdSchema,
   seasonKey: seasonKeySchema,
@@ -210,15 +189,6 @@ export const rewriteGameplanSchema = z.object({
   defensiveAggression: sliderSchema,
 });
 export type RewriteGameplan = z.infer<typeof rewriteGameplanSchema>;
-
-export const REWRITE_DEFAULT_GAMEPLAN: RewriteGameplan = {
-  pace: 2,
-  helpDefense: 2,
-  crashBoards: 2,
-  runSets: 2,
-  defensiveAggression: 2,
-};
-
 export const rewriteCoachingSchema = z.object({
   systemId: rewriteSystemIdSchema,
   gameplan: rewriteGameplanSchema,

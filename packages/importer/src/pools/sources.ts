@@ -5,26 +5,11 @@ import { NBA_ROOT, RAW_CACHE } from '../config.ts';
 import { fileExists, readJsonLoose, writeJson } from '../json.ts';
 import { loadRatingsModelArtifact } from '../ratings/artifact.ts';
 import { getEra } from '../ratings/era.ts';
-import {
-  loadOverallEvidence,
-  loadTeamRecords,
-  observedTeamRecord,
-} from '../ratings/overall-evidence.ts';
+import { loadOverallEvidence, loadTeamRecords, observedTeamRecord } from '../ratings/overall-evidence.ts';
 import { derivePlayerRecord } from '../ratings/v2.ts';
 import { primaryPositionForSource } from '../positions/normalize.ts';
 import { sortedJsonFiles } from '../shared/fs.ts';
-import {
-  listSeasonKeys,
-  poolDir,
-  rosterInputSchema,
-  seasonStatsInputSchema,
-  stintInputSchema,
-  str,
-  type RosterInput,
-  type SeasonData,
-  type SeasonStatsInput,
-  type StintInput,
-} from './pool-shared.ts';
+import { listSeasonKeys, poolDir, rosterInputSchema, seasonStatsInputSchema, stintInputSchema, str, type RosterInput, type SeasonData, type SeasonStatsInput, type StintInput } from './pool-shared.ts';
 
 export function loadCareerPositionLabels(): Map<string, Set<string>> {
   const cachePath = join(RAW_CACHE, 'career-position-labels-v6.json');

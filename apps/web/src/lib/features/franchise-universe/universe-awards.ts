@@ -1,16 +1,5 @@
-import type {
-  UniverseAwardWinner,
-  UniverseHonorTeam,
-  UniverseSeasonArchive,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  buildUniverseAwardsView,
-  type UniverseAwardRaceView,
-  type UniverseAwardsView,
-  type UniverseHonorTeamView,
-} from '@hoop-rush/engine';
+import type { UniverseAwardWinner, UniverseHonorTeam, UniverseSeasonArchive, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
+import { buildUniverseAwardsView, type UniverseAwardRaceView, type UniverseAwardsView, type UniverseHonorTeamView } from '@hoop-rush/engine';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
 export type { UniverseAwardRaceView, UniverseAwardsView, UniverseHonorTeamView };

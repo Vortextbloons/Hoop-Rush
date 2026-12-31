@@ -1,18 +1,6 @@
-import type {
-  HavocComparison,
-  HavocDraftPick,
-  HavocGameResult,
-  HavocMutationEntry,
-  HavocMutationId,
-  HavocParticipantKind,
-  HavocScoringEntry,
-  HavocStatLine,
-  HavocTier,
-} from '@hoop-rush/data-contracts';
+import type { HavocComparison, HavocDraftPick, HavocGameResult, HavocMutationEntry, HavocMutationId, HavocParticipantKind, HavocScoringEntry, HavocStatLine, HavocTier } from '@hoop-rush/data-contracts';
 import { trueShootingRate, usagePossessions } from '#lib/format.js';
-import type { HavocRunView } from '@hoop-rush/application/havoc';
-import { HAVOC_GAME_COUNT } from '@hoop-rush/data-contracts';
-import { havocMutationDefinitionOf, havocMutationIsTeamExclusive } from '@hoop-rush/engine';
+import type { HavocRunView } from '@hoop-rush/application/havoc';import { havocMutationDefinitionOf, havocMutationIsTeamExclusive } from '@hoop-rush/engine';
 import { gamecastBattleMutationNameOf } from '#lib/gamecast/gamecast-battle-playback.js';
 
 export const HAVOC_TIER_COLORS: Record<HavocTier, string> = {
@@ -72,42 +60,7 @@ const HAVOC_SCORING_SOURCE_LABELS: Record<string, string> = {
 
 export function havocScoringSourceLabel(source: string): string {
   return HAVOC_SCORING_SOURCE_LABELS[source] ?? source;
-}
-
-export interface HavocObjectiveStatus {
-  tone: 'alive' | 'lost' | 'perfect' | 'finished';
-  label: string;
-  detail: string;
-}
-
-export function havocObjectiveStatusOf(run: HavocRunView): HavocObjectiveStatus {
-  const gamesLeft = HAVOC_GAME_COUNT - run.havocCursor;
-  if (gamesLeft <= 0) {
-    if (run.perfectSeason) {
-      return { tone: 'perfect', label: '82–0', detail: 'Perfect season. No losses.' };
-    }
-    return {
-      tone: 'finished',
-      label: havocRecordLabel(run.havocWins, run.havocLosses),
-      detail: 'Season complete.',
-    };
-  }
-  if (run.havocLosses === 0) {
-    return {
-      tone: 'alive',
-      label: '82–0 alive',
-      detail: `${String(gamesLeft)} games left and no losses yet.`,
-    };
-  }
-  const losses = run.havocLosses === 1 ? '1 loss' : `${String(run.havocLosses)} losses`;
-  return {
-    tone: 'lost',
-    label: '82–0 off the table',
-    detail: `${losses} so far. The record is still the goal. Keep playing.`,
-  };
-}
-
-export function havocComparisonStatusLabel(status: HavocRunView['comparisonStatus']): string {
+}export function havocComparisonStatusLabel(status: HavocRunView['comparisonStatus']): string {
   if (status === 'not-started') return 'Not started';
   if (status === 'running') return 'In progress';
   if (status === 'complete') return 'Complete';

@@ -1,19 +1,6 @@
 import { PROJECTION_SLOTS } from '@hoop-rush/data-contracts';
-import type {
-  EraSimulationProfile,
-  HoopRushManifest,
-  PeakPlayerSeason,
-  ProjectionSlot,
-  ProjectionModelArtifact,
-} from '@hoop-rush/data-contracts';
-import {
-  scoreDraftPool,
-  toSimulationPlayer,
-  type DraftFitNeed,
-  type DraftFitReport,
-  type DraftFitScore,
-  type DraftFitTier,
-} from '@hoop-rush/engine/domain';
+import type { EraSimulationProfile, HoopRushManifest, PeakPlayerSeason, ProjectionSlot, ProjectionModelArtifact } from '@hoop-rush/data-contracts';
+import { scoreDraftPool, toSimulationPlayer, type DraftFitNeed, type DraftFitReport, type DraftFitScore, type DraftFitTier } from '@hoop-rush/engine/domain';
 export type {
   DraftFitNeed,
   DraftFitReport,
@@ -176,13 +163,6 @@ export function fitRowsByPoolRow(
     ]),
   );
 }
-
-export interface FitTierMeta {
-  label: string;
-  badge: string;
-  dot: string;
-}
-
 export const FIT_TIER_META: Record<DraftFitTier, FitTierMeta> = {
   best: {
     label: 'Best fit',
@@ -210,12 +190,6 @@ export const FIT_TIER_META: Record<DraftFitTier, FitTierMeta> = {
     dot: 'bg-red-400',
   },
 };
-
-export interface FitNeedMeta {
-  label: string;
-  dot: string;
-}
-
 export const FIT_NEED_META: Record<DraftFitNeed, FitNeedMeta> = {
   spacing: { label: 'Spacing', dot: 'bg-orange-400' },
   creation: { label: 'Creation', dot: 'bg-sky-400' },

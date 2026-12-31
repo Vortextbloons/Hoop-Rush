@@ -1,8 +1,5 @@
 import type { RewriteScenario, Seed } from '@hoop-rush/data-contracts';
-import {
-  REWRITE_SCHEDULE_SEED_NAMESPACE,
-  buildLeagueSeasonSchedule,
-} from '../../league/schedule.ts';
+import { REWRITE_SCHEDULE_SEED_NAMESPACE, buildLeagueSeasonSchedule } from '../../league/schedule.ts';
 
 export interface RewriteScheduleGame {
   gameId: string;

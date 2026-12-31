@@ -1,18 +1,6 @@
-import {
-  storySparkSchema,
-  type UniverseState,
-  type StorySpark,
-  type StorySparkFactValue,
-  type WireEra,
-  type WireFeed,
-} from '@hoop-rush/data-contracts';
-import { buildTemplateFeed, buildWirePrompt } from '../wire/index.ts';
-import {
-  buildUniverseCapSummary,
-  collectUniverseRunMetrics,
-  draftLedgerStats,
-  tradeLedgerStats,
-} from './insights.ts';
+import { storySparkSchema, type UniverseState, type StorySpark, type StorySparkFactValue, type WireEra, type WireFeed } from '@hoop-rush/data-contracts';
+import { buildTemplateFeed } from '../wire/index.ts';
+import { buildUniverseCapSummary, collectUniverseRunMetrics, draftLedgerStats, tradeLedgerStats } from './insights.ts';
 import { getHotSeatScenarioRule } from './variants/hot-seat/scenario-rules.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { isUngradedUniverseRun } from './run-variant.ts';
@@ -610,12 +598,4 @@ export function buildUniverseWireFeed(
 ): WireFeed {
   const era = options.era ?? universeWireEra(state);
   return buildTemplateFeed(projectUniverseStorySparks(state, options), era);
-}
-
-export function buildUniverseWirePrompt(
-  state: UniverseState,
-  options: UniverseWireOptions = {},
-): { system: string; user: string } {
-  const era = options.era ?? universeWireEra(state);
-  return buildWirePrompt(projectUniverseStorySparks(state, options), era);
 }

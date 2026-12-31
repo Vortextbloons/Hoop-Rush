@@ -79,8 +79,6 @@ export const UNIVERSE_MANDATE_KINDS = [
   'reach-finals',
 ] as const;
 export const hotSeatMandateKindSchema = z.enum(UNIVERSE_MANDATE_KINDS);
-export type HotSeatMandateKind = z.infer<typeof hotSeatMandateKindSchema>;
-
 export const hotSeatMandateSchema = z.object({
   kind: hotSeatMandateKindSchema,
   label: z.string().min(1).max(96),

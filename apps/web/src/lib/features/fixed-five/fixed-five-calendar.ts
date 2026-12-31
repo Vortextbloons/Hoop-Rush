@@ -1,13 +1,6 @@
 import type { FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
-import {
-  buildSeasonCalendarModel,
-  type SeasonCalendarGame,
-  type SeasonCalendarMonth,
-} from '#lib/components/basketball/season-calendar.ts';
-import {
-  seasonCalendarDateFromKey,
-  seasonGameDayOffsetForSlot,
-} from '#lib/season-calendar-dates.js';
+import { buildSeasonCalendarModel, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
+import { seasonCalendarDateFromKey, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
 export interface FixedFiveCalendarGame extends SeasonCalendarGame {
   readonly gameNumber: number;

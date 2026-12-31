@@ -1,10 +1,6 @@
 import { havocInstanceSeed, type Seed } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../sim/rng.ts';
-import {
-  leaguePairKey,
-  leftIsHomeAtOrdinal,
-  planPerfectMatchingRounds,
-} from './schedule-league.ts';
+import { leaguePairKey, leftIsHomeAtOrdinal, planPerfectMatchingRounds } from './schedule-league.ts';
 
 export interface SeasonScheduleTeam {
   readonly teamId: string;

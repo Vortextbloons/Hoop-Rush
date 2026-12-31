@@ -1,9 +1,4 @@
-import type {
-  AcceptedCommandIdentity,
-  CommandAdmissionReason,
-  CommandRejectionCodes,
-  SafeParsedSchema,
-} from './command-admission.ts';
+import type { AcceptedCommandIdentity, CommandAdmissionReason, CommandRejectionCodes, SafeParsedSchema } from './command-admission.ts';
 import { decideCommandAdmission, rememberAcceptedCommand } from './command-admission.ts';
 import { roomError } from './in-memory-room-store.ts';
 import type { SeriesParticipantId } from './series-coordinator.ts';

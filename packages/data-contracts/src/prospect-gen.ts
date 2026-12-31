@@ -2,16 +2,10 @@ import { z } from 'zod';
 import { offseasonMotivationSchema } from './offseason.ts';
 import { positionSchema } from './positions.ts';
 import { prospectSkillRatingsSchema } from './draft-lab.ts';
-import {
-  portraitHeritageBucketSchema,
-  prospectPortraitDescriptorSchema,
-} from './prospect-portrait.ts';
+import { portraitHeritageBucketSchema, prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
 import { addIssue } from './validation-issue.ts';
-
-export const PROSPECT_GEN_VERSION = 'prospect-gen-v1' as const;
-
 export const PROSPECT_REGIONS = [
   'us-south',
   'us-east',

@@ -2,13 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
-import {
-  buildEqualFixture,
-  buildLegalSimulationTeam,
-  buildRolesTeam,
-  buildStrongMediumFixture,
-  buildStrongWeakFixture,
-} from '@hoop-rush/test-fixtures';
+import { buildEqualFixture, buildLegalSimulationTeam, buildRolesTeam, buildStrongMediumFixture, buildStrongWeakFixture } from '@hoop-rush/test-fixtures';
 import type { SimFixture } from './fixture-schema.ts';
 const FIXTURES_DIR = resolve(dirname(fileURLToPath(import.meta.url)), 'fixtures');
 function mutateAll(

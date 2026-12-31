@@ -1,10 +1,5 @@
 import type { TeamIdentity } from '#lib/assets/shared-art.js';
-import {
-  formatSeasonShortDateFromDate,
-  seasonMonthKeyFromDate,
-  seasonMonthYearForMonthKey,
-  seasonShortMonthForMonthKey,
-} from '#lib/season-calendar-dates.js';
+import { formatSeasonShortDateFromDate, seasonMonthKeyFromDate, seasonMonthYearForMonthKey, seasonShortMonthForMonthKey } from '#lib/season-calendar-dates.js';
 
 export interface SeasonCalendarGame {
   readonly key: string;
@@ -67,12 +62,6 @@ export function seasonGameVenue(game: Pick<SeasonCalendarGame, 'isHome'>): Seaso
   if (game.isHome === false) return 'away';
   return 'neutral';
 }
-
-export function seasonGameVenueLabel(game: Pick<SeasonCalendarGame, 'isHome'>): string | null {
-  const venue = seasonGameVenue(game);
-  return venue === 'home' ? 'HOME' : venue === 'away' ? 'AWAY' : null;
-}
-
 export function seasonGameOpponentPrefix(game: Pick<SeasonCalendarGame, 'isHome'>): string {
   const venue = seasonGameVenue(game);
   return venue === 'home' ? 'vs' : venue === 'away' ? '@' : '';

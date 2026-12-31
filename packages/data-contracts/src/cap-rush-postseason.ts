@@ -6,20 +6,8 @@ import { playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { capRushDigestSchema } from './cap-rush-versions.ts';
 import { havocGameAuditSchema, havocGameResultSchema } from './havoc-game.ts';
-import {
-  NBA_CONFERENCE_PLAYOFF_ROUND_NAMES,
-  NBA_CONFERENCE_SIZE,
-  NBA_PLAYOFF_ROUND_NAMES,
-  NBA_PLAYOFF_ROUNDS,
-  NBA_PLAYOFF_SERIES_MAX_GAMES,
-  NBA_PLAYOFF_SERIES_WINS,
-  NBA_PLAYOFF_TEAM_COUNT,
-} from './nba-league-format.ts';
-import {
-  capRushConferenceSchema,
-  capRushBoxScoreSchema,
-  capRushConferenceStandingsSchema,
-} from './cap-rush-league.ts';
+import { NBA_CONFERENCE_PLAYOFF_ROUND_NAMES, NBA_CONFERENCE_SIZE, NBA_PLAYOFF_ROUND_NAMES, NBA_PLAYOFF_ROUNDS, NBA_PLAYOFF_SERIES_MAX_GAMES, NBA_PLAYOFF_SERIES_WINS, NBA_PLAYOFF_TEAM_COUNT } from './nba-league-format.ts';
+import { capRushConferenceSchema, capRushBoxScoreSchema, capRushConferenceStandingsSchema } from './cap-rush-league.ts';
 import { capRushParticipantCountingShape } from './schema-primitives.ts';
 
 export const CAP_RUSH_CONFERENCE_POSTSEASON_VERSION = 'cap-rush-postseason-v2';

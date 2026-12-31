@@ -1,9 +1,4 @@
-import type {
-  UniverseDraftPickAsset,
-  UniversePlayer,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftPickAsset, UniversePlayer, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { teamMapOf } from './universe-presentation-teams.ts';
 
 /**

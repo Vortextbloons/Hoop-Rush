@@ -1,23 +1,8 @@
-﻿import type {
-  CapRushApronFact,
-  CapRushApronRules,
-  CapRushIsolationReason,
-  CapRushPayrollStatus,
-  Position,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+﻿import type { CapRushApronFact, CapRushApronRules, CapRushIsolationReason, CapRushPayrollStatus, Position, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import type { SideIndex } from '../../sim/recorder.ts';
 import { apronPlayerKeyOf } from '../../sim/apron-runtime.ts';
-import {
-  APRON_FACT_PASS_INTERCEPTION,
-  APRON_FACT_STRIKE,
-  apronPayrollCode,
-  createApronState,
-  trackApronState,
-  untrackApronState,
-} from './apron-wasm-runtime.ts';
+import { APRON_FACT_PASS_INTERCEPTION, APRON_FACT_STRIKE, apronPayrollCode, createApronState, trackApronState, untrackApronState } from './apron-wasm-runtime.ts';
 import type { BattleKernel } from '../havoc/core/battle-wasm.ts';
 
 export interface CapRushApronSpec {

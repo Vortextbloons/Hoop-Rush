@@ -55,9 +55,7 @@ export const seasonArtifactIndexEntrySchema = z.object({
 });
 export const seasonDraftCatalogAssetSchema = seasonArtifactIndexEntrySchema.extend({
   identityHash: contentHashSchema.optional(),
-});
-export type SeasonDraftCatalogAsset = z.infer<typeof seasonDraftCatalogAssetSchema>;
-export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
+});export function seasonDraftCatalogIdentityHash<T extends string>(entry: {
   readonly contentHash: T;
   readonly identityHash?: T | undefined;
 }): T {

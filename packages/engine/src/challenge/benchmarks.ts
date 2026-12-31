@@ -1,11 +1,4 @@
-import {
-  SIMULATION_TENDENCIES,
-  type SimulationPlayer,
-  type SimulationRatings,
-  type SimulationTeam,
-} from '@hoop-rush/data-contracts';
-export const FIELD_BENCHMARK_VERSION = 'field-v1';
-const SLOT_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
+import { SIMULATION_TENDENCIES, type SimulationPlayer, type SimulationRatings, type SimulationTeam } from '@hoop-rush/data-contracts';const SLOT_POSITIONS: SimulationPlayer['positions'][] = [['PG'], ['SG'], ['SF'], ['PF'], ['C']];
 function scaleRatings(targetCenter: number): SimulationRatings {
   const base: SimulationRatings = {
     insideScoring: 78,

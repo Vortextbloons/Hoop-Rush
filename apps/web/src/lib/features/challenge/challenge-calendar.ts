@@ -1,10 +1,5 @@
 import type { ChallengeRun } from '@hoop-rush/data-contracts';
-import {
-  buildSeasonCalendarModel,
-  type SeasonCalendarEntryDraft,
-  type SeasonCalendarGame,
-  type SeasonCalendarMonth,
-} from '#lib/components/basketball/season-calendar.ts';
+import { buildSeasonCalendarModel, type SeasonCalendarEntryDraft, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
 import { seasonCalendarDate, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 
 export const CHALLENGE_CALENDAR_SEASON_YEAR = 2024;

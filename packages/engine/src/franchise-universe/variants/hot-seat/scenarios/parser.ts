@@ -1,15 +1,5 @@
-import {
-  franchiseIdSchema,
-  seasonDraftCandidateSchema,
-  seasonKeySchema,
-  type UniverseContract,
-} from '@hoop-rush/data-contracts';
-import type {
-  UniverseHistoricalCatalog,
-  UniverseHistoricalPlayer,
-  UniverseHistoricalSeason,
-  UniverseHistoricalTeam,
-} from './types.ts';
+import { franchiseIdSchema, seasonDraftCandidateSchema, seasonKeySchema, type UniverseContract } from '@hoop-rush/data-contracts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer, UniverseHistoricalSeason, UniverseHistoricalTeam } from './types.ts';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);

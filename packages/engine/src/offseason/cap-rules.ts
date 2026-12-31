@@ -1,31 +1,5 @@
-import type {
-  OffseasonContractOption,
-  OffseasonContractType,
-  OffseasonHardCap,
-  OffseasonPayrollTier,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_BIRD_MAX_CONTRACT_YEARS,
-  OFFSEASON_BIRD_MAX_RAISE_PERCENT,
-  OFFSEASON_CAP_BASE_SEASON_YEAR,
-  OFFSEASON_CAP_GROWTH_RATE,
-  OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  OFFSEASON_FULL_MLE_DOLLARS,
-  OFFSEASON_MAX_CONTRACT_YEARS,
-  OFFSEASON_MAX_SALARY_DOLLARS,
-  OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT,
-  OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS,
-  OFFSEASON_ROOM_EXCEPTION_DOLLARS,
-  OFFSEASON_SECOND_APRON_DOLLARS,
-  OFFSEASON_TAX_LINE_DOLLARS,
-  OFFSEASON_TAXPAYER_MLE_DOLLARS,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-  offseasonContractGuaranteedDollarsFor,
-  offseasonContractGuaranteedYears,
-  offseasonContractTotalDollarsFor,
-  offseasonContractYearlySalariesFor,
-} from '@hoop-rush/data-contracts';
+import type { OffseasonContractOption, OffseasonContractType, OffseasonHardCap, OffseasonPayrollTier } from '@hoop-rush/data-contracts';
+import { OFFSEASON_BIRD_MAX_CONTRACT_YEARS, OFFSEASON_BIRD_MAX_RAISE_PERCENT, OFFSEASON_CAP_BASE_SEASON_YEAR, OFFSEASON_CAP_GROWTH_RATE, OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_DOLLARS, OFFSEASON_FULL_MLE_DOLLARS, OFFSEASON_MAX_CONTRACT_YEARS, OFFSEASON_NON_BIRD_MAX_RAISE_PERCENT, OFFSEASON_ROOKIE_SCALE_MAX_DOLLARS, OFFSEASON_ROOM_EXCEPTION_DOLLARS, OFFSEASON_SECOND_APRON_DOLLARS, OFFSEASON_TAX_LINE_DOLLARS, OFFSEASON_TAXPAYER_MLE_DOLLARS, OFFSEASON_VETERAN_MINIMUM_DOLLARS, offseasonContractGuaranteedDollarsFor, offseasonContractTotalDollarsFor, offseasonContractYearlySalariesFor } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
 
 export const OFFSEASON_CONTRACT_TYPE_LABELS: Readonly<Record<OffseasonContractType, string>> = {
@@ -37,14 +11,6 @@ export const OFFSEASON_CONTRACT_TYPE_LABELS: Readonly<Record<OffseasonContractTy
   'veteran-minimum': 'Veteran Minimum',
   'rookie-scale': 'Rookie Scale',
 };
-
-export const OFFSEASON_PAYROLL_TIER_LABELS: Readonly<Record<OffseasonPayrollTier, string>> = {
-  'under-cap': 'Under cap',
-  'over-cap-below-first-apron': 'Over cap, below 1st apron',
-  'between-aprons': 'Between 1st and 2nd apron',
-  'above-second-apron': 'Above 2nd apron',
-};
-
 export const OFFSEASON_HARD_CAP_LABELS: Readonly<Record<OffseasonHardCap, string>> = {
   none: 'No hard cap',
   'first-apron': 'Hard-capped at 1st apron',
@@ -328,11 +294,6 @@ export function contractGuaranteedDollarsFor(
 ): number {
   return offseasonContractGuaranteedDollarsFor(firstYearSalaryDollars, years, option, raisePercent);
 }
-
-export function offerGuaranteedYears(option: OffseasonContractOption, years: number): number {
-  return offseasonContractGuaranteedYears(option, years);
-}
-
 /** Current-and-future salary schedule for a stored Hot Seat/Trade contract. */
 export function contractSalaryScheduleDollars(contract: {
   readonly salaryDollars: number;
@@ -388,6 +349,3 @@ export function isNoTradeClauseEligible(input: NoTradeClauseEligibilityInput): b
   if (input.contractType !== undefined && input.contractType !== 'bird-rights') return false;
   return true;
 }
-
-// Kept for callers that only need the fixed 35% max constant at the base year.
-export const OFFSEASON_MAX_SALARY_BASE_DOLLARS = OFFSEASON_MAX_SALARY_DOLLARS;

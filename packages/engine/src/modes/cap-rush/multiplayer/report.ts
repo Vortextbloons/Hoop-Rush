@@ -1,16 +1,5 @@
-import type {
-  CapRushLeagueGame,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerPlayoffState,
-  CapRushMultiplayerReport,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerSeatReport,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_REPORT_VERSION,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  capRushMultiplayerReportSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLeagueGame, CapRushMultiplayerLockedInputs, CapRushMultiplayerPlayoffState, CapRushMultiplayerReport, CapRushMultiplayerSeatId, CapRushMultiplayerSeatReport } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_REPORT_VERSION, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerReportSchema } from '@hoop-rush/data-contracts';
 import { capRushWinsPerMillion } from '../report.ts';
 import { capRushMultiplayerSeatRecord } from './league.ts';
 

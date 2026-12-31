@@ -1,49 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  commandIdSchema,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniverseCommand,
-  type HotSeatMandate,
-  type UniversePlayer,
-  type HotSeatScenarioId,
-  type UniverseState,
-  type Seed,
-  type TradeProposal,
-} from '@hoop-rush/data-contracts';
+import { commandIdSchema, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniverseCommand, type HotSeatMandate, type UniversePlayer, type HotSeatScenarioId, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  applyUniverseCommand,
-  applyHotSeatMandateGradePolicy,
-  applyHotSeatPostseasonAssessment,
-  archiveUniverseSeason,
-  buildHotSeatOutcomeView,
-  buildUniverseReportCard,
-  buildHotSeatSeatAssessment,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  emptySeasonState,
-  executeUniverseTrade,
-  hotSeatDisplayDollars,
-  hotSeatGradeForScore,
-  universeLegalTradeCounters,
-  universePartnerTradeAcceptance,
-  hotSeatScenarioDefinition,
-  universeShopTradePlayer,
-  universeTeamTradeAcceptance,
-  universeTradeOffersForPlayer,
-  universeTradeVerdict,
-  universeTradeOffersForUserBestPlayer,
-  isUniverseIncomingOfferExpired,
-  seasonKeyForYear,
-  type UniverseCommandEnvironment,
-  type UniverseInitialTeam,
-} from './index.ts';
+import { applyUniverseCommand, applyHotSeatMandateGradePolicy, applyHotSeatPostseasonAssessment, archiveUniverseSeason, buildHotSeatOutcomeView, buildUniverseReportCard, buildHotSeatSeatAssessment, createUniverseBaseState, createSyntheticUniversePlayer, emptySeasonState, executeUniverseTrade, hotSeatDisplayDollars, hotSeatGradeForScore, universeLegalTradeCounters, universePartnerTradeAcceptance, hotSeatScenarioDefinition, universeShopTradePlayer, universeTeamTradeAcceptance, universeTradeOffersForPlayer, universeTradeVerdict, universeTradeOffersForUserBestPlayer, isUniverseIncomingOfferExpired, seasonKeyForYear, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');

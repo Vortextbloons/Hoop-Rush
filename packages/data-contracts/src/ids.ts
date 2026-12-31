@@ -7,13 +7,7 @@ const baseIdSchema = z
 export const idSchema = baseIdSchema.brand<'Id'>();
 export type Id = z.infer<typeof idSchema>;
 export const commandIdSchema = baseIdSchema.brand<'CommandId'>();
-export type CommandId = z.infer<typeof commandIdSchema>;
-export const seasonGameIdSchema = z
-  .string()
-  .regex(/^s[0-9]{6}$/)
-  .brand<'SeasonGameId'>();
-export type SeasonGameId = z.infer<typeof seasonGameIdSchema>;
-export const playerIdSchema = baseIdSchema.brand<'PlayerId'>();
+export type CommandId = z.infer<typeof commandIdSchema>;export const playerIdSchema = baseIdSchema.brand<'PlayerId'>();
 export type PlayerId = z.infer<typeof playerIdSchema>;
 export const franchiseIdSchema = baseIdSchema.brand<'FranchiseId'>();
 export type FranchiseId = z.infer<typeof franchiseIdSchema>;

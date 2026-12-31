@@ -1,10 +1,4 @@
-import {
-  universeStateSchema,
-  universeSetupSchema,
-  type UniverseState,
-  type UniverseSetup,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { universeStateSchema, universeSetupSchema, type UniverseState, type UniverseSetup, type Seed } from '@hoop-rush/data-contracts';
 import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
 import { buildFranchiseState } from './variants/franchise/build.ts';
 import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';

@@ -1,15 +1,4 @@
-import type {
-  EraSimulationProfile,
-  FullCourtOffensiveHierarchy,
-  FullCourtTactics,
-  UniverseCommand,
-  UniversePlayer,
-  UniverseState,
-  UniverseTeamHealth,
-  UniverseTrainingIntensity,
-  ProgressionSkillFamily,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, FullCourtOffensiveHierarchy, FullCourtTactics, UniverseCommand, UniversePlayer, UniverseState, UniverseTeamHealth, UniverseTrainingIntensity, ProgressionSkillFamily, Seed } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../game/effects.ts';
 import type { FullCourtCoachContext, FullCourtCoachDecision } from '../league-game/game.ts';
 import type { LeagueGameDescriptor } from '../league/season.ts';

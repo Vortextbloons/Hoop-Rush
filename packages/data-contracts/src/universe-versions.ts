@@ -1,6 +1,4 @@
-export const UNIVERSE_STATE_SCHEMA_VERSION = 1 as const;
-export const UNIVERSE_DRAFT_CLASS_VERSION = 'hot-seat-draft-class-v2' as const;
-export const UNIVERSE_TRADE_DEADLINE_SLOT = 52 as const;
+export const UNIVERSE_STATE_SCHEMA_VERSION = 1 as const;export const UNIVERSE_TRADE_DEADLINE_SLOT = 52 as const;
 /** Standard (NBA) roster slots: every team carries 12-15 standard players. */
 export const UNIVERSE_MIN_ROSTER_SIZE = 12 as const;
 export const UNIVERSE_MAX_ROSTER_SIZE = 15 as const;

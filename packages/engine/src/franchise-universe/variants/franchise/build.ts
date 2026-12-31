@@ -1,24 +1,9 @@
-import {
-  universeSetupSchema,
-  type UniverseState,
-  type UniverseFranchiseSetup,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { universeSetupSchema, type UniverseState, type UniverseFranchiseSetup, type Seed } from '@hoop-rush/data-contracts';
 import { compareIds } from '../../util.ts';
-import {
-  historicalSeasonKeys,
-  historicalSeasonOf,
-} from '../../variants/hot-seat/scenarios/catalog.ts';
-import type {
-  UniverseHistoricalCatalog,
-  UniverseHistoricalTeam,
-} from '../../variants/hot-seat/scenarios/types.ts';
+import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
-import {
-  createUniverseBaseState,
-  universeHealthSettingsForSetup,
-  type UniverseInitialTeam,
-} from '../../state.ts';
+import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
 
 /**
  * The header clock is dormant for Franchise (the run is endless and ungraded);

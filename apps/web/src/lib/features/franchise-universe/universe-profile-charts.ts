@@ -1,8 +1,5 @@
 import { formatImpact } from '#lib/player-impact.js';
-import type {
-  PlayerProfileDevelopment,
-  PlayerProfileDevelopmentRow,
-} from './universe-player-profile.ts';
+import type { PlayerProfileDevelopment, PlayerProfileDevelopmentRow } from './universe-player-profile.ts';
 
 export type PlayerProfileChartKey =
   'overall' | 'two-way' | 'impact' | 'scoring' | 'shooting' | 'playmaking';

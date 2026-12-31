@@ -1,13 +1,6 @@
 import type { ChallengeRun, LeaguePlayerTotals, TeamResult } from '@hoop-rush/data-contracts';
 import { franchiseIdSchema, playerIdSchema } from '@hoop-rush/data-contracts';
-import {
-  accumulateLeagueAppearance,
-  compareLeagueValueRanking,
-  emptyLeaguePlayerTotals,
-  leagueBaselineTrueShooting,
-  leagueValueRanking,
-  type LeagueValueRanking,
-} from './league-value.ts';
+import { accumulateLeagueAppearance, compareLeagueValueRanking, emptyLeaguePlayerTotals, leagueBaselineTrueShooting, leagueValueRanking, type LeagueValueRanking } from './league-value.ts';
 
 export interface LeagueMvp extends Omit<LeagueValueRanking, 'averageCombined'> {
   playerId: string;

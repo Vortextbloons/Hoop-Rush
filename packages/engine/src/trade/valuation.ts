@@ -1,18 +1,5 @@
-import type {
-  PickProtection,
-  Seed,
-  TradeDraftAsset,
-  TradeGmAssignment,
-  TradeGmPersonality,
-  TradeLeagueSnapshot,
-  TradePlayer,
-  TradeTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MAX_OVERALL,
-  CAP_RUSH_MIN_OVERALL,
-  NBA_REGULAR_SEASON_GAMES_PER_TEAM,
-} from '@hoop-rush/data-contracts';
+import type { PickProtection, Seed, TradeDraftAsset, TradeGmAssignment, TradeGmPersonality, TradeLeagueSnapshot, TradePlayer, TradeTeam } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, NBA_REGULAR_SEASON_GAMES_PER_TEAM } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { clamp } from '../domain/math.ts';
 import { playerSalaryDollars } from '../modes/shared/salary.ts';

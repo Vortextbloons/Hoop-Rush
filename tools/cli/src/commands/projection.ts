@@ -1,38 +1,8 @@
 ﻿import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { z } from 'zod';
-import {
-  POSITION_SLOTS,
-  PROJECTION_COMPONENT_HIGHER_IS_BETTER,
-  PROJECTION_MODEL_VERSION,
-  PROJECTION_TARGETS_VERSION,
-  contentHashSchema,
-  eraIdSchema,
-  fnv1a32,
-  parseProjectionModelArtifact,
-  playerIdSchema,
-  seedFromString,
-  seedSchema,
-  simulationRatingsSchema,
-  simulationTeamSchema,
-  simulationTendenciesSchema,
-  type BaseFiveProjectionInput,
-  type EraSimulationProfile,
-  type ProjectionMatchupArchetype,
-  type ProjectionModelArtifact,
-  type ProjectionReferenceFive,
-  type ProjectionTargets,
-  type SimulationPlayer,
-  type SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  createEngineContext,
-  ENGINE_VERSION,
-  projectBaseFive,
-  simulateGame,
-  toSimulationPlayer,
-  type EngineContext,
-} from '@hoop-rush/engine';
+import { POSITION_SLOTS, PROJECTION_COMPONENT_HIGHER_IS_BETTER, PROJECTION_MODEL_VERSION, PROJECTION_TARGETS_VERSION, contentHashSchema, eraIdSchema, fnv1a32, parseProjectionModelArtifact, playerIdSchema, seedFromString, seedSchema, simulationRatingsSchema, simulationTeamSchema, simulationTendenciesSchema, type BaseFiveProjectionInput, type EraSimulationProfile, type ProjectionMatchupArchetype, type ProjectionModelArtifact, type ProjectionReferenceFive, type ProjectionTargets, type SimulationPlayer, type SimulationTeam } from '@hoop-rush/data-contracts';
+import { createEngineContext, ENGINE_VERSION, projectBaseFive, simulateGame, toSimulationPlayer, type EngineContext } from '@hoop-rush/engine';
 import { parseCount } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData, PackagedData, REPO_ROOT } from './data-loader.ts';

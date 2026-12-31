@@ -4,16 +4,8 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { positionSchema, positionUnionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
-import {
-  reconstructedThreePointProfileSchema,
-  simulationAnchorsSchema,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-} from './simulation.ts';
-import {
-  seasonDraftCandidateDurabilitySchema,
-  seasonDraftCandidateStaminaSchema,
-} from './season-draft-catalog.ts';
+import { reconstructedThreePointProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
+import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
 import { scoutingLevelSchema } from './draft-lab.ts';
 import { offseasonContractTypeSchema } from './offseason.ts';
 import { progressionTrajectorySchema } from './player-progression.ts';
@@ -26,8 +18,6 @@ export const universeContractOptionTypeSchema = z.enum([
   'player',
   'early-termination',
 ]);
-export type UniverseContractOptionType = z.infer<typeof universeContractOptionTypeSchema>;
-
 export const universeContractSchema = z.object({
   salaryDollars: _nonnegativeInt,
   yearsRemaining: z.number().int().min(1).max(5),
@@ -55,8 +45,6 @@ export const universePositionsSchema = z
       addIssue(ctx, ['playable'], 'playable positions must include the primary position');
     }
   });
-export type UniversePositions = z.infer<typeof universePositionsSchema>;
-
 /** How a prospect trains and absorbs coaching. Drives progression growth. */
 export const UNIVERSE_WORK_ETHIC_TIERS = [
   'relentless',
@@ -164,9 +152,6 @@ export const universePlayerIdentitySchema = z
     }
   });
 export type UniversePlayerIdentity = z.infer<typeof universePlayerIdentitySchema>;
-/** Prospect identity is the same durable persona carried onto the roster. */
-export type UniverseProspectIdentity = UniversePlayerIdentity;
-
 const reportedWorkEthicTierSchema = z.enum([...UNIVERSE_WORK_ETHIC_TIERS, 'unknown']);
 const reportedCharacterTierSchema = z.enum([...UNIVERSE_CHARACTER_TIERS, 'unknown']);
 const reportedInjuryTierSchema = z.enum([...UNIVERSE_INJURY_HISTORY_TIERS, 'unknown']);
@@ -244,8 +229,6 @@ export const universeDevelopmentEntrySchema = z.object({
   potentialOverall: z.number().int().min(0).max(100),
   stats: universeDevelopmentStatsSchema.optional(),
 });
-export type UniverseDevelopmentEntry = z.infer<typeof universeDevelopmentEntrySchema>;
-
 /**
  * Escalation stages for the persisted morale pipeline: a disgruntled
  * player's demand arc from first grumbles to a formal trade demand.

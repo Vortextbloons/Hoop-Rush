@@ -1,18 +1,8 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { playerIdSchema, seedSchema } from './ids.ts';
-import {
-  madeAttemptedSchema,
-  playerDiagnosticsSchema,
-  teamBoxScoreSchema,
-  teamDiagnosticsSchema,
-} from './result.ts';
-import {
-  boxCountingTailShape,
-  reboundsBoxSchema,
-  shootingTrioShape,
-  tapeStatFieldValues,
-} from './schema-primitives.ts';
+import { madeAttemptedSchema, playerDiagnosticsSchema, teamBoxScoreSchema, teamDiagnosticsSchema } from './result.ts';
+import { boxCountingTailShape, reboundsBoxSchema, shootingTrioShape, tapeStatFieldValues } from './schema-primitives.ts';
 export const FULL_COURT_MAX_STINTS = 512;
 export const FULL_COURT_MAX_GAME_PLAYERS = 24;
 
@@ -146,8 +136,6 @@ const fullCourtTeamBoxResultSchema = teamBoxScoreSchema.extend({
   shotClockViolations: z.number().int().nonnegative(),
   diagnostics: teamDiagnosticsSchema,
 });
-export type FullCourtTeamBox = z.infer<typeof fullCourtTeamBoxResultSchema>;
-
 export const fullCourtTeamResultSchema = z.object({
   teamId: z.string().min(1).max(64),
   displayName: z.string().min(1).max(96),

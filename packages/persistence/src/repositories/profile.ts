@@ -1,24 +1,5 @@
-import {
-  PROFILE_SAVE_SCHEMA_VERSION,
-  achievementUnlockSchema,
-  playerProfileSchema,
-  profileBindingSchema,
-  profileGameSchema,
-  profileSelectionSchema,
-  profileTitleSchema,
-  profileTitles,
-  type AchievementId,
-  type AchievementUnlock,
-  type PlayerProfile,
-  type ProfileBinding,
-  type ProfileGame,
-} from '@hoop-rush/data-contracts';
-import {
-  applyAchievementUnlocks,
-  applyProfileGame,
-  applyProfileMatch,
-  type ProfileGameFacts,
-} from '@hoop-rush/engine';
+import { PROFILE_SAVE_SCHEMA_VERSION, achievementUnlockSchema, playerProfileSchema, profileBindingSchema, profileGameSchema, profileSelectionSchema, profileTitleSchema, profileTitles, type AchievementId, type AchievementUnlock, type PlayerProfile, type ProfileBinding, type ProfileGame } from '@hoop-rush/data-contracts';
+import { applyAchievementUnlocks, applyProfileGame, applyProfileMatch, type ProfileGameFacts } from '@hoop-rush/engine';
 import type { HoopRushDatabase } from './dexie.ts';
 
 export type ProfileCommand = {

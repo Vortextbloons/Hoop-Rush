@@ -1,19 +1,6 @@
 import { getOptionString, parseArgs, UsageError, type ParsedArgs } from './args.ts';
-import {
-  EXIT_OK,
-  EXIT_USAGE_OR_DATA_ERROR,
-  makeReport,
-  renderJson,
-  renderText,
-  type CliReport,
-} from './report.ts';
-import {
-  COMMANDS,
-  declaredOptions,
-  makeCommandArgs,
-  usageError,
-  type CommandSpec,
-} from './registry/index.ts';
+import { EXIT_OK, EXIT_USAGE_OR_DATA_ERROR, makeReport, renderJson, renderText, type CliReport } from './report.ts';
+import { COMMANDS, declaredOptions, makeCommandArgs, usageError, type CommandSpec } from './registry/index.ts';
 
 function resolveCommand(argv: readonly string[]): CommandSpec | null {
   for (const length of [3, 2, 1]) {

@@ -1,38 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
-  commandIdSchema,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniverseAutomationSettings,
-  type UniverseCommand,
-  type UniverseIncomingTradeOffer,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-  type TradeProposal,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, commandIdSchema, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniverseAutomationSettings, type UniverseCommand, type UniverseIncomingTradeOffer, type UniversePlayer, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  applyUniverseCommand,
-  applyUniverseStaffAutomation,
-  autoCompleteUniverseOffseason,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  defaultUniverseStartingFive,
-  universeAutomationSettingsOf,
-  universeOffseasonBoard,
-  universeScheduleForState,
-  seasonKeyForYear,
-  startUniverseOffseason,
-  type UniverseCommandEnvironment,
-  type UniverseInitialTeam,
-} from './index.ts';
+import { applyUniverseCommand, applyUniverseStaffAutomation, autoCompleteUniverseOffseason, createUniverseBaseState, createSyntheticUniversePlayer, defaultUniverseStartingFive, universeAutomationSettingsOf, universeOffseasonBoard, universeScheduleForState, seasonKeyForYear, startUniverseOffseason, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';

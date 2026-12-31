@@ -1,19 +1,8 @@
 import type { Component } from 'svelte';
 import type { RouteId } from '$app/types';
 import type { z } from 'zod';
-import type {
-  ModeId,
-  MultiplayerFormatId,
-  MultiplayerGameKind,
-  MultiplayerMatchSettings,
-  MultiplayerSetup,
-} from '@hoop-rush/data-contracts';
-import type {
-  DexieCapRushRepository,
-  DexieChallengeRepository,
-  DexieHavocRepository,
-  DexieUniverseRepository,
-} from '@hoop-rush/persistence';
+import type { ModeId, MultiplayerFormatId, MultiplayerGameKind, MultiplayerMatchSettings, MultiplayerSetup } from '@hoop-rush/data-contracts';
+import type { DexieCapRushRepository, DexieChallengeRepository, DexieHavocRepository, DexieUniverseRepository } from '@hoop-rush/persistence';
 
 export interface SettingsChoice {
   key: string;

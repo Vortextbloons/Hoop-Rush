@@ -1,16 +1,4 @@
-import {
-  draftNightResultSchema,
-  franchiseIdSchema,
-  scoutingLevelSchema,
-  type DraftNightInput,
-  type DraftNightResult,
-  type DraftProspect,
-  type DraftTeam,
-  type GmPersonality,
-  type Position,
-  type ScoutingLevel,
-  type SeasonDraftCandidate,
-} from '@hoop-rush/data-contracts';
+import { draftNightResultSchema, franchiseIdSchema, scoutingLevelSchema, type DraftNightInput, type DraftNightResult, type DraftProspect, type DraftTeam, type GmPersonality, type Position, type ScoutingLevel, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor, fnv1a32, simulateDraftNight } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';

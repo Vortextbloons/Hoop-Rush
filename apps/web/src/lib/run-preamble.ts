@@ -1,9 +1,4 @@
-import type {
-  EraSimulationProfile,
-  HoopRushManifest,
-  OpponentBracket,
-  OpponentIndexEntry,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, HoopRushManifest, OpponentBracket, OpponentIndexEntry } from '@hoop-rush/data-contracts';
 import { getBracket, getEraSimulationProfile, getManifest } from '#lib/data.js';
 export const FIXED_SANDBOX_ERA = '2010s';
 export async function loadRunPreamble(

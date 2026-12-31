@@ -2,11 +2,7 @@ import { z } from 'zod';
 import { refineCommandResultStatus } from './command-envelope.ts';
 import { commandIdSchema, idSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import {
-  HAVOC_SCHEMA_VERSION,
-  havocDigestSchema,
-  havocVersionSetSchema,
-} from './havoc-versions.ts';
+import { HAVOC_SCHEMA_VERSION, havocDigestSchema, havocVersionSetSchema } from './havoc-versions.ts';
 import { havocCardIdSchema, havocCatalogSourceSchema, havocOfferIdSchema } from './havoc-draft.ts';
 import { havocGameSummarySchema } from './havoc-game.ts';
 import { havocMvpSchema } from './havoc-comparison.ts';
@@ -119,8 +115,6 @@ export const havocCommandRejectionCodeSchema = z.enum([
   'version-mismatch',
   'already-complete',
 ]);
-export type HavocCommandRejectionCode = z.infer<typeof havocCommandRejectionCodeSchema>;
-
 export const havocCommandRejectionSchema = z.object({
   code: havocCommandRejectionCodeSchema,
   message: z.string().min(1).max(512),

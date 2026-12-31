@@ -1,26 +1,13 @@
 import { CapRushSession, type CapRushService } from '@hoop-rush/application/cap-rush';
 import type { CapRushDraftRepositoryPort } from '@hoop-rush/application/cap-rush';
 import { idSchema } from '@hoop-rush/data-contracts';
-import type {
-  EraSimulationProfile,
-  HoopRushManifest,
-  OpponentBracket,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, HoopRushManifest, OpponentBracket, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 import { newSeasonId, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';
 import { capRushBracketWithRosterMetadata } from './cap-rush-opponent-metadata.js';
-import {
-  loadCapRushRosterMetadata,
-  loadDraftCatalog,
-  loadPlayoffProfiles,
-} from '#lib/data-assets.js';
+import { loadCapRushRosterMetadata, loadDraftCatalog, loadPlayoffProfiles } from '#lib/data-assets.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
-import {
-  profileRepository,
-  selectedProfile,
-  withRepositoryHooks,
-} from '#lib/features/profile/profile.js';
+import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/features/profile/profile.js';
 
 export interface CreateCapRushServiceOptions {
   repository?: CapRushDraftRepositoryPort;

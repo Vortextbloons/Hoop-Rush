@@ -1,30 +1,8 @@
-import {
-  advanceRewriteRegular,
-  buildRewriteSchedule,
-  canPlay,
-  classic,
-  createEngineContext,
-  createRewriteRun,
-  fnv1a32,
-  hex32,
-  slotRequirement,
-  toSimulationPlayer,
-  validateLineup,
-} from '@hoop-rush/engine';
-import {
-  seedSchema,
-  simulationPlayerSchema,
-  slotIndexSchema,
-  type ClassicDraftCatalog,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { advanceRewriteRegular, buildRewriteSchedule, canPlay, classic, createEngineContext, createRewriteRun, fnv1a32, hex32, slotRequirement, toSimulationPlayer, validateLineup } from '@hoop-rush/engine';
+import { seedSchema, simulationPlayerSchema, slotIndexSchema, type ClassicDraftCatalog, type Seed } from '@hoop-rush/data-contracts';
 import { parseCount, parseSeed } from '../args.ts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
-import {
-  classicAuditReportSchema,
-  rewriteAuditReportSchema,
-  sandboxAuditReportSchema,
-} from '../report-schemas.ts';
+import { classicAuditReportSchema, rewriteAuditReportSchema, sandboxAuditReportSchema } from '../report-schemas.ts';
 import { createPackagedData, resolveEraProfile, type PackagedData } from './data-loader.ts';
 import { loadRewriteCatalogFile } from './wire.ts';
 

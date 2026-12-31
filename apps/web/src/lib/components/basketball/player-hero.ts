@@ -1,17 +1,3 @@
-import type { SimulationRatings } from '@hoop-rush/data-contracts';
-
-export interface PlayerHeroAttribute {
-  readonly label: string;
-  readonly value: number;
-}
-
-export interface PlayerHeroStat {
-  readonly label: string;
-  readonly value: string;
-  readonly subValue?: string | null;
-  readonly tone?: 'positive' | 'warning' | 'negative' | 'accent' | 'default';
-}
-
 export interface PlayerHeroTag {
   readonly label: string;
   readonly tone?: 'neutral' | 'lime' | 'red';
@@ -44,20 +30,4 @@ export function ratingBarColor(value: number): string {
 export function formatHeightLabel(inches: number | null | undefined): string {
   if (inches === null || inches === undefined || !Number.isFinite(inches)) return '—';
   return `${String(Math.floor(inches / 12))}'${String(inches % 12)}"`;
-}
-
-export function keyAttributesForRatings(ratings: SimulationRatings): PlayerHeroAttribute[] {
-  const r = ratings;
-  const groups: readonly (readonly [string, readonly number[]])[] = [
-    ['Scoring', [r.insideScoring, r.closeShot, r.midrange, r.threePoint]],
-    ['Playmaking', [r.passing, r.ballHandling, r.offensiveIq]],
-    ['Perimeter D', [r.perimeterDefense]],
-    ['Interior D', [r.interiorDefense, r.block]],
-    ['Rebounding', [r.offensiveRebound, r.defensiveRebound]],
-    ['Athleticism', [r.speed, r.strength, r.vertical]],
-  ];
-  return groups.map(([label, values]) => ({
-    label,
-    value: clampRating(values.reduce((sum, value) => sum + value, 0) / values.length),
-  }));
 }

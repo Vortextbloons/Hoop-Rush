@@ -2,27 +2,8 @@ import type { UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { buildUniverseClassBoards } from './universe-classes.ts';
 import { leagueImpactOf } from './universe-league-impact.ts';
-import {
-  LEADER_BOARD_LIMIT,
-  QUALIFYING_GAMES_SHARE,
-  attemptsLabel,
-  classFilterForScope,
-  fallbackAbbreviation,
-  finalizeEntries,
-  meetsAttemptMinimum,
-  minimumAttemptsFor,
-  playerMetricTotal,
-  sortLeaderDrafts,
-  teamMaps,
-  type LeaderDraft,
-} from './universe-leaders-core.ts';
-import type {
-  LeaderBoardView,
-  LeaderCategory,
-  LeaderCategoryMeta,
-  LeaderScope,
-  LeaderValueMode,
-} from './universe-leaders-meta.ts';
+import { LEADER_BOARD_LIMIT, QUALIFYING_GAMES_SHARE, attemptsLabel, classFilterForScope, fallbackAbbreviation, finalizeEntries, meetsAttemptMinimum, minimumAttemptsFor, playerMetricTotal, sortLeaderDrafts, teamMaps, type LeaderDraft } from './universe-leaders-core.ts';
+import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta, LeaderScope, LeaderValueMode } from './universe-leaders-meta.ts';
 
 function buildPlayerImpactLeaderBoard(
   state: UniverseState,

@@ -1,24 +1,11 @@
 import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
 import { scheduleForState } from '../phases/game-sim.ts';
 import { emptyUniversePlayerHealth, universeHealthSettingsOf } from '../health.ts';
-import {
-  convertRosterSlot,
-  rosterMovePhaseError,
-  signFreeAgentToTeam,
-  waivePlayerFromTeam,
-} from '../roster.ts';
+import { convertRosterSlot, rosterMovePhaseError, signFreeAgentToTeam, waivePlayerFromTeam } from '../roster.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { prepLabel } from '../systems/coaching.ts';
 import { SCHEME_DEFINITIONS } from '../systems/schemes.ts';
-import {
-  counted,
-  guard,
-  moneyLabel,
-  ok,
-  reject,
-  type CommandContext,
-  type CommandHandlerResult,
-} from './command-support.ts';
+import { counted, guard, moneyLabel, ok, reject, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 export function nextUserGameDayOffset(state: UniverseState): number | null {
   if (state.phase === 'regular-season') {

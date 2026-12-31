@@ -1,20 +1,5 @@
-import type {
-  CapRushFinalsMvp,
-  CapRushPlayoffGamePlan,
-  CapRushPlayoffGameSummary,
-  CapRushPlayoffParticipant,
-  HavocBattleResult,
-  HavocParticipantLine,
-  HavocTeamInput,
-  Position,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_FINALS_MVP_VERSION,
-  NBA_PLAYOFF_ROUNDS,
-  capRushPlayoffGameSeed,
-  playerIdSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushFinalsMvp, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushPlayoffParticipant, HavocBattleResult, HavocParticipantLine, HavocTeamInput, Position, Seed } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_FINALS_MVP_VERSION, NBA_PLAYOFF_ROUNDS, capRushPlayoffGameSeed, playerIdSchema } from '@hoop-rush/data-contracts';
 import { gameScore } from '../../challenge/league-value.ts';
 import { nextPlayoffGamePlan, type PlayoffSeriesLike } from '../../league/playoffs.ts';
 import { compareCodeUnits } from '../../league/tiebreak.ts';

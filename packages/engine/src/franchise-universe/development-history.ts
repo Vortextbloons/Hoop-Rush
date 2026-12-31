@@ -1,8 +1,5 @@
-import type {
-  UniverseDevelopmentStats,
-  UniversePlayerSeasonStats,
-} from '@hoop-rush/data-contracts';
-import { round1 } from './util.ts';
+import type { UniverseDevelopmentStats, UniversePlayerSeasonStats } from '@hoop-rush/data-contracts';
+import { clamp, round1 } from './util.ts';
 
 export interface UniverseDevelopmentImpactSnapshot {
   readonly index: number;
@@ -38,19 +35,22 @@ export function buildUniverseDevelopmentStats(
   return {
     gamesPlayed: games,
     starts: row.starts,
-    minutesPerGame: round1(row.seconds / 60 / games),
-    pointsPerGame: round1(row.points / games),
-    reboundsPerGame: round1(row.rebounds / games),
-    assistsPerGame: round1(row.assists / games),
-    stealsPerGame: round1(row.steals / games),
-    blocksPerGame: round1(row.blocks / games),
-    turnoversPerGame: round1(row.turnovers / games),
+    // Clamped to the schema maxima (universeDevelopmentStatsSchema): an
+    // overtime-heavy short sample can otherwise average above 48 minutes
+    // per game and fail validation when the entry is appended.
+    minutesPerGame: clamp(round1(row.seconds / 60 / games), 0, 48),
+    pointsPerGame: clamp(round1(row.points / games), 0, 80),
+    reboundsPerGame: clamp(round1(row.rebounds / games), 0, 45),
+    assistsPerGame: clamp(round1(row.assists / games), 0, 45),
+    stealsPerGame: clamp(round1(row.steals / games), 0, 25),
+    blocksPerGame: clamp(round1(row.blocks / games), 0, 25),
+    turnoversPerGame: clamp(round1(row.turnovers / games), 0, 25),
     fgPct: ratio(row.fgm, row.fga),
     tpPct: ratio(row.tpm, row.tpa),
     ftPct: ratio(row.ftm, row.fta),
     trueShootingPct,
-    impact: impact === null ? null : round1(impact.index),
-    impactOffense: impact === null ? null : round1(impact.offense),
-    impactDefense: impact === null ? null : round1(impact.defense),
+    impact: impact === null ? null : clamp(round1(impact.index), -25, 25),
+    impactOffense: impact === null ? null : clamp(round1(impact.offense), -25, 25),
+    impactDefense: impact === null ? null : clamp(round1(impact.defense), -25, 25),
   };
 }

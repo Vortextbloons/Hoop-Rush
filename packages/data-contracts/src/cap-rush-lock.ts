@@ -6,29 +6,8 @@ import { playerVersionIdSchema } from './season-identity.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { havocInstanceIdSchema } from './havoc-profile.ts';
 import { havocTeamInputSchema } from './havoc-game.ts';
-import {
-  CAP_RUSH_DRAFT_ROUNDS,
-  CAP_RUSH_GAME_COUNT,
-  CAP_RUSH_SCHEMA_VERSION,
-  capRushBucketSchema,
-  capRushCardIdSchema,
-  capRushCatalogSourceSchema,
-  capRushPayrollStatusSchema,
-  capRushVariantSchema,
-  capRushVersionSetSchema,
-} from './cap-rush-versions.ts';
-import {
-  CAP_RUSH_CONFERENCE_AI_GAMES,
-  CAP_RUSH_CONFERENCE_GAMES,
-  CAP_RUSH_CONFERENCE_GAMES_PER_TEAM,
-  CAP_RUSH_FRANCHISE_ALIGNMENT,
-  CAP_RUSH_TAKEOVER_TEAMS,
-  capRushAlignmentOf,
-  capRushConferenceSchema,
-  capRushDivisionSchema,
-  capRushLeagueScheduleEntrySchema,
-  type CapRushLeagueScheduleEntry,
-} from './cap-rush-league.ts';
+import { CAP_RUSH_DRAFT_ROUNDS, CAP_RUSH_GAME_COUNT, CAP_RUSH_SCHEMA_VERSION, capRushBucketSchema, capRushCardIdSchema, capRushCatalogSourceSchema, capRushPayrollStatusSchema, capRushVariantSchema, capRushVersionSetSchema } from './cap-rush-versions.ts';
+import { CAP_RUSH_CONFERENCE_AI_GAMES, CAP_RUSH_CONFERENCE_GAMES, CAP_RUSH_CONFERENCE_GAMES_PER_TEAM, CAP_RUSH_FRANCHISE_ALIGNMENT, CAP_RUSH_TAKEOVER_TEAMS, capRushAlignmentOf, capRushConferenceSchema, capRushDivisionSchema, capRushLeagueScheduleEntrySchema, type CapRushLeagueScheduleEntry } from './cap-rush-league.ts';
 import { capRushSpinReceiptSchema } from './cap-rush-spin.ts';
 import { capRushPlayoffPerformanceSchema } from './cap-rush-playoff.ts';
 import { immutableCanonicalSchema } from './season-hash.ts';

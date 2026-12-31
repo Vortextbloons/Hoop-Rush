@@ -1,27 +1,6 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  OFFSEASON_MOTIVATION_TAGS,
-  seedFromString,
-  seedSchema,
-  type OffseasonContractType,
-  type OffseasonMotivation,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_MOTIVATION_LABELS,
-  assignFreeAgentMotivations,
-  buildContractOffer,
-  championshipOddsFromWins,
-  counterOfferForFreeAgent,
-  evaluateFreeAgentOffers,
-  motivationForPlayer,
-  motivationWeightsFor,
-  projectRoleForPlayer,
-  roleUtilityFor,
-  type FreeAgentEvaluationPlayer,
-  type FreeAgentOfferCandidate,
-  type FreeAgentPitch,
-  type ProjectedRole,
-} from './index.ts';
+import { OFFSEASON_MOTIVATION_TAGS, seedFromString, seedSchema, type OffseasonContractType, type OffseasonMotivation } from '@hoop-rush/data-contracts';
+import { OFFSEASON_MOTIVATION_LABELS, assignFreeAgentMotivations, buildContractOffer, championshipOddsFromWins, counterOfferForFreeAgent, evaluateFreeAgentOffers, motivationForPlayer, motivationWeightsFor, projectRoleForPlayer, roleUtilityFor, type FreeAgentEvaluationPlayer, type FreeAgentOfferCandidate, type FreeAgentPitch, type ProjectedRole } from './index.ts';
 
 const SEED = seedSchema.parse(seedFromString('motivation-test-seed'));
 const SEASON_YEAR = 2026;

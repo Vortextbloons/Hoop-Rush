@@ -1,13 +1,4 @@
-import type {
-  BracketOpponent,
-  EraSimulationProfile,
-  GameResult,
-  GameSimulationInput,
-  GameTapeEvent,
-  OpponentBracket,
-  Seed,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { BracketOpponent, EraSimulationProfile, GameResult, GameSimulationInput, GameTapeEvent, OpponentBracket, Seed, SimulationTeam } from '@hoop-rush/data-contracts';
 import { checkGameResult } from '../../sim/invariants.ts';
 import { createGameBatchSimulator } from '../../sim/game.ts';
 import { simulateRecordedGame } from '../../sim/tape.ts';

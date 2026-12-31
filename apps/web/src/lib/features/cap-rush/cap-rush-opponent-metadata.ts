@@ -1,8 +1,4 @@
-import type {
-  CapRushRosterMetadata,
-  HavocSourcePlayer,
-  OpponentBracket,
-} from '@hoop-rush/data-contracts';
+import type { CapRushRosterMetadata, HavocSourcePlayer, OpponentBracket } from '@hoop-rush/data-contracts';
 import { canonicalJson } from '@hoop-rush/data-contracts';
 
 type OpponentSource = Pick<HavocSourcePlayer, 'playerId' | 'franchiseId' | 'seasonKey' | 'profile'>;

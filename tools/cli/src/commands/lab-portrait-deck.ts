@@ -1,31 +1,9 @@
-import {
-  CLASS_THEME_DEFINITIONS,
-  ORIGIN_PATH_DEFINITIONS,
-  REGION_NAME_POOLS,
-  buildPortraitGenerationBlueprint,
-  classThemeLabel,
-  countPortraitDeckTags,
-  fillPortraitPromptTemplate,
-  simulateProspectDynasty,
-} from '@hoop-rush/engine';
-import {
-  PORTRAIT_FACE_GEAR_TAGS,
-  PORTRAIT_REGION_BUCKETS,
-  PORTRAIT_SOURCE_KINDS,
-  PORTRAIT_STYLE_TAGS,
-  PROSPECT_REGIONS,
-  portraitGenerationBlueprintSchema,
-  type PortraitDeckManifest,
-} from '@hoop-rush/data-contracts';
+import { CLASS_THEME_DEFINITIONS, ORIGIN_PATH_DEFINITIONS, REGION_NAME_POOLS, buildPortraitGenerationBlueprint, classThemeLabel, countPortraitDeckTags, fillPortraitPromptTemplate, simulateProspectDynasty } from '@hoop-rush/engine';
+import { PORTRAIT_FACE_GEAR_TAGS, PORTRAIT_REGION_BUCKETS, PORTRAIT_SOURCE_KINDS, PORTRAIT_STYLE_TAGS, PROSPECT_REGIONS, portraitGenerationBlueprintSchema, type PortraitDeckManifest } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { UsageError } from '../args.ts';
 import { makeReport, type CliReport } from '../report.ts';
-import {
-  auditSchema,
-  loadDeckManifest,
-  normalizeProspectSeed,
-  parseIntegerOption,
-} from './lab-prospect-gen.ts';
+import { auditSchema, loadDeckManifest, normalizeProspectSeed, parseIntegerOption } from './lab-prospect-gen.ts';
 
 const DEFAULT_CLASSES = 25;
 const DEFAULT_CLASS_SIZE = 12;

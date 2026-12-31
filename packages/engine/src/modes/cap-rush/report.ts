@@ -1,37 +1,6 @@
-import type {
-  CapRushLeagueAggregate,
-  CapRushLeagueGame,
-  CapRushLockedInputs,
-  CapRushMvpEntry,
-  CapRushPlayoffGameSummary,
-  CapRushPlayerSeasonLine,
-  CapRushPostseason,
-  CapRushPostseasonReport,
-  CapRushReport,
-  CapRushSeasonAggregate,
-  CapRushStoredGame,
-  CapRushTeamBox,
-  HavocParticipantLine,
-  HavocTeamResult,
-  LeaguePlayerTotals,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_CAP_LINE_DOLLARS,
-  CAP_RUSH_GAME_COUNT,
-  CAP_RUSH_LEAGUE_VERSION,
-  CAP_RUSH_REPORT_VERSION,
-  CAP_RUSH_SCHEMA_VERSION,
-  POSITIONS,
-  capRushReportSchema,
-  capRushConferenceStandingsEntries,
-} from '@hoop-rush/data-contracts';
-import {
-  accumulateLeagueAppearance,
-  compareLeagueValueRanking,
-  emptyLeaguePlayerTotals,
-  leagueBaselineTrueShooting,
-  leagueValueRanking,
-} from '../../challenge/league-value.ts';
+import type { CapRushLeagueAggregate, CapRushLeagueGame, CapRushLockedInputs, CapRushMvpEntry, CapRushPlayoffGameSummary, CapRushPlayerSeasonLine, CapRushPostseason, CapRushPostseasonReport, CapRushReport, CapRushSeasonAggregate, CapRushStoredGame, CapRushTeamBox, HavocParticipantLine, HavocTeamResult, LeaguePlayerTotals } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_GAME_COUNT, CAP_RUSH_LEAGUE_VERSION, CAP_RUSH_REPORT_VERSION, CAP_RUSH_SCHEMA_VERSION, POSITIONS, capRushReportSchema, capRushConferenceStandingsEntries } from '@hoop-rush/data-contracts';
+import { accumulateLeagueAppearance, compareLeagueValueRanking, emptyLeaguePlayerTotals, leagueBaselineTrueShooting, leagueValueRanking } from '../../challenge/league-value.ts';
 import { capRushHavocBoxScore, capRushPlayerBoxScore } from './box-score.ts';
 import { capRushLeaguePlayerKey, capRushLeaguePlayerTotals } from './league-aggregate.ts';
 

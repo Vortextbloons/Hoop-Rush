@@ -39,8 +39,6 @@ export const universeGmLedgerEntrySchema = z.discriminatedUnion('kind', [
   universeTradeLedgerEntrySchema,
   universeDraftLedgerEntrySchema,
 ]);
-export type UniverseGmLedgerEntry = z.infer<typeof universeGmLedgerEntrySchema>;
-
 export const universeLeagueTransactionSchema = z.object({
   transactionId: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
@@ -63,8 +61,6 @@ export const universeLeagueTransactionSchema = z.object({
   teamCNetGain: z.number().nullable().default(null),
   summary: z.string().min(1).max(320),
 });
-export type UniverseLeagueTransaction = z.infer<typeof universeLeagueTransactionSchema>;
-
 /**
  * A persisted, player-visible beat from the living league: a timeline pivot,
  * a star rest or veteran shutdown, a midseason signing, or an injury-cover
@@ -94,8 +90,6 @@ export const universeLeagueStorySchema = z.object({
   headline: z.string().min(1).max(160),
   detail: z.string().min(1).max(320),
 });
-export type UniverseLeagueStory = z.infer<typeof universeLeagueStorySchema>;
-
 export const UNIVERSE_TRADE_MARKET_WINDOWS = [
   'quiet-early',
   'ramp-up',
@@ -152,8 +146,6 @@ export const UNIVERSE_INCOMING_OFFER_STATUSES = [
   'expired',
 ] as const;
 export const universeIncomingOfferStatusSchema = z.enum(UNIVERSE_INCOMING_OFFER_STATUSES);
-export type UniverseIncomingOfferStatus = z.infer<typeof universeIncomingOfferStatusSchema>;
-
 /**
  * A rival offer sitting in the user's inbox until it is answered or its
  * clock runs out. `expiresSlot` is a regular-season slot in-season and

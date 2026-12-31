@@ -1,28 +1,8 @@
-import type {
-  UniversePatienceAlert,
-  UniversePatienceBoard,
-  UniversePatiencePlayer,
-  UniverseState,
-  StarPatienceBand,
-  StarPatienceEvent,
-  StarPatienceEventKind,
-  StarPlayoffResult,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CORE_MIN_OVERALL,
-  STAR_PATIENCE_BAND_LABELS,
-  evaluateStarPatienceSeason,
-  patienceBandFor,
-  projectRoleForPlayer,
-  type ProjectedRole,
-} from '../offseason/index.ts';
+import type { UniversePatienceAlert, UniversePatienceBoard, UniversePatiencePlayer, UniverseState, StarPatienceBand, StarPatienceEvent, StarPatienceEventKind, StarPlayoffResult } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CORE_MIN_OVERALL, STAR_PATIENCE_BAND_LABELS, evaluateStarPatienceSeason, patienceBandFor, projectRoleForPlayer, type ProjectedRole } from '../offseason/index.ts';
 import { OFFSEASON_MAX_SALARY_DOLLARS, STAR_PATIENCE_INITIAL } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
-import {
-  buildUniverseMoraleContext,
-  evaluateUniverseMoraleWithContext,
-  moralePatienceAdjustment,
-} from './morale.ts';
+import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, moralePatienceAdjustment } from './morale.ts';
 import { resolveUniverseRotation } from './rotation.ts';
 import { computeUniverseStandings } from './projections.ts';
 import { finishForLostRoundForTotal } from './phases/playoffs.ts';
@@ -444,13 +424,4 @@ export function buildUniversePatienceBoard(state: UniverseState): UniversePatien
     }
   }
   return { players, alerts };
-}
-
-export function recentPatienceEvents(state: UniverseState, limit = 8): StarPatienceEvent[] {
-  return state.patienceEvents.slice(-limit).reverse();
-}
-
-export function patienceDeltaLabel(delta: number): string {
-  const rounded = round1(delta);
-  return `${rounded >= 0 ? '+' : ''}${String(rounded)}`;
 }

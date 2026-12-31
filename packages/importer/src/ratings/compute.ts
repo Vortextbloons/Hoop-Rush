@@ -1,22 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import {
-  provenanceMapSchema,
-  ratingProfileSchema,
-  simulationAnchorsSchema,
-  simulationRatingsSchema,
-  simulationTendenciesSchema,
-  summaryRatingsSchema,
-} from '@hoop-rush/data-contracts';
+import { provenanceMapSchema, ratingProfileSchema, simulationAnchorsSchema, simulationRatingsSchema, simulationTendenciesSchema, summaryRatingsSchema } from '@hoop-rush/data-contracts';
 import { DEFAULT_SEASONS, NBA_ROOT, ensureOutputDir } from '../config.ts';
-import {
-  fileExists,
-  parseJsonLoose,
-  readJson,
-  readJsonLoose,
-  safeFloat,
-  writeJsonRetry,
-} from '../json.ts';
+import { fileExists, parseJsonLoose, readJson, readJsonLoose, safeFloat, writeJsonRetry } from '../json.ts';
 import { chunkList, defaultWorkerCount, runWorker } from '../shared/worker-pool.ts';
 import { join } from 'node:path';
 import { deriveRatingProfile } from './v3.ts';
@@ -28,13 +14,7 @@ import { canonicalPlayerName } from '../identity.ts';
 import { positionOverrideFor } from '../positions/overrides.ts';
 import { primaryPositionForSource } from '../positions/normalize.ts';
 import { loadRatingsModelArtifact } from './artifact.ts';
-import {
-  loadOverallEvidence,
-  loadOverallTracking,
-  loadPostseasonEvidence,
-  loadTeamRecords,
-  observedTeamRecord,
-} from './overall-evidence.ts';
+import { loadOverallEvidence, loadOverallTracking, loadPostseasonEvidence, loadTeamRecords, observedTeamRecord } from './overall-evidence.ts';
 import { loadThreePointReconstructionArtifact } from '../reconstruction/artifact.ts';
 import { seasonStatsEvidenceSchema, shotZoneSchema } from './season-evidence.ts';
 const rosterPlayerSchema = z.looseObject({

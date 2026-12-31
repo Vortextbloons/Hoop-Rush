@@ -1,60 +1,13 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  HavocCatalog,
-  HavocDraftOffer,
-  HavocMultiplayerCommandPayload,
-  HavocMultiplayerDraftState,
-  Position,
-  SeasonDraftCandidate,
-  SeasonDraftCatalog,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_CURATED_RECIPE,
-  POSITIONS,
-  canonicalJson,
-  havocMultiplayerDraftStateSchema,
-  havocMultiplayerGameSeed,
-  havocOverallInCuratedBand,
-  playerIdSchema,
-  seasonDigestHex,
-  seasonKeySchema,
-} from '@hoop-rush/data-contracts';
+import type { HavocCatalog, HavocDraftOffer, HavocMultiplayerCommandPayload, HavocMultiplayerDraftState, Position, SeasonDraftCandidate, SeasonDraftCatalog, Seed } from '@hoop-rush/data-contracts';
+import { HAVOC_CURATED_RECIPE, POSITIONS, canonicalJson, havocMultiplayerDraftStateSchema, havocMultiplayerGameSeed, havocOverallInCuratedBand, playerIdSchema, seasonDigestHex, seasonKeySchema } from '@hoop-rush/data-contracts';
 import { havocMultiplayerByteDraw } from './seed-parity.ts';
-import {
-  buildHavocCard,
-  buildHavocSourcePlayer,
-  buildHavocVersionSet,
-} from '@hoop-rush/test-fixtures';
+import { buildHavocCard, buildHavocSourcePlayer, buildHavocVersionSet } from '@hoop-rush/test-fixtures';
 import { HavocCatalogCoverageError } from '../api.ts';
 import { AdaptHavocCatalog } from '../catalog.ts';
-import {
-  HAVOC_TEST_RUN_SEED,
-  buildHavocCatalogFixture,
-  buildHavocCatalogSource,
-  buildHavocEraProfileFixture,
-  buildHavocEnvironmentFixture,
-  customCandidate,
-  customCatalog,
-  fillerCandidates,
-  testSeed,
-} from '../havoc-test-support.ts';
-import type {
-  HavocMultiplayerDraftCommandPayload,
-  HavocMultiplayerDraftEnvironment,
-  HavocMultiplayerDraftSettings,
-} from './draft.ts';
-import {
-  applyHavocMultiplayerDraftCommand,
-  buildHavocMultiplayerGameInput,
-  buildHavocMultiplayerTeam,
-  createHavocMultiplayerDraft,
-  defaultHavocMultiplayerDraftSettings,
-  generateHavocMultiplayerOffer,
-  havocMultiplayerDraftLogicOf,
-  havocMultiplayerTimeoutPick,
-  replayHavocMultiplayerDraft,
-} from './draft.ts';
+import { HAVOC_TEST_RUN_SEED, buildHavocCatalogFixture, buildHavocCatalogSource, buildHavocEraProfileFixture, buildHavocEnvironmentFixture, customCandidate, customCatalog, fillerCandidates, testSeed } from '../havoc-test-support.ts';
+import type { HavocMultiplayerDraftCommandPayload, HavocMultiplayerDraftEnvironment, HavocMultiplayerDraftSettings } from './draft.ts';
+import { applyHavocMultiplayerDraftCommand, buildHavocMultiplayerGameInput, buildHavocMultiplayerTeam, createHavocMultiplayerDraft, defaultHavocMultiplayerDraftSettings, generateHavocMultiplayerOffer, havocMultiplayerDraftLogicOf, havocMultiplayerTimeoutPick, replayHavocMultiplayerDraft } from './draft.ts';
 import { havocMultiplayerCuratedAssignments } from './curated.ts';
 
 const fixture = buildHavocCatalogFixture();

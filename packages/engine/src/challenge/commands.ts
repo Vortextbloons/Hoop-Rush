@@ -1,29 +1,5 @@
-import type {
-  ChallengeRun,
-  ClassicCompletedDraft,
-  ClassicVariant,
-  EraSimulationProfile,
-  GameResult,
-  GameSimulationInput,
-  LeagueRecord,
-  Lineup,
-  OpponentBracket,
-  RunAggregates,
-  Seed,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  RUN_SCHEMA_VERSION,
-  SAVE_SCHEMA_VERSION,
-  classicCompletedDraftSchema,
-  eraIdSchema,
-  franchiseIdSchema,
-  leagueRecordDigest,
-  leagueRecordSchema,
-  seedSchema,
-  type RunPlayerSelection,
-} from '@hoop-rush/data-contracts';
+import type { ChallengeRun, ClassicCompletedDraft, ClassicVariant, EraSimulationProfile, GameResult, GameSimulationInput, LeagueRecord, Lineup, OpponentBracket, RunAggregates, Seed, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { RUN_SCHEMA_VERSION, SAVE_SCHEMA_VERSION, classicCompletedDraftSchema, eraIdSchema, franchiseIdSchema, leagueRecordDigest, leagueRecordSchema, seedSchema, type RunPlayerSelection } from '@hoop-rush/data-contracts';
 import { validateLineup } from '../domain/lineup.ts';
 import { auditScheduleEntries } from '../bracket/schedule.ts';
 import type { EngineContext } from '../sim/kernel.ts';
@@ -546,10 +522,4 @@ export function simulateChallenge(
     current = acceptGameResult(current, result);
   }
   return current;
-}
-export function abandonChallenge(run: ChallengeRun): ChallengeRun {
-  if (run.status !== 'active') {
-    throw new Error(`cannot abandon a run in status ${run.status}`);
-  }
-  return { ...run, status: 'abandoned' };
 }

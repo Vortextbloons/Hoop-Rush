@@ -1,13 +1,4 @@
-import type {
-  FranchiseId,
-  UniverseGameBoxScoreLine,
-  UniverseGameSummary,
-  UniversePlayerGameRecordCategory,
-  UniverseSeasonGameRecord,
-  UniverseSeasonPlayerGameRecord,
-  UniverseSeasonRecordBook,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseGameBoxScoreLine, UniverseGameSummary, UniversePlayerGameRecordCategory, UniverseSeasonGameRecord, UniverseSeasonPlayerGameRecord, UniverseSeasonRecordBook, UniverseState } from '@hoop-rush/data-contracts';
 
 const PLAYER_GAME_RECORD_CATEGORIES: readonly UniversePlayerGameRecordCategory[] = [
   'points',

@@ -1,26 +1,7 @@
-import type {
-  HavocAuthoritativeChannel,
-  HavocEffectiveProfile,
-  HavocMutationPackage,
-  HavocRatingField,
-  HavocSourcePlayer,
-  HavocTendencyField,
-  Position,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_SPECIALIST_CATEGORY_RATINGS,
-  HAVOC_SPECIALIST_CATEGORY_TENDENCIES,
-  HAVOC_TENDENCY_FIELDS,
-  REQUIRED_RATING_KEYS,
-  havocEffectiveProfileSchema,
-} from '@hoop-rush/data-contracts';
+import type { HavocAuthoritativeChannel, HavocEffectiveProfile, HavocMutationPackage, HavocRatingField, HavocSourcePlayer, HavocTendencyField, Position } from '@hoop-rush/data-contracts';
+import { HAVOC_SPECIALIST_CATEGORY_RATINGS, HAVOC_SPECIALIST_CATEGORY_TENDENCIES, HAVOC_TENDENCY_FIELDS, REQUIRED_RATING_KEYS, havocEffectiveProfileSchema } from '@hoop-rush/data-contracts';
 import { havocMutationDefinitionOf } from './mutations.ts';
-import {
-  clampHavocEffectiveHeight,
-  clampHavocWingspanDelta,
-  havocBaselineHeightInches,
-  havocReachUnits,
-} from './physical.ts';
+import { clampHavocEffectiveHeight, clampHavocWingspanDelta, havocBaselineHeightInches, havocReachUnits } from './physical.ts';
 
 export interface ApplyHavocMutationOptions {
   readonly baselineHeightInches?: number;

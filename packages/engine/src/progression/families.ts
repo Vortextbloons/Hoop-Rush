@@ -1,8 +1,4 @@
-import type {
-  ProgressionFamilyScores,
-  ProgressionRatingKey,
-  ProgressionSkillFamily,
-} from '@hoop-rush/data-contracts';
+import type { ProgressionFamilyScores, ProgressionRatingKey, ProgressionSkillFamily } from '@hoop-rush/data-contracts';
 import { interpolateKeyframes } from './utils.ts';
 
 export const SKILL_FAMILY_RATINGS = {

@@ -1,24 +1,5 @@
-import type {
-  CapRushMultiplayerMarket,
-  CapRushMultiplayerMarketPlayer,
-  CapRushSourcePlayer,
-  Position,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE,
-  CAP_RUSH_MULTIPLAYER_MARKET_SIZE,
-  CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
-  CAP_RUSH_MULTIPLAYER_MAX_GENERATION_ATTEMPTS,
-  CAP_RUSH_MULTIPLAYER_POOL_SIZE,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  POSITIONS,
-  canonicalJson,
-  capRushMultiplayerMarketBucketSeed,
-  capRushMultiplayerMarketSchema,
-  capRushMultiplayerMarketSeed,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerMarket, CapRushMultiplayerMarketPlayer, CapRushSourcePlayer, Position, Seed } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_BUCKET_RECIPE, CAP_RUSH_MULTIPLAYER_MARKET_SIZE, CAP_RUSH_MULTIPLAYER_MARKET_VERSION, CAP_RUSH_MULTIPLAYER_MAX_GENERATION_ATTEMPTS, CAP_RUSH_MULTIPLAYER_POOL_SIZE, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, canonicalJson, capRushMultiplayerMarketBucketSeed, capRushMultiplayerMarketSchema, capRushMultiplayerMarketSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { createRng, shuffle } from '../../../sim/rng.ts';
 import type { CapRushCatalogIndex } from '../catalog.ts';
 import { capRushSalaryDollars } from '../salary.ts';

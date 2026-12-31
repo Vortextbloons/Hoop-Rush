@@ -1,51 +1,14 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  universeOffseasonOfferResultSchema,
-  offseasonSigningSchema,
-} from '@hoop-rush/data-contracts';
-import type {
-  FranchiseId,
-  UniverseOffseasonOfferResult,
-  UniverseRoleExpectation,
-  UniverseState,
-  OffseasonContractOffer,
-  OffseasonContractOption,
-  OffseasonContractType,
-  OffseasonSigning,
-  PlayerId,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
-import {
-  buildContractOffer,
-  evaluateFreeAgentOffers,
-  evaluateOfferLegality,
-  formatOffseasonMoneyCompact,
-  maxRaisePercentForContractType,
-  offseasonCapRulesFor,
-  yearsOfServiceForPlayer,
-} from '../offseason/index.ts';
+import { UNIVERSE_MAX_ROSTER_SIZE, universeOffseasonOfferResultSchema, offseasonSigningSchema } from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseOffseasonOfferResult, UniverseRoleExpectation, UniverseState, OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonSigning, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
+import { buildContractOffer, evaluateFreeAgentOffers, evaluateOfferLegality, formatOffseasonMoneyCompact, maxRaisePercentForContractType, offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import { universeTradeVerdict } from './trade-tools.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { ensureHealthForRoster } from './phases/game-sim.ts';
 import { syncUniverseCoaching } from './state.ts';
-import {
-  universeTeamPayrollDollars,
-  signAndTradeHardCapLock,
-  upsertHardCapLock,
-} from './hard-cap.ts';
+import { universeTeamPayrollDollars, signAndTradeHardCapLock, upsertHardCapLock } from './hard-cap.ts';
 import { compareIds } from './util.ts';
 import { _ensureSession, _nextSeasonKeyOf, universeOffseasonBoard } from './offseason-session.ts';
-import {
-  _freeAgencyDayOf,
-  _negotiationOf,
-  _offerIdFor,
-  _payscaleForTeam,
-  _persistRolePromise,
-  _promiseFromInput,
-  _teamNameOf,
-  _upsertNegotiation,
-  _usedToolsForTeam,
-} from './offseason-session-support.ts';
+import { _freeAgencyDayOf, _negotiationOf, _offerIdFor, _payscaleForTeam, _persistRolePromise, _promiseFromInput, _teamNameOf, _upsertNegotiation } from './offseason-session-support.ts';
 import type { UniverseFreeAgentOfferInput } from './offseason-session-support.ts';
 import { _offerEvaluationCandidate, _tradePlayerFromEntry } from './offseason-offers.ts';
 import { evaluateUniverseFreeAgentOffer } from './offseason-user-offer.ts';
@@ -458,9 +421,4 @@ export function universeOffseasonOfferPreview(
     board,
     interest: evaluated.interest,
   });
-}
-
-export function universeUsedToolsForSession(state: UniverseState): OffseasonContractType[] {
-  if (state.offseason === null) return [];
-  return _usedToolsForTeam(state.offseason, state.userTeamId);
 }

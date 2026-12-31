@@ -1,37 +1,13 @@
-import type {
-  CapRushLeagueScheduleEntry,
-  CapRushMultiplayerPhase,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerState,
-  CapRushPlayoffGamePlan,
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-} from '@hoop-rush/data-contracts';
-import {
-  CapRushMultiplayerSession,
-  type CapRushMultiplayerSessionView,
-} from '@hoop-rush/application/cap-rush-multiplayer';
-import {
-  capRushMultiplayerHumanFinals,
-  capRushMultiplayerCurrentRound,
-  capRushMultiplayerPlayoffPlans,
-} from '@hoop-rush/engine';
+import type { CapRushLeagueScheduleEntry, CapRushMultiplayerPhase, CapRushMultiplayerSeatId, CapRushMultiplayerState, CapRushPlayoffGamePlan, HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
+import { CapRushMultiplayerSession, type CapRushMultiplayerSessionView } from '@hoop-rush/application/cap-rush-multiplayer';
+import { capRushMultiplayerHumanFinals, capRushMultiplayerCurrentRound, capRushMultiplayerPlayoffPlans } from '@hoop-rush/engine';
 import { newSeasonId } from '#lib/ids.js';
 import { loadCapRushArt, type CapRushArt } from '../cap-rush/cap-rush-art.js';
 import { getCapRushMultiplayerData } from './cap-rush-multiplayer-assets.js';
-import {
-  capRushPlaybackResolved,
-  commandErrorLabel,
-  type CapRushBidAttempt,
-} from './cap-rush-multiplayer-presentation.js';
+import { capRushPlaybackResolved, commandErrorLabel, type CapRushBidAttempt } from './cap-rush-multiplayer-presentation.js';
 import { getCapRushMultiplayerTransport } from './cap-rush-multiplayer-transport.js';
 import { CapRushMultiplayerRunner } from './cap-rush-multiplayer-runner.js';
-import {
-  awardCapRushMultiplayerAchievement,
-  bindCapRushMultiplayerProfile,
-  capRushMultiplayerAchievementAwards,
-} from './cap-rush-multiplayer-achievements.js';
+import { awardCapRushMultiplayerAchievement, bindCapRushMultiplayerProfile, capRushMultiplayerAchievementAwards } from './cap-rush-multiplayer-achievements.js';
 import { visibilityTickScheduler } from '../multiplayer/visibility-tick-scheduler.js';
 
 const POLL_MS = 10_000;

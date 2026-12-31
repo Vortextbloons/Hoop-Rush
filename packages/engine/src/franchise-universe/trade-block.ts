@@ -1,25 +1,13 @@
 import { universeTradeBlockSchema } from '@hoop-rush/data-contracts';
-import type {
-  UniverseState,
-  UniverseTradeBlock,
-  UniverseTradeBlockTag,
-} from '@hoop-rush/data-contracts';
+import type { UniverseState, UniverseTradeBlock, UniverseTradeBlockTag } from '@hoop-rush/data-contracts';
 import { patienceBandFor } from '../offseason/patience.ts';
-import {
-  draftAssetTradeValue,
-  playerContractSurplusDollars,
-  playerTradeValue,
-} from '../trade/valuation.ts';
+import { draftAssetTradeValue, playerContractSurplusDollars, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { compareIds, round1 } from './util.ts';
 import { UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL } from './trade-tools.ts';
 import { _assetShortLabel } from './trade-support.ts';
 import { _universeIncomingTradeOffersWithIndex } from './trade-shop.ts';
-import {
-  _prioritizeTags,
-  universePendingIncomingOffers,
-  universeTradeDirectionFor,
-} from './trade-offers.ts';
+import { _prioritizeTags, universePendingIncomingOffers, universeTradeDirectionFor } from './trade-offers.ts';
 
 export function universeTradeBlock(state: UniverseState): UniverseTradeBlock {
   const index = toTradeLeagueIndex(state);

@@ -12,9 +12,7 @@ export const contextualReasonCodeSchema = z.enum([
   'perimeter-defense',
   'turnover-pressure',
   'foul-pressure',
-]);
-export type ContextualReasonCode = z.infer<typeof contextualReasonCodeSchema>;
-export const contextualReasonSchema = z.object({
+]);export const contextualReasonSchema = z.object({
   code: contextualReasonCodeSchema,
   direction: z.enum(['positive', 'negative', 'neutral']),
   label: z.string().min(1).max(96),

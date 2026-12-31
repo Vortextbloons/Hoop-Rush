@@ -1,14 +1,4 @@
-import type {
-  RewriteGameResult,
-  RewritePlayer,
-  RewritePlayerBox,
-  RewriteRunState,
-  RewriteScenario,
-  RewriteTier,
-  StorySpark,
-  StorySparkKind,
-  StorySparkReport,
-} from '@hoop-rush/data-contracts';
+import type { RewriteGameResult, RewritePlayer, RewritePlayerBox, RewriteRunState, RewriteScenario, RewriteTier, StorySpark, StorySparkKind, StorySparkReport } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { overallOf, realMinutesPerGame, round1, round2 } from './internal.ts';
 

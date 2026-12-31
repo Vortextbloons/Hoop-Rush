@@ -1,29 +1,5 @@
-import type {
-  CapRushDraftPick,
-  CapRushFranchiseAssignment,
-  CapRushHighestPaidTarget,
-  CapRushLeagueScheduleEntry,
-  CapRushLockedInputs,
-  CapRushLockedPick,
-  CapRushPlayoffPerformance,
-  CapRushScheduleEntry,
-  CapRushSpinReceipt,
-  CapRushVariant,
-  CapRushVersionSet,
-  EraSimulationProfile,
-  HavocTeamInput,
-  OpponentBracket,
-  PlayoffPerformance,
-  Seed,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_SCHEMA_VERSION,
-  POSITIONS,
-  capRushLockedInputsSchema,
-  havocInstanceIdSchema,
-  havocInstanceSeed,
-} from '@hoop-rush/data-contracts';
+import type { CapRushDraftPick, CapRushFranchiseAssignment, CapRushHighestPaidTarget, CapRushLeagueScheduleEntry, CapRushLockedInputs, CapRushLockedPick, CapRushPlayoffPerformance, CapRushScheduleEntry, CapRushSpinReceipt, CapRushVariant, CapRushVersionSet, EraSimulationProfile, HavocTeamInput, OpponentBracket, PlayoffPerformance, Seed, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_SCHEMA_VERSION, POSITIONS, capRushLockedInputsSchema, havocInstanceIdSchema, havocInstanceSeed } from '@hoop-rush/data-contracts';
 import { buildHavocSchedule } from '../havoc/opponents.ts';
 import { capRushPayrollStatus } from './salary.ts';
 import { capRushUserScheduleOf, capRushValidateLeagueField } from './league-schedule.ts';

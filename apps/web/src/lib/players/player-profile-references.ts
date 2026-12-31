@@ -1,12 +1,5 @@
 import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
-import {
-  GROUP_NOUNS,
-  PROFILE_RATING_KEYS,
-  slotGroupForSlot,
-  type RatingKey,
-  type SlotGroup,
-  type TendencyKey,
-} from './player-profile-constants.ts';
+import { GROUP_NOUNS, PROFILE_RATING_KEYS, slotGroupForSlot, type RatingKey, type SlotGroup, type TendencyKey } from './player-profile-constants.ts';
 import { defaultSlotForPositions } from './player-profile-archetypes.ts';
 
 export interface ProfileSample {

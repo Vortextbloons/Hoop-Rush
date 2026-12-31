@@ -1,18 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import type { SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
-import {
-  HIGH_USAGE,
-  RIM_ATTACK,
-  buildScenarioTeam,
-  entryOf,
-  eventsOf,
-  humanSlotMutation,
-  plainSlots,
-  runScenario,
-  scenarioSlot,
-  searchScenario,
-  type ScenarioSlot,
-} from './runtime-test-support.ts';
+import { HIGH_USAGE, RIM_ATTACK, buildScenarioTeam, entryOf, eventsOf, humanSlotMutation, plainSlots, runScenario, scenarioSlot, searchScenario, type ScenarioSlot } from './runtime-test-support.ts';
 
 const FOUL_MAGNET: Partial<SimulationTendencies> = {
   ...HIGH_USAGE,

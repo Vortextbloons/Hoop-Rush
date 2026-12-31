@@ -1,32 +1,6 @@
-import {
-  CAP_RUSH_GAME_COUNT,
-  type CapRushBoxScore,
-  type CapRushLeagueGame,
-  type CapRushLeagueResult,
-  type CapRushPlayoffGamePlan,
-  type CapRushReport,
-  type CapRushStandingsGame,
-  type CapRushStoredGame,
-  type CapRushStoredPlayoffGame,
-  type CapRushWorkerGameMessage,
-  type CapRushWorkerLeagueGamesMessage,
-  type CapRushPlayback,
-  type HavocGameResult,
-} from '@hoop-rush/data-contracts';
-import {
-  CapRushServiceError,
-  type CapRushDraftView,
-  type CapRushService,
-} from '@hoop-rush/application/cap-rush';
-import {
-  buildCapRushConferenceStandings,
-  capRushBoxOf,
-  capRushLeagueFieldOfLocked,
-  capRushNextLeagueSlot,
-  capRushUserLeagueGameOf,
-  soloToBattleInput,
-  soloToBattleTape,
-} from '@hoop-rush/engine';
+import { CAP_RUSH_GAME_COUNT, type CapRushBoxScore, type CapRushLeagueGame, type CapRushLeagueResult, type CapRushPlayoffGamePlan, type CapRushReport, type CapRushStandingsGame, type CapRushStoredGame, type CapRushStoredPlayoffGame, type CapRushWorkerGameMessage, type CapRushWorkerLeagueGamesMessage, type CapRushPlayback, type HavocGameResult } from '@hoop-rush/data-contracts';
+import { CapRushServiceError, type CapRushDraftView, type CapRushService } from '@hoop-rush/application/cap-rush';
+import { buildCapRushConferenceStandings, capRushBoxOf, capRushLeagueFieldOfLocked, capRushNextLeagueSlot, capRushUserLeagueGameOf, soloToBattleInput, soloToBattleTape } from '@hoop-rush/engine';
 import { newRequestId } from '#lib/ids.js';
 import type { CapRushRunner } from './cap-rush-runner.ts';
 

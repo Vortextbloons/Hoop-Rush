@@ -1,39 +1,6 @@
-import type {
-  OffseasonCapSheet,
-  OffseasonContractOffer,
-  OffseasonContractType,
-  OffseasonPayrollTier,
-  OffseasonSigningTool,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CAP_BASE_SEASON_YEAR,
-  OFFSEASON_FULL_MLE_MAX_YEARS,
-  OFFSEASON_MAX_OFFER_YEARS,
-  OFFSEASON_ROOKIE_SCALE_MAX_AGE,
-  OFFSEASON_ROOKIE_SCALE_MAX_YEARS,
-  OFFSEASON_ROOM_EXCEPTION_MAX_YEARS,
-  OFFSEASON_TAXPAYER_MLE_MAX_YEARS,
-  OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
-  offseasonCapSheetSchema,
-  offseasonContractGuaranteedDollarsFor,
-  offseasonContractTotalDollarsFor,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CONTRACT_TYPE_LABELS,
-  OFFSEASON_MAX_SALARY_TIER_LABELS,
-  OFFSEASON_ONE_TIME_TOOLS,
-  formatOffseasonMoneyCompact,
-  hardCapForOffseasonTier,
-  isNoTradeClauseEligible,
-  maxRaisePercentForContractType,
-  maxSalaryDollarsForServiceYears,
-  maxSalaryTierForServiceYears,
-  offseasonCapRulesFor,
-  offseasonPayrollTierFor,
-  rookieScaleDollarsFor,
-  rookieScaleDollarsForPick,
-  yearsOfServiceForPlayer,
-} from './cap-rules.ts';
+import type { OffseasonCapSheet, OffseasonContractOffer, OffseasonContractType, OffseasonPayrollTier, OffseasonSigningTool } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CAP_BASE_SEASON_YEAR, OFFSEASON_FULL_MLE_MAX_YEARS, OFFSEASON_MAX_OFFER_YEARS, OFFSEASON_ROOKIE_SCALE_MAX_AGE, OFFSEASON_ROOKIE_SCALE_MAX_YEARS, OFFSEASON_ROOM_EXCEPTION_MAX_YEARS, OFFSEASON_TAXPAYER_MLE_MAX_YEARS, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS, offseasonCapSheetSchema, offseasonContractGuaranteedDollarsFor, offseasonContractTotalDollarsFor } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CONTRACT_TYPE_LABELS, OFFSEASON_MAX_SALARY_TIER_LABELS, OFFSEASON_ONE_TIME_TOOLS, formatOffseasonMoneyCompact, hardCapForOffseasonTier, isNoTradeClauseEligible, maxRaisePercentForContractType, maxSalaryDollarsForServiceYears, maxSalaryTierForServiceYears, offseasonCapRulesFor, offseasonPayrollTierFor, rookieScaleDollarsFor, rookieScaleDollarsForPick, yearsOfServiceForPlayer } from './cap-rules.ts';
 import { offseasonApronPenaltyFor, offseasonLuxuryTaxFor } from './cap-tax.ts';
 
 export function isOneTimeOffseasonTool(tool: OffseasonContractType): boolean {
@@ -494,15 +461,4 @@ export function evaluateOfferLegality(
   }
 
   return { legal: violations.length === 0, violations };
-}
-
-export function toolFor(
-  capSheet: OffseasonCapSheet,
-  tool: OffseasonContractType,
-): OffseasonSigningTool | undefined {
-  return capSheet.tools.find((entry) => entry.tool === tool);
-}
-
-export function availableToolsFor(capSheet: OffseasonCapSheet): readonly OffseasonSigningTool[] {
-  return capSheet.tools.filter((entry) => entry.available);
 }

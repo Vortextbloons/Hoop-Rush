@@ -1,22 +1,5 @@
-import {
-  gamecastBattleAbilityCursor,
-  gamecastBattleFeedCursor,
-  gamecastBattlePlaybackFold,
-  gamecastBattlePlaybackItems,
-  type GamecastBattleAbilityCursor,
-  type GamecastBattleAbilityLine,
-  type GamecastBattleFeedCursor,
-  type GamecastBattleFeedLine,
-  type GamecastBattleOutput,
-  type GamecastBattlePlaybackFold,
-  type GamecastBattlePlaybackItem,
-  type GamecastBattleVisibleState,
-} from './gamecast-battle-playback';
-import {
-  gamecastBattleLiveBoxFold,
-  type GamecastBattleLiveBoxFold,
-  type GamecastBattleSideBox,
-} from './gamecast-battle-view';
+import { gamecastBattleAbilityCursor, gamecastBattleFeedCursor, gamecastBattlePlaybackFold, gamecastBattlePlaybackItems, type GamecastBattleAbilityCursor, type GamecastBattleAbilityLine, type GamecastBattleFeedCursor, type GamecastBattleFeedLine, type GamecastBattleOutput, type GamecastBattlePlaybackFold, type GamecastBattlePlaybackItem, type GamecastBattleVisibleState } from './gamecast-battle-playback';
+import { gamecastBattleLiveBoxFold, type GamecastBattleLiveBoxFold, type GamecastBattleSideBox } from './gamecast-battle-view';
 
 export interface GamecastBattlePlaybackFrame {
   readonly visible: GamecastBattleVisibleState;

@@ -1,24 +1,7 @@
 import { z } from 'zod';
-import {
-  overallForScore,
-  playerSeasonStatsSchema,
-  simulationAnchorsSchema,
-  summaryRatingsSchema,
-  type OverallScale,
-  type PlayerSeasonStats,
-  type RatingProfile,
-  type SummaryRatings,
-} from '@hoop-rush/data-contracts';
+import { overallForScore, playerSeasonStatsSchema, simulationAnchorsSchema, summaryRatingsSchema, type OverallScale, type PlayerSeasonStats, type RatingProfile, type SummaryRatings } from '@hoop-rush/data-contracts';
 import { clamp, clampUnitInterval, safeFloat } from '../json.ts';
-import {
-  nullableFrom,
-  numFrom,
-  seasonStatsInputSchema,
-  type RawAnchors,
-  type RosterInput,
-  type SeasonStatsInput,
-  type StintInput,
-} from './pool-shared.ts';
+import { nullableFrom, numFrom, seasonStatsInputSchema, type RawAnchors, type RosterInput, type SeasonStatsInput, type StintInput } from './pool-shared.ts';
 
 export type PoolStats = PlayerSeasonStats;
 function sanitizeShootingFamily(

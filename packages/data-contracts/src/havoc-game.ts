@@ -4,30 +4,11 @@ import { playerIdSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { shotZoneSchema } from './result.ts';
-import {
-  boxCountingTailShape,
-  reboundsBoxSchema,
-  shootingTrioShape,
-  teamReboundsBoxSchema,
-} from './schema-primitives.ts';
+import { boxCountingTailShape, reboundsBoxSchema, shootingTrioShape, teamReboundsBoxSchema } from './schema-primitives.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  havocDigestSchema,
-  havocVersionSetSchema,
-} from './havoc-versions.ts';
-import {
-  havocEffectiveProfileSchema,
-  havocInstanceIdSchema,
-  havocSourcePlayerSchema,
-} from './havoc-profile.ts';
-import {
-  HAVOC_TEAM_EXCLUSIVE_MUTATION_IDS,
-  havocMutationIdSchema,
-  havocMutationPackageSchema,
-} from './havoc-mutations.ts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocDigestSchema, havocVersionSetSchema } from './havoc-versions.ts';
+import { havocEffectiveProfileSchema, havocInstanceIdSchema, havocSourcePlayerSchema } from './havoc-profile.ts';
+import { HAVOC_TEAM_EXCLUSIVE_MUTATION_IDS, havocMutationIdSchema, havocMutationPackageSchema } from './havoc-mutations.ts';
 
 export const havocSideSchema = z.enum(['human', 'opponent']);
 export type HavocSide = z.infer<typeof havocSideSchema>;

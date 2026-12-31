@@ -1,10 +1,4 @@
-import type {
-  CapRushSourcePlayer,
-  HavocEffectiveProfile,
-  HavocMutationPackage,
-  HavocSourcePlayer,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { CapRushSourcePlayer, HavocEffectiveProfile, HavocMutationPackage, HavocSourcePlayer, Position } from '@hoop-rush/data-contracts';
 import { havocEffectiveProfileSchema } from '@hoop-rush/data-contracts';
 import { applyHavocMutationPackage } from '../havoc/transform.ts';
 import { capRushEffectiveRatings, type CapRushApronMoney } from './salary.ts';

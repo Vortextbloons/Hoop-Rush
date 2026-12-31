@@ -3,29 +3,14 @@ import { seasonDraftCatalogSchema } from './season-draft-catalog.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
 import { capRushCatalogSourceSchema } from './cap-rush-versions.ts';
 import { capRushMultiplayerVersionLocksSchema } from './cap-rush-multiplayer-versions.ts';
-import {
-  capRushMultiplayerCommandSchema,
-  capRushMultiplayerCommandRejectionCodeSchema,
-  capRushMultiplayerStateSchema,
-} from './cap-rush-multiplayer.ts';
+import { capRushMultiplayerCommandSchema, capRushMultiplayerCommandRejectionCodeSchema, capRushMultiplayerStateSchema } from './cap-rush-multiplayer.ts';
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { idSchema } from './ids.ts';
 import { capRushLeagueGameSchema, capRushLeagueScheduleEntrySchema } from './cap-rush-league.ts';
-import {
-  capRushPlayoffGamePlanSchema,
-  capRushPlayoffGameSummarySchema,
-} from './cap-rush-postseason.ts';
-import {
-  capRushMultiplayerLockedInputsSchema,
-  capRushMultiplayerPlaybackAckSchema,
-  capRushMultiplayerSeasonStateSchema,
-} from './cap-rush-multiplayer-league.ts';
-import {
-  havocBattleInputSchema,
-  havocBattleResultSchema,
-  havocBattleTapeSchema,
-} from './havoc-battle.ts';
+import { capRushPlayoffGamePlanSchema, capRushPlayoffGameSummarySchema } from './cap-rush-postseason.ts';
+import { capRushMultiplayerLockedInputsSchema, capRushMultiplayerPlaybackAckSchema, capRushMultiplayerSeasonStateSchema } from './cap-rush-multiplayer-league.ts';
+import { havocBattleInputSchema, havocBattleResultSchema, havocBattleTapeSchema } from './havoc-battle.ts';
 import { CAP_RUSH_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION } from './cap-rush-multiplayer-versions.ts';
 
 const base = z.object({

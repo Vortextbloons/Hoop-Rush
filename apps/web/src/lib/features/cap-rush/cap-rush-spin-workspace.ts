@@ -1,9 +1,4 @@
-import type {
-  CapRushSourcePlayer,
-  CapRushSpinPurchaseId,
-  HavocMutationEntry,
-  HavocTier,
-} from '@hoop-rush/data-contracts';
+import type { CapRushSourcePlayer, CapRushSpinPurchaseId, HavocMutationEntry, HavocTier } from '@hoop-rush/data-contracts';
 
 export interface CapRushSpinTargetView {
   readonly key: string;

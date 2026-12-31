@@ -1,66 +1,11 @@
-import type {
-  OffseasonCapSheet,
-  OffseasonContractOffer,
-  OffseasonContractType,
-  OffseasonExtension,
-  OffseasonMotivation,
-  OffseasonOptionDecision,
-  OffseasonPayrollTier,
-  OffseasonSigning,
-  OffseasonWave,
-  OffseasonWaveSummary,
-  Position,
-  Seed,
-  StarPatienceCheck,
-  StarPlayoffResult,
-  TradeGmAssignment,
-  TradeGmPersonality,
-  TradeLeagueSnapshot,
-  TradePlayer,
-  TradeTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CAP_BASE_SEASON_YEAR,
-  OFFSEASON_CONTRACT_TYPES,
-  OFFSEASON_DEFAULT_ROSTER_MAX_SIZE,
-  OFFSEASON_ROOKIE_SCALE_MAX_AGE,
-  OFFSEASON_VETERAN_MINIMUM_MAX_YEARS,
-  STAR_PATIENCE_INITIAL,
-  offseasonSigningSchema,
-} from '@hoop-rush/data-contracts';
+import type { OffseasonCapSheet, OffseasonContractOffer, OffseasonContractType, OffseasonExtension, OffseasonMotivation, OffseasonOptionDecision, OffseasonPayrollTier, OffseasonSigning, OffseasonWave, OffseasonWaveSummary, Position, Seed, StarPatienceCheck, StarPlayoffResult, TradeGmAssignment, TradeGmPersonality, TradeLeagueSnapshot, TradePlayer, TradeTeam } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CAP_BASE_SEASON_YEAR, OFFSEASON_CONTRACT_TYPES, OFFSEASON_DEFAULT_ROSTER_MAX_SIZE, OFFSEASON_ROOKIE_SCALE_MAX_AGE, OFFSEASON_VETERAN_MINIMUM_MAX_YEARS, STAR_PATIENCE_INITIAL, offseasonSigningSchema } from '@hoop-rush/data-contracts';
 import { createRng, fnv1a32, hex32 } from '../sim/rng.ts';
 import { compareStrings, round2 } from '../domain/math.ts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
-import {
-  buildOffseasonCapSheet,
-  clampDollars,
-  evaluateOfferLegality,
-  isNoTradeClauseEligible,
-  isOneTimeOffseasonTool,
-  maxRaisePercentForContractType,
-  maxSalaryDollarsForPlayer,
-  offseasonCapRulesFor,
-  rookieScaleDollarsFor,
-  roundToHundredThousands,
-  type OffseasonOfferPlayerInfo,
-} from './cap.ts';
-import {
-  applyEarlyExtension,
-  buildContractOffer,
-  buildExtensionRecord,
-  decideOption,
-  evaluateEarlyExtensionDecision,
-  expectedMarketSalaryDollars,
-  isEarlyExtensionEligible,
-} from './contracts.ts';
-import {
-  evaluateFreeAgentOffers,
-  motivationForPlayer,
-  projectRoleForPlayer,
-  type FreeAgentOfferCandidate,
-  type ProjectedRole,
-  type RoleRosterPlayer,
-} from './motivation.ts';
+import { buildOffseasonCapSheet, clampDollars, evaluateOfferLegality, isNoTradeClauseEligible, isOneTimeOffseasonTool, maxRaisePercentForContractType, maxSalaryDollarsForPlayer, offseasonCapRulesFor, rookieScaleDollarsFor, roundToHundredThousands, type OffseasonOfferPlayerInfo } from './cap.ts';
+import { applyEarlyExtension, buildContractOffer, buildExtensionRecord, decideOption, evaluateEarlyExtensionDecision, expectedMarketSalaryDollars, isEarlyExtensionEligible } from './contracts.ts';
+import { evaluateFreeAgentOffers, motivationForPlayer, projectRoleForPlayer, type FreeAgentOfferCandidate, type ProjectedRole, type RoleRosterPlayer } from './motivation.ts';
 import { evaluateStarPatienceCheck, evaluateStarPatienceSeason } from './patience.ts';
 
 export const OFFSEASON_WAVE_LABELS: Readonly<Record<OffseasonWave, string>> = {

@@ -1,19 +1,7 @@
-import type {
-  FranchiseCrisisLevel,
-  FranchiseId,
-  UniverseCrisisSnapshot,
-  UniversePlayer,
-  UniverseState,
-  PlayerId,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseCrisisLevel, FranchiseId, UniverseCrisisSnapshot, UniversePlayer, UniverseState, PlayerId, Seed } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../../offseason/index.ts';
 import { createUniverseReplacementPlayer } from '../replacement-player.ts';
-import {
-  universeVeteranMinimumDollarsForState,
-  rosterCountsForTeam,
-  signFreeAgentToTeam,
-} from '../roster.ts';
+import { universeVeteranMinimumDollarsForState, rosterCountsForTeam, signFreeAgentToTeam } from '../roster.ts';
 import { emptyUniversePlayerHealth, normalizeUniversePlayerHealth } from '../health.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import type { FranchiseEventSink } from './events.ts';
@@ -679,61 +667,6 @@ export function runCrisisManagement(input: {
     }
   }
 }
-
-export function crisisSummary(input: {
-  readonly state: UniverseState;
-  readonly crisisState: CrisisRosterState;
-}): {
-  teams: number;
-  totalHardshipSignings: number;
-  totalDisabledExceptions: number;
-  totalLoadManagedGames: number;
-  totalCrisisEpisodes: number;
-  activeCrises: number;
-  rows: Array<{
-    teamId: string;
-    teamName: string;
-    level: FranchiseCrisisLevel;
-    injuredCount: number;
-    rotationInjured: number;
-    availableHealthy: number;
-    hardshipSignings: number;
-    disabledException: boolean;
-    loadManagedGames: number;
-    crisisGames: number;
-  }>;
-} {
-  const rows = [...input.state.teams]
-    .sort((left, right) => compareIds(left.teamId, right.teamId))
-    .map((team) => {
-      const evaluation = evaluateTeamCrisis(input.state, team.teamId);
-      const teamState = input.crisisState.teams.get(team.teamId);
-      return {
-        teamId: team.teamId,
-        teamName: team.displayName,
-        level: evaluation.level,
-        injuredCount: evaluation.injuredCount,
-        rotationInjured: evaluation.rotationInjured,
-        availableHealthy: evaluation.availableHealthy,
-        hardshipSignings: teamState?.hardshipSignings ?? 0,
-        disabledException:
-          teamState?.disabledExceptionSeasonYear != null &&
-          teamState.disabledExceptionSeasonYear === teamState.lastSeasonYear,
-        loadManagedGames: teamState?.loadManagedGames ?? 0,
-        crisisGames: teamState?.crisisGames ?? 0,
-      };
-    });
-  return {
-    teams: rows.length,
-    totalHardshipSignings: input.crisisState.totalHardshipSignings,
-    totalDisabledExceptions: input.crisisState.totalDisabledExceptions,
-    totalLoadManagedGames: input.crisisState.totalLoadManagedGames,
-    totalCrisisEpisodes: input.crisisState.totalCrisisEpisodes,
-    activeCrises: rows.filter((row) => LEVEL_SEVERITY[row.level] >= 2).length,
-    rows,
-  };
-}
-
 export function serializeCrisisRosterState(state: CrisisRosterState): UniverseCrisisSnapshot {
   return {
     version: 1,

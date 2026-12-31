@@ -1,17 +1,7 @@
-import {
-  REQUIRED_RATING_KEYS,
-  type UniverseProspect,
-  type Seed,
-  type SimulationRatings,
-} from '@hoop-rush/data-contracts';
+import { REQUIRED_RATING_KEYS, type UniverseProspect, type Seed, type SimulationRatings } from '@hoop-rush/data-contracts';
 import { archetypeLabelFor } from '../../../../draft-lab/index.ts';
 import { createRng } from '../../../../sim/rng.ts';
-import {
-  createUniverseProspect,
-  universeProspectCount,
-  newProspectClassBuildState,
-  type ProspectClassBuildState,
-} from '../../../player-factory.ts';
+import { createUniverseProspect, universeProspectCount, newProspectClassBuildState, type ProspectClassBuildState } from '../../../player-factory.ts';
 import { normalizeNameKey } from '../../../../prospect-gen/names.ts';
 import { buildProspectIdentity } from '../../../prospect-identity.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed } from '../../../seeds.ts';
@@ -422,13 +412,6 @@ export function buildHistoricalDraftClass(
     syntheticCount: prospects.length - realCount,
   };
 }
-
-export function historicalDraftClassProspects(
-  input: BuildHistoricalDraftClassInput,
-): readonly UniverseProspect[] {
-  return buildHistoricalDraftClass(input).prospects;
-}
-
 /** A catalog player's real draft year (late-debut overrides applied). */
 export function historicalDraftYearOf(player: UniverseHistoricalPlayer): number | null {
   return effectiveDraftYear(player);

@@ -1,9 +1,4 @@
-import type {
-  UniversePlayer,
-  HotSeatSeatStatus,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, HotSeatSeatStatus, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { getHotSeatScenarioRule, userRosterOf } from '@hoop-rush/engine';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
 
@@ -238,23 +233,7 @@ export function seatHeatMeta(
 
 export function isDarkLogoTeam(teamId: string): boolean {
   return teamId === 'spurs' || teamId === 'nets';
-}
-
-export function formatPlayerStatsShort(state: UniverseState, playerId: string): string {
-  const line = state.season.playerStats.find((entry) => entry.playerId === playerId);
-  if (line === undefined || line.gamesPlayed === 0) return '0 GP';
-  const g = line.gamesPlayed;
-  return `${(line.points / g).toFixed(1)} / ${(line.rebounds / g).toFixed(1)} / ${(line.assists / g).toFixed(1)}`;
-}
-
-export function prospectInitials(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  if (parts.length === 0) return '?';
-  if (parts.length === 1) return (parts[0] ?? '').slice(0, 2).toUpperCase();
-  return `${parts[0]?.[0] ?? ''}${parts.at(-1)?.[0] ?? ''}`.toUpperCase();
-}
-
-export function assetShortLabel(
+}export function assetShortLabel(
   asset: UniverseState['draftAssets'][number],
   teamAbbr: (id: string) => string,
 ): string {

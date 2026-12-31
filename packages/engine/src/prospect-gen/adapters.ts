@@ -1,11 +1,4 @@
-import type {
-  DraftProspect,
-  ProgressionTrajectory,
-  ProspectHiddenArc,
-  ProspectProfile,
-  ScoutedProspect,
-  ScoutingLevel,
-} from '@hoop-rush/data-contracts';
+import type { DraftProspect, ProgressionTrajectory, ProspectHiddenArc, ProspectProfile, ScoutedProspect, ScoutingLevel } from '@hoop-rush/data-contracts';
 import { scoutProspect } from '../draft-lab/scouting.ts';
 import { createRng } from '../sim/rng.ts';
 

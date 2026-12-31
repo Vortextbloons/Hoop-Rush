@@ -1,32 +1,10 @@
-import {
-  FIXED_FIVE_ROOM_SCHEMA_VERSION,
-  type AchievementUnlock,
-  type FixedFiveCommand,
-  type FixedFiveCompetitionRun,
-  type FixedFiveRoomSnapshot,
-  profileBindingSchema,
-} from '@hoop-rush/data-contracts';
+import { FIXED_FIVE_ROOM_SCHEMA_VERSION, type AchievementUnlock, type FixedFiveCommand, type FixedFiveCompetitionRun, type FixedFiveRoomSnapshot, profileBindingSchema } from '@hoop-rush/data-contracts';
 import type { ProfileGameFacts } from '@hoop-rush/engine';
-import {
-  storedFixedFiveActiveSchema,
-  storedFixedFiveCommandRowSchema,
-  storedFixedFiveCompletedSchema,
-  storedFixedFiveHistoryIndexSchema,
-  storedFixedFivePendingResultSchema,
-  type StoredFixedFiveActive,
-  type StoredFixedFiveCompleted,
-  type StoredFixedFiveHistoryIndex,
-  type StoredFixedFivePendingResult,
-} from '../schemas/fixed-five-record.ts';
+import { storedFixedFiveActiveSchema, storedFixedFiveCommandRowSchema, storedFixedFiveCompletedSchema, storedFixedFiveHistoryIndexSchema, storedFixedFivePendingResultSchema, type StoredFixedFiveActive, type StoredFixedFiveCompleted, type StoredFixedFiveHistoryIndex, type StoredFixedFivePendingResult } from '../schemas/fixed-five-record.ts';
 import type { HoopRushDatabase } from './dexie.ts';
 import { DexieProfileRepository } from './profile.ts';
 import { makeStoredParser } from './save-envelope.ts';
-import {
-  deleteWhereEquals,
-  getParsedRecord,
-  listCompletedHistory,
-  rowsWhereEqualsSorted,
-} from './support.ts';
+import { deleteWhereEquals, getParsedRecord, listCompletedHistory, rowsWhereEqualsSorted } from './support.ts';
 
 const parseStored = makeStoredParser('fixed five save');
 const parseActive = (row: unknown) => parseStored(storedFixedFiveActiveSchema, row);
@@ -184,5 +162,6 @@ export class DexieFixedFiveRepository {
   async listHistory(): Promise<StoredFixedFiveHistoryIndex[]> {
     return (await listCompletedHistory(this.db.fixedFiveHistory)).map(parseHistory);
   }
+}xedFiveHistory)).map(parseHistory);
+  }
 }
-export type FixedFiveRepository = DexieFixedFiveRepository;

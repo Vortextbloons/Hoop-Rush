@@ -1,13 +1,5 @@
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
-import {
-  ROOM_PROTOCOL_VERSION,
-  commandIdSchema,
-  describeLegacyRoomRejection,
-  idSchema,
-  multiplayerRoomSyncSchema,
-  type CommandId,
-  type Id,
-} from '@hoop-rush/data-contracts';
+import { ROOM_PROTOCOL_VERSION, commandIdSchema, describeLegacyRoomRejection, idSchema, multiplayerRoomSyncSchema, type CommandId, type Id } from '@hoop-rush/data-contracts';
 
 let supabaseModulePromise: Promise<typeof import('@supabase/supabase-js')> | null = null;
 

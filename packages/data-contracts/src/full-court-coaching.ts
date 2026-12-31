@@ -1,12 +1,7 @@
 import { z } from 'zod';
-import { addIssue } from './validation-issue.ts';
-
-export const FULL_COURT_COACHING_SCHEMA_VERSION = 2;
-export const FULL_COURT_MAX_COACHING_RULES = 8;
+import { addIssue } from './validation-issue.ts';export const FULL_COURT_MAX_COACHING_RULES = 8;
 export const FULL_COURT_MAX_NAMED_UNITS = 6;
 export const FULL_COURT_UNIT_MINUTE_BUDGET = 12;
-export const FULL_COURT_MAX_UNIT_NAME_LENGTH = 32;
-
 export const FULL_COURT_MINUTE_TOTAL = 240;
 export const FULL_COURT_MIN_ROTATION_PLAYERS = 5;
 export const FULL_COURT_MAX_ROTATION_PLAYERS = 12;
@@ -35,106 +30,7 @@ export const FULL_COURT_DEFAULT_TACTICS: FullCourtTactics = fullCourtTacticsSche
 
 function hasDuplicates(ids: readonly string[]): boolean {
   return new Set(ids).size !== ids.length;
-}
-
-export const fullCourtNamedUnitSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .normalize()
-    .min(1, 'Enter a unit name.')
-    .max(
-      FULL_COURT_MAX_UNIT_NAME_LENGTH,
-      `Use ${String(FULL_COURT_MAX_UNIT_NAME_LENGTH)} characters or fewer for the unit name.`,
-    ),
-  playerIds: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS),
-  plannedMinutes: z.number().int().min(1).max(FULL_COURT_UNIT_MINUTE_BUDGET).optional(),
-});
-export const fullCourtNamedUnitsSchema = z
-  .array(fullCourtNamedUnitSchema)
-  .max(
-    FULL_COURT_MAX_NAMED_UNITS,
-    `Use ${String(FULL_COURT_MAX_NAMED_UNITS)} named units or fewer.`,
-  )
-  .superRefine((units, context) => {
-    const total = units.reduce((minutes, unit) => minutes + (unit.plannedMinutes ?? 0), 0);
-    if (total > FULL_COURT_UNIT_MINUTE_BUDGET) {
-      addIssue(
-        context,
-        `Named units share ${String(FULL_COURT_UNIT_MINUTE_BUDGET)} planned minutes in the second quarter.`,
-      );
-    }
-    const names = new Set<string>();
-    units.forEach((unit, index) => {
-      const key = unit.name.toLowerCase();
-      if (names.has(key)) {
-        addIssue(context, [index, 'name'], 'named unit names must be unique');
-      }
-      names.add(key);
-      if (hasDuplicates(unit.playerIds)) {
-        addIssue(context, [index, 'playerIds'], 'named unit players must be unique');
-      }
-    });
-  });
-
-const fullCourtRotationSchema = z
-  .object({
-    startingFive: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS),
-    minuteTargets: z.record(
-      playerRefSchema,
-      z.number().int().min(0).max(FULL_COURT_MAX_PLAYER_MINUTES),
-    ),
-    closingFive: z.array(playerRefSchema).length(FULL_COURT_MIN_ROTATION_PLAYERS).optional(),
-  })
-  .superRefine((rotation, context) => {
-    const targetIds = Object.keys(rotation.minuteTargets);
-    if (
-      targetIds.length < FULL_COURT_MIN_ROTATION_PLAYERS ||
-      targetIds.length > FULL_COURT_MAX_ROTATION_PLAYERS
-    ) {
-      addIssue(
-        context,
-        ['minuteTargets'],
-        `a rotation requires ${String(FULL_COURT_MIN_ROTATION_PLAYERS)} to ${String(FULL_COURT_MAX_ROTATION_PLAYERS)} minute targets`,
-      );
-    }
-    const total = Object.values(rotation.minuteTargets).reduce((sum, minutes) => sum + minutes, 0);
-    if (total !== FULL_COURT_MINUTE_TOTAL) {
-      addIssue(
-        context,
-        ['minuteTargets'],
-        `minute targets must total ${String(FULL_COURT_MINUTE_TOTAL)}`,
-      );
-    }
-    if (hasDuplicates(rotation.startingFive)) {
-      addIssue(context, ['startingFive'], 'starters must be unique');
-    }
-    if (rotation.closingFive !== undefined && hasDuplicates(rotation.closingFive)) {
-      addIssue(context, ['closingFive'], 'closers must be unique');
-    }
-    const requireTargets = (
-      players: readonly string[],
-      path: 'startingFive' | 'closingFive',
-      label: 'starter' | 'closer',
-    ): void => {
-      for (const playerId of players) {
-        const minutes = Object.hasOwn(rotation.minuteTargets, playerId)
-          ? rotation.minuteTargets[playerId]
-          : undefined;
-        if (minutes === undefined) {
-          addIssue(context, [path], `${label} ${playerId} is missing a minute target`);
-        } else if (minutes <= 0) {
-          addIssue(context, [path], `${label} ${playerId} requires positive minutes`);
-        }
-      }
-    };
-    requireTargets(rotation.startingFive, 'startingFive', 'starter');
-    if (rotation.closingFive !== undefined) {
-      requireTargets(rotation.closingFive, 'closingFive', 'closer');
-    }
-  });
-
-const fullCourtClosingLineupRuleSchema = z.object({
+}const fullCourtClosingLineupRuleSchema = z.object({
   ruleId: z.string().trim().min(1).max(FULL_COURT_MAX_RULE_ID_LENGTH),
   kind: z.literal('closing-lineup'),
   secondsRemainingMax: z.number().int().min(0).max(FULL_COURT_REGULATION_SECONDS),
@@ -154,11 +50,7 @@ export const fullCourtCoachingRuleSchema = z.discriminatedUnion('kind', [
   fullCourtClosingLineupRuleSchema,
   fullCourtFoulTroubleRuleSchema,
 ]);
-export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;
-export type FullCourtClosingLineupRule = z.infer<typeof fullCourtClosingLineupRuleSchema>;
-export type FullCourtFoulTroubleRule = z.infer<typeof fullCourtFoulTroubleRuleSchema>;
-
-export const fullCourtCoachingRulesSchema = z
+export type FullCourtCoachingRule = z.infer<typeof fullCourtCoachingRuleSchema>;export const fullCourtCoachingRulesSchema = z
   .array(fullCourtCoachingRuleSchema)
   .max(FULL_COURT_MAX_COACHING_RULES)
   .superRefine((rules, context) => {
@@ -183,13 +75,7 @@ export const fullCourtCoachingRulesSchema = z
         );
       }
     });
-  });
-
-export const FULL_COURT_INTERFACE_LEVELS = ['quick', 'remix', 'mastermind'] as const;
-export const fullCourtInterfaceLevelSchema = z.enum(FULL_COURT_INTERFACE_LEVELS);
-export type FullCourtInterfaceLevel = z.infer<typeof fullCourtInterfaceLevelSchema>;
-
-export const fullCourtOffensiveHierarchySchema = z
+  });export const fullCourtOffensiveHierarchySchema = z
   .object({
     primaryPlayerId: playerRefSchema.optional(),
     secondaryPlayerId: playerRefSchema.optional(),
@@ -251,21 +137,3 @@ export const fullCourtOffensiveHierarchySchema = z
     }
   });
 export type FullCourtOffensiveHierarchy = z.infer<typeof fullCourtOffensiveHierarchySchema>;
-
-export const fullCourtCoachingPlanSchema = z.object({
-  schemaVersion: z.literal(FULL_COURT_COACHING_SCHEMA_VERSION),
-  tactics: fullCourtTacticsSchema,
-  rotation: fullCourtRotationSchema.optional(),
-  units: fullCourtNamedUnitsSchema.optional(),
-  rules: fullCourtCoachingRulesSchema.optional(),
-  hierarchy: fullCourtOffensiveHierarchySchema.optional(),
-  staggerStars: z.boolean().optional(),
-  interfaceLevel: fullCourtInterfaceLevelSchema.optional(),
-});
-export type FullCourtCoachingPlan = z.infer<typeof fullCourtCoachingPlanSchema>;
-
-export const FULL_COURT_DEFAULT_COACHING_PLAN: FullCourtCoachingPlan =
-  fullCourtCoachingPlanSchema.parse({
-    schemaVersion: FULL_COURT_COACHING_SCHEMA_VERSION,
-    tactics: FULL_COURT_DEFAULT_TACTICS,
-  });

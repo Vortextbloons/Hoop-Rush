@@ -35,8 +35,6 @@ export const universeGameLargestDeficitSchema = z.object({
   home: _nonnegativeInt,
   away: _nonnegativeInt,
 });
-export type UniverseGameLargestDeficit = z.infer<typeof universeGameLargestDeficitSchema>;
-
 export const universeInjuryEventSchema = z.object({
   eventId: z.string().min(1).max(96),
   seasonKey: seasonKeySchema,
@@ -213,4 +211,3 @@ export const universeAwardsLockSchema = z.object({
   winners: z.array(universeAwardWinnerSchema).max(8),
   honorTeams: z.array(universeHonorTeamSchema).max(12),
 });
-export type UniverseAwardsLock = z.infer<typeof universeAwardsLockSchema>;

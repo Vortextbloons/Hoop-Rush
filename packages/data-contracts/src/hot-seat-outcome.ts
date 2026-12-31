@@ -26,8 +26,6 @@ export const universeReceiptSchema = z.object({
   detail: z.string().min(1).max(320),
   stat: z.string().min(1).max(80),
 });
-export type UniverseReceipt = z.infer<typeof universeReceiptSchema>;
-
 export const hotSeatScoreComponentSchema = z.object({
   id: z.string().min(1).max(64),
   label: z.string().min(1).max(96),

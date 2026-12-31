@@ -90,34 +90,7 @@ export function usagePossessions(
 }
 export function usagePct(playerPossessions: number, teamPossessions: number): string {
   return teamPossessions <= 0 ? '—' : percentOneDecimal(playerPossessions / teamPossessions);
-}
-export function usageSharePct(
-  row: {
-    readonly minutes: number;
-    readonly fga: number;
-    readonly fta: number;
-    readonly turnovers: number;
-  },
-  teamRows: readonly {
-    readonly minutes: number;
-    readonly fga: number;
-    readonly fta: number;
-    readonly turnovers: number;
-  }[],
-): string {
-  if (row.minutes <= 0) return '—';
-  const teamMinutes = teamRows.reduce((sum, line) => sum + line.minutes, 0);
-  const teamPossessions = teamRows.reduce(
-    (sum, line) => sum + usagePossessions(line.fga, line.fta, line.turnovers),
-    0,
-  );
-  if (teamMinutes <= 0 || teamPossessions <= 0) return '—';
-  const playerPossessions = usagePossessions(row.fga, row.fta, row.turnovers);
-  return percentOneDecimal(
-    (playerPossessions * (teamMinutes / 5)) / (row.minutes * teamPossessions),
-  );
-}
-export function perGameText(total: number, games: number): string {
+}export function perGameText(total: number, games: number): string {
   return oneDecimal(total / Math.max(1, games));
 }
 export interface FormatSignedOptions {

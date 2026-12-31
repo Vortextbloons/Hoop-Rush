@@ -1,8 +1,4 @@
-import type {
-  CapRushBoxParticipant,
-  HavocParticipantLine,
-  PlayerBoxScore,
-} from '@hoop-rush/data-contracts';
+import type { CapRushBoxParticipant, HavocParticipantLine, PlayerBoxScore } from '@hoop-rush/data-contracts';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 
 type PlayerBoxLine = Pick<

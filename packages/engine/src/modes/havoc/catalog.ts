@@ -1,12 +1,4 @@
-import type {
-  HavocAdaptedCandidate,
-  HavocCatalog,
-  HavocCatalogSource,
-  HavocEffectiveProfile,
-  HavocPlayerProfile,
-  SeasonDraftCandidate,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
+import type { HavocAdaptedCandidate, HavocCatalog, HavocCatalogSource, HavocEffectiveProfile, HavocPlayerProfile, SeasonDraftCandidate, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 import { havocCatalogSourceSchema } from '@hoop-rush/data-contracts';
 
 export function copyHavocEffectiveProfile(profile: HavocEffectiveProfile): HavocEffectiveProfile {

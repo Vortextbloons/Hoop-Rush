@@ -37,22 +37,6 @@ export const reconstructionRowSchema = z.object({
   statsSource: z.string(),
 });
 export type ReconstructionRow = z.infer<typeof reconstructionRowSchema>;
-
-export const RECONSTRUCTION_FEATURE_NAMES = [
-  'ftRatio',
-  'ftPctShrunk',
-  'rel2pPct',
-  'fgaPer36',
-  'ftaPerFga',
-  'astPer36',
-  'isGuard',
-  'isCenter',
-  'heightInches',
-  'weightLbs',
-  'age',
-  'seasonIndex',
-] as const;
-
 export interface RawFeatures {
   ftRatio: number;
   ftPctShrunk: number;

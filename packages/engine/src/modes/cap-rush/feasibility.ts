@@ -1,10 +1,5 @@
 import type { CapRushCard, CapRushDraftPick, Position } from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_HARD_LIMIT_DOLLARS,
-  CAP_RUSH_OFFER_RECIPE,
-  CAP_RUSH_OFFER_SIZE,
-  POSITIONS,
-} from '@hoop-rush/data-contracts';
+import { CAP_RUSH_HARD_LIMIT_DOLLARS, CAP_RUSH_OFFER_RECIPE, CAP_RUSH_OFFER_SIZE, POSITIONS } from '@hoop-rush/data-contracts';
 import type { SlotSalaryOption } from '../shared/catalog.ts';
 import type { CapRushCatalogIndex } from './catalog.ts';
 import { CapRushCatalogCoverageError } from './errors.ts';

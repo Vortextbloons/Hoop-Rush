@@ -1,8 +1,4 @@
-import type {
-  CapRushApronFact,
-  CapRushMultiplayerLockedInputs,
-  HavocTeamInput,
-} from '@hoop-rush/data-contracts';
+import type { CapRushApronFact, CapRushMultiplayerLockedInputs, HavocTeamInput } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_RULES_VERSION } from '@hoop-rush/data-contracts';
 import type { ApronRuntimeHooks } from '../../../sim/apron-runtime.ts';
 import { capRushApronRuntimeFor, type CapRushApronRuntime } from '../apron-runtime.ts';

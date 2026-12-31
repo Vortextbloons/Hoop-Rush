@@ -1,22 +1,10 @@
-import type {
-  FranchiseId,
-  UniverseDraftAsset,
-  UniverseState,
-  UniverseTradeMarketWindow,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseDraftAsset, UniverseState, UniverseTradeMarketWindow, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import type { TeamTradeEvaluation } from '../trade/gm.ts';
 import { tradeDestinationIndex, tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { universePatienceAfterTeamMove } from './patience.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';
-import {
-  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
-  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
-  _neutralTradeRatiosForIndex,
-  universeTeamTradeAcceptanceForIndex,
-  universeTradeRosterBoundsForPhase,
-} from './trade-tools.ts';
+import { UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, _neutralTradeRatiosForIndex, universeTeamTradeAcceptanceForIndex, universeTradeRosterBoundsForPhase } from './trade-tools.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId } from './seeds.ts';
 import { round1 } from './util.ts';

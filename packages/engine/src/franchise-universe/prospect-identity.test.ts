@@ -1,60 +1,15 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  franchiseIdSchema,
-  universePlayerIdentitySchema,
-  universeProspectSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
-  type UniversePlayer,
-  type UniversePlayerSeasonStats,
-  type UniverseState,
-  type Seed,
-  type TradeProposal,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, universePlayerIdentitySchema, universeProspectSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniversePlayer, type UniversePlayerSeasonStats, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate } from '@hoop-rush/test-fixtures';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
-import {
-  classStrengthOffsetFor,
-  createUniverseProspect,
-  createUniverseProspectClass,
-} from './player-factory.ts';
+import { classStrengthOffsetFor, createUniverseProspect, createUniverseProspectClass } from './player-factory.ts';
 import { ORIGIN_PATH_DEFINITIONS } from '../prospect-gen/backgrounds.ts';
-import {
-  advanceUniverseProgression,
-  createSyntheticUniversePlayer,
-  evaluateUniverseDraftTrade,
-  executeUniverseDraftTrade,
-  generateUniverseProspects,
-  generateUniverseUdfaProspects,
-  historicalDraftYears,
-  universeDraftBoard,
-  universeUdfaMinimumDollars,
-  inviteUniverseSummerLeague,
-  revealUniverseLottery,
-  runUniverseDraft,
-  scoutUniverseProspect,
-  scoutReportFor,
-  signUniverseUdfa,
-  simulateUniverseDraftPicks,
-  startUniverseDraft,
-  type UniverseInitialTeam,
-} from './index.ts';
+import { advanceUniverseProgression, createSyntheticUniversePlayer, evaluateUniverseDraftTrade, executeUniverseDraftTrade, generateUniverseProspects, generateUniverseUdfaProspects, historicalDraftYears, universeDraftBoard, universeUdfaMinimumDollars, inviteUniverseSummerLeague, revealUniverseLottery, runUniverseDraft, scoutUniverseProspect, scoutReportFor, signUniverseUdfa, simulateUniverseDraftPicks, startUniverseDraft, type UniverseInitialTeam } from './index.ts';
 import { UNIVERSE_TWO_WAY_SALARY_DOLLARS, rosterCountsForTeam } from './roster.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 import { createUniverseBaseState } from './state.ts';
 import { seasonKeyForYear } from './util.ts';
-import {
-  careerFactsForCandidate,
-  deriveHistoricalIdentity,
-  historicalSchemaIdentityFor,
-  injuryRiskMultiplier,
-  workEthicGrowthMultiplier,
-  type HistoricalCareerFacts,
-} from './prospect-identity.ts';
+import { careerFactsForCandidate, deriveHistoricalIdentity, historicalSchemaIdentityFor, injuryRiskMultiplier, workEthicGrowthMultiplier, type HistoricalCareerFacts } from './prospect-identity.ts';
 import { toUniverseHistoricalPlayer } from './variants/hot-seat/scenarios/players.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');

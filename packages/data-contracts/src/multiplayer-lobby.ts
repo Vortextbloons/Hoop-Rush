@@ -1,17 +1,7 @@
 import { z } from 'zod';
-import {
-  fixedFiveVersionLocksSchema,
-  fixedFiveRoomModeSchema,
-  fixedFiveSourceModeSchema,
-} from './fixed-five-multiplayer.ts';
-import {
-  havocMultiplayerVariantSchema,
-  havocMultiplayerVersionLocksSchema,
-} from './havoc-multiplayer.ts';
-import {
-  capRushMultiplayerVariantSchema,
-  capRushMultiplayerVersionLocksSchema,
-} from './cap-rush-multiplayer-versions.ts';
+import { fixedFiveVersionLocksSchema, fixedFiveRoomModeSchema, fixedFiveSourceModeSchema } from './fixed-five-multiplayer.ts';
+import { havocMultiplayerVariantSchema, havocMultiplayerVersionLocksSchema } from './havoc-multiplayer.ts';
+import { capRushMultiplayerVariantSchema, capRushMultiplayerVersionLocksSchema } from './cap-rush-multiplayer-versions.ts';
 
 export const multiplayerRoomSyncSchema = z.object({
   room: z.record(z.string(), z.unknown()),

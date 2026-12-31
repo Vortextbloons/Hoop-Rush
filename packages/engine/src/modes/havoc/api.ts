@@ -1,18 +1,4 @@
-import type {
-  HavocCatalog,
-  HavocComparison,
-  HavocDraftOffer,
-  HavocGameResult,
-  HavocLockedInputs,
-  HavocMutationDefinition,
-  HavocMutationId,
-  HavocRunState,
-  HavocVariant,
-  OpponentBracket,
-  EraSimulationProfile,
-  Position,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { HavocCatalog, HavocComparison, HavocGameResult, HavocLockedInputs, HavocMutationDefinition, HavocRunState, HavocVariant, OpponentBracket, EraSimulationProfile, Position } from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
 
 export class HavocCatalogCoverageError extends Error {
@@ -30,25 +16,7 @@ export interface HavocDraftEnvironment {
   readonly rngFactory: (seed: string) => Rng;
   readonly definitions: readonly HavocMutationDefinition[];
   readonly catalog?: HavocCatalog;
-}
-
-export interface GenerateHavocOfferInput {
-  readonly catalog: HavocCatalog;
-  readonly runSeed: Seed;
-  readonly round: number;
-  readonly slot: Position;
-  readonly offerIndex: number;
-  readonly draftedClaimKeys: readonly string[];
-  readonly rerollUsed: boolean;
-  readonly ownedTeamExclusiveMutationIds?: readonly HavocMutationId[];
-}
-
-export type GenerateHavocOffer = (
-  input: GenerateHavocOfferInput,
-  environment: HavocDraftEnvironment,
-) => HavocDraftOffer;
-
-export interface HavocLockSources {
+}export interface HavocLockSources {
   readonly bracket: OpponentBracket;
   readonly profile: EraSimulationProfile;
 }

@@ -1,32 +1,5 @@
-import type {
-  BracketOpponent,
-  EraSimulationProfile,
-  HavocDraftPick,
-  HavocFrozenOpponent,
-  HavocLockedInputs,
-  HavocParticipant,
-  HavocPlayerProfile,
-  HavocScheduleEntry,
-  HavocSourcePlayer,
-  HavocTeamInput,
-  HavocVersionSet,
-  OpponentBracket,
-  Position,
-  Seed,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_SCHEMA_VERSION,
-  POSITIONS,
-  havocInstanceIdSchema,
-  havocInstanceSeed,
-  havocLockedInputsSchema,
-  havocPlayerProfileSchema,
-  havocSourcePlayerSchema,
-  havocTeamInputSchema,
-  slotGroupOf,
-  summaryRatingsOfRatings,
-} from '@hoop-rush/data-contracts';
+import type { BracketOpponent, EraSimulationProfile, HavocDraftPick, HavocFrozenOpponent, HavocLockedInputs, HavocParticipant, HavocPlayerProfile, HavocScheduleEntry, HavocSourcePlayer, HavocTeamInput, HavocVersionSet, OpponentBracket, Position, Seed, SimulationPlayer } from '@hoop-rush/data-contracts';
+import { HAVOC_SCHEMA_VERSION, POSITIONS, havocInstanceIdSchema, havocInstanceSeed, havocLockedInputsSchema, havocPlayerProfileSchema, havocSourcePlayerSchema, havocTeamInputSchema, slotGroupOf, summaryRatingsOfRatings } from '@hoop-rush/data-contracts';
 import { copyHavocEffectiveProfile, copyHavocPlayerProfile } from './catalog.ts';
 import { applyHavocMutationPackage } from './transform.ts';
 

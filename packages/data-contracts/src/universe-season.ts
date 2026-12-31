@@ -2,27 +2,12 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import {
-  lotteryRevealEntrySchema,
-  pickConveyanceSchema,
-  resolvedLotteryPickSchema,
-  scoutingLevelSchema,
-} from './draft-lab.ts';
+import { lotteryRevealEntrySchema, pickConveyanceSchema, resolvedLotteryPickSchema, scoutingLevelSchema } from './draft-lab.ts';
 import { leaguePlayoffFinishSchema, leaguePlayoffSeriesSchema } from './league-playoffs.ts';
-import {
-  UNIVERSE_MAX_INJURY_GAMES,
-  universeInjurySeveritySchema,
-  universeRecentLoadSchema,
-} from './universe-health.ts';
+import { UNIVERSE_MAX_INJURY_GAMES, universeInjurySeveritySchema, universeRecentLoadSchema } from './universe-health.ts';
 import { _assetIdSchema, _idString, _nonnegativeInt, _shortName } from './universe-core.ts';
 import { universeProspectSchema } from './universe-roster.ts';
-import {
-  universeAwardWinnerSchema,
-  universeAwardsLockSchema,
-  universeGameSummarySchema,
-  universeHonorTeamSchema,
-  universePlayerSeasonStatsSchema,
-} from './universe-game.ts';
+import { universeAwardWinnerSchema, universeAwardsLockSchema, universeGameSummarySchema, universeHonorTeamSchema, universePlayerSeasonStatsSchema } from './universe-game.ts';
 
 export const universePlayerHealthSchema = z.object({
   playerId: playerIdSchema,

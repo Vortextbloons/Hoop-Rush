@@ -1,22 +1,5 @@
-import type {
-  CapRushMultiplayerAuction,
-  CapRushMultiplayerCommandRejectionCode,
-  CapRushMultiplayerMarket,
-  CapRushMultiplayerRecruitment,
-  CapRushMultiplayerRound,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerSeatRecruitment,
-  CapRushMultiplayerSigning,
-  Position,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MULTIPLAYER_AUCTION_MS,
-  CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS,
-  CAP_RUSH_MULTIPLAYER_MIN_EXTENSION_MS,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  POSITIONS,
-  capRushMultiplayerAutoSignPrioritySeed,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerAuction, CapRushMultiplayerCommandRejectionCode, CapRushMultiplayerMarket, CapRushMultiplayerRecruitment, CapRushMultiplayerRound, CapRushMultiplayerSeatId, CapRushMultiplayerSeatRecruitment, CapRushMultiplayerSigning, Position } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MULTIPLAYER_AUCTION_MS, CAP_RUSH_MULTIPLAYER_BID_INCREMENT_DOLLARS, CAP_RUSH_MULTIPLAYER_MIN_EXTENSION_MS, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, POSITIONS, capRushMultiplayerAutoSignPrioritySeed } from '@hoop-rush/data-contracts';
 import { createRng } from '../../../sim/rng.ts';
 import { capRushMultiplayerCompletionFeasible } from './joint-feasibility.ts';
 import { capRushMultiplayerMarketPlayerOf } from './market.ts';
@@ -456,27 +439,4 @@ export function capRushMultiplayerRecruitmentComplete(
 ): boolean {
   const round = lastRound(recruitment);
   return round.index === POSITIONS.length - 1 && round.status === 'complete';
-}
-
-export function capRushMultiplayerActiveRound(
-  recruitment: CapRushMultiplayerRecruitment,
-): CapRushMultiplayerRound {
-  return lastRound(recruitment);
-}
-
-export function capRushMultiplayerNextDeadline(
-  recruitment: CapRushMultiplayerRecruitment,
-): { readonly cursor: string; readonly atIso: string } | null {
-  const round = lastRound(recruitment);
-  if (round.status !== 'bidding') return null;
-  let earliest: CapRushMultiplayerAuction | null = null;
-  for (const auction of round.auctions) {
-    if (auction.status !== 'open') continue;
-    if (earliest === null || auction.endsAtIso < earliest.endsAtIso) earliest = auction;
-  }
-  if (earliest === null) return null;
-  return {
-    cursor: `auction:${String(round.index)}:${earliest.playerId}`,
-    atIso: earliest.endsAtIso,
-  };
 }

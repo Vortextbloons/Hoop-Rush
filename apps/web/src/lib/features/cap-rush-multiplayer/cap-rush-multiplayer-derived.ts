@@ -1,8 +1,4 @@
-import type {
-  CapRushLeagueGame,
-  CapRushMultiplayerLockedInputs,
-  CapRushMultiplayerSeatId,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLeagueGame, CapRushMultiplayerLockedInputs, CapRushMultiplayerSeatId } from '@hoop-rush/data-contracts';
 import { capRushMultiplayerSeatRecord, capRushMultiplayerStandings } from '@hoop-rush/engine';
 
 type SeatRecord = ReturnType<typeof capRushMultiplayerSeatRecord>;

@@ -1,10 +1,6 @@
 import type { RewriteCatalog, SeasonDraftCatalog, SeasonKey } from '@hoop-rush/data-contracts';
 import { franchiseAbbreviation } from '@hoop-rush/data-contracts';
-import type {
-  UniverseHistoricalCatalog,
-  UniverseHistoricalPlayer,
-  UniverseHistoricalSeason,
-} from './types.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer, UniverseHistoricalSeason } from './types.ts';
 
 const MODERN_CONFERENCE: Readonly<Record<string, 'east' | 'west'>> = {
   hawks: 'east',
@@ -133,15 +129,4 @@ export function historicalCatalogFromDraftCatalog(
     dataVersion: catalog.dataVersion,
     seasons: seasons.sort((a, b) => a.seasonKey.localeCompare(b.seasonKey)),
   };
-}
-
-export function historicalPlayerByName(
-  season: UniverseHistoricalSeason,
-  displayName: string,
-): UniverseHistoricalPlayer | undefined {
-  for (const team of season.teams) {
-    const player = team.roster.find((candidate) => candidate.displayName === displayName);
-    if (player !== undefined) return player;
-  }
-  return undefined;
 }

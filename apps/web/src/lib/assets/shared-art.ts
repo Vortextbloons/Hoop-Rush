@@ -1,12 +1,7 @@
 import type { FaceIndexEntry, HoopRushManifest, PeakPlayerSeason } from '@hoop-rush/data-contracts';
 import { getManifest } from '#lib/data.js';
 import { cachedAssets } from './cached-assets.js';
-import {
-  playerFaces,
-  resolvePlayerFace,
-  type PlayerFaceIndex,
-  type PlayerFaceLookupQuery,
-} from './player-face-lookup.js';
+import { playerFaces, resolvePlayerFace, type PlayerFaceIndex, type PlayerFaceLookupQuery } from './player-face-lookup.js';
 
 export const HEADSHOT_STALL_TIMEOUT_MS = 2500;
 

@@ -1,8 +1,4 @@
-import {
-  franchiseAbbreviation,
-  resolveEraTeamIdentity,
-  type HoopRushManifest,
-} from '@hoop-rush/data-contracts';
+import { franchiseAbbreviation, resolveEraTeamIdentity, type HoopRushManifest } from '@hoop-rush/data-contracts';
 
 /** Public display name for the multi-variant franchise mode (route id `franchise-universe`). */
 export const FRANCHISE_UNIVERSE_NAME = 'Franchise Universe';

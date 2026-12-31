@@ -1,20 +1,5 @@
-import type {
-  ContentHash,
-  FixedFiveCommand,
-  FixedFiveCompetitionResult,
-  FixedFiveLineupEntry,
-  FixedFiveVersionLocks,
-  GameResult,
-  GameSimulationInput,
-  GameTapeEvent,
-  Seed,
-} from '@hoop-rush/data-contracts';
-import {
-  canonicalJson,
-  canonicalJsonData,
-  contentHashSchema,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { ContentHash, FixedFiveCommand, FixedFiveCompetitionResult, FixedFiveLineupEntry, FixedFiveVersionLocks, GameResult, GameSimulationInput, GameTapeEvent, Seed } from '@hoop-rush/data-contracts';
+import { canonicalJson, canonicalJsonData, contentHashSchema, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { gameDigest64 } from '../../sim/digests.ts';
 export interface FixedFiveDigestInput {
   rootSeed: Seed;

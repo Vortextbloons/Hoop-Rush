@@ -1,9 +1,4 @@
-import {
-  UNIVERSE_DEMAND_STAGES,
-  type UniverseDemandStage,
-  type SimulationRatings,
-  type SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DEMAND_STAGES, type UniverseDemandStage, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
 import { clamp, round1 } from '../../domain/math.ts';
 
 /**

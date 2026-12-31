@@ -68,12 +68,6 @@ export interface CapRushMultiplayerAchievementFacts {
   headToHead: readonly CapRushHeadToHeadGameFact[];
   finals: CapRushFinalsFact | null;
 }
-
-export type MultiplayerAchievementFacts =
-  | { kind: 'series'; series: SeriesAchievementFacts }
-  | { kind: 'shared-season'; season: SharedSeasonAchievementFacts }
-  | { kind: 'cap-rush'; capRush: CapRushMultiplayerAchievementFacts };
-
 const UPSET_OVR_GAP = 6;
 const AVERAGE_COMPARISON_EPSILON = 1e-9;
 const MONEYBALL_SPEND_GAP_DOLLARS = 20_000_000;
@@ -288,17 +282,4 @@ export function evaluateCapRushMultiplayerAchievements(
   }
 
   return achievements;
-}
-
-export function evaluateMultiplayerAchievements(
-  facts: MultiplayerAchievementFacts,
-): MultiplayerAchievement[] {
-  switch (facts.kind) {
-    case 'series':
-      return evaluateSeriesAchievements(facts.series);
-    case 'shared-season':
-      return evaluateSharedSeasonAchievements(facts.season);
-    case 'cap-rush':
-      return evaluateCapRushMultiplayerAchievements(facts.capRush);
-  }
 }

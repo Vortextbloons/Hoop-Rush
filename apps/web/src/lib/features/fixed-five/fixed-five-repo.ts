@@ -1,10 +1,6 @@
 import type { FixedFiveRepository } from '@hoop-rush/persistence';
 import { getPersistence } from '#lib/persistence.js';
-import {
-  profileRepository,
-  selectedProfile,
-  withRepositoryHooks,
-} from '#lib/features/profile/profile.js';
+import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/features/profile/profile.js';
 import { loadFixedFiveMembership } from './fixed-five-identity';
 
 const baseRepository = getPersistence().fixedFiveRepository;

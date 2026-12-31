@@ -1,18 +1,7 @@
-import type {
-  UniverseGameSummary,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniverseGameSummary, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { universeScheduleForState } from '@hoop-rush/engine';
-import {
-  buildSeasonCalendarModel,
-  type SeasonCalendarGame,
-  type SeasonCalendarMonth,
-} from '#lib/components/basketball/season-calendar.ts';
-import {
-  formatSeasonShortDateFromDate,
-  seasonCalendarDateFromKey,
-} from '#lib/season-calendar-dates.js';
+import { buildSeasonCalendarModel, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
+import { formatSeasonShortDateFromDate, seasonCalendarDateFromKey } from '#lib/season-calendar-dates.js';
 import { teamIdentityOf } from './universe-presentation.ts';
 
 /**

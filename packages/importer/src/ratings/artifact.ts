@@ -1,11 +1,5 @@
 import { join } from 'node:path';
-import {
-  RATINGS_VERSION,
-  COHORT_NORMALIZATION_VERSION,
-  RATING_MODEL_VERSION,
-  ratingsModelArtifactSchema,
-  type RatingsModelArtifact,
-} from '@hoop-rush/data-contracts';
+import { RATINGS_VERSION, COHORT_NORMALIZATION_VERSION, RATING_MODEL_VERSION, ratingsModelArtifactSchema, type RatingsModelArtifact } from '@hoop-rush/data-contracts';
 import { fileExists, readJson } from '../json.ts';
 import { PUBLIC_DATA } from '../config.ts';
 export const DEFAULT_RATINGS_MODEL_ARTIFACT: RatingsModelArtifact = {

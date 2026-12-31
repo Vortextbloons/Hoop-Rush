@@ -1,11 +1,4 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  type UniversePlayer,
-  type UniverseSeasonArchive,
-  type UniverseState,
-  type PlayerId,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, type UniversePlayer, type UniverseSeasonArchive, type UniverseState, type PlayerId } from '@hoop-rush/data-contracts';
 import { contractSalaryScheduleDollars } from '../../offseason/index.ts';
 import { awardUniverseBadge } from '../badges.ts';
 import { carryOverUniverseHealthForNewSeason } from '../health.ts';

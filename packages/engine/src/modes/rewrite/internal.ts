@@ -1,22 +1,7 @@
-import {
-  type RewriteLeagueTeam,
-  type LeaguePlayoffFinish,
-  type RewritePlayer,
-  type RewriteRunState,
-  type RewriteScenario,
-} from '@hoop-rush/data-contracts';
+import { type RewriteLeagueTeam, type LeaguePlayoffFinish, type RewritePlayer, type RewriteRunState, type RewriteScenario } from '@hoop-rush/data-contracts';
 import { clamp, round1, round2 } from '../../domain/math.ts';
-import {
-  playoffHomeTeamIdOf,
-  seriesWinnerOf,
-  seriesWinsOf,
-  winsNeededForBestOf,
-} from '../../league/playoffs.ts';
-import {
-  leagueGameStrain,
-  leagueInjuryProbability,
-  recoverLeagueFatigue,
-} from '../../league/health.ts';
+import { playoffHomeTeamIdOf, seriesWinnerOf, seriesWinsOf, winsNeededForBestOf } from '../../league/playoffs.ts';
+import { leagueGameStrain, leagueInjuryProbability, recoverLeagueFatigue } from '../../league/health.ts';
 import { cpuRotationFor, minutesBaselineOf, overallOfPlayer } from '../../league/rotation.ts';
 import { computeLeagueStandings } from '../../league/season.ts';
 import { teamRecordOfGames } from '../../league/standings.ts';

@@ -1,43 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  UNIVERSE_MAX_HISTORY_SEASONS,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  commandIdSchema,
-  franchiseIdSchema,
-  universeStateSchema,
-  universeSetupSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
-  type UniverseCommand,
-  type UniverseState,
-  type UniverseSetup,
-  type Position,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_HISTORY_SEASONS, UNIVERSE_MIN_ROSTER_SIZE, commandIdSchema, franchiseIdSchema, universeStateSchema, universeSetupSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniverseCommand, type UniverseState, type UniverseSetup, type Position, type Seed } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  applyUniverseCommand,
-  applyHotSeatPostseasonAssessment,
-  archiveUniverseSeason,
-  buildHotSeatOutcomeView,
-  collectUniverseRunMetrics,
-  createHotSeatScenarioState,
-  createUniverseState,
-  emptySeasonState,
-  freezeCompletedHotSeatOutcome,
-  isUngradedUniverseRun,
-  listUniverseStartingSeasons,
-  universeRunVariantOf,
-  projectUniverseStorySparks,
-  seasonKeyForYear,
-  type UniverseCommandEnvironment,
-  type UniverseHistoricalCatalog,
-  type UniverseHistoricalPlayer,
-} from './index.ts';
+import { applyUniverseCommand, applyHotSeatPostseasonAssessment, archiveUniverseSeason, buildHotSeatOutcomeView, collectUniverseRunMetrics, createHotSeatScenarioState, createUniverseState, emptySeasonState, freezeCompletedHotSeatOutcome, isUngradedUniverseRun, listUniverseStartingSeasons, universeRunVariantOf, projectUniverseStorySparks, seasonKeyForYear, type UniverseCommandEnvironment, type UniverseHistoricalCatalog, type UniverseHistoricalPlayer } from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('universe-engine-test'));
 const NOW = '2026-01-01T00:00:00.000Z';

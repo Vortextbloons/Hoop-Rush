@@ -1,10 +1,4 @@
-import type {
-  UniverseGameBoxScoreLine,
-  UniverseGameSummary,
-  UniverseStandingRowView,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniverseGameBoxScoreLine, UniverseGameSummary, UniverseStandingRowView, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { teamOf } from './universe-presentation-teams.js';
 import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.ts';
 import { buildUniverseCalendar, type UniverseCalendarGame } from './universe-calendar.js';

@@ -1,27 +1,12 @@
-import {
-  HavocSession,
-  type HavocRunnerPort,
-  type HavocRunRepositoryPort,
-  type HavocService,
-} from '@hoop-rush/application/havoc';
-import {
-  idSchema,
-  type EraSimulationProfile,
-  type HoopRushManifest,
-  type OpponentBracket,
-  type SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
+import { HavocSession, type HavocRunnerPort, type HavocRunRepositoryPort, type HavocService } from '@hoop-rush/application/havoc';
+import { idSchema, type EraSimulationProfile, type HoopRushManifest, type OpponentBracket, type SeasonDraftCatalog } from '@hoop-rush/data-contracts';
 import { getManifest } from '#lib/data.js';
 import { newRequestId, newSeasonId, seasonRootSeed } from '#lib/ids.js';
 import { getPersistence } from '#lib/persistence.js';
 import { loadRunPreamble } from '#lib/run-preamble.js';
 import { loadDraftCatalog } from '#lib/data-assets.js';
 import { HavocRunner } from './havoc-runner';
-import {
-  profileRepository,
-  selectedProfile,
-  withRepositoryHooks,
-} from '#lib/features/profile/profile.js';
+import { profileRepository, selectedProfile, withRepositoryHooks } from '#lib/features/profile/profile.js';
 
 export interface CreateHavocServiceOptions {
   repository?: HavocRunRepositoryPort;

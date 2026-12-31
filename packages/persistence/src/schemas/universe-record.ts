@@ -1,16 +1,5 @@
 import { z } from 'zod';
-import {
-  UNIVERSE_STATE_SCHEMA_VERSION,
-  franchiseIdSchema,
-  hotSeatFrozenOutcomeSchema,
-  hotSeatGradeSchema,
-  universePhaseSchema,
-  hotSeatScenarioIdSchema,
-  universeStateSchema,
-  universeStatusSchema,
-  universeRunVariantSchema,
-  seasonKeySchema,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_STATE_SCHEMA_VERSION, franchiseIdSchema, hotSeatFrozenOutcomeSchema, hotSeatGradeSchema, universePhaseSchema, hotSeatScenarioIdSchema, universeStateSchema, universeStatusSchema, universeRunVariantSchema, seasonKeySchema } from '@hoop-rush/data-contracts';
 
 const idString = z.string().min(1).max(64);
 const isoDateTime = z.string().min(1).max(64);

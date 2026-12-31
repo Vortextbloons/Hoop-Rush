@@ -1,21 +1,6 @@
-import type {
-  UniverseGameBoxScoreLine,
-  UniverseGameSummary,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
-import {
-  LEADER_BOARD_LIMIT,
-  fallbackAbbreviation,
-  finalizeEntries,
-  sortLeaderDrafts,
-  teamMaps,
-  type LeaderDraft,
-} from './universe-leaders-core.ts';
-import type {
-  LeaderBoardView,
-  LeaderCategory,
-  LeaderCategoryMeta,
-} from './universe-leaders-meta.ts';
+import type { UniverseGameBoxScoreLine, UniverseGameSummary, UniverseState } from '@hoop-rush/data-contracts';
+import { LEADER_BOARD_LIMIT, fallbackAbbreviation, finalizeEntries, sortLeaderDrafts, teamMaps, type LeaderDraft } from './universe-leaders-core.ts';
+import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta } from './universe-leaders-meta.ts';
 
 function gameHighValue(line: UniverseGameBoxScoreLine, category: LeaderCategory): number | null {
   switch (category) {

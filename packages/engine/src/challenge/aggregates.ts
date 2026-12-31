@@ -1,10 +1,4 @@
-import type {
-  GameResult,
-  PlayerSeasonAggregate,
-  RunAggregates,
-  SimulationPlayer,
-  TeamAggregate,
-} from '@hoop-rush/data-contracts';
+import type { GameResult, PlayerSeasonAggregate, RunAggregates, SimulationPlayer, TeamAggregate } from '@hoop-rush/data-contracts';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 function zeroMadeAttempted() {
   return { made: 0, attempted: 0 };

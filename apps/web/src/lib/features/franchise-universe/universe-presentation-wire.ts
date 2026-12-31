@@ -9,8 +9,6 @@ export const PITCH_DIMENSIONS = [
   { key: 'development', label: 'Development' },
   { key: 'city', label: 'City' },
 ] as const;
-export type PitchDimensionKey = (typeof PITCH_DIMENSIONS)[number]['key'];
-
 export function motivationLabel(motivation: OffseasonMotivation): string {
   switch (motivation) {
     case 'ring-chaser':

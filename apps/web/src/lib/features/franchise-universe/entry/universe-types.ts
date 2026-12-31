@@ -22,13 +22,7 @@ export interface UniverseSetupTeam {
   readonly seasonKey: string;
 }
 
-export type {
-  UniverseFranchiseSetup,
-  UniverseFantasyDraftSetup,
-  UniverseUniverseSetup,
-  UniverseSetup,
-  UniverseSetupKind,
-} from '@hoop-rush/data-contracts';
+export type { UniverseFranchiseSetup, UniverseFantasyDraftSetup, UniverseSetup, UniverseSetupKind } from '@hoop-rush/data-contracts';
 
 export type {
   UniverseDraftPlayer,
@@ -62,10 +56,6 @@ export type UniverseSetupController = Pick<
   UniverseController,
   'busy' | 'error' | 'listStartingSeasons' | 'listDraftPlayers'
 >;
-
-/** Back-compatible name for the setup-component controller surface. */
-export type UniverseControllerLike = UniverseSetupController;
-
 export interface UniverseSetupComponentProps {
   readonly controller: UniverseSetupController;
   onstart: (setup: UniverseSetup, name?: string) => void;

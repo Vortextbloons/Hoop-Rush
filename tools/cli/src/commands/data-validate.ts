@@ -3,39 +3,10 @@ import { readFile, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
 import { validateBracketContent, scheduleInvariants } from '@hoop-rush/engine';
 import { pools, fullCourtHealth } from '@hoop-rush/importer';
-import {
-  eraSimulationProfileSchema,
-  franchiseEraPoolSchema,
-  hoopRushManifestSchema,
-  opponentBracketSchema,
-  playersIndexSchema,
-  rosterDetailsSchema,
-  seasonDraftCatalogSchema,
-  seasonPlayoffProfilesSchema,
-  seasonDraftCatalogIdentityHash,
-  applySeasonPlayoffProfiles,
-  REQUIRED_RATING_KEYS,
-  SELECTION_SCORE_VERSION,
-  COLLECTION_CATALOG_VERSION,
-  COLLECTION_OVERLAY_VERSION,
-  COLLECTION_SPECIALS_VERSION,
-  canonicalJson,
-  capRushRosterMetadataSchema,
-  collectionCatalogSchema,
-  collectionIndexSchema,
-  unavailabilityReasonSchema,
-  POSITIONS,
-  POSITION_NORMALIZATION_VERSION,
-  playableSlotGroups,
-  type HoopRushManifest,
-  type OpponentIndexEntry,
-} from '@hoop-rush/data-contracts';
+import { eraSimulationProfileSchema, franchiseEraPoolSchema, hoopRushManifestSchema, opponentBracketSchema, playersIndexSchema, rosterDetailsSchema, seasonDraftCatalogSchema, seasonPlayoffProfilesSchema, seasonDraftCatalogIdentityHash, applySeasonPlayoffProfiles, REQUIRED_RATING_KEYS, SELECTION_SCORE_VERSION, COLLECTION_CATALOG_VERSION, COLLECTION_OVERLAY_VERSION, COLLECTION_SPECIALS_VERSION, canonicalJson, capRushRosterMetadataSchema, collectionCatalogSchema, collectionIndexSchema, unavailabilityReasonSchema, POSITIONS, POSITION_NORMALIZATION_VERSION, playableSlotGroups, type HoopRushManifest, type OpponentIndexEntry } from '@hoop-rush/data-contracts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { sha256Hex } from '../io.ts';
-import {
-  COLLECTION_SPECIALS,
-  COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION,
-} from '../collection-specials.ts';
+import { COLLECTION_SPECIALS, COLLECTION_SPECIALS_VERSION as AUTHORED_SPECIALS_VERSION } from '../collection-specials.ts';
 interface AuditResult {
   ok: boolean;
   details: string[];

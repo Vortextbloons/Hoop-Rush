@@ -1,8 +1,4 @@
-import type {
-  UniverseGamePlayback,
-  UniverseIncomingTradeOffer,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniverseGamePlayback, UniverseIncomingTradeOffer, UniverseState } from '@hoop-rush/data-contracts';
 import { canOpenFrozenReport } from './universe-presentation.js';
 
 export interface _RevisionCache<T> {

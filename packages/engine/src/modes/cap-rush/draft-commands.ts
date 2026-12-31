@@ -1,9 +1,5 @@
 import type { CapRushCommand, CapRushDraftState } from '@hoop-rush/data-contracts';
-import {
-  rejectCapRushCommand,
-  type CapRushCommandEnvironment,
-  type CapRushCommandOutcome,
-} from './command-outcome.ts';
+import { rejectCapRushCommand, type CapRushCommandEnvironment, type CapRushCommandOutcome } from './command-outcome.ts';
 import { applyCapRushDraftCommand } from './draft-reducer.ts';
 import { applyCapRushPostseasonCommand } from './postseason-reducer.ts';
 import { applyCapRushSeasonCommand } from './season-reducer.ts';

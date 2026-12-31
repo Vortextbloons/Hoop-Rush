@@ -1,9 +1,5 @@
 import { UNIVERSE_TWO_WAY_MAX } from '@hoop-rush/data-contracts';
-import type {
-  UniverseCommandRejection,
-  UniverseState,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniverseCommandRejection, UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
 import { tradeIncomingRefs, validateTrade } from '../trade/legality.ts';
 import { toTradeLeagueIndex } from './projections.ts';
 import { universeHardCapViolationMessage, universeTeamPayrollDollars } from './hard-cap.ts';

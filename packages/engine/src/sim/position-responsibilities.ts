@@ -1,9 +1,4 @@
-import {
-  LINEUP_STRUCTURE,
-  POSITIONS,
-  type Position,
-  type SimulationRatings,
-} from '@hoop-rush/data-contracts';
+import { LINEUP_STRUCTURE, POSITIONS, type Position, type SimulationRatings } from '@hoop-rush/data-contracts';
 import { clamp } from '../domain/math.ts';
 import { ENGINE_CONSTANTS, type PositionResponsibilityModifiers } from './constants.ts';
 export function positionOfSlot(slot: number): Position {

@@ -1,9 +1,4 @@
-import type {
-  PortraitAgeLook,
-  PortraitBuildTag,
-  PortraitEraFilter,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { PortraitAgeLook, PortraitBuildTag, PortraitEraFilter, Position } from '@hoop-rush/data-contracts';
 
 export { clamp, round2, roundTo } from '../domain/math.ts';
 

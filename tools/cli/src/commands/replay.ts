@@ -1,12 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { gameResultDigest, simulateGame } from '@hoop-rush/engine';
 import { createEngineContext } from '@hoop-rush/engine';
-import {
-  gameResultSchema,
-  gameSimulationInputSchema,
-  type GameResult,
-  type GameSimulationInput,
-} from '@hoop-rush/data-contracts';
+import { gameResultSchema, gameSimulationInputSchema, type GameResult, type GameSimulationInput } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { replayReportSchema } from '../report-schemas.ts';
 import { UsageError } from './sim.ts';

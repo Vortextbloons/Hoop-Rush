@@ -1,16 +1,6 @@
-import type {
-  HavocAuditFinding,
-  HavocGameAudit,
-  HavocGameInput,
-  HavocGameResult,
-  HavocGameTape,
-} from '@hoop-rush/data-contracts';
+import type { HavocAuditFinding, HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } from '@hoop-rush/data-contracts';
 import { havocGameResultSchema } from '@hoop-rush/data-contracts';
-import {
-  soloToBattleInput,
-  soloToBattleResult,
-  soloToBattleTape,
-} from '../core/battle-adapters.ts';
+import { soloToBattleInput, soloToBattleResult, soloToBattleTape } from '../core/battle-adapters.ts';
 import { auditHavocBattleGame } from '../core/battle-audit.ts';
 import { havocBattleGameInputDigest } from '../core/battle-digests.ts';
 import { auditHavocSoloIdentity } from './audit-identity.ts';

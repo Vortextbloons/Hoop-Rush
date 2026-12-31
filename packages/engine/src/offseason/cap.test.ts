@@ -1,28 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import type {
-  OffseasonCapSheet,
-  OffseasonContractOption,
-  OffseasonContractType,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CAP_LINE_DOLLARS,
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  OFFSEASON_FULL_MLE_DOLLARS,
-  OFFSEASON_MAX_SALARY_DOLLARS,
-  OFFSEASON_ROOM_EXCEPTION_DOLLARS,
-  OFFSEASON_SECOND_APRON_DOLLARS,
-  OFFSEASON_TAXPAYER_MLE_DOLLARS,
-  OFFSEASON_VETERAN_MINIMUM_DOLLARS,
-} from '@hoop-rush/data-contracts';
-import {
-  buildContractOffer,
-  buildOffseasonCapSheet,
-  evaluateOfferLegality,
-  offseasonPayrollTierFor,
-  rookieScaleDollarsFor,
-  type OffseasonOfferPlayerInfo,
-  type OffseasonOfferViolationCode,
-} from './index.ts';
+import type { OffseasonCapSheet, OffseasonContractOption, OffseasonContractType } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CAP_LINE_DOLLARS, OFFSEASON_FIRST_APRON_DOLLARS, OFFSEASON_FULL_MLE_DOLLARS, OFFSEASON_MAX_SALARY_DOLLARS, OFFSEASON_ROOM_EXCEPTION_DOLLARS, OFFSEASON_SECOND_APRON_DOLLARS, OFFSEASON_TAXPAYER_MLE_DOLLARS, OFFSEASON_VETERAN_MINIMUM_DOLLARS } from '@hoop-rush/data-contracts';
+import { buildContractOffer, buildOffseasonCapSheet, evaluateOfferLegality, offseasonPayrollTierFor, rookieScaleDollarsFor, type OffseasonOfferPlayerInfo, type OffseasonOfferViolationCode } from './index.ts';
 
 const SEASON_YEAR = 2026;
 

@@ -1,27 +1,6 @@
 import { FixedFiveCheckpointWriter } from './checkpoint-writer.ts';
-import {
-  FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
-  commandIdSchema,
-  idSchema,
-  type CommandId,
-  type FixedFiveCommand,
-  type FixedFiveCommandPayload,
-  type FixedFiveParticipantId,
-  type FixedFiveRoomMembership,
-  type FixedFiveRoomPhase,
-  type FixedFiveRoomSnapshot,
-  type Id,
-  type PlayersIndexEntry,
-  type SlotIndex,
-} from '@hoop-rush/data-contracts';
-import {
-  findWeakestOpponent,
-  h2hGameNumbersFor,
-  restoreFixedFiveCommandSyncState,
-  roomLogFacts,
-  type DraftReplay,
-  type RoomLogFacts,
-} from '@hoop-rush/engine';
+import { FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS, commandIdSchema, idSchema, type CommandId, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveParticipantId, type FixedFiveRoomMembership, type FixedFiveRoomPhase, type FixedFiveRoomSnapshot, type Id, type PlayersIndexEntry, type SlotIndex } from '@hoop-rush/data-contracts';
+import { findWeakestOpponent, h2hGameNumbersFor, restoreFixedFiveCommandSyncState, roomLogFacts, type DraftReplay, type RoomLogFacts } from '@hoop-rush/engine';
 import { otherSeriesParticipant } from '../multiplayer/series-coordinator.ts';
 import { CommandRecovery } from '../multiplayer/command-execution.ts';
 import { DeadlineRecovery } from '../multiplayer/deadline-recovery.ts';
@@ -30,39 +9,9 @@ import { isDuelBroadcastRoom, isShared82BroadcastRoom } from './room-capabilitie
 import { submitFixedFiveCommand } from './command-submit.ts';
 import { FixedFiveSimulationFlow } from './competition-flow.ts';
 import { FixedFiveVerificationFlow, isMissingFunctionError } from './verification-flow.ts';
-import {
-  createFixedFiveRoomDeps,
-  DUEL_AUTO_START_RETRY_MS,
-  NOTICE_TTL_MS,
-  PERIODIC_RESOLVE_TIMEOUT_MS,
-  type DuelGameVerification,
-  type FixedFiveFlowContext,
-  type FixedFiveLocalResult,
-  type FixedFiveRestoreState,
-  type FixedFiveRoomDeps,
-  type FixedFiveRoomSessionDeps,
-  type FixedFiveRoomSessionSnapshot,
-  type FixedFiveSessionAssets,
-} from './session-types.ts';
-import {
-  broadcastSnapshotTracking,
-  canRematchNow as canRematchFacts,
-  computeFixedFiveReplay,
-  contiguousLastOrdinal,
-  deriveDuelVerification,
-  deriveSessionPhase,
-  duelGameNumberFor,
-  elapsedBroadcastGame,
-  shared82RevealAction,
-  type FixedFiveReplayCache,
-} from './session-projection.ts';
-import {
-  commandRejection,
-  confirmGameResultPayload,
-  proposeGameResultPayload,
-  resolveOverdueAutopick,
-  resolvePickCommand,
-} from './command-payloads.ts';
+import { createFixedFiveRoomDeps, DUEL_AUTO_START_RETRY_MS, NOTICE_TTL_MS, PERIODIC_RESOLVE_TIMEOUT_MS, type DuelGameVerification, type FixedFiveFlowContext, type FixedFiveLocalResult, type FixedFiveRestoreState, type FixedFiveRoomDeps, type FixedFiveRoomSessionDeps, type FixedFiveRoomSessionSnapshot, type FixedFiveSessionAssets } from './session-types.ts';
+import { broadcastSnapshotTracking, canRematchNow as canRematchFacts, computeFixedFiveReplay, contiguousLastOrdinal, deriveDuelVerification, deriveSessionPhase, duelGameNumberFor, elapsedBroadcastGame, shared82RevealAction, type FixedFiveReplayCache } from './session-projection.ts';
+import { commandRejection, confirmGameResultPayload, proposeGameResultPayload, resolveOverdueAutopick, resolvePickCommand } from './command-payloads.ts';
 export { refsForParticipant } from './pick-refs.ts';
 export type {
   DuelGameVerification,

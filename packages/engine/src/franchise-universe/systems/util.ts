@@ -1,10 +1,4 @@
-import {
-  seedSchema,
-  seasonDigestHex,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { seedSchema, seasonDigestHex, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 
 import { clamp, compareIds, mean, round1, round2 } from '../../domain/math.ts';
 export { clamp, compareIds, round1, round2 };

@@ -1,13 +1,4 @@
-import type {
-  UniverseDraftAsset,
-  UniverseIncomingTradeOffer,
-  UniversePlayer,
-  UniverseState,
-  FranchiseUniverseTeam,
-  UniverseTradeRumor,
-  Position,
-  ProspectPortraitDescriptor,
-} from '@hoop-rush/data-contracts';
+import type { UniverseIncomingTradeOffer, UniversePlayer, UniverseState, FranchiseUniverseTeam, UniverseTradeRumor, Position, ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
 import { universePendingIncomingOffers } from '@hoop-rush/engine';
 import type { TradePieceOptionView } from '#lib/components/basketball/trade/trade-view.ts';
 import { formatMoneyForScenario, formatSignedMoneyForScenario } from './universe-presentation.js';
@@ -165,12 +156,6 @@ export const TRADE_BLOCK_TAG_LABELS: Readonly<Record<string, string>> = {
 export function tradeBlockTagLabel(tag: string): string {
   return TRADE_BLOCK_TAG_LABELS[tag] ?? tag;
 }
-
-export type TradeHeadline =
-  | { readonly kind: 'player'; readonly player: UniversePlayer; readonly selected: boolean }
-  | { readonly kind: 'pick'; readonly asset: UniverseDraftAsset; readonly selected: boolean }
-  | null;
-
 export function tradeSalaryImpact(
   currentSim: number,
   outgoingSim: number,

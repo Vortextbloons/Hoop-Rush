@@ -1,73 +1,20 @@
-import {
-  universeCommandSchema,
-  universeStateSchema,
-  type UniverseCommand,
-  type UniverseCommandRejection,
-  type UniverseState,
-  type TradeOffer,
-} from '@hoop-rush/data-contracts';
+import { universeCommandSchema, universeStateSchema, type UniverseCommand, type UniverseState, type TradeOffer } from '@hoop-rush/data-contracts';
 import { expireUniverseIncomingOffers } from './trade-tools.ts';
 import { syncUniverseCoaching } from './state.ts';
 import { universeShopTradePlayer } from './trade-tools.ts';
 import { compareIds } from './util.ts';
-import {
-  acceptedResult,
-  rejectionResult,
-  type UniverseCommandEnvironment,
-  type UniverseCommandOutcome,
-} from './command-results.ts';
-import {
-  handleAdvancePlayoffs,
-  handleAdvanceProgression,
-  handleAdvanceRegular,
-  handleAdvanceNextSeason,
-  handleContinueRun,
-} from './commands/season.ts';
-import {
-  handleExecuteDraftTrade,
-  handleInviteSummerLeague,
-  handleMakeDraftPick,
-  handleRevealLottery,
-  handleRunDraft,
-  handleScoutProspect,
-  handleSignUdfa,
-  handleSimulateDraftPicks,
-} from './commands/draft.ts';
-import {
-  handleAdvanceFreeAgencyDay,
-  handleAdvanceOffseason,
-  handleAdvanceOffseasonStep,
-  handleDecideOption,
-  handleMeetFreeAgent,
-  handleOfferExtension,
-  handleSetDelegation,
-  handleSignAndTrade,
-  handleStartOffseason,
-  handleSubmitFreeAgentBid,
-  handleWithdrawFreeAgentBid,
-} from './commands/offseason.ts';
-import {
-  handleEditIncomingOffer,
-  handleExecuteTrade,
-  handleRespondIncomingOffer,
-} from './commands/trade.ts';
-import {
-  handleConvertRosterSlot,
-  handleSetCoaching,
-  handleSetHealthSettings,
-  handleSetRest,
-  handleSetRotation,
-  handleSignFreeAgent,
-  handleWaivePlayer,
-} from './commands/roster.ts';
+import { acceptedResult, rejectionResult, type UniverseCommandEnvironment, type UniverseCommandOutcome } from './command-results.ts';
+import { handleAdvancePlayoffs, handleAdvanceProgression, handleAdvanceRegular, handleAdvanceNextSeason, handleContinueRun } from './commands/season.ts';
+import { handleExecuteDraftTrade, handleInviteSummerLeague, handleMakeDraftPick, handleRevealLottery, handleRunDraft, handleScoutProspect, handleSignUdfa, handleSimulateDraftPicks } from './commands/draft.ts';
+import { handleAdvanceFreeAgencyDay, handleAdvanceOffseason, handleAdvanceOffseasonStep, handleDecideOption, handleMeetFreeAgent, handleOfferExtension, handleSetDelegation, handleSignAndTrade, handleStartOffseason, handleSubmitFreeAgentBid, handleWithdrawFreeAgentBid } from './commands/offseason.ts';
+import { handleEditIncomingOffer, handleExecuteTrade, handleRespondIncomingOffer } from './commands/trade.ts';
+import { handleConvertRosterSlot, handleSetCoaching, handleSetHealthSettings, handleSetRest, handleSetRotation, handleSignFreeAgent, handleWaivePlayer } from './commands/roster.ts';
 import { handleSetAutomationSettings } from './commands/automation.ts';
 import type { CommandHandlerMap, CommandHandlerResult } from './commands/command-support.ts';
 import { applyUniverseStaffAutomation } from './automation.ts';
 
 export type { UniverseCommandEnvironment, UniverseCommandOutcome } from './command-results.ts';
 export { executeUniverseTrade } from './commands/trade.ts';
-export { universeTradeEvaluationForPartner } from './commands/trade.ts';
-
 const commandHandlers: CommandHandlerMap = {
   'advance-hot-seat-regular': handleAdvanceRegular,
   'advance-hot-seat-playoffs': handleAdvancePlayoffs,
@@ -214,8 +161,4 @@ export function universeTradeOffersForUserBestPlayer(state: UniverseState): Trad
     )[0];
   if (player === undefined) return [];
   return universeTradeOffersForPlayer(state, player.playerId);
-}
-
-export function universeCommandRejectionMessage(rejection: UniverseCommandRejection): string {
-  return `${rejection.code}: ${rejection.message}`;
 }

@@ -2,14 +2,7 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { franchiseIdSchema, playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
-import {
-  CAP_RUSH_CAP_LINE_DOLLARS,
-  CAP_RUSH_FIRST_APRON_DOLLARS,
-  CAP_RUSH_HARD_LIMIT_DOLLARS,
-} from './cap-rush-versions.ts';
-
-export const OFFSEASON_SCHEMA_VERSION = 1;
-
+import { CAP_RUSH_CAP_LINE_DOLLARS, CAP_RUSH_FIRST_APRON_DOLLARS, CAP_RUSH_HARD_LIMIT_DOLLARS } from './cap-rush-versions.ts';
 export const OFFSEASON_CAP_BASE_SEASON_YEAR = 2026;
 export const OFFSEASON_CAP_GROWTH_RATE = 0.04;
 export const OFFSEASON_TAX_LINE_RATIO = 1.12;
@@ -325,8 +318,6 @@ export const starPatienceEventSchema = z.object({
 export type StarPatienceEvent = z.infer<typeof starPatienceEventSchema>;
 
 export const starPatienceExtensionOutcomeSchema = z.enum(['none', 'accepted', 'refused']);
-export type StarPatienceExtensionOutcome = z.infer<typeof starPatienceExtensionOutcomeSchema>;
-
 export const starPatienceTimelineRowSchema = z.object({
   seasonYear: z.number().int().min(1900).max(2100),
   teamWins: z.number().int().min(0).max(82),

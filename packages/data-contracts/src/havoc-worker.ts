@@ -4,12 +4,7 @@ import { addIssue } from './validation-issue.ts';
 import { idSchema } from './ids.ts';
 import { HAVOC_WORKER_WIRE_SCHEMA_VERSION, havocDigestSchema } from './havoc-versions.ts';
 import { havocLockedInputsSchema } from './havoc-run.ts';
-import {
-  havocGameResultSchema,
-  havocGameSummarySchema,
-  havocGameTapeSchema,
-  havocVariantSchema,
-} from './havoc-game.ts';
+import { havocGameResultSchema, havocGameSummarySchema, havocGameTapeSchema, havocVariantSchema } from './havoc-game.ts';
 
 const havocWorkerRequestBase = {
   schemaVersion: z.literal(HAVOC_WORKER_WIRE_SCHEMA_VERSION),

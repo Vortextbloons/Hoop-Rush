@@ -1,9 +1,4 @@
-import type {
-  EraSimulationProfile,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import type { Rng } from './rng.ts';
 import type { GameRecorder, SideIndex } from './recorder.ts';
 import type { ActionType, PossessionStartType } from './usage.ts';

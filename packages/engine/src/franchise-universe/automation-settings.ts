@@ -1,7 +1,4 @@
-import {
-  UNIVERSE_DEFAULT_AUTOMATION_SETTINGS,
-  type UniverseAutomationSettings,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DEFAULT_AUTOMATION_SETTINGS, type UniverseAutomationSettings } from '@hoop-rush/data-contracts';
 
 /**
  * Effective run-level automation policy. Older saves omit the field, so every

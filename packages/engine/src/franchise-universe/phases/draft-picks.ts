@@ -1,16 +1,5 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  playerVersionId as makePlayerVersionId,
-} from '@hoop-rush/data-contracts';
-import type {
-  UniverseDraftOrderSlot,
-  UniverseDraftPickResult,
-  UniverseDraftState,
-  UniversePlayer,
-  UniverseProspect,
-  UniverseState,
-  PlayerId,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MAX_ROSTER_SIZE, playerVersionId as makePlayerVersionId } from '@hoop-rush/data-contracts';
+import type { UniverseDraftOrderSlot, UniverseDraftPickResult, UniverseDraftState, UniversePlayer, UniverseProspect, UniverseState, PlayerId } from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory } from '../../progression/index.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import { contractYearlySalariesFor, rookieScaleDollarsForPick } from '../../offseason/index.ts';

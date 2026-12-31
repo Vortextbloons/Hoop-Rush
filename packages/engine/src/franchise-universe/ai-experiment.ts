@@ -1,98 +1,22 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  type FranchiseId,
-  type UniverseLeagueStoryKind,
-  type UniverseLivingAiSnapshot,
-  type PlayerId,
-  type UniversePlayer,
-  type UniverseState,
-  type UniverseTrainingFocus,
-  type UniverseTrainingIntensity,
-  type TradeGmPersonality,
-  type TradeOffer,
-  type TradeProposal,
-} from '@hoop-rush/data-contracts';
-import {
-  allocateMinutes,
-  ensurePositiveMinutes,
-  minutesBaselineOf,
-  pickStarters,
-} from '../league/rotation.ts';
+import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE, type FranchiseId, type UniverseLeagueStoryKind, type UniverseLivingAiSnapshot, type PlayerId, type UniversePlayer, type UniverseState, type UniverseTrainingFocus, type UniverseTrainingIntensity, type TradeGmPersonality, type TradeOffer, type TradeProposal } from '@hoop-rush/data-contracts';
+import { allocateMinutes, ensurePositiveMinutes, minutesBaselineOf, pickStarters } from '../league/rotation.ts';
 import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../league/schedule.ts';
 import { createRng } from '../sim/rng.ts';
 import { shopTradePlayer } from '../trade/finder.ts';
 import { runProactiveAiTrades } from './ai-gm.ts';
 import { _proposalPassesSafeguards } from './ai-gm-market.ts';
-import {
-  _baselineStandardCounts,
-  _executeAiTrade,
-  _proposalHardCapLegal,
-  _proposalTotalPlayers,
-  _rosterCountsAfter,
-} from './ai-gm-support.ts';
+import { _baselineStandardCounts, _executeAiTrade, _proposalHardCapLegal, _proposalTotalPlayers, _rosterCountsAfter } from './ai-gm-support.ts';
 import { universeLoadProfileFor } from './health.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import type { UniverseRuntimeProgressionPlan } from './runtime-hooks.ts';
 import { computeUniverseStandings, toTradeLeagueIndex } from './projections.ts';
 import { universeLedgerEntryId, universeScheduleSeed } from './seeds.ts';
-import {
-  rosterCountsForTeam,
-  rosterSlotOf,
-  signFreeAgentToTeam,
-  waivePlayerFromTeam,
-} from './roster.ts';
+import { rosterCountsForTeam, rosterSlotOf, signFreeAgentToTeam, waivePlayerFromTeam } from './roster.ts';
 import { compareIds, clamp, round1 } from './util.ts';
 import { universeTradeRosterBoundsForPhase } from './trade-tools.ts';
-import {
-  DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
-  UNIVERSE_PLAYER_ROLE_LABELS,
-  UNIVERSE_TEAM_TIMELINE_LABELS,
-  type CreateUniverseAiExperimentOptions,
-  type UniverseAiExperimentRuntime,
-  type UniverseExperimentLog,
-  type UniverseExperimentPlayerSnapshot,
-  type UniverseExperimentRestEvent,
-  type UniverseExperimentTradeSide,
-  type UniverseLivingAiFlags,
-  type UniversePlayerRole,
-  type UniverseTeamSeasonPlan,
-  type UniverseTeamTimeline,
-} from './ai-experiment-model.ts';
-import {
-  areBloodRivals,
-  classifyUniversePlayerRole,
-  describeReturn,
-  findPlayerByName,
-  gmLabel,
-  gmOf,
-  injuryEntry,
-  isYoungCorePlayer,
-  mean,
-  playerSnapshot,
-  proposalKey,
-  roleFitScoreFor,
-  roleNeedForUniversePlayer,
-  sortedByOverall,
-  specialistCandidatesFor,
-  teamNameOf,
-  teamNeedRole,
-  teamRoster,
-  type SpecialistKind,
-} from './ai-experiment-roles.ts';
-import {
-  buildFocusLeagueProfile,
-  chooseTrainingFocusForTeam,
-  rankRangeForTier,
-  recentFormByTeam,
-  talentScoreOf,
-  teamRecordFromGames,
-  tierForRank,
-  timelineCountsFor,
-  timelineIndex,
-  tradeCheckpointSlots,
-  tradeWindowForSlot,
-} from './ai-experiment-planning.ts';
+import { DEFAULT_UNIVERSE_LIVING_AI_FLAGS, UNIVERSE_PLAYER_ROLE_LABELS, UNIVERSE_TEAM_TIMELINE_LABELS, type CreateUniverseAiExperimentOptions, type UniverseAiExperimentRuntime, type UniverseExperimentLog, type UniverseExperimentPlayerSnapshot, type UniverseExperimentRestEvent, type UniverseExperimentTradeSide, type UniverseLivingAiFlags, type UniversePlayerRole, type UniverseTeamSeasonPlan, type UniverseTeamTimeline } from './ai-experiment-model.ts';
+import { areBloodRivals, classifyUniversePlayerRole, describeReturn, findPlayerByName, gmLabel, gmOf, injuryEntry, isYoungCorePlayer, mean, playerSnapshot, proposalKey, roleFitScoreFor, roleNeedForUniversePlayer, sortedByOverall, specialistCandidatesFor, teamNameOf, teamNeedRole, teamRoster, type SpecialistKind } from './ai-experiment-roles.ts';
+import { buildFocusLeagueProfile, chooseTrainingFocusForTeam, rankRangeForTier, recentFormByTeam, talentScoreOf, teamRecordFromGames, tierForRank, timelineCountsFor, timelineIndex, tradeCheckpointSlots, tradeWindowForSlot } from './ai-experiment-planning.ts';
 
 export * from './ai-experiment-model.ts';
 export {

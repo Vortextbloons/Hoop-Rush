@@ -1,57 +1,10 @@
-import {
-  LINEUP_STRUCTURE,
-  canonicalJson,
-  contentHashSchema,
-  idSchema,
-  playerIdSchema,
-  type ClassicDraftCatalog,
-  type ClassicDraftState,
-  type ContentHash,
-  type EraSimulationProfile,
-  type FixedFiveCommand,
-  type FixedFiveCommandPayload,
-  type FixedFiveCompetitionResult,
-  type FixedFiveCompetitionRun,
-  type FixedFiveLineupEntry,
-  type FixedFiveParticipantId,
-  type FixedFiveRoomMode,
-  type FixedFiveRoomPhase,
-  type FixedFiveRoomSettings,
-  type FixedFiveWorkerResultEntry,
-  type OpponentBracket,
-  type Seed,
-  type SimulationPlayer,
-  type SlotIndex,
-} from '@hoop-rush/data-contracts';
+import { LINEUP_STRUCTURE, canonicalJson, contentHashSchema, idSchema, playerIdSchema, type ClassicDraftCatalog, type ClassicDraftState, type ContentHash, type EraSimulationProfile, type FixedFiveCommand, type FixedFiveCommandPayload, type FixedFiveCompetitionResult, type FixedFiveCompetitionRun, type FixedFiveLineupEntry, type FixedFiveParticipantId, type FixedFiveRoomMode, type FixedFiveRoomPhase, type FixedFiveRoomSettings, type FixedFiveWorkerResultEntry, type OpponentBracket, type Seed, type SimulationPlayer, type SlotIndex } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import {
-  applyClassicBuilderCommand,
-  createParticipantClassicDraft,
-  type ClassicBuilderCommand,
-} from '../classic/draft.ts';
+import { applyClassicBuilderCommand, createParticipantClassicDraft, type ClassicBuilderCommand } from '../classic/draft.ts';
 import { type FixedFiveCandidate } from './sandbox-builder.ts';
-import {
-  claimDuelPlayer,
-  createDuelDraft,
-  duelCurrentPicker,
-  repositionDuelPlayer,
-  rerollDuel,
-  type DuelDraftState,
-} from './duel.ts';
-import {
-  claimSandboxDuelPlayer,
-  createSandboxDuelDraft,
-  repositionSandboxDuelPlayer,
-  sandboxDuelPicker,
-  type SandboxDuelState,
-} from './sandbox-duel.ts';
-import {
-  chooseAutopick,
-  enumerateClassicSafeMoves,
-  enumerateDuelSafeMoves,
-  enumerateSandboxDuelSafeMoves,
-  type AutopickSelection,
-} from './timeout.ts';
+import { claimDuelPlayer, createDuelDraft, duelCurrentPicker, repositionDuelPlayer, rerollDuel, type DuelDraftState } from './duel.ts';
+import { claimSandboxDuelPlayer, createSandboxDuelDraft, repositionSandboxDuelPlayer, sandboxDuelPicker, type SandboxDuelState } from './sandbox-duel.ts';
+import { chooseAutopick, enumerateClassicSafeMoves, enumerateDuelSafeMoves, enumerateSandboxDuelSafeMoves, type AutopickSelection } from './timeout.ts';
 import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveDraftSeed, fixedFiveTiebreakWinner } from './seeds.ts';
 import { fixedFiveResultDigest } from './digest.ts';
 import { summarizeDuelGames, summarizeShared82Games } from './results.ts';

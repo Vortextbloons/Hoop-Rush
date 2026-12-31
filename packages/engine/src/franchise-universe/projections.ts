@@ -1,12 +1,4 @@
-import {
-  tradeLeagueSnapshotSchema,
-  type UniverseState,
-  type TradeDraftAsset,
-  type TradeGmAssignment,
-  type TradeLeagueSnapshot,
-  type TradePlayer,
-  type TradeTeam,
-} from '@hoop-rush/data-contracts';
+import { tradeLeagueSnapshotSchema, type UniverseState, type TradeDraftAsset, type TradeGmAssignment, type TradeLeagueSnapshot, type TradePlayer, type TradeTeam } from '@hoop-rush/data-contracts';
 import { computeLeagueStandings, type LeagueStandingRow } from '../league/season.ts';
 import { createTradeLeagueIndex, type TradeLeagueIndex } from '../trade/valuation.ts';
 import { offseasonCapRulesFor, yearsOfServiceForPlayer } from '../offseason/index.ts';

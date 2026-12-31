@@ -1,32 +1,8 @@
 import { HAVOC_GAME_COUNT, canonicalJson, type HavocRunState } from '@hoop-rush/data-contracts';
-import {
-  FoldHavocAggregate,
-  buildHavocGameInput,
-  createHavocCommandEnvironment,
-} from '@hoop-rush/engine';
+import { FoldHavocAggregate, buildHavocGameInput, createHavocCommandEnvironment } from '@hoop-rush/engine';
 import { UsageError } from '../args.ts';
 import { EXIT_USAGE_OR_DATA_ERROR, makeReport, type CliReport } from '../report.ts';
-import {
-  HavocCliError,
-  acceptHavocCliVariant,
-  adaptHavocCliCatalog,
-  canonicalHavocComparisonOf,
-  canonicalHavocReportOf,
-  havocAuditReportSchema,
-  havocCliInputPairCheck,
-  havocCliLockSourcesOf,
-  havocCliReportDigest,
-  havocSimulateReportSchema,
-  loadHavocCliAssets,
-  lockedInputsDigest,
-  readHavocJsonFile,
-  replayHavocCliRunFromReport,
-  simulateHavocCliVariant,
-  type HavocAuditReport,
-  type HavocCliAssets,
-  type HavocCliVariantRun,
-  type HavocSimulateReport,
-} from '../havoc-cli-support.ts';
+import { HavocCliError, acceptHavocCliVariant, adaptHavocCliCatalog, canonicalHavocComparisonOf, canonicalHavocReportOf, havocAuditReportSchema, havocCliInputPairCheck, havocCliLockSourcesOf, havocCliReportDigest, havocSimulateReportSchema, loadHavocCliAssets, lockedInputsDigest, readHavocJsonFile, replayHavocCliRunFromReport, simulateHavocCliVariant, type HavocAuditReport, type HavocCliAssets, type HavocCliVariantRun, type HavocSimulateReport } from '../havoc-cli-support.ts';
 
 function sameJson(left: unknown, right: unknown): boolean {
   return canonicalJson(left) === canonicalJson(right);

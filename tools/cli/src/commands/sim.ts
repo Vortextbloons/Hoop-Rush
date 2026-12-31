@@ -1,20 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import {
-  checkGameResult,
-  createEngineContext,
-  fnv1a32,
-  hex32,
-  simulateGame,
-} from '@hoop-rush/engine';
-import {
-  gameSimulationInputSchema,
-  seedSchema,
-  type EraSimulationProfile,
-  type GameResult,
-  type GameSimulationInput,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { checkGameResult, createEngineContext, fnv1a32, hex32, simulateGame } from '@hoop-rush/engine';
+import { gameSimulationInputSchema, seedSchema, type EraSimulationProfile, type GameResult, type GameSimulationInput, type Seed } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { simBatchReportSchema, simGameReportSchema } from '../report-schemas.ts';
 import { simFixtureSchema, type SimFixture } from '../fixture-schema.ts';
@@ -62,6 +49,15 @@ export function chunkRange(
   }
   return chunks;
 }
+// Parsing the same fixture/profile input per game dominated batch loops:
+// only the seed varies. Parse a template once per (fixture, profile,
+// variant) and hand out structured clones with the seed applied, which
+// preserves the fresh-object semantics of a per-game parse.
+const buildInputTemplates = new WeakMap<
+  object,
+  WeakMap<object, Map<boolean, GameSimulationInput>>
+>();
+
 export function buildInput(args: {
   fixture: SimFixture;
   profile: EraSimulationProfile;
@@ -69,24 +65,41 @@ export function buildInput(args: {
   variant: boolean;
 }): GameSimulationInput {
   const { fixture, profile, seed, variant } = args;
-  const variantProfile =
-    variant && fixture.variantParameters
-      ? {
-          ...profile,
-          profileVersion: `${profile.profileVersion}+variant`,
-          parameters: { ...profile.parameters, ...fixture.variantParameters },
-        }
-      : profile;
-  const input: GameSimulationInput = {
-    schemaVersion: 2,
-    seed,
-    gameNumber: 1,
-    dataVersion: profile.dataVersion,
-    profile: variantProfile,
-    home: variant && fixture.variantHome ? fixture.variantHome : fixture.home,
-    away: variant && fixture.variantAway ? fixture.variantAway : fixture.away,
-  };
-  return gameSimulationInputSchema.parse(input);
+  let byProfile = buildInputTemplates.get(fixture);
+  if (byProfile === undefined) {
+    byProfile = new WeakMap();
+    buildInputTemplates.set(fixture, byProfile);
+  }
+  let byVariant = byProfile.get(profile);
+  if (byVariant === undefined) {
+    byVariant = new Map();
+    byProfile.set(profile, byVariant);
+  }
+  let template = byVariant.get(variant);
+  if (template === undefined) {
+    const variantProfile =
+      variant && fixture.variantParameters
+        ? {
+            ...profile,
+            profileVersion: `${profile.profileVersion}+variant`,
+            parameters: { ...profile.parameters, ...fixture.variantParameters },
+          }
+        : profile;
+    const input: GameSimulationInput = {
+      schemaVersion: 2,
+      seed,
+      gameNumber: 1,
+      dataVersion: profile.dataVersion,
+      profile: variantProfile,
+      home: variant && fixture.variantHome ? fixture.variantHome : fixture.home,
+      away: variant && fixture.variantAway ? fixture.variantAway : fixture.away,
+    };
+    template = gameSimulationInputSchema.parse(input);
+    byVariant.set(variant, template);
+  }
+  const cloned = structuredClone(template);
+  cloned.seed = seed;
+  return cloned;
 }
 export function runSingleGame(input: GameSimulationInput): {
   result: GameResult;
@@ -223,6 +236,10 @@ function renderBoxLines(result: GameResult): string[] {
         `  ${player.playerId}: ${String(player.points)} pts · ${String(player.fieldGoals.made)}/${String(player.fieldGoals.attempted)} FG · ${String(player.rebounds.total)} REB · ${String(player.assists)} AST · ${String(player.turnovers)} TOV · ${String(player.minutes)} MIN`,
       );
     }
+  }
+  return lines;
+}
+}
   }
   return lines;
 }

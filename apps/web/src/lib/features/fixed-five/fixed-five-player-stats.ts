@@ -1,12 +1,5 @@
-import type {
-  FixedFiveRoomMode,
-  FixedFiveWorkerResultEntry,
-  PlayerBoxScore,
-} from '@hoop-rush/data-contracts';
-import {
-  aggregateRoomPlayerStats,
-  type RoomPlayerStatLine,
-} from '#lib/features/multiplayer/room-player-stats.js';
+import type { FixedFiveRoomMode, FixedFiveWorkerResultEntry, PlayerBoxScore } from '@hoop-rush/data-contracts';
+import { aggregateRoomPlayerStats, type RoomPlayerStatLine } from '#lib/features/multiplayer/room-player-stats.js';
 
 export type FixedFivePlayerStatLine = Omit<RoomPlayerStatLine, 'slotIndex'>;
 

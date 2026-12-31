@@ -1,40 +1,9 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  fullCourtGameResultSchema,
-  fullCourtTapeEventSchema,
-  type FullCourtCoachingRule,
-} from '@hoop-rush/data-contracts';
+import { fullCourtGameResultSchema, fullCourtTapeEventSchema, type FullCourtCoachingRule } from '@hoop-rush/data-contracts';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  checkFullCourtGameResult,
-  fullCourtGameDigest,
-  fullCourtPlayerSecondCeiling,
-  fullCourtStreamSeed,
-  fullCourtTeamSeconds,
-  runFullCourtGame,
-  simulateFullCourtGame,
-  simulateRecordedFullCourtGame,
-  type FullCourtGameResult,
-  type FullCourtPlayerLine,
-} from './game.ts';
-import {
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_MAX_ROSTER,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-  FullCourtSetupError,
-  allocateSeconds,
-  resolveRotationPlan,
-  unitNameForPlayerIds,
-} from './rotation.ts';
-import {
-  availabilityOf,
-  fullCourtTestInput,
-  fullCourtTestRoster,
-  fullCourtTestSeed,
-  staminaOf,
-} from './game-test-support.ts';
+import { checkFullCourtGameResult, fullCourtGameDigest, fullCourtPlayerSecondCeiling, fullCourtStreamSeed, fullCourtTeamSeconds, runFullCourtGame, simulateFullCourtGame, simulateRecordedFullCourtGame, type FullCourtGameResult, type FullCourtPlayerLine } from './game.ts';
+import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FullCourtSetupError, allocateSeconds, resolveRotationPlan, unitNameForPlayerIds } from './rotation.ts';
+import { availabilityOf, fullCourtTestInput, fullCourtTestRoster, fullCourtTestSeed, staminaOf } from './game-test-support.ts';
 
 const ctx = createEngineContext();
 

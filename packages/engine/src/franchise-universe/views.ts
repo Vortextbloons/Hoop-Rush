@@ -1,14 +1,5 @@
-import type {
-  UniverseCapSummary,
-  UniverseRotationProjection,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
-import {
-  contractSalaryScheduleDollars,
-  maxSalaryTierForServiceYears,
-  OFFSEASON_MAX_SALARY_TIER_LABELS,
-  offseasonCapRulesFor,
-} from '../offseason/cap.ts';
+import type { UniverseCapSummary, UniverseRotationProjection, UniverseState } from '@hoop-rush/data-contracts';
+import { contractSalaryScheduleDollars, maxSalaryTierForServiceYears, OFFSEASON_MAX_SALARY_TIER_LABELS, offseasonCapRulesFor } from '../offseason/cap.ts';
 import { buildUniverseCapSummary, capTierFor } from './insights.ts';
 import { universeTeamPayrollDollars } from './hard-cap.ts';
 import { deadMoneyDueThisSeason, twoWayGamesPlayedForTeam } from './roster.ts';
@@ -312,37 +303,4 @@ export function universeRotationProjection(state: UniverseState): UniverseRotati
       twoWayGamesPlayed: twoWayGamesPlayedForTeam(state, state.userTeamId),
     },
   );
-}
-
-export function universeRosterSummary(state: UniverseState): Array<{
-  playerId: string;
-  displayName: string;
-  age: number;
-  overall: number;
-  positions: string[];
-  salaryDollars: number;
-  yearsRemaining: number;
-  optionType: string;
-  starPatience: number;
-  isRookie: boolean;
-}> {
-  return state.players
-    .filter((player) => player.teamId === state.userTeamId)
-    .sort(
-      (left, right) =>
-        right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-        compareIds(left.playerId, right.playerId),
-    )
-    .map((player) => ({
-      playerId: player.playerId,
-      displayName: player.displayName,
-      age: player.age,
-      overall: Math.round(player.summaryRatings.overallRating),
-      positions: [...player.positions.playable],
-      salaryDollars: player.contract.salaryDollars,
-      yearsRemaining: player.contract.yearsRemaining,
-      optionType: player.contract.optionType,
-      starPatience: player.starPatience,
-      isRookie: player.isRookie,
-    }));
 }

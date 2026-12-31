@@ -1,24 +1,6 @@
 import type { RewritePlayer, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
-import {
-  computeRewriteStandings,
-  overallOf,
-  playerById,
-  realMinutesPerGame,
-  realPointsPerGame,
-  round1,
-  round2,
-  seriesWinner,
-} from './internal.ts';
-import {
-  formatPerGame,
-  gamesQualification,
-  perGame,
-  rewritePlayerAggregates,
-  rewriteTeamStats,
-  trueShooting,
-  type PlayerAggregate,
-  type RewriteStandingRow,
-} from './stats-aggregates.ts';
+import { computeRewriteStandings, overallOf, playerById, realMinutesPerGame, realPointsPerGame, round1, round2, seriesWinner } from './internal.ts';
+import { formatPerGame, gamesQualification, perGame, rewritePlayerAggregates, rewriteTeamStats, trueShooting, type PlayerAggregate, type RewriteStandingRow } from './stats-aggregates.ts';
 
 export interface RewriteAwardCandidate {
   playerId: string | null;

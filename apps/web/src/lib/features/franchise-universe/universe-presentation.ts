@@ -16,30 +16,7 @@ export {
   type UniverseTeamCapPresentation,
 } from '@hoop-rush/engine';
 
-export {
-  brandOfRun,
-  clockLabelForRun,
-  controllerTabForShellTab,
-  economicsYearLabelForRun,
-  historySectionDeepLink,
-  isHotSeatScenarioId,
-  leagueSectionDeepLink,
-  runBriefing,
-  shellTabForControllerTab,
-  showsChallengeReport,
-  showsOwnerPressure,
-  showsSeasonClock,
-  themeVarsForTeamColors,
-  variantBrand,
-  variantOfRun,
-  MY_NBA_SHELL_TABS,
-  type UniverseControllerTab,
-  type UniverseRunBriefing,
-  type UniverseShellTab,
-  type UniverseVariant,
-  type UniverseVariantBrand,
-  type UniverseVariantSource,
-} from './entry/universe-shell.js';
+export { brandOfRun, clockLabelForRun, controllerTabForShellTab, economicsYearLabelForRun, historySectionDeepLink, leagueSectionDeepLink, runBriefing, shellTabForControllerTab, showsChallengeReport, showsOwnerPressure, showsSeasonClock, themeVarsForTeamColors, variantBrand, variantOfRun, type UniverseControllerTab, type UniverseRunBriefing, type UniverseShellTab, type UniverseVariant, type UniverseVariantBrand, type UniverseVariantSource } from './entry/universe-shell.js';
 
 /**
  * When the frozen challenge report may be opened. The outcome freezes at the
@@ -76,24 +53,7 @@ export type {
   HotSeatScenarioUiMeta,
   UniverseTeamSection,
 } from './universe-presentation-theme.ts';
-export {
-  capTierLabel,
-  capTierTone,
-  defaultFrontOfficeSectionFor,
-  displayDollarYearLabel,
-  displayDollarYearLabelForRun,
-  displayDollarsOf,
-  displayMillionsInputOf,
-  formatMoneyForScenario,
-  formatSignedMoneyForScenario,
-  frozenAssetIdsOf,
-  phaseLabel,
-  seasonLoopSteps,
-  seasonTransitionSteps,
-  seatStatusLabel,
-  seatStatusTone,
-  simulationDollarsFromDisplay,
-} from './universe-presentation-money.ts';
+export { capTierLabel, capTierTone, defaultFrontOfficeSectionFor, displayDollarYearLabelForRun, displayDollarsOf, displayMillionsInputOf, formatMoneyForScenario, formatSignedMoneyForScenario, frozenAssetIdsOf, phaseLabel, seasonLoopSteps, seasonTransitionSteps, seatStatusLabel, seatStatusTone, simulationDollarsFromDisplay } from './universe-presentation-money.ts';
 export {
   gmPersonalityLabel,
   gmPersonalityTone,
@@ -123,21 +83,4 @@ export {
   motivationLabel,
   waveLabel,
   wirePersonaMeta,
-} from './universe-presentation-wire.ts';
-export type { PitchDimensionKey } from './universe-presentation-wire.ts';
-export {
-  assetShortLabel,
-  finalsMadeByUser,
-  formatPlayerStatsShort,
-  friendlyErrorMessage,
-  isDarkLogoTeam,
-  mandateProgressOf,
-  prospectInitials,
-  scenarioCoreCards,
-  seasonIndexOf,
-  seatHeatMeta,
-  seriesWinsByUser,
-  titlesWonByUser,
-  userRecordOf,
-  userTeamOf,
-} from './universe-presentation-state.ts';
+} from './universe-presentation-wire.ts';export { assetShortLabel, finalsMadeByUser, friendlyErrorMessage, isDarkLogoTeam, mandateProgressOf, scenarioCoreCards, seasonIndexOf, seatHeatMeta, seriesWinsByUser, titlesWonByUser, userRecordOf, userTeamOf } from './universe-presentation-state.ts';

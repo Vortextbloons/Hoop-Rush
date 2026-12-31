@@ -1,12 +1,7 @@
 import { z } from 'zod';
-import {
-  FULL_COURT_MAX_ROTATION_PLAYERS,
-  fullCourtCoachingRulesSchema,
-} from './full-court-coaching.ts';
+import { FULL_COURT_MAX_ROTATION_PLAYERS, fullCourtCoachingRulesSchema } from './full-court-coaching.ts';
 
 export const fullCourtAvailabilityReasonSchema = z.enum(['injury', 'rest', 'suspension', 'other']);
-export type FullCourtAvailabilityReason = z.infer<typeof fullCourtAvailabilityReasonSchema>;
-
 export const fullCourtAvailabilitySchema = z.object({
   playerId: z.string().min(1).max(64),
   available: z.boolean(),
@@ -22,8 +17,6 @@ export const fullCourtRotationUnitInputSchema = z.object({
   playerIds: z.array(z.string().min(1).max(64)).min(1).max(FULL_COURT_MAX_ROTATION_PLAYERS),
   plannedMinutes: z.number().int().min(0).optional(),
 });
-export type FullCourtRotationUnitInput = z.infer<typeof fullCourtRotationUnitInputSchema>;
-
 export const fullCourtRotationPlanInputSchema = z.object({
   startingFive: z.array(z.string().min(1).max(64)).max(5).optional(),
   minuteTargets: z.record(z.string().min(1).max(64), z.number().nonnegative()).optional(),

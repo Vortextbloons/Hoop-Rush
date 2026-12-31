@@ -1,16 +1,5 @@
-import {
-  HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION,
-  havocMultiplayerWorkerRequestSchema,
-  havocMultiplayerWorkerResponseSchema,
-  type HavocBattleInput,
-  type HavocMultiplayerWorkerGameOutput,
-  type HavocMultiplayerWorkerRequest,
-  type HavocMultiplayerWorkerResponse,
-} from '@hoop-rush/data-contracts';
-import {
-  OneShotWorkerRunner,
-  type OneShotWorkerErrorMessages,
-} from '#lib/workers/one-shot-worker.js';
+import { HAVOC_MULTIPLAYER_WORKER_WIRE_SCHEMA_VERSION, havocMultiplayerWorkerRequestSchema, havocMultiplayerWorkerResponseSchema, type HavocBattleInput, type HavocMultiplayerWorkerGameOutput, type HavocMultiplayerWorkerRequest, type HavocMultiplayerWorkerResponse } from '@hoop-rush/data-contracts';
+import { OneShotWorkerRunner, type OneShotWorkerErrorMessages } from '#lib/workers/one-shot-worker.js';
 import workerUrl from '../../../workers/havoc-multiplayer-worker.ts?worker&url';
 
 export interface HavocMultiplayerRunnerInput {

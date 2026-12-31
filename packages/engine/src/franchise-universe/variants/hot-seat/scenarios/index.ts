@@ -1,18 +1,5 @@
-export {
-  historicalCatalogFromDraftCatalog,
-  historicalCatalogFromRewrite,
-  historicalPlayerByName,
-  historicalSeasonKeys,
-  historicalSeasonOf,
-} from './catalog.ts';
-export {
-  buildHistoricalDraftClass,
-  historicalDraftClassProspects,
-  historicalDraftYearOf,
-  historicalDraftYears,
-  type BuildHistoricalDraftClassInput,
-  type HistoricalDraftClassResult,
-} from './draft-class.ts';
+export { historicalCatalogFromDraftCatalog, historicalCatalogFromRewrite, historicalSeasonKeys, historicalSeasonOf } from './catalog.ts';
+export { buildHistoricalDraftClass, historicalDraftYearOf, historicalDraftYears, type BuildHistoricalDraftClassInput, type HistoricalDraftClassResult } from './draft-class.ts';
 export { HOT_SEAT_SCENARIOS, hotSeatScenarioDefinition } from './definitions.ts';
 export {
   HISTORICAL_CAP_DOLLARS_BY_YEAR,

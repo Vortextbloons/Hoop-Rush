@@ -1,9 +1,5 @@
 import { commandIdSchema, type CommandId } from '@hoop-rush/data-contracts';
-import {
-  CommandRecovery,
-  executeMultiplayerCommand,
-  type RecoveredCommandReceipt,
-} from './command-execution.ts';
+import { CommandRecovery, executeMultiplayerCommand, type RecoveredCommandReceipt } from './command-execution.ts';
 import type { SubmissionPolicy } from '../submission.ts';
 
 const STALE_RETRY_POLICY: SubmissionPolicy = {

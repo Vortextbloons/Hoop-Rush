@@ -1,9 +1,4 @@
-import {
-  PROGRESSION_TENDENCY_KEYS,
-  type ProgressionRatingKey,
-  type ProgressionTendencyKey,
-  type ProgressionTendencyShift,
-} from '@hoop-rush/data-contracts';
+import { PROGRESSION_TENDENCY_KEYS, type ProgressionRatingKey, type ProgressionTendencyKey, type ProgressionTendencyShift } from '@hoop-rush/data-contracts';
 import { clamp, roundTo } from './utils.ts';
 
 export type TendencyRecord = Record<ProgressionTendencyKey, number>;

@@ -1,9 +1,4 @@
-import type {
-  ChallengeRun,
-  MadeAttempted,
-  ShotZone,
-  ShotZoneSummary,
-} from '@hoop-rush/data-contracts';
+import type { ChallengeRun, MadeAttempted, ShotZone, ShotZoneSummary } from '@hoop-rush/data-contracts';
 import { usageOf } from '../sim/recorder.ts';
 export const EXPLAIN_THRESHOLDS = {
   minimumZoneAttempts: 60,

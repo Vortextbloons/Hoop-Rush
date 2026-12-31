@@ -1,18 +1,6 @@
-import type {
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseState,
-  FranchiseUniverseTeam,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
 import { isRookiePlayer, isSophomorePlayer } from './universe-classes.ts';
-import {
-  LEADER_CATEGORIES_BY_SCOPE,
-  type LeaderBoardEntry,
-  type LeaderCategory,
-  type LeaderCategoryMeta,
-  type LeaderScope,
-  type LeaderValueMode,
-} from './universe-leaders-meta.ts';
+import { LEADER_CATEGORIES_BY_SCOPE, type LeaderBoardEntry, type LeaderCategory, type LeaderCategoryMeta, type LeaderScope, type LeaderValueMode } from './universe-leaders-meta.ts';
 
 export const LEADER_BOARD_LIMIT = 10;
 export const QUALIFYING_GAMES_SHARE = 0.55;

@@ -1,25 +1,4 @@
-import type {
-  UniverseCapSummary,
-  UniverseDraftBoardView,
-  UniverseDraftPlayerView,
-  UniverseDraftTradePreviewView,
-  UniverseLotteryRevealView,
-  UniverseOffseasonBoard,
-  UniverseOffseasonOfferResult,
-  HotSeatOutcomeView,
-  UniversePatienceBoard,
-  UniverseRotationProjection,
-  HotSeatSeatOutlook,
-  UniverseStandingRowView,
-  UniverseStartingSeason,
-  UniverseTradeBlock,
-  UniverseTradeCounter,
-  UniverseTradeEvaluationView,
-  UniverseWorkerMessage,
-  UniverseWorkerRequest,
-  TradeOffer,
-  WireFeed,
-} from '@hoop-rush/data-contracts';
+import type { UniverseCapSummary, UniverseDraftBoardView, UniverseDraftPlayerView, UniverseDraftTradePreviewView, UniverseLotteryRevealView, UniverseOffseasonBoard, UniverseOffseasonOfferResult, HotSeatOutcomeView, UniversePatienceBoard, UniverseRotationProjection, HotSeatSeatOutlook, UniverseStandingRowView, UniverseStartingSeason, UniverseTradeBlock, UniverseTradeCounter, UniverseTradeEvaluationView, UniverseWorkerMessage, UniverseWorkerRequest, TradeOffer, WireFeed } from '@hoop-rush/data-contracts';
 
 export interface UniverseQueryResults {
   readonly draftBoard: UniverseDraftBoardView | null;

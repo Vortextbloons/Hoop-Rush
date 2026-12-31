@@ -2,21 +2,8 @@ import { z } from 'zod';
 import { commandIdSchema, idSchema, playerIdSchema } from './ids.ts';
 import { runCommandIdentityShape } from './command-envelope.ts';
 import { tradeProposalSchema } from './trade.ts';
-import {
-  UNIVERSE_MAX_PLAYER_MINUTES,
-  UNIVERSE_STARTING_FIVE_SIZE,
-  universeOffseasonProgramSchema,
-  universePhaseSchema,
-  universeRoleExpectationSchema,
-  universeStatusSchema,
-  universeTrainingFocusSchema,
-  universeTrainingIntensitySchema,
-} from './universe.ts';
-import {
-  UNIVERSE_INJURY_FREQUENCY_MAX,
-  UNIVERSE_MAX_REST_DAYS,
-  universeTrainingStaffQualitySchema,
-} from './universe-health.ts';
+import { UNIVERSE_MAX_PLAYER_MINUTES, UNIVERSE_STARTING_FIVE_SIZE, universeOffseasonProgramSchema, universePhaseSchema, universeRoleExpectationSchema, universeStatusSchema, universeTrainingFocusSchema, universeTrainingIntensitySchema } from './universe.ts';
+import { UNIVERSE_INJURY_FREQUENCY_MAX, UNIVERSE_MAX_REST_DAYS, universeTrainingStaffQualitySchema } from './universe-health.ts';
 import { offseasonContractOptionSchema, offseasonContractTypeSchema } from './offseason.ts';
 import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-court-tape.ts';
 import { addIssue } from './validation-issue.ts';
@@ -134,8 +121,6 @@ export const setUniverseCoachingCommandSchema = z.object({
 });
 
 export const universeRosterMoveKindSchema = z.enum(['standard-minimum', 'ten-day', 'two-way']);
-export type UniverseRosterMoveKind = z.infer<typeof universeRosterMoveKindSchema>;
-
 /**
  * Waive a user roster player. `negotiated: true` is a buyout (the player
  * accepts a discount and the dead-money remainder is recorded); false is a

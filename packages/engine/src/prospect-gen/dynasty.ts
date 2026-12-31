@@ -1,33 +1,7 @@
-import {
-  PORTRAIT_FALLBACK_REASONS,
-  PROSPECT_CLASS_THEMES,
-  PROSPECT_HIDDEN_ARCS,
-  PROSPECT_ORIGIN_PATHS,
-  canonicalJson,
-  seasonDigestHex,
-  type BloodlineParent,
-  type PortraitDeckManifest,
-  type PortraitFallbackReason,
-  type Position,
-  type ProspectClassTheme,
-  type ProspectDraftClass,
-  type ProspectHiddenArc,
-  type ProspectOriginPath,
-  type ProspectProfile,
-  type ProspectRegion,
-} from '@hoop-rush/data-contracts';
-import { createRng } from '../sim/rng.ts';
-import { MOCK_BLOODLINE_ARCHIVE } from './backgrounds.ts';
+import { PORTRAIT_FALLBACK_REASONS, PROSPECT_CLASS_THEMES, PROSPECT_HIDDEN_ARCS, PROSPECT_ORIGIN_PATHS, canonicalJson, seasonDigestHex, type BloodlineParent, type PortraitDeckManifest, type PortraitFallbackReason, type Position, type ProspectClassTheme, type ProspectDraftClass, type ProspectHiddenArc, type ProspectOriginPath, type ProspectProfile, type ProspectRegion } from '@hoop-rush/data-contracts';import { MOCK_BLOODLINE_ARCHIVE } from './backgrounds.ts';
 import { generateProspectDraftClass } from './class-generator.ts';
 import { createMockPortraitDeckManifest } from './mock-deck.ts';
-import {
-  createPortraitDeckState,
-  retirePortraitDealsBeforeYear,
-  type PortraitDealRecord,
-  type PortraitDeckState,
-} from './portrait-deck.ts';
-import { retireAgeForArc } from './profiles.ts';
-import { formatHeight, positionLabel, seededRngSeed } from './util.ts';
+import { createPortraitDeckState, retirePortraitDealsBeforeYear, type PortraitDealRecord, type PortraitDeckState } from './portrait-deck.ts';import { formatHeight, positionLabel } from './util.ts';
 
 const RECENT_ERA_WINDOW = 10;
 
@@ -598,13 +572,4 @@ export function simulateProspectDynasty(
     deckState,
     spotlightYears: pickSpotlightYears(classes),
   };
-}
-
-export function retirementAgeForProspect(
-  seed: string,
-  classYear: number,
-  prospect: ProspectProfile,
-): number {
-  const rng = createRng(seededRngSeed(seed, 'retire', classYear, prospect.prospectId));
-  return retireAgeForArc(prospect.hiddenArc, rng);
 }

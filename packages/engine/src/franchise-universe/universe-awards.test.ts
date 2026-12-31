@@ -1,31 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  franchiseIdSchema,
-  universeSeasonArchiveSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniversePlayer,
-  type UniversePlayerSeasonStats,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, universeSeasonArchiveSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniversePlayer, type UniversePlayerSeasonStats, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
-import {
-  advanceUniverseRegular,
-  archiveUniverseSeason,
-  buildUniverseAwardsView,
-  buildUniverseSeasonArchive,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  ensureUniverseAwardsLocks,
-  lockUniverseFinalsMvp,
-  seasonKeyForYear,
-  type UniverseInitialTeam,
-} from './index.ts';
+import { advanceUniverseRegular, archiveUniverseSeason, buildUniverseAwardsView, buildUniverseSeasonArchive, createUniverseBaseState, createSyntheticUniversePlayer, ensureUniverseAwardsLocks, lockUniverseFinalsMvp, seasonKeyForYear, type UniverseInitialTeam } from './index.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { advanceUniverseNextSeason } from './phases/next-season.ts';
 import { simulateUniverseGame } from './phases/game-sim.ts';

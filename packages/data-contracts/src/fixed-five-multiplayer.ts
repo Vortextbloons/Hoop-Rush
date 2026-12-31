@@ -1,62 +1,20 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import {
-  commandIdSchema,
-  contentHashSchema,
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  seedSchema,
-} from './ids.ts';
+import { commandIdSchema, contentHashSchema, franchiseIdSchema, idSchema, playerIdSchema, seedSchema } from './ids.ts';
 import { classicVariantSchema } from './classic.ts';
 import { gameResultSchema } from './result.ts';
 import { gameTapeEventSchema } from './game-tape.ts';
 import { lineupSchema } from './lineup.ts';
 import { simulationPlayerSchema } from './simulation.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  leavePayloadSchema,
-  receiptDigestSchema,
-  rematchConfirmPayloadSchema,
-  rematchRequestPayloadSchema,
-  roomBroadcastSchema,
-  roomCodeSchema,
-  roomDeadlineSchema,
-  roomMemberBaseShape,
-  roomMembershipSchema,
-  roomParticipantIdSchema,
-  roomSeriesGameSchema,
-  stringVersionLocksSchema,
-  type SharedRoomTransport,
-} from './multiplayer-room.ts';
+import { leavePayloadSchema, receiptDigestSchema, rematchConfirmPayloadSchema, rematchRequestPayloadSchema, roomBroadcastSchema, roomCodeSchema, roomDeadlineSchema, roomMemberBaseShape, roomMembershipSchema, roomParticipantIdSchema, roomSeriesGameSchema, stringVersionLocksSchema, type SharedRoomTransport } from './multiplayer-room.ts';
 import { roomCommandReceiptShape } from './schema-primitives.ts';
 import { CLASSIC_ROLL_VERSION } from './versions.ts';
-import {
-  FIXED_FIVE_DUEL_TAPE_VERSION,
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-} from './fixed-five-versions.ts';
-export {
-  FIXED_FIVE_ROOM_SCHEMA_VERSION,
-  FIXED_FIVE_ROOM_PROTOCOL_VERSION,
-  FIXED_FIVE_MULTIPLAYER_VERSION,
-  FIXED_FIVE_AUTOPICK_VERSION,
-  FIXED_FIVE_WORKER_WIRE_VERSION,
-  FIXED_FIVE_ENVELOPE_MAX_BYTES,
-  FIXED_FIVE_CODE_TTL_MS,
-  FIXED_FIVE_ROOM_RETENTION_MS,
-  FIXED_FIVE_CLASSIC_PICK_TIMEOUT_MS,
-  FIXED_FIVE_DUEL_PICK_TIMEOUT_MS,
-  FIXED_FIVE_SANDBOX_BUILD_TIMEOUT_MS,
-  FIXED_FIVE_DUEL_BROADCAST_MS,
-  FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS,
-  FIXED_FIVE_DUEL_GAME_RESULTS_HOLD_MS,
-  FIXED_FIVE_DUEL_TAPE_VERSION,
-} from './fixed-five-versions.ts';
+import { FIXED_FIVE_DUEL_TAPE_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION } from './fixed-five-versions.ts';
+export { FIXED_FIVE_ROOM_SCHEMA_VERSION, FIXED_FIVE_MULTIPLAYER_VERSION, FIXED_FIVE_AUTOPICK_VERSION, FIXED_FIVE_WORKER_WIRE_VERSION, FIXED_FIVE_ENVELOPE_MAX_BYTES, FIXED_FIVE_CODE_TTL_MS, FIXED_FIVE_DUEL_BROADCAST_MS, FIXED_FIVE_DUEL_GAME_READY_TIMEOUT_MS, FIXED_FIVE_DUEL_TAPE_VERSION } from './fixed-five-versions.ts';
 export const fixedFiveRoomModeSchema = z.enum(['classic-shared-82', 'sandbox-shared-82', 'duel']);
 export type FixedFiveRoomMode = z.infer<typeof fixedFiveRoomModeSchema>;
-export const fixedFiveSourceModeSchema = z.enum(['classic', 'sandbox']);
-export type FixedFiveSourceMode = z.infer<typeof fixedFiveSourceModeSchema>;
-export const fixedFiveRoomPhaseSchema = z.enum([
+export const fixedFiveSourceModeSchema = z.enum(['classic', 'sandbox']);export const fixedFiveRoomPhaseSchema = z.enum([
   'lobby',
   'drafting',
   'simulating',

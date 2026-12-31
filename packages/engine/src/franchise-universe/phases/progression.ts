@@ -1,33 +1,13 @@
-import type {
-  UniversePlayer,
-  UniverseRetirementRecord,
-  UniverseState,
-  UniverseTrainingFocus,
-  UniverseTrainingIntensity,
-  ProgressionMentorship,
-  ProgressionRole,
-  SimulationRatings,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniverseRetirementRecord, UniverseState, UniverseTrainingFocus, UniverseTrainingIntensity, ProgressionMentorship, ProgressionRole, SimulationRatings } from '@hoop-rush/data-contracts';
 import type { ProgressionSkillFamily } from '@hoop-rush/data-contracts';
-import {
-  SKILL_FAMILY_RATINGS,
-  progressionRoleOf,
-  progressionSummaryOf,
-  resolveCareerTrajectoryProfile,
-  simulatePlayerProgression,
-  type CareerTrajectoryProfile,
-} from '../../progression/index.ts';
+import { SKILL_FAMILY_RATINGS, progressionRoleOf, progressionSummaryOf, resolveCareerTrajectoryProfile, simulatePlayerProgression, type CareerTrajectoryProfile } from '../../progression/index.ts';
 import { createRng } from '../../sim/rng.ts';
 import { minutesBaselineOf } from '../../league/rotation.ts';
 import { ensureUniverseAwardsLocks, universeRegularStatsRows } from '../awards.ts';
 import { buildUniverseDevelopmentStats } from '../development-history.ts';
 import { buildUniverseLeagueImpact } from '../impact.ts';
 import { ensureHealthForRoster, universePlayerStatsMap } from './game-sim.ts';
-import {
-  buildUniverseMoraleContext,
-  evaluateUniverseMoraleWithContext,
-  type PlayerMoraleAssessment,
-} from '../morale.ts';
+import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext, type PlayerMoraleAssessment } from '../morale.ts';
 import { universeProgressionCareerSeed } from '../seeds.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { coachabilityFor, workEthicGrowthMultiplier } from '../prospect-identity.ts';

@@ -36,24 +36,6 @@ export const boxCountingTailShape = {
   turnovers: nonnegativeIntegerSchema,
   fouls: nonnegativeIntegerSchema,
 };
-
-export const playerCountingTotalsShape = {
-  rebounds: nonnegativeIntegerSchema,
-  offRebounds: nonnegativeIntegerSchema,
-  defRebounds: nonnegativeIntegerSchema,
-  assists: nonnegativeIntegerSchema,
-  steals: nonnegativeIntegerSchema,
-  blocks: nonnegativeIntegerSchema,
-  turnovers: nonnegativeIntegerSchema,
-  fouls: nonnegativeIntegerSchema,
-  fgm: nonnegativeIntegerSchema,
-  fga: nonnegativeIntegerSchema,
-  tpm: nonnegativeIntegerSchema,
-  tpa: nonnegativeIntegerSchema,
-  ftm: nonnegativeIntegerSchema,
-  fta: nonnegativeIntegerSchema,
-};
-
 export const leagueValueTotalsShape = {
   games: nonnegativeIntegerSchema,
   totalValueBase: z.number(),

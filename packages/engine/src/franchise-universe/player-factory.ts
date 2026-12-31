@@ -1,66 +1,12 @@
-import {
-  PROGRESSION_TENDENCY_KEYS,
-  PROSPECT_REGIONS,
-  REQUIRED_RATING_KEYS,
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
-  type BloodlineParent,
-  type UniverseContract,
-  type UniversePlayer,
-  type UniverseProspect,
-  type PlayerId,
-  type PlayerVersionId,
-  type Position,
-  type ProspectBloodline,
-  type ProspectBloodlineRelation,
-  type ProspectClassTheme,
-  type ProspectHiddenArc,
-  type ProspectHypeTag,
-  type ProspectOriginPath,
-  type ProspectRegion,
-  type Seed,
-  type SimulationRatings,
-  type SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import { PROGRESSION_TENDENCY_KEYS, PROSPECT_REGIONS, REQUIRED_RATING_KEYS, SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, type BloodlineParent, type UniverseContract, type UniversePlayer, type UniverseProspect, type PlayerId, type PlayerVersionId, type Position, type ProspectBloodline, type ProspectBloodlineRelation, type ProspectClassTheme, type ProspectHiddenArc, type ProspectHypeTag, type ProspectOriginPath, type ProspectRegion, type Seed, type SimulationRatings, type SimulationTendencies } from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory, progressionSummaryOf } from '../progression/index.ts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../draft-lab/scouting.ts';
 import { clamp, round1, round2 } from '../domain/math.ts';
 import { createRng } from '../sim/rng.ts';
 import { progressionTrajectoryForArc } from '../prospect-gen/adapters.ts';
-import {
-  BASE_REGION_WEIGHTS,
-  CLASS_THEME_DEFINITIONS,
-  MOCK_BLOODLINE_ARCHIVE,
-  ORIGIN_PATH_DEFINITIONS,
-  PRIMARY_SKILL_PHRASES,
-  bloodlineTraitFor,
-  chooseClassTheme,
-  chooseGreenFlag,
-  chooseHiddenArc,
-  chooseMotivation,
-  chooseOriginDetail,
-  chooseOriginPath,
-  choosePosition,
-  chooseRedFlag,
-  chooseRegion,
-  relationLabel,
-  type RatingKey,
-  type TendencyKey,
-} from '../prospect-gen/backgrounds.ts';
-import {
-  ADJACENT_POSITIONS,
-  POSITION_RATING_OFFSETS,
-  POSITION_TENDENCY_BASE,
-  WEIGHT_FACTORS,
-  pickEmphasis,
-  type EmphasisPackage,
-} from '../prospect-gen/profiles.ts';
-import {
-  generateHypeNickname,
-  generateProspectName,
-  normalizeNameKey,
-  regionNamePool,
-} from '../prospect-gen/names.ts';
+import { BASE_REGION_WEIGHTS, CLASS_THEME_DEFINITIONS, MOCK_BLOODLINE_ARCHIVE, ORIGIN_PATH_DEFINITIONS, PRIMARY_SKILL_PHRASES, bloodlineTraitFor, chooseClassTheme, chooseGreenFlag, chooseHiddenArc, chooseMotivation, chooseOriginDetail, chooseOriginPath, choosePosition, chooseRedFlag, chooseRegion, relationLabel, type RatingKey, type TendencyKey } from '../prospect-gen/backgrounds.ts';
+import { ADJACENT_POSITIONS, POSITION_RATING_OFFSETS, POSITION_TENDENCY_BASE, WEIGHT_FACTORS, pickEmphasis, type EmphasisPackage } from '../prospect-gen/profiles.ts';
+import { generateHypeNickname, generateProspectName, normalizeNameKey, regionNamePool } from '../prospect-gen/names.ts';
 import { formatHeight, positionLabel, seededRngSeed } from '../prospect-gen/util.ts';
 import { buildProspectIdentity } from './prospect-identity.ts';
 

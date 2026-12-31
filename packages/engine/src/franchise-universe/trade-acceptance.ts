@@ -2,18 +2,9 @@ import type { UniverseState, TradeProposal } from '@hoop-rush/data-contracts';
 import { evaluateTeamTradeSide } from '../trade/gm.ts';
 import { tradePredecessorIndex } from '../trade/legality.ts';
 import type { TradeLeagueIndex } from '../trade/valuation.ts';
-import {
-  draftAssetTradeValue,
-  neutralPackageTradeValue,
-  playerTradeValue,
-} from '../trade/valuation.ts';
+import { draftAssetTradeValue, neutralPackageTradeValue, playerTradeValue } from '../trade/valuation.ts';
 import { toTradeLeagueIndex } from './projections.ts';
-import {
-  UNIVERSE_TRADE_GAIN_RATIO_LIMIT,
-  UNIVERSE_YOUNG_CORE_MAX_AGE,
-  UNIVERSE_YOUNG_CORE_MIN_OVERALL,
-  UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO,
-} from './trade-tools.ts';
+import { UNIVERSE_TRADE_GAIN_RATIO_LIMIT, UNIVERSE_YOUNG_CORE_MAX_AGE, UNIVERSE_YOUNG_CORE_MIN_OVERALL, UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO } from './trade-tools.ts';
 
 export interface UniverseTeamTradeAcceptance {
   readonly teamId: string;
@@ -132,21 +123,6 @@ export function universeTeamTradeAcceptanceForIndex(
 ): UniverseTeamTradeAcceptance | null {
   return _teamTradeAcceptanceWithIndex(index, proposal, teamId);
 }
-
-/** Per-team Hot Seat acceptance for every side of a (possibly three-team) proposal. */
-export function universeAllTradeAcceptances(
-  state: UniverseState,
-  proposal: TradeProposal,
-): UniverseTeamTradeAcceptance[] {
-  const index = toTradeLeagueIndex(state);
-  const acceptances: UniverseTeamTradeAcceptance[] = [];
-  for (const side of proposal.sides) {
-    const acceptance = _teamTradeAcceptanceWithIndex(index, proposal, side.teamId);
-    if (acceptance !== null) acceptances.push(acceptance);
-  }
-  return acceptances;
-}
-
 /**
  * Neutral fairness band for AI-generated deals. Each side's incoming
  * package, valued without any personality distortion, must be worth

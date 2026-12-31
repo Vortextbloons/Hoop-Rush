@@ -1,16 +1,6 @@
 import type { UniverseState } from '@hoop-rush/data-contracts';
-import {
-  LEADER_BOARD_LIMIT,
-  fallbackAbbreviation,
-  finalizeEntries,
-  teamMaps,
-  type LeaderDraft,
-} from './universe-leaders-core.ts';
-import type {
-  LeaderBoardView,
-  LeaderCategory,
-  LeaderCategoryMeta,
-} from './universe-leaders-meta.ts';
+import { LEADER_BOARD_LIMIT, fallbackAbbreviation, finalizeEntries, teamMaps, type LeaderDraft } from './universe-leaders-core.ts';
+import type { LeaderBoardView, LeaderCategory, LeaderCategoryMeta } from './universe-leaders-meta.ts';
 import { buildUniverseRecordBookView } from './universe-record-book.ts';
 
 export function buildRecordLeaderBoard(

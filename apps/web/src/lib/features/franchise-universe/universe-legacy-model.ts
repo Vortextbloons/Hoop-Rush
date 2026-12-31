@@ -1,15 +1,6 @@
-import type {
-  UniverseAwardWinner,
-  UniverseDraftLedgerEntry,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniverseAwardWinner, UniverseDraftLedgerEntry, UniverseState } from '@hoop-rush/data-contracts';
 import { collectUniverseRunMetrics } from '@hoop-rush/engine';
-import {
-  showsOwnerPressure,
-  userRecordOf,
-  userTeamOf,
-  variantOfRun,
-} from './universe-presentation.ts';
+import { showsOwnerPressure, userRecordOf, userTeamOf, variantOfRun } from './universe-presentation.ts';
 
 export interface SeasonRecordRow {
   readonly seasonKey: string;

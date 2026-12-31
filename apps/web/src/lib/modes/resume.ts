@@ -1,10 +1,4 @@
-import type {
-  CapRushDraftState,
-  ClassicDraftState,
-  HavocCompletionState,
-  UniversePhase,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { CapRushDraftState, ClassicDraftState, HavocCompletionState, UniversePhase, UniverseState } from '@hoop-rush/data-contracts';
 import type { ActiveRunCheckpoint } from '@hoop-rush/persistence';
 import type { ModeDefinition, ModeResumeEntry, SoloResumeContext } from './types.js';
 import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
@@ -43,12 +37,6 @@ function franchiseResumeFields(
     progress: `Season ${String(seasonNumber)} of ${String(clockYears)} · ${UNIVERSE_PHASE_LABELS[state.phase]}`,
   };
 }
-
-export function hotSeatResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
-  if (state === null) return null;
-  return { href: 'hot-seat/', ...franchiseResumeFields(state, 'Resume hot seat') };
-}
-
 export function universeResumeEntry(state: UniverseState | null): ModeResumeEntry | null {
   if (state === null) return null;
   return {
@@ -124,12 +112,6 @@ async function settled<T>(promise: Promise<T>): Promise<T | null> {
     return null;
   }
 }
-
-export const hotSeatResumeLoader = async (
-  context: SoloResumeContext,
-): Promise<ModeResumeEntry | null> =>
-  hotSeatResumeEntry(await context.universeRepository.loadActiveRun());
-
 export const universeResumeLoader = async (
   context: SoloResumeContext,
 ): Promise<ModeResumeEntry | null> =>

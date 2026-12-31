@@ -1,11 +1,4 @@
-import type {
-  HavocBattleInput,
-  HavocBattleTeamInput,
-  HavocMutationId,
-  HavocParticipant,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleTeamInput, HavocMutationId, HavocParticipant, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { HAVOC_MUTATION_IDS, havocAuthoritativeChannelSchema } from '@hoop-rush/data-contracts';
 import { MAX_PERIODS_HARD_CAP } from '../../../sim/clock.ts';
 import { HavocSimulationExhaustedError } from './battle-error.ts';
@@ -16,22 +9,8 @@ import { encodeStruckTables } from '../../../sim/possession-tables.ts';
 import { createRng } from '../../../sim/rng.ts';
 import type { Rng, WeightedPickTable } from '../../../sim/rng.ts';
 import { getPossessionWasmModule } from '../../../sim/wasm-host.ts';
-import {
-  _applyTeamBlockTemplateToWasm,
-  _buildBattleTeamBlock,
-  _initializeBattle,
-  _preparedSide,
-  _preparedSideChangesEvidence,
-  _preparedSideKey,
-  _readTeamBlockTemplate,
-  _storeTeamBlockTemplate,
-} from './battle-wasm-prepare.ts';
-import type {
-  _BattleInit,
-  _PreparedSide,
-  _PreparedSideResult,
-  _TeamBlockTemplate,
-} from './battle-wasm-prepare.ts';
+import { _applyTeamBlockTemplateToWasm, _buildBattleTeamBlock, _initializeBattle, _preparedSide, _preparedSideChangesEvidence, _preparedSideKey, _readTeamBlockTemplate, _storeTeamBlockTemplate } from './battle-wasm-prepare.ts';
+import type { _BattleInit, _PreparedSide, _PreparedSideResult, _TeamBlockTemplate } from './battle-wasm-prepare.ts';
 import { _decodeLedgerOutput, _decodeOutput } from './battle-wasm-decode.ts';
 import type { BattleLedgerOutput, _BattleRawOutput } from './battle-wasm-decode.ts';
 

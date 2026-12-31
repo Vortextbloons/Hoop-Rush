@@ -1,9 +1,4 @@
-import {
-  UNIVERSE_MIN_ROSTER_SIZE,
-  LINEUP_STRUCTURE,
-  positionSchema,
-  type Position,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_MIN_ROSTER_SIZE, LINEUP_STRUCTURE, positionSchema, type Position } from '@hoop-rush/data-contracts';
 import { fantasyDraftCanFieldStartingFive } from '@hoop-rush/engine';
 import type { UniverseSeasonPlayer } from '../../entry/universe-types.js';
 

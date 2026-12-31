@@ -2,18 +2,7 @@ import { join } from 'node:path';
 import { NBA_ROOT, PUBLIC_DATA } from '../config.ts';
 import { readJson, sha256Hex, writeJsonCompact } from '../json.ts';
 import { canonicalPlayerName } from '../identity.ts';
-import {
-  asArray,
-  asRecord,
-  clamp,
-  eraIdOf,
-  numberOf,
-  playerCandidateBaseOf,
-  round1,
-  round2,
-  stringOf,
-  type JsonRecord,
-} from '../shared/catalog-records.ts';
+import { asArray, asRecord, clamp, eraIdOf, numberOf, playerCandidateBaseOf, round1, round2, stringOf, type JsonRecord } from '../shared/catalog-records.ts';
 
 import catalogData from '../data/rewrite-catalog.json';
 

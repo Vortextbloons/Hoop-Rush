@@ -1,13 +1,5 @@
-import type {
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleResult, HavocBattleTape } from '@hoop-rush/data-contracts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import type { ApronRuntimeHooks } from '../../../sim/apron-runtime.ts';
 import type { EngineContext } from '../../../sim/kernel.ts';
 import type { HavocBattleAuditFacts } from './battle-audit.ts';

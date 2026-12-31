@@ -1,23 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonKeySchema,
-  seedFromString,
-  seedSchema,
-  type UniverseDraftAsset,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seasonKeySchema, seedFromString, seedSchema, type UniverseDraftAsset, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 import { buildSeasonDraftCandidate, DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
-import {
-  cpuRotationFor,
-  rotationForPlayers,
-  type LeagueRotationPlayer,
-} from '../league/rotation.ts';
+import { cpuRotationFor, rotationForPlayers, type LeagueRotationPlayer } from '../league/rotation.ts';
 import { simulatePlayerProgression } from '../progression/index.ts';
 import { createEngineContext } from '../sim/kernel.ts';
 import { createUniverseProspect, createSyntheticUniversePlayer } from './player-factory.ts';
@@ -25,10 +9,7 @@ import { runUniverseDraft, startUniverseDraft } from './phases/draft.ts';
 import { simulateUniverseGame } from './phases/game-sim.ts';
 import { createUniverseBaseState, type UniverseInitialTeam } from './state.ts';
 import { buildHistoricalDraftClass } from './variants/hot-seat/scenarios/draft-class.ts';
-import type {
-  UniverseHistoricalCatalog,
-  UniverseHistoricalPlayer,
-} from './variants/hot-seat/scenarios/types.ts';
+import type { UniverseHistoricalCatalog, UniverseHistoricalPlayer } from './variants/hot-seat/scenarios/types.ts';
 import { seasonKeyForYear } from './util.ts';
 
 const RUN_SEED: Seed = seedSchema.parse(seedFromString('hot-seat-audited-regressions'));

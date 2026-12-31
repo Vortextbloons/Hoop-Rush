@@ -1,7 +1,4 @@
-import {
-  GamecastPlaybackLifecycle,
-  type GamecastPlaybackSpeed,
-} from './gamecast-playback-lifecycle.svelte.js';
+import { GamecastPlaybackLifecycle, type GamecastPlaybackSpeed } from './gamecast-playback-lifecycle.svelte.js';
 
 export interface LocalGamecastPlaybackOptions {
   readonly enabled?: () => boolean;

@@ -1,31 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { UNIVERSE_DEFAULT_HEALTH_SETTINGS, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { createRng } from '../sim/rng.ts';
-import {
-  applyUniverseCommand,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  universeDurabilityProfile,
-  universeHealthSettingsOf,
-  universeInjuryProbabilityFor,
-  universeRotationProjection,
-  universeTrainingProfileOf,
-  sampleUniverseInjury,
-  type UniverseCommandEnvironment,
-} from './index.ts';
+import { applyUniverseCommand, createUniverseBaseState, createSyntheticUniversePlayer, universeDurabilityProfile, universeHealthSettingsOf, universeInjuryProbabilityFor, universeRotationProjection, universeTrainingProfileOf, sampleUniverseInjury, type UniverseCommandEnvironment } from './index.ts';
 import { scheduleForState, simulateUniverseGame } from './phases/game-sim.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { applyPermanentInjuryWear, carryOverUniverseHealthForNewSeason } from './health.ts';

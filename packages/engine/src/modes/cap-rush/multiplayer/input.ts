@@ -1,21 +1,5 @@
-import type {
-  CapRushLeagueScheduleEntry,
-  CapRushMultiplayerLockedInputs,
-  CapRushPlayoffGamePlan,
-  HavocBattleInput,
-  HavocBattleTeamInput,
-  HavocTeamInput,
-  HavocVersionSet,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  HAVOC_SEED_DERIVATION_VERSION,
-  capRushLeagueGameSeed,
-  capRushPlayoffGameSeed,
-  havocBattleInputSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLeagueScheduleEntry, CapRushMultiplayerLockedInputs, CapRushPlayoffGamePlan, HavocBattleInput, HavocBattleTeamInput, HavocTeamInput, HavocVersionSet } from '@hoop-rush/data-contracts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, HAVOC_SEED_DERIVATION_VERSION, capRushLeagueGameSeed, capRushPlayoffGameSeed, havocBattleInputSchema } from '@hoop-rush/data-contracts';
 import { capRushMultiplayerTeamById } from './locked.ts';
 import { capRushPlayoffTeam } from '../playoff.ts';
 

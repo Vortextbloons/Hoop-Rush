@@ -1,8 +1,4 @@
-import type {
-  HavocBattleInput,
-  HavocBattleTeamInput,
-  HavocParticipant,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleTeamInput, HavocParticipant } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../../domain/math.ts';
 
 export interface HavocBattleCapabilityTargets {

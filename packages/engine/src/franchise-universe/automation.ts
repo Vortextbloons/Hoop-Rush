@@ -2,18 +2,9 @@ import type { UniverseState } from '@hoop-rush/data-contracts';
 import { isEarlyExtensionEligible } from '../offseason/index.ts';
 import { applyUniverseAutoHealth, applyUniverseAutoRotation } from './automation-duties.ts';
 import { universeAutomationSettingsOf } from './automation-settings.ts';
-import {
-  advanceUniverseOffseasonStep,
-  autoHandleUniverseExtensions,
-  autoResolveUniverseTeamOptions,
-  startUniverseOffseason,
-} from './offseason-session.ts';
+import { advanceUniverseOffseasonStep, autoHandleUniverseExtensions, autoResolveUniverseTeamOptions, startUniverseOffseason } from './offseason-session.ts';
 import { _toTradePlayer } from './offseason-session-support.ts';
-import {
-  ensureUniverseDraftStarted,
-  revealUniverseLottery,
-  runUniverseDraft,
-} from './phases/draft.ts';
+import { ensureUniverseDraftStarted, revealUniverseLottery, runUniverseDraft } from './phases/draft.ts';
 import { advanceUniverseProgression } from './phases/progression.ts';
 import { advanceUniverseNextSeason } from './phases/next-season.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';

@@ -1,9 +1,5 @@
 import type { HavocGameResult, HavocMutationId } from '@hoop-rush/data-contracts';
-import {
-  HAVOC_TIER_ONE_MUTATION_IDS,
-  HAVOC_TIER_THREE_MUTATION_IDS,
-  HAVOC_TIER_TWO_MUTATION_IDS,
-} from '@hoop-rush/data-contracts';
+import { HAVOC_TIER_ONE_MUTATION_IDS, HAVOC_TIER_THREE_MUTATION_IDS, HAVOC_TIER_TWO_MUTATION_IDS } from '@hoop-rush/data-contracts';
 
 export const HAVOC_ACHIEVEMENT_IDS = [
   'the-curry-effect',

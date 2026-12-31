@@ -1,15 +1,4 @@
-import {
-  REWRITE_DEFAULT_GAMEPLAN,
-  REWRITE_SYSTEMS,
-  type RewriteCoaching,
-  type RewriteGameplan,
-  type RewriteLeagueTeam,
-  type RewritePlayer,
-  type RewriteRunState,
-  type RewriteScenario,
-  type RewriteTier,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { REWRITE_DEFAULT_GAMEPLAN, REWRITE_SYSTEMS, type RewriteCoaching, type RewriteGameplan, type RewriteLeagueTeam, type RewritePlayer, type RewriteRunState, type RewriteScenario, type RewriteTier, type Seed } from '@hoop-rush/data-contracts';
 import { rotationForPlayers } from '../../league/rotation.ts';
 import { clamp, overallOf, playerById, realMinutesPerGame, rewriteTeamOf } from './internal.ts';
 import { REWRITE_SYSTEM_GAMEPLAN_PRESETS, rewriteTacticsFor } from './tactics.ts';
@@ -358,34 +347,6 @@ export function rewriteGameplanPreview(
 }
 
 export { REWRITE_DEFAULT_GAMEPLAN };
-
-export function applyRewriteCoaching(
-  state: RewriteRunState,
-  scenario: RewriteScenario,
-  coaching: RewriteCoaching,
-  nowIso: string,
-): RewriteRunState {
-  const nextState = structuredClone(state);
-  const team = rewriteTeamOf(scenario, scenario.teamId);
-  const tiers: Record<string, RewriteTier> = {};
-  for (const player of team.roster) {
-    tiers[player.playerId] =
-      coaching.tiers[player.playerId] ?? nextState.coaching.tiers[player.playerId] ?? 'bench';
-  }
-  const systemChanged = coaching.systemId !== nextState.coaching.systemId;
-  nextState.coaching = { ...coaching, gameplan: { ...coaching.gameplan }, tiers };
-  if (systemChanged) {
-    nextState.identityFit =
-      coaching.systemId === scenario.nativeSystem
-        ? 92
-        : Math.round((40 + (nextState.completedRegularSlots / 82) * 48) * 10) / 10;
-    nextState.playbookMastery =
-      Math.round(Math.max(20, nextState.playbookMastery * 0.55) * 10) / 10;
-  }
-  nextState.updatedAtIso = nowIso;
-  return nextState;
-}
-
 export function rewritePlayerIdentityFit(
   scenario: RewriteScenario,
   run: RewriteRunState,

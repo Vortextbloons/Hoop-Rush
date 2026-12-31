@@ -1,9 +1,4 @@
-import type {
-  HavocGameInput,
-  HavocGameResult,
-  HavocGameSummary,
-  HavocGameTape,
-} from '@hoop-rush/data-contracts';
+import type { HavocGameInput, HavocGameResult, HavocGameSummary, HavocGameTape } from '@hoop-rush/data-contracts';
 import { HAVOC_SCHEMA_VERSION } from '@hoop-rush/data-contracts';
 import { digestOf } from './core/battle-digests.ts';
 

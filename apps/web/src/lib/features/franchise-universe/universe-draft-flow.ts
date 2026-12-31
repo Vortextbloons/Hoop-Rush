@@ -1,8 +1,4 @@
-import type {
-  UniverseDraftBoardEntry,
-  UniverseDraftBoardView,
-  UniverseLotteryRevealView,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftBoardEntry, UniverseDraftBoardView, UniverseLotteryRevealView } from '@hoop-rush/data-contracts';
 
 export type UniverseDraftStage = 'lottery' | 'prospects' | 'draft';
 

@@ -1,8 +1,4 @@
-import type {
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
 import { universeRegularStatsRows } from '@hoop-rush/engine';
 import { formatAverage, formatSigned, trueShootingRate } from '#lib/format.js';
 import type { PlayerStatsSort } from '#lib/components/player-stats-table.js';
@@ -67,14 +63,6 @@ export function buildUniversePlayerProduction(
     );
   });
 }
-
-export interface UniverseProductionSortPreset {
-  readonly mode: string;
-  readonly label: string;
-  /** Production-table column key this preset sorts by, most-first. */
-  readonly key: string;
-}
-
 /**
  * Sort presets for the production board, scoring-first to match
  * `buildUniversePlayerProduction`'s order. Every column header also sorts

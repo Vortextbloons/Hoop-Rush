@@ -1,8 +1,4 @@
-import type {
-  EraSimulationProfile,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { ENGINE_CONSTANTS as C } from './constants.ts';
 import type { TeamPrep } from './prepare.ts';
@@ -11,46 +7,9 @@ import type { WeightedPickTable } from './rng.ts';
 import { ACTION_TYPES } from './usage.ts';
 import { encodeTeamActionAndShotTables, encodeTeamPickTables } from './possession-tables.ts';
 import { getPossessionWasmModule } from './wasm-host.ts';
-import {
-  POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET,
-  POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS,
-  POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS,
-  POSSESSION_HOOK_FOUL_DOUBLES,
-  POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED,
-  POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE,
-  POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS,
-  POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA,
-  POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA,
-  POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE,
-  POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT,
-  POSSESSION_HOOK_SHOT_PLAN_DOUBLES,
-  POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA,
-  POSSESSION_HOOK_SHOT_PLAN_PUTBACK,
-  POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA,
-  POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA,
-  POSSESSION_HOOK_SHOT_PLAN_RESERVED,
-  POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND,
-} from './wasm/possession-layout.gen.ts';
-import {
-  _TEAM_TABLES_CONTENT_LIMIT,
-  _assistPasserFactorsForPlayer,
-  _blockTablesForPlayer,
-  _contentStablePreps,
-  _contestPenaltiesForPlayer,
-  _finisherFactorsForPlayer,
-  _pickScratchWriter,
-  _playerVersion,
-  _restScratchWriter,
-  _shotBaseDataForPlayer,
-  _teamTablesCache,
-  _teamTablesContentCache,
-  _teamTablesContentKey,
-} from './possession-player-tables.ts';
-import type {
-  _CachedTeamTables,
-  _RelativePickTable,
-  _Runtime,
-} from './possession-player-tables.ts';
+import { POSSESSION_DYNAMIC_EVIDENCE_BASE_OFFSET, POSSESSION_HOOK_FOUL_BONUS_ATTEMPTS, POSSESSION_HOOK_FOUL_DOUBLE_OR_NOTHING_FREE_THROWS, POSSESSION_HOOK_FOUL_DOUBLES, POSSESSION_HOOK_FOUL_FREE_THROWS_AWARDED, POSSESSION_HOOK_FOUL_TECHNICAL_FOR_DEFENSE, POSSESSION_HOOK_FOUL_TECHNICAL_FREE_THROWS, POSSESSION_HOOK_SHOT_PLAN_BLOCK_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_CONTEST_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_CONTEST_SCALE, POSSESSION_HOOK_SHOT_PLAN_DEFENDER_SLOT, POSSESSION_HOOK_SHOT_PLAN_DOUBLES, POSSESSION_HOOK_SHOT_PLAN_MAKE_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_PUTBACK, POSSESSION_HOOK_SHOT_PLAN_REACH_BLOCK_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_REACH_CONTEST_POINT_DELTA, POSSESSION_HOOK_SHOT_PLAN_RESERVED, POSSESSION_HOOK_SHOT_PLAN_SHOT_KIND } from './wasm/possession-layout.gen.ts';
+import { _TEAM_TABLES_CONTENT_LIMIT, _assistPasserFactorsForPlayer, _blockTablesForPlayer, _contentStablePreps, _contestPenaltiesForPlayer, _finisherFactorsForPlayer, _pickScratchWriter, _playerVersion, _restScratchWriter, _shotBaseDataForPlayer, _teamTablesCache, _teamTablesContentCache, _teamTablesContentKey } from './possession-player-tables.ts';
+import type { _CachedTeamTables, _RelativePickTable, _Runtime } from './possession-player-tables.ts';
 import { _evidenceState, _playerAt, _teamIndex, _wasmState } from './possession-static.ts';
 
 export interface _PossessionWasm {

@@ -3,43 +3,7 @@ import { FULL_COURT_UNIT_MINUTE_BUDGET, LINEUP_STRUCTURE } from '@hoop-rush/data
 import { clamp } from '../domain/math.ts';
 import { canPlay } from '../domain/positions.ts';
 import { slotRequirement } from '../domain/lineup.ts';
-import {
-  FULL_COURT_CLOSING_MARGIN,
-  FULL_COURT_CLOSING_MIN_ENERGY,
-  FULL_COURT_CLOSING_WINDOW_SECONDS,
-  FULL_COURT_FATIGUE_SWAP_GAIN,
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_HALFTIME_RECOVERY,
-  FULL_COURT_MAX_PLAYER_MINUTES,
-  FULL_COURT_MAX_PLAYER_SECONDS,
-  FULL_COURT_MAX_ROSTER,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_MIN_STINT_SECONDS,
-  FULL_COURT_OVERTIME_PLAYER_SECONDS,
-  FULL_COURT_PACE_DEVIATION_SECONDS,
-  FULL_COURT_PACE_MIN_RESERVE_ENERGY,
-  FULL_COURT_PACE_REPLACEMENT_SECONDS,
-  FULL_COURT_PERIOD_BREAK_RECOVERY,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-  FULL_COURT_SEVERE_FATIGUE_ENERGY,
-  FULL_COURT_TIRED_ENERGY,
-  FullCourtSetupError,
-  NEUTRAL_MINUTES_PER_GAME,
-  WORKLOAD_REFERENCE_MINUTES,
-  drainedEnergy,
-  legacyUnitsOf,
-  playerValue,
-  recoveredEnergy,
-  staminaProfileOf,
-  workloadOf,
-  type FullCourtAvailabilityEntry,
-  type FullCourtPlanNote,
-  type FullCourtRotationPlan,
-  type FullCourtRotationPlanInput,
-  type FullCourtRotationUnit,
-  type FullCourtStaggeringInput,
-} from './rotation-core.ts';
+import { FULL_COURT_CLOSING_MARGIN, FULL_COURT_CLOSING_MIN_ENERGY, FULL_COURT_CLOSING_WINDOW_SECONDS, FULL_COURT_FATIGUE_SWAP_GAIN, FULL_COURT_FOUL_LIMIT, FULL_COURT_GARBAGE_TIME_MARGIN, FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS, FULL_COURT_HALFTIME_RECOVERY, FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_MIN_STINT_SECONDS, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_PACE_MIN_RESERVE_ENERGY, FULL_COURT_PACE_REPLACEMENT_SECONDS, FULL_COURT_PERIOD_BREAK_RECOVERY, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, NEUTRAL_MINUTES_PER_GAME, WORKLOAD_REFERENCE_MINUTES, drainedEnergy, legacyUnitsOf, playerValue, recoveredEnergy, staminaProfileOf, workloadOf, type FullCourtAvailabilityEntry, type FullCourtPlanNote, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationUnit, type FullCourtStaggeringInput } from './rotation-core.ts';
 
 export function allocateSeconds(weights: readonly number[], total: number, cap: number): number[] {
   const result: number[] = weights.map(() => 0);
@@ -517,11 +481,6 @@ function unitNameForSlots(
   }
   return null;
 }
-
-export function unitNameFor(plan: FullCourtRotationPlan, slots: readonly number[]): string | null {
-  return unitNameForSlots(plan.units, slots);
-}
-
 export function unitNameForPlayerIds(
   units: readonly FullCourtRotationUnit[],
   rosterPlayerIds: readonly string[],
@@ -546,6 +505,7 @@ export type FullCourtSubstitutionReason =
   | 'minute-target'
   | 'minute-limit'
   | 'closing-five'
+  | 'garbage-time'
   | 'emergency-continuation';
 
 export const FULL_COURT_HARD_CAP_BUFFER_SECONDS = 60;
@@ -596,6 +556,14 @@ export type FullCourtSubstitutionDecision =
       readonly reason: FullCourtSubstitutionReason;
     }
   | { readonly kind: 'emergency'; readonly playerIndex: number };
+
+export function isGarbageTimeWindow(context: FullCourtRotationContext): boolean {
+  return (
+    context.period === 3 &&
+    context.scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN &&
+    context.periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS
+  );
+}
 
 export function isClosingWindow(context: FullCourtRotationContext): boolean {
   if (context.period >= 4) return true;
@@ -798,6 +766,39 @@ export function planSubstitution(
     }
     if (replacement === null) continue;
     return { kind: 'swap', slot, outIndex, inIndex: replacement, reason: 'fatigue' };
+  }
+
+  if (isGarbageTimeWindow(context)) {
+    // Decided game: empty the bench. Sit the highest-priority player who may
+    // leave for the lowest-priority eligible bench player, mirroring real
+    // garbage-time rotation instead of running the closing five up 20+.
+    let outSlot = -1;
+    let outIndex = -1;
+    for (const [slot, index] of snapshot.slots.entries()) {
+      if (!mayLeave(snapshot, index)) continue;
+      if (outIndex === -1 || priorityOf(snapshot, index) > priorityOf(snapshot, outIndex)) {
+        outSlot = slot;
+        outIndex = index;
+      }
+    }
+    if (outIndex !== -1) {
+      const candidates = slotCandidatesFor(snapshot, outSlot, bench);
+      let replacement: number | null = null;
+      for (const index of candidates) {
+        if (priorityOf(snapshot, index) >= priorityOf(snapshot, outIndex)) continue;
+        if (
+          replacement === null ||
+          priorityOf(snapshot, index) < priorityOf(snapshot, replacement) ||
+          (priorityOf(snapshot, index) === priorityOf(snapshot, replacement) &&
+            needSeconds(snapshot, index) > needSeconds(snapshot, replacement))
+        ) {
+          replacement = index;
+        }
+      }
+      if (replacement !== null) {
+        return { kind: 'swap', slot: outSlot, outIndex, inIndex: replacement, reason: 'garbage-time' };
+      }
+    }
   }
 
   if (isClosingWindow(context)) {

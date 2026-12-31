@@ -1,15 +1,5 @@
-import type {
-  UniverseGameSummary,
-  UniversePlayerSeasonStats,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
-import {
-  buildPlayerImpact,
-  type PlayerImpactBoxRow,
-  type PlayerImpactGameObservation,
-  type PlayerImpactSummary,
-  type PlayerImpactRow,
-} from '../impact/index.ts';
+import type { UniverseGameSummary, UniversePlayerSeasonStats, UniverseState } from '@hoop-rush/data-contracts';
+import { buildPlayerImpact, type PlayerImpactBoxRow, type PlayerImpactGameObservation, type PlayerImpactSummary, type PlayerImpactRow } from '../impact/index.ts';
 import { universeRegularStatsRows } from './awards.ts';
 
 export interface UniverseImpactSummary extends PlayerImpactSummary {

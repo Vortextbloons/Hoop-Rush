@@ -1,16 +1,4 @@
-import {
-  FIXED_FIVE_WORKER_WIRE_VERSION,
-  fixedFiveWorkerMessageSchema,
-  fixedFiveWorkerRequestSchema,
-  idSchema,
-  type EraSimulationProfile,
-  type FixedFiveWorkerMessage,
-  type FixedFiveWorkerRequest,
-  type FixedFiveWorkerTeam,
-  type OpponentBracket,
-  type OpponentBracketCore,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { FIXED_FIVE_WORKER_WIRE_VERSION, fixedFiveWorkerMessageSchema, fixedFiveWorkerRequestSchema, idSchema, type EraSimulationProfile, type FixedFiveWorkerMessage, type FixedFiveWorkerRequest, type FixedFiveWorkerTeam, type OpponentBracket, type OpponentBracketCore, type Seed } from '@hoop-rush/data-contracts';
 import type { FixedFiveVerificationInput } from '@hoop-rush/engine';
 import type { FixedFiveRunnerEvent } from '@hoop-rush/application/fixed-five';
 import { newRequestId } from '#lib/ids.js';

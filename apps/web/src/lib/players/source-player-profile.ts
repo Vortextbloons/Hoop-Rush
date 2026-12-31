@@ -1,14 +1,5 @@
 import type { CapRushSourcePlayer } from '@hoop-rush/data-contracts';
-import {
-  buildPlayerProfile,
-  defaultSlotForPositions,
-  type PlayerProfileInput,
-  type PlayerProfileReferences,
-  type PlayerProfileStatGroup,
-  type PlayerProfileStats,
-  type PlayerProfileView,
-  type ProfileSample,
-} from '#lib/players/player-profile.js';
+import { buildPlayerProfile, defaultSlotForPositions, type PlayerProfileInput, type PlayerProfileReferences, type PlayerProfileStatGroup, type PlayerProfileStats, type PlayerProfileView } from '#lib/players/player-profile.js';
 
 export interface SourcePlayerProfileOptions {
   readonly slot?: string | null;
@@ -54,16 +45,4 @@ export function buildSourcePlayerProfile(
     sourcePlayerProfileInput(player, franchiseLabel, { ...options, slot }),
     references?.forSlot(slot) ?? null,
   );
-}
-
-export function sourcePlayerProfileSamples(
-  players: readonly CapRushSourcePlayer[],
-): readonly ProfileSample[] {
-  return players.map((player) => ({
-    positions: player.positions,
-    playerId: player.playerId,
-    heightInches: player.physical.heightInches,
-    ratings: player.profile.ratings,
-    tendencies: player.profile.tendencies,
-  }));
 }

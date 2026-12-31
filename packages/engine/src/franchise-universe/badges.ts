@@ -33,8 +33,3 @@ export function awardUniverseBadge(state: UniverseState, input: UniverseBadgeInp
   state.header.stretchBadge = { ...badge };
   return true;
 }
-
-export function currentStretchBadges(state: UniverseState): UniverseStretchBadge[] {
-  if (state.header.stretchBadges.length > 0) return [...state.header.stretchBadges];
-  return state.header.stretchBadge === null ? [] : [state.header.stretchBadge];
-}

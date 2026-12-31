@@ -1,22 +1,5 @@
-import {
-  UNIVERSE_MAX_PLAYER_MINUTES,
-  UNIVERSE_MINUTE_TOTAL,
-  UNIVERSE_STARTING_FIVE_SIZE,
-  type FranchiseUniverseCoaching,
-  type UniversePlayer,
-  type UniverseRotationProjection,
-  type UniverseState,
-  type UniverseTeamHealth,
-  type PlayerId,
-} from '@hoop-rush/data-contracts';
-import {
-  universeRotationProjectionFor,
-  rebalanceUniverseMinuteTargets,
-  resolveUniverseRotation,
-  type UniverseRotationOptions,
-} from '@hoop-rush/engine';
-import { userRosterOf } from './universe-presentation.js';
-
+import { UNIVERSE_MAX_PLAYER_MINUTES, UNIVERSE_MINUTE_TOTAL, UNIVERSE_STARTING_FIVE_SIZE, type FranchiseUniverseCoaching, type UniversePlayer, type PlayerId } from '@hoop-rush/data-contracts';
+import { rebalanceUniverseMinuteTargets, resolveUniverseRotation, type UniverseRotationOptions } from '@hoop-rush/engine';
 export interface UniverseRotationDraft {
   readonly startingFive: readonly PlayerId[];
   readonly minuteTargets: Readonly<Record<string, number>>;
@@ -167,12 +150,6 @@ export function rebalanceDraftMinutes(
 }
 
 export type UniverseRotationPresetId = 'tight-8' | 'balanced-9' | 'deep-10';
-
-interface UniverseRotationPresetShape {
-  readonly starterTarget: number;
-  readonly benchTargets: readonly number[];
-}
-
 const ROTATION_PRESET_SHAPES: Readonly<
   Record<UniverseRotationPresetId, UniverseRotationPresetShape>
 > = {
@@ -370,27 +347,4 @@ export function rotationDraftCoaching(
     startingFive: draft.startingFive.slice(0, UNIVERSE_STARTING_FIVE_SIZE),
     minuteTargets: { ...draft.minuteTargets },
   };
-}
-
-export function draftProjection(
-  state: UniverseState,
-  draft: UniverseRotationDraft,
-  health?: UniverseTeamHealth | null,
-): UniverseRotationProjection {
-  const roster = userRosterOf(state);
-  const teamHealth = health ?? state.season.health[state.userTeamId];
-  return universeRotationProjectionFor(
-    roster,
-    rotationDraftCoaching(state.coaching, draft),
-    teamHealth,
-    {
-      phase: state.phase,
-      twoWayGamesPlayed: new Map(
-        Object.entries(teamHealth?.players ?? {}).map(([playerId, entry]) => [
-          playerId,
-          entry.gamesPlayed,
-        ]),
-      ),
-    },
-  );
 }

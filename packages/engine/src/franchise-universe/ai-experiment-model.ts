@@ -1,19 +1,5 @@
-import type {
-  UniverseLivingAiSnapshot,
-  UniversePlayer,
-  UniverseState,
-  UniverseTeamHealth,
-  UniverseTrainingFocus,
-  UniverseTrainingIntensity,
-  TradeGmPersonality,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
-import type {
-  UniverseRuntimeHooks,
-  UniverseRuntimeGameExperiment,
-  UniverseRuntimeProgressionPlan,
-  UniverseRuntimeProgressionRequest,
-} from './runtime-hooks.ts';
+import type { UniverseLivingAiSnapshot, UniversePlayer, UniverseState, UniverseTeamHealth, UniverseTrainingFocus, UniverseTrainingIntensity, TradeGmPersonality, TradeProposal } from '@hoop-rush/data-contracts';
+import type { UniverseRuntimeHooks, UniverseRuntimeGameExperiment, UniverseRuntimeProgressionPlan, UniverseRuntimeProgressionRequest } from './runtime-hooks.ts';
 
 export const UNIVERSE_TEAM_TIMELINES = [
   'all-in-contender',
@@ -49,19 +35,7 @@ export const UNIVERSE_PLAYER_ROLE_LABELS: Readonly<Record<UniversePlayerRole, st
   'rim-protector': 'rim protector',
   'glass-cleaner': 'glass cleaner',
   'stretch-big': 'stretch big',
-};
-
-export const UNIVERSE_LIVING_AI_FLAG_IDS = [
-  'rotations',
-  'rest',
-  'training',
-  'injuryCover',
-  'pivots',
-  'trades',
-] as const;
-export type UniverseLivingAiFlagId = (typeof UNIVERSE_LIVING_AI_FLAG_IDS)[number];
-
-export interface UniverseLivingAiFlags {
+};export interface UniverseLivingAiFlags {
   readonly rotations: boolean;
   readonly rest: boolean;
   readonly training: boolean;

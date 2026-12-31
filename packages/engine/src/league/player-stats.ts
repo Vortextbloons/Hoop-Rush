@@ -1,35 +1,3 @@
-export const COUNTING_STAT_FIELDS = [
-  'points',
-  'rebounds',
-  'offRebounds',
-  'defRebounds',
-  'assists',
-  'steals',
-  'blocks',
-  'turnovers',
-  'fouls',
-  'fgm',
-  'fga',
-  'tpm',
-  'tpa',
-  'ftm',
-  'fta',
-] as const;
-
-export type CountingStatField = (typeof COUNTING_STAT_FIELDS)[number];
-export type CountingStats = Readonly<Record<CountingStatField, number>>;
-export type MutableCountingStats = Record<CountingStatField, number>;
-
-function statMap(valueOf: (field: CountingStatField) => number): MutableCountingStats {
-  return Object.fromEntries(
-    COUNTING_STAT_FIELDS.map((field) => [field, valueOf(field)]),
-  ) as unknown as MutableCountingStats;
-}
-
-export function countingStatsOf(source: CountingStats): MutableCountingStats {
-  return statMap((field) => source[field]);
-}
-
 export const BOX_SCORE_COUNTING_FIELDS = [
   'points',
   'rebounds',

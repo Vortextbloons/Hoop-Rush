@@ -2,12 +2,7 @@ import { Flame, Swords, Trophy } from '@lucide/svelte';
 import type { MultiplayerGameKind } from '@hoop-rush/data-contracts';
 import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
 import type { ModeDefinition } from './types';
-import {
-  capRushResumeLoader,
-  classicResumeLoader,
-  havocResumeLoader,
-  universeResumeLoader,
-} from './resume';
+import { capRushResumeLoader, classicResumeLoader, havocResumeLoader, universeResumeLoader } from './resume';
 
 export const modeCatalog: readonly ModeDefinition[] = [
   {
@@ -190,16 +185,7 @@ export function homeModes(catalog: readonly ModeDefinition<string>[] = modeCatal
   return catalog
     .filter((mode) => mode.solo && mode.discovery.homeOrder !== undefined)
     .sort((a, b) => (a.discovery.homeOrder ?? Infinity) - (b.discovery.homeOrder ?? Infinity));
-}
-export function modeNavigation(catalog: readonly ModeDefinition<string>[] = modeCatalog) {
-  return catalog
-    .filter((mode) => mode.solo && mode.discovery.navigationOrder !== undefined)
-    .sort(
-      (a, b) =>
-        (a.discovery.navigationOrder ?? Infinity) - (b.discovery.navigationOrder ?? Infinity),
-    );
-}
-export function multiplayerFormats(catalog: readonly ModeDefinition<string>[] = modeCatalog) {
+}export function multiplayerFormats(catalog: readonly ModeDefinition<string>[] = modeCatalog) {
   return catalog
     .flatMap((mode) => mode.multiplayer?.formats.map((format) => ({ ...format, mode })) ?? [])
     .sort((a, b) => a.order - b.order);

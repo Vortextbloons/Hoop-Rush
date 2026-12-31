@@ -1,33 +1,15 @@
-import type {
-  EraSimulationProfile,
-  ProjectionLedger,
-  ProjectionTurnoverCauses,
-  ShotZone,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, ProjectionLedger, ProjectionTurnoverCauses, ShotZone, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { SHOT_ZONES } from '@hoop-rush/data-contracts';
 import { creationScore, spacingScore } from '../domain/archetypes.ts';
 import { ENGINE_CONSTANTS } from '../sim/constants.ts';
 import { REGULATION_PERIOD_SECONDS } from '../sim/clock.ts';
-import {
-  freeThrowProbability,
-  freeThrowsForZone,
-  expectedNonShootingFouls,
-  shootingFoulProbability,
-} from '../sim/fouls.ts';
+import { freeThrowProbability, freeThrowsForZone, expectedNonShootingFouls, shootingFoulProbability } from '../sim/fouls.ts';
 import { assistProbabilityPure } from '../sim/possession.ts';
 import type { TeamPrep } from '../sim/prepare.ts';
 import { positionMatchWeight } from '../sim/position-responsibilities.ts';
 import { offensiveReboundProbability } from '../sim/rebounding.ts';
 import { eraPossEstimatePerTrip, stealProbability, turnoverProbability } from '../sim/security.ts';
-import {
-  blockProbability,
-  contestPenalty,
-  makeProbability,
-  shotQualityBonus,
-  type ShotPrep,
-} from '../sim/shooting.ts';
+import { blockProbability, contestPenalty, makeProbability, shotQualityBonus, type ShotPrep } from '../sim/shooting.ts';
 import { ACTION_TYPES, applyZonePulls, type ActionType } from '../sim/usage.ts';
 const ZONES: readonly ShotZone[] = SHOT_ZONES;
 const REGULATION_START_SECONDS = REGULATION_PERIOD_SECONDS;
@@ -104,21 +86,7 @@ interface LedgerMatchup {
 
 export function projectExpectedLedger(input: LedgerMatchup): ExpectedLedgerResult {
   return computeExpectedLedger(input, false);
-}
-
-type ExpectedScoring = Pick<
-  ProjectionLedger,
-  'points' | 'offensiveRebounds' | 'nonShootingFoulRate'
->;
-
-export function projectExpectedScoring(
-  input: LedgerMatchup,
-): readonly [ExpectedScoring, ExpectedScoring] {
-  const { offense, defense } = computeExpectedLedger(input, true);
-  return [offense.ledger, defense.ledger] as const;
-}
-
-function computeExpectedLedger(input: LedgerMatchup, pointsOnly: boolean): ExpectedLedgerResult {
+}function computeExpectedLedger(input: LedgerMatchup, pointsOnly: boolean): ExpectedLedgerResult {
   const { team, prep, opponent, opponentPrep, profile } = input;
   const eraPoss = eraPossEstimatePerTrip(profile) ?? 1;
   const passingAnchorFactor = 0.5 + (profile.parameters.assistAnchorRating - 50) / 100;

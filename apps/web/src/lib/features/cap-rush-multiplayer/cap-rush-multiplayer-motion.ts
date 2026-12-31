@@ -1,9 +1,4 @@
-import type {
-  CapRushMultiplayerAuction,
-  CapRushMultiplayerSeatId,
-  CapRushMultiplayerSigning,
-  CapRushMultiplayerState,
-} from '@hoop-rush/data-contracts';
+import type { CapRushMultiplayerAuction, CapRushMultiplayerSeatId, CapRushMultiplayerSigning, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
 import { activeRound } from './cap-rush-multiplayer-presentation.js';
 
 interface LotSnapshot {

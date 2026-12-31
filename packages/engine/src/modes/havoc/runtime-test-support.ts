@@ -1,17 +1,6 @@
-import type {
-  HavocEvent,
-  HavocGameInput,
-  HavocScoringEntry,
-  HavocTeamInput,
-  SimulationRatings,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import type { HavocEvent, HavocGameInput, HavocScoringEntry, HavocTeamInput, SimulationRatings, SimulationTendencies } from '@hoop-rush/data-contracts';
 import { SIMULATION_RATINGS, SIMULATION_TENDENCIES, seedSchema } from '@hoop-rush/data-contracts';
-import {
-  buildHavocGameInput,
-  buildHavocSourcePlayer,
-  seedFromString,
-} from '@hoop-rush/test-fixtures';
+import { buildHavocGameInput, buildHavocSourcePlayer, seedFromString } from '@hoop-rush/test-fixtures';
 import { plainSlots, scenarioSlot, type ScenarioSlot } from './parity/scenario-inputs.ts';
 import { createEngineContext } from '../../sim/kernel.ts';
 import { simulateHavocGame } from './game.ts';

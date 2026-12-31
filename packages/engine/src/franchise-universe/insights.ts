@@ -1,39 +1,9 @@
-import {
-  UNIVERSE_MAX_ROSTER_SIZE,
-  UNIVERSE_MIN_ROSTER_SIZE,
-  type UniverseCapSummary,
-  type UniverseDraftLedgerEntry,
-  type HotSeatGrade,
-  type UniversePlayer,
-  type UniversePlayoffState,
-  type UniverseSeasonArchive,
-  type UniverseState,
-  type UniverseTradeLedgerEntry,
-  type UniverseCareerTotals,
-  type LeaguePlayoffFinish,
-} from '@hoop-rush/data-contracts';
+import { type UniverseCapSummary, type UniverseDraftLedgerEntry, type HotSeatGrade, type UniversePlayer, type UniversePlayoffState, type UniverseSeasonArchive, type UniverseState, type UniverseTradeLedgerEntry, type UniverseCareerTotals, type LeaguePlayoffFinish } from '@hoop-rush/data-contracts';
 import { seriesWinnerOf, winsNeededForBestOf } from '../league/playoffs.ts';
-import {
-  contractSalaryScheduleDollars,
-  maxSalaryDollarsForPlayer,
-  offseasonApronPenaltyFor,
-  offseasonCapRulesFor,
-  offseasonLuxuryTaxFor,
-  offseasonPayrollTierFor,
-  yearsOfServiceForPlayer,
-} from '../offseason/index.ts';
+import { contractSalaryScheduleDollars, maxSalaryDollarsForPlayer, offseasonApronPenaltyFor, offseasonCapRulesFor, offseasonLuxuryTaxFor, offseasonPayrollTierFor, yearsOfServiceForPlayer } from '../offseason/index.ts';
 import { computeUniverseStandings } from './projections.ts';
-import {
-  getHotSeatScenarioRule,
-  scenarioCoreStatus,
-  type UniverseRunTotals,
-  type HotSeatScenarioRule,
-} from './variants/hot-seat/scenario-rules.ts';
-import {
-  activeHardCapLockForTeam,
-  frozenPenaltyYearForTeam,
-  strongestHardCap,
-} from './hard-cap.ts';
+import { getHotSeatScenarioRule, scenarioCoreStatus, type UniverseRunTotals } from './variants/hot-seat/scenario-rules.ts';
+import { activeHardCapLockForTeam, frozenPenaltyYearForTeam, strongestHardCap } from './hard-cap.ts';
 import { deadMoneyDueThisSeason } from './roster.ts';
 import { clamp, compareIds, round1 } from './util.ts';
 
@@ -238,14 +208,6 @@ export function userRosterOf(state: UniverseState): UniversePlayer[] {
         compareIds(left.playerId, right.playerId),
     );
 }
-
-export function userPayrollDollars(state: UniverseState): number {
-  return (
-    userRosterOf(state).reduce((sum, player) => sum + player.contract.salaryDollars, 0) +
-    deadMoneyDueThisSeason(state, state.userTeamId)
-  );
-}
-
 export function capTierFor(
   payrollDollars: number,
   seasonYear = 2026,
@@ -564,16 +526,7 @@ export function evaluateHotSeatMandate(
     }
   }
 }
-
-export function rosterBoundsFor(): { min: number; max: number } {
-  return { max: UNIVERSE_MAX_ROSTER_SIZE, min: UNIVERSE_MIN_ROSTER_SIZE };
-}
-
 export function winPctOf(wins: number, losses: number): number {
   const games = wins + losses;
   return games === 0 ? 0 : wins / games;
-}
-
-export function scenarioRuleForState(state: UniverseState): HotSeatScenarioRule | null {
-  return getHotSeatScenarioRule(state.header.scenarioId);
 }

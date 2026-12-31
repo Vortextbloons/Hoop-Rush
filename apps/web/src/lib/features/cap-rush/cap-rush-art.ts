@@ -1,12 +1,4 @@
-import {
-  playerVersionId,
-  type CapRushSourcePlayer,
-  type HavocSourcePlayer,
-  type HavocTeamInput,
-  type CapRushRosterMetadata,
-  type HoopRushManifest,
-  type PlayersIndexEntry,
-} from '@hoop-rush/data-contracts';
+import { playerVersionId, type CapRushSourcePlayer, type HavocSourcePlayer, type HavocTeamInput, type CapRushRosterMetadata, type HoopRushManifest, type PlayersIndexEntry } from '@hoop-rush/data-contracts';
 import { loadCapRushRosterMetadata } from '#lib/data-assets.js';
 import { capRushOpponentMetadataOf } from './cap-rush-opponent-metadata.js';
 import { getManifest } from '#lib/data.js';

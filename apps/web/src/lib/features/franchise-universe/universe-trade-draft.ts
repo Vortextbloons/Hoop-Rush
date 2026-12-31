@@ -1,14 +1,5 @@
-import type {
-  UniverseDraftAsset,
-  UniverseDraftBoardEntry,
-  UniversePlayer,
-  PlayerId,
-  Position,
-} from '@hoop-rush/data-contracts';
-import type {
-  TradePieceOptionView,
-  TradeVerdictView,
-} from '#lib/components/basketball/trade/trade-view.ts';
+import type { UniverseDraftAsset, UniverseDraftBoardEntry, UniversePlayer, PlayerId, Position } from '@hoop-rush/data-contracts';
+import type { TradePieceOptionView, TradeVerdictView } from '#lib/components/basketball/trade/trade-view.ts';
 import type { UniversePlayerFlavor } from './universe-flavor.js';
 import { assetShortLabel, formatMoneyForScenario } from './universe-presentation.js';
 import { playerTradePieceOf, type TradeAssetLine } from './universe-trade-pieces.ts';

@@ -1,16 +1,6 @@
-import type {
-  HotSeatFrozenFirstPick,
-  UniverseHardCapLock,
-  UniverseState,
-  OffseasonCapSheet,
-  OffseasonHardCap,
-} from '@hoop-rush/data-contracts';
+import type { HotSeatFrozenFirstPick, UniverseHardCapLock, UniverseState, OffseasonCapSheet, OffseasonHardCap } from '@hoop-rush/data-contracts';
 import { TRADE_MAX_PICK_YEARS_OUT } from '@hoop-rush/data-contracts';
-import {
-  formatOffseasonMoneyCompact,
-  offseasonCapRulesFor,
-  type OffseasonCapRules,
-} from '../offseason/index.ts';
+import { formatOffseasonMoneyCompact, offseasonCapRulesFor, type OffseasonCapRules } from '../offseason/index.ts';
 import { compareIds, seasonKeyForYear } from './util.ts';
 
 export function universeCapRulesFor(

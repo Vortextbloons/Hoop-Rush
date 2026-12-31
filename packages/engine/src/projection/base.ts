@@ -1,22 +1,5 @@
-import type {
-  BaseFiveProjection,
-  BaseFiveProjectionInput,
-  ProjectionCreation,
-  ProjectionDefense,
-  ProjectionLedger,
-  ProjectionPlayerContribution,
-  ProjectionSide,
-  ProjectionSlot,
-  ProjectionSpacing,
-  ProjectionReferenceFive,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  PROJECTION_SLOTS,
-  PROJECTION_SCHEMA_VERSION,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { BaseFiveProjection, BaseFiveProjectionInput, ProjectionCreation, ProjectionDefense, ProjectionLedger, ProjectionPlayerContribution, ProjectionSide, ProjectionSlot, ProjectionSpacing, ProjectionReferenceFive, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { PROJECTION_SLOTS, PROJECTION_SCHEMA_VERSION, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { canPlay } from '../domain/positions.ts';
 import { mean } from '../domain/math.ts';
 import { prepareTeam, type TeamPrep } from '../sim/prepare.ts';

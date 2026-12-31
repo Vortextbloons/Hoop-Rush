@@ -1,24 +1,5 @@
 import { createMockPortraitDeckManifest } from '@hoop-rush/engine';
-import {
-  PORTRAIT_COLLAR_VIBES,
-  PORTRAIT_CROP_VARIANTS,
-  PORTRAIT_ERA_FILTERS,
-  PORTRAIT_LIGHTING_MOODS,
-  prospectPortraitDescriptorSchema,
-  type PortraitAppearance,
-  type PortraitBuildVibe,
-  type PortraitDeckManifest,
-  type PortraitDeckSlot,
-  type PortraitFaceGear,
-  type PortraitHairColor,
-  type PortraitNoseShape,
-  type PortraitRecipe,
-  type PortraitRegionBucket,
-  type PortraitSkinTone,
-  type PortraitStyleTag,
-  type PortraitTier,
-  type ProspectPortraitDescriptor,
-} from '@hoop-rush/data-contracts';
+import { PORTRAIT_COLLAR_VIBES, PORTRAIT_CROP_VARIANTS, PORTRAIT_ERA_FILTERS, PORTRAIT_LIGHTING_MOODS, prospectPortraitDescriptorSchema, type PortraitAppearance, type PortraitBuildVibe, type PortraitDeckManifest, type PortraitDeckSlot, type PortraitFaceGear, type PortraitHairColor, type PortraitNoseShape, type PortraitRecipe, type PortraitRegionBucket, type PortraitSkinTone, type PortraitStyleTag, type PortraitTier, type ProspectPortraitDescriptor } from '@hoop-rush/data-contracts';
 import { z } from 'zod';
 import { staticAsset } from '#lib/asset-url.js';
 import { fictionalFaceSourceFor } from './fictional-face-sources.js';
@@ -62,8 +43,6 @@ export const creatorLookSchema = z
     descriptor: prospectPortraitDescriptorSchema,
   })
   .strict();
-export type CreatorLookInput = z.infer<typeof creatorLookSchema>;
-
 export interface CreatorFilters {
   readonly tier: 'all' | PortraitTier;
   readonly buildVibe: 'any' | PortraitBuildVibe;

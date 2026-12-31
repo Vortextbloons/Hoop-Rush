@@ -42,6 +42,4 @@ export const universeSetupSchema = z
 
 export type UniverseSetup = z.infer<typeof universeSetupSchema>;
 export type UniverseSetupKind = UniverseSetup['kind'];
-export type UniverseFranchiseSetup = Extract<UniverseSetup, { kind: 'franchise' }>;
-export type UniverseUniverseSetup = Extract<UniverseSetup, { kind: 'hot-seat' }>;
-export type UniverseFantasyDraftSetup = Extract<UniverseSetup, { kind: 'fantasy-draft' }>;
+export type UniverseFranchiseSetup = Extract<UniverseSetup, { kind: 'franchise' }>;export type UniverseFantasyDraftSetup = Extract<UniverseSetup, { kind: 'fantasy-draft' }>;

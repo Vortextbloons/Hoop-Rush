@@ -1,37 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  OFFSEASON_FIRST_APRON_DOLLARS,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-  type TradeProposal,
-} from '@hoop-rush/data-contracts';
+import { OFFSEASON_FIRST_APRON_DOLLARS, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniversePlayer, type UniverseState, type Seed, type TradeProposal } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
-import {
-  advanceUniverseNextSeason,
-  advanceUniverseOffseasonStep,
-  buildUniverseCapSummary,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  decideUniverseOption,
-  evaluateUniverseFreeAgentOffer,
-  evaluateUniverseSignAndTrade,
-  executeUniverseSignAndTrade,
-  executeUniverseTrade,
-  universeOffseasonBoard,
-  universeTradeVerdict,
-  seasonKeyForYear,
-  signFreeAgentToTeam,
-  startUniverseOffseason,
-  submitUniverseFreeAgentBid,
-  type UniverseSignAndTradeInput,
-} from './index.ts';
+import { advanceUniverseNextSeason, advanceUniverseOffseasonStep, buildUniverseCapSummary, createUniverseBaseState, createSyntheticUniversePlayer, decideUniverseOption, evaluateUniverseFreeAgentOffer, evaluateUniverseSignAndTrade, executeUniverseSignAndTrade, executeUniverseTrade, universeOffseasonBoard, universeTradeVerdict, seasonKeyForYear, signFreeAgentToTeam, startUniverseOffseason, submitUniverseFreeAgentBid, type UniverseSignAndTradeInput } from './index.ts';
 
 const RUN_SEED: Seed = seedSchema.parse('0123456789abcdef0123456789abcdef');
 const NOW = '2026-01-01T00:00:00.000Z';

@@ -1,11 +1,4 @@
-import type {
-  ContextualPlayerValue,
-  ContextualReason,
-  LineupFitEvaluation,
-  MatchupEvaluation,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import type { ContextualPlayerValue, ContextualReason, LineupFitEvaluation, MatchupEvaluation, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
 import { playerIdSchema } from '@hoop-rush/data-contracts';
 import { clamp } from '../domain/math.ts';
 type ReasonDraft = Omit<ContextualReason, 'priority'> & {

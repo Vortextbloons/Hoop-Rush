@@ -1,11 +1,4 @@
-import type {
-  CapRushPlayoffApplied,
-  CapRushPlayoffObserved,
-  CapRushPlayoffStatLine,
-  PlayoffPerformance,
-  SimulationAnchors,
-  SimulationTendencies,
-} from '@hoop-rush/data-contracts';
+import type { CapRushPlayoffApplied, CapRushPlayoffObserved, CapRushPlayoffStatLine, PlayoffPerformance, SimulationAnchors, SimulationTendencies } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_PLAYOFF_CAPS, CAP_RUSH_PLAYOFF_SAMPLE_MINUTES } from '@hoop-rush/data-contracts';
 
 export const PLAYOFF_EFFECT_FORMULA = {

@@ -1,29 +1,7 @@
-import type {
-  RewriteLeagueTeam,
-  RewriteRunState,
-  RewriteScenario,
-} from '@hoop-rush/data-contracts';
-import {
-  addBoxScoreCountingTotals,
-  boxScoreCountingTotalsOf,
-  type BoxScoreCountingField,
-  effectiveFieldGoalPct,
-  emptyBoxScoreCountingTotals,
-  formatShootingPct,
-  perGameValue,
-  shootingPct,
-  teamBoxTotalsOf,
-  teamPaceRatingsOf,
-  trueShootingPct,
-} from '../../league/player-stats.ts';
+import type { RewriteLeagueTeam, RewriteRunState, RewriteScenario } from '@hoop-rush/data-contracts';
+import { addBoxScoreCountingTotals, boxScoreCountingTotalsOf, type BoxScoreCountingField, effectiveFieldGoalPct, emptyBoxScoreCountingTotals, formatShootingPct, perGameValue, shootingPct, teamBoxTotalsOf, teamPaceRatingsOf, trueShootingPct } from '../../league/player-stats.ts';
 import { teamRecordOfGames } from '../../league/standings.ts';
-import {
-  round1,
-  round2,
-  rewriteTeamOf,
-  userRegularRecord,
-  type RewriteStandingRowInternal,
-} from './internal.ts';
+import { round1, round2, rewriteTeamOf, userRegularRecord, type RewriteStandingRowInternal } from './internal.ts';
 
 export type RewriteStandingRow = RewriteStandingRowInternal;
 

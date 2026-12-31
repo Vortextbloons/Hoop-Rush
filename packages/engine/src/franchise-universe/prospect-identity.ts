@@ -1,22 +1,4 @@
-import {
-  REQUIRED_RATING_KEYS,
-  type UniverseBodyType,
-  type UniverseCharacterTier,
-  type UniverseCombineMeasurables,
-  type UniverseInjuryHistoryTier,
-  type UniversePlayer,
-  type UniversePlayerIdentity,
-  type UniverseProspectTrait,
-  type UniverseScoutReport,
-  type UniverseWorkEthicTier,
-  type Position,
-  type ProspectSkillRatings,
-  type ScoutingLevel,
-  type SeasonDraftCandidate,
-  type SeasonDraftCatalog,
-  type Seed,
-  type SimulationRatings,
-} from '@hoop-rush/data-contracts';
+import { REQUIRED_RATING_KEYS, type UniverseBodyType, type UniverseCharacterTier, type UniverseCombineMeasurables, type UniverseInjuryHistoryTier, type UniversePlayer, type UniversePlayerIdentity, type UniverseProspectTrait, type UniverseScoutReport, type UniverseWorkEthicTier, type Position, type ProspectSkillRatings, type ScoutingLevel, type SeasonDraftCandidate, type Seed, type SimulationRatings } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 
 import { clamp } from '../domain/math.ts';
@@ -603,55 +585,6 @@ export interface HistoricalIdentityProfile {
 function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
-
-/** Group draft-catalog candidates into per-player career facts. */
-export function careerFactsByPlayer(
-  catalog: SeasonDraftCatalog,
-): Map<string, HistoricalCareerFacts> {
-  const seasons = new Map<string, Set<string>>();
-  const games = new Map<string, number>();
-  const peakMpg = new Map<string, number>();
-  const lowSeasons = new Map<string, number>();
-  const iron = new Map<string, number>();
-  const countedSeason = new Map<string, Set<string>>();
-  for (const candidate of catalog.candidates) {
-    const seasonSet = seasons.get(candidate.playerId) ?? new Set<string>();
-    seasonSet.add(candidate.seasonKey);
-    seasons.set(candidate.playerId, seasonSet);
-    games.set(
-      candidate.playerId,
-      (games.get(candidate.playerId) ?? 0) + (candidate.anchors?.gamesPlayed ?? 0),
-    );
-    peakMpg.set(
-      candidate.playerId,
-      Math.max(peakMpg.get(candidate.playerId) ?? 0, candidate.anchors?.minutesPerGame ?? 0),
-    );
-    const counted = countedSeason.get(candidate.playerId) ?? new Set<string>();
-    if (!counted.has(candidate.seasonKey)) {
-      counted.add(candidate.seasonKey);
-      countedSeason.set(candidate.playerId, counted);
-      const played = candidate.anchors?.gamesPlayed ?? 0;
-      if (played > 0 && played <= 55) {
-        lowSeasons.set(candidate.playerId, (lowSeasons.get(candidate.playerId) ?? 0) + 1);
-      }
-      if (played >= 70) {
-        iron.set(candidate.playerId, (iron.get(candidate.playerId) ?? 0) + 1);
-      }
-    }
-  }
-  const facts = new Map<string, HistoricalCareerFacts>();
-  for (const [playerId, seasonSet] of seasons) {
-    facts.set(playerId, {
-      catalogSeasons: seasonSet.size,
-      totalGames: games.get(playerId) ?? 0,
-      peakMinutesPerGame: peakMpg.get(playerId) ?? 0,
-      lowAvailabilitySeasons: lowSeasons.get(playerId) ?? 0,
-      ironSeasons: iron.get(playerId) ?? 0,
-    });
-  }
-  return facts;
-}
-
 /** Single-season career facts for builders that only see one catalog row. */
 export function careerFactsForCandidate(
   candidate: Pick<SeasonDraftCandidate, 'anchors'>,
@@ -693,22 +626,6 @@ export function historicalArchetypeLabel(archetype: HistoricalArchetype): string
       return 'Steady pro';
   }
 }
-
-export function historicalGrowthCurveLabel(curve: HistoricalGrowthCurve): string {
-  switch (curve) {
-    case 'early-peak':
-      return 'early peak';
-    case 'standard-peak':
-      return 'standard peak';
-    case 'late-bloom':
-      return 'late bloom';
-    case 'ageless-plateau':
-      return 'ageless plateau';
-    case 'boom-or-bust':
-      return 'boom-or-bust';
-  }
-}
-
 /**
  * Derive one historical identity from observable facts. Scores are broad
  * bands pulled toward the middle on purpose: longevity, durability, and

@@ -1,26 +1,5 @@
-import {
-  UNIVERSE_DEFAULT_HEALTH_SETTINGS,
-  UNIVERSE_MAX_INJURY_GAMES,
-  type FranchiseId,
-  type UniverseHealthSettings,
-  type UniverseInjuryEvent,
-  type UniverseInjurySeverity,
-  type UniversePlayer,
-  type UniversePlayerHealth,
-  type UniverseState,
-  type UniverseTrainingIntensity,
-  type UniverseTrainingStaffQuality,
-} from '@hoop-rush/data-contracts';
-import {
-  leagueInjuryFrequencyScale,
-  leagueInjuryProbability,
-  leagueLoadProfile,
-  leagueTrainingProfile,
-  sampleLeagueInjuryOutcome,
-  type LeagueInjuryModifiers,
-  type LeagueLoadProfile,
-  type LeagueTrainingProfile,
-} from '../league/health.ts';
+import { UNIVERSE_DEFAULT_HEALTH_SETTINGS, UNIVERSE_MAX_INJURY_GAMES, type FranchiseId, type UniverseHealthSettings, type UniverseInjuryEvent, type UniverseInjurySeverity, type UniversePlayer, type UniversePlayerHealth, type UniverseState, type UniverseTrainingIntensity, type UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
+import { leagueInjuryFrequencyScale, leagueInjuryProbability, leagueLoadProfile, leagueTrainingProfile, sampleLeagueInjuryOutcome, type LeagueInjuryModifiers, type LeagueLoadProfile, type LeagueTrainingProfile } from '../league/health.ts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { progressionSummaryOf } from '../progression/index.ts';
 import type { Rng } from '../sim/rng.ts';
@@ -69,13 +48,6 @@ export interface UniverseInjuryContext {
   /** Experimental sports-science / load-management risk multiplier. */
   readonly injuryRiskScale?: number;
 }
-
-interface DurabilityTierEffect {
-  readonly adjustment: number;
-  readonly severityScale: number;
-  readonly rustScale: number;
-}
-
 const DURABILITY_TIER_EFFECTS: Readonly<Record<string, DurabilityTierEffect>> = {
   clean: { adjustment: 4, severityScale: 0.85, rustScale: 0.9 },
   minor: { adjustment: 0, severityScale: 1, rustScale: 1 },
@@ -242,11 +214,6 @@ export function universeDurabilityProfile(player: UniversePlayer): UniverseDurab
     rustScale: clamp(rustScale, 0.7, 1.4),
   };
 }
-
-export function universeEffectiveDurability(player: UniversePlayer): number {
-  return universeDurabilityProfile(player).effectiveRating;
-}
-
 export function universeLoadProfileFor(
   player: UniversePlayer,
   health: UniversePlayerHealth | undefined,
@@ -585,16 +552,6 @@ export function universeRestingForDay(
   if (until === null || until === undefined) return false;
   return dayOffset === undefined || dayOffset <= until;
 }
-
-export function universeUnavailableReason(
-  health: UniversePlayerHealth | undefined,
-  dayOffset?: number,
-): 'injury' | 'rest' | null {
-  if ((health?.injuryGamesRemaining ?? 0) > 0) return 'injury';
-  if (universeRestingForDay(health, dayOffset)) return 'rest';
-  return null;
-}
-
 export function updateUniverseTrainingLoadAfterGame(input: {
   readonly current: number;
   readonly isUser: boolean;

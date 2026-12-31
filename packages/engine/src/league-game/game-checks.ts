@@ -1,13 +1,6 @@
 import { auditSideAccounting } from '../sim/accounting-core.ts';
 import type { FullCourtGameResult, FullCourtTeamResult } from './game-runtime.ts';
-import {
-  FULL_COURT_FOUL_LIMIT,
-  FULL_COURT_MAX_PLAYER_SECONDS,
-  FULL_COURT_MIN_ROSTER,
-  FULL_COURT_OVERTIME_PLAYER_SECONDS,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-} from './rotation.ts';
+import { FULL_COURT_FOUL_LIMIT, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MIN_ROSTER, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS } from './rotation.ts';
 
 export function fullCourtTeamSeconds(overtimePeriods: number): number {
   return FULL_COURT_REGULATION_SECONDS + overtimePeriods * 5 * 60;

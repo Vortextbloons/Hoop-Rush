@@ -2,22 +2,8 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { seedSchema } from './ids.ts';
 import { eraSimulationProfileSchema } from './era-sim-profile.ts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  havocVersionSetSchema,
-} from './havoc-versions.ts';
-import {
-  buildHavocEventSchema,
-  buildHavocGameTapeSchema,
-  buildHavocMutationRollupSchema,
-  buildHavocResultSchema,
-  buildHavocScoringEntrySchema,
-  buildHavocTeamInputSchema,
-  havocHomeAwaySchema,
-  havocVariantSchema,
-} from './havoc-game.ts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocVersionSetSchema } from './havoc-versions.ts';
+import { buildHavocEventSchema, buildHavocGameTapeSchema, buildHavocMutationRollupSchema, buildHavocResultSchema, buildHavocScoringEntrySchema, buildHavocTeamInputSchema, havocHomeAwaySchema, havocVariantSchema } from './havoc-game.ts';
 
 export const havocBattleTeamInputSchema = buildHavocTeamInputSchema(havocHomeAwaySchema);
 export type HavocBattleTeamInput = z.infer<typeof havocBattleTeamInputSchema>;

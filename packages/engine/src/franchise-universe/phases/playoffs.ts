@@ -1,21 +1,6 @@
-import type {
-  EraSimulationProfile,
-  FranchiseId,
-  UniverseGamePlayback,
-  UniversePlayoffState,
-  UniverseState,
-  LeaguePlayoffFinish,
-  LeaguePlayoffSeries,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, FranchiseId, UniverseGamePlayback, UniversePlayoffState, UniverseState, LeaguePlayoffFinish, LeaguePlayoffSeries } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
-import {
-  advancePlayoffRound,
-  playoffHomeTeamIdOf,
-  playoffSeriesFields,
-  seriesWinnerOf,
-  winsNeededForBestOf,
-  PLAYOFF_OPENING_PAIRS,
-} from '../../league/playoffs.ts';
+import { advancePlayoffRound, playoffHomeTeamIdOf, playoffSeriesFields, seriesWinnerOf, winsNeededForBestOf, PLAYOFF_OPENING_PAIRS } from '../../league/playoffs.ts';
 import { ensureUniverseAwardsLocks, lockUniverseFinalsMvp } from '../awards.ts';
 import { awardUniverseBadge } from '../badges.ts';
 import { computeUniverseStandings, playoffTeamsPerConferenceFor } from '../projections.ts';

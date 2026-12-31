@@ -3,11 +3,7 @@ import { z } from 'zod';
 import { NBA_ROOT } from '../config.ts';
 import { fileExists, readJson } from '../json.ts';
 import { playoffAdjustmentSchema, type PlayoffAdjustment } from '@hoop-rush/data-contracts';
-import {
-  playoffPerformanceSchema,
-  type PlayoffPerformance,
-  type PostseasonPlayerStats,
-} from '@hoop-rush/data-contracts';
+import { playoffPerformanceSchema, type PlayoffPerformance, type PostseasonPlayerStats } from '@hoop-rush/data-contracts';
 import type { StatsRow } from './stats.ts';
 
 export function derivePlayoffPerformance(

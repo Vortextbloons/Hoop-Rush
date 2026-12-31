@@ -1,13 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  franchiseIdSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  seasonKeySchema,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, seasonKeySchema, type Seed } from '@hoop-rush/data-contracts';
 import { createSyntheticUniversePlayer, createUniverseBaseState } from '@hoop-rush/engine';
 import { watchoutsForRun } from './universe-watchouts.js';
 

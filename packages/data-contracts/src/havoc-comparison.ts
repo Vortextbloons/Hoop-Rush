@@ -2,19 +2,8 @@ import { z } from 'zod';
 import { playerIdSchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
-import {
-  HAVOC_COMPARISON_VERSION,
-  HAVOC_MVP_INDEX_WEIGHTS,
-  HAVOC_MVP_INDEX_VERSION,
-  HAVOC_REPORT_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  havocVersionSetSchema,
-} from './havoc-versions.ts';
-import {
-  havocHighlightSchema,
-  havocParticipantKindSchema,
-  havocStatLineSchema,
-} from './havoc-game.ts';
+import { HAVOC_COMPARISON_VERSION, HAVOC_MVP_INDEX_WEIGHTS, HAVOC_MVP_INDEX_VERSION, HAVOC_REPORT_VERSION, HAVOC_SCHEMA_VERSION, havocVersionSetSchema } from './havoc-versions.ts';
+import { havocHighlightSchema, havocParticipantKindSchema, havocStatLineSchema } from './havoc-game.ts';
 import { havocMutationEntrySchema, havocMutationIdSchema } from './havoc-mutations.ts';
 
 export const havocMatchedGameSchema = z.object({
@@ -81,8 +70,6 @@ export const havocStatDeltaSchema = z.object({
   adjustments: z.number().int(),
   productionIndex: z.number().int(),
 });
-export type HavocStatDelta = z.infer<typeof havocStatDeltaSchema>;
-
 export const havocSlotComparisonSchema = z.object({
   slot: positionSchema,
   displayName: z.string().min(1).max(96),

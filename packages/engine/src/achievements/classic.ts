@@ -1,8 +1,5 @@
 import type { ChallengeRun } from '@hoop-rush/data-contracts';
-import {
-  evaluateIndividualSeasonAchievements,
-  type IndividualAchievementId,
-} from './individual.ts';
+import { evaluateIndividualSeasonAchievements, type IndividualAchievementId } from './individual.ts';
 
 export const CLASSIC_ACHIEVEMENT_IDS = [
   'better-than-73-9',

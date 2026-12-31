@@ -1,8 +1,4 @@
-import type {
-  UniversePlayer,
-  UniverseRetirementRecord,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniverseRetirementRecord, UniverseState } from '@hoop-rush/data-contracts';
 
 /**
  * Pure presenters for the progression desk: a pre-run watchlist (who is at

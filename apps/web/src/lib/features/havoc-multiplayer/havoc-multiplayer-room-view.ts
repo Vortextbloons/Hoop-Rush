@@ -1,10 +1,4 @@
-import type {
-  HavocMultiplayerParticipantId,
-  HavocMultiplayerPhase,
-  HavocMultiplayerSeriesGame,
-  HavocMultiplayerSeriesSnapshot,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { HavocMultiplayerParticipantId, HavocMultiplayerPhase, HavocMultiplayerSeriesGame, HavocMultiplayerSeriesSnapshot, Position } from '@hoop-rush/data-contracts';
 import type { HavocMultiplayerSeriesMvp } from '@hoop-rush/persistence';
 import type { GamecastSeries, GamecastSeriesGame } from '#lib/gamecast/gamecast-types.js';
 import { gameVerificationOf } from '#lib/features/multiplayer/room-presenter-plumbing.js';

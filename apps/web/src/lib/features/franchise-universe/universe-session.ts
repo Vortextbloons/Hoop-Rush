@@ -1,23 +1,8 @@
-import {
-  UniverseSession,
-  type UniverseClockPort,
-  type UniverseIdPort,
-  type UniverseRepositoryPort,
-  type UniverseRngPort,
-} from '@hoop-rush/application/franchise-universe';
+import { UniverseSession, type UniverseClockPort, type UniverseIdPort, type UniverseRepositoryPort, type UniverseRngPort } from '@hoop-rush/application/franchise-universe';
 import { randomBytes, randomUUID } from '#lib/ids.js';
-import {
-  isPerfEnabled,
-  recordPerfSample,
-  recordPerfSavedState,
-  recordPerfSeasonSample,
-} from '#lib/perf/franchise-perf.js';
+import { isPerfEnabled, recordPerfSample, recordPerfSavedState, recordPerfSeasonSample } from '#lib/perf/franchise-perf.js';
 import { getPersistence } from '#lib/persistence.js';
-import {
-  UniverseWorkerTransport,
-  type UniverseWorkerLike,
-  type UniverseWorkerTransportOptions,
-} from './universe-worker-transport.js';
+import { UniverseWorkerTransport, type UniverseWorkerLike, type UniverseWorkerTransportOptions } from './universe-worker-transport.js';
 
 export interface BrowserUniverseSessionOptions {
   /** Defaults to the hot-seat repository on the app's shared Dexie database. */

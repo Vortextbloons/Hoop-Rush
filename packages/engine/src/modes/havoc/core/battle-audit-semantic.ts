@@ -1,27 +1,9 @@
-import type {
-  HavocBattleInput,
-  HavocBattleResult,
-  HavocBattleTape,
-  HavocScoringSource,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleInput, HavocBattleResult, HavocBattleTape, HavocScoringSource } from '@hoop-rush/data-contracts';
 import { HAVOC_PERSONAL_FOUL_LIMIT, havocScoringSourceSchema } from '@hoop-rush/data-contracts';
 import { BATTLE_LEDGER_EVENT } from './battle-ledger.ts';
-import {
-  BATTLE_EVENT_PAYLOAD0,
-  BATTLE_EVENT_PAYLOAD1,
-  BATTLE_EVENT_PAYLOAD2,
-  BATTLE_EVENT_PAYLOAD3,
-  BATTLE_EVENT_PAYLOAD4,
-  BATTLE_EVENT_PAYLOAD5,
-} from '../../../sim/wasm/possession-layout.gen.ts';
+import { BATTLE_EVENT_PAYLOAD0, BATTLE_EVENT_PAYLOAD1, BATTLE_EVENT_PAYLOAD2, BATTLE_EVENT_PAYLOAD3, BATTLE_EVENT_PAYLOAD4, BATTLE_EVENT_PAYLOAD5 } from '../../../sim/wasm/possession-layout.gen.ts';
 import { HAVOC_SCORING_SOURCE_MUTATION } from './battle-scoring.ts';
-import {
-  TapeAuditReader,
-  type AuditFoulState,
-  type AuditHandle,
-  type AuditParticipantRecord,
-  type AuditSide,
-} from './battle-audit-tape-reader.ts';
+import { TapeAuditReader, type AuditFoulState, type AuditHandle, type AuditParticipantRecord, type AuditSide } from './battle-audit-tape-reader.ts';
 
 const SCORING_SOURCES: ReadonlySet<string> = new Set(havocScoringSourceSchema.options);
 const NOT_BONUS = Symbol('not-bonus');

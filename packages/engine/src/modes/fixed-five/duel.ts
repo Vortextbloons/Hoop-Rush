@@ -1,19 +1,8 @@
-import type {
-  ClassicDraftCatalog,
-  EraId,
-  FranchiseId,
-  PlayerId,
-  Seed,
-  SlotIndex,
-} from '@hoop-rush/data-contracts';
+import type { ClassicDraftCatalog, EraId, FranchiseId, PlayerId, Seed, SlotIndex } from '@hoop-rush/data-contracts';
 import { CLASSIC_ROLL_VERSION } from '@hoop-rush/data-contracts';
 import { canPlay } from '../../domain/positions.ts';
 import { slotRequirement } from '../../domain/lineup.ts';
-import {
-  applyLineupPlacements,
-  planLineupReposition,
-  type LineupRepositionPlayer,
-} from '../../domain/lineup-reposition.ts';
+import { applyLineupPlacements, planLineupReposition, type LineupRepositionPlayer } from '../../domain/lineup-reposition.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { classicRollSeed, sortClassicCatalog } from '../classic/draft.ts';
 import { fixedFiveFirstPicker } from './seeds.ts';

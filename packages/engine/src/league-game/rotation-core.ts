@@ -1,20 +1,6 @@
-import type {
-  FullCourtAvailabilityEntry as FullCourtAvailabilityEntryContract,
-  FullCourtAvailabilityReason as FullCourtAvailabilityReasonContract,
-  FullCourtRotationPlanInput as FullCourtRotationPlanInputContract,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
-import {
-  FULL_COURT_MAX_PLAYER_MINUTES,
-  FULL_COURT_MAX_ROTATION_PLAYERS,
-  FULL_COURT_MIN_ROTATION_PLAYERS,
-  FULL_COURT_REGULATION_SECONDS,
-  FULL_COURT_REGULATION_TEAM_SECONDS,
-} from '@hoop-rush/data-contracts';
+import type { FullCourtAvailabilityEntry as FullCourtAvailabilityEntryContract, FullCourtRotationPlanInput as FullCourtRotationPlanInputContract, SimulationPlayer } from '@hoop-rush/data-contracts';
+import { FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_ROTATION_PLAYERS, FULL_COURT_MIN_ROTATION_PLAYERS, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS } from '@hoop-rush/data-contracts';
 import { clamp } from '../domain/math.ts';
-
-export const FULL_COURT_ROTATION_VERSION = 'full-court-rotation-v2';
-
 export const FULL_COURT_MIN_ROSTER = FULL_COURT_MIN_ROTATION_PLAYERS;
 export const FULL_COURT_MAX_ROSTER = FULL_COURT_MAX_ROTATION_PLAYERS;
 export const FULL_COURT_FOUL_LIMIT = 6;
@@ -40,6 +26,8 @@ export const FULL_COURT_FATIGUE_SWAP_GAIN = 0.25;
 
 export const FULL_COURT_CLOSING_WINDOW_SECONDS = 180;
 export const FULL_COURT_CLOSING_MARGIN = 8;
+export const FULL_COURT_GARBAGE_TIME_MARGIN = 20;
+export const FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS = 360;
 export const FULL_COURT_CLOSING_MIN_ENERGY = FULL_COURT_TIRED_ENERGY;
 
 export const FULL_COURT_PACE_DEVIATION_SECONDS = 150;
@@ -74,9 +62,6 @@ export class FullCourtSetupError extends Error {
     this.code = code;
   }
 }
-
-export type FullCourtAvailabilityReason = FullCourtAvailabilityReasonContract;
-
 export type FullCourtAvailabilityEntry = FullCourtAvailabilityEntryContract;
 
 export type FullCourtRotationPlanInput = FullCourtRotationPlanInputContract;

@@ -1,19 +1,8 @@
-import {
-  contentHashSchema,
-  type ContentHash,
-  type FixedFiveCommandPayload,
-  type FixedFiveVerificationReceipt,
-} from '@hoop-rush/data-contracts';
+import { contentHashSchema, type ContentHash, type FixedFiveCommandPayload, type FixedFiveVerificationReceipt } from '@hoop-rush/data-contracts';
 import { buildFixedFiveVerificationInput } from '@hoop-rush/engine';
 import { z } from 'zod';
 import { FixedFiveFlowBase } from './flow-base.ts';
-import type {
-  FixedFiveLocalResult,
-  FixedFiveRoomSession,
-  FixedFiveRoomSessionDeps,
-  FixedFiveRoomSessionSnapshot,
-  FixedFiveRunnerPort,
-} from './session.ts';
+import type { FixedFiveLocalResult, FixedFiveRoomSession, FixedFiveRoomSessionDeps, FixedFiveRoomSessionSnapshot, FixedFiveRunnerPort } from './session.ts';
 
 const VERIFY_GUARD_PREFIX = 'hoop-rush:fixed-five:verify:';
 

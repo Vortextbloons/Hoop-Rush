@@ -1,36 +1,8 @@
-import type {
-  OffseasonContractOffer,
-  OffseasonContractOption,
-  OffseasonContractType,
-  OffseasonExtension,
-  OffseasonOptionDecision,
-  OffseasonOptionType,
-  Seed,
-  TradeGmPersonality,
-  TradePlayer,
-} from '@hoop-rush/data-contracts';
-import {
-  OFFSEASON_CAP_BASE_SEASON_YEAR,
-  offseasonContractOfferSchema,
-  offseasonExtensionSchema,
-  offseasonOptionDecisionSchema,
-} from '@hoop-rush/data-contracts';
+import type { OffseasonContractOffer, OffseasonContractOption, OffseasonContractType, OffseasonExtension, OffseasonOptionDecision, OffseasonOptionType, Seed, TradeGmPersonality, TradePlayer } from '@hoop-rush/data-contracts';
+import { OFFSEASON_CAP_BASE_SEASON_YEAR, offseasonContractOfferSchema, offseasonExtensionSchema, offseasonOptionDecisionSchema } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
-import {
-  clampDollars,
-  contractGuaranteedDollarsFor,
-  contractTotalDollarsFor,
-  formatOffseasonMoneyCompact,
-  isNoTradeClauseEligible,
-  maxContractYearsForContractType,
-  maxRaisePercentForContractType,
-  maxSalaryDollarsForPlayer,
-  maxSalaryTierForServiceYears,
-  OFFSEASON_MAX_SALARY_TIER_LABELS,
-  offseasonCapRulesFor,
-  roundToHundredThousands,
-} from './cap.ts';
+import { clampDollars, contractGuaranteedDollarsFor, contractTotalDollarsFor, formatOffseasonMoneyCompact, isNoTradeClauseEligible, maxContractYearsForContractType, maxRaisePercentForContractType, maxSalaryDollarsForPlayer, offseasonCapRulesFor, roundToHundredThousands } from './cap.ts';
 import { isExtensionRefused, patienceBandFor, STAR_PATIENCE_BAND_LABELS } from './patience.ts';
 
 export function ageSalaryFactor(age: number): number {
@@ -387,19 +359,4 @@ export function applyEarlyExtension(
         : {}),
     },
   };
-}
-
-export function describeMaxSalaryTier(player: TradePlayer, seasonYear: number): string {
-  const service = player.yearsOfService ?? Math.max(0, Math.round(player.age) - 19);
-  const tier = maxSalaryTierForServiceYears(service);
-  const max = maxSalaryDollarsForPlayer(
-    { ...player, yearsOfService: service },
-    seasonYear,
-    OFFSEASON_CAP_BASE_SEASON_YEAR,
-  );
-  return `${OFFSEASON_MAX_SALARY_TIER_LABELS[tier]} · ${formatOffseasonMoneyCompact(max)}`;
-}
-
-export function formatOptionDecision(decision: OffseasonOptionDecision): string {
-  return `${decision.displayName} (${decision.optionType} option, ${formatOffseasonMoneyCompact(decision.salaryDollars)}): ${decision.exercised ? 'exercised' : 'declined'} — ${decision.reason}`;
 }

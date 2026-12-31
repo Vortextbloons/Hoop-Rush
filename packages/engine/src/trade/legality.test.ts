@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  DEFAULT_TRADE_APRON_THRESHOLDS,
-  expandedMatchingLimit,
-  formatTradeDollars,
-  validateTrade,
-} from './legality.ts';
+import { DEFAULT_TRADE_APRON_THRESHOLDS, expandedMatchingLimit, formatTradeDollars, validateTrade } from './legality.ts';
 import { makePickAsset, makeProposal, makeTradeSnapshot } from './trade-test-support.ts';
 
 function picksFor(teamId: string) {

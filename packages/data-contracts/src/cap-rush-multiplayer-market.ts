@@ -5,12 +5,7 @@ import { positionSchema } from './positions.ts';
 import { playerVersionIdSchema } from './season-identity.ts';
 import { capRushBucketSchema, capRushDigestSchema } from './cap-rush-versions.ts';
 import { capRushSourcePlayerSchema } from './cap-rush-draft.ts';
-import {
-  CAP_RUSH_MULTIPLAYER_MARKET_VERSION,
-  CAP_RUSH_MULTIPLAYER_POOL_SIZE,
-  CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION,
-  capRushMultiplayerSeatIdSchema,
-} from './cap-rush-multiplayer-versions.ts';
+import { CAP_RUSH_MULTIPLAYER_MARKET_VERSION, CAP_RUSH_MULTIPLAYER_POOL_SIZE, CAP_RUSH_MULTIPLAYER_SCHEMA_VERSION, capRushMultiplayerSeatIdSchema } from './cap-rush-multiplayer-versions.ts';
 
 export const capRushMultiplayerMarketPlayerSchema = z.object({
   playerId: playerIdSchema,

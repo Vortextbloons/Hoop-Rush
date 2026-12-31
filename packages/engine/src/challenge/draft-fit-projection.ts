@@ -1,13 +1,4 @@
-import type {
-  ContextualReason,
-  ContextualReasonCode,
-  EraSimulationProfile,
-  ProjectionModelArtifact,
-  ProjectionReferenceFive,
-  ProjectionSlot,
-  SlotIndex,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
+import type { ContextualReason, ContextualReasonCode, EraSimulationProfile, ProjectionModelArtifact, ProjectionReferenceFive, ProjectionSlot, SlotIndex, SimulationPlayer } from '@hoop-rush/data-contracts';
 import { seasonDigestHex } from '@hoop-rush/data-contracts';
 import { PROJECTION_SLOTS } from '@hoop-rush/data-contracts';
 import { canPlay } from '../domain/positions.ts';

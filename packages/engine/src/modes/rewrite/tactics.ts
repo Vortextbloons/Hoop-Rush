@@ -1,14 +1,4 @@
-import type {
-  FullCourtTactics,
-  RewriteCoaching,
-  RewriteEmphasis,
-  RewriteSystemId,
-} from '@hoop-rush/data-contracts';
-export interface RewriteSystemPreset {
-  gameplan: RewriteCoaching['gameplan'];
-  trainingFocus: RewriteCoaching['trainingFocus'];
-}
-
+import type { FullCourtTactics, RewriteCoaching, RewriteEmphasis, RewriteSystemId } from '@hoop-rush/data-contracts';
 export const REWRITE_SYSTEM_GAMEPLAN_PRESETS: Readonly<
   Record<RewriteSystemId, RewriteSystemPreset>
 > = {

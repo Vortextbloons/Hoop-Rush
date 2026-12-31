@@ -1,27 +1,8 @@
-import type {
-  DraftProspect,
-  Position,
-  ProspectSkillRatings,
-  ScoutedProspect,
-  ScoutingLevel,
-  SkillGrade,
-} from '@hoop-rush/data-contracts';
+import type { DraftProspect, Position, ProspectSkillRatings, ScoutedProspect, ScoutingLevel, SkillGrade } from '@hoop-rush/data-contracts';
 import { createRng, type Rng } from '../sim/rng.ts';
 
 const SKILL_KEYS = ['shooting', 'creation', 'defense', 'rebounding', 'athleticism'] as const;
 type SkillKey = (typeof SKILL_KEYS)[number];
-
-interface FogProfile {
-  centreNoise: number;
-  extraHalfWidth: number;
-  trueSpreadFactor: number;
-  minHalfWidth: number;
-  skillNoise: number;
-  missChance: number;
-  missMin: number;
-  missMax: number;
-}
-
 const FOG_BY_LEVEL: Record<ScoutingLevel, FogProfile> = {
   unscouted: {
     centreNoise: 6,

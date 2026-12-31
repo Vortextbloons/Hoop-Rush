@@ -1,65 +1,15 @@
-import type {
-  UniverseCommandDraft,
-  HotSeatScenarioRecord,
-  UniverseDraftPlayer,
-  UniverseSaveSummary,
-  UniverseStartingSeason,
-} from '@hoop-rush/application/franchise-universe';
+import type { UniverseCommandDraft, HotSeatScenarioRecord, UniverseDraftPlayer, UniverseSaveSummary, UniverseStartingSeason } from '@hoop-rush/application/franchise-universe';
 import type { UniverseQueryKey, UniverseQueryResult } from './universe-queries.js';
-import type {
-  UniverseDraftTradePreviewView,
-  UniverseOffseasonOfferResult,
-  UniverseRoleExpectation,
-  HotSeatScenarioId,
-  UniverseState,
-  UniverseSetup,
-  UniverseTradeCounter,
-  UniverseTradeEvaluationView,
-  UniverseTradeShopTarget,
-  OffseasonContractOption,
-  OffseasonContractType,
-  LeaguePlayoffSeries,
-  TradeOffer,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftTradePreviewView, UniverseOffseasonOfferResult, UniverseRoleExpectation, HotSeatScenarioId, UniverseState, UniverseSetup, UniverseTradeCounter, UniverseTradeEvaluationView, UniverseTradeShopTarget, OffseasonContractOption, OffseasonContractType, LeaguePlayoffSeries, TradeOffer, TradeProposal } from '@hoop-rush/data-contracts';
 import { NBA_PLAYOFF_SERIES_WINS, hotSeatScenarioIdSchema } from '@hoop-rush/data-contracts';
-import {
-  defaultFrontOfficeSectionFor,
-  universeAutomationSettingsOf,
-  regularSeasonPacingOf,
-  seriesWinnerOf,
-} from '@hoop-rush/engine';
+import { defaultFrontOfficeSectionFor, universeAutomationSettingsOf, regularSeasonPacingOf, seriesWinnerOf } from '@hoop-rush/engine';
 import { measurePerf, startPerfTimer } from '#lib/perf/franchise-perf.js';
 import { createBrowserUniverseSession } from './universe-session.js';
 import type { BrowserUniverseSession } from './universe-session.js';
-import {
-  assetShortLabel,
-  canOpenFrozenReport,
-  deadlineStatusOf,
-  friendlyErrorMessage,
-  scenarioMetaOf,
-} from './universe-presentation.js';
-import type {
-  UniverseFrontOfficeSection,
-  UniverseHubTab,
-  UniverseTeamSection,
-} from './universe-presentation.js';
-import {
-  _initialViewModeFor,
-  _loadSimPreference,
-  _loadWireSeenCount,
-  _newOfferPauseText,
-  _newPendingOffers,
-  _pendingOfferIdsOf,
-  _saveSimPreference,
-  _saveWireSeenCount,
-} from './universe-controller-storage.ts';
-import type {
-  UniverseNotice,
-  UniversePlaybackRequest,
-  SaveIndicator,
-  _RevisionCache,
-} from './universe-controller-storage.ts';
+import { assetShortLabel, canOpenFrozenReport, deadlineStatusOf, friendlyErrorMessage, scenarioMetaOf } from './universe-presentation.js';
+import type { UniverseFrontOfficeSection, UniverseHubTab, UniverseTeamSection } from './universe-presentation.js';
+import { _initialViewModeFor, _loadSimPreference, _loadWireSeenCount, _newOfferPauseText, _newPendingOffers, _pendingOfferIdsOf, _saveSimPreference, _saveWireSeenCount } from './universe-controller-storage.ts';
+import type { UniverseNotice, UniversePlaybackRequest, SaveIndicator, _RevisionCache } from './universe-controller-storage.ts';
 
 export class UniverseController {
   private readonly browserSession: BrowserUniverseSession;

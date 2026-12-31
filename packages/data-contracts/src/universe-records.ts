@@ -64,8 +64,6 @@ export type UniverseSeasonGameRecord = z.infer<typeof universeSeasonGameRecordSc
 export const universeSeasonStreakRecordSchema = z.object({
   value: _nonnegativeInt,
 });
-export type UniverseSeasonStreakRecord = z.infer<typeof universeSeasonStreakRecordSchema>;
-
 export const universeSeasonPlayerGameRecordSchema = z.object({
   category: universePlayerGameRecordCategorySchema,
   value: _nonnegativeInt,

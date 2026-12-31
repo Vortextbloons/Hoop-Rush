@@ -1,33 +1,7 @@
 import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
-import { contentHashSchema, playerIdSchema } from './ids.ts';
-import { playerVersionIdSchema } from './season-identity.ts';
-
-export const FULL_COURT_HEALTH_VERSION = 'full-court-health-v1';
-
-export const fullCourtRecentLoadSchema = z.object({
-  day: z.number().int().nonnegative(),
-  loadBasisPoints: z.number().int().min(0).max(10_000),
-});
-export type FullCourtRecentLoad = z.infer<typeof fullCourtRecentLoadSchema>;
-
-export const fullCourtPlayerHealthSchema = z.object({
-  loadBasisPoints: z.number().int().min(0).max(10_000),
-  cumulativeLoadBasisPoints: z.number().int().min(1).max(10_000).optional(),
-  availableFromDay: z.number().int().nonnegative().nullable(),
-  recentLoads: z.array(fullCourtRecentLoadSchema).max(40).optional(),
-});
-export type FullCourtPlayerHealth = z.infer<typeof fullCourtPlayerHealthSchema>;
-
-export const fullCourtTeamHealthSchema = z.object({
-  version: z.literal(FULL_COURT_HEALTH_VERSION),
-  teamId: z.string().min(1),
-  throughDay: z.number().int().nonnegative(),
-  players: z.record(playerIdSchema, fullCourtPlayerHealthSchema),
-});
-export type FullCourtTeamHealth = z.infer<typeof fullCourtTeamHealthSchema>;
-
-export const FULL_COURT_HEALTH_PROFILE_VERSION = 'full-court-health-profile-v1';
+import { contentHashSchema } from './ids.ts';
+import { playerVersionIdSchema } from './season-identity.ts';export const FULL_COURT_HEALTH_PROFILE_VERSION = 'full-court-health-profile-v1';
 
 const count = z.number().int().nonnegative();
 const durationCounts = z.tuple([count, count, count, count]);

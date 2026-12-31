@@ -1,20 +1,11 @@
-import type {
-  FranchiseId,
-  UniverseState,
-  UniverseTradeRumorKind,
-  PlayerId,
-  TradeProposal,
-} from '@hoop-rush/data-contracts';
+import type { FranchiseId, UniverseState, UniverseTradeRumorKind, PlayerId, TradeProposal } from '@hoop-rush/data-contracts';
 import { shuffle, type Rng } from '../sim/rng.ts';
 import { validateTrade } from '../trade/legality.ts';
 import type { TradeLeagueIndex } from '../trade/valuation.ts';
 import { patienceBandFor } from '../offseason/patience.ts';
 import { buildUniverseMoraleContext, evaluateUniverseMoraleWithContext } from './morale.ts';
 import { buildUniversePatienceBoard } from './patience.ts';
-import {
-  _passesNeutralFairnessForIndex,
-  universeTeamTradeAcceptanceForIndex,
-} from './trade-tools.ts';
+import { _passesNeutralFairnessForIndex, universeTeamTradeAcceptanceForIndex } from './trade-tools.ts';
 import { compareIds } from './util.ts';
 import { _proposalTotalPlayers } from './ai-gm-support.ts';
 

@@ -1,9 +1,4 @@
-import {
-  faceIndexSchema,
-  playersIndexSchema,
-  type FaceIndex,
-  type PlayersIndex,
-} from '../player-season.ts';
+import { faceIndexSchema, playersIndexSchema, type FaceIndex, type PlayersIndex } from '../player-season.ts';
 export function parsePlayersIndex(value: unknown): PlayersIndex {
   return playersIndexSchema.parse(value);
 }

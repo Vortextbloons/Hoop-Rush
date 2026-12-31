@@ -39,7 +39,7 @@
   <title>Cap Rush Result | Hoop Rush</title>
 </svelte:head>
 
-<PageShell as="section" width="lg" padding="md">
+<PageShell as="section" width="xl" padding="md">
   {#if serviceError !== null}
     <ServiceErrorPanel title="Cap Rush could not start" message={serviceError} homeLink />
   {:else if resultState !== null}

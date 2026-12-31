@@ -1,63 +1,14 @@
-import type {
-  EraSimulationProfile,
-  FranchiseId,
-  UniverseGameBoxScoreLine,
-  UniverseGameLineups,
-  UniverseGameSummary,
-  UniversePlayer,
-  UniversePlayerHealth,
-  UniversePlayerSeasonStats,
-  UniverseState,
-  UniverseTeamHealth,
-  PlayerId,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
-import {
-  FULL_COURT_MAX_ROTATION_PLAYERS,
-  UNIVERSE_TWO_WAY_GAME_LIMIT,
-  universeGamePlaybackSchema,
-  type UniverseGamePlayback,
-} from '@hoop-rush/data-contracts';
+import type { EraSimulationProfile, FranchiseId, UniverseGameBoxScoreLine, UniverseGameLineups, UniverseGameSummary, UniversePlayer, UniversePlayerHealth, UniversePlayerSeasonStats, UniverseState, UniverseTeamHealth, PlayerId, SimulationPlayer } from '@hoop-rush/data-contracts';
+import { FULL_COURT_MAX_ROTATION_PLAYERS, UNIVERSE_TWO_WAY_GAME_LIMIT, universeGamePlaybackSchema, type UniverseGamePlayback } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import { leagueGameStrain, recoverLeagueFatigueWithProfile } from '../../league/health.ts';
 import { cpuRotationFor, ensurePositiveMinutes, pickStarters } from '../../league/rotation.ts';
 import { buildRoundRobinSeasonSchedule, type SeasonScheduleGame } from '../../league/schedule.ts';
-import {
-  simulateLeagueGame,
-  toSimulationPlayer,
-  type LeagueGameDescriptor,
-  type LeagueGameResult,
-} from '../../league/season.ts';
-import type {
-  FullCourtGameLineupFacts,
-  FullCourtGameResult,
-  FullCourtInGameInjury,
-  FullCourtTeamGameInput,
-} from '../../league-game/game.ts';
+import { simulateLeagueGame, toSimulationPlayer, type LeagueGameDescriptor, type LeagueGameResult } from '../../league/season.ts';
+import type { FullCourtGameLineupFacts, FullCourtGameResult, FullCourtInGameInjury, FullCourtTeamGameInput } from '../../league-game/game.ts';
 import { buildFullCourtGameLineupsFromFacts } from '../../league-game/report.ts';
-import {
-  UNIVERSE_POST_GAME_INJURY_SHARE,
-  advanceUniverseInjuryAfterMissedGame,
-  advanceUniverseReturnAfterGame,
-  applyUniverseInjuryToHealth,
-  applyPermanentInjuryWear,
-  createUniverseInjuryEvent,
-  emptyUniversePlayerHealth,
-  expireUniverseRestAfterGame,
-  universeHealthSettingsOf,
-  universeInGameInjuryHazardFor,
-  universeInjuryProbabilityFor,
-  universeRecoveryScaleOf,
-  universeRestingForDay,
-  universeTrainingIntensityOf,
-  universeTrainingProfileOf,
-  normalizeUniversePlayerHealth,
-  recordUniverseInjuryEvent,
-  recordUniverseRecentLoad,
-  sampleUniverseInjury,
-  updateUniverseTrainingLoadAfterGame,
-} from '../health.ts';
+import { UNIVERSE_POST_GAME_INJURY_SHARE, advanceUniverseInjuryAfterMissedGame, advanceUniverseReturnAfterGame, applyUniverseInjuryToHealth, applyPermanentInjuryWear, createUniverseInjuryEvent, emptyUniversePlayerHealth, expireUniverseRestAfterGame, universeHealthSettingsOf, universeInGameInjuryHazardFor, universeInjuryProbabilityFor, universeRecoveryScaleOf, universeRestingForDay, universeTrainingIntensityOf, universeTrainingProfileOf, normalizeUniversePlayerHealth, recordUniverseInjuryEvent, recordUniverseRecentLoad, sampleUniverseInjury, updateUniverseTrainingLoadAfterGame } from '../health.ts';
 import { universeGameInjurySeed, universeGameSeed, universeScheduleSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
@@ -65,15 +16,8 @@ import { applyUniverseReturnMinuteLimits, resolveUniverseRotation } from '../rot
 import { moodAdjustedRatings } from '../persisted-morale.ts';
 import { createCoachingRuntimeStats } from '../systems/coaching.ts';
 import { rotationOptionsForState } from '../roster.ts';
-import {
-  createUniverseCoachingExperiment,
-  universeCoachingExperimentApplies,
-} from '../game-plan.ts';
-import type {
-  UniverseRuntimeHooks,
-  UniverseRuntimeGameExperiment,
-  UniverseRuntimeRotationPlan,
-} from '../runtime-hooks.ts';
+import { createUniverseCoachingExperiment, universeCoachingExperimentApplies } from '../game-plan.ts';
+import type { UniverseRuntimeHooks, UniverseRuntimeGameExperiment, UniverseRuntimeRotationPlan } from '../runtime-hooks.ts';
 
 export function scheduleForState(state: UniverseState): SeasonScheduleGame[] {
   return buildRoundRobinSeasonSchedule({

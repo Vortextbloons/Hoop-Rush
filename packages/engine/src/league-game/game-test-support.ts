@@ -1,10 +1,6 @@
 import type { Seed, SimulationPlayer } from '@hoop-rush/data-contracts';
 import { playerIdSchema, playerVersionId, seedSchema } from '@hoop-rush/data-contracts';
-import {
-  DEFAULT_ERA_SIM_PROFILE,
-  buildSimulationPlayer,
-  seedFromString,
-} from '@hoop-rush/test-fixtures';
+import { DEFAULT_ERA_SIM_PROFILE, buildSimulationPlayer, seedFromString } from '@hoop-rush/test-fixtures';
 import type { FullCourtGameInput } from './game.ts';
 import type { FullCourtAvailabilityEntry, FullCourtRotationPlanInput } from './rotation.ts';
 

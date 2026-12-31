@@ -1,27 +1,9 @@
-import {
-  UNIVERSE_WORKER_WIRE_SCHEMA_VERSION,
-  universeWorkerMessageSchema,
-  universeWorkerRequestSchema,
-  type UniverseState,
-  type UniverseWorkerMessage,
-} from '@hoop-rush/data-contracts';
-import type {
-  UniverseCreateUniverseRunRequest,
-  UniverseDispatchRequest,
-  UniverseWorkerOutcome,
-  UniverseWorkerPort,
-} from '@hoop-rush/application/franchise-universe';
+import { UNIVERSE_WORKER_WIRE_SCHEMA_VERSION, universeWorkerMessageSchema, universeWorkerRequestSchema, type UniverseState, type UniverseWorkerMessage } from '@hoop-rush/data-contracts';
+import type { UniverseCreateUniverseRunRequest, UniverseDispatchRequest, UniverseWorkerOutcome, UniverseWorkerPort } from '@hoop-rush/application/franchise-universe';
 import { resolveAssetUrl } from '#lib/asset-url.js';
 import { newRequestId } from '#lib/ids.js';
 import { isPerfEnabled, recordPerfSample } from '#lib/perf/franchise-perf.js';
-import {
-  UNIVERSE_CATALOG_QUERY_SPECS,
-  UNIVERSE_QUERY_SPECS,
-  type UniverseCatalogQueryResult,
-  type UniverseQueryInput,
-  type UniverseQueryKey,
-  type UniverseQueryResult,
-} from './universe-queries.js';
+import { UNIVERSE_CATALOG_QUERY_SPECS, UNIVERSE_QUERY_SPECS, type UniverseCatalogQueryResult, type UniverseQueryInput, type UniverseQueryKey, type UniverseQueryResult } from './universe-queries.js';
 
 export interface UniverseWorkerLike {
   onmessage: ((event: MessageEvent<unknown>) => void) | null;

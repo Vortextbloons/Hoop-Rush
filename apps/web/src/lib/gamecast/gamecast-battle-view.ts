@@ -1,12 +1,4 @@
-import type {
-  HavocBattleEvent,
-  HavocBattleResult,
-  HavocBattleScoringEntry,
-  HavocHomeAway,
-  HavocParticipantLine,
-  HavocParticipantKind,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { HavocBattleEvent, HavocBattleResult, HavocBattleScoringEntry, HavocHomeAway, HavocParticipantLine, HavocParticipantKind, Position } from '@hoop-rush/data-contracts';
 import type { GamecastBattleVisibleState } from './gamecast-battle-playback';
 
 export interface GamecastBattleParticipantLine {
@@ -277,14 +269,6 @@ class LiveBoxFolder implements GamecastBattleLiveBoxFold {
     return this.lines.boxes(this.result, visible);
   }
 }
-
-export function gamecastBattleLiveBoxes(
-  result: Pick<HavocBattleResult, 'home' | 'away'>,
-  visible: GamecastBattleVisibleState,
-): GamecastBattleSideBox[] {
-  return gamecastBattleLiveBoxFold(result).boxesAt(visible);
-}
-
 export function gamecastBattleLiveBoxFold(
   result: Pick<HavocBattleResult, 'home' | 'away'>,
 ): GamecastBattleLiveBoxFold {

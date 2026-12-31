@@ -2,12 +2,7 @@ import type { EraSimulationProfile, SimulationPlayer } from '@hoop-rush/data-con
 import { SHOT_ZONES } from '../domain/zones.ts';
 import { meanTripSeconds } from './clock.ts';
 import { ENGINE_CONSTANTS as C } from './constants.ts';
-import {
-  nonShootingFoulProbability,
-  shootingFoulDefenderFactor,
-  shootingFoulShooterFactor,
-  shootingFoulZoneFactor,
-} from './fouls.ts';
+import { nonShootingFoulProbability, shootingFoulDefenderFactor, shootingFoulShooterFactor, shootingFoulZoneFactor } from './fouls.ts';
 import { eraPossEstimatePerTrip } from './security.ts';
 import { POSSESSION_WASM_BYTES } from './wasm/possession-wasm.gen.ts';
 

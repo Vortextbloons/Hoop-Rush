@@ -1,12 +1,5 @@
-import {
-  buildSeasonCalendarModel,
-  type SeasonCalendarGame,
-  type SeasonCalendarMonth,
-} from '#lib/components/basketball/season-calendar.ts';
-import {
-  seasonCalendarDateFromKey,
-  seasonGameDayOffsetForSlot,
-} from '#lib/season-calendar-dates.js';
+import { buildSeasonCalendarModel, type SeasonCalendarGame, type SeasonCalendarMonth } from '#lib/components/basketball/season-calendar.ts';
+import { seasonCalendarDateFromKey, seasonGameDayOffsetForSlot } from '#lib/season-calendar-dates.js';
 import type { CapRushSeatScheduleCell } from './cap-rush-multiplayer-presentation.js';
 
 export interface CapRushMultiplayerCalendarGame extends SeasonCalendarGame {

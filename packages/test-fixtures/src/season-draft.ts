@@ -1,20 +1,4 @@
-import {
-  SEASON_DRAFT_CATALOG_VERSION,
-  SEASON_DURABILITY_VERSION,
-  PLAYER_VERSION_ID_VERSION,
-  POSITION_NORMALIZATION_VERSION,
-  RATINGS_VERSION,
-  SEASON_STAMINA_VERSION,
-  eraIdSchema,
-  franchiseIdSchema,
-  playerIdSchema,
-  playerVersionId,
-  seasonDraftCatalogSchema,
-  seasonKeySchema,
-  type SeasonDraftCatalog,
-  type SeasonDraftCatalogPool,
-  type SeasonDraftCandidate,
-} from '@hoop-rush/data-contracts';
+import { SEASON_DRAFT_CATALOG_VERSION, SEASON_DURABILITY_VERSION, PLAYER_VERSION_ID_VERSION, POSITION_NORMALIZATION_VERSION, RATINGS_VERSION, SEASON_STAMINA_VERSION, eraIdSchema, franchiseIdSchema, playerIdSchema, playerVersionId, seasonDraftCatalogSchema, seasonKeySchema, type SeasonDraftCatalog, type SeasonDraftCatalogPool, type SeasonDraftCandidate } from '@hoop-rush/data-contracts';
 const POSITION_ARCHETYPES: Array<{
   playable: Array<'PG' | 'SG' | 'SF' | 'PF' | 'C'>;
   primary: 'PG' | 'SG' | 'SF' | 'PF' | 'C';

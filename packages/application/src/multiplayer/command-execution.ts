@@ -1,9 +1,4 @@
-import {
-  runSubmission,
-  type SubmissionAttempt,
-  type SubmissionPolicy,
-  type SubmissionReport,
-} from '../submission.ts';
+import { runSubmission, type SubmissionAttempt, type SubmissionPolicy, type SubmissionReport } from '../submission.ts';
 import { canonicalJson } from '@hoop-rush/data-contracts';
 
 export class CommandRecovery {

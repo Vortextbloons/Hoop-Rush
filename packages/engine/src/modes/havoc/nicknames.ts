@@ -1,9 +1,4 @@
-import type {
-  HavocMutationId,
-  HavocMutationPackage,
-  HavocTier,
-  Position,
-} from '@hoop-rush/data-contracts';
+import type { HavocMutationId, HavocMutationPackage, HavocTier, Position } from '@hoop-rush/data-contracts';
 import type { Rng } from '../../sim/rng.ts';
 
 export interface HavocNicknameInput {

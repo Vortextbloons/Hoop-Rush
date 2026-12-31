@@ -4,23 +4,11 @@ import { franchiseIdSchema, playerIdSchema, seasonKeySchema } from './ids.ts';
 import { positionSchema } from './positions.ts';
 import { summaryRatingsSchema } from './player-season.ts';
 import { simulationRatingsSchema, simulationTendenciesSchema } from './simulation.ts';
-import {
-  seasonDraftCandidateDurabilitySchema,
-  seasonDraftCandidateStaminaSchema,
-} from './season-draft-catalog.ts';
+import { seasonDraftCandidateDurabilitySchema, seasonDraftCandidateStaminaSchema } from './season-draft-catalog.ts';
 import { pickProtectionSchema, prospectSkillRatingsSchema } from './draft-lab.ts';
 import { tradeGmPersonalitySchema } from './trade.ts';
-import {
-  portraitHeritageBucketSchema,
-  prospectPortraitDescriptorSchema,
-} from './prospect-portrait.ts';
-import {
-  prospectBloodlineSchema,
-  prospectHiddenArcSchema,
-  prospectHypeTagSchema,
-  prospectOriginPathSchema,
-  prospectRegionSchema,
-} from './prospect-gen.ts';
+import { portraitHeritageBucketSchema, prospectPortraitDescriptorSchema } from './prospect-portrait.ts';
+import { prospectBloodlineSchema, prospectHiddenArcSchema, prospectHypeTagSchema, prospectOriginPathSchema, prospectRegionSchema } from './prospect-gen.ts';
 import { offseasonMotivationSchema } from './offseason.ts';
 import { _assetIdSchema, _nonnegativeInt, _shortName } from './universe-core.ts';
 import { universePlayerIdentitySchema } from './universe-player.ts';
@@ -69,8 +57,6 @@ export const universeDraftSwapAssetSchema = z.object({
   kind: z.literal('swap'),
   counterpartyTeamId: franchiseIdSchema,
 });
-export type UniverseDraftSwapAsset = z.infer<typeof universeDraftSwapAssetSchema>;
-
 export const universeDraftAssetSchema = z.discriminatedUnion('kind', [
   universeDraftPickAssetSchema,
   universeDraftSwapAssetSchema,

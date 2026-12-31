@@ -1,28 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  commandIdSchema,
-  franchiseIdSchema,
-  universeStateSchema,
-  playerIdSchema,
-  playerVersionId,
-  seedFromString,
-  seedSchema,
-  type UniverseCommand,
-  type UniversePlayer,
-  type UniverseState,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { commandIdSchema, franchiseIdSchema, universeStateSchema, playerIdSchema, playerVersionId, seedFromString, seedSchema, type UniverseCommand, type UniversePlayer, type UniverseState, type Seed } from '@hoop-rush/data-contracts';
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../sim/kernel.ts';
 import { playoffSeriesFields } from '../league/playoffs.ts';
-import {
-  applyUniverseCommand,
-  createUniverseBaseState,
-  createSyntheticUniversePlayer,
-  startUniverseDraft,
-  type UniverseCommandEnvironment,
-  type UniverseInitialTeam,
-} from './index.ts';
+import { applyUniverseCommand, createUniverseBaseState, createSyntheticUniversePlayer, startUniverseDraft, type UniverseCommandEnvironment, type UniverseInitialTeam } from './index.ts';
 import { runUniverseDraft } from './phases/draft.ts';
 import { seasonKeyForYear } from './util.ts';
 

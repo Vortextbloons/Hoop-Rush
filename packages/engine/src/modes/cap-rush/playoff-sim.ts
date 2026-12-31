@@ -1,26 +1,8 @@
-import type {
-  CapRushLockedInputs,
-  CapRushApronFact,
-  CapRushPlayoffGamePlan,
-  CapRushPlayoffGameSummary,
-  CapRushStoredPlayoffGame,
-  HavocBattleInput,
-  HavocBattleTape,
-  HavocBattleTeamInput,
-  HavocTeamInput,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_MUTATION_CATALOG_VERSION,
-  HAVOC_RULES_VERSION,
-  HAVOC_SCHEMA_VERSION,
-  havocBattleInputSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushLockedInputs, CapRushApronFact, CapRushPlayoffGamePlan, CapRushPlayoffGameSummary, CapRushStoredPlayoffGame, HavocBattleInput, HavocBattleTape, HavocBattleTeamInput, HavocTeamInput } from '@hoop-rush/data-contracts';
+import { HAVOC_MUTATION_CATALOG_VERSION, HAVOC_RULES_VERSION, HAVOC_SCHEMA_VERSION, havocBattleInputSchema } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { battleToSoloResultValidated } from '../havoc/core/battle-adapters.ts';
-import {
-  simulateHavocBattleSummary,
-  simulateValidatedHavocBattleGame,
-} from '../havoc/core/battle-game.ts';
+import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../havoc/core/battle-game.ts';
 import { havocBattleGameResultDigest } from '../havoc/core/battle-digests.ts';
 import { havocGameResultDigest } from '../havoc/digests.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';

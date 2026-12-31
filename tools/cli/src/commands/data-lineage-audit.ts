@@ -1,10 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, resolve } from 'node:path';
-import {
-  franchiseEraPoolSchema,
-  hoopRushManifestSchema,
-  type HoopRushManifest,
-} from '@hoop-rush/data-contracts';
+import { franchiseEraPoolSchema, hoopRushManifestSchema, type HoopRushManifest } from '@hoop-rush/data-contracts';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 import { DEFAULT_MANIFEST } from './data-loader.ts';
 interface LineageAuditPayload {

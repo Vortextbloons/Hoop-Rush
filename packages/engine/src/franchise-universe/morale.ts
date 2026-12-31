@@ -1,10 +1,4 @@
-import type {
-  UniversePlayer,
-  UniversePlayerSeasonStats,
-  UniverseRoleExpectation,
-  UniverseRolePromise,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniversePlayer, UniversePlayerSeasonStats, UniverseRoleExpectation, UniverseRolePromise, UniverseState } from '@hoop-rush/data-contracts';
 import { minutesBaselineOf } from '../league/rotation.ts';
 import { resolveUniverseRotation } from './rotation.ts';
 import { clamp, compareIds, round1 } from './util.ts';
@@ -89,21 +83,6 @@ function expectedRoleForRankedPlayer(player: UniversePlayer, overallRank: number
     overallRank: Math.max(1, overallRank),
   };
 }
-
-/** What a player of this talent/age/potential should expect to play. */
-export function expectedRoleForUniversePlayer(
-  player: UniversePlayer,
-  roster: readonly UniversePlayer[],
-): RoleExpectation {
-  const byOverall = [...roster].sort(
-    (left, right) =>
-      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
-      compareIds(left.playerId, right.playerId),
-  );
-  const overallRank = byOverall.findIndex((entry) => entry.playerId === player.playerId) + 1;
-  return expectedRoleForRankedPlayer(player, overallRank);
-}
-
 export type PromiseStatus = 'none' | 'pending' | 'kept' | 'broken' | 'void';
 
 /**
@@ -637,8 +616,4 @@ export function evaluateUniverseMoraleWithContext(
     brokenPromises: players.filter((player) => player.brokenPromise),
     publicDemands: players.filter((player) => player.publicDemand),
   };
-}
-
-export function evaluateUserMoraleBoard(state: UniverseState): TeamMoraleBoard {
-  return evaluateUniverseMorale(state, state.userTeamId);
 }

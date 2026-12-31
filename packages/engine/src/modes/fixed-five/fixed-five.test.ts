@@ -1,107 +1,22 @@
 import { describe, expect, it } from 'bun:test';
-import {
-  buildFixtureBracket,
-  buildLegalSimulationTeam,
-  buildRolesTeam,
-  seedFromString,
-} from '@hoop-rush/test-fixtures';
-import type {
-  ClassicDraftCatalog,
-  ClassicDraftState,
-  EraId,
-  EraSimulationProfile,
-  FixedFiveLineupEntry,
-  FranchiseId,
-  PlayerId,
-  Position,
-  SimulationPlayer,
-} from '@hoop-rush/data-contracts';
-import {
-  CLASSIC_DRAFT_SCHEMA_VERSION,
-  LINEUP_STRUCTURE,
-  commandIdSchema,
-  contentHashSchema,
-  eraIdSchema,
-  franchiseIdSchema,
-  idSchema,
-  playerIdSchema,
-  seedSchema,
-} from '@hoop-rush/data-contracts';
+import { buildFixtureBracket, buildLegalSimulationTeam, buildRolesTeam, seedFromString } from '@hoop-rush/test-fixtures';
+import type { ClassicDraftCatalog, ClassicDraftState, EraId, EraSimulationProfile, FixedFiveLineupEntry, FranchiseId, PlayerId, Position, SimulationPlayer } from '@hoop-rush/data-contracts';
+import { CLASSIC_DRAFT_SCHEMA_VERSION, LINEUP_STRUCTURE, commandIdSchema, contentHashSchema, eraIdSchema, franchiseIdSchema, idSchema, playerIdSchema, seedSchema } from '@hoop-rush/data-contracts';
 import type { FixedFiveCommand } from '@hoop-rush/data-contracts';
 const pid = (value: string): PlayerId => playerIdSchema.parse(value);
 const fid = (value: string): FranchiseId => franchiseIdSchema.parse(value);
 const eid = (value: string): EraId => eraIdSchema.parse(value);
 import { DEFAULT_ERA_SIM_PROFILE } from '@hoop-rush/test-fixtures';
 import { createEngineContext } from '../../sim/kernel.ts';
-import {
-  applyClassicBuilderCommand,
-  createClassicDraft,
-  createParticipantClassicDraft,
-  repositionClassicPlayer,
-} from '../classic/draft.ts';
-import {
-  FIXED_FIVE_TIEBREAK_PATH,
-  fixedFiveAutopickSeed,
-  fixedFiveDraftSeed,
-  fixedFiveDuelGameSeed,
-  fixedFiveFirstPicker,
-  fixedFiveH2HSeed,
-  fixedFiveParticipantSeed,
-  fixedFiveSharedGameSeed,
-  fixedFiveTiebreakWinner,
-} from './seeds.ts';
-import {
-  applySandboxBuilderCommand,
-  createSandboxBuilder,
-  enumerateSandboxSafeMoves,
-  type FixedFiveCandidate,
-} from './sandbox-builder.ts';
-import {
-  claimDuelPlayer,
-  createDuelDraft,
-  duelAlternationHolds,
-  duelCurrentPicker,
-  isDuelComplete,
-  repositionDuelPlayer,
-  rerollDuel,
-  type DuelDraftPick,
-  type DuelDraftState,
-} from './duel.ts';
-import {
-  claimSandboxDuelPlayer,
-  createSandboxDuelDraft,
-  repositionSandboxDuelPlayer,
-  sandboxDuelPicker,
-  sandboxDuelSnakeOrderHolds,
-  type SandboxDuelPick,
-  type SandboxDuelState,
-} from './sandbox-duel.ts';
-import {
-  chooseAutopick,
-  chooseSandboxAutopicksUntilFull,
-  enumerateSandboxDuelSafeMoves,
-  enumerateClassicSafeMoves,
-} from './timeout.ts';
-import {
-  findWeakestOpponent,
-  h2hGameNumbersFor,
-  simulateRecordedShared82H2HGame,
-  shared82GameEvents,
-  simulateShared82,
-} from './shared82.ts';
-import {
-  duelGameEvents,
-  duelGameSimulationInput,
-  duelHomeParticipantId,
-  simulateDuelSeries,
-  simulateRecordedDuelGame,
-} from './duel-sim.ts';
-import {
-  fixedFiveDuelGameInputDigest,
-  fixedFiveDuelGameResultDigest,
-  fixedFiveDuelGameTapeDigest,
-  fixedFiveResultDigest,
-} from './digest.ts';
+import { applyClassicBuilderCommand, createClassicDraft, createParticipantClassicDraft, repositionClassicPlayer } from '../classic/draft.ts';
+import { FIXED_FIVE_TIEBREAK_PATH, fixedFiveAutopickSeed, fixedFiveDraftSeed, fixedFiveDuelGameSeed, fixedFiveFirstPicker, fixedFiveH2HSeed, fixedFiveParticipantSeed, fixedFiveSharedGameSeed, fixedFiveTiebreakWinner } from './seeds.ts';
+import { applySandboxBuilderCommand, createSandboxBuilder, enumerateSandboxSafeMoves, type FixedFiveCandidate } from './sandbox-builder.ts';
+import { claimDuelPlayer, createDuelDraft, duelAlternationHolds, duelCurrentPicker, isDuelComplete, repositionDuelPlayer, rerollDuel, type DuelDraftPick, type DuelDraftState } from './duel.ts';
+import { claimSandboxDuelPlayer, createSandboxDuelDraft, repositionSandboxDuelPlayer, sandboxDuelPicker, sandboxDuelSnakeOrderHolds, type SandboxDuelPick, type SandboxDuelState } from './sandbox-duel.ts';
+import { chooseAutopick, chooseSandboxAutopicksUntilFull, enumerateSandboxDuelSafeMoves, enumerateClassicSafeMoves } from './timeout.ts';
+import { findWeakestOpponent, h2hGameNumbersFor, simulateRecordedShared82H2HGame, shared82GameEvents, simulateShared82 } from './shared82.ts';
+import { duelGameEvents, duelGameSimulationInput, duelHomeParticipantId, simulateDuelSeries, simulateRecordedDuelGame } from './duel-sim.ts';
+import { fixedFiveDuelGameInputDigest, fixedFiveDuelGameResultDigest, fixedFiveDuelGameTapeDigest, fixedFiveResultDigest } from './digest.ts';
 import { verifyFixedFiveCompetition } from './verification.ts';
 const context = createEngineContext();
 const ROOT = seedSchema.parse(seedFromString('fixed-five-golden'));

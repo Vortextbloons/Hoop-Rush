@@ -1,29 +1,5 @@
-import type {
-  HavocAdaptedCandidate,
-  HavocCatalog,
-  HavocDraftCard,
-  HavocDraftOffer,
-  HavocMutationDefinition,
-  HavocMutationEntry,
-  HavocMutationId,
-  HavocTier,
-  Position,
-} from '@hoop-rush/data-contracts';
-import {
-  HAVOC_OFFER_SIZE,
-  HAVOC_OFFER_TARGET_RADIUS,
-  HAVOC_REROLL_LIMIT,
-  HAVOC_TIER_PROBABILITIES,
-  POSITIONS,
-  canonicalJson,
-  havocClaimKeyOf,
-  havocDraftCardSchema,
-  havocDraftOfferSchema,
-  havocDraftCardSeed,
-  havocDraftPlayersSeed,
-  havocDraftWindowSeed,
-  seasonDigestHex,
-} from '@hoop-rush/data-contracts';
+import type { HavocAdaptedCandidate, HavocCatalog, HavocDraftCard, HavocDraftOffer, HavocMutationDefinition, HavocMutationEntry, HavocMutationId, HavocTier, Position } from '@hoop-rush/data-contracts';
+import { HAVOC_OFFER_SIZE, HAVOC_OFFER_TARGET_RADIUS, HAVOC_REROLL_LIMIT, HAVOC_TIER_PROBABILITIES, POSITIONS, canonicalJson, havocClaimKeyOf, havocDraftCardSchema, havocDraftOfferSchema, havocDraftCardSeed, havocDraftPlayersSeed, havocDraftWindowSeed, seasonDigestHex } from '@hoop-rush/data-contracts';
 import { swapAt, type Rng } from '../../sim/rng.ts';
 import { compareStrings } from '../../domain/math.ts';
 import { HavocCatalogCoverageError } from './api.ts';

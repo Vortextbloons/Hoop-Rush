@@ -1,21 +1,7 @@
 import { describe, expect, test } from 'bun:test';
-import {
-  franchiseIdSchema,
-  type DraftPickObligation,
-  type DraftProspect,
-  type DraftTeam,
-  type LotteryEntry,
-  type Position,
-  type ProspectSkillRatings,
-  type ScoutedProspect,
-} from '@hoop-rush/data-contracts';
+import { franchiseIdSchema, type DraftPickObligation, type DraftProspect, type DraftTeam, type LotteryEntry, type Position, type ProspectSkillRatings, type ScoutedProspect } from '@hoop-rush/data-contracts';
 import { runAutoDraft } from './auto-draft.ts';
-import {
-  NBA_LOTTERY_ODDS_PCT,
-  lotteryOddsPctForSlot,
-  pickProtectionTriggered,
-  resolveDraftLottery,
-} from './lottery.ts';
+import { NBA_LOTTERY_ODDS_PCT, lotteryOddsPctForSlot, pickProtectionTriggered, resolveDraftLottery } from './lottery.ts';
 import { simulateDraftNight } from './night.ts';
 import { scoutProspect, scoutProspects, skillGradeFor } from './scouting.ts';
 import { createRng } from '../sim/rng.ts';

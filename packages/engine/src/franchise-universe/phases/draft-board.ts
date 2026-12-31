@@ -1,31 +1,15 @@
 import { UNIVERSE_UDFA_POOL_SIZE, OFFSEASON_CAP_BASE_SEASON_YEAR } from '@hoop-rush/data-contracts';
-import type {
-  UniverseDraftState,
-  UniverseProspect,
-  UniverseScoutReport,
-  UniverseState,
-  UniverseSummerLeagueLine,
-  ScoutedProspect,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftState, UniverseProspect, UniverseScoutReport, UniverseState, UniverseSummerLeagueLine, ScoutedProspect } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { scoutProspect } from '../../draft-lab/index.ts';
 import { universeProspectProfileSeed, universeScoutingSeed } from '../seeds.ts';
-import {
-  createUniverseProspect,
-  createUniverseUdfaProspects,
-  universeProspectCount,
-  newProspectClassBuildState,
-} from '../player-factory.ts';
+import { createUniverseProspect, createUniverseUdfaProspects, universeProspectCount, newProspectClassBuildState } from '../player-factory.ts';
 import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
 import type { UniverseHistoricalCatalog } from '../variants/hot-seat/scenarios/types.ts';
 import { clamp, compareIds } from '../util.ts';
-import {
-  _prospectToDraftProspect,
-  _withDealtPortraits,
-  generateUniverseProspects,
-} from './draft-prospects.ts';
+import { _prospectToDraftProspect, _withDealtPortraits, generateUniverseProspects } from './draft-prospects.ts';
 
 export function _scoutingBoardOf(
   state: UniverseState,

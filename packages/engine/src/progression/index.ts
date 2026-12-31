@@ -4,21 +4,7 @@ export {
   progressionBaseDelta,
   skillFamilyScores,
 } from './families.ts';
-export {
-  assignProgressionTrajectory,
-  careerPotentialOverall,
-  growthHeadroomFactor,
-  mentorshipGrowthMultiplier,
-  mentorshipIqBonus,
-  mentorshipVarianceMultiplier,
-  minutesDeclineWearMultiplier,
-  minutesGrowthMultiplier,
-  peakPaceFactor,
-  progressionTrajectoryWeights,
-  resolveCareerTrajectoryProfile,
-  trajectoryGrowthMultiplier,
-  type CareerTrajectoryProfile,
-} from './trajectories.ts';
+export { assignProgressionTrajectory, careerPotentialOverall, growthHeadroomFactor, mentorshipGrowthMultiplier, mentorshipIqBonus, mentorshipVarianceMultiplier, minutesDeclineWearMultiplier, minutesGrowthMultiplier, peakPaceFactor, resolveCareerTrajectoryProfile, trajectoryGrowthMultiplier, type CareerTrajectoryProfile } from './trajectories.ts';
 export {
   applyPlaystyleReinvention,
   type PlaystyleReinventionInput,

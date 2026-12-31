@@ -1,22 +1,5 @@
 import { z } from 'zod';
-import {
-  HAVOC_GAME_COUNT,
-  HAVOC_SAVE_SCHEMA_VERSION,
-  commandIdSchema,
-  havocCommandResultSchema,
-  havocCommandSchema,
-  havocComparisonSchema,
-  havocComparisonStatusSchema,
-  havocCompletionStateSchema,
-  havocDigestSchema,
-  havocGameResultSchema,
-  havocGameTapeSchema,
-  havocReportSchema,
-  havocRunProgressSchema,
-  havocLockedInputsSchema,
-  havocVariantSchema,
-  idSchema,
-} from '@hoop-rush/data-contracts';
+import { HAVOC_GAME_COUNT, HAVOC_SAVE_SCHEMA_VERSION, commandIdSchema, havocCommandResultSchema, havocCommandSchema, havocComparisonSchema, havocComparisonStatusSchema, havocCompletionStateSchema, havocDigestSchema, havocGameResultSchema, havocGameTapeSchema, havocReportSchema, havocRunProgressSchema, havocLockedInputsSchema, havocVariantSchema, idSchema } from '@hoop-rush/data-contracts';
 
 export const HAVOC_ACTIVE_RECORD_ID = 'active';
 
@@ -161,8 +144,6 @@ export const storedHavocCompletedRunSchema = z
 export type StoredHavocCompletedRun = z.infer<typeof storedHavocCompletedRunSchema>;
 
 export const havocHistoryCompletionStateSchema = havocCompletionStateSchema.exclude(['draft']);
-export type HavocHistoryCompletionState = z.infer<typeof havocHistoryCompletionStateSchema>;
-
 export const storedHavocHistoryRowSchema = z.object({
   saveSchemaVersion: z.literal(HAVOC_SAVE_SCHEMA_VERSION),
   runId: idSchema,
@@ -175,3 +156,4 @@ export const storedHavocHistoryRowSchema = z.object({
   completionState: havocHistoryCompletionStateSchema,
 });
 export type StoredHavocHistoryRow = z.infer<typeof storedHavocHistoryRowSchema>;
+of storedHavocHistoryRowSchema>;

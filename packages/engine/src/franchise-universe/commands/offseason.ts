@@ -1,29 +1,9 @@
 import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
-import {
-  advanceUniverseFreeAgencyDay,
-  advanceUniverseOffseasonStep,
-  autoCompleteUniverseOffseason,
-  decideUniverseOption,
-  executeUniverseSignAndTrade,
-  meetUniverseFreeAgent,
-  offerUniverseExtension,
-  setUniverseOffseasonDelegation,
-  startUniverseOffseason,
-  submitUniverseFreeAgentBid,
-  withdrawUniverseFreeAgentBid,
-} from '../offseason-session.ts';
+import { advanceUniverseFreeAgencyDay, advanceUniverseOffseasonStep, autoCompleteUniverseOffseason, decideUniverseOption, executeUniverseSignAndTrade, meetUniverseFreeAgent, offerUniverseExtension, setUniverseOffseasonDelegation, startUniverseOffseason, submitUniverseFreeAgentBid, withdrawUniverseFreeAgentBid } from '../offseason-session.ts';
 import { advanceUniverseOffseason } from '../phases/offseason.ts';
 import { universeHasLiveOffseasonOffer, isUniverseIncomingOfferExpired } from '../trade-tools.ts';
 import { universeAutomationSettingsOf } from '../automation-settings.ts';
-import {
-  counted,
-  guard,
-  ok,
-  reject,
-  requirePhase,
-  type CommandContext,
-  type CommandHandlerResult,
-} from './command-support.ts';
+import { counted, guard, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 const LIVE_OFFSEASON_OFFER_NOTE =
   'A rival offseason offer just landed and is live in the Trade Room — answer it there, then advance again to close the offseason.';

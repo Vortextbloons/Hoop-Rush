@@ -1,13 +1,5 @@
-import {
-  universeStateSchema,
-  type UniverseDraftAsset,
-  type UniverseState,
-} from '@hoop-rush/data-contracts';
-import {
-  createUniverseBaseState,
-  universeHealthSettingsForSetup,
-  type UniverseInitialTeam,
-} from '../../../state.ts';
+import { universeStateSchema, type UniverseDraftAsset, type UniverseState } from '@hoop-rush/data-contracts';
+import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../../state.ts';
 import { compareIds } from '../../../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';

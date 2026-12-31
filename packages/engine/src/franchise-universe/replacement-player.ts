@@ -1,21 +1,9 @@
-import {
-  playerVersionId,
-  type FranchiseId,
-  type UniversePlayer,
-  type PlayerId,
-  type Position,
-  type SeasonKey,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { playerVersionId, type FranchiseId, type UniversePlayer, type PlayerId, type Position, type SeasonKey, type Seed } from '@hoop-rush/data-contracts';
 import { offseasonCapRulesFor } from '../offseason/index.ts';
 import { createRng } from '../sim/rng.ts';
 import { createSyntheticUniversePlayer, syntheticNameForSeed } from './player-factory.ts';
 import { COLLEGE_PROGRAMS, OVERSEAS_CLUBS, PREP_PROGRAMS } from '../prospect-gen/backgrounds.ts';
-import {
-  universeProgressionCareerSeed,
-  universeReplacementNameSeed,
-  universeReplacementSeed,
-} from './seeds.ts';
+import { universeProgressionCareerSeed, universeReplacementNameSeed, universeReplacementSeed } from './seeds.ts';
 
 const REPLACEMENT_POSITIONS: readonly Position[] = ['PG', 'SG', 'SF', 'PF', 'C'];
 

@@ -1,20 +1,5 @@
-import {
-  canonicalJson,
-  type AchievementUnlock,
-  type FixedFiveCompetitionResult,
-  type FixedFiveCompetitionRun,
-  type FixedFiveDuelResult,
-  type FixedFiveWorkerResultEntry,
-} from '@hoop-rush/data-contracts';
-import {
-  evaluateIndividualGameAchievements,
-  evaluateIndividualSeasonAchievements,
-  evaluateSeriesAchievements,
-  evaluateSharedSeasonAchievements,
-  individualGameLineFromBoxScore,
-  type IndividualGamePlayerLine,
-  type SeriesAchievementFacts,
-} from '@hoop-rush/engine';
+import { canonicalJson, type AchievementUnlock, type FixedFiveCompetitionResult, type FixedFiveCompetitionRun, type FixedFiveDuelResult, type FixedFiveWorkerResultEntry } from '@hoop-rush/data-contracts';
+import { evaluateIndividualGameAchievements, evaluateIndividualSeasonAchievements, evaluateSeriesAchievements, evaluateSharedSeasonAchievements, individualGameLineFromBoxScore, type IndividualGamePlayerLine, type SeriesAchievementFacts } from '@hoop-rush/engine';
 import { fixedFiveRepository } from './fixed-five-repo.js';
 
 export function fixedFiveCareerFacts(

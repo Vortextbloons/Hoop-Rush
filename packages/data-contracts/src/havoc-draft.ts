@@ -2,17 +2,8 @@ import { z } from 'zod';
 import { addIssue } from './validation-issue.ts';
 import { contentHashSchema, idSchema, seedSchema } from './ids.ts';
 import { POSITIONS, positionSchema } from './positions.ts';
-import {
-  HAVOC_DRAFT_ROUNDS,
-  HAVOC_OFFER_SIZE,
-  HAVOC_SCHEMA_VERSION,
-  havocVersionSetSchema,
-} from './havoc-versions.ts';
-import {
-  havocClaimKeySchema,
-  havocEffectiveProfileSchema,
-  havocSourcePlayerSchema,
-} from './havoc-profile.ts';
+import { HAVOC_DRAFT_ROUNDS, HAVOC_OFFER_SIZE, HAVOC_SCHEMA_VERSION, havocVersionSetSchema } from './havoc-versions.ts';
+import { havocClaimKeySchema, havocEffectiveProfileSchema, havocSourcePlayerSchema } from './havoc-profile.ts';
 import { havocMutationPackageSchema, havocTierSchema } from './havoc-mutations.ts';
 
 export const havocOfferIdSchema = z.string().regex(/^hvo-[0-9a-f]{32}$/);

@@ -1,25 +1,9 @@
-import type {
-  CapRushGameSummary,
-  CapRushLockedInputs,
-  CapRushSeasonAggregate,
-  CapRushStoredGame,
-  HavocGameAudit,
-  HavocGameInput,
-  HavocGameResult,
-  HavocGameTape,
-} from '@hoop-rush/data-contracts';
+import type { CapRushGameSummary, CapRushLockedInputs, CapRushSeasonAggregate, CapRushStoredGame, HavocGameAudit, HavocGameInput, HavocGameResult, HavocGameTape } from '@hoop-rush/data-contracts';
 import { CAP_RUSH_GAME_COUNT } from '@hoop-rush/data-contracts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { havocGameInputDigest, havocGameResultDigest } from '../havoc/digests.ts';
-import {
-  battleToSoloResultValidated,
-  battleToSoloTapeValidated,
-  soloToBattleInputValidated,
-} from '../havoc/core/battle-adapters.ts';
-import {
-  simulateHavocBattleSummary,
-  simulateValidatedHavocBattleGame,
-} from '../havoc/core/battle-game.ts';
+import { battleToSoloResultValidated, battleToSoloTapeValidated, soloToBattleInputValidated } from '../havoc/core/battle-adapters.ts';
+import { simulateHavocBattleSummary, simulateValidatedHavocBattleGame } from '../havoc/core/battle-game.ts';
 import { buildCapRushGameInput } from './input.ts';
 import { capRushApronRuntimeFor } from './apron-runtime.ts';
 import type { CapRushApronFact } from '@hoop-rush/data-contracts';
@@ -32,18 +16,6 @@ export interface CapRushGameSimulation {
   readonly summary: CapRushGameSummary;
   readonly facts: readonly CapRushApronFact[];
 }
-
-export function capRushEmptyAggregate(): CapRushSeasonAggregate {
-  return {
-    games: 0,
-    wins: 0,
-    losses: 0,
-    pointsFor: 0,
-    pointsAgainst: 0,
-    perfectSeason: false,
-  };
-}
-
 export function capRushFoldAggregate(
   aggregate: CapRushSeasonAggregate,
   summary: CapRushGameSummary,

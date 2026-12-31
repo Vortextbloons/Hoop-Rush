@@ -1,44 +1,5 @@
-import {
-  LINEUP_STRUCTURE,
-  LEAGUE_RECORD_VERSION,
-  LEAGUE_SCHEDULE_VERSION,
-  POSITION_SLOTS,
-  RUN_SCHEMA_VERSION,
-  SAVE_SCHEMA_VERSION,
-  SIMULATION_RATINGS,
-  SIMULATION_TENDENCIES,
-  bracketOpponentSchema,
-  challengeRunSchema,
-  eraIdSchema,
-  eraSimulationProfileSchema,
-  franchiseIdSchema,
-  gameSimulationInputSchema,
-  hoopRushManifestSchema,
-  leagueRecordDigest,
-  leagueRecordSchema,
-  opponentBracketSchema,
-  playerIdSchema,
-  seedFromString,
-  seedSchema,
-  simulationPlayerSchema,
-  simulationTeamSchema,
-} from '@hoop-rush/data-contracts';
-import type {
-  BracketOpponent,
-  BracketScheduleEntry,
-  ChallengeRun,
-  DifficultyProfile,
-  EraSimulationProfile,
-  GameSimulationInput,
-  HoopRushManifest,
-  LeagueRecord,
-  ModernFranchiseSlot,
-  OpponentBracket,
-  RunAggregates,
-  SimulationPlayer,
-  SimulationRatings,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
+import { LINEUP_STRUCTURE, POSITION_SLOTS, SIMULATION_RATINGS, SIMULATION_TENDENCIES, bracketOpponentSchema, eraSimulationProfileSchema, opponentBracketSchema, playerIdSchema, seedFromString, simulationPlayerSchema, simulationTeamSchema } from '@hoop-rush/data-contracts';
+import type { BracketOpponent, BracketScheduleEntry, DifficultyProfile, EraSimulationProfile, OpponentBracket, SimulationPlayer, SimulationRatings, SimulationTeam } from '@hoop-rush/data-contracts';
 export { seedFromString };
 const DEFAULT_DIFFICULTY: DifficultyProfile = {
   profileVersion: 'm3-single-v1',
@@ -85,285 +46,7 @@ const ALL_FRANCHISE_SLOTS: ReadonlyArray<{
   { franchiseId: 'raptors', displayName: 'Toronto Raptors', teamExternalId: '1610612761' },
   { franchiseId: 'jazz', displayName: 'Utah Jazz', teamExternalId: '1610612762' },
   { franchiseId: 'wizards', displayName: 'Washington Wizards', teamExternalId: '1610612764' },
-];
-function buildModernFranchiseSlots(): ModernFranchiseSlot[] {
-  return ALL_FRANCHISE_SLOTS.map((slot) => ({
-    ...slot,
-    franchiseId: franchiseIdSchema.parse(slot.franchiseId),
-  }));
-}
-function unavailableMatrix(): HoopRushManifest['availability'] {
-  const rows: HoopRushManifest['availability'] = [];
-  for (const slot of ALL_FRANCHISE_SLOTS) {
-    for (const era of [
-      { eraId: '1960s', from: '1960-61' },
-      { eraId: '1970s', from: '1970-71' },
-      { eraId: '1980s', from: '1980-81' },
-      { eraId: '1990s', from: '1990-91' },
-      { eraId: '2000s', from: '2000-01' },
-      { eraId: '2010s', from: '2010-11' },
-      { eraId: '2020s', from: '2020-21' },
-    ]) {
-      rows.push({
-        franchiseId: franchiseIdSchema.parse(slot.franchiseId),
-        eraId: eraIdSchema.parse(era.eraId),
-        status: 'unavailable',
-        reason: 'source-incomplete',
-      });
-    }
-  }
-  return rows;
-}
-export function buildManifest(overrides: Partial<HoopRushManifest> = {}): HoopRushManifest {
-  return hoopRushManifestSchema.parse({
-    schemaVersion: 3,
-    dataVersion: 'data-v1',
-    modernFranchiseSlots: buildModernFranchiseSlots(),
-    franchiseLineage: [
-      {
-        modernFranchiseId: 'lakers',
-        historicalTeamId: '1610612747',
-        validFromSeasonKey: '1948-49',
-        validThroughSeasonKey: '1959-60',
-        displayName: 'Minneapolis Lakers',
-        city: 'Minneapolis',
-        abbreviation: 'MNL',
-        sourceIdentityIds: ['1610612747'],
-        lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://content.sportslogos.net/logos/6/245/full/fixture-mnl.png',
-            source: 'sportslogos',
-            attribution: 'SportsLogos.net',
-          },
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
-      },
-      {
-        modernFranchiseId: 'lakers',
-        historicalTeamId: '1610612747',
-        validFromSeasonKey: '1960-61',
-        displayName: 'Los Angeles Lakers',
-        city: 'Los Angeles',
-        abbreviation: 'LAL',
-        sourceIdentityIds: ['1610612747'],
-        lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612747/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
-      },
-      {
-        modernFranchiseId: 'thunder',
-        historicalTeamId: '1610612760',
-        validFromSeasonKey: '1967-68',
-        validThroughSeasonKey: '2007-08',
-        displayName: 'Seattle SuperSonics',
-        city: 'Seattle',
-        abbreviation: 'SEA',
-        sourceIdentityIds: ['1610612760'],
-        lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://content.sportslogos.net/logos/6/241/full/fixture-sea.png',
-            source: 'sportslogos',
-            attribution: 'SportsLogos.net',
-          },
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
-      },
-      {
-        modernFranchiseId: 'thunder',
-        historicalTeamId: '1610612760',
-        validFromSeasonKey: '2008-09',
-        displayName: 'Oklahoma City Thunder',
-        city: 'Oklahoma City',
-        abbreviation: 'OKC',
-        sourceIdentityIds: ['1610612760'],
-        lineageRuleVersion: 'lineage-v1',
-        logoCandidates: [
-          {
-            url: 'https://cdn.nba.com/logos/nba/1610612760/global/L/logo.svg',
-            source: 'nba-cdn',
-            attribution: 'NBA.com',
-          },
-        ],
-      },
-    ],
-    eras: [
-      { eraId: '1960s', label: '1960s', fromSeasonKey: '1960-61', toSeasonKey: '1969-70' },
-      { eraId: '1970s', label: '1970s', fromSeasonKey: '1970-71', toSeasonKey: '1979-80' },
-      { eraId: '1980s', label: '1980s', fromSeasonKey: '1980-81', toSeasonKey: '1989-90' },
-      { eraId: '1990s', label: '1990s', fromSeasonKey: '1990-91', toSeasonKey: '1999-00' },
-      { eraId: '2000s', label: '2000s', fromSeasonKey: '2000-01', toSeasonKey: '2009-10' },
-      { eraId: '2010s', label: '2010s', fromSeasonKey: '2010-11', toSeasonKey: '2019-20' },
-      { eraId: '2020s', label: '2020s', fromSeasonKey: '2020-21', toSeasonKey: '2029-30' },
-    ],
-    pools: [],
-    availability: unavailableMatrix(),
-    eraSimulationProfiles: [],
-    assets: {
-      headshotUrlTemplate:
-        'https://cdn.nba.com/headshots/nba/latest/1040x760/{playerExternalId}.png',
-      headshotUrlTemplateSecondary:
-        'https://www.basketball-reference.com/req/20200617/images/headshots/{altIds.bbref}.jpg',
-      logoUrlTemplate: 'https://cdn.nba.com/logos/nba/{teamExternalId}/global/L/logo.svg',
-      logoUrlTemplateSecondary: 'https://a.espncdn.com/i/teamlogos/nba/500/{teamAbbreviation}.png',
-      source: 'NBA.com',
-      cacheVersion: '2026-07-01',
-    },
-    ...overrides,
-  });
-}
-export function buildChallengeRun(overrides: Partial<ChallengeRun> = {}): ChallengeRun {
-  const bracket = buildFixtureBracket();
-  const players = buildUserTeam().players;
-  return challengeRunSchema.parse({
-    schemaVersion: RUN_SCHEMA_VERSION,
-    runId: 'run-1',
-    mode: 'sandbox',
-    franchiseId: 'lakers',
-    eraId: '1990s',
-    homeDisplayName: 'Los Angeles Lakers',
-    playerIds: ['p-1', 'p-2', 'p-3', 'p-4', 'p-5'],
-    lineup: {
-      structure: LINEUP_STRUCTURE,
-      assignments: players.map((player, slotIndex) => ({
-        slotIndex: slotIndex as 0 | 1 | 2 | 3 | 4,
-        playerId: player.playerId,
-        positions: player.positions,
-      })),
-    },
-    players,
-    runSeed: seedFromString('fixture-run-1'),
-    versions: {
-      saveSchemaVersion: SAVE_SCHEMA_VERSION,
-      dataVersion: 'data-v1',
-      ratingVersion: 'ratings-v1',
-      positionNormalizationVersion: 'position-v3',
-      engineVersion: 'engine-v1',
-      bracketVersion: bracket.bracketVersion,
-      scheduleVersion: bracket.scheduleVersion,
-      seedDerivationVersion: 'seed-v1',
-    },
-    eraProfileVersion: 'm2-1990s-fixture-v1',
-    difficulty: DEFAULT_DIFFICULTY,
-    bracket: {
-      bracketVersion: bracket.bracketVersion,
-      scheduleVersion: bracket.scheduleVersion,
-      opponents: bracket.opponents,
-      schedule: bracket.schedule,
-    },
-    status: 'active',
-    firstLossGameNumber: null,
-    games: [],
-    aggregates: zeroAggregates(players),
-    ...overrides,
-  });
-}
-export function buildLeagueRecord(overrides: Partial<LeagueRecord> = {}): LeagueRecord {
-  const avatarSlots = ALL_FRANCHISE_SLOTS.slice(0, 30);
-  const teams = avatarSlots.map((slot, index) => {
-    const quota = index < 8 ? 80 : 79;
-    const wins = Math.floor(quota / 2);
-    return {
-      teamId: franchiseIdSchema.parse(slot.franchiseId),
-      gamesPlayed: quota,
-      wins,
-      losses: quota - wins,
-    };
-  });
-  const players = avatarSlots.flatMap((slot, index) => {
-    const quota = index < 8 ? 80 : 79;
-    return Array.from({ length: 5 }, (_, slotIndex) => ({
-      playerId: playerIdSchema.parse(`p-opp-${String(index)}-${String(slotIndex)}`),
-      teamId: franchiseIdSchema.parse(slot.franchiseId),
-      games: quota,
-      totalValueBase: quota * 12,
-      totalValueBaseSquared: quota * 200,
-      totalShots: quota * 14,
-      totalShotsSquared: quota * 240,
-      totalValueShots: quota * 170,
-      totalPoints: quota * 18,
-      totalRebounds: quota * 6,
-      totalAssists: quota * 4,
-      totalSteals: quota,
-      totalBlocks: Math.floor(quota / 2),
-      totalGameScore: quota * 11,
-      totalTrueShooting: quota * 0.55,
-    }));
-  });
-  const material = {
-    leagueVersion: LEAGUE_RECORD_VERSION,
-    scheduleVersion: LEAGUE_SCHEDULE_VERSION,
-    seed: seedSchema.parse(seedFromString('fixture-league-1')),
-    bracketVersion: 'bracket-v1',
-    dataVersion: 'data-v1',
-    eraProfileVersion: 'm2-1990s-fixture-v1',
-    gamesSimulated: 1189,
-    teams,
-    players,
-  } as const;
-  const merged = { ...material, ...overrides };
-  return leagueRecordSchema.parse({ ...merged, digest: leagueRecordDigest(merged) });
-}
-export function buildUserTeam(): SimulationTeam {
-  return simulationTeamSchema.parse(
-    buildLegalSimulationTeam({
-      teamId: 'user',
-      displayName: 'Los Angeles Lakers',
-      players: legalFive('p-'),
-    }),
-  );
-}
-function zeroAggregates(players: readonly SimulationPlayer[]): RunAggregates {
-  const zero = () => ({ made: 0, attempted: 0 });
-  return {
-    team: {
-      wins: 0,
-      losses: 0,
-      gamesPlayed: 0,
-      points: 0,
-      fieldGoals: zero(),
-      threes: zero(),
-      freeThrows: zero(),
-      rebounds: { total: 0, offensive: 0, defensive: 0, team: 0 },
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-      possessions: 0,
-    },
-    players: players.map((player) => ({
-      playerId: player.playerId,
-      gamesPlayed: 0,
-      minutes: 0,
-      points: 0,
-      fieldGoals: zero(),
-      threes: zero(),
-      freeThrows: zero(),
-      rebounds: { total: 0, offensive: 0, defensive: 0 },
-      assists: 0,
-      steals: 0,
-      blocks: 0,
-      turnovers: 0,
-      fouls: 0,
-    })),
-  };
-}
-function buildBracketOpponent(
+];function buildBracketOpponent(
   franchiseId: string,
   opponentId: string,
   index: number,
@@ -757,27 +440,24 @@ export const DEFAULT_ERA_SIM_PROFILE: EraSimulationProfile = eraSimulationProfil
     source: 'fixture',
   },
   targets: fixtureTargets(),
-});
-export function buildEraSimulationProfile(
-  overrides: Partial<EraSimulationProfile> = {},
-): EraSimulationProfile {
-  return eraSimulationProfileSchema.parse({ ...DEFAULT_ERA_SIM_PROFILE, ...overrides });
-}
-export function buildGameSimulationInput(
-  overrides: Partial<GameSimulationInput> = {},
-): GameSimulationInput {
-  const { home, away } = buildEqualFixture();
-  return gameSimulationInputSchema.parse({
-    schemaVersion: 2,
-    seed: seedFromString('fixture-game'),
-    gameNumber: 1,
-    dataVersion: 'data-v1',
-    profile: DEFAULT_ERA_SIM_PROFILE,
-    home,
-    away,
-    ...overrides,
-  });
-}
-export * from './season-draft.ts';
+});export * from './season-draft.ts';
+export * from './cap-rush.ts';
+export * from './havoc.ts';
+ssistRate: 0.62,
+    foulsPerPossession: 0.21,
+    shootingFoulShare: 0.42,
+    freeThrowAnchorRating: 74,
+    assistAnchorRating: 70,
+    zoneMix: {
+      rim: 0.3,
+      shortMid: 0.25,
+      longMid: 0.19,
+      cornerThree: 0.06,
+      aboveBreakThree: 0.2,
+    },
+    source: 'fixture',
+  },
+  targets: fixtureTargets(),
+});export * from './season-draft.ts';
 export * from './cap-rush.ts';
 export * from './havoc.ts';

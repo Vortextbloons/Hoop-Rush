@@ -1,19 +1,6 @@
-import type {
-  BloodlineParent,
-  PortraitHeritageBucket,
-  Position,
-  ProspectBloodlineRelation,
-  ProspectRegion,
-} from '@hoop-rush/data-contracts';
+import type { BloodlineParent, PortraitHeritageBucket, Position, ProspectBloodlineRelation, ProspectRegion } from '@hoop-rush/data-contracts';
 import type { Rng } from '../sim/rng.ts';
-import {
-  MONIKER_BIG_TEMPLATES,
-  MONIKER_NOUNS,
-  MONIKER_PLACE_SUFFIX_TEMPLATES,
-  REAL_LEGEND_NAMES,
-  REGION_NAME_POOLS,
-  type RegionNamePool,
-} from './name-pools.ts';
+import { MONIKER_BIG_TEMPLATES, MONIKER_NOUNS, MONIKER_PLACE_SUFFIX_TEMPLATES, REAL_LEGEND_NAMES, REGION_NAME_POOLS, type RegionNamePool } from './name-pools.ts';
 
 export function normalizeNameKey(value: string): string {
   return value

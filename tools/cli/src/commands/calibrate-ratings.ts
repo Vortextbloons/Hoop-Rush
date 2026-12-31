@@ -1,27 +1,8 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import {
-  ENGINE_VERSION,
-  createEngineContext,
-  simulateGame,
-  toSimulationPlayer,
-} from '@hoop-rush/engine';
-import type {
-  EraSimulationProfile,
-  FranchiseEraPool,
-  RatingsModelArtifact,
-  SimulationPlayer,
-  SimulationTeam,
-} from '@hoop-rush/data-contracts';
-import {
-  POSITION_SLOTS,
-  playableSlotGroups,
-  playerIdSchema,
-  RATINGS_VERSION,
-  RATING_MODEL_VERSION,
-  ratingsModelArtifactSchema,
-  slotGroupOf,
-} from '@hoop-rush/data-contracts';
+import { ENGINE_VERSION, createEngineContext, simulateGame, toSimulationPlayer } from '@hoop-rush/engine';
+import type { EraSimulationProfile, FranchiseEraPool, RatingsModelArtifact, SimulationPlayer, SimulationTeam } from '@hoop-rush/data-contracts';
+import { POSITION_SLOTS, playableSlotGroups, playerIdSchema, RATINGS_VERSION, RATING_MODEL_VERSION, ratingsModelArtifactSchema, slotGroupOf } from '@hoop-rush/data-contracts';
 import { makeReport, type CliReport } from '../report.ts';
 import { createPackagedData } from './data-loader.ts';
 import { parseCount } from '../args.ts';

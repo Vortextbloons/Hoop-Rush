@@ -143,12 +143,6 @@ export function isPerfEnabled(): boolean {
     return false;
   }
 }
-
-/** Test-only override; production code should rely on the URL/storage opt-in. */
-export function __setPerfEnabledForTest(value: boolean | null): void {
-  enabledOverride = value;
-}
-
 function notify(): void {
   for (const listener of listeners) listener();
 }

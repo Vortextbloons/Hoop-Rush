@@ -1,8 +1,4 @@
-import type {
-  UniverseDraftLedgerEntry,
-  UniversePlayer,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDraftLedgerEntry, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
 
 export type DraftPickStatus = 'on-roster' | 'elsewhere' | 'not-in-league';
 

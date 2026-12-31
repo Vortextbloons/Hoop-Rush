@@ -1,10 +1,5 @@
 import { UsageError } from '../args.ts';
-import {
-  LAB_CATALOG,
-  RELATED_ENGINE_HARNESSES,
-  labCatalogEntry,
-  type LabCatalogEntry,
-} from '../lab-catalog.ts';
+import { LAB_CATALOG, RELATED_ENGINE_HARNESSES, labCatalogEntry, type LabCatalogEntry } from '../lab-catalog.ts';
 import { makeReport, type CliReport } from '../report.ts';
 import { commandHelp, declaredOptions } from '../registry/core.ts';
 import { labCommands } from '../registry/lab.ts';

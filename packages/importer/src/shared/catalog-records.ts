@@ -1,9 +1,4 @@
-import {
-  SEASON_DURABILITY_VERSION,
-  SEASON_STAMINA_VERSION,
-  playerVersionId,
-  type Position,
-} from '@hoop-rush/data-contracts';
+import { SEASON_DURABILITY_VERSION, SEASON_STAMINA_VERSION, playerVersionId, type Position } from '@hoop-rush/data-contracts';
 import { canonicalPlayerName } from '../identity.ts';
 import { clamp } from '../json.ts';
 export { clamp };

@@ -1,16 +1,5 @@
-import type {
-  CapRushCatalog,
-  CapRushCatalogSource,
-  CapRushSourcePlayer,
-  Position,
-  SeasonDraftCatalog,
-} from '@hoop-rush/data-contracts';
-import {
-  CAP_RUSH_MAX_OVERALL,
-  CAP_RUSH_MIN_OVERALL,
-  POSITIONS,
-  capRushCatalogSourceSchema,
-} from '@hoop-rush/data-contracts';
+import type { CapRushCatalog, CapRushCatalogSource, CapRushSourcePlayer, Position, SeasonDraftCatalog } from '@hoop-rush/data-contracts';
+import { CAP_RUSH_MAX_OVERALL, CAP_RUSH_MIN_OVERALL, POSITIONS, capRushCatalogSourceSchema } from '@hoop-rush/data-contracts';
 import { compareStrings } from '../../domain/math.ts';
 import { playerSalaryDollars } from './salary.ts';
 

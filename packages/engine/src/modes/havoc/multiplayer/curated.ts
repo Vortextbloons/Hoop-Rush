@@ -1,8 +1,4 @@
-import type {
-  HavocCuratedRatingBand,
-  HavocMultiplayerParticipantId,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { HavocCuratedRatingBand, HavocMultiplayerParticipantId, Seed } from '@hoop-rush/data-contracts';
 import { HAVOC_CURATED_RECIPE, havocMultiplayerCuratedBandsSeed } from '@hoop-rush/data-contracts';
 import { swapAt, type Rng } from '../../../sim/rng.ts';
 

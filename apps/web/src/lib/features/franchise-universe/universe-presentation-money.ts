@@ -1,9 +1,5 @@
 import type { HotSeatSeatStatus, UniverseState } from '@hoop-rush/data-contracts';
-import {
-  frozenPickAssetIdsForState,
-  hotSeatDisplayDollars,
-  universeSimulationDollars,
-} from '@hoop-rush/engine';
+import { frozenPickAssetIdsForState, hotSeatDisplayDollars, universeSimulationDollars } from '@hoop-rush/engine';
 import { formatFixed, formatMillions } from '#lib/format.js';
 import { economicsYearLabelForRun } from './entry/universe-shell.js';
 import { scenarioMetaForId } from './universe-presentation-theme.ts';
@@ -87,12 +83,6 @@ export function frozenAssetIdsOf(state: UniverseState): ReadonlySet<string> {
     return new Set();
   }
 }
-
-export function displayDollarYearLabel(scenarioId: string | null | undefined): string {
-  const meta = scenarioMetaForId(scenarioId);
-  return meta === null ? 'current$' : `${meta.startYear}$`;
-}
-
 /** Era dollar label for the actual run (its starting season), any variant. */
 export function displayDollarYearLabelForRun(run: UniverseState): string {
   const meta = scenarioMetaForId(run.header.scenarioId);

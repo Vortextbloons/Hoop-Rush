@@ -1,15 +1,4 @@
-import {
-  DEFAULT_SEASONS,
-  PUBLIC_DATA,
-  eraProfile,
-  freeze,
-  fullCourtHealth,
-  manifest,
-  pools,
-  ratings,
-  rewriteCatalog,
-  runPythonFetch,
-} from '@hoop-rush/importer';
+import { DEFAULT_SEASONS, PUBLIC_DATA, eraProfile, freeze, fullCourtHealth, manifest, pools, ratings, rewriteCatalog, runPythonFetch } from '@hoop-rush/importer';
 import { makeReport, EXIT_USAGE_OR_DATA_ERROR, type CliReport } from '../report.ts';
 function splitList(value: string | null): string[] | null {
   if (value === null || value === '') return null;

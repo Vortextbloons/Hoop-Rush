@@ -1,26 +1,6 @@
 import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
-import {
-  ensureUniverseDraftStarted,
-  executeUniverseDraftTrade,
-  inviteUniverseSummerLeague,
-  makeUniverseDraftPick,
-  revealUniverseLottery,
-  runUniverseDraft,
-  scoutUniverseProspect,
-  signUniverseUdfa,
-  simulateUniverseDraftPicks,
-} from '../phases/draft.ts';
-import {
-  counted,
-  guard,
-  moneyLabel,
-  ok,
-  reject,
-  requirePhase,
-  type CommandContext,
-  type CommandHandlerResult,
-  type UniverseCommandEnvironment,
-} from './command-support.ts';
+import { ensureUniverseDraftStarted, executeUniverseDraftTrade, inviteUniverseSummerLeague, makeUniverseDraftPick, revealUniverseLottery, runUniverseDraft, scoutUniverseProspect, signUniverseUdfa, simulateUniverseDraftPicks } from '../phases/draft.ts';
+import { counted, guard, moneyLabel, ok, reject, requirePhase, type CommandContext, type CommandHandlerResult, type UniverseCommandEnvironment } from './command-support.ts';
 
 function draftPhaseBlocked(ctx: CommandContext): CommandHandlerResult | null {
   return requirePhase(ctx, 'lottery-and-draft');

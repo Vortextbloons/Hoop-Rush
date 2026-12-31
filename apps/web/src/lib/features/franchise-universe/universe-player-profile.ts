@@ -1,17 +1,7 @@
-import type {
-  UniverseDevelopmentStats,
-  UniverseGameSummary,
-  UniversePlayer,
-  FranchiseUniverseTeam,
-  SimulationRatings,
-} from '@hoop-rush/data-contracts';
+import type { UniverseDevelopmentStats, UniverseGameSummary, UniversePlayer, FranchiseUniverseTeam, SimulationRatings } from '@hoop-rush/data-contracts';
 import type { PlayerHeroTag, PlayerHeroVital } from '#lib/components/basketball/player-hero.ts';
 import { clampRating, formatHeightLabel } from '#lib/components/basketball/player-hero.ts';
-import {
-  formatMoneyForScenario,
-  optionTypeLabel,
-  contractTypeLabel,
-} from './universe-presentation.js';
+import { formatMoneyForScenario, optionTypeLabel, contractTypeLabel } from './universe-presentation.js';
 import { formatPercent, oneDecimal } from '#lib/format.js';
 import { formatImpact } from '#lib/player-impact.js';
 import type { PlayerPerGame } from './universe-league.ts';

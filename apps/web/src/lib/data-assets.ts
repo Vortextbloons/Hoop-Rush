@@ -1,15 +1,4 @@
-import {
-  parseProjectionModelArtifact,
-  capRushRosterMetadataSchema,
-  type CapRushRosterMetadata,
-  parseSeasonDraftCatalog,
-  parseSeasonPlayoffProfiles,
-  applySeasonPlayoffProfiles,
-  type HoopRushManifest,
-  type ProjectionModelArtifact,
-  type SeasonDraftCatalog,
-  type SeasonPlayoffProfiles,
-} from '@hoop-rush/data-contracts';
+import { parseProjectionModelArtifact, capRushRosterMetadataSchema, type CapRushRosterMetadata, parseSeasonDraftCatalog, parseSeasonPlayoffProfiles, applySeasonPlayoffProfiles, type HoopRushManifest, type ProjectionModelArtifact, type SeasonDraftCatalog, type SeasonPlayoffProfiles } from '@hoop-rush/data-contracts';
 import { getManifest, loadManifestAsset } from '#lib/manifest-assets.js';
 
 export function loadDraftCatalog(): Promise<SeasonDraftCatalog> {

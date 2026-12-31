@@ -1,18 +1,7 @@
-import type {
-  CapRushBucket,
-  CapRushHistoryPostseason,
-  CapRushPayrollStatus,
-  CapRushPlayerSeasonLine,
-  CapRushSpinPurchaseId,
-  CapRushVariant,
-} from '@hoop-rush/data-contracts';
+import type { CapRushBucket, CapRushHistoryPostseason, CapRushPayrollStatus, CapRushPlayerSeasonLine, CapRushSpinPurchaseId, CapRushVariant } from '@hoop-rush/data-contracts';
 import { usagePossessions } from '#lib/format.js';
 import { capRushConferenceRoundName, capRushRoundName } from '@hoop-rush/data-contracts';
-import {
-  capRushApronProgress,
-  capRushApronReductions,
-  type CapRushApronReduction,
-} from '@hoop-rush/engine';
+import { capRushApronProgress, capRushApronReductions, type CapRushApronReduction } from '@hoop-rush/engine';
 
 export { initialsOf } from '#lib/branding.js';
 

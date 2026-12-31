@@ -3,12 +3,7 @@ import type { CapRushDraftState } from './cap-rush-draft.ts';
 import type { CapRushLeagueGame } from './cap-rush-league.ts';
 import type { CapRushStoredPlayoffGame } from './cap-rush-postseason.ts';
 import type { CapRushReport, CapRushStoredGame } from './cap-rush-season.ts';
-import type {
-  HavocAcceptGameCommand,
-  HavocAcceptNormalGameCommand,
-  HavocCommand,
-  HavocCommandResult,
-} from './havoc-commands.ts';
+import type { HavocAcceptGameCommand, HavocAcceptNormalGameCommand, HavocCommand, HavocCommandResult } from './havoc-commands.ts';
 import type { HavocComparison, HavocReport } from './havoc-comparison.ts';
 import type { HavocGameResult, HavocGameTape } from './havoc-game.ts';
 import type { HavocRunState } from './havoc-run.ts';

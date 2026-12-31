@@ -1,10 +1,4 @@
-import {
-  CAP_RUSH_PLAYOFF_CAPS,
-  type CapRushDraftState,
-  type CapRushLockedInputs,
-  type CapRushPlayoffApplied,
-  type CapRushPlayoffPlayer,
-} from '@hoop-rush/data-contracts';
+import { CAP_RUSH_PLAYOFF_CAPS, type CapRushDraftState, type CapRushLockedInputs, type CapRushPlayoffApplied, type CapRushPlayoffPlayer } from '@hoop-rush/data-contracts';
 import { formatSigned } from '#lib/format.js';
 
 export type CapRushPlayoffStatus = 'active' | 'pending' | 'no-sample';

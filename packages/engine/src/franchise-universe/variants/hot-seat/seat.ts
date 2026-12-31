@@ -1,40 +1,12 @@
-import {
-  hotSeatOutcomeViewSchema,
-  hotSeatSeatAssessmentSchema,
-  hotSeatSeatOutlookSchema,
-  type HotSeatFrozenFinancials,
-  type HotSeatFrozenOutcome,
-  type HotSeatFrozenRosterPlayer,
-  type HotSeatOutcomeView,
-  type HotSeatSeatAssessment,
-  type HotSeatSeatOutlook,
-  type HotSeatSeatStatus,
-  type HotSeatScoreComponent,
-  type UniverseState,
-  type HotSeatRequirementResult,
-} from '@hoop-rush/data-contracts';
+import { hotSeatOutcomeViewSchema, hotSeatSeatAssessmentSchema, hotSeatSeatOutlookSchema, type HotSeatFrozenFinancials, type HotSeatFrozenOutcome, type HotSeatFrozenRosterPlayer, type HotSeatOutcomeView, type HotSeatSeatAssessment, type HotSeatSeatOutlook, type HotSeatSeatStatus, type HotSeatScoreComponent, type UniverseState, type HotSeatRequirementResult } from '@hoop-rush/data-contracts';
 import { awardUniverseBadge } from '../../badges.ts';
 import { archiveUniverseSeason, buildUniverseReportCard } from '../../history.ts';
 import { isUngradedUniverseRun } from '../../run-variant.ts';
-import {
-  applyHotSeatMandateGradePolicy,
-  buildUniverseCapSummary,
-  collectUniverseRunMetrics,
-  describeTradePieces,
-  draftLedgerStats,
-  evaluateHotSeatMandate,
-  tradeLedgerStats,
-  userRosterOf,
-  winPctOf,
-} from '../../insights.ts';
+import { applyHotSeatMandateGradePolicy, buildUniverseCapSummary, collectUniverseRunMetrics, describeTradePieces, draftLedgerStats, evaluateHotSeatMandate, tradeLedgerStats, userRosterOf, winPctOf } from '../../insights.ts';
 import { hotSeatDisplayDollars } from './scenarios/economics.ts';
-import {
-  getHotSeatScenarioRule,
-  scenarioMandateReachable,
-  type UniverseRunTotals,
-} from './scenario-rules.ts';
+import { getHotSeatScenarioRule, scenarioMandateReachable, type UniverseRunTotals } from './scenario-rules.ts';
 import { universeLedgerEntryId } from '../../seeds.ts';
-import { clamp, compareIds, round1 } from '../../util.ts';
+import { clamp, round1 } from '../../util.ts';
 
 const SEVERE_FAILURE_SCORE = 35;
 
@@ -689,11 +661,4 @@ export function buildHotSeatOutcomeView(state: UniverseState): HotSeatOutcomeVie
     ...(finalFinancials === undefined ? {} : { finalFinancials }),
     ...(finalGrade === undefined ? {} : { finalGrade }),
   });
-}
-
-export function seatRequirementSummary(requirements: readonly HotSeatRequirementResult[]): string {
-  return [...requirements]
-    .sort((left, right) => Number(left.met) - Number(right.met) || compareIds(left.id, right.id))
-    .map((entry) => `${entry.met ? 'Met' : 'Missed'} ${entry.label}`)
-    .join('; ');
 }

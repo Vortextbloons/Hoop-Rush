@@ -22,18 +22,6 @@ export type UniverseShellTab = 'home' | 'team' | 'office' | 'league' | 'history'
 /** Controller tab values today; the shell maps onto these, never vice versa. */
 export type UniverseControllerTab =
   'home' | 'team' | 'office' | 'around' | 'league' | 'awards' | 'legacy';
-
-export const MY_NBA_SHELL_TABS: readonly {
-  readonly value: UniverseShellTab;
-  readonly label: string;
-}[] = [
-  { value: 'home', label: 'Home' },
-  { value: 'team', label: 'Team' },
-  { value: 'office', label: 'Front Office' },
-  { value: 'league', label: 'League' },
-  { value: 'history', label: 'History' },
-];
-
 /**
  * League/History in-tab sections are owned by the league/history peer
  * (`LeagueSection` / `HistorySection` in hot-seat/hot-seat-league.ts): the
@@ -48,26 +36,7 @@ export function leagueSectionDeepLink(tab: UniverseControllerTab): 'news' | null
 
 export function historySectionDeepLink(tab: UniverseControllerTab): 'awards' | null {
   return tab === 'awards' ? 'awards' : null;
-}
-
-/**
- * Scripted Hot Seat eras a run header may carry, including the retired
- * `phi-2013` so legacy saves still resolve as scenario runs. Any other id
- * is ordinary franchise play.
- */
-const HOT_SEAT_SCENARIO_IDS: ReadonlySet<string> = new Set([
-  'okc-2012',
-  'phi-2013',
-  'bkn-2013',
-  'sas-2023',
-  'det-2023',
-]);
-
-export function isHotSeatScenarioId(scenarioId: string | null | undefined): boolean {
-  return scenarioId != null && HOT_SEAT_SCENARIO_IDS.has(scenarioId);
-}
-
-/** Anything carrying the canonical top-level variant field. */
+}/** Anything carrying the canonical top-level variant field. */
 export type UniverseVariantSource = Pick<UniverseState, 'variant'>;
 
 /** The run's variant via the engine helper (absent -> 'hot-seat'). */

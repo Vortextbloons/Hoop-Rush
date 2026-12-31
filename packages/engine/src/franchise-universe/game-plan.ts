@@ -1,17 +1,5 @@
-import type {
-  FranchisePrepId,
-  FranchiseSchemeId,
-  FranchiseStaffMember,
-  FranchiseTimeline,
-  UniversePlayer,
-  UniverseState,
-} from '@hoop-rush/data-contracts';
-import {
-  chooseCoachingIdentity,
-  createCoachingGameExperiment,
-  type CoachingIdentity,
-  type TeamCoachingState,
-} from './systems/coaching.ts';
+import type { FranchisePrepId, FranchiseSchemeId, FranchiseStaffMember, FranchiseTimeline, UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
+import { chooseCoachingIdentity, createCoachingGameExperiment, type CoachingIdentity, type TeamCoachingState } from './systems/coaching.ts';
 import type { UniverseRuntimeGameExperiment } from './runtime-hooks.ts';
 import { initialSchemeFitState, teamSchemeFit } from './systems/schemes.ts';
 import { clamp, compareIds } from './systems/util.ts';
@@ -80,13 +68,17 @@ interface GamePlanCacheEntry {
 const gamePlanCache = new WeakMap<UniverseState, GamePlanCacheEntry>();
 
 function gamePlanSignature(state: UniverseState): string {
-  let signature = `${state.revision}|${state.seasonYear}|${state.userTeamId}|${state.coaching.schemeId ?? ''}|${state.teams.length}`;
+  const parts = [
+    `${state.revision}|${state.seasonYear}|${state.userTeamId}|${state.coaching.schemeId ?? ''}|${state.teams.length}`,
+  ];
   for (const player of state.players) {
     const ratings = player.detailedRatings;
     const tendencies = player.tendencies;
-    signature += `|${player.playerId}@${player.teamId}:${player.summaryRatings.overallRating}:${player.age}:${ratings.threePoint}:${ratings.midrange}:${ratings.closeShot}:${ratings.insideScoring}:${ratings.ballHandling}:${ratings.passing}:${ratings.offensiveIq}:${ratings.perimeterDefense}:${ratings.interiorDefense}:${ratings.defensiveIq}:${ratings.steal}:${ratings.block}:${ratings.speed}:${ratings.strength}:${ratings.offensiveRebound}:${ratings.defensiveRebound}:${tendencies.usageRate}:${tendencies.spotUpRate}:${tendencies.isolationRate}:${tendencies.cutRate}:${tendencies.passRate}:${tendencies.postUpRate}:${tendencies.rimFrequency}:${tendencies.cornerThreeFrequency}:${tendencies.aboveBreakThreeFrequency}`;
+    parts.push(
+      `${player.playerId}@${player.teamId}:${player.summaryRatings.overallRating}:${player.age}:${ratings.threePoint}:${ratings.midrange}:${ratings.closeShot}:${ratings.insideScoring}:${ratings.ballHandling}:${ratings.passing}:${ratings.offensiveIq}:${ratings.perimeterDefense}:${ratings.interiorDefense}:${ratings.defensiveIq}:${ratings.steal}:${ratings.block}:${ratings.speed}:${ratings.strength}:${ratings.offensiveRebound}:${ratings.defensiveRebound}:${tendencies.usageRate}:${tendencies.spotUpRate}:${tendencies.isolationRate}:${tendencies.cutRate}:${tendencies.passRate}:${tendencies.postUpRate}:${tendencies.rimFrequency}:${tendencies.cornerThreeFrequency}:${tendencies.aboveBreakThreeFrequency}`,
+    );
   }
-  return signature;
+  return parts.join('|');
 }
 
 function gamePlanCacheFor(state: UniverseState): GamePlanCacheEntry {

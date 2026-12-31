@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { seedSchema } from './ids.ts';
 import { seasonDigestHex } from './season-hash.ts';
 import type { HavocMultiplayerParticipantId } from './havoc-multiplayer.ts';
-import {
-  HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION,
-  HAVOC_MULTIPLAYER_SEED_ROOT,
-  HAVOC_MULTIPLAYER_SERIES_GAMES,
-  HAVOC_MULTIPLAYER_TURNS,
-} from './havoc-multiplayer-versions.ts';
+import { HAVOC_MULTIPLAYER_SEED_DERIVATION_VERSION, HAVOC_MULTIPLAYER_SEED_ROOT, HAVOC_MULTIPLAYER_SERIES_GAMES, HAVOC_MULTIPLAYER_TURNS } from './havoc-multiplayer-versions.ts';
 
 type Seed = z.infer<typeof seedSchema>;
 

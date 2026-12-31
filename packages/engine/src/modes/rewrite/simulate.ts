@@ -1,49 +1,12 @@
-import {
-  havocInstanceSeed,
-  type EraSimulationProfile,
-  type RewriteGameResult,
-  type RewriteLeagueTeam,
-  type RewritePlayer,
-  type LeaguePlayoffSeries,
-  type RewriteRunState,
-  type RewriteScenario,
-  type Seed,
-} from '@hoop-rush/data-contracts';
+import { havocInstanceSeed, type EraSimulationProfile, type RewriteGameResult, type RewriteLeagueTeam, type RewritePlayer, type LeaguePlayoffSeries, type RewriteRunState, type RewriteScenario, type Seed } from '@hoop-rush/data-contracts';
 import type { EffectsHook } from '../../game/effects.ts';
-import {
-  PLAYOFF_OPENING_PAIRS,
-  advancePlayoffRound,
-  openingSeries,
-  playoffSeriesFields,
-} from '../../league/playoffs.ts';
-import {
-  simulateLeagueGame,
-  toSimulationPlayer,
-  type LeagueGameDescriptor,
-} from '../../league/season.ts';
+import { PLAYOFF_OPENING_PAIRS, advancePlayoffRound, openingSeries, playoffSeriesFields } from '../../league/playoffs.ts';
+import { simulateLeagueGame, toSimulationPlayer, type LeagueGameDescriptor } from '../../league/season.ts';
 import type { EngineContext } from '../../sim/kernel.ts';
 import { createRng } from '../../sim/rng.ts';
 import type { FullCourtTeamGameInput } from '../../league-game/game.ts';
 import { rewriteRotationForPlayers } from './coaching.ts';
-import {
-  clamp,
-  computeRewriteStandings,
-  ensurePositiveMinutes,
-  finishForLostRound,
-  overallOf,
-  pickStarters,
-  playoffHomeTeamId,
-  realMinutesPerGame,
-  recoverRewriteFatigue,
-  rewriteCpuRotation,
-  rewriteGameStrain,
-  rewriteInjuryProbability,
-  rewriteTeamOf,
-  round1,
-  round2,
-  seriesWinner,
-  seriesWins,
-} from './internal.ts';
+import { clamp, computeRewriteStandings, ensurePositiveMinutes, finishForLostRound, overallOf, pickStarters, playoffHomeTeamId, realMinutesPerGame, recoverRewriteFatigue, rewriteCpuRotation, rewriteGameStrain, rewriteInjuryProbability, rewriteTeamOf, round1, round2, seriesWinner, seriesWins } from './internal.ts';
 import { buildRewriteSchedule, rewritePlayoffDayOffset } from './schedule.ts';
 import { rewriteTacticsFor, rewriteUserEffectsFor, type RewriteUserEffects } from './tactics.ts';
 

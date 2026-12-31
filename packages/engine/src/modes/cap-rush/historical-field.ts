@@ -1,18 +1,7 @@
-import type {
-  OpponentBracket,
-  SeasonDraftCatalog,
-  SeasonKey,
-  Seed,
-} from '@hoop-rush/data-contracts';
+import type { OpponentBracket, SeasonDraftCatalog, SeasonKey, Seed } from '@hoop-rush/data-contracts';
 import { POSITIONS, havocInstanceSeed, opponentBracketSchema } from '@hoop-rush/data-contracts';
 import { createRng, type Rng } from '../../sim/rng.ts';
-import {
-  adjacentHistoricalPlayers,
-  chooseHistoricalTeam,
-  groupHistoricalRosters,
-  historicalLeagueStrengthTarget,
-  historicalLineupOf,
-} from '../historical-rosters.ts';
+import { adjacentHistoricalPlayers, chooseHistoricalTeam, groupHistoricalRosters, historicalLeagueStrengthTarget, historicalLineupOf } from '../historical-rosters.ts';
 
 type Candidate = SeasonDraftCatalog['candidates'][number];
 

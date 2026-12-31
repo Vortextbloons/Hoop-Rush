@@ -31,16 +31,7 @@ export const UNIVERSE_YOUNG_CORE_MAX_AGE = 23;
 export const UNIVERSE_YOUNG_CORE_MIN_OVERALL = 85;
 export const UNIVERSE_YOUNG_CORE_MIN_RETURN_RATIO = 0.75;
 
-export {
-  UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO,
-  UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO,
-  _neutralTradeRatiosForIndex,
-  _passesNeutralFairnessForIndex,
-  universeAllTradeAcceptances,
-  universePartnerTradeAcceptance,
-  universeTeamTradeAcceptance,
-  universeTeamTradeAcceptanceForIndex,
-} from './trade-acceptance.ts';
+export { UNIVERSE_AI_TRADE_NEUTRAL_MAX_RATIO, UNIVERSE_AI_TRADE_NEUTRAL_MIN_RATIO, _neutralTradeRatiosForIndex, _passesNeutralFairnessForIndex, universePartnerTradeAcceptance, universeTeamTradeAcceptance, universeTeamTradeAcceptanceForIndex } from './trade-acceptance.ts';
 export type { UniverseTeamTradeAcceptance } from './trade-acceptance.ts';
 export { universeTradeVerdict } from './trade-verdict.ts';
 export type {
@@ -48,13 +39,7 @@ export type {
   UniverseTradeVerdict,
   UniverseTradeViolation,
 } from './trade-verdict.ts';
-export {
-  universeIncomingTradeOffers,
-  universeShopTradeAsset,
-  universeShopTradePlayer,
-  universeShopTradeTarget,
-  universeTradeOffersForDraftAsset,
-} from './trade-shop.ts';
+export { universeShopTradeAsset, universeShopTradePlayer, universeShopTradeTarget } from './trade-shop.ts';
 export { universeTradeBlock } from './trade-block.ts';
 export { universeLegalTradeCounters, universeUserTradeEvaluation } from './trade-counters.ts';
 export {

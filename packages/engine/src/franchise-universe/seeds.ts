@@ -78,11 +78,6 @@ export function universeProspectProfileSeed(
 ): Seed {
   return universeSeed(runSeed, 'prospect-profile', draftYear, prospectId);
 }
-
-export function universeAiTradeSeed(runSeed: Seed, seasonYear: number, slot: number): Seed {
-  return universeSeed(runSeed, 'ai-trade', seasonYear, slot);
-}
-
 /** Daily trade-market stream (rumors, incoming offers, deal timing) for a slot. */
 export function universeTradeMarketSeed(runSeed: Seed, seasonYear: number, slot: number): Seed {
   return universeSeed(runSeed, 'trade-market', seasonYear, slot);

@@ -171,55 +171,6 @@ export interface GamecastBoxScoreTotals {
   readonly threes: MadeAttempted;
   readonly freeThrows: MadeAttempted;
 }
-
-export function gamecastBoxScoreLineTotals(
-  players: readonly GamecastBoxScoreLine[],
-): GamecastBoxScoreTotals {
-  let minutes = 0;
-  let points = 0;
-  let rebounds = 0;
-  let assists = 0;
-  let steals = 0;
-  let blocks = 0;
-  let turnovers = 0;
-  let fouls = 0;
-  let fgm = 0;
-  let fga = 0;
-  let tpm = 0;
-  let tpa = 0;
-  let ftm = 0;
-  let fta = 0;
-  for (const player of players) {
-    minutes += player.minutes;
-    points += player.points;
-    rebounds += player.rebounds.total;
-    assists += player.assists;
-    steals += player.steals;
-    blocks += player.blocks;
-    turnovers += player.turnovers;
-    fouls += player.fouls;
-    fgm += player.fieldGoals.made;
-    fga += player.fieldGoals.attempted;
-    tpm += player.threes.made;
-    tpa += player.threes.attempted;
-    ftm += player.freeThrows.made;
-    fta += player.freeThrows.attempted;
-  }
-  return {
-    minutes,
-    points,
-    rebounds,
-    assists,
-    steals,
-    blocks,
-    turnovers,
-    fouls,
-    fieldGoals: { made: fgm, attempted: fga },
-    threes: { made: tpm, attempted: tpa },
-    freeThrows: { made: ftm, attempted: fta },
-  };
-}
-
 export function gamecastBoxScoreTotals(
   totals: GamecastBoxScoreTotals,
 ): PlayerStatsTotals<GamecastBoxScoreLine> {

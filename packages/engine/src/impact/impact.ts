@@ -1,10 +1,4 @@
-import {
-  addLineupTotals,
-  emptyLineupTotals,
-  lineupPossessions,
-  rawLineupNetRatingPer100,
-  type LineupTotals,
-} from './lineup-totals.ts';
+import { addLineupTotals, emptyLineupTotals, lineupPossessions, rawLineupNetRatingPer100, type LineupTotals } from './lineup-totals.ts';
 import { fitRidge, type RidgeRow } from './regression.ts';
 
 export const PLAYER_IMPACT_MIN_POSSESSIONS = 300;

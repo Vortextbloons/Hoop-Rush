@@ -1,10 +1,5 @@
 import type { HavocComparison, HavocReport } from '@hoop-rush/data-contracts';
-import type {
-  HavocRunView,
-  HavocService,
-  HavocServiceEvent,
-  HavocSimulationProgress,
-} from '@hoop-rush/application/havoc';
+import type { HavocRunView, HavocService, HavocServiceEvent, HavocSimulationProgress } from '@hoop-rush/application/havoc';
 import { HAVOC_GAME_COUNT } from '@hoop-rush/data-contracts';
 import { errorMessageOf } from '#lib/errors.js';
 

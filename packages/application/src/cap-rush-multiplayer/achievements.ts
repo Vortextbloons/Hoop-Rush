@@ -1,9 +1,5 @@
 import type { CapRushMultiplayerSeatId, CapRushMultiplayerState } from '@hoop-rush/data-contracts';
-import {
-  capRushMultiplayerHumanFinals,
-  evaluateCapRushMultiplayerAchievements,
-  type CapRushMultiplayerAchievementFacts,
-} from '@hoop-rush/engine';
+import { capRushMultiplayerHumanFinals, evaluateCapRushMultiplayerAchievements, type CapRushMultiplayerAchievementFacts } from '@hoop-rush/engine';
 
 type CapRushMultiplayerAchievement = ReturnType<
   typeof evaluateCapRushMultiplayerAchievements
