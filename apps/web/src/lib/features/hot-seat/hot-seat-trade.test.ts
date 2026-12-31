@@ -449,10 +449,37 @@ describe('hot-seat trade helpers', () => {
 
   test('draft-lens prospect targets filter by position and stay in big-board order', () => {
     const entries = [
-      { scouted: { prospectId: 'g1', primaryPosition: 'PG', scoutedOverall: 82, ceilingOverall: 90 }, drafted: false },
-      { scouted: { prospectId: 'c1', primaryPosition: 'C', scoutedOverall: 86, ceilingOverall: 91 }, drafted: false },
-      { scouted: { prospectId: 'g2', primaryPosition: 'PG', scoutedOverall: 79, ceilingOverall: 88 }, drafted: false },
-      { scouted: { prospectId: 'g3', primaryPosition: 'PG', scoutedOverall: 84, ceilingOverall: 86 }, drafted: true },
+      {
+        scouted: {
+          prospectId: 'g1',
+          primaryPosition: 'PG',
+          scoutedOverall: 82,
+          ceilingOverall: 90,
+        },
+        drafted: false,
+      },
+      {
+        scouted: { prospectId: 'c1', primaryPosition: 'C', scoutedOverall: 86, ceilingOverall: 91 },
+        drafted: false,
+      },
+      {
+        scouted: {
+          prospectId: 'g2',
+          primaryPosition: 'PG',
+          scoutedOverall: 79,
+          ceilingOverall: 88,
+        },
+        drafted: false,
+      },
+      {
+        scouted: {
+          prospectId: 'g3',
+          primaryPosition: 'PG',
+          scoutedOverall: 84,
+          ceilingOverall: 86,
+        },
+        drafted: true,
+      },
     ] as unknown as HotSeatDraftBoardEntry[];
     expect(
       draftProspectTargetsAtPosition(entries, 'PG', 3).map((entry) => entry.scouted.prospectId),
@@ -583,9 +610,27 @@ describe('hot-seat trade helpers', () => {
       userTeamId: 'jazz',
       seasonKey: '2016-17',
       teams: [
-        { teamId: 'hawks', displayName: 'Atlanta Hawks', abbreviation: 'ATL', conference: 'east', gmPersonality: 'balanced' },
-        { teamId: 'jazz', displayName: 'Utah Jazz', abbreviation: 'UTA', conference: 'west', gmPersonality: 'balanced' },
-        { teamId: 'celtics', displayName: 'Boston Celtics', abbreviation: 'BOS', conference: 'east', gmPersonality: 'win-now-desperate' },
+        {
+          teamId: 'hawks',
+          displayName: 'Atlanta Hawks',
+          abbreviation: 'ATL',
+          conference: 'east',
+          gmPersonality: 'balanced',
+        },
+        {
+          teamId: 'jazz',
+          displayName: 'Utah Jazz',
+          abbreviation: 'UTA',
+          conference: 'west',
+          gmPersonality: 'balanced',
+        },
+        {
+          teamId: 'celtics',
+          displayName: 'Boston Celtics',
+          abbreviation: 'BOS',
+          conference: 'east',
+          gmPersonality: 'win-now-desperate',
+        },
       ],
       players: [
         { ...player('p-atl', 'Paul Millsap', 84), teamId: 'hawks' },
@@ -593,7 +638,13 @@ describe('hot-seat trade helpers', () => {
       ],
       season: {
         games: [
-          { phase: 'regular', homeTeamId: 'celtics', awayTeamId: 'hawks', homePoints: 108, awayPoints: 99 },
+          {
+            phase: 'regular',
+            homeTeamId: 'celtics',
+            awayTeamId: 'hawks',
+            homePoints: 108,
+            awayPoints: 99,
+          },
         ],
       },
     } as unknown as Parameters<typeof teamRecordsMapOf>[0] &

@@ -92,10 +92,7 @@ export const simCommands: CommandSpec[] = [
                          --input <path>   Manifest path (default apps/web/static/data/manifest.json)`,
     run: async (args) => {
       const { bracketAudit } = await import('../commands/bracket-audit.ts');
-      return bracketAudit(
-        parseOption(args, 'input', DEFAULT_MANIFEST),
-        hasOption(args, 'verbose'),
-      );
+      return bracketAudit(parseOption(args, 'input', DEFAULT_MANIFEST), hasOption(args, 'verbose'));
     },
   },
   {

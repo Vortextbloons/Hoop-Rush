@@ -87,9 +87,9 @@ describe('lab hot seat', () => {
     expect(() => labHotSeat({ years: '4', teams: '32' })).toThrow(UsageError);
     expect(() => labHotSeat({ variant: 'historical', teams: '6', seed: '7' })).toThrow(UsageError);
     expect(() => labHotSeat({ variant: 'nonsense', teams: '6', seed: '7' })).toThrow(UsageError);
-    expect(() =>
-      labHotSeat({ scenario: 'okc-2012', variant: 'franchise', seed: '7' }),
-    ).toThrow(UsageError);
+    expect(() => labHotSeat({ scenario: 'okc-2012', variant: 'franchise', seed: '7' })).toThrow(
+      UsageError,
+    );
   });
 
   test('franchise variant wires persisted morale and the living-AI snapshot', () => {
@@ -108,9 +108,7 @@ describe('lab hot seat', () => {
     expect(payload.seasonsCompleted).toBe(1);
     expect(payload.livingAi).not.toBeNull();
     expect(payload.livingAi?.plans.length).toBeGreaterThan(0);
-    expect(payload.livingAi?.plans.some((plan) => plan.teamId === payload.userTeamId)).toBe(
-      false,
-    );
+    expect(payload.livingAi?.plans.some((plan) => plan.teamId === payload.userTeamId)).toBe(false);
     const text = report.details.join('\n');
     expect(text).toContain('variant franchise');
     expect(text).toContain('persisted morale on');

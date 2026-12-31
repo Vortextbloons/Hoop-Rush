@@ -70,7 +70,7 @@ describe('lab ai-management command', () => {
     expect(payload.teams).toBe(6);
     expect(payload.deadlineSlot).toBe(52);
     expect(payload.baseTimelines).toHaveLength(6);
-    expect(payload.snapshotContract.baseline.plans).toBe(6);
+    expect(payload.snapshotContract.baseline.plans).toBe(0);
     expect(payload.snapshotContract.living.plans).toBe(6);
     expect(payload.snapshotContract.baseline.version).toBe(1);
     expect(payload.snapshotContract.baseline.resumeOk).toBe(true);

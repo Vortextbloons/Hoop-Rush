@@ -42,9 +42,7 @@
   const pickByProspectId = $derived(
     new Map(draftBoard.picks.map((pick) => [pick.prospectId, pick])),
   );
-  const availableCount = $derived(
-    draftBoard.entries.filter((entry) => !entry.drafted).length,
-  );
+  const availableCount = $derived(draftBoard.entries.filter((entry) => !entry.drafted).length);
 
   function portraitIdOf(entry: HotSeatDraftBoardEntry): string {
     return entry.historicalPlayerId ?? entry.scouted.prospectId;
@@ -72,7 +70,9 @@
   }
 
   function hometownOf(entry: HotSeatDraftBoardEntry): string {
-    return [entry.hometown, entry.country].filter((part) => part !== undefined && part !== '').join(' · ');
+    return [entry.hometown, entry.country]
+      .filter((part) => part !== undefined && part !== '')
+      .join(' · ');
   }
 
   function blurbOf(entry: HotSeatDraftBoardEntry): string {
@@ -118,10 +118,7 @@
         {@const s = hero.scouted}
         {@const pick = pickOf(hero)}
         {@const hometown = hometownOf(hero)}
-        <article
-          class="hs-class-hero hs-class-enter"
-          style={`--enter-delay:${heroDelay()};`}
-        >
+        <article class="hs-class-hero hs-class-enter" style={`--enter-delay:${heroDelay()};`}>
           <div class="hs-class-hero-bg" aria-hidden="true">
             <span class="hs-class-hero-rank-ghost">01</span>
             <span class="hs-class-hero-halo"></span>
@@ -184,7 +181,8 @@
                       ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall),
                     )}%`}
                   ></span>
-                  <span class="hs-class-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
+                  <span class="hs-class-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}
+                  ></span>
                 </div>
                 <div class="hs-class-range-labels">
                   <span>Floor {s.floorOverall}</span>
@@ -296,7 +294,8 @@
                       ovrPct(s.ceilingOverall) - ovrPct(s.floorOverall),
                     )}%`}
                   ></span>
-                  <span class="hs-class-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}></span>
+                  <span class="hs-class-range-pin" style:left={`${ovrPct(s.scoutedOverall)}%`}
+                  ></span>
                 </div>
               </div>
               <div class="hs-class-card-skills" aria-label="Skill grades">

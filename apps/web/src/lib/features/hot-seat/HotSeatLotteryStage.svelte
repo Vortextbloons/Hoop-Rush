@@ -47,32 +47,266 @@
   ] as const;
 
   const CONFETTI = [
-    { x: '4%', delay: '40ms', dur: '1900ms', drift: '-28px', rot: '320deg', tone: 'gold', w: '.34rem', h: '1.05rem' },
-    { x: '9%', delay: '210ms', dur: '2300ms', drift: '18px', rot: '-280deg', tone: 'team', w: '.5rem', h: '.5rem' },
-    { x: '14%', delay: '90ms', dur: '1750ms', drift: '-16px', rot: '260deg', tone: 'white', w: '.28rem', h: '1.2rem' },
-    { x: '20%', delay: '330ms', dur: '2450ms', drift: '30px', rot: '-340deg', tone: 'gold', w: '.5rem', h: '.75rem' },
-    { x: '26%', delay: '140ms', dur: '2000ms', drift: '-22px', rot: '300deg', tone: 'secondary', w: '.3rem', h: '1.1rem' },
-    { x: '32%', delay: '420ms', dur: '2250ms', drift: '18px', rot: '-240deg', tone: 'gold', w: '.5rem', h: '.5rem' },
-    { x: '38%', delay: '20ms', dur: '1800ms', drift: '-30px', rot: '350deg', tone: 'white', w: '.28rem', h: '1.3rem' },
-    { x: '44%', delay: '260ms', dur: '2550ms', drift: '24px', rot: '-300deg', tone: 'team', w: '.48rem', h: '.78rem' },
-    { x: '50%', delay: '110ms', dur: '1950ms', drift: '-18px', rot: '280deg', tone: 'gold', w: '.5rem', h: '.5rem' },
-    { x: '56%', delay: '380ms', dur: '2350ms', drift: '28px', rot: '-360deg', tone: 'white', w: '.3rem', h: '1.2rem' },
-    { x: '62%', delay: '70ms', dur: '2100ms', drift: '-26px', rot: '320deg', tone: 'secondary', w: '.5rem', h: '.7rem' },
-    { x: '68%', delay: '300ms', dur: '2500ms', drift: '22px', rot: '-260deg', tone: 'gold', w: '.3rem', h: '1.15rem' },
-    { x: '74%', delay: '180ms', dur: '1850ms', drift: '-20px', rot: '340deg', tone: 'team', w: '.5rem', h: '.5rem' },
-    { x: '79%', delay: '470ms', dur: '2300ms', drift: '26px', rot: '-300deg', tone: 'gold', w: '.48rem', h: '.8rem' },
-    { x: '84%', delay: '60ms', dur: '2000ms', drift: '-14px', rot: '290deg', tone: 'white', w: '.28rem', h: '1.25rem' },
-    { x: '89%', delay: '360ms', dur: '2600ms', drift: '20px', rot: '-330deg', tone: 'gold', w: '.5rem', h: '.5rem' },
-    { x: '93%', delay: '150ms', dur: '2150ms', drift: '-24px', rot: '310deg', tone: 'team', w: '.3rem', h: '1.1rem' },
-    { x: '97%', delay: '520ms', dur: '2400ms', drift: '14px', rot: '-250deg', tone: 'white', w: '.48rem', h: '.78rem' },
-    { x: '7%', delay: '560ms', dur: '2200ms', drift: '22px', rot: '-320deg', tone: 'secondary', w: '.5rem', h: '.5rem' },
-    { x: '17%', delay: '640ms', dur: '2500ms', drift: '-20px', rot: '300deg', tone: 'gold', w: '.3rem', h: '1.2rem' },
-    { x: '35%', delay: '580ms', dur: '2350ms', drift: '24px', rot: '-280deg', tone: 'white', w: '.48rem', h: '.78rem' },
-    { x: '53%', delay: '700ms', dur: '2600ms', drift: '-22px', rot: '330deg', tone: 'gold', w: '.5rem', h: '.5rem' },
-    { x: '71%', delay: '610ms', dur: '2250ms', drift: '18px', rot: '-310deg', tone: 'white', w: '.3rem', h: '1.15rem' },
-    { x: '87%', delay: '760ms', dur: '2550ms', drift: '-26px', rot: '280deg', tone: 'secondary', w: '.5rem', h: '.7rem' },
-    { x: '24%', delay: '820ms', dur: '2150ms', drift: '16px', rot: '-350deg', tone: 'team', w: '.3rem', h: '1.25rem' },
-    { x: '66%', delay: '860ms', dur: '2400ms', drift: '-18px', rot: '310deg', tone: 'gold', w: '.48rem', h: '.78rem' },
+    {
+      x: '4%',
+      delay: '40ms',
+      dur: '1900ms',
+      drift: '-28px',
+      rot: '320deg',
+      tone: 'gold',
+      w: '.34rem',
+      h: '1.05rem',
+    },
+    {
+      x: '9%',
+      delay: '210ms',
+      dur: '2300ms',
+      drift: '18px',
+      rot: '-280deg',
+      tone: 'team',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '14%',
+      delay: '90ms',
+      dur: '1750ms',
+      drift: '-16px',
+      rot: '260deg',
+      tone: 'white',
+      w: '.28rem',
+      h: '1.2rem',
+    },
+    {
+      x: '20%',
+      delay: '330ms',
+      dur: '2450ms',
+      drift: '30px',
+      rot: '-340deg',
+      tone: 'gold',
+      w: '.5rem',
+      h: '.75rem',
+    },
+    {
+      x: '26%',
+      delay: '140ms',
+      dur: '2000ms',
+      drift: '-22px',
+      rot: '300deg',
+      tone: 'secondary',
+      w: '.3rem',
+      h: '1.1rem',
+    },
+    {
+      x: '32%',
+      delay: '420ms',
+      dur: '2250ms',
+      drift: '18px',
+      rot: '-240deg',
+      tone: 'gold',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '38%',
+      delay: '20ms',
+      dur: '1800ms',
+      drift: '-30px',
+      rot: '350deg',
+      tone: 'white',
+      w: '.28rem',
+      h: '1.3rem',
+    },
+    {
+      x: '44%',
+      delay: '260ms',
+      dur: '2550ms',
+      drift: '24px',
+      rot: '-300deg',
+      tone: 'team',
+      w: '.48rem',
+      h: '.78rem',
+    },
+    {
+      x: '50%',
+      delay: '110ms',
+      dur: '1950ms',
+      drift: '-18px',
+      rot: '280deg',
+      tone: 'gold',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '56%',
+      delay: '380ms',
+      dur: '2350ms',
+      drift: '28px',
+      rot: '-360deg',
+      tone: 'white',
+      w: '.3rem',
+      h: '1.2rem',
+    },
+    {
+      x: '62%',
+      delay: '70ms',
+      dur: '2100ms',
+      drift: '-26px',
+      rot: '320deg',
+      tone: 'secondary',
+      w: '.5rem',
+      h: '.7rem',
+    },
+    {
+      x: '68%',
+      delay: '300ms',
+      dur: '2500ms',
+      drift: '22px',
+      rot: '-260deg',
+      tone: 'gold',
+      w: '.3rem',
+      h: '1.15rem',
+    },
+    {
+      x: '74%',
+      delay: '180ms',
+      dur: '1850ms',
+      drift: '-20px',
+      rot: '340deg',
+      tone: 'team',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '79%',
+      delay: '470ms',
+      dur: '2300ms',
+      drift: '26px',
+      rot: '-300deg',
+      tone: 'gold',
+      w: '.48rem',
+      h: '.8rem',
+    },
+    {
+      x: '84%',
+      delay: '60ms',
+      dur: '2000ms',
+      drift: '-14px',
+      rot: '290deg',
+      tone: 'white',
+      w: '.28rem',
+      h: '1.25rem',
+    },
+    {
+      x: '89%',
+      delay: '360ms',
+      dur: '2600ms',
+      drift: '20px',
+      rot: '-330deg',
+      tone: 'gold',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '93%',
+      delay: '150ms',
+      dur: '2150ms',
+      drift: '-24px',
+      rot: '310deg',
+      tone: 'team',
+      w: '.3rem',
+      h: '1.1rem',
+    },
+    {
+      x: '97%',
+      delay: '520ms',
+      dur: '2400ms',
+      drift: '14px',
+      rot: '-250deg',
+      tone: 'white',
+      w: '.48rem',
+      h: '.78rem',
+    },
+    {
+      x: '7%',
+      delay: '560ms',
+      dur: '2200ms',
+      drift: '22px',
+      rot: '-320deg',
+      tone: 'secondary',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '17%',
+      delay: '640ms',
+      dur: '2500ms',
+      drift: '-20px',
+      rot: '300deg',
+      tone: 'gold',
+      w: '.3rem',
+      h: '1.2rem',
+    },
+    {
+      x: '35%',
+      delay: '580ms',
+      dur: '2350ms',
+      drift: '24px',
+      rot: '-280deg',
+      tone: 'white',
+      w: '.48rem',
+      h: '.78rem',
+    },
+    {
+      x: '53%',
+      delay: '700ms',
+      dur: '2600ms',
+      drift: '-22px',
+      rot: '330deg',
+      tone: 'gold',
+      w: '.5rem',
+      h: '.5rem',
+    },
+    {
+      x: '71%',
+      delay: '610ms',
+      dur: '2250ms',
+      drift: '18px',
+      rot: '-310deg',
+      tone: 'white',
+      w: '.3rem',
+      h: '1.15rem',
+    },
+    {
+      x: '87%',
+      delay: '760ms',
+      dur: '2550ms',
+      drift: '-26px',
+      rot: '280deg',
+      tone: 'secondary',
+      w: '.5rem',
+      h: '.7rem',
+    },
+    {
+      x: '24%',
+      delay: '820ms',
+      dur: '2150ms',
+      drift: '16px',
+      rot: '-350deg',
+      tone: 'team',
+      w: '.3rem',
+      h: '1.25rem',
+    },
+    {
+      x: '66%',
+      delay: '860ms',
+      dur: '2400ms',
+      drift: '-18px',
+      rot: '310deg',
+      tone: 'gold',
+      w: '.48rem',
+      h: '.78rem',
+    },
   ] as const;
 
   const TOTAL_LAMPS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
@@ -157,8 +391,12 @@
     if (spotlight.movement < 0) return `Slid ${Math.abs(spotlight.movement)}`;
     return 'Held its slot';
   });
-  const spotlightIsUserFranchise = $derived(spotlight !== null && spotlight.teamId === run.userTeamId);
-  const spotlightIsUserPick = $derived(spotlight !== null && spotlight.ownerTeamId === run.userTeamId);
+  const spotlightIsUserFranchise = $derived(
+    spotlight !== null && spotlight.teamId === run.userTeamId,
+  );
+  const spotlightIsUserPick = $derived(
+    spotlight !== null && spotlight.ownerTeamId === run.userTeamId,
+  );
   const spotlightIsUser = $derived(spotlightIsUserFranchise || spotlightIsUserPick);
   const spotlightIsWinner = $derived(spotlight !== null && spotlight.finalPick === 1);
   const animated = $derived(spotlight !== null && revealMode !== 'initial');
@@ -438,9 +676,7 @@
                     <strong>{spotlight.oddsPct.toFixed(1)}%</strong>
                   </div>
                   <div class="hs-lot-odds-track" aria-hidden="true">
-                    <span
-                      style={`width:${Math.min(100, (spotlight.oddsPct / 14) * 100)}%`}
-                    ></span>
+                    <span style={`width:${Math.min(100, (spotlight.oddsPct / 14) * 100)}%`}></span>
                   </div>
                 </aside>
               </div>
@@ -470,11 +706,7 @@
                   <div class="hs-lot-owner">
                     <span class="hs-lot-owner-label">Pick owner</span>
                     <span class="hs-lot-owner-logo">
-                      <TeamLogo
-                        team={spotlightOwnerIdentity}
-                        seasonKey={run.seasonKey}
-                        size="xs"
-                      />
+                      <TeamLogo team={spotlightOwnerIdentity} seasonKey={run.seasonKey} size="xs" />
                     </span>
                     <strong>{spotlightOwnerName}</strong>
                   </div>
@@ -664,11 +896,7 @@
                 {#if entry.movement > 0}
                   <ArrowUpRight size={13} strokeWidth={2.6} aria-hidden="true" />+{entry.movement}
                 {:else if entry.movement < 0}
-                  <ArrowDownRight
-                    size={13}
-                    strokeWidth={2.6}
-                    aria-hidden="true"
-                  />{entry.movement}
+                  <ArrowDownRight size={13} strokeWidth={2.6} aria-hidden="true" />{entry.movement}
                 {:else}
                   <Minus size={13} strokeWidth={2.6} aria-hidden="true" />
                 {/if}
@@ -826,14 +1054,16 @@
     background: linear-gradient(
       to bottom,
       color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 52%, transparent),
-      color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 16%, transparent) 46%,
+      color-mix(in oklab, var(--beam-color, var(--pick-primary, var(--hs-rim))) 16%, transparent)
+        46%,
       transparent 78%
     );
     clip-path: polygon(47% 0, 53% 0, 100% 100%, 0 100%);
     filter: blur(9px);
     opacity: 0.5;
     mix-blend-mode: screen;
-    animation: hs-lot-beam-sway var(--beam-dur, 12s) ease-in-out var(--beam-delay, 0s) infinite alternate;
+    animation: hs-lot-beam-sway var(--beam-dur, 12s) ease-in-out var(--beam-delay, 0s) infinite
+      alternate;
   }
 
   .hs-lot-beam[data-beam='1'] {
@@ -1842,7 +2072,8 @@
     border-radius: 999px;
     background: currentColor;
     opacity: 0;
-    animation: hs-lot-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1) var(--spark-delay, 0ms) both;
+    animation: hs-lot-spark var(--spark-dur, 1000ms) cubic-bezier(0.16, 1, 0.3, 1)
+      var(--spark-delay, 0ms) both;
   }
 
   .hs-lot-spark[data-tone='gold'] {
@@ -1866,7 +2097,8 @@
     border-radius: 0.1rem;
     background: currentColor;
     opacity: 0;
-    animation: hs-lot-confetti var(--confetti-dur, 2000ms) cubic-bezier(0.2, 0.55, 0.35, 1) var(--confetti-delay, 0ms) both;
+    animation: hs-lot-confetti var(--confetti-dur, 2000ms) cubic-bezier(0.2, 0.55, 0.35, 1)
+      var(--confetti-delay, 0ms) both;
   }
 
   .hs-lot-confetti[data-tone='gold'] {
@@ -2123,7 +2355,8 @@
 
   .hs-order-card:not([data-sealed='true']) .hs-order-logo {
     background: color-mix(in oklab, var(--row-primary, var(--hs-rim)) 26%, rgb(15 18 25 / 0.9));
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--row-primary, var(--hs-rim)) 42%, transparent);
+    box-shadow: inset 0 0 0 1px
+      color-mix(in oklab, var(--row-primary, var(--hs-rim)) 42%, transparent);
   }
 
   .hs-order-logo :global(.team-logo) {

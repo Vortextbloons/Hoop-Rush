@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { UsageError } from '../args.ts';
 import { LAB_CATALOG } from '../lab-catalog.ts';
+import { COMMANDS } from '../registry/index.ts';
 import { labCommands } from '../registry/lab.ts';
 import { labInfo, labOverview } from './lab-overview.ts';
 import { labSmoke } from './lab-smoke.ts';
@@ -8,8 +9,10 @@ import { labSmoke } from './lab-smoke.ts';
 describe('lab catalog and overview', () => {
   test('catalog covers every registered lab command and reports wiring OK', () => {
     const catalogNames = new Set(LAB_CATALOG.map((entry) => entry.command));
+    const dispatchNames = new Set(COMMANDS.map((command) => command.name));
     for (const command of labCommands) {
       expect(catalogNames.has(command.name)).toBe(true);
+      expect(dispatchNames.has(command.name)).toBe(true);
     }
     const report = labOverview();
     expect(report.ok).toBe(true);
@@ -87,7 +90,13 @@ describe('lab smoke runner', () => {
       command: string;
       jobs: number;
       wallMs: number;
-      results: Array<{ id: string; command: string; ok: boolean; durationMs: number; summary: string }>;
+      results: Array<{
+        id: string;
+        command: string;
+        ok: boolean;
+        durationMs: number;
+        summary: string;
+      }>;
     };
     expect(payload.command).toBe('lab smoke');
     expect(payload.jobs).toBe(2);

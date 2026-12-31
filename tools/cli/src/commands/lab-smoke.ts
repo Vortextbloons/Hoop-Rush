@@ -97,7 +97,8 @@ async function runOne(entry: LabCatalogEntry, timeoutMs: number): Promise<LabSmo
     stdout = typeof failure.stdout === 'string' ? failure.stdout : '';
     stderr = typeof failure.stderr === 'string' ? failure.stderr : '';
     exitCode = typeof failure.code === 'number' ? failure.code : 1;
-    timedOut = failure.killed === true || failure.signal === 'SIGTERM' || failure.signal === 'SIGKILL';
+    timedOut =
+      failure.killed === true || failure.signal === 'SIGTERM' || failure.signal === 'SIGKILL';
     if (timedOut) failureMessage = `timed out after ${String(timeoutMs)}ms`;
     else if (typeof failure.message === 'string' && failure.message.length > 0) {
       failureMessage = failure.message.split('\n')[0] ?? failure.message;
@@ -109,7 +110,7 @@ async function runOne(entry: LabCatalogEntry, timeoutMs: number): Promise<LabSmo
   const reportFailures = stringList(report?.failures);
   const summaryLine =
     reportDetails.find((line) => line.trim().length > 0) ??
-    (report === null ? (stderr.trim() || stdout.trim()).split('\n')[0] ?? '' : '');
+    (report === null ? ((stderr.trim() || stdout.trim()).split('\n')[0] ?? '') : '');
   const ok = exitCode === 0 && report?.ok !== false && reportFailures.length === 0;
   const failures: string[] = [];
   if (!ok) {
@@ -139,7 +140,9 @@ export async function labSmoke(
   const onlyTokens = parseOnly(args.only);
   const { selected, unknown } = labSmokeEntries(onlyTokens);
   if (unknown.length > 0) {
-    throw new UsageError(`unknown lab(s) for --only: ${unknown.join(', ')} (try "bun run hoop-rush lab")`);
+    throw new UsageError(
+      `unknown lab(s) for --only: ${unknown.join(', ')} (try "bun run hoop-rush lab")`,
+    );
   }
   if (selected.length === 0) throw new UsageError('lab smoke selected no labs');
   const jobs = parseCount(args.jobs, '--jobs', defaultJobs());
@@ -183,7 +186,12 @@ export async function labSmoke(
       for (const failure of result.failures) details.push(`       FAIL ${failure}`);
     }
   }
-  details.push('', failures.length === 0 ? 'All selected labs passed.' : `${String(failures.length)} lab(s) failed.`);
+  details.push(
+    '',
+    failures.length === 0
+      ? 'All selected labs passed.'
+      : `${String(failures.length)} lab(s) failed.`,
+  );
   const payload = {
     schemaVersion: 1,
     command: 'lab smoke',

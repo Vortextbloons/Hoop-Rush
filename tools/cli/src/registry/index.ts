@@ -34,7 +34,7 @@ for (const commands of [
   }
 }
 
-export const COMMAND_ORDER: readonly string[] = `calibrate overall
+const ORDERED_COMMAND_NAMES = `calibrate overall
 data validate
 data coverage
 data lineage-audit
@@ -89,6 +89,14 @@ import rewrite-catalog
 import manifest
 import freeze
 import run-all`.split('\n');
+
+export const COMMAND_ORDER: readonly string[] = ORDERED_COMMAND_NAMES;
+
+for (const name of Object.keys(AREA_COMMANDS)) {
+  if (!COMMAND_ORDER.includes(name)) {
+    throw new Error(`CLI command missing from COMMAND_ORDER: ${name}`);
+  }
+}
 
 export const COMMANDS: readonly CommandSpec[] = [
   {

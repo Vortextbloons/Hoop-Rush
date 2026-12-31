@@ -92,9 +92,7 @@ ${deviceHelp}
                           (Canonical home of the former 'cap-rush benchmark'.)`,
     run: async (args) => {
       const { perfCapRush } = await import('../commands/perf.ts');
-      return perfCapRush(
-        pickU(args, ['samples', 'cap-rush-baseline', 'write-baseline', 'policy']),
-      );
+      return perfCapRush(pickU(args, ['samples', 'cap-rush-baseline', 'write-baseline', 'policy']));
     },
   },
   {

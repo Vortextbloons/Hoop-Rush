@@ -21,6 +21,7 @@ type ProgressionRunView = Pick<
 export interface ProgressionWatchEntry {
   readonly playerId: string;
   readonly displayName: string;
+  readonly teamId: string;
   readonly teamAbbreviation: string;
   readonly age: number;
   readonly overall: number;
@@ -49,6 +50,7 @@ function entryOf(
   return {
     playerId: player.playerId,
     displayName: player.displayName,
+    teamId: player.teamId,
     teamAbbreviation: abbreviationOf(run, player.teamId),
     age: player.age,
     overall: Math.round(player.summaryRatings.overallRating),
@@ -121,6 +123,7 @@ export function progressionWatchlistOf(run: ProgressionRunView): readonly Progre
 export interface ProgressionRecapRow {
   readonly playerId: string;
   readonly displayName: string;
+  readonly teamId: string;
   readonly teamAbbreviation: string;
   readonly overall: number;
   readonly delta: number;
@@ -151,6 +154,7 @@ function recapRowOf(run: ProgressionRunView, player: HotSeatPlayer): Progression
   return {
     playerId: player.playerId,
     displayName: player.displayName,
+    teamId: player.teamId,
     teamAbbreviation: abbreviationOf(run, player.teamId),
     overall,
     delta: overall - Math.round(last.overall),

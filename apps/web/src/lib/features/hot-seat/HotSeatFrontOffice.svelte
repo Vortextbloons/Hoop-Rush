@@ -1459,10 +1459,6 @@
                 >
                   Run progression
                 </h2>
-                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                  Process player growth, aging curves, and league retirements before rolling the
-                  calendar into the next season.
-                </p>
               </div>
               <div>
                 <Button
@@ -1490,10 +1486,6 @@
                 >
                   Start next season
                 </h2>
-                <p class="m-0 mt-1 max-w-prose text-xs leading-snug text-[var(--hs-muted)]">
-                  Lock this season into the franchise archive and trigger the annual ownership
-                  review before opening the next campaign.
-                </p>
               </div>
               <div>
                 <Button

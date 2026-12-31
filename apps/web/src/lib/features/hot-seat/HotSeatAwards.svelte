@@ -110,15 +110,6 @@
     categorized.finalsMvpWinner !== null || isArchiveView || run.phase === 'playoffs',
   );
 
-  function jumpToAwardsSection(sectionId: string): void {
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document
-      .getElementById(sectionId)
-      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  }
-
   const statusBadge = $derived.by(() => {
     if (isArchiveView) return { label: `Archived · ${displaySeasonKey}`, tone: 'neutral' as const };
     if (hasChampion) return { label: 'Season final', tone: 'accent' as const };
@@ -287,50 +278,7 @@
           id="hs-awards-honors"
           aria-label="Individual honors"
         >
-          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <h3 class="hs-heading m-0 text-[var(--hs-ink)]">Individual honors</h3>
-            {#if showFinalsSection || showHonorsSection || showAllStarsSection || showAllLeagueSection}
-              <nav class="ui-chip-strip items-center" aria-label="Jump to award section">
-                <span class="text-xs font-bold text-[var(--hs-muted)]">Jump to</span>
-                {#if showFinalsSection}
-                  <button
-                    type="button"
-                    class="ui-chip"
-                    onclick={() => jumpToAwardsSection('hs-awards-finals')}
-                  >
-                    Finals MVP
-                  </button>
-                {/if}
-                {#if showHonorsSection}
-                  <button
-                    type="button"
-                    class="ui-chip"
-                    onclick={() => jumpToAwardsSection('hs-awards-honors')}
-                  >
-                    Individual honors
-                  </button>
-                {/if}
-                {#if showAllStarsSection}
-                  <button
-                    type="button"
-                    class="ui-chip"
-                    onclick={() => jumpToAwardsSection('hs-awards-all-stars')}
-                  >
-                    All-Stars
-                  </button>
-                {/if}
-                {#if showAllLeagueSection}
-                  <button
-                    type="button"
-                    class="ui-chip"
-                    onclick={() => jumpToAwardsSection('hs-awards-all-league')}
-                  >
-                    All-League
-                  </button>
-                {/if}
-              </nav>
-            {/if}
-          </div>
+          <h3 class="sr-only">Individual honors</h3>
           {#if individualHonors.length === 0 && !finalsWinnerVisible}
             <Panel as="section" padding="md" class="hs-glass">
               <EmptyState
@@ -794,8 +742,16 @@
 
   .hs-races-grid {
     display: grid;
-    align-items: start;
     gap: 0.9rem;
+  }
+  /* Equal-height cards per row: stages flex to fill so no card (MVP,
+     DPOY, Finals) ends up shorter than its row neighbors. */
+  .hs-aw-stage {
+    flex: 1;
+  }
+  .hs-finals-card .hs-finals-cutout {
+    height: 100%;
+    min-height: 9.2rem;
   }
   .hs-races-grid > .hs-finals-card:only-child {
     grid-column: 1 / -1;
@@ -805,9 +761,6 @@
   .hs-finals-card {
     grid-template-columns: minmax(0, 1fr) 8.5rem;
     min-height: 11.4rem;
-  }
-  .hs-finals-card .hs-finals-cutout {
-    height: 9.2rem;
   }
 
   @media (min-width: 720px) {

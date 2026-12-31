@@ -33,14 +33,18 @@ function entryPayload(entry: LabCatalogEntry): Record<string, unknown> {
   };
 }
 
-export function labOverview(args: { verbose?: boolean; extraTokens?: readonly string[] } = {}): CliReport {
+export function labOverview(
+  args: { verbose?: boolean; extraTokens?: readonly string[] } = {},
+): CliReport {
   const extra = args.extraTokens ?? [];
   if (extra.length > 0) {
     throw new UsageError(
       `unknown lab "${extra.join(' ')}"; try "lab" for the catalog or "lab info <lab>" for details`,
     );
   }
-  const registered = labCommands.filter((command) => command.name === 'lab' || command.name.startsWith('lab '));
+  const registered = labCommands.filter(
+    (command) => command.name === 'lab' || command.name.startsWith('lab '),
+  );
   const registeredNames = new Set(registered.map((command) => command.name));
   const catalogNames = new Set(LAB_CATALOG.map((entry) => entry.command));
   const missingCatalog = registered
@@ -77,7 +81,9 @@ export function labOverview(args: { verbose?: boolean; extraTokens?: readonly st
       );
       for (const example of entry.examples) lines.push(`  ${' '.repeat(20)} example: ${example}`);
     } else if (entry.smokeArgs !== null) {
-      lines.push(`  ${' '.repeat(20)} smoke:  bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')}`);
+      lines.push(
+        `  ${' '.repeat(20)} smoke:  bun run hoop-rush ${entry.command} ${entry.smokeArgs.join(' ')}`,
+      );
     }
     return lines;
   };
@@ -163,5 +169,9 @@ export function labInfo(args: { id?: string; verbose?: boolean } = {}): CliRepor
       options: options,
     },
   };
-  return makeReport('lab info', { lab: entry.id, verbose: args.verbose === true }, { details, payload });
+  return makeReport(
+    'lab info',
+    { lab: entry.id, verbose: args.verbose === true },
+    { details, payload },
+  );
 }

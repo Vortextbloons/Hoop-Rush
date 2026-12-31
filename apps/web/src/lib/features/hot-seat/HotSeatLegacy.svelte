@@ -823,19 +823,16 @@
         {:else}
           <div class="grid gap-4">
             <HotSeatSectionPanel
-              class="hs-glass grid gap-3"
+              class="hs-glass hs-resume-panel grid gap-3"
               eyebrow="Record book"
               title="Franchise résumé"
-              description={evictedSeasons > 0
-                ? `Career totals include ${String(evictedSeasons)} earlier seasons beyond the 60-season detail window, plus every archived season and the current ${run.seasonKey} campaign.`
-                : `Every archived season plus the current ${run.seasonKey} campaign.`}
             >
               <StatGrid columns={4} mobile={2} gap="sm">
                 <StatTile
                   label="All-time record"
                   value={`${String(allTimeRecord.wins)}–${String(allTimeRecord.losses)}`}
                   note={allTimeNote}
-                  size="md"
+                  size="xl"
                 />
                 <StatTile
                   label="Best season"
@@ -845,7 +842,7 @@
                   note={bestSeason !== null
                     ? `${bestSeason.seasonKey}${bestSeason.isCurrent ? ' (current)' : ''} · ${winPctText(bestSeason.pct)}`
                     : 'No games played yet'}
-                  size="md"
+                  size="lg"
                 />
                 <StatTile
                   label="Worst season"
@@ -1444,5 +1441,27 @@
       gap: 0.427rem;
       padding: 0.793rem 0.915rem;
     }
+  }
+  /* Franchise résumé — the dramatic gold/rim hero panel for the Legacy tab. */
+  :global(.hs-resume-panel) {
+    border-color: color-mix(in oklab, var(--hs-gold) 35%, var(--hs-line));
+    background:
+      radial-gradient(
+        60% 90% at 12% 0%,
+        color-mix(in oklab, var(--hs-gold) 14%, transparent),
+        transparent 60%
+      ),
+      radial-gradient(
+        50% 80% at 92% 10%,
+        color-mix(in oklab, var(--hs-rim) 20%, transparent),
+        transparent 65%
+      ),
+      linear-gradient(160deg, #151a24 0%, #0c0f15 100%);
+  }
+  :global(.hs-resume-panel .ui-stat-value[data-size='md']) {
+    font-size: var(--hs-text-stat-lg, 1.4rem);
+  }
+  :global(.hs-resume-panel .ui-stat-value[data-size='xl']) {
+    font-size: clamp(1.9rem, 3vw, 2.6rem);
   }
 </style>

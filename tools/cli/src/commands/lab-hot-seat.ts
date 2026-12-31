@@ -507,8 +507,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     }
     requestedVariant = parsedVariant.data === 'hot-seat' ? undefined : parsedVariant.data;
   }
-  const ungradedVariant =
-    requestedVariant === 'franchise' || requestedVariant === 'fantasy-draft';
+  const ungradedVariant = requestedVariant === 'franchise' || requestedVariant === 'fantasy-draft';
   const years = parseCount(args.years, '--years', HOT_SEAT_DEFAULT_YEARS);
   if (ungradedVariant) {
     if (years < 1 || years > 5) {
@@ -600,7 +599,8 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
   const commandCounter = run.commandCount;
   const diagnostics = run.diagnostics;
   const effectiveVariant = validated.variant ?? 'hot-seat';
-  const effectiveUngraded = effectiveVariant === 'franchise' || effectiveVariant === 'fantasy-draft';
+  const effectiveUngraded =
+    effectiveVariant === 'franchise' || effectiveVariant === 'fantasy-draft';
   const hasPersistedMorale = validated.persistedMorale !== undefined;
   const livingAi: HotSeatLivingAiSnapshot | null = validated.livingAi ?? null;
   const userTeam = validated.teams.find((team) => team.teamId === validated.userTeamId);
@@ -629,7 +629,9 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     failures.push('Hot Seat fired outcome carries no archived seasons.');
   }
   if (livingAi !== null && livingAi.plans.length === 0) {
-    failures.push(`${effectiveVariant} variant produced a living-AI snapshot with zero team plans.`);
+    failures.push(
+      `${effectiveVariant} variant produced a living-AI snapshot with zero team plans.`,
+    );
   }
   const durationMs = Math.round((performance.now() - started) * 10) / 10;
   const engineVersion = env.context.engineVersion;
@@ -664,21 +666,21 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     champions: championHistoryOf(validated),
   });
   const details: string[] = [
-    `Hot Seat — ${userTeam?.displayName ?? validated.userTeamId} · clock ${String(validated.header.clockYears)} years · ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons · ${validated.status} · variant ${effectiveVariant}`,
-    `seed ${seed} · teams ${String(validated.teams.length)} · trade deadline slot ${String(validated.header.tradeDeadlineSlot)} (constant ${String(HOT_SEAT_TRADE_DEADLINE_SLOT)}) · persisted morale ${hasPersistedMorale ? 'on' : 'off (legacy-derived)'}`,
-    `engine ${engineVersion} · data ${dataVersion} · ${durationMs.toFixed(1)} ms · ${String(commandCounter)} command(s)`,
-    `Owner mandate: ${validated.header.ownerMandate.label} — ${validated.header.ownerMandate.description}`,
+    `Hot Seat â€” ${userTeam?.displayName ?? validated.userTeamId} Â· clock ${String(validated.header.clockYears)} years Â· ${String(validated.history.length)}/${String(validated.header.clockYears)} seasons Â· ${validated.status} Â· variant ${effectiveVariant}`,
+    `seed ${seed} Â· teams ${String(validated.teams.length)} Â· trade deadline slot ${String(validated.header.tradeDeadlineSlot)} (constant ${String(HOT_SEAT_TRADE_DEADLINE_SLOT)}) Â· persisted morale ${hasPersistedMorale ? 'on' : 'off (legacy-derived)'}`,
+    `engine ${engineVersion} Â· data ${dataVersion} Â· ${durationMs.toFixed(1)} ms Â· ${String(commandCounter)} command(s)`,
+    `Owner mandate: ${validated.header.ownerMandate.label} Â· ${validated.header.ownerMandate.description}`,
     ...(scenarioId === null || scenarioMeta === null
       ? []
       : [
-          `Scenario: ${scenarioId} — ${scenarioMeta.title} · goal ${scenarioMeta.goalLabel} · era ${scenarioMeta.eraId} · historical catalog ${scenarioMeta.catalogVersion} · auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
+          `Scenario: ${scenarioId} Â· ${scenarioMeta.title} Â· goal ${scenarioMeta.goalLabel} Â· era ${scenarioMeta.eraId} Â· historical catalog ${scenarioMeta.catalogVersion} Â· auto-GM protects ${String(scenarioMeta.protectedCount)} featured player(s) from trade offers`,
         ]),
     `Stretch badge: ${validated.header.stretchBadge === null ? 'none' : `${validated.header.stretchBadge.label} (${validated.header.stretchBadge.detail})`}`,
     `GM ledger: ${String(tradesExecuted)} trade(s), ${String(draftPicksLogged)} draft pick(s)`,
     ...(livingAi === null
       ? []
       : [
-          `Living AI snapshot: season ${String(livingAi.seasonYear)} · ${String(livingAi.plans.length)} team plan(s) · ${String(livingAi.signedPlayerIds.length)} signing(s) · ${String(livingAi.callupCounts.length)} call-up player(s) · ${String(livingAi.coveredInjuries.length)} covered injury team(s) · ${String(livingAi.lastRestSlots.length)} rest slot(s) · ${String(livingAi.tradePairs.length)} trade pair(s) · ${String(livingAi.seasonTradeCount)} season trade(s)`,
+          `Living AI snapshot: season ${String(livingAi.seasonYear)} Â· ${String(livingAi.plans.length)} team plan(s) Â· ${String(livingAi.signedPlayerIds.length)} signing(s) Â· ${String(livingAi.callupCounts.length)} call-up player(s) Â· ${String(livingAi.coveredInjuries.length)} covered injury team(s) Â· ${String(livingAi.lastRestSlots.length)} rest slot(s) Â· ${String(livingAi.tradePairs.length)} trade pair(s) Â· ${String(livingAi.seasonTradeCount)} season trade(s)`,
           ...(args.verbose === true
             ? livingAi.plans
                 .slice()
@@ -693,7 +695,7 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
                 })
             : []),
         ]),
-    `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) — ${reportCard.headline}`,
+    `Report card: ${reportCard.grade} (${reportCard.score.toFixed(1)}) Â· ${reportCard.headline}`,
     `  ${reportCard.summary}`,
     'Receipts:',
     ...reportCard.receipts.map(
@@ -702,15 +704,15 @@ export function labHotSeat(args: LabHotSeatArgs = {}): CliReport {
     'Seasons:',
     ...validated.history.map((archive) => {
       const champion = archive.championTeamName ?? archive.championTeamId ?? 'no champion';
-      return `  - ${archive.seasonKey}: champion ${champion} · user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} · awards ${String(archive.awards.length)} · retired ${String(archive.retirements.length)}`;
+      return `  - ${archive.seasonKey}: champion ${champion} Â· user ${String(archive.userRegularWins)}-${String(archive.userRegularLosses)}, ${archive.userPlayoffFinish} Â· awards ${String(archive.awards.length)} Â· retired ${String(archive.retirements.length)}`;
     }),
     'Diagnostics:',
-    `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) · status ${diagnostics.summary.runStatus} · salary units ${diagnostics.summary.salaryUnits} · contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} · rookie cohorts ${String(diagnostics.rookieCohorts.length)} · demand events ${String(diagnostics.summary.demandEventsTotal)} · AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` · patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` · core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
+    `  captures ${String(diagnostics.summary.captureCount)} (starts ${String(diagnostics.summary.seasonStartCount)}, ends ${String(diagnostics.summary.seasonEndCount)}) Â· status ${diagnostics.summary.runStatus} Â· salary units ${diagnostics.summary.salaryUnits} Â· contract anomalies ${String(diagnostics.summary.contractAnomalyCount)} Â· rookie cohorts ${String(diagnostics.rookieCohorts.length)} Â· demand events ${String(diagnostics.summary.demandEventsTotal)} Â· AI trades ${String(diagnostics.summary.aiTradesTotal)}${diagnostics.summary.unevaluatedSeasonKeys.length === 0 ? '' : ` Â· patience unevaluated: ${diagnostics.summary.unevaluatedSeasonKeys.join(', ')} (clock ended before summer)`}${diagnostics.summary.coreRetention === null ? '' : ` Â· core retained ${String(diagnostics.summary.coreRetention.retainedAtLastCapture)}/${String(diagnostics.summary.coreRetention.tracked)}${diagnostics.summary.coreRetention.departedNames.length === 0 ? '' : ` (departed: ${diagnostics.summary.coreRetention.departedNames.join(', ')})`}`}`,
     ...diagnostics.seasons
       .filter((season) => season.capture === 'season-end')
       .map(
         (season) =>
-          `  - ${season.seasonKey} end: players ${String(season.playerCount)} · roster ${String(season.rosterSizes.min)}-${String(season.rosterSizes.max)} · OVR mean ${season.ovr.mean.toFixed(1)} · payroll ${scenarioId === null ? `$${(season.payroll.leagueTotalDollars / 1_000_000).toFixed(1)}M sim-$` : `${formatHotSeatScenarioDollars(season.payroll.leagueTotalDollars, scenarioId)} display-$`} · star band demands ${String(season.stars.tradeDemand)} · demand events ${String(season.patienceEvents.tradeDemandInSeason)} · rookies ${String(season.rookies.count)}${season.rookies.meanMinutesPerGame === null ? '' : ` @ ${season.rookies.meanMinutesPerGame.toFixed(1)} MPG`} · user trades cum. ${String(season.tradesCumulative)} · AI trades cum. ${String(season.aiTrades.cumulative)}${season.core.tracked === 0 ? '' : ` · core ${String(season.core.retainedOnUserTeam)}/${String(season.core.tracked)} retained`}`,
+          `  - ${season.seasonKey} end: players ${String(season.playerCount)} Â· roster ${String(season.rosterSizes.min)}-${String(season.rosterSizes.max)} Â· OVR mean ${season.ovr.mean.toFixed(1)} Â· payroll ${scenarioId === null ? `$${(season.payroll.leagueTotalDollars / 1_000_000).toFixed(1)}M sim-$` : `${formatHotSeatScenarioDollars(season.payroll.leagueTotalDollars, scenarioId)} display-$`} Â· star band demands ${String(season.stars.tradeDemand)} Â· demand events ${String(season.patienceEvents.tradeDemandInSeason)} Â· rookies ${String(season.rookies.count)}${season.rookies.meanMinutesPerGame === null ? '' : ` @ ${season.rookies.meanMinutesPerGame.toFixed(1)} MPG`} Â· user trades cum. ${String(season.tradesCumulative)} Â· AI trades cum. ${String(season.aiTrades.cumulative)}${season.core.tracked === 0 ? '' : ` Â· core ${String(season.core.retainedOnUserTeam)}/${String(season.core.tracked)} retained`}`,
       ),
   ];
   return makeReport(

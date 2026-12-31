@@ -4,21 +4,26 @@
     HotSeatLotteryRevealView,
     HotSeatState,
   } from '@hoop-rush/data-contracts';
-  import { ArrowRight, FastForward, Sparkles } from '@lucide/svelte';
+  import { onDestroy } from 'svelte';
+  import { ArrowRight, Check, FastForward, Lock, Sparkles } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import LoadingState from '#lib/components/ui/LoadingState.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import HotSeatDraftBoard from './HotSeatDraftBoard.svelte';
+  import HotSeatDraftClassShowcase from './HotSeatDraftClassShowcase.svelte';
   import HotSeatLotteryStage from './HotSeatLotteryStage.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
+  import {
+    HOT_SEAT_DRAFT_STAGES,
+    hotSeatDraftStageUnlocked,
+    initialHotSeatDraftStage,
+    lotteryDrawDurationMs,
+    type HotSeatDraftStage,
+  } from './hot-seat-draft-flow.js';
   import { userTeamOf } from './hot-seat-presentation.js';
 
-  let {
-    run,
-  }: {
-    run: HotSeatState;
-  } = $props();
+  let { run }: { run: HotSeatState } = $props();
 
   const controller = useHotSeatController();
 
@@ -26,8 +31,25 @@
   // revision so reveals animate in place instead of unmounting behind a skeleton.
   let retainedLottery = $state.raw<HotSeatLotteryRevealView | null>(null);
   let retainedDraftBoard = $state.raw<HotSeatDraftBoardView | null>(null);
+
+  // The lottery is choreographed: the worker result is held behind a short
+  // envelope-draw beat and only then moved onto the stage and order board.
+  let displayedLottery = $state.raw<HotSeatLotteryRevealView | null>(null);
+  let drawingPick = $state<number | null>(null);
   let revealPending = $state<'one' | 'all' | null>(null);
+  let revealMode = $state<'initial' | 'single' | 'bulk'>('initial');
+
+  let chosenStage = $state<HotSeatDraftStage | null>(null);
+  let draftLandingView = $state<'board' | 'trades'>('board');
+
+  // Non-reactive choreography bookkeeping.
+  let activeLotteryKey = '';
   let revealBaseline = 0;
+  let orchestrating = false;
+  let suspenseDone = false;
+  let pendingLottery: HotSeatLotteryRevealView | null = null;
+  let revealTimer: ReturnType<typeof setTimeout> | null = null;
+  let destroyed = false;
 
   $effect(() => {
     const next = controller.lotteryView;
@@ -39,9 +61,65 @@
     if (next !== null) retainedDraftBoard = next;
   });
 
+  $effect(() => {
+    const next = controller.lotteryView;
+    if (next === null) return;
+    const key = `${run.runId}:${String(next.draftYear)}`;
+    if (key !== activeLotteryKey) {
+      cancelRevealChoreography();
+      activeLotteryKey = key;
+      displayedLottery = next;
+      revealPending = null;
+      revealMode = 'initial';
+      chosenStage = null;
+      draftLandingView = 'board';
+      return;
+    }
+    if (orchestrating) {
+      if (next.revealCount > revealBaseline) {
+        pendingLottery = next;
+        finishSingleRevealIfReady();
+      }
+      return;
+    }
+    const previous = displayedLottery;
+    if (previous === null) {
+      displayedLottery = next;
+      revealMode = 'initial';
+      return;
+    }
+    if (next === previous) return;
+    if (next.revealCount > previous.revealCount) {
+      revealMode = next.revealCount - previous.revealCount > 1 ? 'bulk' : 'single';
+    } else if (next.revealCount < previous.revealCount) {
+      revealMode = 'initial';
+    }
+    displayedLottery = next;
+    if (revealPending !== null && next.revealCount > revealBaseline) {
+      revealPending = null;
+    }
+  });
+
+  $effect(() => {
+    const error = controller.queryErrors['lotteryView'] ?? null;
+    if (error !== null && drawingPick !== null) {
+      cancelRevealChoreography();
+      revealPending = null;
+    }
+  });
+
+  onDestroy(() => {
+    destroyed = true;
+    if (revealTimer !== null) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+  });
+
   const teamById = $derived(new Map(run.teams.map((team) => [team.teamId, team])));
   const userTeam = $derived(userTeamOf(run));
-  const lottery = $derived(controller.lotteryView ?? retainedLottery);
+  const liveLottery = $derived(controller.lotteryView ?? retainedLottery);
+  const lottery = $derived(displayedLottery ?? liveLottery);
   const draftBoard = $derived(controller.draftBoard ?? retainedDraftBoard);
   const draftLoading = $derived(
     controller.queryLoading['draftBoard'] === true ||
@@ -53,10 +131,10 @@
   const initialLoading = $derived(draftLoading && lottery === null && draftBoard === null);
   const retryableError = $derived(draftError !== null && lottery === null && draftBoard === null);
   const draftYear = $derived(lottery?.draftYear ?? draftBoard?.draftYear ?? run.seasonYear + 1);
-  const lotteryComplete = $derived(lottery?.fullyRevealed === true);
-  const showDraftBoard = $derived(
-    lotteryComplete && draftBoard !== null && draftBoard.lotteryFullyRevealed,
-  );
+  const lotteryComplete = $derived(lottery?.fullyRevealed === true && drawingPick === null);
+  const totalEntries = $derived(lottery?.totalEntries ?? 14);
+  const initialStage = $derived(initialHotSeatDraftStage(lottery, draftBoard));
+  const stage = $derived<HotSeatDraftStage>(chosenStage ?? initialStage);
 
   const currentRound = $derived.by(() => {
     if (draftBoard === null || draftBoard.currentPickNumber === null) return null;
@@ -66,74 +144,210 @@
     );
   });
 
+  const eyebrow = $derived(
+    stage === 'lottery'
+      ? `${String(draftYear)} NBA Draft Lottery`
+      : `${String(draftYear)} NBA Draft`,
+  );
+
   const title = $derived.by(() => {
-    if (!lotteryComplete) return 'Lottery night';
+    if (stage === 'lottery') return 'Lottery night';
+    if (stage === 'prospects') return 'Top five prospects';
     if (draftBoard?.completed) return 'Draft complete';
     if (draftBoard?.onClock) return "You're on the clock";
     return 'Draft board';
   });
 
   const subtitle = $derived.by(() => {
-    if (!lotteryComplete) {
-      if (lottery === null) return 'The envelopes are sealed. Open Pick 1 to begin the lottery.';
+    if (stage === 'lottery') {
+      if (drawingPick !== null) {
+        return `The envelope is opening for Pick #${String(drawingPick)} of ${String(totalEntries)}.`;
+      }
+      if (lottery === null) {
+        return 'The envelopes are sealed. Open Pick 1 to begin the lottery.';
+      }
       if (lottery.revealCount === 0) return 'Fourteen teams. Four top picks. Reveal the order.';
-      return `Reveal Pick #${lottery.revealCount + 1} of ${lottery.totalEntries} to set the rest of the order.`;
+      if (!lottery.fullyRevealed) {
+        return `Pick #${String(lottery.revealCount)} is set. Reveal Pick #${String(lottery.revealCount + 1)} of ${String(lottery.totalEntries)}.`;
+      }
+      return 'The order is locked. Meet the top five prospects before the draft begins.';
     }
-    if (draftBoard === null) return 'Prospect board loading.';
+    if (stage === 'prospects') {
+      return `The five headliners at the top of the ${String(draftYear)} big board before the picks begin.`;
+    }
+    if (draftBoard === null) {
+      return draftLoading ? 'Loading the draft board.' : 'Draft board data is not available yet.';
+    }
     if (draftBoard.completed) {
-      return `${draftBoard.draftYear} class is complete. Advance to the offseason when ready.`;
+      return `${String(draftBoard.draftYear)} class is complete. Advance to the offseason when ready.`;
     }
     if (draftBoard.onClock) {
-      return `Pick #${draftBoard.currentPickNumber} · Round ${currentRound ?? 1} · ${userTeam.displayName}`;
+      return `Pick #${String(draftBoard.currentPickNumber)} · Round ${String(currentRound ?? 1)} · ${userTeam.displayName}`;
     }
     if (draftBoard.nextUserPickNumber !== null) {
-      return `Pick #${draftBoard.currentPickNumber ?? '—'} is up next. Sim ahead to your pick at #${draftBoard.nextUserPickNumber}.`;
+      return `Pick #${String(draftBoard.currentPickNumber ?? '—')} is up next. Sim ahead to your pick at #${String(draftBoard.nextUserPickNumber)}.`;
     }
-    return `Pick #${draftBoard.currentPickNumber ?? '—'} · Draft in progress.`;
+    return `Pick #${String(draftBoard.currentPickNumber ?? '—')} · Draft in progress.`;
   });
 
-  $effect(() => {
-    if (revealPending === null) return;
-    const error = controller.queryErrors['lotteryView'] ?? null;
-    const current = lottery;
-    if (error !== null) {
-      revealPending = null;
+  const stageSteps = $derived.by(() => {
+    const ready = lotteryComplete;
+    const draftInProgress =
+      draftBoard !== null && !draftBoard.completed && draftBoard.picks.length > 0;
+    return HOT_SEAT_DRAFT_STAGES.map((id) => {
+      let meta: string;
+      if (id === 'lottery') {
+        if (drawingPick !== null) meta = `Opening Pick #${String(drawingPick)}`;
+        else if (lotteryComplete) meta = 'Order locked';
+        else if (lottery !== null && lottery.revealCount > 0) {
+          meta = `${String(lottery.revealCount)} of ${String(lottery.totalEntries)} revealed`;
+        } else meta = `${String(totalEntries)} envelopes sealed`;
+      } else if (id === 'prospects') {
+        if (!ready) meta = 'After the lottery';
+        else if (draftBoard !== null) {
+          meta = `${String(Math.min(5, draftBoard.entries.length))} headliners`;
+        } else meta = 'The headliners';
+      } else if (!ready) {
+        meta = 'After the lottery';
+      } else if (draftBoard === null) {
+        meta = draftLoading ? 'Loading board' : 'Board';
+      } else if (draftBoard.completed) {
+        meta = 'Draft complete';
+      } else if (draftInProgress) {
+        meta = `Pick #${String(draftBoard.currentPickNumber ?? '—')} on the clock`;
+      } else {
+        meta = 'Board unlocked';
+      }
+      return {
+        id,
+        label: id === 'lottery' ? 'Lottery' : id === 'prospects' ? 'Top five' : 'Draft',
+        meta,
+        unlocked: hotSeatDraftStageUnlocked(id, lottery),
+        done:
+          id === 'lottery'
+            ? lotteryComplete
+            : id === 'prospects'
+              ? ready && stage === 'draft'
+              : draftBoard?.completed === true,
+        current: stage === id,
+      };
+    });
+  });
+
+  function prefersReducedMotion(): boolean {
+    return (
+      typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function cancelRevealChoreography(): void {
+    if (revealTimer !== null) {
+      clearTimeout(revealTimer);
+      revealTimer = null;
+    }
+    orchestrating = false;
+    suspenseDone = false;
+    pendingLottery = null;
+    drawingPick = null;
+  }
+
+  function finishSingleRevealIfReady(): void {
+    if (!orchestrating || drawingPick === null || !suspenseDone || pendingLottery === null) {
       return;
     }
-    if (current !== null && current.revealCount > revealBaseline) {
-      revealPending = null;
-    }
-  });
+    if (pendingLottery.revealCount < drawingPick) return;
+    const next = pendingLottery;
+    pendingLottery = null;
+    orchestrating = false;
+    suspenseDone = false;
+    drawingPick = null;
+    revealMode = 'single';
+    revealPending = null;
+    displayedLottery = next;
+  }
 
-  function continueToDraftBoard(): void {
-    void controller.ensureDraftBoard(true);
-    const reduce =
-      typeof window !== 'undefined' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    document
-      .getElementById('hs-draft-board')
-      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  function selectStage(next: HotSeatDraftStage): void {
+    if (drawingPick !== null || !hotSeatDraftStageUnlocked(next, lottery)) return;
+    if (next === 'draft' && stage !== 'draft') draftLandingView = 'board';
+    if (next === 'lottery' && lotteryComplete) revealMode = 'initial';
+    chosenStage = next;
+  }
+
+  function openProspects(): void {
+    if (!lotteryComplete) return;
+    draftLandingView = 'board';
+    chosenStage = 'prospects';
+  }
+
+  function enterDraft(view: 'board' | 'trades'): void {
+    if (!lotteryComplete) return;
+    draftLandingView = view;
+    chosenStage = 'draft';
   }
 
   async function revealLottery(mode: 'one' | 'all'): Promise<void> {
-    if (revealPending !== null || controller.busy) return;
-    const current = lottery;
-    const before = current?.revealCount ?? 0;
-    const total = current?.totalEntries ?? 14;
-    const entries = mode === 'all' ? Math.max(1, total - before) : 1;
-    revealPending = mode;
-    revealBaseline = before;
-    const ok = await controller.dispatch(
-      { type: 'reveal-hot-seat-lottery', entries },
-      {
-        busyLabel: mode === 'all' ? 'Revealing full lottery…' : 'Revealing lottery card…',
-      },
-    );
-    if (!ok) {
-      revealPending = null;
+    if (revealPending !== null || drawingPick !== null || controller.busy) return;
+    chosenStage = 'lottery';
+    const current = liveLottery;
+    if (current === null) return;
+    const before = current.revealCount;
+    const total = current.totalEntries;
+    if (before >= total) return;
+    if (displayedLottery === null) displayedLottery = current;
+
+    if (mode === 'all') {
+      const entries = Math.max(1, total - before);
+      revealPending = 'all';
+      revealBaseline = before;
+      const ok = await controller.dispatch(
+        { type: 'reveal-hot-seat-lottery', entries },
+        { busyLabel: 'Revealing the full lottery…' },
+      );
+      if (!ok && !destroyed) revealPending = null;
       return;
     }
-    if (current !== null && current.revealCount > before) revealPending = null;
+
+    const target = before + 1;
+    if (prefersReducedMotion()) {
+      revealPending = 'one';
+      revealBaseline = before;
+      const ok = await controller.dispatch(
+        { type: 'reveal-hot-seat-lottery', entries: 1 },
+        { busyLabel: 'Revealing lottery card…' },
+      );
+      if (!ok && !destroyed) revealPending = null;
+      return;
+    }
+
+    orchestrating = true;
+    revealBaseline = before;
+    suspenseDone = false;
+    pendingLottery = null;
+    drawingPick = target;
+    revealPending = 'one';
+    if (revealTimer !== null) clearTimeout(revealTimer);
+    revealTimer = setTimeout(
+      () => {
+        revealTimer = null;
+        suspenseDone = true;
+        finishSingleRevealIfReady();
+      },
+      lotteryDrawDurationMs(target, false),
+    );
+
+    const ok = await controller.dispatch(
+      { type: 'reveal-hot-seat-lottery', entries: 1 },
+      {
+        busyLabel:
+          target === 1
+            ? 'Opening the No. 1 envelope…'
+            : `Opening the Pick #${String(target)} envelope…`,
+      },
+    );
+    if (!ok && !destroyed) {
+      cancelRevealChoreography();
+      revealPending = null;
+    }
   }
 
   function simToNextPick(): void {
@@ -160,46 +374,68 @@
       { busyLabel: 'Opening the offseason…' },
     );
   }
+
+  function retryDraftRoom(): void {
+    void controller.ensureLottery(true);
+    void controller.ensureDraftBoard(true);
+  }
 </script>
 
 <Panel as="section" padding="none" class="hs-draft-room hs-glass hs-glass-rim">
   <header class="hs-draft-room-head">
     <div class="min-w-0">
-      <p class="hs-draft-room-eyebrow">{draftYear} NBA Draft</p>
+      <p class="hs-draft-room-eyebrow">{eyebrow}</p>
       <h2 class="hs-draft-room-title">{title}</h2>
       <p class="hs-draft-room-sub">{subtitle}</p>
     </div>
 
     <div class="hs-draft-room-actions">
-      {#if showDraftBoard && draftBoard !== null}
-        {#if draftBoard.completed}
-          <span class="hs-draft-room-chip" data-tone="positive">Draft complete</span>
-          <Button size="sm" tone="primary" disabled={controller.busy} onclick={startOffseason}>
-            Start offseason <ArrowRight size={14} aria-hidden="true" />
-          </Button>
-        {:else}
-          <span class="hs-draft-room-chip">
-            <Sparkles size={12} aria-hidden="true" />
-            Workouts: <strong>{draftBoard.workoutsRemaining} / 3</strong>
-          </span>
-          {#if !draftBoard.onClock}
-            <Button size="sm" tone="primary" disabled={controller.busy} onclick={simToNextPick}>
-              <FastForward size={14} aria-hidden="true" />
-              {draftBoard.nextUserPickNumber !== null
-                ? `Sim to pick #${draftBoard.nextUserPickNumber}`
-                : 'Finish draft'}
+      {#if stage === 'draft'}
+        {#if draftBoard !== null}
+          {#if draftBoard.completed}
+            <span class="hs-draft-room-chip" data-tone="positive">Draft complete</span>
+            <Button size="sm" tone="primary" disabled={controller.busy} onclick={startOffseason}>
+              Start offseason <ArrowRight size={14} aria-hidden="true" />
+            </Button>
+          {:else}
+            <span class="hs-draft-room-chip">
+              <Sparkles size={12} aria-hidden="true" />
+              Workouts: <strong>{draftBoard.workoutsRemaining} / 3</strong>
+            </span>
+            {#if !draftBoard.onClock}
+              <Button size="sm" tone="primary" disabled={controller.busy} onclick={simToNextPick}>
+                <FastForward size={14} aria-hidden="true" />
+                {draftBoard.nextUserPickNumber !== null
+                  ? `Sim to pick #${draftBoard.nextUserPickNumber}`
+                  : 'Finish draft'}
+              </Button>
+            {/if}
+            <Button size="sm" tone="ghost" disabled={controller.busy} onclick={autoDraftRest}>
+              Auto-draft rest
             </Button>
           {/if}
-          <Button size="sm" tone="ghost" disabled={controller.busy} onclick={autoDraftRest}>
-            Auto-draft rest
-          </Button>
+        {:else}
+          <span class="hs-draft-room-chip">
+            <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
+            Loading draft board…
+          </span>
         {/if}
+      {:else if stage === 'prospects'}
+        <span class="hs-draft-room-chip">
+          <Sparkles size={12} aria-hidden="true" />
+          Top five · <strong>{draftYear} class</strong>
+        </span>
       {:else}
         <span class="hs-draft-room-chip">
-          <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
-          {lottery !== null
-            ? `${lottery.revealCount} / ${lottery.totalEntries} picks revealed`
-            : '14 picks sealed'}
+          {#if drawingPick !== null}
+            <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
+            Opening Pick #{drawingPick}…
+          {:else}
+            <span class="hs-draft-room-chip-dot" aria-hidden="true"></span>
+            {lottery !== null
+              ? `${String(lottery.revealCount)} / ${String(lottery.totalEntries)} picks revealed`
+              : '14 picks sealed'}
+          {/if}
         </span>
       {/if}
     </div>
@@ -210,16 +446,7 @@
       <Alert tone="warning" title="Draft room refresh failed">
         {draftError}
         {#snippet actions()}
-          <Button
-            size="sm"
-            tone="secondary"
-            onclick={() => {
-              void controller.ensureLottery(true);
-              void controller.ensureDraftBoard(true);
-            }}
-          >
-            Retry
-          </Button>
+          <Button size="sm" tone="secondary" onclick={retryDraftRoom}>Retry</Button>
         {/snippet}
       </Alert>
     </div>
@@ -234,39 +461,103 @@
       <Alert tone="danger" title="Draft room failed to load">
         {draftError}
         {#snippet actions()}
-          <Button
-            size="sm"
-            tone="secondary"
-            onclick={() => {
-              void controller.ensureLottery(true);
-              void controller.ensureDraftBoard(true);
-            }}
-          >
-            Retry
-          </Button>
+          <Button size="sm" tone="secondary" onclick={retryDraftRoom}>Retry</Button>
         {/snippet}
       </Alert>
     </div>
   {:else}
-    <div class="hs-draft-room-body">
-      <HotSeatLotteryStage
-        {lottery}
-        {draftYear}
-        {run}
-        {teamById}
-        {revealPending}
-        onreveal={revealLottery}
-        oncontinue={continueToDraftBoard}
-      />
+    <nav class="hs-draft-rundown" aria-label="Draft night stages">
+      <ol class="hs-draft-rundown-list">
+        {#each stageSteps as step, index (step.id)}
+          <li class="hs-draft-rundown-item">
+            <button
+              type="button"
+              class="hs-draft-stage"
+              data-current={step.current ? 'true' : undefined}
+              data-done={step.done ? 'true' : undefined}
+              data-locked={!step.unlocked ? 'true' : undefined}
+              aria-current={step.current ? 'step' : undefined}
+              disabled={!step.unlocked || drawingPick !== null}
+              onclick={() => selectStage(step.id)}
+            >
+              <span class="hs-draft-stage-marker" aria-hidden="true">
+                {#if step.done}
+                  <Check size={13} strokeWidth={3} />
+                {:else if !step.unlocked}
+                  <Lock size={12} />
+                {:else}
+                  {index + 1}
+                {/if}
+              </span>
+              <span class="hs-draft-stage-copy">
+                <strong>{step.label}</strong>
+                <span class="hs-draft-stage-meta">{step.meta}</span>
+              </span>
+            </button>
+          </li>
+        {/each}
+      </ol>
+    </nav>
 
-      {#if showDraftBoard && draftBoard !== null}
-        <div class="hs-draft-room-bridge hs-enter" aria-hidden="true">
-          <span>Draft board unlocked</span>
+    <div class="hs-draft-room-body">
+      {#key stage}
+        <div class="hs-draft-page hs-enter min-w-0">
+          {#if stage === 'lottery'}
+            <HotSeatLotteryStage
+              {lottery}
+              {draftYear}
+              {run}
+              {teamById}
+              {drawingPick}
+              {revealMode}
+              {revealPending}
+              onreveal={revealLottery}
+              oncontinue={openProspects}
+            />
+          {:else if stage === 'prospects'}
+            {#if draftBoard !== null}
+              <HotSeatDraftClassShowcase
+                {run}
+                {draftBoard}
+                {draftYear}
+                onback={() => selectStage('lottery')}
+                oncontinue={() => enterDraft('board')}
+                ontrade={() => enterDraft('trades')}
+              />
+            {:else if draftError !== null}
+              <Alert tone="danger" title="Prospect class failed to load">
+                {draftError}
+                {#snippet actions()}
+                  <Button size="sm" tone="secondary" onclick={retryDraftRoom}>Retry</Button>
+                {/snippet}
+              </Alert>
+            {:else}
+              <LoadingState
+                variant="skeleton"
+                lines={6}
+                title="Loading the top prospects"
+                message="Pulling the big board together."
+              />
+            {/if}
+          {:else if draftBoard !== null}
+            <HotSeatDraftBoard {run} {draftBoard} initialView={draftLandingView} />
+          {:else if draftError !== null}
+            <Alert tone="danger" title="Draft board failed to load">
+              {draftError}
+              {#snippet actions()}
+                <Button size="sm" tone="secondary" onclick={retryDraftRoom}>Retry</Button>
+              {/snippet}
+            </Alert>
+          {:else}
+            <LoadingState
+              variant="skeleton"
+              lines={6}
+              title="Loading the draft board"
+              message="Setting up the war room."
+            />
+          {/if}
         </div>
-        <div id="hs-draft-board" class="hs-enter min-w-0">
-          <HotSeatDraftBoard {run} {draftBoard} />
-        </div>
-      {/if}
+      {/key}
     </div>
   {/if}
 </Panel>
@@ -312,8 +603,8 @@
     font-family: var(--hs-font-display);
     font-size: clamp(2.1rem, 4.2vw, 3rem);
     font-weight: 800;
-    line-height: 0.9;
     letter-spacing: -0.015em;
+    line-height: 0.9;
     text-transform: uppercase;
     text-wrap: balance;
   }
@@ -368,6 +659,152 @@
     animation: hs-draft-room-pulse 1.8s ease-out infinite;
   }
 
+  /* Three-act rundown: Lottery → Top five → Draft. */
+  .hs-draft-rundown {
+    padding: 0.62rem 1.25rem;
+    border-bottom: 1px solid var(--hs-line-soft);
+    background: rgb(7 9 13 / 0.36);
+  }
+
+  .hs-draft-rundown-list {
+    display: flex;
+    align-items: stretch;
+    gap: 0.55rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-draft-rundown-item {
+    position: relative;
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .hs-draft-rundown-item:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    right: -0.55rem;
+    width: 0.55rem;
+    height: 1px;
+    background: var(--hs-line-strong);
+  }
+
+  .hs-draft-stage {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    width: 100%;
+    min-width: 0;
+    padding: 0.4rem 0.58rem;
+    border: 1px solid var(--hs-line-soft);
+    border-radius: 0.38rem;
+    background: rgb(8 10 15 / 0.46);
+    color: var(--hs-muted);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .hs-draft-stage:hover:not(:disabled) {
+    border-color: var(--hs-line-strong);
+    background: rgb(243 241 235 / 0.045);
+  }
+
+  .hs-draft-stage:focus-visible {
+    outline: 2px solid var(--hs-select);
+    outline-offset: 2px;
+  }
+
+  .hs-draft-stage[data-current='true'] {
+    border-color: color-mix(in oklab, var(--hs-select) 56%, var(--hs-line));
+    background:
+      radial-gradient(
+        90% 160% at 0% 0%,
+        color-mix(in oklab, var(--hs-select) 14%, transparent) 0%,
+        transparent 72%
+      ),
+      linear-gradient(180deg, rgb(17 20 27 / 0.96), rgb(8 10 14 / 0.96));
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.08);
+    color: var(--hs-ink);
+  }
+
+  .hs-draft-stage[data-done='true']:not([data-current='true']) {
+    border-color: color-mix(in oklab, var(--hs-good) 26%, var(--hs-line-soft));
+  }
+
+  .hs-draft-stage[data-locked='true'] {
+    border-style: dashed;
+    opacity: 0.58;
+    cursor: not-allowed;
+  }
+
+  .hs-draft-stage-marker {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.34rem;
+    background: rgb(243 241 235 / 0.045);
+    color: var(--hs-muted);
+    font-family: var(--hs-font-display);
+    font-size: 0.95rem;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .hs-draft-stage[data-done='true'] .hs-draft-stage-marker {
+    border-color: rgb(46 201 113 / 0.46);
+    background: rgb(46 201 113 / 0.13);
+    color: #86efac;
+  }
+
+  .hs-draft-stage[data-current='true'] .hs-draft-stage-marker {
+    border-color: var(--hs-select);
+    background: var(--hs-select);
+    color: var(--hs-select-ink);
+  }
+
+  .hs-draft-stage[data-current='true'][data-done='true'] .hs-draft-stage-marker {
+    border-color: rgb(46 201 113 / 0.56);
+    background: rgb(46 201 113 / 0.18);
+    color: #86efac;
+  }
+
+  .hs-draft-stage-copy {
+    display: grid;
+    gap: 0.06rem;
+    min-width: 0;
+  }
+
+  .hs-draft-stage-copy strong {
+    color: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .hs-draft-stage-meta {
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.63rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .hs-draft-stage[data-current='true'] .hs-draft-stage-meta {
+    color: color-mix(in oklab, var(--hs-ink) 76%, var(--hs-muted));
+  }
+
   .hs-draft-room-body {
     display: grid;
     gap: 1rem;
@@ -381,30 +818,6 @@
 
   .hs-draft-room-state {
     padding: 1.15rem 1.25rem 1.25rem;
-  }
-
-  .hs-draft-room-bridge {
-    display: flex;
-    align-items: center;
-    gap: 0.65rem;
-    color: var(--hs-muted);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.055em;
-    line-height: 1;
-    text-transform: uppercase;
-  }
-
-  .hs-draft-room-bridge::before,
-  .hs-draft-room-bridge::after {
-    content: '';
-    flex: 1 1 auto;
-    height: 1px;
-    background: linear-gradient(90deg, transparent 0%, var(--hs-line) 100%);
-  }
-
-  .hs-draft-room-bridge::after {
-    background: linear-gradient(90deg, var(--hs-line) 0%, transparent 100%);
   }
 
   @keyframes hs-draft-room-pulse {
@@ -426,6 +839,30 @@
 
     .hs-draft-room-head {
       padding: 0.95rem 0.9rem 0.9rem;
+    }
+
+    .hs-draft-rundown {
+      padding: 0.55rem 0.85rem;
+    }
+
+    .hs-draft-stage {
+      justify-content: center;
+      padding: 0.38rem 0.4rem;
+      gap: 0.38rem;
+    }
+
+    .hs-draft-stage-marker {
+      width: 1.42rem;
+      height: 1.42rem;
+      font-size: 0.82rem;
+    }
+
+    .hs-draft-stage-copy strong {
+      font-size: 0.72rem;
+    }
+
+    .hs-draft-stage-meta {
+      display: none;
     }
 
     .hs-draft-room-alert,
@@ -461,6 +898,24 @@
       padding: 0.3172rem 0.7076rem;
       font-size: 0.889rem;
     }
+    .hs-draft-rundown {
+      padding: 0.756rem 1.525rem;
+    }
+    .hs-draft-stage {
+      gap: 0.671rem;
+      padding: 0.488rem 0.7076rem;
+    }
+    .hs-draft-stage-marker {
+      width: 2.013rem;
+      height: 2.013rem;
+      font-size: 1.159rem;
+    }
+    .hs-draft-stage-copy strong {
+      font-size: 0.9516rem;
+    }
+    .hs-draft-stage-meta {
+      font-size: 0.7686rem;
+    }
     .hs-draft-room-body {
       gap: 1.22rem;
     }
@@ -469,10 +924,6 @@
     }
     .hs-draft-room-state {
       padding: 1.403rem 1.525rem 1.525rem;
-    }
-    .hs-draft-room-bridge {
-      gap: 0.793rem;
-      font-size: 0.8636rem;
     }
   }
 </style>

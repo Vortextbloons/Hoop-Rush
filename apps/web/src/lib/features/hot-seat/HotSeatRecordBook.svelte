@@ -134,7 +134,6 @@
     aria-label="Franchise record wall"
     eyebrow="Franchise record book"
     title="Record wall"
-    description="All-time single-season and single-game marks from your franchise, combining archived seasons and the current campaign."
   >
     {#snippet actions()}
       <Badge tone={view.archivedSeasons > 0 ? 'accent' : 'neutral'}>
@@ -414,15 +413,28 @@
   .hs-record-wall-grid {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 0.45rem;
+    gap: 0.6rem;
   }
   .hs-record-card {
     display: grid;
-    gap: 0.2rem;
-    padding: 0.55rem 0.6rem;
+    gap: 0.25rem;
+    padding: 0.85rem 0.8rem;
     border: 1px solid var(--hs-line);
+    border-top: 3px solid var(--hs-line);
     border-radius: var(--hs-radius-sm);
     background: linear-gradient(150deg, rgb(23 28 38 / 0.92), rgb(10 13 18 / 0.94));
+  }
+  .hs-record-card:has(.hs-record-icon[data-tone='comeback']) {
+    border-top-color: rgb(46 201 113 / 0.65);
+  }
+  .hs-record-card:has(.hs-record-icon[data-tone='blowout']) {
+    border-top-color: color-mix(in oklab, var(--hs-gold) 70%, transparent);
+  }
+  .hs-record-card:has(.hs-record-icon[data-tone='streak']) {
+    border-top-color: color-mix(in oklab, var(--hs-gold-bright) 75%, transparent);
+  }
+  .hs-record-card:has(.hs-record-icon[data-tone='skid']) {
+    border-top-color: rgb(239 77 77 / 0.6);
   }
   .hs-record-card[data-empty='true'] {
     opacity: 0.72;
@@ -436,11 +448,14 @@
   .hs-record-icon {
     display: inline-grid;
     place-items: center;
-    width: 1.7rem;
-    height: 1.7rem;
+    width: 2.2rem;
+    height: 2.2rem;
     border-radius: 999px;
     background: rgb(243 241 235 / 0.06);
     color: var(--hs-muted);
+  }
+  .hs-record-icon :global(svg) {
+    transform: scale(1.3);
   }
   .hs-record-icon[data-tone='comeback'] {
     background: rgb(46 201 113 / 0.14);
@@ -453,7 +468,7 @@
   .hs-record-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.65rem;
+    font-size: 2.5rem;
     font-weight: 800;
     line-height: 0.9;
     font-variant-numeric: tabular-nums;
@@ -463,15 +478,15 @@
   }
   .hs-record-unit {
     color: var(--hs-muted);
-    font-size: 0.58rem;
+    font-size: 0.68rem;
     font-weight: 700;
     letter-spacing: 0.04em;
     text-transform: uppercase;
   }
   .hs-record-detail {
     color: var(--hs-muted);
-    font-size: 0.62rem;
-    line-height: 1.35;
+    font-size: 0.76rem;
+    line-height: 1.45;
   }
   .hs-record-columns {
     display: grid;
@@ -491,13 +506,18 @@
     align-items: baseline;
     justify-content: space-between;
     gap: 0.35rem;
-    padding-bottom: 0.25rem;
+    padding-bottom: 0.35rem;
     border-bottom: 1px solid var(--hs-line-soft);
     color: var(--hs-muted);
-    font-size: 0.64rem;
+    font-size: 0.74rem;
   }
   .hs-record-line-main strong {
     color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
   }
   .hs-record-season-grid {
     display: grid;
@@ -515,12 +535,12 @@
     justify-content: space-between;
     gap: 0.35rem;
     color: var(--hs-muted);
-    font-size: 0.6rem;
+    font-size: 0.68rem;
   }
   .hs-record-season-col-head span:last-child {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.54rem;
+    font-size: 0.62rem;
   }
   .hs-record-season-list {
     display: grid;
@@ -538,9 +558,9 @@
     display: grid;
     grid-template-columns: 1.4rem minmax(0, 1fr) auto;
     align-items: center;
-    gap: 0.4rem;
+    gap: 0.45rem;
     width: 100%;
-    padding: 0.3rem 0.2rem;
+    padding: 0.45rem 0.3rem;
     border: 0;
     background: transparent;
     color: var(--hs-ink);
@@ -563,7 +583,7 @@
   .hs-record-season-rank {
     color: var(--hs-dim);
     font-family: var(--hs-font-mono);
-    font-size: 0.58rem;
+    font-size: 0.68rem;
   }
   .hs-record-season-id {
     display: grid;
@@ -572,21 +592,21 @@
   }
   .hs-record-season-id strong {
     overflow: hidden;
-    font-size: 0.68rem;
+    font-size: 0.85rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .hs-record-season-id span {
     overflow: hidden;
     color: var(--hs-muted);
-    font-size: 0.56rem;
+    font-size: 0.68rem;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
   .hs-record-season-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-mono);
-    font-size: 0.64rem;
+    font-size: 0.9rem;
     font-weight: 700;
     text-align: right;
     font-variant-numeric: tabular-nums;
@@ -594,16 +614,15 @@
   .hs-record-player-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.55rem;
+    gap: 0.4rem 1.4rem;
   }
+  /* Borderless player-high rows divided by hairlines (no wells). */
   .hs-record-player-card {
     display: grid;
-    gap: 0.25rem;
+    gap: 0.3rem;
     min-width: 0;
-    padding: 0.5rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.6rem 0.3rem;
+    border-bottom: 1px solid var(--hs-line-soft);
   }
   .hs-record-player-card[data-empty='true'] {
     opacity: 0.7;
@@ -614,7 +633,7 @@
     justify-content: space-between;
     gap: 0.35rem;
     color: var(--hs-muted);
-    font-size: 0.6rem;
+    font-size: 0.68rem;
   }
   .hs-record-player-unit {
     color: var(--hs-dim);
@@ -643,7 +662,7 @@
   .hs-record-player-value {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.35rem;
+    font-size: 1.75rem;
     font-weight: 800;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -651,7 +670,7 @@
   .hs-record-player-value small {
     color: var(--hs-muted);
     font-family: var(--hs-font-mono);
-    font-size: 0.56rem;
+    font-size: 0.68rem;
     font-weight: 500;
   }
   .hs-record-player-card[data-empty='true'] .hs-record-player-value {
@@ -662,7 +681,7 @@
     align-items: center;
     gap: 0.28rem;
     overflow: hidden;
-    font-size: 0.7rem;
+    font-size: 0.85rem;
     font-weight: 700;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -676,7 +695,7 @@
   }
   .hs-record-player-meta {
     color: var(--hs-muted);
-    font-size: 0.58rem;
+    font-size: 0.7rem;
   }
   .hs-record-player-logo {
     display: inline-grid;
@@ -687,7 +706,7 @@
   .hs-record-empty {
     margin: 0;
     color: var(--hs-muted);
-    font-size: 0.66rem;
+    font-size: 0.74rem;
   }
   @media (max-width: 760px) {
     .hs-record-wall-grid {
