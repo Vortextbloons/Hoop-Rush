@@ -43,12 +43,25 @@ export function possessionProfileFields(profile: EraSimulationProfile, passingAn
 const SHOOTING_FOUL_ZONE_FACTORS: readonly number[] = SHOT_ZONES.map(shootingFoulZoneFactor);
 const shooterFactorCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, number>>();
 const defenderFactorCache = new WeakMap<SimulationPlayer, number>();
+const pairRatesCache = new WeakMap<EraSimulationProfile, WeakMap<SimulationPlayer, WeakMap<SimulationPlayer, Float64Array>>>();
 
 export function shootingFoulRatesForPair(
   shooter: SimulationPlayer,
   defender: SimulationPlayer,
   profile: EraSimulationProfile,
 ): Float64Array {
+  let byShooterRates = pairRatesCache.get(profile);
+  if (byShooterRates === undefined) {
+    byShooterRates = new WeakMap();
+    pairRatesCache.set(profile, byShooterRates);
+  }
+  let byDefender = byShooterRates.get(shooter);
+  if (byDefender === undefined) {
+    byDefender = new WeakMap();
+    byShooterRates.set(shooter, byDefender);
+  }
+  const cachedRates = byDefender.get(defender);
+  if (cachedRates !== undefined) return cachedRates;
   let byShooter = shooterFactorCache.get(profile);
   if (byShooter === undefined) {
     byShooter = new WeakMap();
@@ -70,5 +83,6 @@ export function shootingFoulRatesForPair(
     if (zoneFactor === undefined) continue;
     rates[zoneIndex] = Math.min(0.25, Math.max(0.01, shooterFactor * zoneFactor * defenderFactor));
   }
+  byDefender.set(defender, rates);
   return rates;
 }

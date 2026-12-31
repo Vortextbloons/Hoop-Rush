@@ -116,7 +116,14 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
     const defensePrep = preps[other];
     const shooters = counts[other];
     const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
-    let interactionBlock: readonly number[] = neutralInteractionBlock(team.players.length, shooters);
+    // Built lazily: the interaction pass overwrites this block whenever it
+    // is on (every league game), so computing the neutral block up front
+    // would be pure waste there. Havoc and interaction-off paths fill it in.
+    let interactionBlock: readonly number[] | null = null;
+    const neutralBlock = () => {
+      interactionBlock ??= neutralInteractionBlock(team.players.length, shooters);
+      return interactionBlock;
+    };
 
     if (ctx.havoc === undefined) {
       const cached = _buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
@@ -157,6 +164,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
           defense: teams[other].players,
           defensePrep,
           turnoverBase,
+          pressureVsSlot: matchupPressure ?? undefined,
         });
         interactionBlock = built.block;
         for (let i = 0; i < teamCount; i += 1) {
@@ -248,7 +256,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       }
     }
     data.push(ctx.effects !== undefined ? ctx.effects.assistAdjustment({ offenseSide: side }) / 1000000 : 0);
-    append(interactionBlock);
+    append(interactionBlock ?? neutralBlock());
     data.push(struckKeys[side] === null ? 0 : 1);
     const adjusted = adjustedPreps[side];
     if (adjusted === null) {

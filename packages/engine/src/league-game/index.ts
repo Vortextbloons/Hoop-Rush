@@ -19,4 +19,8 @@ export {
   type FullCourtTeamGameInput,
 } from '../league-game/game.ts';
 export { fullCourtPressureEnergyScale } from '../league-game/tactics.ts';
-export { buildFullCourtGameLineupsFromFacts, buildFullCourtGameReport } from '../league-game/report.ts';
+export {
+  buildFullCourtGameLineupPairSummary,
+  buildFullCourtGameLineupsFromFacts,
+  buildFullCourtGameReport,
+} from '../league-game/report.ts';

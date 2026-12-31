@@ -30,7 +30,7 @@ import type {
   FullCourtInGameInjury,
   FullCourtTeamGameInput,
 } from '../../league-game/game.ts';
-import { buildFullCourtGameLineupsFromFacts } from '../../league-game/report.ts';
+import { buildFullCourtGameLineupPairSummary } from '../../league-game/report.ts';
 import {
   UNIVERSE_POST_GAME_INJURY_SHARE,
   advanceUniverseInjuryAfterMissedGame,
@@ -829,10 +829,11 @@ function compactBoxScoreForUserGame(
 function compactGameLineups(
   result: FullCourtGameResult,
   facts: FullCourtGameLineupFacts,
-  gameId: string,
   userSide: 'home' | 'away' | null,
 ): UniverseGameLineups {
-  const summary = buildFullCourtGameLineupsFromFacts({ kind: 'played', gameId, userSide: userSide ?? 'home', result, facts });
+  // Pairs-only summary: the full builder's per-lineup rows are discarded
+  // here, and simulateLeagueGame already validated the result accounting.
+  const summary = buildFullCourtGameLineupPairSummary(facts, result);
   return { ...(userSide === null ? {} : { side: userSide }), pairs: summary.pairs, omittedPairs: summary.omittedPairs };
 }
 
@@ -958,7 +959,7 @@ export function simulateUniverseGame(
   accumulateBoxStats(state.season.playerStats, result);
   applyFinalsStats(state, descriptor, result);
   const boxScore = compactBoxScoreForUserGame(state, result, [homeSide, awaySide]);
-  const lineups = collectLineups && lineupFacts !== null ? compactGameLineups(raw, lineupFacts, descriptor.gameId, userSide) : undefined;
+  const lineups = collectLineups && lineupFacts !== null ? compactGameLineups(raw, lineupFacts, userSide) : undefined;
   const summary: UniverseGameSummary = {
     gameId: result.gameId,
     phase: result.phase,

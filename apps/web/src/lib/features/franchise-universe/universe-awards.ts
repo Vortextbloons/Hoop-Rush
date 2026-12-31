@@ -78,8 +78,22 @@ const ALL_STAR_SPEC_IDS = {
   westReserves: 'all-star-west-reserves',
 } as const;
 
+interface AwardsViewCacheEntry {
+  readonly revision: number;
+  readonly seasonKey: string;
+  readonly view: UniverseAwardsView;
+}
+
+const awardsViewCache = new WeakMap<UniverseState, AwardsViewCacheEntry>();
+
 export function resolveUniverseAwardsView(run: UniverseState): UniverseAwardsView {
-  return buildUniverseAwardsView(run);
+  const cached = awardsViewCache.get(run);
+  if (cached !== undefined && cached.revision === run.revision && cached.seasonKey === run.seasonKey) {
+    return cached.view;
+  }
+  const view = buildUniverseAwardsView(run);
+  awardsViewCache.set(run, { revision: run.revision, seasonKey: run.seasonKey, view });
+  return view;
 }
 
 export function archiveHonorTeamsOf(archive: UniverseSeasonArchive): readonly UniverseHonorTeam[] {

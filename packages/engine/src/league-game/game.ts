@@ -380,7 +380,10 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
       runCoach(globalSeconds, period, secondsRemaining, trip.ended || secondsRemaining === 0);
       const foulCharges = refreshFouls(runtimes, ctx);
 
-      const deltas = tape !== null || lineupFacts !== null ? tripDeltas?.capture(recorder) : undefined;
+      // Tape needs full 14-field deltas; facts-only tracking reads just the
+      // four counters pairs accumulate (see TripDeltaTracker.captureLight).
+      const deltas = tape !== null ? tripDeltas?.capture(recorder) : undefined;
+      const lightDeltas = tape === null && lineupFacts !== null ? tripDeltas?.captureLight(recorder) : undefined;
       if (tape !== null && homeUnit !== null && awayUnit !== null) {
         tape.push({
           kind: 'trip',
@@ -398,7 +401,19 @@ export function runFullCourtGame(input: FullCourtGameInput, context: EngineConte
         });
       }
       if (lineupFacts !== null && homeUnit !== null && awayUnit !== null) {
-        lineupFacts.recordTrip(homeUnit, awayUnit, offense, trip.ended, recorder.sides[0].points, recorder.sides[1].points, deltas);
+        if (tape !== null) {
+          lineupFacts.recordTrip(homeUnit, awayUnit, offense, trip.ended, recorder.sides[0].points, recorder.sides[1].points, deltas);
+        } else {
+          lineupFacts.recordTripLight(
+            homeUnit,
+            awayUnit,
+            offense,
+            trip.ended,
+            recorder.sides[0].points,
+            recorder.sides[1].points,
+            lightDeltas,
+          );
+        }
       }
 
       if (trip.ended) offense = (1 - offense) as SideIndex;

@@ -30,8 +30,16 @@ export const lineupPairFactSchema = z
       ['homePlayerIds', fact.homePlayerIds],
       ['awayPlayerIds', fact.awayPlayerIds],
     ] as const) {
-      const sorted = [...ids].sort();
-      if (ids.some((id, index) => id !== sorted[index])) {
+      // Adjacent-order check is equivalent to comparing against a sorted
+      // copy, without allocating and sorting one per pair on every parse.
+      let unsorted = false;
+      for (let index = 1; index < ids.length; index += 1) {
+        if ((ids[index - 1] ?? '') > (ids[index] ?? '')) {
+          unsorted = true;
+          break;
+        }
+      }
+      if (unsorted) {
         addIssue(context, [path], 'Lineup pair ids must use canonical sorted order');
       }
       if (new Set(ids).size !== ids.length) {

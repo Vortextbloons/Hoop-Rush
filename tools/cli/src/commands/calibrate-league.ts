@@ -850,6 +850,23 @@ function runBlowoutSuite(args: CalibrateLeagueArgs, seedBase: string): CliReport
     resultsByVariant.set(variant.id, results);
     rawExperiments.push({ variant, results });
   }
+  const leagueVenueOccurrences = new Map<string, number>();
+  const leagueSample = Array.from({ length: experimentGames }, (_, index) => {
+    const fixture = leagueFixtures[index % leagueFixtures.length];
+    if (fixture === undefined) throw new Error('calibrate league: schedule produced no fixtures');
+    const pairKey =
+      fixture.homeTeamId < fixture.awayTeamId
+        ? `${fixture.homeTeamId}\u0000${fixture.awayTeamId}`
+        : `${fixture.awayTeamId}\u0000${fixture.homeTeamId}`;
+    const occurrence = leagueVenueOccurrences.get(pairKey) ?? 0;
+    leagueVenueOccurrences.set(pairKey, occurrence + 1);
+    const swapped = occurrence % 2 === 1;
+    return {
+      fixture,
+      homeTeamId: swapped ? fixture.awayTeamId : fixture.homeTeamId,
+      awayTeamId: swapped ? fixture.homeTeamId : fixture.awayTeamId,
+    };
+  });
   const leagueVariants: readonly { readonly variant: Variant; readonly inputs: ReadonlyMap<string, FullCourtTeamGameInput> }[] = [
     {
       variant: { id: 'league-full', label: 'Full Universe league rosters (schedule sample)', pairedControlId: 'league-full' },
@@ -863,10 +880,11 @@ function runBlowoutSuite(args: CalibrateLeagueArgs, seedBase: string): CliReport
   for (const { variant, inputs } of leagueVariants) {
     const results: BlowoutGameResult[] = [];
     for (let index = 0; index < experimentGames; index += 1) {
-      const fixture = leagueFixtures[index % leagueFixtures.length];
-      if (fixture === undefined) break;
-      const home = inputs.get(fixture.homeTeamId);
-      const away = inputs.get(fixture.awayTeamId);
+      const sample = leagueSample[index];
+      if (sample === undefined) break;
+      const { fixture } = sample;
+      const home = inputs.get(sample.homeTeamId);
+      const away = inputs.get(sample.awayTeamId);
       if (home === undefined || away === undefined) {
         throw new Error(`calibrate league: missing team input for ${fixture.gameId}`);
       }
@@ -1005,10 +1023,24 @@ export function calibrateLeague(args: CalibrateLeagueArgs = {}): CliReport {
   const perGame: CalibrationGameRow[] = [];
   const failures: string[] = [];
   let invariantFailures = 0;
+  // The base round-robin schedule is not home/away balanced for every pair,
+  // so alternate the venue of repeated meetings across seeds. That keeps the
+  // home-court regression identified from within-matchup variation instead of
+  // folding venue edge into matchup strength.
+  const venueOccurrences = new Map<string, number>();
   for (let replicate = 0; replicate < seedCount; replicate += 1) {
     for (const fixture of fixtures) {
-      const home = teamInputs.get(fixture.homeTeamId);
-      const away = teamInputs.get(fixture.awayTeamId);
+      const pairKey =
+        fixture.homeTeamId < fixture.awayTeamId
+          ? `${fixture.homeTeamId}\u0000${fixture.awayTeamId}`
+          : `${fixture.awayTeamId}\u0000${fixture.homeTeamId}`;
+      const occurrence = venueOccurrences.get(pairKey) ?? 0;
+      venueOccurrences.set(pairKey, occurrence + 1);
+      const swapped = occurrence % 2 === 1;
+      const homeTeamId = swapped ? fixture.awayTeamId : fixture.homeTeamId;
+      const awayTeamId = swapped ? fixture.homeTeamId : fixture.awayTeamId;
+      const home = teamInputs.get(homeTeamId);
+      const away = teamInputs.get(awayTeamId);
       if (home === undefined || away === undefined) {
         throw new Error(`calibrate league: missing team input for ${fixture.gameId}`);
       }

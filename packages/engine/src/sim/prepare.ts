@@ -361,13 +361,35 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
       players.filter((other) => keyOf(other) !== key),
     );
   }
+  // Receiver fit and softened demand depend only on the receiver (and
+  // action), but teammateShotWeightsFor asks once per passer — precompute
+  // per player so each value is derived once per prep instead of once per
+  // passer. Values are the identical computations the closures performed.
+  const playerIndexByPlayer = new Map(players.map((player, index) => [player, index] as const));
+  const softenedDemandByIndex =
+    options.interactionPass === true ? players.map((player) => Math.pow(demandByKey.get(keyOf(player)) ?? 0, 0.55)) : [];
+  const actionFitByPlayerAction =
+    options.interactionPass === true
+      ? players.map((receiver) =>
+          ACTION_TYPES.map(
+            (action) =>
+              receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1),
+          ),
+        )
+      : [];
   players.forEach((player, index) => {
     const key = keyOf(player);
     const teammates = teammateListsByKey.get(key) ?? [];
     const interactionActionFit =
       options.interactionPass === true
-        ? (receiver: SimulationPlayer, action: (typeof ACTION_TYPES)[number]) =>
-            receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1)
+        ? (receiver: SimulationPlayer, action: (typeof ACTION_TYPES)[number]) => {
+            const receiverIndex = playerIndexByPlayer.get(receiver);
+            const fitted = receiverIndex === undefined ? undefined : actionFitByPlayerAction[receiverIndex]?.[ACTION_TYPES.indexOf(action)];
+            return (
+              fitted ??
+              receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1)
+            );
+          }
         : undefined;
     const byAction = ACTION_TYPES.map((action) =>
       teammateShotWeightsFor(
@@ -376,13 +398,14 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
         positionModifiersByPlayer,
         keyOf,
         (receiver) => {
-          const demand = demandByKey.get(keyOf(receiver)) ?? 0;
+          const receiverIndex = playerIndexByPlayer.get(receiver);
+          const demand = receiverIndex === undefined ? (demandByKey.get(keyOf(receiver)) ?? 0) : (finishingWeights[receiverIndex] ?? 0);
           // Assisted finishing (spot-up/cut/transition) is role-driven, not
           // starvation-driven: soften the demand exponent so a superior
           // creator joining the lineup does not erase proven off-ball
           // specialists' catch-and-shoot volume.
           if (options.interactionPass === true && (action === 'spotUp' || action === 'cut' || action === 'transition')) {
-            return Math.pow(demand, 0.55);
+            return receiverIndex === undefined ? Math.pow(demand, 0.55) : (softenedDemandByIndex[receiverIndex] ?? Math.pow(demand, 0.55));
           }
           return demand;
         },

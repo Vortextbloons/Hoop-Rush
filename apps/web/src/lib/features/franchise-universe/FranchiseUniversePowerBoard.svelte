@@ -1,8 +1,8 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-  import { buildUniversePowerBoard } from '@hoop-rush/engine';
   import { ChevronRight } from '@lucide/svelte';
+  import { powerBoardOf } from './universe-power-board.ts';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import FranchiseUniverseSectionPanel from './FranchiseUniverseSectionPanel.svelte';
@@ -12,7 +12,7 @@
 
   let { run, onTeamSelect }: { run: UniverseState; onTeamSelect: (teamId: string) => void } = $props();
 
-  const board = $derived(buildUniversePowerBoard(run));
+  const board = $derived(powerBoardOf(run));
   type PowerRow = (typeof board.rows)[number];
   type OddsRow = (typeof board.odds)[number];
   const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));

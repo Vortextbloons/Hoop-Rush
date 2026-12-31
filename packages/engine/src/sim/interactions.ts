@@ -113,30 +113,38 @@ const RIM_FOUL_ZONE_WEIGHTS: readonly number[] = [1, 0.32, 0.06, 0, 0];
 const DEFENDER_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 0.75, 0.4, 0.2, 0.2];
 const POSITION_RANK: Readonly<Record<string, number>> = { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 };
 
+const positionRankCache = new WeakMap<SimulationPlayer, number>();
+
 function positionRankOf(player: SimulationPlayer): number {
+  const cached = positionRankCache.get(player);
+  if (cached !== undefined) return cached;
   let rank = 3;
   for (const position of player.positions) {
     const value = POSITION_RANK[position];
     if (value !== undefined && value > rank) rank = value;
   }
+  positionRankCache.set(player, rank);
   return rank;
 }
 
-function matchedOffenseIndex(defender: SimulationPlayer, offense: readonly SimulationPlayer[]): number {
-  const defenderRank = positionRankOf(defender);
-  let best = 0;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  let bestHeight = -1;
-  offense.forEach((player, index) => {
-    const distance = Math.abs(positionRankOf(player) - defenderRank);
-    const height = player.heightInches ?? 0;
-    if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
-      best = index;
-      bestDistance = distance;
-      bestHeight = height;
-    }
-  });
-  return best;
+const creationScoreCache = new WeakMap<SimulationPlayer, number>();
+
+function cachedCreationScore(player: SimulationPlayer): number {
+  const cached = creationScoreCache.get(player);
+  if (cached !== undefined) return cached;
+  const score = creationScore(player);
+  creationScoreCache.set(player, score);
+  return score;
+}
+
+const rimRatingCache = new WeakMap<SimulationPlayer, number>();
+
+function rimRatingOf(defender: SimulationPlayer): number {
+  const cached = rimRatingCache.get(defender);
+  if (cached !== undefined) return cached;
+  const rating = defender.ratings.block * 0.45 + defender.ratings.interiorDefense * 0.35 + defender.ratings.defensiveIq * 0.2;
+  rimRatingCache.set(defender, rating);
+  return rating;
 }
 
 const ACTION_CREATION_SCALE: Record<ActionType, number> = {
@@ -158,6 +166,24 @@ const ACTION_SELF_CREATION_SCALE: Record<ActionType, number> = {
   transition: 0.75,
 };
 const ZONE_CREATION_BENEFIT: readonly number[] = [1.25, 1.1, 0.8, 0.9, 0.85];
+/** Per-action × zone creation benefit, precomputed from the constants above. */
+const CREATION_ZONE_BENEFITS: readonly (readonly number[])[] = ACTION_TYPES.map((action) =>
+  SHOT_ZONES.map(
+    (_, zoneIndex) =>
+      (ZONE_CREATION_BENEFIT[zoneIndex] ?? 1) *
+      (zoneIndex === 0 && action === 'pickAndRollRoll' ? 1.18 : zoneIndex === 0 && action === 'pickAndRoll' ? 1.08 : 1),
+  ),
+);
+const ACTION_PRESSURE_SENSITIVITY: Record<ActionType, number> = {
+  isolation: 1.2,
+  pickAndRoll: 1.6,
+  pickAndRollRoll: 1.4,
+  postUp: 0.9,
+  spotUp: 0.3,
+  cut: 0.6,
+  transition: 0.8,
+};
+const REBOUND_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 1, 0.6, 0.4, 0.4];
 const ACTION_DIFFICULTY: Record<ActionType, number> = {
   isolation: 0.5,
   pickAndRoll: 0.8,
@@ -189,6 +215,7 @@ export function pressureVsSlots(
 ): number[] {
   const weights = defensePrep.defenderBase.weights[2] ?? [];
   const teamPressure = defensePrep.pressure;
+  const pressures = defense.map((defender) => (defender === undefined ? 0 : defenderPressure(defender)));
   return offense.map((_, slot) => {
     const slotWeights = defensePrep.defenderBase.pickTables[2]?.[slot]?.weights ?? weights;
     let total = 0;
@@ -197,7 +224,7 @@ export function pressureVsSlots(
       const defender = defense[d];
       if (defender === undefined) continue;
       const weight = Math.max(0.05, slotWeights[d] ?? 0);
-      weighted += weight * defenderPressure(defender);
+      weighted += weight * (pressures[d] ?? 0);
       total += weight;
     }
     return total > 0 ? 0.8 * (weighted / total) + 0.2 * teamPressure : teamPressure;
@@ -211,7 +238,7 @@ export function pressureVsSlots(
  * does not. Scales with his share of team initiation.
  */
 export function creationBurdenExtrPressure(players: readonly SimulationPlayer[], creatorShares: readonly number[]): number[] {
-  const scores = players.map((player) => creationScore(player));
+  const scores = players.map((player) => cachedCreationScore(player));
   const sorted = [...scores].sort((a, b) => b - a);
   const lineupCapacity = ((sorted[0] ?? 0) + (sorted[1] ?? 0)) / 2;
   return players.map((_, index) => {
@@ -225,7 +252,7 @@ export function creationBurdenExtrPressure(players: readonly SimulationPlayer[],
 
 function creatorAdvantage(player: SimulationPlayer, pressure: number): number {
   const tuner = ENGINE_CONSTANTS.interaction;
-  const creation = creationScore(player);
+  const creation = cachedCreationScore(player);
   const raw = (creation - 0.74) * 1.5 + (player.ratings.passing - 72) / 95 + (player.ratings.ballHandling - 74) / 130;
   return raw - (pressure - tuner.pressureNeutral) * tuner.pressureWeight;
 }
@@ -299,12 +326,14 @@ export function buildInteractionBlock(input: {
   readonly defense: readonly SimulationPlayer[];
   readonly defensePrep: TeamPrep;
   readonly turnoverBase: readonly number[];
+  /** Precomputed pressureVsSlots(offense, defense, defensePrep) when the caller already computed it. */
+  readonly pressureVsSlot?: readonly number[];
 }): { readonly block: number[]; readonly tables: InteractionTables } {
   const tuner = ENGINE_CONSTANTS.interaction;
   const { offense, offensePrep, defense, defensePrep } = input;
   const count = offense.length;
   const cells = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COUNT;
-  const pressure = pressureVsSlots(offense, defense, defensePrep);
+  const pressure = input.pressureVsSlot !== undefined ? [...input.pressureVsSlot] : pressureVsSlots(offense, defense, defensePrep);
   const burden = creationBurdenExtrPressure(offense, offensePrep.offense.creatorShares);
 
   const creationPassed = new Array<number>(count * cells).fill(0);
@@ -313,9 +342,7 @@ export function buildInteractionBlock(input: {
     const advantage = creatorAdvantage(player, pressure[i] ?? tuner.pressureNeutral);
     ACTION_TYPES.forEach((action, actionIndex) => {
       SHOT_ZONES.forEach((_, zoneIndex) => {
-        const zoneBenefit =
-          (ZONE_CREATION_BENEFIT[zoneIndex] ?? 1) *
-          (zoneIndex === 0 && action === 'pickAndRollRoll' ? 1.18 : zoneIndex === 0 && action === 'pickAndRoll' ? 1.08 : 1);
+        const zoneBenefit = CREATION_ZONE_BENEFITS[actionIndex]?.[zoneIndex] ?? 1;
         const cell = (i * INTERACTION_ACTION_COUNT + actionIndex) * INTERACTION_ZONE_COUNT + zoneIndex;
         creationPassed[cell] = clamp(
           advantage * ACTION_CREATION_SCALE[action] * zoneBenefit * tuner.passedCreationScale,
@@ -341,15 +368,6 @@ export function buildInteractionBlock(input: {
   // Defensive pressure sensitivity is action-specific (pick-and-roll
   // deliveries suffer most from pressure; spot-ups least) so pressure
   // discriminates between actions instead of normalizing away.
-  const ACTION_PRESSURE_SENSITIVITY: Record<ActionType, number> = {
-    isolation: 1.2,
-    pickAndRoll: 1.6,
-    pickAndRollRoll: 1.4,
-    postUp: 0.9,
-    spotUp: 0.3,
-    cut: 0.6,
-    transition: 0.8,
-  };
   const ACTION_REACH_SHARE = 0.95;
   const actionRisk = new Array<number>(count * INTERACTION_ACTION_COUNT).fill(0);
   const securityScale = new Array<number>(count).fill(1);
@@ -385,7 +403,7 @@ export function buildInteractionBlock(input: {
   // primary protector carries two-thirds of the strength and the rest of the
   // lineup shares the remaining third, so overlapping interior defenders
   // add less and less rather than stacking linearly.
-  const rimRatings = defense.map((d) => d.ratings.block * 0.45 + d.ratings.interiorDefense * 0.35 + d.ratings.defensiveIq * 0.2);
+  const rimRatings = defense.map((defender) => rimRatingOf(defender));
   const defenderRim = rimRatings.map((rating) => clamp((rating - tuner.defenderRimPivot) / tuner.defenderRimRange, 0, 1));
   const rimSorted = [...rimRatings].sort((a, b) => b - a);
   const rimTop = rimSorted[0] ?? 70;
@@ -400,10 +418,27 @@ export function buildInteractionBlock(input: {
   for (let index = 1; index < rimRatings.length; index += 1) {
     if ((rimRatings[index] ?? 0) > (rimRatings[protectorIndex] ?? 0)) protectorIndex = index;
   }
-  const defenderMatchups = defense.map((defender) => matchedOffenseIndex(defender, offense));
+  const offenseRanks = offense.map((player) => positionRankOf(player));
+  const offenseHeights = offense.map((player) => player.heightInches ?? 0);
+  const defenderMatchups = defense.map((defender) => {
+    const defenderRank = positionRankOf(defender);
+    let best = 0;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let bestHeight = -1;
+    for (let index = 0; index < offense.length; index += 1) {
+      const distance = Math.abs((offenseRanks[index] ?? 3) - defenderRank);
+      const height = offenseHeights[index] ?? 0;
+      if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
+        best = index;
+        bestDistance = distance;
+        bestHeight = height;
+      }
+    }
+    return best;
+  });
+  const offenseThreats = offense.map((player) => shootingThreat(player));
   const defenderHelpAvailability = defense.map((defender, defenderIndex) => {
-    const matchup = offense[defenderMatchups[defenderIndex] ?? 0];
-    const threat = matchup === undefined ? 0 : shootingThreat(matchup);
+    const threat = offenseThreats[defenderMatchups[defenderIndex] ?? 0] ?? 0;
     const pull = clamp((threat - tuner.stretchPullThreshold) / tuner.stretchPullRange, 0, 1);
     const mobility = clamp((defender.ratings.perimeterDefense - 50) / 40, 0, 1);
     const displacement = pull * (1 - tuner.stretchMobilityRecovery * mobility);
@@ -414,13 +449,17 @@ export function buildInteractionBlock(input: {
     clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax * rimAvailability;
 
   const defenderAvailability = new Array<number>(count * defense.length * INTERACTION_ZONE_COUNT).fill(1);
+  const helpAvailabilityByZone = defenderHelpAvailability.map((help) =>
+    SHOT_ZONES.map((_, zoneIndex) => clamp(1 - (1 - help) * (DEFENDER_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0), 0.35, 1)),
+  );
+  const onBallAvailabilityByZone = SHOT_ZONES.map((_, zoneIndex) =>
+    clamp(1 - (1 - 1) * (DEFENDER_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0), 0.35, 1),
+  );
   offense.forEach((_shooter, shooterIndex) => {
     defense.forEach((_defender, defenderIndex) => {
       const onBall = defenderMatchups[defenderIndex] === shooterIndex;
-      const help = onBall ? 1 : (defenderHelpAvailability[defenderIndex] ?? 1);
       SHOT_ZONES.forEach((_zone, zoneIndex) => {
-        const zoneWeight = DEFENDER_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0;
-        const available = clamp(1 - (1 - help) * zoneWeight, 0.35, 1);
+        const available = onBall ? (onBallAvailabilityByZone[zoneIndex] ?? 1) : (helpAvailabilityByZone[defenderIndex]?.[zoneIndex] ?? 1);
         const cell = (shooterIndex * defense.length + defenderIndex) * INTERACTION_ZONE_COUNT + zoneIndex;
         defenderAvailability[cell] = available;
       });
@@ -441,21 +480,23 @@ export function buildInteractionBlock(input: {
   // neutral unless a rim-bound defender is actually mismatched closing out
   // on a perimeter shooter.
   const foulScale = new Array<number>(count * defense.length * INTERACTION_CELLS).fill(1);
+  const closeoutActionByAction = ACTION_TYPES.map((action) => clamp(1 - 0.25 * ACTION_DRIVE[action], 0.55, 1));
+  const rimFoulBaseByDefenderAction = defense.map((_, defenderIndex) => {
+    const rimInvolvement = defenderRim[defenderIndex] ?? 0;
+    return ACTION_TYPES.map((action) => rimInvolvement * tuner.rimFoulScale * ACTION_DRIVE[action]);
+  });
   offense.forEach((shooter, shooterIndex) => {
     const shooterThreat = clamp((shooter.ratings.threePoint - 68) / 24, 0, 1);
     defense.forEach((defender, defenderIndex) => {
       const rimInvolvement = defenderRim[defenderIndex] ?? 0;
       const closeout =
         rimInvolvement * shooterThreat * clamp((78 - defender.ratings.perimeterDefense) / 22, 0, 1) * tuner.closeoutFoulScale;
-      ACTION_TYPES.forEach((action, actionIndex) => {
-        const drive = ACTION_DRIVE[action];
-        const closeoutAction = clamp(1 - 0.25 * drive, 0.55, 1);
+      ACTION_TYPES.forEach((_action, actionIndex) => {
+        const closeoutAction = closeoutActionByAction[actionIndex] ?? 1;
+        const rimFoulBase = rimFoulBaseByDefenderAction[defenderIndex]?.[actionIndex] ?? 0;
         SHOT_ZONES.forEach((_zone, zoneIndex) => {
           const zoneWeight = RIM_FOUL_ZONE_WEIGHTS[zoneIndex] ?? 0;
-          const scale =
-            zoneIndex < 3
-              ? 1 + rimInvolvement * tuner.rimFoulScale * drive * zoneWeight
-              : 1 + closeout * closeoutAction * (zoneIndex === 2 ? 0.35 : 1);
+          const scale = zoneIndex < 3 ? 1 + rimFoulBase * zoneWeight : 1 + closeout * closeoutAction * (zoneIndex === 2 ? 0.35 : 1);
           const cell = ((shooterIndex * defense.length + defenderIndex) * INTERACTION_ACTION_COUNT + actionIndex) * INTERACTION_ZONE_COUNT;
           foulScale[cell + zoneIndex] = clamp(scale, 1, 1.6);
         });
@@ -475,7 +516,6 @@ export function buildInteractionBlock(input: {
         defRebWeightTotal
       : mean(defenderReboundAvailability);
   const reboundAvailabilityPenalty = (1 - teamReboundAvailability) * tuner.reboundAvailabilityScale;
-  const REBOUND_AVAILABILITY_ZONE_WEIGHTS: readonly number[] = [1, 1, 0.6, 0.4, 0.4];
   const reboundDelta = SHOT_ZONES.map((_zone, zoneIndex) => {
     const zoneExtra = zoneIndex < 2 ? tuner.reboundExtraScale * 0.22 : -tuner.reboundExtraScale * 0.18;
     const availabilityExtra = reboundAvailabilityPenalty * (REBOUND_AVAILABILITY_ZONE_WEIGHTS[zoneIndex] ?? 0);
@@ -554,12 +594,18 @@ export function teamPaceFactor(players: readonly SimulationPlayer[], pressureVsS
   return clamp(factor, tuner.paceFactorMin, tuner.paceFactorMax);
 }
 
+const shootingThreatCache = new WeakMap<SimulationPlayer, number>();
+
 /** Off-ball shooting threat: how much defensive attention a player demands. */
 export function shootingThreat(player: SimulationPlayer): number {
+  const cached = shootingThreatCache.get(player);
+  if (cached !== undefined) return cached;
   const skill = clamp((player.ratings.threePoint - 52) / 38, 0, 1.25);
   const volume = clamp(player.tendencies.threePointRate / 26, 0.12, 1.15);
   const offBall = clamp((player.tendencies.spotUpRate + player.tendencies.cutRate) / 36, 0.55, 1.25);
-  return skill * volume * offBall;
+  const threat = skill * volume * offBall;
+  shootingThreatCache.set(player, threat);
+  return threat;
 }
 
 const GRAVITY_WEIGHTS: readonly number[] = [1, 0.72, 0.5, 0.34];

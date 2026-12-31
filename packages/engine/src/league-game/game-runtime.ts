@@ -246,6 +246,7 @@ export class RotationRuntime {
   private readonly playerCache: Array<Map<number, SimulationPlayer>>;
   private readonly prepCache = new Map<number | string, LineupState>();
   private cachedActivePlayerIds: readonly string[] | null = null;
+  private cachedSlotIndices: readonly number[] | null = null;
 
   constructor(
     plan: FullCourtRotationPlan,
@@ -310,8 +311,33 @@ export class RotationRuntime {
     return this.slots;
   }
 
+  /**
+   * Memoized until a substitution swaps a slot: lineups are read every trip
+   * (tape/facts tracking, stints) but only change at dead-ball boundaries.
+   * Callers must not mutate the returned array; invalidation replaces it.
+   */
   activePlayerIds(): readonly string[] {
-    return this.slots.map((index) => this.playerAt(index).playerId);
+    const cached = this.cachedActivePlayerIds;
+    const cachedSlots = this.cachedSlotIndices;
+    if (cached !== null && cachedSlots !== null && cachedSlots.length === this.slots.length) {
+      let unchanged = true;
+      for (let index = 0; index < this.slots.length; index += 1) {
+        if (cachedSlots[index] !== this.slots[index]) {
+          unchanged = false;
+          break;
+        }
+      }
+      if (unchanged) return cached;
+    }
+    const ids = this.slots.map((index) => this.playerAt(index).playerId);
+    this.cachedActivePlayerIds = ids;
+    this.cachedSlotIndices = [...this.slots];
+    return ids;
+  }
+
+  invalidateActivePlayerIds(): void {
+    this.cachedActivePlayerIds = null;
+    this.cachedSlotIndices = null;
   }
 
   private lineupKey(): number {
@@ -670,6 +696,7 @@ function applySwap(runtime: RotationRuntime, recorder: GameRecorder, globalSecon
   runtime.closeStint(globalSeconds, recorder);
   runtime.stintSeconds[inIndex] = 0;
   runtime.slots[slot] = inIndex;
+  runtime.invalidateActivePlayerIds();
   runtime.beginStint(globalSeconds, recorder);
 }
 

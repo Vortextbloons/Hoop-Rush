@@ -507,6 +507,19 @@ function pairSummaryOf(
   };
 }
 
+function checkedPairSummary(
+  result: FullCourtGameResult,
+  pairs: readonly FullCourtLineupPairFactRow[],
+): Pick<FullCourtGameLineups, 'pairs' | 'omittedPairs'> {
+  const pairSummary = pairSummaryOf(pairs, FULL_COURT_MAX_GAME_LINEUP_PAIRS);
+  const pairHomePoints = pairSummary.pairs.reduce((total, pair) => total + pair.homePoints, 0) + pairSummary.omittedPairs.homePoints;
+  const pairAwayPoints = pairSummary.pairs.reduce((total, pair) => total + pair.awayPoints, 0) + pairSummary.omittedPairs.awayPoints;
+  if (pairHomePoints !== result.home.box.points || pairAwayPoints !== result.away.box.points) {
+    throw new Error(`Full Court report: lineup pair points do not reconcile with game ${String(result.gameNumber)}`);
+  }
+  return pairSummary;
+}
+
 function lineupSummary(
   result: FullCourtGameResult,
   side: FullCourtReportSide,
@@ -515,12 +528,7 @@ function lineupSummary(
   maxLineups: number,
   pairs: readonly FullCourtLineupPairFactRow[],
 ): FullCourtGameLineups {
-  const pairSummary = pairSummaryOf(pairs, FULL_COURT_MAX_GAME_LINEUP_PAIRS);
-  const pairHomePoints = pairSummary.pairs.reduce((total, pair) => total + pair.homePoints, 0) + pairSummary.omittedPairs.homePoints;
-  const pairAwayPoints = pairSummary.pairs.reduce((total, pair) => total + pair.awayPoints, 0) + pairSummary.omittedPairs.awayPoints;
-  if (pairHomePoints !== result.home.box.points || pairAwayPoints !== result.away.box.points) {
-    throw new Error(`Full Court report: lineup pair points do not reconcile with game ${String(result.gameNumber)}`);
-  }
+  const pairSummary = checkedPairSummary(result, pairs);
   const lineupRows = lineupRowsOf(result, side, rows, threshold);
   const retained = lineupRows.slice(0, maxLineups);
   const dropped = lineupRows.slice(maxLineups);
@@ -604,6 +612,20 @@ export function buildFullCourtGameLineupsFromFacts(
   checkedPlayedResult(input.result, input.gameId);
   const rowsBySide = verifiedFactRows(input.result, input.facts);
   return lineupSummary(input.result, input.userSide, rowsBySide, threshold, maxLineups, input.facts.pairs);
+}
+
+/**
+ * Pairs-only summary for callers that persist just the pair observations
+ * (Franchise Universe saves): same capping, ordering, and points
+ * reconciliation as the full lineup summary, without rebuilding and
+ * verifying the per-lineup rows those callers discard. Result accounting
+ * is the caller's responsibility on this path.
+ */
+export function buildFullCourtGameLineupPairSummary(
+  facts: Pick<FullCourtGameLineupFacts, 'pairs'>,
+  result: FullCourtGameResult,
+): Pick<FullCourtGameLineups, 'pairs' | 'omittedPairs'> {
+  return checkedPairSummary(result, facts.pairs);
 }
 
 export function fullCourtCompletedGameFacts(report: FullCourtGameReport): FullCourtCompletedGameFacts | null {

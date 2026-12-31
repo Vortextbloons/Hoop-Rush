@@ -1,7 +1,8 @@
 <script lang="ts">
   import Button from '#lib/components/ui/Button.svelte';
   import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
-  import { buildUniverseImpact, PLAYER_IMPACT_MIN_POSSESSIONS } from '@hoop-rush/engine';
+  import { PLAYER_IMPACT_MIN_POSSESSIONS } from '@hoop-rush/engine';
+  import { teamImpactOf } from './universe-team-impact.ts';
   import { ChevronRight } from '@lucide/svelte';
   import PlayerImpactDialog from '#lib/components/basketball/PlayerImpactDialog.svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
@@ -27,7 +28,7 @@
   const team = $derived(userTeamOf(run));
   const colors = $derived(teamColorsOf(team.teamId));
   const summary = $derived(buildUniverseTeamStats(run));
-  const impact = $derived(buildUniverseImpact(run));
+  const impact = $derived(teamImpactOf(run));
   const roster = $derived(userRosterOf(run));
   const rosterById = $derived(new Map<string, UniversePlayer>(roster.map((player) => [player.playerId, player])));
   const impactRows = $derived.by(() => {

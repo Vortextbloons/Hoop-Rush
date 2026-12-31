@@ -106,10 +106,19 @@ describe('full court game accounting', () => {
   });
 
   it('lineup-fact tracking never changes the seeded result and reconciles to the score', () => {
+    const homeRoster = fullCourtTestRoster('facts-home', 10);
+    const awayRoster = fullCourtTestRoster('facts-away', 10);
+    const targets = [36, 34, 32, 30, 28, 24, 20, 16, 12, 8];
+    const rotationFor = (roster: typeof homeRoster) => ({
+      startingFive: roster.slice(0, 5).map((player) => player.playerId),
+      minuteTargets: Object.fromEntries(roster.map((player, index) => [player.playerId, targets[index] ?? 10])),
+    });
     const input = fullCourtTestInput({
       seed: 'facts',
-      homeRoster: fullCourtTestRoster('facts-home', 10),
-      awayRoster: fullCourtTestRoster('facts-away', 10),
+      homeRoster,
+      awayRoster,
+      homeRotation: rotationFor(homeRoster),
+      awayRotation: rotationFor(awayRoster),
     });
     const untracked = runFullCourtGame(input, ctx);
     const tracked = runFullCourtGame(input, ctx, { lineupFacts: true });
@@ -117,9 +126,16 @@ describe('full court game accounting', () => {
     expect(tracked.lineupFacts).not.toBeNull();
     const facts = tracked.lineupFacts;
     if (facts === null || facts === undefined) throw new Error('expected lineup facts');
-    expect(facts.pairs.length).toBeGreaterThan(0);
+    expect(facts.pairs.length).toBeGreaterThan(1);
     expect(facts.pairs.reduce((sum, pair) => sum + pair.homePoints, 0)).toBe(tracked.result.home.box.points);
     expect(facts.pairs.reduce((sum, pair) => sum + pair.awayPoints, 0)).toBe(tracked.result.away.box.points);
+    // Bench players only enter through substitutions; their presence in the
+    // pairs proves tracked units refresh after swaps instead of freezing on
+    // the opening five.
+    const homeIdsInPairs = new Set(facts.pairs.flatMap((pair) => pair.homePlayerIds));
+    expect(homeIdsInPairs.has(homeRoster[9]!.playerId)).toBe(true);
+    const awayIdsInPairs = new Set(facts.pairs.flatMap((pair) => pair.awayPlayerIds));
+    expect(awayIdsInPairs.has(awayRoster[9]!.playerId)).toBe(true);
   });
 
   it('never exceeds the per-player ceiling and gives bench players real minutes', () => {
