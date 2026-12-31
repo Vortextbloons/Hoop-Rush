@@ -5,18 +5,7 @@ import type {
   Position,
 } from '@hoop-rush/data-contracts';
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-export function roundTo(value: number, digits: number): number {
-  const scale = 10 ** digits;
-  return Math.round(value * scale) / scale;
-}
-
-export function round2(value: number): number {
-  return roundTo(value, 2);
-}
+export { clamp, round2, roundTo } from '../domain/math.ts';
 
 export function buildTagFor(primaryPosition: Position, heightInches: number): PortraitBuildTag {
   if (primaryPosition === 'C') return 'big';

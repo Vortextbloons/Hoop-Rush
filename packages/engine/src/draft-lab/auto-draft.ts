@@ -9,6 +9,7 @@ import {
 } from '@hoop-rush/data-contracts';
 
 import { createRng } from '../sim/rng.ts';
+import { clamp, round2 } from '../domain/math.ts';
 
 export interface AutoDraftInput {
   order: readonly DraftOrderSlot[];
@@ -41,13 +42,7 @@ interface CandidateScore {
   chaosCrush: boolean;
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function rosterCounts(state: TeamState): {
   byPosition: Map<Position, number>;

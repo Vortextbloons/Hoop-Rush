@@ -4,6 +4,7 @@ import {
   type SimulationRatings,
   type SimulationTendencies,
 } from '@hoop-rush/data-contracts';
+import { clamp, round1 } from '../domain/math.ts';
 
 /**
  * Universal franchise mood substrate: the pure math behind persisted
@@ -18,12 +19,6 @@ import {
  * only shapes how persisted mood moves, escalates, and bites on court.
  */
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
 
 export type DemandStage = HotSeatDemandStage;
 

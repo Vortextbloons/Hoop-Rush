@@ -196,15 +196,115 @@ const OKC_RULE: HotSeatScenarioRule = {
   },
 };
 
-const PHI_RULE: HotSeatScenarioRule = {
+function buildDraftRebuildRule(config: {
+  readonly id: HotSeatScenarioId;
+  readonly label: string;
+  readonly shortLabel: string;
+  readonly description: string;
+  readonly mandate: HotSeatMandate;
+  readonly expectations: readonly [
+    HotSeatScenarioExpectation,
+    HotSeatScenarioExpectation,
+    HotSeatScenarioExpectation,
+    HotSeatScenarioExpectation,
+  ];
+  readonly improvementWins: number;
+}): HotSeatScenarioRule {
+  return {
+    id: config.id,
+    label: config.label,
+    shortLabel: config.shortLabel,
+    description: config.description,
+    corePlayers: [],
+    buildThroughDraft: true,
+    rebuildingGraceSeasons: 2,
+    mandate: { ...config.mandate },
+    expectationFor(seasonIndex) {
+      const stage = seasonIndex <= 1 ? 0 : Math.min(seasonIndex - 1, 3);
+      return config.expectations[stage] ?? config.expectations[0];
+    },
+    requirementsFor(seasonIndex, _seasonsRemaining, totals) {
+      if (seasonIndex <= 1) {
+        return [
+          requirement(
+            'draft-infusion',
+            'Add young talent',
+            totals.totalDraftPicks >= 1 || totals.draftedYoungCoreCount >= 1,
+            `${String(totals.totalDraftPicks)} draft pick(s) made by the user.`,
+          ),
+          requirement(
+            'young-core',
+            'Start a young core',
+            totals.youngCoreCount >= 1 || totals.draftedYoungCoreCount >= 1,
+            `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
+          ),
+        ];
+      }
+      if (seasonIndex === 2) {
+        return [
+          requirement(
+            'young-core',
+            'Multi-player young core',
+            totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
+            `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
+          ),
+          requirement(
+            'improvement',
+            'Show improvement',
+            totals.currentWins >= config.improvementWins || totals.playoffBerths >= 1,
+            `${String(totals.currentWins)} wins this season.`,
+          ),
+        ];
+      }
+      if (seasonIndex === 3) {
+        return [
+          requirement(
+            'young-core',
+            'Young core intact',
+            totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
+            `${String(totals.youngCoreCount)} young core player(s) on the roster.`,
+          ),
+          requirement(
+            'playoff-push',
+            'Playoff push',
+            totals.playoffBerths >= 1 || totals.currentWins >= 40,
+            `${String(totals.playoffBerths)} playoff berth(s), ${String(totals.currentWins)} wins this season.`,
+          ),
+        ];
+      }
+      return [
+        requirement(
+          'draft-foundation',
+          'Draft-foundation core',
+          totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1,
+          `${String(totals.userDraftedRosterCount)} user-drafted player(s) on the roster.`,
+        ),
+        requirement(
+          'series-win',
+          'Win a playoff series',
+          totals.seriesWins >= 1,
+          `${String(totals.seriesWins)} playoff series win(s).`,
+        ),
+      ];
+    },
+    mandateMet(totals) {
+      return (
+        totals.seriesWins >= 1 &&
+        (totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1)
+      );
+    },
+    mandateEvidence(totals) {
+      return `${String(totals.seriesWins)} playoff series win(s) with ${String(Math.max(totals.userDraftedRosterCount, totals.draftedYoungCoreCount))} drafted core piece(s)`;
+    },
+  };
+}
+
+const PHI_RULE = buildDraftRebuildRule({
   id: 'phi-2013',
   label: '2013 Philadelphia 76ers — The Process',
   shortLabel: 'Trust the Draft.',
   description:
     'Build a young core through the draft and turn the rebuild into a playoff series win in four seasons.',
-  corePlayers: [],
-  buildThroughDraft: true,
-  rebuildingGraceSeasons: 2,
   mandate: {
     kind: 'win-playoff-series',
     label: 'Win a Playoff Series',
@@ -214,104 +314,26 @@ const PHI_RULE: HotSeatScenarioRule = {
     targetTitles: null,
     targetSeriesWins: 1,
   },
-  expectationFor(seasonIndex) {
-    if (seasonIndex <= 1) {
-      return {
-        label: 'Start the Process',
-        detail: 'Add young talent through the draft and start stacking young core pieces.',
-      };
-    }
-    if (seasonIndex === 2) {
-      return {
-        label: 'See Growth',
-        detail: 'Build a multi-player young core and show tangible improvement.',
-      };
-    }
-    if (seasonIndex === 3) {
-      return {
-        label: 'Playoff Push',
-        detail: 'Push into the playoff picture with the young core leading the way.',
-      };
-    }
-    return {
+  expectations: [
+    {
+      label: 'Start the Process',
+      detail: 'Add young talent through the draft and start stacking young core pieces.',
+    },
+    {
+      label: 'See Growth',
+      detail: 'Build a multi-player young core and show tangible improvement.',
+    },
+    {
+      label: 'Playoff Push',
+      detail: 'Push into the playoff picture with the young core leading the way.',
+    },
+    {
       label: 'Win a Playoff Series',
       detail: 'Convert the rebuild into at least one playoff series victory.',
-    };
-  },
-  requirementsFor(seasonIndex, _seasonsRemaining, totals) {
-    if (seasonIndex <= 1) {
-      return [
-        requirement(
-          'draft-infusion',
-          'Add young talent',
-          totals.totalDraftPicks >= 1 || totals.draftedYoungCoreCount >= 1,
-          `${String(totals.totalDraftPicks)} draft pick(s) made by the user.`,
-        ),
-        requirement(
-          'young-core',
-          'Start a young core',
-          totals.youngCoreCount >= 1 || totals.draftedYoungCoreCount >= 1,
-          `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
-        ),
-      ];
-    }
-    if (seasonIndex === 2) {
-      return [
-        requirement(
-          'young-core',
-          'Multi-player young core',
-          totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
-          `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
-        ),
-        requirement(
-          'improvement',
-          'Show improvement',
-          totals.currentWins >= 28 || totals.playoffBerths >= 1,
-          `${String(totals.currentWins)} wins this season.`,
-        ),
-      ];
-    }
-    if (seasonIndex === 3) {
-      return [
-        requirement(
-          'young-core',
-          'Young core intact',
-          totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
-          `${String(totals.youngCoreCount)} young core player(s) on the roster.`,
-        ),
-        requirement(
-          'playoff-push',
-          'Playoff push',
-          totals.playoffBerths >= 1 || totals.currentWins >= 40,
-          `${String(totals.playoffBerths)} playoff berth(s), ${String(totals.currentWins)} wins this season.`,
-        ),
-      ];
-    }
-    return [
-      requirement(
-        'draft-foundation',
-        'Draft-foundation core',
-        totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1,
-        `${String(totals.userDraftedRosterCount)} user-drafted player(s) on the roster.`,
-      ),
-      requirement(
-        'series-win',
-        'Win a playoff series',
-        totals.seriesWins >= 1,
-        `${String(totals.seriesWins)} playoff series win(s).`,
-      ),
-    ];
-  },
-  mandateMet(totals) {
-    return (
-      totals.seriesWins >= 1 &&
-      (totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1)
-    );
-  },
-  mandateEvidence(totals) {
-    return `${String(totals.seriesWins)} playoff series win(s) with ${String(Math.max(totals.userDraftedRosterCount, totals.draftedYoungCoreCount))} drafted core piece(s)`;
-  },
-};
+    },
+  ],
+  improvementWins: 28,
+});
 
 const BKN_RULE: HotSeatScenarioRule = {
   id: 'bkn-2013',
@@ -507,15 +529,12 @@ const SAS_RULE: HotSeatScenarioRule = {
   },
 };
 
-const NOTHING_RULE: HotSeatScenarioRule = {
+const NOTHING_RULE = buildDraftRebuildRule({
   id: 'det-2023',
   label: '2023 Detroit Pistons — Start With Nothing',
   shortLabel: 'From Zero.',
   description:
     'Twelve 40-overall minimums, a clean cap sheet and every own pick: draft and spend your way to a playoff series win in four seasons.',
-  corePlayers: [],
-  buildThroughDraft: true,
-  rebuildingGraceSeasons: 2,
   mandate: {
     kind: 'win-playoff-series',
     label: 'Win a Playoff Series From Nothing',
@@ -526,106 +545,27 @@ const NOTHING_RULE: HotSeatScenarioRule = {
     targetTitles: null,
     targetSeriesWins: 1,
   },
-  expectationFor(seasonIndex) {
-    if (seasonIndex <= 1) {
-      return {
-        label: 'Survive the Bums',
-        detail:
-          'Twelve minimums will lose a lot. Add young talent in the draft and spend the room.',
-      };
-    }
-    if (seasonIndex === 2) {
-      return {
-        label: 'First Real Pieces',
-        detail:
-          'Stack drafted young core pieces and show real improvement over the 40-overall year.',
-      };
-    }
-    if (seasonIndex === 3) {
-      return {
-        label: 'Playoff Push',
-        detail: 'Push into the playoff picture with the drafted core leading the way.',
-      };
-    }
-    return {
+  expectations: [
+    {
+      label: 'Survive the Bums',
+      detail: 'Twelve minimums will lose a lot. Add young talent in the draft and spend the room.',
+    },
+    {
+      label: 'First Real Pieces',
+      detail:
+        'Stack drafted young core pieces and show real improvement over the 40-overall year.',
+    },
+    {
+      label: 'Playoff Push',
+      detail: 'Push into the playoff picture with the drafted core leading the way.',
+    },
+    {
       label: 'Win a Playoff Series',
       detail: 'Convert the rebuild into at least one playoff series victory.',
-    };
-  },
-  requirementsFor(seasonIndex, _seasonsRemaining, totals) {
-    if (seasonIndex <= 1) {
-      return [
-        requirement(
-          'draft-infusion',
-          'Add young talent',
-          totals.totalDraftPicks >= 1 || totals.draftedYoungCoreCount >= 1,
-          `${String(totals.totalDraftPicks)} draft pick(s) made by the user.`,
-        ),
-        requirement(
-          'young-core',
-          'Start a young core',
-          totals.youngCoreCount >= 1 || totals.draftedYoungCoreCount >= 1,
-          `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
-        ),
-      ];
-    }
-    if (seasonIndex === 2) {
-      return [
-        requirement(
-          'young-core',
-          'Multi-player young core',
-          totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
-          `${String(totals.youngCoreCount)} young core player(s), ${String(totals.draftedYoungCoreCount)} drafted by the user.`,
-        ),
-        requirement(
-          'improvement',
-          'Show improvement',
-          totals.currentWins >= 26 || totals.playoffBerths >= 1,
-          `${String(totals.currentWins)} wins this season.`,
-        ),
-      ];
-    }
-    if (seasonIndex === 3) {
-      return [
-        requirement(
-          'young-core',
-          'Young core intact',
-          totals.youngCoreCount >= 2 || totals.draftedYoungCoreCount >= 2,
-          `${String(totals.youngCoreCount)} young core player(s) on the roster.`,
-        ),
-        requirement(
-          'playoff-push',
-          'Playoff push',
-          totals.playoffBerths >= 1 || totals.currentWins >= 40,
-          `${String(totals.playoffBerths)} playoff berth(s), ${String(totals.currentWins)} wins this season.`,
-        ),
-      ];
-    }
-    return [
-      requirement(
-        'draft-foundation',
-        'Draft-foundation core',
-        totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1,
-        `${String(totals.userDraftedRosterCount)} user-drafted player(s) on the roster.`,
-      ),
-      requirement(
-        'series-win',
-        'Win a playoff series',
-        totals.seriesWins >= 1,
-        `${String(totals.seriesWins)} playoff series win(s).`,
-      ),
-    ];
-  },
-  mandateMet(totals) {
-    return (
-      totals.seriesWins >= 1 &&
-      (totals.userDraftedRosterCount >= 1 || totals.draftedYoungCoreCount >= 1)
-    );
-  },
-  mandateEvidence(totals) {
-    return `${String(totals.seriesWins)} playoff series win(s) with ${String(Math.max(totals.userDraftedRosterCount, totals.draftedYoungCoreCount))} drafted core piece(s)`;
-  },
-};
+    },
+  ],
+  improvementWins: 26,
+});
 
 const SCENARIO_RULES: Readonly<Record<HotSeatScenarioId, HotSeatScenarioRule>> = {
   'okc-2012': OKC_RULE,

@@ -4,6 +4,25 @@ import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation-theme.ts';
 type TeamLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation' | 'displayName'>;
 type IdentityLike = Pick<HotSeatTeam, 'teamId' | 'abbreviation'>;
 
+export function teamMapOf(teams: readonly HotSeatTeam[]): Map<string, HotSeatTeam> {
+  return new Map(teams.map((team) => [team.teamId, team]));
+}
+
+export function teamOf(
+  teamById: ReadonlyMap<string, HotSeatTeam>,
+  teamId: string,
+): HotSeatTeam {
+  return (
+    teamById.get(teamId) ?? {
+      teamId: teamId as HotSeatTeam['teamId'],
+      displayName: teamId,
+      abbreviation: teamId.slice(0, 3).toUpperCase(),
+      conference: 'west',
+      gmPersonality: 'balanced',
+    }
+  );
+}
+
 function fallbackAbbr(teamId: string, fallbackName = ''): string {
   const cleaned = fallbackName
     .replace(/[^A-Za-z]/g, '')

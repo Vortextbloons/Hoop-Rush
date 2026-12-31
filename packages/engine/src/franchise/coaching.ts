@@ -16,6 +16,7 @@ import type {
 } from '../modes/hot-seat/runtime-hooks.ts';
 import { createRng as createEngineRng } from '../sim/rng.ts';
 import { franchiseSeed, clamp, compareIds, projectMinutes, round1 } from './util.ts';
+import { round2 } from '../domain/math.ts';
 import {
   SCHEME_DEFINITIONS,
   buildSchemeHierarchy,
@@ -172,9 +173,6 @@ export function opponentTendencyProfile(roster: readonly HotSeatPlayer[]): Oppon
   };
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 /** Signed matchup edge (-1..+1): positive means the prep counters this opponent. */
 export function prepEdgeFor(prepId: FranchisePrepId, profile: OpponentTendencyProfile): number {

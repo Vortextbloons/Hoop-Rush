@@ -11,6 +11,7 @@ import {
   type HotSeatAwardsView,
   type HotSeatHonorTeamView,
 } from '@hoop-rush/engine';
+import { teamMapOf } from './hot-seat-presentation-teams.ts';
 
 export type { HotSeatAwardRaceView, HotSeatAwardsView, HotSeatHonorTeamView };
 
@@ -298,8 +299,8 @@ export function slotLabelForHonorTeam(team: HotSeatHonorTeam, index: number): st
   return ['G', 'G', 'F', 'F', 'C'][index] ?? String(index + 1);
 }
 
-export function teamLookupOf(run: HotSeatState): ReadonlyMap<string, HotSeatTeam> {
-  return new Map(run.teams.map((team) => [team.teamId, team]));
+export function teamLookupOf(run: Pick<HotSeatState, 'teams'>): Map<string, HotSeatTeam> {
+  return teamMapOf(run.teams);
 }
 
 export function playoffGamesPlayedCount(run: HotSeatState): number {

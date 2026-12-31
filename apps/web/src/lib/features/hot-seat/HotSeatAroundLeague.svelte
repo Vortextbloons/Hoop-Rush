@@ -28,6 +28,7 @@
   import HotSeatWirePost from './HotSeatWirePost.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { teamIdentityOf, wirePersonaMeta } from './hot-seat-presentation.js';
+  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
   import { wireLeagueRumors } from './hot-seat-wire-rumors.js';
   import { findWireTeam, personasInFeed, wireTrendingTopics } from './hot-seat-wire-social.js';
 
@@ -84,9 +85,9 @@
   let localCounter = $state(0);
 
   const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+    teamMapOf(run.teams),
   );
-  const userTeam = $derived(teamOf(run.userTeamId));
+  const userTeam = $derived(teamOf(teamById, run.userTeamId));
   const feed = $derived(controller.wireFeed);
   const wireLoading = $derived(controller.queryLoading['wireFeed'] === true);
   const wireError = $derived(controller.queryErrors['wireFeed'] ?? null);
@@ -138,18 +139,6 @@
       visibleFeedPosts.length === 0 &&
       visibleLocalPosts.length === 0,
   );
-
-  function teamOf(teamId: string): HotSeatTeam {
-    return (
-      teamById.get(teamId) ?? {
-        teamId: teamId as HotSeatTeam['teamId'],
-        displayName: teamId,
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        conference: 'west',
-        gmPersonality: 'balanced',
-      }
-    );
-  }
 
   function toggleFollow(persona: WirePersona): void {
     const next = new Set(following);
@@ -416,8 +405,8 @@
         {:else}
           <div class="grid gap-1.5">
             {#each recentGames as game (game.gameId)}
-              {@const away = teamOf(game.awayTeamId)}
-              {@const home = teamOf(game.homeTeamId)}
+              {@const away = teamOf(teamById, game.awayTeamId)}
+              {@const home = teamOf(teamById, game.homeTeamId)}
               {@const awayWon = game.awayPoints > game.homePoints}
               {@const margin = Math.abs(game.awayPoints - game.homePoints)}
               {@const involvesUser =

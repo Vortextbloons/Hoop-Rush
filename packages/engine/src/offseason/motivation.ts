@@ -7,6 +7,7 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { OFFSEASON_MOTIVATION_TAGS, STAR_PATIENCE_CONTENT_MIN } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
+import { clamp, round1, round2 } from '../domain/math.ts';
 
 export const OFFSEASON_MOTIVATION_LABELS: Readonly<Record<OffseasonMotivation, string>> = {
   'ring-chaser': 'Ring Chaser',
@@ -70,17 +71,8 @@ export function expectedRoleForOverall(overall: number): ProjectedRole {
   return { rotationRank: 4, projectedMinutes: 22, usageRate: 0.15 };
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 export function roleUtilityFor(role: ProjectedRole): number {
   const rank = Math.max(1, Math.min(5, role.rotationRank));

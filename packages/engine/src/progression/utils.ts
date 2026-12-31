@@ -1,11 +1,4 @@
-export function clamp(value: number, min: number, max: number): number {
-  return Math.min(max, Math.max(min, value));
-}
-
-export function roundTo(value: number, digits: number): number {
-  const scale = 10 ** digits;
-  return Math.round(value * scale) / scale;
-}
+export { clamp, roundTo } from '../domain/math.ts';
 
 export function interpolateKeyframes(
   keyframes: readonly (readonly [age: number, value: number])[],

@@ -6,25 +6,9 @@ import {
   type Seed,
 } from '@hoop-rush/data-contracts';
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-export function compareIds(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}
-
-export function average(values: readonly number[]): number {
-  return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value, 0) / values.length;
-}
+import { clamp, compareIds, mean, round1, round2 } from '../domain/math.ts';
+export { clamp, compareIds, round1, round2 };
+export { mean as average };
 
 /**
  * Deterministic seed stream for franchise systems. The seed domain keeps
@@ -48,12 +32,12 @@ export function rosterTopTalent(roster: readonly HotSeatPlayer[], count = 5): nu
     .map((player) => player.summaryRatings.overallRating)
     .sort((left, right) => right - left)
     .slice(0, count);
-  return top.length === 0 ? 0 : average(top);
+  return top.length === 0 ? 0 : mean(top);
 }
 
 export function rosterAverageAge(roster: readonly HotSeatPlayer[]): number {
   if (roster.length === 0) return 0;
-  return average(roster.map((player) => player.age));
+  return mean(roster.map((player) => player.age));
 }
 
 export function projectMinutes(player: HotSeatPlayer): number {

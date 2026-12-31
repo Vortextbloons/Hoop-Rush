@@ -19,6 +19,7 @@ import {
   starPatienceTimelineSchema,
 } from '@hoop-rush/data-contracts';
 import { fairSalaryDollarsFor } from '../trade/valuation.ts';
+import { clamp, round1 } from '../domain/math.ts';
 import { expectedRoleForOverall, roleUtilityFor, type ProjectedRole } from './motivation.ts';
 
 export const STAR_PATIENCE_BAND_LABELS: Readonly<Record<StarPatienceBand, string>> = {
@@ -51,17 +52,11 @@ const BAND_SEVERITY: Readonly<Record<StarPatienceBand, number>> = {
   'trade-demand': 3,
 };
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function clampInt(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
 
 function round4(value: number): number {
   return Math.round(value * 10_000) / 10_000;

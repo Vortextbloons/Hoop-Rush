@@ -13,10 +13,8 @@ import type {
   HotSeatTeamTimeline,
 } from './ai-experiment-model.ts';
 
-export function mean(values: readonly number[]): number {
-  if (values.length === 0) return 0;
-  return values.reduce((sum, value) => sum + value, 0) / values.length;
-}
+import { mean } from '../../domain/math.ts';
+export { mean };
 
 export function teamRoster(state: HotSeatState, teamId: string): HotSeatPlayer[] {
   return state.players

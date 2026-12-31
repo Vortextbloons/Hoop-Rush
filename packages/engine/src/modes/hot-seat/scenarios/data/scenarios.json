@@ -1,0 +1,210 @@
+{
+  "bkn2013": {
+    "id": "bkn-2013",
+    "title": "Now or Never",
+    "premise": "Summer 2013: Brooklyn trades its future for Kevin Garnett and Paul Pierce. The core is old, expensive and cache-poor — reach the NBA Finals before the window slams shut.",
+    "seasonYear": 2013,
+    "seasonKey": "2013-14",
+    "userTeamId": "nets",
+    "clockYears": 4,
+    "mandate": {
+      "kind": "reach-finals", "label": "Reach the Finals Before the Core Expires", "description": "Spend the Garnett/Pierce/Johnson window on a Finals run before age and pick debt close it.", "targetWins": null,
+      "targetPlayoffs": null, "targetTitles": null, "targetSeriesWins": null
+    },
+    "goal": { "finalsAppearances": 1 },
+    "featuredPlayerNames": ["Deron Williams", "Joe Johnson", "Brook Lopez", "Kevin Garnett", "Paul Pierce"],
+    "rosterMoves": [
+      { "kind": "move-player", "playerName": "Jason Terry", "fromTeamId": "kings", "toTeamId": "nets", "note": "Raw season data assigns Terry to Sacramento (February 2014 trade); opening-night 2013-14 he is a Net." },
+      { "kind": "remove-player", "playerName": "Marcus Thornton", "fromTeamId": "nets", "note": "Thornton arrived in the Terry trade; he is not on the opening-night roster." }
+    ],
+    "contractSpecs": [
+      { "playerName": "Deron Williams", "salaryDollars": 19727000, "yearsRemaining": 4, "optionType": "player", "rookieScale": false, "birdRights": true },
+      { "playerName": "Joe Johnson", "salaryDollars": 21466000, "yearsRemaining": 3, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Brook Lopez", "salaryDollars": 14693000, "yearsRemaining": 3, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Kevin Garnett", "salaryDollars": 12443000, "yearsRemaining": 2, "optionType": "player", "rookieScale": false, "birdRights": true },
+      { "playerName": "Paul Pierce", "salaryDollars": 15333000, "yearsRemaining": 1, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Jason Terry", "salaryDollars": 5400000, "yearsRemaining": 2, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Andrei Kirilenko", "salaryDollars": 3183000, "yearsRemaining": 2, "optionType": "player", "rookieScale": false, "birdRights": false },
+      { "playerName": "Mirza Teletovic", "salaryDollars": 3100000, "yearsRemaining": 2, "optionType": "team", "rookieScale": false, "birdRights": false }
+    ],
+    "pickObligations": [
+      { "kind": "pick", "draftYear": 2014, "round": 1, "originalTeamId": "nets", "ownerTeamId": "celtics", "protection": "unprotected", "note": "Brooklyn owed Boston its 2014 first unprotected (Pierce/Garnett trade)." },
+      { "kind": "pick", "draftYear": 2016, "round": 1, "originalTeamId": "nets", "ownerTeamId": "celtics", "protection": "unprotected", "note": "Brooklyn owed Boston its 2016 first unprotected." },
+      { "kind": "pick", "draftYear": 2018, "round": 1, "originalTeamId": "nets", "ownerTeamId": "celtics", "protection": "unprotected", "note": "Brooklyn owed Boston its 2018 first unprotected." },
+      { "kind": "swap", "draftYear": 2017, "round": 1, "ownerTeamId": "celtics", "counterpartyTeamId": "nets", "protection": "unprotected", "note": "Boston held swap rights on Brooklyn 2017 first." },
+      { "kind": "pick", "draftYear": 2015, "round": 1, "originalTeamId": "nets", "ownerTeamId": "nets", "protection": "unprotected", "note": "Brooklyn kept its own 2015 first." }
+    ],
+    "dataNotes": [
+      "Starting roster is the real post-trade 2013-14 Nets.", "The pick debt is the scenario clock: 2014, 2016 and 2018 firsts plus the 2017 swap all belong to Boston.",
+      "Pierce is modeled on his final guaranteed year; remaining salaries are era-band approximations."
+    ]
+  },
+  "det2023": {
+    "id": "det-2023",
+    "title": "Start With Nothing",
+    "premise": "2023: ownership wipes the slate. Detroit opens with twelve veteran-minimum strangers graded around 40 overall — no stars, no bad contracts, no owed picks. Spend the cap room, draft your way out, and win a playoff series in four years.",
+    "seasonYear": 2023,
+    "seasonKey": "2023-24",
+    "userTeamId": "pistons",
+    "clockYears": 4,
+    "mandate": {
+      "kind": "win-playoff-series", "label": "Win a Playoff Series From Nothing", "description": "Rebuild from a twelve-man 40-overall minimum-salary roster and win a playoff series inside the 4-year window.",
+      "targetWins": null, "targetPlayoffs": null, "targetTitles": null, "targetSeriesWins": 1
+    },
+    "goal": { "playoffSeriesWins": 1 },
+    "featuredPlayerNames": ["Eddie Brickman", "Tommy Vance", "Ray Kowalski", "Hank Delaney"],
+    "rosterMoves": [],
+    "contractSpecs": [],
+    "pickObligations": [
+      {
+        "kind": "pick", "draftYear": 2024, "round": 1, "originalTeamId": "pistons", "ownerTeamId": "pistons", "protection": "unprotected",
+        "note": "Detroit kept its own 2024 first — fully unprotected, no debt on the books."
+      },
+      { "kind": "pick", "draftYear": 2025, "round": 1, "originalTeamId": "pistons", "ownerTeamId": "pistons", "protection": "unprotected", "note": "Detroit kept its own 2025 first unprotected." }
+    ],
+    "customUserRoster": { "overallTarget": 40, "rosterSize": 12 },
+    "dataNotes": [
+      "The user roster is custom-made, not historical: the real 2023-24 Pistons are discarded and replaced with twelve seeded synthetic veterans at ~40 overall on one-year veteran-minimum contracts (see buildScenarioCustomUserRoster).",
+      "The rest of the league is the real 2023-24 catalog; Detroit simply brought strangers to a gunfight.",
+      "Clean sheet by design: every contract expires after year one, the payroll sits far below the cap line, and Detroit owes no picks — losing early is draft equity, not debt."
+    ]
+  },
+  "okc2012": {
+    "id": "okc-2012",
+    "title": "Keep the Core",
+    "premise": "October 2012: Oklahoma City passes on the Houston trade. Harden and Ibaka enter the final year of their rookie deals beside Durant and Westbrook — keep the trio together and win two championships in four years before the bill and the clock run out.",
+    "seasonYear": 2012,
+    "seasonKey": "2012-13",
+    "userTeamId": "thunder",
+    "clockYears": 4,
+    "mandate": {
+      "kind": "win-titles", "label": "Keep the Trio — Win Two Championships", "description": "Keep Durant, Westbrook and Harden together and raise two banners in four years.", "targetWins": null, "targetPlayoffs": null,
+      "targetTitles": 2, "targetSeriesWins": null
+    },
+    "goal": { "championships": 2 },
+    "featuredPlayerNames": ["Kevin Durant", "Russell Westbrook", "James Harden", "Serge Ibaka"],
+    "rosterMoves": [
+      {
+        "kind": "move-player", "playerName": "James Harden", "fromTeamId": "rockets", "toTeamId": "thunder", "note": "Pre-trade timeline: Harden stays in Oklahoma City instead of being dealt to Houston on Oct 27, 2012."
+      },
+      { "kind": "remove-player", "playerName": "Kevin Martin", "fromTeamId": "thunder", "note": "Martin arrived in the real Harden trade; he never wears a Thunder uniform here." },
+      { "kind": "remove-player", "playerName": "Ronnie Brewer", "fromTeamId": "thunder", "note": "Brewer was acquired mid-season 2012-13; the opening-night roster excludes him." }
+    ],
+    "contractSpecs": [
+      { "playerName": "Kevin Durant", "salaryDollars": 16804524, "yearsRemaining": 4, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Russell Westbrook", "salaryDollars": 13668750, "yearsRemaining": 5, "optionType": "player", "rookieScale": false, "birdRights": true },
+      { "playerName": "James Harden", "salaryDollars": 5828000, "yearsRemaining": 1, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Serge Ibaka", "salaryDollars": 2253000, "yearsRemaining": 1, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Kendrick Perkins", "salaryDollars": 7750000, "yearsRemaining": 3, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Thabo Sefolosha", "salaryDollars": 3900000, "yearsRemaining": 1, "optionType": "none", "rookieScale": false, "birdRights": false },
+      { "playerName": "Nick Collison", "salaryDollars": 3300000, "yearsRemaining": 3, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Eric Maynor", "salaryDollars": 2107000, "yearsRemaining": 1, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Reggie Jackson", "salaryDollars": 1510000, "yearsRemaining": 3, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Derek Fisher", "salaryDollars": 1399000, "yearsRemaining": 1, "optionType": "none", "rookieScale": false, "birdRights": false }
+    ],
+    "pickObligations": [
+      {
+        "kind": "pick", "draftYear": 2013, "round": 1, "originalTeamId": "hornets", "ownerTeamId": "bulls", "protection": "lottery",
+        "note": "Charlotte owed Chicago its 2013 first, top-12 protected (collapsed to the lottery band)."
+      },
+      { "kind": "pick", "draftYear": 2013, "round": 1, "originalTeamId": "lakers", "ownerTeamId": "cavaliers", "protection": "lottery", "note": "Los Angeles owed Cleveland its 2013 first, top-14 protected." },
+      { "kind": "pick", "draftYear": 2013, "round": 1, "originalTeamId": "timberwolves", "ownerTeamId": "grizzlies", "protection": "lottery", "note": "Minnesota owed Memphis its 2013 first, top-14 protected." },
+      { "kind": "pick", "draftYear": 2013, "round": 1, "originalTeamId": "hawks", "ownerTeamId": "nets", "protection": "lottery", "note": "Atlanta owed Brooklyn its 2013 first, top-14 protected (Joe Johnson trade)." }
+    ],
+    "dataNotes": [
+      "Opening roster is the real 2012-13 league with the Harden divergence applied; Jeremy Lamb (drafted by Houston, traded in the real deal) is not a Thunder player here.",
+      "Harden and Ibaka are on final rookie-scale years in 2012-13; first-offseason extensions are the keep-the-core pressure the mode already models.",
+      "Star salaries are researched 2012-13 figures; remaining contracts are era-band approximations (see players.ts).",
+      "Pick obligations are the modeled subset in force at opening night; protections collapse to unprotected / top-3 / lottery."
+    ]
+  },
+  "phi2013": {
+    "id": "phi-2013",
+    "title": "The Process",
+    "premise": "2013: the teardown starts. Stockpile picks, develop Michael Carter-Williams and Nerlens Noel, and turn draft capital into a playoff series win inside four years.",
+    "seasonYear": 2013,
+    "seasonKey": "2013-14",
+    "userTeamId": "sixers",
+    "clockYears": 4,
+    "mandate": {
+      "kind": "win-playoff-series", "label": "Win a Playoff Series Through the Draft", "description": "Stockpile picks, develop the young core, and win a playoff series inside the 4-year window.", "targetWins": null,
+      "targetPlayoffs": null, "targetTitles": null, "targetSeriesWins": 1
+    },
+    "goal": { "playoffSeriesWins": 1 },
+    "featuredPlayerNames": ["Michael Carter-Williams", "Nerlens Noel", "Thaddeus Young", "Evan Turner"],
+    "rosterMoves": [
+      { "kind": "move-player", "playerName": "Evan Turner", "fromTeamId": "pacers", "toTeamId": "sixers", "note": "Raw season data assigns Turner to Indiana (February 2014 trade); opening-night 2013-14 he is a Sixer." },
+      {
+        "kind": "move-player", "playerName": "Spencer Hawes", "fromTeamId": "cavaliers", "toTeamId": "sixers",
+        "note": "Raw season data assigns Hawes to Cleveland (February 2014 trade); opening-night 2013-14 he is a Sixer."
+      }
+    ],
+    "contractSpecs": [
+      { "playerName": "Michael Carter-Williams", "salaryDollars": 2185000, "yearsRemaining": 4, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Nerlens Noel", "salaryDollars": 3033000, "yearsRemaining": 4, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Thaddeus Young", "salaryDollars": 8850000, "yearsRemaining": 2, "optionType": "player", "rookieScale": false, "birdRights": true },
+      { "playerName": "Evan Turner", "salaryDollars": 6679000, "yearsRemaining": 1, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Spencer Hawes", "salaryDollars": 6600000, "yearsRemaining": 1, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Jason Richardson", "salaryDollars": 6900000, "yearsRemaining": 2, "optionType": "player", "rookieScale": false, "birdRights": false }
+    ],
+    "pickObligations": [
+      {
+        "kind": "pick", "draftYear": 2014, "round": 1, "originalTeamId": "kings", "ownerTeamId": "sixers", "protection": "lottery",
+        "note": "Sacramento owed Philadelphia a top-10 protected first (collapsed to the lottery band; protection rolled forward in reality)."
+      },
+      {
+        "kind": "pick", "draftYear": 2015, "round": 1, "originalTeamId": "lakers", "ownerTeamId": "sixers", "protection": "lottery",
+        "note": "Los Angeles owed Philadelphia a top-14 protected first (Bynum trade chain; rolled forward in reality)."
+      },
+      { "kind": "pick", "draftYear": 2014, "round": 1, "originalTeamId": "sixers", "ownerTeamId": "sixers", "protection": "unprotected", "note": "Philadelphia kept its own 2014 first unprotected." }
+    ],
+    "dataNotes": [
+      "Starting roster is the real 2013-14 Sixers. Noel is included from the catalog raw roster even though he redshirted the real season with a knee injury; expect him available immediately here.",
+      "Philadelphia own picks are unprotected, preserving the incentive to lose early and draft high.", "Contract specs cover the real core; remaining roster salaries are era-band approximations."
+    ]
+  },
+  "sas2023": {
+    "id": "sas-2023",
+    "title": "Build Around Wemby",
+    "premise": "2023: Victor Wembanyama arrives in San Antonio. Develop the rookie centerpiece, keep Devin Vassell and Keldon Johnson growing around him, and win a playoff series within four years of the No. 1 pick.",
+    "seasonYear": 2023,
+    "seasonKey": "2023-24",
+    "userTeamId": "spurs",
+    "clockYears": 4,
+    "mandate": {
+      "kind": "win-playoff-series", "label": "Keep Wemby — Win a Playoff Series", "description": "Build around Victor Wembanyama and win a playoff series within four years of the No. 1 pick.", "targetWins": null,
+      "targetPlayoffs": null, "targetTitles": null, "targetSeriesWins": 1
+    },
+    "goal": { "playoffSeriesWins": 1 },
+    "featuredPlayerNames": ["Victor Wembanyama", "Devin Vassell", "Keldon Johnson", "Jeremy Sochan"],
+    "rosterMoves": [],
+    "contractSpecs": [
+      { "playerName": "Victor Wembanyama", "salaryDollars": 13325000, "yearsRemaining": 4, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Devin Vassell", "salaryDollars": 5893000, "yearsRemaining": 1, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Keldon Johnson", "salaryDollars": 18900000, "yearsRemaining": 4, "optionType": "none", "rookieScale": false, "birdRights": true },
+      { "playerName": "Jeremy Sochan", "salaryDollars": 4610000, "yearsRemaining": 3, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Tre Jones", "salaryDollars": 9800000, "yearsRemaining": 2, "optionType": "none", "rookieScale": false, "birdRights": false },
+      { "playerName": "Zach Collins", "salaryDollars": 7350000, "yearsRemaining": 2, "optionType": "none", "rookieScale": false, "birdRights": false },
+      { "playerName": "Malaki Branham", "salaryDollars": 3340000, "yearsRemaining": 3, "optionType": "team", "rookieScale": true, "birdRights": false },
+      { "playerName": "Blake Wesley", "salaryDollars": 3110000, "yearsRemaining": 3, "optionType": "team", "rookieScale": true, "birdRights": false }
+    ],
+    "pickObligations": [
+      {
+        "kind": "pick", "draftYear": 2024, "round": 1, "originalTeamId": "raptors", "ownerTeamId": "spurs", "protection": "lottery",
+        "note": "Toronto owed San Antonio a top-6 protected 2024 first (Poeltl trade; collapsed to the lottery band)."
+      },
+      {
+        "kind": "pick", "draftYear": 2024, "round": 1, "originalTeamId": "hornets", "ownerTeamId": "spurs", "protection": "lottery",
+        "note": "Charlotte owed San Antonio protected first-round compensation (collapsed to the lottery band)."
+      },
+      { "kind": "pick", "draftYear": 2025, "round": 1, "originalTeamId": "hawks", "ownerTeamId": "spurs", "protection": "unprotected", "note": "Atlanta owed San Antonio its 2025 first unprotected (Murray trade)." },
+      { "kind": "pick", "draftYear": 2027, "round": 1, "originalTeamId": "hawks", "ownerTeamId": "spurs", "protection": "unprotected", "note": "Atlanta owed San Antonio its 2027 first unprotected (Murray trade)." },
+      { "kind": "swap", "draftYear": 2026, "round": 1, "ownerTeamId": "spurs", "counterpartyTeamId": "hawks", "protection": "unprotected", "note": "San Antonio held swap rights on Atlanta 2026 first (Murray trade)." }
+    ],
+    "dataNotes": [
+      "Starting roster is the real 2023-24 Spurs, identical to the Rewrite 2023-24-spurs scenario roster.",
+      "Vassell is on his final rookie-scale year; his real extension was signed in October 2023 and is modeled through normal offseason extension flow.",
+      "Remaining salaries are era-band approximations; pick protections collapse to the schema bands."
+    ]
+  }
+}

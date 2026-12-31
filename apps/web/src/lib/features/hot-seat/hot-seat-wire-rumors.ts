@@ -4,6 +4,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
+import { teamMapOf } from './hot-seat-presentation-teams.ts';
 
 /**
  * Deterministic rumor mill for the Around the League tab.
@@ -55,10 +56,6 @@ function fnv1a(input: string): number {
 function pickOne<T>(items: readonly T[], seed: string): T | null {
   if (items.length === 0) return null;
   return items[fnv1a(seed) % items.length] ?? null;
-}
-
-function teamLookupOf(teams: readonly HotSeatTeam[]): Map<string, HotSeatTeam> {
-  return new Map(teams.map((team) => [team.teamId, team]));
 }
 
 function recordsByTeam(state: HotSeatState): Map<string, { wins: number; losses: number }> {
@@ -130,7 +127,7 @@ function finalizeRumors(drafts: readonly RumorDraft[]): WireRumor[] {
 export function wireRumorsForState(state: HotSeatState, limit = 6): WireRumor[] {
   const safeLimit = Math.max(1, Math.min(10, Math.floor(limit)));
   const teams = [...state.teams].sort((left, right) => left.teamId.localeCompare(right.teamId));
-  const teamById = teamLookupOf(teams);
+  const teamById = teamMapOf(teams);
   const userTeam =
     teamById.get(state.userTeamId) ??
     teams.find((team) => team.teamId === state.userTeamId) ??

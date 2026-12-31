@@ -14,6 +14,7 @@ import {
   NBA_REGULAR_SEASON_GAMES_PER_TEAM,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
+import { clamp } from '../domain/math.ts';
 import { playerSalaryDollars } from '../modes/shared/salary.ts';
 
 export const TRADE_GM_PERSONALITY_LABELS: Readonly<Record<TradeGmPersonality, string>> = {
@@ -132,9 +133,6 @@ function roundTradeValue(value: number): number {
   return rounded === 0 ? 0 : rounded;
 }
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function interpolate(
   points: readonly { readonly x: number; readonly y: number }[],

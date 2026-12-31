@@ -20,6 +20,7 @@ import {
   type TraitContext,
 } from '#lib/players/player-profile-traits.ts';
 import { formatMoneyForScenario, motivationLabel } from './hot-seat-presentation.js';
+import { ordinal } from './hot-seat-ordinal.js';
 
 /**
  * Derived "tells" for the Franchise Universe: archetype, trait chips, role
@@ -88,20 +89,7 @@ function capitalize(value: string): string {
   return value.length === 0 ? value : `${value[0]?.toUpperCase()}${value.slice(1)}`;
 }
 
-function ordinal(rank: number): string {
-  const rem100 = rank % 100;
-  if (rem100 >= 11 && rem100 <= 13) return `${String(rank)}th`;
-  switch (rank % 10) {
-    case 1:
-      return `${String(rank)}st`;
-    case 2:
-      return `${String(rank)}nd`;
-    case 3:
-      return `${String(rank)}rd`;
-    default:
-      return `${String(rank)}th`;
-  }
-}
+
 
 export function leagueSamplesOf(
   state: Pick<HotSeatState, 'players' | 'freeAgentPlayers'>,

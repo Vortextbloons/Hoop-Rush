@@ -5,6 +5,7 @@ import type {
   HotSeatState,
   HotSeatTeam,
 } from '@hoop-rush/data-contracts';
+import { teamOf } from './hot-seat-presentation-teams.js';
 import type { SeasonSimLatestResult } from '#lib/components/basketball/season-calendar.ts';
 import { buildHotSeatCalendar, type HotSeatCalendarGame } from './hot-seat-calendar.js';
 import { regularSeasonPacingOf, userRecordOf, userTeamOf } from './hot-seat-presentation.js';
@@ -104,20 +105,7 @@ export function hotSeatUserWinOf(
   return home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
 }
 
-export function hotSeatTeamOf(
-  teamById: ReadonlyMap<string, HotSeatTeam>,
-  teamId: string,
-): HotSeatTeam {
-  return (
-    teamById.get(teamId) ?? {
-      teamId: teamId as HotSeatTeam['teamId'],
-      displayName: teamId,
-      abbreviation: teamId.slice(0, 3).toUpperCase(),
-      conference: 'west',
-      gmPersonality: 'balanced',
-    }
-  );
-}
+export { teamOf as hotSeatTeamOf };
 
 export function hotSeatRecordText(
   teamRecords: ReadonlyMap<string, HotSeatTeamRecord>,
@@ -219,7 +207,7 @@ export function buildHotSeatGameDayModel(input: HotSeatGameDayModelInput): HotSe
     }
   }
 
-  const teamOf = (teamId: string): HotSeatTeam => hotSeatTeamOf(teamById, teamId);
+  const teamOf = (teamId: string): HotSeatTeam => teamOf(teamById, teamId);
   const recordText = (teamId: string): string => hotSeatRecordText(teamRecords, teamId);
 
   const latestRegular = userRegularGames.at(-1) ?? null;

@@ -56,6 +56,8 @@
     teamIdentityOf,
   } from './hot-seat-presentation.js';
   import { playerNameParts } from './hot-seat-roster-presenter.js';
+  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
+  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
   import { playerFlavorForState } from './hot-seat-flavor.js';
 
   let {
@@ -194,19 +196,7 @@
     playerProfileRecentGamesOf(run.season.games, run.teams, player.playerId),
   );
   const mentorName = $derived(playerProfileMentorNameOf(run.players, player));
-  const teamById = $derived(new Map(run.teams.map((entry) => [entry.teamId, entry])));
-
-  function teamOf(teamId: string): HotSeatTeam {
-    return (
-      teamById.get(teamId as never) ?? {
-        teamId: teamId as HotSeatTeam['teamId'],
-        displayName: teamId,
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        conference: 'west',
-        gmPersonality: 'balanced',
-      }
-    );
-  }
+  const teamById = $derived(teamMapOf(run.teams));
 
   let boxGame = $state<{ readonly game: HotSeatGameSummary; readonly label: string } | null>(null);
 
@@ -1115,14 +1105,14 @@
         <div>
           <p class="m-0 text-xs font-semibold text-[var(--hs-muted)]">{activeBox.label}</p>
           <h3 class="m-0 font-display text-xl leading-tight font-extrabold uppercase sm:text-2xl">
-            {teamOf(activeBox.game.awayTeamId).displayName} @ {teamOf(activeBox.game.homeTeamId)
+            {teamOf(teamById, activeBox.game.awayTeamId).displayName} @ {teamOf(teamById, activeBox.game.homeTeamId)
               .displayName}
           </h3>
         </div>
       {/snippet}
       <HotSeatBoxScore
-        awayTeam={teamOf(activeBox.game.awayTeamId)}
-        homeTeam={teamOf(activeBox.game.homeTeamId)}
+        awayTeam={teamOf(teamById, activeBox.game.awayTeamId)}
+        homeTeam={teamOf(teamById, activeBox.game.homeTeamId)}
         awayPoints={activeBox.game.awayPoints}
         homePoints={activeBox.game.homePoints}
         overtimePeriods={activeBox.game.overtimePeriods}

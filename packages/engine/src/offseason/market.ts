@@ -29,6 +29,7 @@ import {
   offseasonSigningSchema,
 } from '@hoop-rush/data-contracts';
 import { createRng, fnv1a32, hex32 } from '../sim/rng.ts';
+import { compareStrings, round2 } from '../domain/math.ts';
 import { assignTradeGmPersonalities } from '../trade/gm.ts';
 import {
   buildOffseasonCapSheet,
@@ -100,11 +101,6 @@ export function inferPlayoffResult(wins: number): StarPlayoffResult {
   return 'missed-playoffs';
 }
 
-function compareStrings(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
 
 function compareFreeAgents(left: FreeAgentState, right: FreeAgentState): number {
   if (right.player.overall !== left.player.overall) {
@@ -114,9 +110,6 @@ function compareFreeAgents(left: FreeAgentState, right: FreeAgentState): number 
   return compareStrings(left.player.playerId, right.player.playerId);
 }
 
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
 
 function positionGroup(position: Position): 'guard' | 'wing' | 'big' {
   if (position === 'PG' || position === 'SG') return 'guard';

@@ -4,23 +4,7 @@ export function seasonKeyForYear(seasonYear: number): SeasonKey {
   return `${String(seasonYear)}-${String((seasonYear + 1) % 100).padStart(2, '0')}` as SeasonKey;
 }
 
-export function compareIds(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
-
-export function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-export function round2(value: number): number {
-  return Math.round(value * 100) / 100;
-}
-
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+export { clamp, compareIds, round1, round2 } from '../../domain/math.ts';
 
 export function conferenceSizes(teams: readonly Pick<HotSeatTeam, 'conference'>[]): {
   east: number;

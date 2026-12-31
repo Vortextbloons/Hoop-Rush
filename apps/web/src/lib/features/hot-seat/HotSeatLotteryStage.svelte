@@ -21,293 +21,14 @@
   import Button from '#lib/components/ui/Button.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import type { CeremonyDeck } from '#lib/ui/ceremony.svelte.js';
-  import { teamColorsOf, teamIdentityOf } from './hot-seat-presentation.js';
+  import { teamColorsOf } from './hot-seat-presentation.js';
+  import { identityForTeam, movementDir } from './hot-seat-presentation-teams.js';
   import { lotteryDrawDurationMs } from './hot-seat-draft-flow.js';
 
-  // Deterministic bursts: every reveal replays identically, no random values.
-  const SPARKS = [
-    { sx: '-310px', sy: '-170px', rot: '-46deg', delay: '30ms', dur: '980ms', tone: 'gold' },
-    { sx: '280px', sy: '-190px', rot: '34deg', delay: '70ms', dur: '1050ms', tone: 'white' },
-    { sx: '-150px', sy: '-230px', rot: '-18deg', delay: '110ms', dur: '1120ms', tone: 'team' },
-    { sx: '360px', sy: '-90px', rot: '68deg', delay: '50ms', dur: '920ms', tone: 'gold' },
-    { sx: '-380px', sy: '-60px', rot: '-74deg', delay: '95ms', dur: '1040ms', tone: 'white' },
-    { sx: '180px', sy: '-250px', rot: '14deg', delay: '150ms', dur: '1200ms', tone: 'gold' },
-    { sx: '-60px', sy: '-160px', rot: '52deg', delay: '170ms', dur: '960ms', tone: 'white' },
-    { sx: '310px', sy: '-210px', rot: '-30deg', delay: '60ms', dur: '1100ms', tone: 'team' },
-    { sx: '-240px', sy: '-200px', rot: '58deg', delay: '210ms', dur: '1020ms', tone: 'gold' },
-    { sx: '40px', sy: '-270px', rot: '-6deg', delay: '130ms', dur: '1240ms', tone: 'white' },
-    { sx: '410px', sy: '-40px', rot: '82deg', delay: '185ms', dur: '980ms', tone: 'gold' },
-    { sx: '-420px', sy: '-120px', rot: '-40deg', delay: '230ms', dur: '1080ms', tone: 'team' },
-    { sx: '210px', sy: '-130px', rot: '26deg', delay: '260ms', dur: '940ms', tone: 'white' },
-    { sx: '-290px', sy: '-110px', rot: '70deg', delay: '280ms', dur: '1160ms', tone: 'gold' },
-    { sx: '120px', sy: '-200px', rot: '-58deg', delay: '320ms', dur: '1000ms', tone: 'team' },
-    { sx: '-120px', sy: '-280px', rot: '22deg', delay: '350ms', dur: '1220ms', tone: 'white' },
-    { sx: '330px', sy: '-150px', rot: '-16deg', delay: '300ms', dur: '1060ms', tone: 'gold' },
-    { sx: '-350px', sy: '-210px', rot: '48deg', delay: '380ms', dur: '1140ms', tone: 'white' },
-  ] as const;
-
-  const CONFETTI = [
-    {
-      x: '4%',
-      delay: '40ms',
-      dur: '1900ms',
-      drift: '-28px',
-      rot: '320deg',
-      tone: 'gold',
-      w: '.34rem',
-      h: '1.05rem',
-    },
-    {
-      x: '9%',
-      delay: '210ms',
-      dur: '2300ms',
-      drift: '18px',
-      rot: '-280deg',
-      tone: 'team',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '14%',
-      delay: '90ms',
-      dur: '1750ms',
-      drift: '-16px',
-      rot: '260deg',
-      tone: 'white',
-      w: '.28rem',
-      h: '1.2rem',
-    },
-    {
-      x: '20%',
-      delay: '330ms',
-      dur: '2450ms',
-      drift: '30px',
-      rot: '-340deg',
-      tone: 'gold',
-      w: '.5rem',
-      h: '.75rem',
-    },
-    {
-      x: '26%',
-      delay: '140ms',
-      dur: '2000ms',
-      drift: '-22px',
-      rot: '300deg',
-      tone: 'secondary',
-      w: '.3rem',
-      h: '1.1rem',
-    },
-    {
-      x: '32%',
-      delay: '420ms',
-      dur: '2250ms',
-      drift: '18px',
-      rot: '-240deg',
-      tone: 'gold',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '38%',
-      delay: '20ms',
-      dur: '1800ms',
-      drift: '-30px',
-      rot: '350deg',
-      tone: 'white',
-      w: '.28rem',
-      h: '1.3rem',
-    },
-    {
-      x: '44%',
-      delay: '260ms',
-      dur: '2550ms',
-      drift: '24px',
-      rot: '-300deg',
-      tone: 'team',
-      w: '.48rem',
-      h: '.78rem',
-    },
-    {
-      x: '50%',
-      delay: '110ms',
-      dur: '1950ms',
-      drift: '-18px',
-      rot: '280deg',
-      tone: 'gold',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '56%',
-      delay: '380ms',
-      dur: '2350ms',
-      drift: '28px',
-      rot: '-360deg',
-      tone: 'white',
-      w: '.3rem',
-      h: '1.2rem',
-    },
-    {
-      x: '62%',
-      delay: '70ms',
-      dur: '2100ms',
-      drift: '-26px',
-      rot: '320deg',
-      tone: 'secondary',
-      w: '.5rem',
-      h: '.7rem',
-    },
-    {
-      x: '68%',
-      delay: '300ms',
-      dur: '2500ms',
-      drift: '22px',
-      rot: '-260deg',
-      tone: 'gold',
-      w: '.3rem',
-      h: '1.15rem',
-    },
-    {
-      x: '74%',
-      delay: '180ms',
-      dur: '1850ms',
-      drift: '-20px',
-      rot: '340deg',
-      tone: 'team',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '79%',
-      delay: '470ms',
-      dur: '2300ms',
-      drift: '26px',
-      rot: '-300deg',
-      tone: 'gold',
-      w: '.48rem',
-      h: '.8rem',
-    },
-    {
-      x: '84%',
-      delay: '60ms',
-      dur: '2000ms',
-      drift: '-14px',
-      rot: '290deg',
-      tone: 'white',
-      w: '.28rem',
-      h: '1.25rem',
-    },
-    {
-      x: '89%',
-      delay: '360ms',
-      dur: '2600ms',
-      drift: '20px',
-      rot: '-330deg',
-      tone: 'gold',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '93%',
-      delay: '150ms',
-      dur: '2150ms',
-      drift: '-24px',
-      rot: '310deg',
-      tone: 'team',
-      w: '.3rem',
-      h: '1.1rem',
-    },
-    {
-      x: '97%',
-      delay: '520ms',
-      dur: '2400ms',
-      drift: '14px',
-      rot: '-250deg',
-      tone: 'white',
-      w: '.48rem',
-      h: '.78rem',
-    },
-    {
-      x: '7%',
-      delay: '560ms',
-      dur: '2200ms',
-      drift: '22px',
-      rot: '-320deg',
-      tone: 'secondary',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '17%',
-      delay: '640ms',
-      dur: '2500ms',
-      drift: '-20px',
-      rot: '300deg',
-      tone: 'gold',
-      w: '.3rem',
-      h: '1.2rem',
-    },
-    {
-      x: '35%',
-      delay: '580ms',
-      dur: '2350ms',
-      drift: '24px',
-      rot: '-280deg',
-      tone: 'white',
-      w: '.48rem',
-      h: '.78rem',
-    },
-    {
-      x: '53%',
-      delay: '700ms',
-      dur: '2600ms',
-      drift: '-22px',
-      rot: '330deg',
-      tone: 'gold',
-      w: '.5rem',
-      h: '.5rem',
-    },
-    {
-      x: '71%',
-      delay: '610ms',
-      dur: '2250ms',
-      drift: '18px',
-      rot: '-310deg',
-      tone: 'white',
-      w: '.3rem',
-      h: '1.15rem',
-    },
-    {
-      x: '87%',
-      delay: '760ms',
-      dur: '2550ms',
-      drift: '-26px',
-      rot: '280deg',
-      tone: 'secondary',
-      w: '.5rem',
-      h: '.7rem',
-    },
-    {
-      x: '24%',
-      delay: '820ms',
-      dur: '2150ms',
-      drift: '16px',
-      rot: '-350deg',
-      tone: 'team',
-      w: '.3rem',
-      h: '1.25rem',
-    },
-    {
-      x: '66%',
-      delay: '860ms',
-      dur: '2400ms',
-      drift: '-18px',
-      rot: '310deg',
-      tone: 'gold',
-      w: '.48rem',
-      h: '.78rem',
-    },
-  ] as const;
+  import {
+    LOTTERY_SPARKS as SPARKS,
+    LOTTERY_CONFETTI as CONFETTI,
+  } from './hot-seat-awards-night-fx.js';
 
   const TOTAL_LAMPS = [0, 1, 2, 3, 4, 5, 6, 7, 8] as const;
 
@@ -353,7 +74,9 @@
 
   const spotlightColors = $derived(spotlight === null ? null : teamColorsOf(spotlight.teamId));
   const spotlightIdentity = $derived(
-    spotlight === null ? null : identityFor(spotlight.teamId, spotlight.displayName),
+    spotlight === null
+      ? null
+      : identityForTeam(spotlight.teamId, teamById.get(spotlight.teamId), spotlight.displayName),
   );
   const spotlightOwnerTeam = $derived(
     spotlight === null ? null : (teamById.get(spotlight.ownerTeamId) ?? null),
@@ -361,8 +84,9 @@
   const spotlightOwnerIdentity = $derived(
     spotlight === null
       ? null
-      : identityFor(
+      : identityForTeam(
           spotlight.ownerTeamId,
+          spotlightOwnerTeam,
           spotlightOwnerTeam?.displayName ?? spotlight.ownerTeamId,
         ),
   );
@@ -456,25 +180,6 @@
     return 'Lottery night';
   });
 
-  function identityFor(teamId: FranchiseId, fallbackName: string) {
-    const team = teamById.get(teamId);
-    if (team !== undefined) return teamIdentityOf(team);
-    const cleaned = fallbackName
-      .replace(/[^A-Za-z]/g, '')
-      .slice(0, 3)
-      .toUpperCase();
-    return {
-      teamId,
-      abbreviation: cleaned || teamId.slice(0, 3).toUpperCase(),
-      colors: teamColorsOf(teamId),
-    };
-  }
-
-  function movementDir(movement: number): 'up' | 'down' | 'flat' {
-    if (movement > 0) return 'up';
-    if (movement < 0) return 'down';
-    return 'flat';
-  }
 </script>
 
 <section class="hs-lottery" aria-label="Draft lottery">

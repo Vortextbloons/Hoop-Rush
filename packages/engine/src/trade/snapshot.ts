@@ -11,6 +11,7 @@ import {
   tradeLeagueSnapshotSchema,
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../sim/rng.ts';
+import { clamp, compareIds } from '../domain/math.ts';
 import { fairSalaryDollarsFor, tradeSeasonKey } from './valuation.ts';
 
 export interface TradeSnapshotProspect {
@@ -61,15 +62,7 @@ function seasonStartYear(seasonKey: string): number {
   return year;
 }
 
-function compareIds(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
-}
 
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
 
 function protectionForRoll(roll: number): PickProtection {
   if (roll < 0.55) return 'unprotected';

@@ -19,9 +19,8 @@ import {
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 
-export function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
+import { clamp } from '../../domain/math.ts';
+export { clamp };
 
 const RATING_LABELS: Record<string, string> = {
   insideScoring: 'Interior scoring',

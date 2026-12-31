@@ -24,6 +24,7 @@ import {
 } from '@hoop-rush/data-contracts';
 import { assignProgressionTrajectory, progressionSummaryOf } from '../../progression/index.ts';
 import { archetypeLabelFor, shadesOfCompsFor } from '../../draft-lab/scouting.ts';
+import { clamp, round1, round2 } from '../../domain/math.ts';
 import { createRng } from '../../sim/rng.ts';
 import { progressionTrajectoryForArc } from '../../prospect-gen/adapters.ts';
 import {
@@ -188,18 +189,6 @@ function buildProspectBody(input: {
   }
   if (input.isUnicorn && input.primaryPosition === 'C') playable.add('PF');
   return { heightInches: height, weightLbs, playablePositions: [...playable].sort() };
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
-function round2(value: number): number {
-  return Math.round(value * 100) / 100;
 }
 
 function clampRating(value: number): number {

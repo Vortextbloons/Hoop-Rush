@@ -1772,6 +1772,10 @@
 
     .hs-ceremony-cutout {
       order: -1;
+      /* Explicit width: the mobile winner grid centers items, so this div
+         shrink-wraps its content — and the portrait inside sizes at
+         width:100% of it, collapsing to nothing without a real box. */
+      width: min(11rem, 62vw);
       height: 9.5rem;
       margin-bottom: 0;
     }

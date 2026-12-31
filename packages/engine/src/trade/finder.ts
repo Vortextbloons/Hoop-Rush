@@ -11,6 +11,7 @@ import {
   hex32,
   tradeOfferSchema,
 } from '@hoop-rush/data-contracts';
+import { compareIds } from '../domain/math.ts';
 import { evaluateTeamTradeSide } from './gm.ts';
 import { validateTrade } from './legality.ts';
 import {
@@ -83,12 +84,6 @@ interface CandidateOffer {
   readonly offer: TradeOffer;
   readonly score: number;
   readonly shopAssetCount: number;
-}
-
-function compareIds(left: string, right: string): number {
-  if (left < right) return -1;
-  if (left > right) return 1;
-  return 0;
 }
 
 function roundValue(value: number): number {

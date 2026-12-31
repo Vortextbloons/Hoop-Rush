@@ -25,6 +25,7 @@
   import HotSeatTeamSheet from './HotSeatTeamSheet.svelte';
   import { useHotSeatController } from './hot-seat-context.js';
   import { defaultLeagueSection, type LeagueSection } from './hot-seat-league.ts';
+  import { teamMapOf, teamOf } from './hot-seat-presentation-teams.js';
   import { revealTabPanel } from './hot-seat-motion.js';
 
   /**
@@ -67,7 +68,7 @@
   const standingsLoading = $derived(controller.queryLoading['standings'] === true);
   const standingsError = $derived(controller.queryErrors['standings'] ?? null);
   const teamById = $derived(
-    new Map<string, HotSeatTeam>(run.teams.map((team) => [team.teamId, team])),
+    teamMapOf(run.teams),
   );
   const latestPlayoffs = $derived(run.playoffs ?? run.history.at(-1)?.playoffs ?? null);
   const playoffsLive = $derived(
@@ -169,18 +170,6 @@
     readonly boxScore: readonly HotSeatGameBoxScoreLine[] | null;
   } | null>(null);
 
-  function teamOf(teamId: string): HotSeatTeam {
-    return (
-      teamById.get(teamId) ?? {
-        teamId: teamId as HotSeatTeam['teamId'],
-        displayName: teamId,
-        abbreviation: teamId.slice(0, 3).toUpperCase(),
-        conference: 'west',
-        gmPersonality: 'balanced',
-      }
-    );
-  }
-
   function handleSeriesSelect(entry: BracketSeries): void {
     selectedSeriesId = entry.seriesId;
   }
@@ -193,8 +182,8 @@
       playoffSummaryByKey.get(`${series.seriesId}|${String(game.gameOrdinal)}`) ??
       null;
     boxModal = {
-      awayTeam: teamOf(game.awayTeamId),
-      homeTeam: teamOf(game.homeTeamId),
+      awayTeam: teamOf(teamById, game.awayTeamId),
+      homeTeam: teamOf(teamById, game.homeTeamId),
       awayPoints: summary?.awayPoints ?? game.awayPoints,
       homePoints: summary?.homePoints ?? game.homePoints,
       overtimePeriods: summary?.overtimePeriods ?? 0,
@@ -278,7 +267,8 @@
                 <Panel as="section" padding="md" class="hs-glass hs-enter-fast grid gap-3">
                   <div class="flex flex-wrap items-center justify-between gap-2">
                     <h3 class="m-0 font-display text-xl font-extrabold uppercase">
-                      {teamOf(selectedSeries.highTeamId).abbreviation} vs {teamOf(
+                      {teamOf(teamById, selectedSeries.highTeamId).abbreviation} vs {teamOf(
+                        teamById,
                         selectedSeries.lowTeamId,
                       ).abbreviation} · Round {selectedSeries.round}
                     </h3>
