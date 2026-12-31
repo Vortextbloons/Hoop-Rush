@@ -1,5 +1,5 @@
 import type { GameTapeEvent, GameTapeStatLine, GameTapeTrip, GameResult, GameSimulationInput } from '@hoop-rush/data-contracts';
-import { simulateGame, type GameObservers } from './game.ts';
+import { simulateGame, type GameObservers, type GameSimulationOptions } from './game.ts';
 import type { EngineContext } from './kernel.ts';
 
 const LINE_LENGTH = 15;
@@ -20,7 +20,11 @@ export interface RecordedGameOutput {
   result: GameResult;
   tape: GameTapeEvent[];
 }
-export function simulateRecordedGame(input: GameSimulationInput, context: EngineContext): RecordedGameOutput {
+export function simulateRecordedGame(
+  input: GameSimulationInput,
+  context: EngineContext,
+  options?: GameSimulationOptions,
+): RecordedGameOutput {
   const tape: GameTapeEvent[] = [];
   let previousHome = emptyLines();
   let previousAway = emptyLines();
@@ -58,6 +62,6 @@ export function simulateRecordedGame(input: GameSimulationInput, context: Engine
       index += 1;
     },
   };
-  const result = simulateGame(input, context, observers);
+  const result = simulateGame(input, context, observers, options);
   return { result, tape };
 }

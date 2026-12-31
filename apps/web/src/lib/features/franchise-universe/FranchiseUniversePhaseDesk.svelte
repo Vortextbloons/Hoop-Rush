@@ -2,7 +2,6 @@
   import type { UniverseState } from '@hoop-rush/data-contracts';
   import { ArrowRight } from '@lucide/svelte';
   import Button from '#lib/components/ui/Button.svelte';
-  import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import { useUniverseController } from './universe-context.js';
   import FranchiseUniverseProgressionPanel from './FranchiseUniverseProgressionPanel.svelte';
   import { clockLabelForRun, phaseLabel, seasonLoopSteps, showsOwnerPressure, userTeamOf, variantOfRun } from './universe-presentation.js';
@@ -112,9 +111,6 @@
     <strong class="hs-phase-side-year text-[var(--hs-ink)] font-display font-extrabold tabular-nums"
       >{run.seasonKey.replace('-', '–')}</strong
     >
-    <div class="hs-phase-steps hs-phase-rail">
-      <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
-    </div>
   </div>
 </section>
 
@@ -212,11 +208,6 @@
     letter-spacing: -0.01em;
   }
 
-  .hs-phase-steps {
-    padding-top: 0.15rem;
-    min-width: 0;
-  }
-
   /* Phones: the desk's desktop padding/type would eat most of the width;
      actions go full-width so the one job of the screen is thumb-sized. */
   @media (max-width: 759px) {
@@ -281,9 +272,6 @@
     }
     .hs-phase-side-count {
       font-size: 0.889rem;
-    }
-    .hs-phase-steps {
-      padding-top: 0.183rem;
     }
   }
 </style>

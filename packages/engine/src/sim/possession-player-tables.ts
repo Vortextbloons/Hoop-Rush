@@ -336,10 +336,15 @@ export function buildShotVariants(
       for (const action of ACTION_TYPES) {
         for (const zone of SHOT_ZONES) {
           const index = (playerIndex * 7 + ACTION_TYPES.indexOf(action)) * 5 + SHOT_ZONES.indexOf(zone);
-          const values = shotComponents(player, profile, zone, action, prep.spacing, anchor, variants[variant]?.(player), penalty);
+          const effectivePenalty = prep.interactionPass ? 0 : penalty;
+          const values = shotComponents(player, profile, zone, action, prep.spacing, anchor, variants[variant]?.(player), effectivePenalty);
           for (let component = 0; component < 7; component += 1) {
             const array = arrays[component];
-            if (array !== undefined) array[index] = values[component] ?? 0;
+            if (array === undefined) continue;
+            array[index] =
+              component === 3 && prep.interactionPass
+                ? (prep.spacingBonusByShooter?.[playerIndex]?.[SHOT_ZONES.indexOf(zone)] ?? values[component] ?? 0)
+                : (values[component] ?? 0) - (component === 5 && prep.interactionPass ? C.interaction.leagueMakeOffset : 0);
           }
         }
       }

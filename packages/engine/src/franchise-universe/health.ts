@@ -12,6 +12,7 @@ import {
   type UniverseTrainingStaffQuality,
 } from '@hoop-rush/data-contracts';
 import {
+  LEAGUE_INJURY_SEVERITY_BOUNDS,
   leagueInjuryFrequencyScale,
   leagueInjuryProbability,
   leagueLoadProfile,
@@ -25,6 +26,7 @@ import { minutesBaselineOf } from '../league/rotation.ts';
 import { progressionSummaryOf } from '../progression/index.ts';
 import type { Rng } from '../sim/rng.ts';
 import { injuryRiskMultiplier } from './prospect-identity.ts';
+import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
 import { clamp, round2 } from './util.ts';
 
 export const UNIVERSE_IN_GAME_INJURY_SHARE = 0.22;
@@ -101,11 +103,42 @@ const RETURN_PLAN_BY_SEVERITY: Readonly<
   'season-ending': { games: 4, minutesFraction: 0.55, rust: 42 },
 };
 
-export function universeHealthSettingsOf(state: Pick<UniverseState, 'healthSettings'>): UniverseHealthSettings {
+/**
+ * Health view over the run rules: injury frequency is owned by Universe
+ * Settings (the legacy healthSettings value is only a synced mirror read
+ * for pre-settings saves), while training staff quality stays here.
+ */
+export function universeHealthSettingsOf(state: Pick<UniverseState, 'healthSettings' | 'universeSettings'>): UniverseHealthSettings {
   return {
-    injuryFrequency: state.healthSettings?.injuryFrequency ?? UNIVERSE_DEFAULT_HEALTH_SETTINGS.injuryFrequency,
+    injuryFrequency: resolveUniverseSettings(state).values.injuryFrequency,
     trainingStaffQuality: state.healthSettings?.trainingStaffQuality ?? UNIVERSE_DEFAULT_HEALTH_SETTINGS.trainingStaffQuality,
   };
+}
+
+/** Extra severity multiplier for a severity slider position (0.35× / 1× / 2.5× stops). */
+export function universeInjurySeverityMultiplier(value: number): number {
+  return interpolateUniverseSlider(value, 0.35, 1, 2.5);
+}
+
+/** Game-strain multiplier for a fatigue slider position (value / 50). */
+export function universeFatigueStrainScale(value: number): number {
+  return value / 50;
+}
+
+/**
+ * Move a sampled games-missed total toward its severity band's minimum
+ * (slider below 50) or maximum (above 50) by |value − 50| / 50, rounding
+ * once. The sampled result (staff/training included) is preserved exactly
+ * at 50, and season-ending injuries are never shortened.
+ */
+export function universeInjuryGamesForDurationSetting(gamesOut: number, severity: UniverseInjurySeverity, value: number): number {
+  if (severity === 'season-ending') return gamesOut;
+  const slider = clamp(Math.round(value), 0, 100);
+  if (slider === 50) return gamesOut;
+  const [minGames, maxGames] = LEAGUE_INJURY_SEVERITY_BOUNDS[severity];
+  const share = Math.abs(slider - 50) / 50;
+  const target = slider < 50 ? minGames : maxGames;
+  return clamp(Math.round(gamesOut + (target - gamesOut) * share), minGames, maxGames);
 }
 
 export function universeTrainingIntensityOf(state: Pick<UniverseState, 'coaching'>): UniverseTrainingIntensity {
@@ -295,11 +328,17 @@ export function sampleUniverseInjury(
 ): UniverseInjurySample {
   const training = universeTrainingProfileOf(input.state, input.teamControlled !== false, input.trainingIntensity);
   const durability = universeDurabilityProfile(input.player);
+  const settings = resolveUniverseSettings(input.state).values;
+  // Severity multiplies the existing durability×training result; the league
+  // sampler still applies its final [0.35, 2.5] bounds. Duration samples
+  // today's outcome first (staff/training included), then the duration
+  // rule moves games missed within the severity band — exact at 50.
   const outcome = sampleLeagueInjuryOutcome(rng, {
-    severityScale: training.severityScale * durability.severityScale,
+    severityScale: training.severityScale * durability.severityScale * universeInjurySeverityMultiplier(settings.injurySeverity),
     durationScale: training.durationScale,
     seasonEndingGames: UNIVERSE_MAX_INJURY_GAMES,
   });
+  const durationAdjustedGames = universeInjuryGamesForDurationSetting(outcome.gamesOut, outcome.severity, settings.injuryDuration);
   let careerEnding = false;
   if (outcome.seasonEnding) {
     let chance = 0.06;
@@ -318,7 +357,7 @@ export function sampleUniverseInjury(
   }
   return {
     severity: outcome.severity,
-    gamesOut: outcome.gamesOut,
+    gamesOut: durationAdjustedGames,
     seasonEnding: outcome.seasonEnding,
     ...(careerEnding ? { careerEnding: true } : {}),
     label: outcome.label,

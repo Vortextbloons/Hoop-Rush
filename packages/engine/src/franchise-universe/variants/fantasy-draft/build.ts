@@ -23,7 +23,8 @@ import type {
   UniverseHistoricalSeason,
   UniverseHistoricalTeam,
 } from '../../variants/hot-seat/scenarios/types.ts';
-import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
+import { createUniverseBaseState, type UniverseInitialTeam } from '../../state.ts';
+import { resolveUniverseSettingsForSetup } from '../../universe-settings.ts';
 import { compareIds } from '../../util.ts';
 
 /**
@@ -227,6 +228,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
   }
 
   const takenNames = new Set<string>(pool.map((entry) => entry.candidate.displayName));
+  const settings = resolveUniverseSettingsForSetup(setup);
   const players: UniversePlayer[] = [];
   const rosteredIds = new Set<string>();
   const careerArcs = buildCareerArcIndex(catalog);
@@ -239,7 +241,7 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
       seasonKey: season.seasonKey,
       runSeed,
       specs: [],
-      ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+      historyDrift: settings.historyDrift,
       ...(careerArc === undefined ? {} : { careerArc }),
     });
   };
@@ -294,7 +296,8 @@ export function buildFantasyDraftState(input: BuildFantasyDraftStateInput): Fant
     userTeamId,
     teams: initialTeams,
     players,
-    healthSettings: universeHealthSettingsForSetup(setup.injuryFrequency),
+    healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
+    universeSettings: settings,
   });
   const withFreeAgents: UniverseState = { ...base, freeAgentPlayers };
   // The variant field is owned by the MyNBA setup contract; attach it

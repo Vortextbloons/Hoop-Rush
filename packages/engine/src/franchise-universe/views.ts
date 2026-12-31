@@ -155,7 +155,6 @@ export function regularSeasonPacingOf(state: UniverseState): {
   readonly beforeDeadline: boolean;
   readonly atLastChance: boolean;
   readonly afterDeadline: boolean;
-  readonly simTenStep: number;
 } {
   const totalGames = 82;
   const gamesPlayed = state.season.completedRegularSlots;
@@ -167,7 +166,6 @@ export function regularSeasonPacingOf(state: UniverseState): {
   const beforeDeadline = isRegular && gamesPlayed < lastOpenTradeGame;
   const atLastChance = isRegular && gamesPlayed === lastOpenTradeGame;
   const afterDeadline = isRegular && gamesPlayed >= deadlineGame;
-  const simTenStep = beforeDeadline ? Math.min(10, gamesLeftToLastChance) : afterDeadline ? Math.min(10, gamesLeftToSeasonEnd) : 0;
   return {
     gamesPlayed,
     totalGames,
@@ -178,7 +176,6 @@ export function regularSeasonPacingOf(state: UniverseState): {
     beforeDeadline,
     atLastChance,
     afterDeadline,
-    simTenStep,
   };
 }
 

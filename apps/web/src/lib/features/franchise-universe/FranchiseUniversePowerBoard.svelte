@@ -1040,9 +1040,6 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.35fr);
     gap: 0;
     overflow: hidden;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.45rem;
-    background: rgb(10 12 17 / 0.5);
   }
   .hs-card-mid > span {
     min-width: 0;

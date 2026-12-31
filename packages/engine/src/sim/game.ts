@@ -96,6 +96,7 @@ function simulatePreparedGame(
   context: EngineContext,
   observers?: GameObservers,
   preps?: [TeamPrep, TeamPrep],
+  interactionPass = true,
 ): GameResult {
   const rng = context.rngFactory(input.seed);
   const profile = input.profile;
@@ -104,6 +105,7 @@ function simulatePreparedGame(
   const state = createGameState();
   const tripContext = createTripContext(rng, recorder, state, profile, teams, undefined, preps, {
     talentCompression: LEAGUE_TALENT_COMPRESSION,
+    interactionPass,
   });
   tripContext.externalRng = context.rngFactory !== createRng;
   const { overtimePeriods, winner } = playFixedFivePeriods(rng, recorder, state, tripContext, observers);
@@ -135,10 +137,23 @@ function simulatePreparedGame(
   return result;
 }
 
-export function simulateGame(input: GameSimulationInput, context: EngineContext, observers?: GameObservers): GameResult {
-  return simulatePreparedGame(input, context, observers);
+export interface GameSimulationOptions {
+  /** Basketball interaction pass; fixed-five duel modes opt out to keep seeded series/receipts stable. */
+  interactionPass?: boolean;
 }
-export function createGameBatchSimulator(context: EngineContext): (input: GameSimulationInput, observers?: GameObservers) => GameResult {
+export function simulateGame(
+  input: GameSimulationInput,
+  context: EngineContext,
+  observers?: GameObservers,
+  options?: GameSimulationOptions,
+): GameResult {
+  return simulatePreparedGame(input, context, observers, undefined, options?.interactionPass !== false);
+}
+export function createGameBatchSimulator(
+  context: EngineContext,
+  options?: GameSimulationOptions,
+): (input: GameSimulationInput, observers?: GameObservers) => GameResult {
+  const interactionPass = options?.interactionPass !== false;
   const profiles = new WeakMap<GameSimulationInput['profile'], WeakMap<SimulationTeam['players'], TeamPrep>>();
   return (input, observers) => {
     let teams = profiles.get(input.profile);
@@ -149,11 +164,11 @@ export function createGameBatchSimulator(context: EngineContext): (input: GameSi
     const preps = [input.home, input.away].map((team) => {
       let prep = teams.get(team.players);
       if (prep === undefined) {
-        prep = prepareTeam(team, input.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION });
+        prep = prepareTeam(team, input.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION, interactionPass });
         teams.set(team.players, prep);
       }
       return prep;
     }) as [TeamPrep, TeamPrep];
-    return simulatePreparedGame(input, context, observers, preps);
+    return simulatePreparedGame(input, context, observers, preps, interactionPass);
   };
 }

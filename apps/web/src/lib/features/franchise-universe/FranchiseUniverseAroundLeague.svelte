@@ -606,10 +606,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.6rem;
-    padding: 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.15rem 0.1rem;
   }
   .hs-wire-composer-label {
     display: block;
@@ -659,10 +656,7 @@
     display: flex;
     align-items: flex-start;
     gap: 0.65rem;
-    padding: 0.6rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.3rem 0.1rem;
   }
   .hs-wire-skeleton-avatar {
     display: block;

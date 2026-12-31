@@ -113,13 +113,14 @@ export function _buildCachedTeamTables(
   const shotStart = _restScratchWriter.length;
   const shotBuf = _restScratchWriter.buffer;
   const spacingBonus = (prep.spacing - 0.5) * C.spacingBonusScale;
+  const gravity = prep.interactionPass ? prep.spacingBonusByShooter : null;
   const twoPointStart = 0;
   const threePointStart = 3;
   for (let playerIndex = 0; playerIndex < count; playerIndex += 1) {
     const player = team.players[playerIndex];
     if (player === undefined) continue;
     const anchor = prep.twoPointAnchor.get(keyOf(player)) ?? null;
-    const penalty = prep.volumePenalty.get(keyOf(player)) ?? 0;
+    const penalty = prep.interactionPass ? 0 : (prep.volumePenalty.get(keyOf(player)) ?? 0);
     const baseData = _shotBaseDataForPlayer(player, profile, anchor, penalty);
     const offset = playerIndex * perPlayerCells;
     for (let component = 0; component < 7; component += 1) {
@@ -127,21 +128,31 @@ export function _buildCachedTeamTables(
       const dst1 = dst0 + 7 * cellCount;
       const srcBase = component * perPlayerCells;
       if (component === 3) {
+        const shooterGravity = gravity?.[playerIndex];
         for (let actionIndex = 0; actionIndex < actionCount; actionIndex += 1) {
           const aOff = actionIndex * zoneCount;
           for (let zoneIndex = twoPointStart; zoneIndex < threePointStart; zoneIndex += 1) {
-            shotBuf[dst0 + aOff + zoneIndex] = spacingBonus;
-            shotBuf[dst1 + aOff + zoneIndex] = spacingBonus;
+            const value = shooterGravity?.[zoneIndex] ?? spacingBonus;
+            shotBuf[dst0 + aOff + zoneIndex] = value;
+            shotBuf[dst1 + aOff + zoneIndex] = value;
           }
           for (let zoneIndex = threePointStart; zoneIndex < zoneCount; zoneIndex += 1) {
-            shotBuf[dst0 + aOff + zoneIndex] = 0;
-            shotBuf[dst1 + aOff + zoneIndex] = 0;
+            const value = shooterGravity?.[zoneIndex] ?? 0;
+            shotBuf[dst0 + aOff + zoneIndex] = value;
+            shotBuf[dst1 + aOff + zoneIndex] = value;
           }
         }
       } else {
         const slice = baseData.subarray(srcBase, srcBase + perPlayerCells);
         shotBuf.set(slice, dst0);
         shotBuf.set(slice, dst1);
+        if (component === 5 && prep.interactionPass) {
+          const leagueOffset = C.interaction.leagueMakeOffset;
+          for (let cell = 0; cell < perPlayerCells; cell += 1) {
+            shotBuf[dst0 + cell] = (shotBuf[dst0 + cell] ?? 0) - leagueOffset;
+            shotBuf[dst1 + cell] = (shotBuf[dst1 + cell] ?? 0) - leagueOffset;
+          }
+        }
       }
     }
   }

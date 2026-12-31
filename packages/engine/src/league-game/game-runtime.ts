@@ -333,7 +333,7 @@ export class RotationRuntime {
       SHARED_PREP_CACHE.set(sharedKey, prep);
     }
     if (prep === undefined) {
-      const rawPrep = prepareTeam(team, this.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION });
+      const rawPrep = prepareTeam(team, this.profile, { talentCompression: LEAGUE_TALENT_COMPRESSION, interactionPass: true });
       prep = applyFullCourtTacticsToPrep(rawPrep, players, this.profile, this.tactics, this.opponentDefense, this.hierarchy);
       markTeamPrepContentStable(prep, prep === rawPrep ? '' : tacticsKey);
       SHARED_PREP_CACHE.set(sharedKey, prep);

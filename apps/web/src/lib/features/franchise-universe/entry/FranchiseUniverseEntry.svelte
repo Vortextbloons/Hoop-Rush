@@ -5,17 +5,19 @@
     ArrowRight,
     Building2,
     Check,
+    ChevronRight,
     Clock3,
     Dices,
     Flame,
     Layers3,
     Search,
     ShieldCheck,
+    SlidersHorizontal,
     Star,
     Trophy,
     Users,
   } from '@lucide/svelte';
-  import { franchiseAbbreviation, type UniverseDestinyMode, type UniverseSetup } from '@hoop-rush/data-contracts';
+  import { franchiseAbbreviation, type UniverseSettings, type UniverseSetup } from '@hoop-rush/data-contracts';
   import { staticAsset } from '#lib/asset-url.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import DraftActionBar from '#lib/components/basketball/draft/DraftActionBar.svelte';
@@ -40,14 +42,16 @@
   import {
     canStartFranchiseRun,
     defaultSeasonSelectionFor,
+    defaultUniverseSettings,
     featuredDetailFor,
     featuredTeamFor,
     filterUniverseTeams,
     firstTeamIdForSeason,
     franchiseFeaturedTeamFor,
     hasCustomSaveNameInput,
+    historyDriftLabelFor,
     universeFeaturedTeamFor,
-    injuryFrequencyFromPreset,
+    universeSettingsChangedCount,
     previewSaveNameFor,
     sameUniverseSetupTeam,
     selectedTeamFor,
@@ -56,10 +60,10 @@
     teamNameHintForSetup,
     teamsForSeason,
     VARIANT_CARDS,
-    withDestinyForSetup,
-    withInjuryFrequencyForSetup,
+    withUniverseSettingsForSetup,
     type UniverseVariantTeams,
   } from './universe-entry-model.js';
+  import FranchiseUniverseUniverseSettingsDialog from '../FranchiseUniverseUniverseSettingsDialog.svelte';
   import { UNIVERSE_KINDS, UNIVERSE_KIND_BLURBS, UNIVERSE_KIND_LABELS, resolveSaveName, validateUniverseSetup } from './universe-setup.js';
   import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
@@ -70,11 +74,11 @@
 
   let variant = $state<UniverseKind>(untrack(() => initialVariant) ?? 'franchise');
   let saveName = $state('');
-  /** Injury-frequency preset seeded into new runs ('' = league default). */
-  let injuryPreset = $state('');
-  const injuryFrequency = $derived(injuryFrequencyFromPreset(injuryPreset));
-  /** Destiny dial seeded into new runs: how strongly real careers anchor to history. */
-  let destinyMode = $state<UniverseDestinyMode>('alternate-timeline');
+  /** Pending Universe Settings for the next save; discarded when setup is left. */
+  let pendingUniverseSettings = $state<UniverseSettings>(defaultUniverseSettings());
+  let universeSettingsOpen = $state(false);
+  const universeSettingsChanged = $derived(universeSettingsChangedCount(pendingUniverseSettings));
+  const historyDriftLabel = $derived(historyDriftLabelFor(pendingUniverseSettings.historyDrift));
   let startError = $state<string | null>(null);
 
   // Franchise picker state (season/team from listStartingSeasons).
@@ -168,7 +172,7 @@
   async function handleStart(rawSetup: unknown, nameOverride?: string, teamNameHint?: string): Promise<void> {
     startError = null;
     if (controller.busy) return;
-    const withOptions = withDestinyForSetup(withInjuryFrequencyForSetup(rawSetup, injuryFrequency), destinyMode);
+    const withOptions = withUniverseSettingsForSetup(rawSetup, pendingUniverseSettings);
     const validated = validateUniverseSetup(withOptions);
     if (!validated.ok) {
       startError = `Finish the setup above before starting — ${validated.message}`;
@@ -364,18 +368,35 @@
     </header>
 
     <div class="fu-options">
-      <Select
-        label="Injury frequency"
-        value={injuryPreset}
+      <button
+        type="button"
+        class="fu-settings-trigger"
         disabled={controller.busy}
-        hint="Seeded at tip-off; tune anytime in the Locker Room."
-        onchange={(event) => (injuryPreset = event.currentTarget.value)}
+        aria-haspopup="dialog"
+        onclick={() => (universeSettingsOpen = true)}
       >
-        <option value="">League default (55)</option>
-        <option value="55">Arcade (55)</option>
-        <option value="100">Standard (100)</option>
-        <option value="150">Max (150)</option>
-      </Select>
+        <span class="fu-settings-trigger-icon" aria-hidden="true">
+          <SlidersHorizontal size={17} />
+        </span>
+        <span class="fu-settings-trigger-copy">
+          <span class="fu-settings-trigger-kicker hs-type-label font-bold uppercase">Universe settings</span>
+          <strong>
+            {universeSettingsChanged === 0
+              ? 'Default rules'
+              : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} changed`}
+          </strong>
+          <span class="fu-settings-trigger-sub">
+            {historyDriftLabel} · Injuries {pendingUniverseSettings.injuryFrequency}% · Offers {pendingUniverseSettings.incomingTradeOffers === 50
+              ? 'normal'
+              : pendingUniverseSettings.incomingTradeOffers === 0
+                ? 'quiet'
+                : pendingUniverseSettings.incomingTradeOffers === 100
+                  ? 'up to 4×'
+                  : 'custom'}
+          </span>
+        </span>
+        <ChevronRight size={17} class="fu-settings-trigger-chevron" aria-hidden="true" />
+      </button>
       <SegmentedControl
         label="Sim style"
         value={controller.simPreference}
@@ -385,19 +406,6 @@
         ]}
         onchange={(next) => controller.setSimPreference(next)}
       />
-      <SegmentedControl
-        label="Destiny dial — real-player careers"
-        value={destinyMode}
-        options={[
-          { value: 'true-history', label: 'True History' },
-          { value: 'alternate-timeline', label: 'Alternate Timeline' },
-          { value: 'wild-card', label: 'Wild Card' },
-        ]}
-        onchange={(next) => (destinyMode = next)}
-      />
-      <p class="hs-body m-0">
-        True History follows real career arcs. Alternate Timeline blends them with chance. Wild Card rolls fresh dice for everyone.
-      </p>
     </div>
 
     <div class="fu-stage-body">
@@ -641,6 +649,18 @@
   {/if}
 
   <FranchiseUniverseSaveList {controller} />
+
+  <FranchiseUniverseUniverseSettingsDialog
+    open={universeSettingsOpen}
+    onOpenChange={(open) => (universeSettingsOpen = open)}
+    values={pendingUniverseSettings}
+    mode="setup"
+    busy={controller.busy}
+    onApply={(draftValues) => {
+      pendingUniverseSettings = { ...draftValues };
+      return { ok: true };
+    }}
+  />
 </div>
 
 <style>
@@ -1196,6 +1216,91 @@
     .fu-options {
       grid-template-columns: minmax(14rem, 1fr) auto;
     }
+  }
+
+  .fu-settings-trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
+    width: 100%;
+    min-height: 3.6rem;
+    padding: 0.55rem 0.7rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.45rem;
+    background:
+      radial-gradient(80% 120% at 0% 0%, color-mix(in oklab, var(--fu-accent) 13%, transparent), transparent 70%), rgb(243 241 235 / 0.03);
+    color: var(--hs-ink);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease,
+      transform 150ms ease;
+  }
+
+  .fu-settings-trigger:hover:not(:disabled) {
+    border-color: color-mix(in oklab, var(--fu-accent) 55%, var(--hs-line));
+    transform: translateY(-1px);
+  }
+
+  .fu-settings-trigger:focus-visible {
+    outline: 2px solid var(--fu-accent);
+    outline-offset: 2px;
+  }
+
+  .fu-settings-trigger:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+
+  .fu-settings-trigger-icon {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 2.4rem;
+    height: 2.4rem;
+    border: 1px solid color-mix(in oklab, var(--fu-accent) 36%, var(--hs-line));
+    border-radius: 0.4rem;
+    background: color-mix(in oklab, var(--fu-accent) 11%, var(--hs-surface-2));
+    color: var(--fu-accent);
+  }
+
+  .fu-settings-trigger-copy {
+    display: grid;
+    gap: 0.08rem;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .fu-settings-trigger-kicker {
+    color: var(--fu-accent);
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+  }
+
+  .fu-settings-trigger-copy strong {
+    font-family: var(--hs-font-display);
+    font-size: 1.18rem;
+    font-weight: 800;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+  }
+
+  .fu-settings-trigger-sub {
+    overflow: hidden;
+    font-size: 0.72rem;
+    font-weight: 600;
+    line-height: 1.3;
+    color: var(--hs-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .fu-settings-trigger :global(.fu-settings-trigger-chevron) {
+    flex: none;
+    color: var(--hs-muted);
   }
 
   .fu-stage-state {

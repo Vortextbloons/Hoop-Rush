@@ -628,10 +628,8 @@
     display: grid;
     gap: 0.5rem;
     min-width: 0;
-    padding: 0.75rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background: var(--hs-surface-1);
+    padding: 0.85rem 0.1rem 0.1rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-report-section-head {
     gap: 0.45rem;
@@ -665,9 +663,7 @@
     color: var(--hs-ink);
   }
   :global(.hs-report-disclosure) {
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    border-top: 1px solid var(--hs-line-soft);
   }
   :global(.hs-report-disclosure:hover) {
     border-color: var(--hs-line);

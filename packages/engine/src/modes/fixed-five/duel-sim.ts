@@ -57,7 +57,7 @@ export interface RecordedDuelGame {
 
 export function simulateRecordedDuelGame(input: DuelSimulationInput, gameNumber: number, context: EngineContext): RecordedDuelGame {
   const simulationInput = duelGameSimulationInput(input, gameNumber);
-  const { result, tape } = simulateRecordedGame(simulationInput, context);
+  const { result, tape } = simulateRecordedGame(simulationInput, context, { interactionPass: false });
   const failures = checkGameResult(result);
   if (failures.length > 0) throw new Error(`duel game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
   const homeParticipantId = duelHomeParticipantId(gameNumber);
@@ -74,7 +74,7 @@ export function simulateRecordedDuelGame(input: DuelSimulationInput, gameNumber:
 export function* duelGameEvents(input: DuelSimulationInput, context: EngineContext): Generator<DuelGameEvent, void, undefined> {
   let p1Wins = 0;
   let p2Wins = 0;
-  const simulate = createGameBatchSimulator(context);
+  const simulate = createGameBatchSimulator(context, { interactionPass: false });
   for (let gameNumber = 1; gameNumber <= 7; gameNumber += 1) {
     if (p1Wins === 4 || p2Wins === 4) break;
     const result = simulate(duelGameSimulationInput(input, gameNumber));

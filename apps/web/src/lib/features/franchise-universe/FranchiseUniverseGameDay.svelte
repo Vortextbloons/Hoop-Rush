@@ -89,10 +89,6 @@
     calendarGames,
     nextAwayTeam,
     nextHomeTeam,
-    nextMonth,
-    monthTargetSlot,
-    monthCappedByDeadline,
-    simMonthRemaining,
     selectedOpponent,
     selectedUserResult,
     simLatest,
@@ -236,8 +232,6 @@
       boxScore: null,
     };
   }
-
-  const showLocalFinish = $derived(pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 0 && pacing.gamesLeftToSeasonEnd <= 10);
 </script>
 
 <div class="hs-gd grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3">
@@ -296,28 +290,20 @@
             size="sm"
             loading={controller.busy && !controller.batchSimulating}
             disabled={controller.busy || controller.batchSimulating}
-            onclick={() => void controller.advanceRegularGames(1)}
+            onclick={() => void controller.advanceRegularGame()}
           >
             <Play size={13} aria-hidden="true" /> Sim 1
           </Button>
-          {#if simMonthRemaining > 1 && nextMonth !== null}
+          {#if pacing.gamesLeftToLastChance > 1}
             <Button
               tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
-              onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
+              onclick={() => void controller.simToDeadline()}
             >
-              {nextMonth.shortLabel} ({simMonthRemaining}G{monthCappedByDeadline ? ' cap' : ''})
+              <FastForward size={13} aria-hidden="true" /> Deadline ({pacing.gamesLeftToLastChance}G)
             </Button>
           {/if}
-          <Button
-            tone="ghost"
-            size="sm"
-            disabled={controller.busy || controller.batchSimulating}
-            onclick={() => void controller.simToDeadline()}
-          >
-            Deadline ({pacing.gamesLeftToLastChance})
-          </Button>
           <Button tone="ghost" size="sm" onclick={() => controller.openFrontOffice('trade')}>
             Trade <ArrowRight size={12} aria-hidden="true" />
           </Button>
@@ -327,28 +313,18 @@
             size="sm"
             loading={controller.busy && !controller.batchSimulating}
             disabled={controller.busy || controller.batchSimulating || pacing.gamesLeftToSeasonEnd === 0}
-            onclick={() => void controller.advanceRegularGames(1)}
+            onclick={() => void controller.advanceRegularGame()}
           >
             <Play size={13} aria-hidden="true" /> Sim 1
           </Button>
-          {#if simMonthRemaining > 1 && nextMonth !== null}
+          {#if pacing.gamesLeftToSeasonEnd > 1}
             <Button
               tone="secondary"
               size="sm"
               disabled={controller.busy || controller.batchSimulating}
-              onclick={() => void controller.simRegularToSlot(monthTargetSlot)}
-            >
-              {nextMonth.shortLabel} ({simMonthRemaining}G)
-            </Button>
-          {/if}
-          {#if showLocalFinish}
-            <Button
-              tone="ghost"
-              size="sm"
-              disabled={controller.busy || controller.batchSimulating}
               onclick={() => void controller.finishRegularSeason()}
             >
-              <FastForward size={13} aria-hidden="true" /> Finish ({pacing.gamesLeftToSeasonEnd}G)
+              <FastForward size={13} aria-hidden="true" /> Season ({pacing.gamesLeftToSeasonEnd}G)
             </Button>
           {/if}
         {/if}
@@ -448,7 +424,7 @@
                       tone="primary"
                       size="sm"
                       disabled={controller.busy || controller.batchSimulating}
-                      onclick={() => void controller.advanceRegularGames(1)}
+                      onclick={() => void controller.advanceRegularGame()}
                     >
                       <Play size={14} aria-hidden="true" /> Sim next game
                     </Button>
@@ -772,7 +748,7 @@
 <style>
   .hs-gd {
     display: grid;
-    gap: 0.6rem;
+    gap: 0.5rem;
     min-width: 0;
   }
   .hs-gd :global(.season-sim-surface) {
@@ -807,8 +783,8 @@
     gap: 0.35rem;
   }
   .hs-gd-deadline {
-    gap: 0.4rem;
-    padding: 0.7rem 0.85rem;
+    gap: 0.35rem;
+    padding: 0.55rem 0.7rem;
     border: 1px solid color-mix(in oklab, var(--hs-warn) 45%, var(--hs-line));
     border-radius: var(--hs-radius-sm);
     background: rgb(240 168 58 / 0.1);
@@ -845,10 +821,8 @@
     display: grid;
     gap: 0.45rem;
     min-width: 0;
-    padding: 0.65rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.65rem 0.15rem 0.15rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   :global(.hs-gd-close-btn) {
     display: inline-grid;

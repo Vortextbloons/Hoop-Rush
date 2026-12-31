@@ -126,17 +126,21 @@ export function teammateShotWeightsFor(
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>,
   keyOf: (player: SimulationPlayer) => string,
   demandOf: (player: SimulationPlayer) => number,
+  actionFitOf?: (player: SimulationPlayer, action: ActionType) => number,
 ): TeammateShotWeights {
   const weights = teammates.map(
     (p) =>
       demandOf(p) *
-      (action === 'pickAndRollRoll'
-        ? (0.5 + p.tendencies.pickAndRollRollManRate / 50) *
-          (0.6 + 0.4 * interiorScoringScore(p)) *
-          (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1)
-        : action === 'postUp'
-          ? 0.6 + 0.4 * interiorScoringScore(p)
-          : spacingWeight(p)),
+      (actionFitOf !== undefined
+        ? actionFitOf(p, action) *
+          (action === 'pickAndRollRoll' ? (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1) : 1)
+        : action === 'pickAndRollRoll'
+          ? (0.5 + p.tendencies.pickAndRollRollManRate / 50) *
+            (0.6 + 0.4 * interiorScoringScore(p)) *
+            (positionModifiers.get(keyOf(p))?.rollMan ?? positionModifiers.get(p.playerId)?.rollMan ?? 1)
+          : action === 'postUp'
+            ? 0.6 + 0.4 * interiorScoringScore(p)
+            : spacingWeight(p)),
   );
   return { teammates, weights, pickTable: buildTrustedWeightedPickTable(weights) };
 }

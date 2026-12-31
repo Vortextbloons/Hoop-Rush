@@ -1,10 +1,12 @@
 <script lang="ts">
-  import type { UniverseState } from '@hoop-rush/data-contracts';
+  import { UNIVERSE_SETTING_DEFINITIONS, type UniverseSettings, type UniverseState } from '@hoop-rush/data-contracts';
+  import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
   import { tick } from 'svelte';
   import { CheckCircle2, RefreshCw, TriangleAlert, X } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Button from '#lib/components/ui/Button.svelte';
   import FranchiseUniverseAutomationSettingsDialog from './FranchiseUniverseAutomationSettingsDialog.svelte';
+  import FranchiseUniverseUniverseSettingsDialog from './FranchiseUniverseUniverseSettingsDialog.svelte';
   import FranchiseUniverseDraftPickTheater from './FranchiseUniverseDraftPickTheater.svelte';
   import FranchiseUniverseFrontOffice from './FranchiseUniverseFrontOffice.svelte';
   import FranchiseUniverseHistory from './FranchiseUniverseHistory.svelte';
@@ -77,10 +79,39 @@
   });
 
   const primaryAction = $derived(primaryActionFor(controller, run));
+
+  const resolvedUniverseSettings = $derived(resolveUniverseSettings(run));
+  const incomingOfferPolicyNote = $derived.by(() => {
+    const policy = universeAutomationSettingsOf(run).incomingOffers;
+    if (policy === 'decline-all')
+      return 'Staff auto-declines every incoming offer — more attempts fill the declined log, not your decisions.';
+    if (policy === 'decline-unneeded') return 'Staff declines offers that miss a roster need before you see them.';
+    return 'You review every incoming offer yourself.';
+  });
+
+  async function applyUniverseSettings(draftValues: UniverseSettings): Promise<{ ok: boolean; message?: string }> {
+    const current = resolvedUniverseSettings.values;
+    const patch: Partial<UniverseSettings> = {};
+    for (const definition of UNIVERSE_SETTING_DEFINITIONS) {
+      if (definition.editPolicy !== 'editable') continue;
+      const key = definition.key;
+      if (draftValues[key] !== current[key]) patch[key] = draftValues[key];
+    }
+    if (Object.keys(patch).length === 0) return { ok: true };
+    const ok = await controller.dispatch(
+      { type: 'set-hot-seat-universe-settings', settings: patch },
+      { busyLabel: 'Saving universe settings…' },
+    );
+    if (ok) return { ok: true };
+    return {
+      ok: false,
+      message: controller.error ?? controller.notice?.text ?? 'Those settings could not be saved. Your changes are still here — try again.',
+    };
+  }
 </script>
 
 <div
-  class="hs-hub hs-grid-safe grid w-full min-w-0 max-w-full gap-3 sm:gap-3.5 lg:gap-5"
+  class="hs-hub hs-grid-safe grid w-full min-w-0 max-w-full gap-2.5 sm:gap-3 lg:gap-3.5"
   data-scenario={run.header.scenarioId ?? variant}
   data-variant={variant}
   style={themeVarsForRun(run)}
@@ -138,6 +169,17 @@
 <FranchiseUniverseTradePopups {run} />
 <FranchiseUniverseDraftPickTheater {run} />
 <FranchiseUniverseAutomationSettingsDialog {run} open={controller.settingsOpen} onOpenChange={(open) => controller.setSettingsOpen(open)} />
+<FranchiseUniverseUniverseSettingsDialog
+  open={controller.universeSettingsOpen}
+  onOpenChange={(open) => controller.setUniverseSettingsOpen(open)}
+  values={resolvedUniverseSettings.values}
+  historyKnown={resolvedUniverseSettings.historyDriftKnown}
+  mode="save"
+  busy={controller.busy}
+  {incomingOfferPolicyNote}
+  zLayer="top"
+  onApply={applyUniverseSettings}
+/>
 
 <style>
   /* The notice is dispatch feedback, so it renders as a fixed toast instead

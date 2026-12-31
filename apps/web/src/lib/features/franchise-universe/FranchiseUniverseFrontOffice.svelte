@@ -1523,9 +1523,7 @@
   .fa-signing-chip {
     gap: 0.35rem;
     max-width: 100%;
-    border: 1px solid var(--hs-line-soft);
-    background: rgb(243 241 235 / 0.04);
-    padding: 0.14rem 0.55rem;
+    padding: 0.14rem 0.2rem;
     font-family: var(--hs-font-body);
   }
 
@@ -1784,10 +1782,7 @@
   }
   .fa-no-trade {
     min-height: 3rem;
-    padding: 0.55rem 0.85rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.4rem;
-    background: rgb(10 12 16 / 0.5);
+    padding: 0.3rem 0.15rem;
     font-size: 0.95rem;
   }
   .fa-bid-actions {
@@ -2041,9 +2036,6 @@
     gap: 0.45rem;
     min-height: 2.9rem;
     padding: 0.4rem 0.7rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.4rem;
-    background: rgb(243 241 235 / 0.04);
     letter-spacing: 0.04em;
   }
   .hs-oc-decided[data-exercise='true'] {

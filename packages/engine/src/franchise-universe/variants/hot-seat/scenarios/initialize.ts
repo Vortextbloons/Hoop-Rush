@@ -1,5 +1,6 @@
 import { universeStateSchema, type UniverseDraftAsset, type UniverseState } from '@hoop-rush/data-contracts';
-import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../../state.ts';
+import { createUniverseBaseState, type UniverseInitialTeam } from '../../../state.ts';
+import { resolveUniverseSettingsForSetup } from '../../../universe-settings.ts';
 import { compareIds } from '../../../util.ts';
 import { historicalSeasonOf, historicalSeasonKeys } from './catalog.ts';
 import { hotSeatScenarioDefinition } from './definitions.ts';
@@ -106,9 +107,14 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
+  const settings = resolveUniverseSettingsForSetup({
+    ...(input.settings === undefined ? {} : { settings: input.settings }),
+    ...(input.injuryFrequency === undefined ? {} : { injuryFrequency: input.injuryFrequency }),
+    ...(input.destiny === undefined ? {} : { destiny: input.destiny }),
+  });
   const leaguePlayers = buildScenarioPlayers(definition, season, input.runSeed, {
     careerArcs: buildCareerArcIndex(input.catalog),
-    ...(input.destiny === undefined ? {} : { destiny: input.destiny }),
+    historyDrift: settings.historyDrift,
   });
   // Custom-roster scenarios (det-2023) discard the user franchise's catalog
   // roster entirely: the rest of the league stays historical, the user team
@@ -136,7 +142,8 @@ export function createHotSeatScenarioState(input: CreateHotSeatScenarioStateInpu
     teams,
     players,
     ownerMandate: definition.mandate,
-    healthSettings: universeHealthSettingsForSetup(input.injuryFrequency),
+    healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
+    universeSettings: settings,
   });
   const withPicks = applyScenarioPickObligations(base, definition);
   return universeStateSchema.parse(withHeaderScenarioId(withPicks, definition.id));

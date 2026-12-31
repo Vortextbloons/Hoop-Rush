@@ -761,12 +761,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.5rem 0.9rem;
-    padding: 0.45rem 0.55rem 0.45rem 0.65rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.45rem;
-    background:
-      radial-gradient(70% 160% at 0% 0%, color-mix(in oklab, var(--hs-rim) 13%, transparent) 0%, transparent 64%),
-      linear-gradient(180deg, rgb(17 21 29 / 0.86), rgb(9 12 17 / 0.82));
+    padding: 0.2rem 0.1rem 0.45rem 0.1rem;
   }
   .hs-draft-viewbar-note {
     padding-right: 0.2rem;
@@ -778,11 +773,8 @@
     align-items: center;
     justify-content: space-between;
     gap: 0.7rem 1rem;
-    padding: 0.7rem 0.85rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.45rem;
-    background:
-      radial-gradient(80% 180% at 0% 50%, color-mix(in oklab, var(--hs-rim) 18%, transparent) 0%, transparent 66%), rgb(9 11 16 / 0.72);
+    padding: 0.55rem 0.1rem 0.2rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-draft-status[data-clock='user'] {
     border-color: color-mix(in oklab, var(--hs-select) 58%, var(--hs-line));
@@ -798,8 +790,6 @@
   .hs-draft-status-icon {
     width: 2.1rem;
     height: 2.1rem;
-    border: 1px solid var(--hs-line);
-    background: rgb(243 241 235 / 0.06);
   }
   .hs-draft-status[data-clock='user'] .hs-draft-status-icon {
     border-color: var(--hs-select);
@@ -832,8 +822,7 @@
   }
   .hs-draft-status-next {
     gap: 0.3rem;
-    padding: 0.24rem 0.55rem;
-    border: 1px solid var(--hs-line);
+    padding: 0.15rem 0.2rem;
     line-height: 1.2;
   }
   .hs-draft-status-next strong {
@@ -844,10 +833,7 @@
     display: inline-flex;
     align-items: center;
     gap: 0.4rem;
-    padding: 0.24rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 999px;
-    background: rgb(243 241 235 / 0.035);
+    padding: 0.15rem 0.2rem;
     color: var(--hs-muted);
     font-size: 0.69rem;
     line-height: 1.2;

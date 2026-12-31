@@ -470,11 +470,8 @@
   .hs-slot-hero {
     display: grid;
     gap: 0.55rem;
-    padding: 0.9rem 0.95rem;
-    border: 1px solid var(--hs-line);
+    padding: 0.3rem 0.15rem 0.3rem 0.95rem;
     border-left: 4px solid var(--hs-rim);
-    border-radius: var(--hs-radius);
-    background: radial-gradient(70% 140% at 0% 0%, var(--hs-rim-soft), transparent 65%), rgb(8 10 14 / 0.55);
   }
 
   .hs-slot-hero[data-state='below-minimum'] {

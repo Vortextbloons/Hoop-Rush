@@ -127,6 +127,7 @@ export function toUniverseHistoricalPlayer(
     readonly runSeed: Seed;
     readonly specs: readonly HotSeatScenarioContractSpec[];
     readonly destiny?: UniverseDestinyMode;
+    readonly historyDrift?: number;
     readonly careerArc?: CareerArc;
   },
 ): UniversePlayer {
@@ -138,7 +139,7 @@ export function toUniverseHistoricalPlayer(
     age,
     overall,
     seasonYear: input.seasonYear,
-    destiny: input.destiny ?? 'wild-card',
+    ...(input.historyDrift === undefined ? { destiny: input.destiny ?? 'wild-card' } : { historyDrift: input.historyDrift }),
     ...(input.careerArc === undefined ? {} : { arc: input.careerArc }),
   });
   const trajectory = destiny.trajectory;
@@ -202,6 +203,7 @@ export interface BuildHistoricalSeasonPlayersInput {
   readonly contractSpecs?: readonly HotSeatScenarioContractSpec[];
   readonly featuredPlayerNames?: readonly string[];
   readonly destiny?: UniverseDestinyMode;
+  readonly historyDrift?: number;
   readonly careerArcs?: ReadonlyMap<PlayerId, CareerArc>;
 }
 
@@ -290,7 +292,11 @@ export function buildHistoricalSeasonPlayers(input: BuildHistoricalSeasonPlayers
           seasonKey,
           runSeed,
           specs: contractSpecs,
-          ...(input.destiny === undefined ? {} : { destiny: input.destiny }),
+          ...(input.historyDrift === undefined
+            ? input.destiny === undefined
+              ? {}
+              : { destiny: input.destiny }
+            : { historyDrift: input.historyDrift }),
           ...(careerArc === undefined ? {} : { careerArc }),
         }),
       );
@@ -412,7 +418,11 @@ export function buildScenarioPlayers(
   definition: HotSeatScenarioDefinition,
   season: UniverseHistoricalSeason,
   runSeed: Seed,
-  options?: { readonly destiny?: UniverseDestinyMode; readonly careerArcs?: ReadonlyMap<PlayerId, CareerArc> },
+  options?: {
+    readonly destiny?: UniverseDestinyMode;
+    readonly historyDrift?: number;
+    readonly careerArcs?: ReadonlyMap<PlayerId, CareerArc>;
+  },
 ): UniversePlayer[] {
   return buildHistoricalSeasonPlayers({
     season,
@@ -423,7 +433,11 @@ export function buildScenarioPlayers(
     rosterMoves: definition.rosterMoves,
     contractSpecs: definition.contractSpecs,
     featuredPlayerNames: definition.featuredPlayerNames,
-    ...(options?.destiny === undefined ? {} : { destiny: options.destiny }),
+    ...(options?.historyDrift === undefined
+      ? options?.destiny === undefined
+        ? {}
+        : { destiny: options.destiny }
+      : { historyDrift: options.historyDrift }),
     ...(options?.careerArcs === undefined ? {} : { careerArcs: options.careerArcs }),
   });
 }

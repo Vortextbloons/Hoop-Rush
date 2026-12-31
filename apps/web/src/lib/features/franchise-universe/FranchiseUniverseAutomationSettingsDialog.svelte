@@ -2,7 +2,8 @@
   import { onMount, untrack } from 'svelte';
   import { Dialog } from 'bits-ui';
   import type { UniverseAutomationSettings, UniverseState } from '@hoop-rush/data-contracts';
-  import { universeAutomationSettingsOf } from '@hoop-rush/engine';
+  import { resolveUniverseSettings, universeAutomationSettingsOf } from '@hoop-rush/engine';
+  import { historyDriftLabelFor, universeSettingsChangedCount } from './entry/universe-entry-model.js';
   import { CalendarDays, ClipboardList, Handshake, HeartPulse, Monitor, SlidersHorizontal, UserCog } from '@lucide/svelte';
   import { LITE_TOGGLE_EVENT, isLiteMode, setLiteModePreference } from '#lib/device-capabilities.js';
   import DialogShell from '#lib/components/DialogShell.svelte';
@@ -132,6 +133,18 @@
   function toggle(key: DutyKey): void {
     void apply({ [key]: !draft[key] } as Partial<UniverseAutomationSettings>);
   }
+
+  const resolvedUniverseSettings = $derived(resolveUniverseSettings(run));
+  const universeSettingsChanged = $derived(universeSettingsChangedCount(resolvedUniverseSettings.values));
+  const universeSettingsSummary = $derived(
+    [
+      resolvedUniverseSettings.historyDriftKnown
+        ? historyDriftLabelFor(resolvedUniverseSettings.values.historyDrift)
+        : 'History unknown on this older save',
+      `Injuries ${String(resolvedUniverseSettings.values.injuryFrequency)}%`,
+      `Offers ${String(resolvedUniverseSettings.values.incomingTradeOffers)}`,
+    ].join(' · '),
+  );
 </script>
 
 <DialogShell
@@ -171,6 +184,39 @@
         {controller.error}
       </Alert>
     {/if}
+
+    <section class="automation-section" aria-labelledby="automation-universe-heading">
+      <div class="automation-section-head">
+        <span class="automation-section-kicker inline-flex items-center hs-type-micro font-extrabold uppercase">
+          <SlidersHorizontal size={14} aria-hidden="true" />
+          Universe rules
+        </span>
+        <h3 id="automation-universe-heading" class="automation-section-title m-0 font-extrabold leading-none uppercase">
+          League rules for this run
+        </h3>
+        <p class="automation-section-desc">
+          Careers, health and trade offers for you and every CPU team. {universeSettingsChanged === 0
+            ? 'This save runs on default rules.'
+            : `${String(universeSettingsChanged)} setting${universeSettingsChanged === 1 ? '' : 's'} differ from the defaults.`}
+        </p>
+      </div>
+
+      <div class="automation-row">
+        <span class="automation-row-copy">
+          <strong>Universe Settings</strong>
+          <span>{universeSettingsSummary}</span>
+        </span>
+        <Button
+          size="sm"
+          tone="secondary"
+          class="shrink-0"
+          aria-label="Open Universe Settings: careers, health, and trade offer rules for this save"
+          onclick={() => controller.setUniverseSettingsOpen(true)}
+        >
+          <SlidersHorizontal size={14} aria-hidden="true" /> Open
+        </Button>
+      </div>
+    </section>
 
     <section class="automation-section" aria-labelledby="automation-season-heading">
       <div class="automation-section-head">
@@ -377,9 +423,6 @@
     flex: none;
     width: 2.15rem;
     height: 2.15rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.16));
-    border-radius: 0.45rem;
-    background: var(--hs-surface-2, rgb(255 255 255 / 0.04));
     color: var(--hs-rim-text, var(--hs-select, #ffda46));
   }
 
@@ -414,10 +457,8 @@
     display: grid;
     gap: 0.65rem;
     min-width: 0;
-    padding: 0.8rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 0.5rem;
-    background: rgb(10 13 18 / 0.72);
+    padding: 0.65rem 0.1rem 0.1rem;
+    border-top: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.065));
   }
 
   .automation-section-head {

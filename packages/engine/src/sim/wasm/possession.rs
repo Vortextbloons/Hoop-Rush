@@ -396,6 +396,17 @@ struct Team<'a> {
     assist: [&'a [f64]; 2],
     make_adjustment: &'a [f64],
     assist_adjustment: f64,
+    creation_passed: &'a [f64],
+    creation_self: &'a [f64],
+    action_risk: &'a [f64],
+    rim_deterrence: &'a [f64],
+    baseline_block: &'a [f64],
+    rebound_delta: &'a [f64],
+    self_volume_penalty: &'a [f64],
+    assisted_volume_penalty: &'a [f64],
+    pace_factor: f64,
+    start_factors: &'a [f64],
+    adaptation_strength: f64,
     adjusted: Adjusted<'a>,
 }
 impl<'a> Team<'a> {
@@ -434,6 +445,17 @@ impl<'a> Team<'a> {
         let assist = [r.slice(assist_cell), r.slice(assist_cell)];
         let make_adjustment = r.slice(count * 2);
         let assist_adjustment = r.f();
+        let creation_passed = r.slice(count * 7 * 5);
+        let creation_self = r.slice(count * 7 * 5);
+        let action_risk = r.slice(count * 7);
+        let rim_deterrence = r.slice(count * 7);
+        let baseline_block = r.slice(35);
+        let rebound_delta = r.slice(5);
+        let self_volume_penalty = r.slice(count);
+        let assisted_volume_penalty = r.slice(count);
+        let pace_factor = r.f();
+        let start_factors = r.slice(6);
+        let adaptation_strength = r.f();
         let struck = r.f() != 0.0;
         let adjusted_count = r.usize();
         let adjusted = if struck {
@@ -485,6 +507,17 @@ impl<'a> Team<'a> {
             assist,
             make_adjustment,
             assist_adjustment,
+            creation_passed,
+            creation_self,
+            action_risk,
+            rim_deterrence,
+            baseline_block,
+            rebound_delta,
+            self_volume_penalty,
+            assisted_volume_penalty,
+            pace_factor,
+            start_factors,
+            adaptation_strength,
             adjusted,
         }
     }
@@ -639,6 +672,7 @@ struct Trip<'a> {
     shooter: i32,
     defender: i32,
     trip_rebounds: [f64; 2],
+    shooter_three_made: [f64; 20],
     stats: [[[f64; STAT_FIELDS]; MAX_UNITS]; 2],
     evidence_base: usize,
     done: bool,
@@ -958,7 +992,10 @@ impl Trip<'_> {
         } else {
             -self.c.off_rebound_perimeter_penalty
         };
-        let base = self.c.off_rebound_rate + ratio * self.c.off_rebound_scale + zone_adjust;
+        let base = self.c.off_rebound_rate
+            + ratio * self.c.off_rebound_scale
+            + zone_adjust
+            + team.rebound_delta[zone.min(4)];
         0.45_f64.min(0.12_f64.max(base))
     }
     fn record_rebound_chances(&mut self, offense: usize, defense: usize) {
@@ -1140,7 +1177,14 @@ impl Trip<'_> {
         } else {
             1.0
         };
-        let raw = self.c.mean_trip * clock_factor * (0.6 + self.rng.next() * 0.8);
+        let pace_factor = self.teams[self.offense].pace_factor;
+        let start_factor = self.teams[self.offense].start_factors
+            [self.possession_start.min(5)];
+        let raw = self.c.mean_trip
+            * clock_factor
+            * pace_factor
+            * start_factor
+            * (0.6 + self.rng.next() * 0.8);
         let clamped = raw.max(self.c.min_trip).min(self.c.shot_clock);
         let sampled = clamped.min(self.remaining);
         let consumed = self.consume(sampled);
@@ -1502,6 +1546,43 @@ impl Trip<'_> {
                 };
             }
         }
+        let action_risk = self.teams[offense].action_risk[initiator * 7 + action];
+        if action_risk > 0.0 && self.rng.chance(action_risk) {
+            let cancelled = if self.c.has_havoc {
+                self.host_cancel_turnover(offense, initiator)
+            } else {
+                false
+            };
+            if self.c.has_havoc {
+                self.host_turnover(offense, initiator, cancelled);
+            }
+            if !cancelled {
+                self.add(offense, initiator + 1, 12);
+                let steal_probability = self.teams[defense].steal_probability;
+                if self.rng.chance(steal_probability) {
+                    let adjusted_steal = self.teams[defense].adjusted.struck;
+                    let picked_steal = if adjusted_steal {
+                        let table = self.teams[defense].adjusted.stealer;
+                        self.rng.pick(table)
+                    } else {
+                        let table = self.teams[defense].stealer;
+                        self.rng.pick(table)
+                    };
+                    let stealer = self.adjusted_index(defense, picked_steal);
+                    self.add(defense, stealer + 1, 10);
+                    if self.c.has_havoc {
+                        self.host_steal(defense, stealer);
+                    }
+                }
+                self.possession_start = START_TURNOVER;
+                return Outcome {
+                    continues: false,
+                    live_rebound_end: true,
+                    shooter: -1,
+                    defender: -1,
+                };
+            }
+        }
         let zones = self.teams[offense].zones;
         let offset = (shooter * 7 + action) * 6;
         let mut zone = self.rng.pick(&zones[offset..offset + 6]);
@@ -1518,6 +1599,21 @@ impl Trip<'_> {
             }
         } else if self.period_index >= 3 && self.remaining <= 20.0 && self.score_margin >= -2.0 && self.score_margin <= -1.0 && zone >= 3 {
             zone = self.rng.pick(&zones[offset..offset + 6]);
+        }
+        // Rim deterrence: an elite rim-protection lineup talks the offense
+        // out of some rim attempts (floaters, pull-ups, kick-outs instead).
+        if zone < 2 {
+            let deterrence = self.teams[offense].rim_deterrence[shooter * 7 + action];
+            if deterrence > 0.0 && self.rng.chance(deterrence) {
+                let stricter = zone + 1;
+                for _ in 0..3 {
+                    let repick = self.rng.pick(&zones[offset..offset + 6]);
+                    if repick >= stricter {
+                        zone = repick;
+                        break;
+                    }
+                }
+            }
         }
         let mut plan = if self.c.has_havoc {
             self.host_plan(offense, defense, shooter, zone, action, passed)
@@ -1573,6 +1669,8 @@ impl Trip<'_> {
                 offense,
                 defense,
                 shooter,
+                initiator,
+                passed,
                 action,
                 zone,
                 defender,
@@ -1592,7 +1690,11 @@ impl Trip<'_> {
                 false,
                 zone as i32,
             );
-            self.field_goal_attempt(offense, shooter, zone, made, three, passed);
+            // Official accounting: a missed shot on a shooting foul is not a
+            // field-goal attempt (an and-one make is). Battle/havoc paths
+            // keep their legacy recording through their own hooks.
+            let record_fga = made || self.c.has_havoc || self.battle != 0;
+            self.field_goal_attempt(offense, shooter, zone, made, three, passed, record_fga);
             self.havoc_record(plan, offense, shooter, made, three, passed, zone);
             let technical = awards.technical;
             let extra = awards.double_or_nothing;
@@ -1609,7 +1711,9 @@ impl Trip<'_> {
                     extra,
                 )
             } else {
-                self.team_add(defense, 14);
+                if record_fga {
+                    self.team_add(defense, 14);
+                }
                 let attempts = awards.free_throws.max(if three { 3 } else { 2 });
                 self.resolve_free_throws(
                     offense,
@@ -1650,7 +1754,7 @@ impl Trip<'_> {
             if self.c.has_havoc {
                 self.host_block(defense, defender, shooter);
             }
-            self.field_goal_attempt(offense, shooter, zone, false, three, passed);
+            self.field_goal_attempt(offense, shooter, zone, false, three, passed, true);
             self.havoc_record(plan, offense, shooter, false, three, passed, zone);
             return self.rebound_after_miss(
                 offense,
@@ -1670,6 +1774,8 @@ impl Trip<'_> {
             offense,
             defense,
             shooter,
+            initiator,
+            passed,
             action,
             zone,
             defender,
@@ -1679,12 +1785,23 @@ impl Trip<'_> {
         );
         let anchor = self.teams[offense].anchor[shooter];
         let shot_probability = if anchor >= 0.0 && !three {
-            (base_probability / 0.5_f64.max(1.0 - block_probability)).min(0.97)
+            // The anchor was earned against a league-average block
+            // environment. Divide by the BASELINE survival rate so the
+            // actual blocker's survival rate moves the overall make
+            // probability: overall = base * (1 - actual) / (1 - baseline).
+            // A zero baseline table (battle paths) keeps the legacy
+            // normalization exactly.
+            let baseline = self.teams[offense].baseline_block[action * 5 + zone];
+            if baseline > 0.0 {
+                (base_probability / (1.0 - baseline).max(0.5)).min(0.97)
+            } else {
+                (base_probability / 0.5_f64.max(1.0 - block_probability)).min(0.97)
+            }
         } else {
             base_probability
         };
         let made = self.rng.chance(shot_probability);
-        self.field_goal_attempt(offense, shooter, zone, made, three, passed);
+        self.field_goal_attempt(offense, shooter, zone, made, three, passed, true);
         self.havoc_record(plan, offense, shooter, made, three, passed, zone);
         if made {
             self.credit_assist(offense, shooter, initiator, action, zone, passed);
@@ -1733,6 +1850,8 @@ impl Trip<'_> {
         offense: usize,
         defense: usize,
         shooter: usize,
+        initiator: usize,
+        passed: bool,
         action: usize,
         zone: usize,
         defender: usize,
@@ -1758,8 +1877,54 @@ impl Trip<'_> {
             0.0
         };
         let effects = self.teams[offense].make_adjustment[shooter * 2 + defense];
-        let raw =
-            base + skill + contest + era + spacing + quality + late + calibration + effects;
+        let creation_cell = (initiator * 7 + action) * 5 + zone;
+        let creation = if passed {
+            self.teams[offense].creation_passed[creation_cell]
+        } else {
+            self.teams[offense].creation_self[creation_cell]
+        };
+        let volume_penalty = if passed {
+            self.teams[offense].assisted_volume_penalty[shooter]
+        } else {
+            self.teams[offense].self_volume_penalty[shooter]
+        };
+        // Defensive adaptation: a shooter who keeps making threes draws
+        // more attention; the spillover opens cleaner looks for teammates
+        // catching the rotation.
+        let strength = self.teams[offense].adaptation_strength;
+        let mut adaptation = 0.0;
+        if strength > 0.0 {
+            let heat =
+                (self.shooter_three_made[offense * 10 + shooter] - 2.0).max(0.0);
+            if zone >= 3 {
+                adaptation -= (heat * 0.012).min(0.05) * strength;
+                if passed {
+                    let mut max_heat = 0.0_f64;
+                    for mate in 0..self.teams[offense].count {
+                        if mate != shooter {
+                            let mate_heat = (self.shooter_three_made[offense * 10 + mate] - 2.0)
+                                .max(0.0);
+                            if mate_heat > max_heat {
+                                max_heat = mate_heat;
+                            }
+                        }
+                    }
+                    adaptation += (max_heat * 0.012).min(0.05) * 0.35 * strength;
+                }
+            }
+        }
+        let raw = base
+            + skill
+            + contest
+            + era
+            + spacing
+            + quality
+            + late
+            + calibration
+            + effects
+            + creation
+            - volume_penalty
+            + adaptation;
         0.97_f64.min(floor.max(0.03_f64.max(raw)))
     }
     fn field_goal_attempt(
@@ -1770,7 +1935,14 @@ impl Trip<'_> {
         made: bool,
         three: bool,
         passed: bool,
+        record_stats: bool,
     ) {
+        if three && made && side * 10 + player < 20 {
+            self.shooter_three_made[side * 10 + player] += 1.0;
+        }
+        if !record_stats {
+            return;
+        }
         let unit = player + 1;
         self.add(side, unit, 2);
         self.add(side, unit, 25 + zone);
@@ -1874,7 +2046,8 @@ impl Trip<'_> {
             / self.c.off_rebound_range;
         let base = self.c.off_rebound_rate
             + ratio * self.c.off_rebound_scale
-            + self.c.off_rebound_rim_bonus;
+            + self.c.off_rebound_rim_bonus
+            + self.teams[offense].rebound_delta[0];
         let probability = 0.45_f64.min(0.12_f64.max(base));
         if self.rng.chance(probability) {
             self.offensive_rebound(offense);
@@ -2043,6 +2216,13 @@ impl Trip<'_> {
                 }
             }
         }
+        // Adaptation state persisted for the TS host at a fixed trailing
+        // offset beyond the maximum stats block (16 + 20 + 880 = 916).
+        for side in 0..2 {
+            for slot in 0..5 {
+                output[916 + side * 5 + slot] = self.shooter_three_made[side * 10 + slot];
+            }
+        }
     }
 }
 
@@ -2149,12 +2329,18 @@ pub extern "C" fn run_trip() -> u32 {
         shooter: -1,
         defender: -1,
         trip_rebounds: [0.0, 0.0],
+        shooter_three_made: [0.0; 20],
         stats: [[[0.0; STAT_FIELDS]; MAX_UNITS]; 2],
         evidence_base,
         done: false,
         ended: false,
         period_ended: false,
     };
+    for side in 0..2 {
+        for slot in 0..5 {
+            trip.shooter_three_made[side * 10 + slot] = dynamic[33 + side * 5 + slot];
+        }
+    }
     if c.has_havoc {
         trip.sample_havoc();
     } else {
@@ -5601,6 +5787,7 @@ pub extern "C" fn battle_trip(handle: u32, offense: u32, seconds: f64) -> u32 {
         shooter: -1,
         defender: -1,
         trip_rebounds: [0.0, 0.0],
+        shooter_three_made: [0.0; 20],
         stats: [[[0.0; STAT_FIELDS]; MAX_UNITS]; 2],
         evidence_base,
         done: false,

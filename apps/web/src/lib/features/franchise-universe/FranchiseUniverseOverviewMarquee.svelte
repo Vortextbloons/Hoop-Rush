@@ -172,10 +172,10 @@
   .hs-marquee {
     position: relative;
     display: grid;
-    gap: 0.85rem;
+    gap: 0.5rem;
     min-width: 0;
     overflow: hidden;
-    padding: 1.05rem 1.15rem;
+    padding: 0.65rem 1rem;
   }
   .hs-marquee::before {
     content: '';
@@ -208,7 +208,8 @@
      and the LAC/MEM baselines drift apart. */
   .hs-marquee-teams {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 16rem) auto minmax(0, 16rem);
+    justify-content: center;
     align-items: stretch;
     gap: 0.6rem;
     min-width: 0;
@@ -228,8 +229,8 @@
     display: inline-grid;
     flex: none;
     place-items: center;
-    width: 5.2rem;
-    height: 5.2rem;
+    width: 6.4rem;
+    height: 6.4rem;
   }
   /* The hero logo box (6rem) is larger than the crest well; without this it
      overflows the circle and each logo renders at its own intrinsic height. */
@@ -242,19 +243,19 @@
     align-content: center;
     gap: 0.16rem;
     min-width: 0;
-    min-height: 5.2rem;
+    min-height: 6.4rem;
   }
   .hs-marquee-team-top {
     display: flex;
     align-items: flex-start;
     gap: 0.35rem;
-    min-height: 2.15rem;
+    min-height: 2.6rem;
   }
   .hs-marquee-team[data-side='home'] .hs-marquee-team-top {
     justify-content: flex-end;
   }
   .hs-marquee-abbr {
-    font-size: clamp(1.7rem, 2.6vw, 2.4rem);
+    font-size: clamp(2.1rem, 3.4vw, 3.1rem);
     line-height: 0.9;
     letter-spacing: -0.01em;
   }
@@ -276,10 +277,10 @@
     align-self: center;
     justify-items: center;
     gap: 0.12rem;
-    min-width: 4.2rem;
+    min-width: 5rem;
   }
   .hs-marquee-at {
-    font-size: 1.2rem;
+    font-size: 1.5rem;
   }
   .hs-marquee-slot {
     font-size: 0.58rem;
@@ -310,7 +311,7 @@
   }
   @media (max-width: 760px) {
     .hs-marquee {
-      padding: 0.85rem;
+      padding: 0.65rem;
     }
     /* Keep the face-off side-by-side on phones: teams stack into two tall
        rows otherwise and the sim actions fall far below the fold. */

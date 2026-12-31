@@ -147,7 +147,8 @@ const INJURY_LABELS_BY_SEVERITY: Readonly<Record<LeagueInjurySeverity, readonly 
   ],
 };
 
-const SEVERITY_BOUNDS: Readonly<Record<LeagueInjurySeverity, readonly [number, number]>> = {
+/** Games-missed band per severity (season-ending spans the season cap). */
+export const LEAGUE_INJURY_SEVERITY_BOUNDS: Readonly<Record<LeagueInjurySeverity, readonly [number, number]>> = {
   'day-to-day': [1, 2],
   'short-term': [3, 7],
   'long-term': [8, 24],
@@ -262,7 +263,7 @@ export function sampleLeagueInjuryOutcome(rng: Rng, input: LeagueInjurySampleInp
   if (severity === 'season-ending') {
     return { severity, gamesOut: Math.max(1, Math.min(82, Math.round(input.seasonEndingGames ?? 82))), seasonEnding: true, label };
   }
-  const [minGames, maxGames] = SEVERITY_BOUNDS[severity];
+  const [minGames, maxGames] = LEAGUE_INJURY_SEVERITY_BOUNDS[severity];
   const durationScale = clamp(input.durationScale ?? 1, 0.5, 1.6);
   const raw = rng.nextInt(minGames, maxGames);
   let gamesOut = Math.max(minGames, Math.min(maxGames, Math.round(raw * durationScale)));

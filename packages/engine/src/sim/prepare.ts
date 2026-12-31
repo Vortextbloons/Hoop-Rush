@@ -16,6 +16,8 @@ import {
 import { buildWeightedPickTable, type WeightedPickTable } from './rng.ts';
 import type { HavocEvidence } from './havoc-runtime.ts';
 import { teamSpacing, twoPointAnchorFactor } from './shooting.ts';
+import { gravityBonuses, receiverActionFit } from './interactions.ts';
+import { interiorScoringScore } from '../domain/archetypes.ts';
 import { defenderPressure, stealerWeights } from './security.ts';
 import { rebounderWeights, teamMean } from './rebounding.ts';
 import { foulerWeights, freeThrowProbability, freeThrowShooterWeights } from './fouls.ts';
@@ -39,6 +41,12 @@ export interface TeamPrepOptions {
   aggregateDivisor?: number;
   rebounderWeightScale?: (player: SimulationPlayer) => number;
   reboundMeanReach?: (player: SimulationPlayer) => number;
+  /**
+   * Basketball interaction pass (creation/gravity/action-risk/deterrence/
+   * rebound/pace/adaptation tables). League callers opt in; battle modes
+   * omit it and receive neutral tables so seeded behavior is untouched.
+   */
+  interactionPass?: boolean;
   /**
    * League-scoped talent gain compression: fraction of each player's
    * anchor-derived make-percentage deviation from league targets retained
@@ -122,6 +130,14 @@ export interface TeamPrep {
   twoPointAnchor: Map<string, number | null>;
   /** Make-probability points subtracted per shot for excess projected volume. */
   volumePenalty: ReadonlyMap<string, number>;
+  /** Interaction pass is enabled for this prep (league-seeded). */
+  interactionPass: boolean;
+  /** Per-shooter zone gravity bonuses replacing scalar spacing (null = legacy). */
+  spacingBonusByShooter: readonly (readonly number[])[] | null;
+  /** Excess-volume penalty for self-created shots (full volume penalty). */
+  selfVolumePenalty: ReadonlyMap<string, number>;
+  /** Excess-volume penalty for assisted shots (discounted: role is less scarce). */
+  assistedVolumePenalty: ReadonlyMap<string, number>;
   positionModifiers: ReadonlyMap<string, PositionResponsibilityModifiers>;
   defenderBase: DefenderBase;
   freeThrowP: number[];
@@ -279,10 +295,14 @@ export function withShotVolumePenalties(prep: TeamPrep, players: readonly Simula
     slotByPlayerId: prep.slotByPlayerId,
   });
   const teamFgaPer36 = teamFieldGoalAttemptsPer36(profile);
+  const volumePenalty = volumePenaltiesFor({ players, keyOf: prep.keyOf, demands: prep.offense.demands, shotShares, teamFgaPer36 });
+  const assistedShare = prep.interactionPass ? ENGINE_CONSTANTS.interaction.assistedVolumePenaltyShare : 1;
   return {
     ...prep,
     offense: { ...prep.offense, creatorShares, shotShares },
-    volumePenalty: volumePenaltiesFor({ players, keyOf: prep.keyOf, demands: prep.offense.demands, shotShares, teamFgaPer36 }),
+    volumePenalty,
+    selfVolumePenalty: volumePenalty,
+    assistedVolumePenalty: new Map([...volumePenalty.entries()].map(([key, penalty]) => [key, penalty * assistedShare])),
   };
 }
 
@@ -344,8 +364,30 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
   players.forEach((player, index) => {
     const key = keyOf(player);
     const teammates = teammateListsByKey.get(key) ?? [];
+    const interactionActionFit =
+      options.interactionPass === true
+        ? (receiver: SimulationPlayer, action: (typeof ACTION_TYPES)[number]) =>
+            receiverActionFit(receiver, action) * (action === 'pickAndRollRoll' ? 0.6 + 0.4 * interiorScoringScore(receiver) : 1)
+        : undefined;
     const byAction = ACTION_TYPES.map((action) =>
-      teammateShotWeightsFor(teammates, action, positionModifiersByPlayer, keyOf, (receiver) => demandByKey.get(keyOf(receiver)) ?? 0),
+      teammateShotWeightsFor(
+        teammates,
+        action,
+        positionModifiersByPlayer,
+        keyOf,
+        (receiver) => {
+          const demand = demandByKey.get(keyOf(receiver)) ?? 0;
+          // Assisted finishing (spot-up/cut/transition) is role-driven, not
+          // starvation-driven: soften the demand exponent so a superior
+          // creator joining the lineup does not erase proven off-ball
+          // specialists' catch-and-shoot volume.
+          if (options.interactionPass === true && (action === 'spotUp' || action === 'cut' || action === 'transition')) {
+            return Math.pow(demand, 0.55);
+          }
+          return demand;
+        },
+        interactionActionFit,
+      ),
     );
     teammateShotsByPlayer.set(key, { byAction });
     passPByPlayer.set(
@@ -418,6 +460,15 @@ export function prepareTeam(team: SimulationTeam, profile: EraSimulationProfile,
     zonePrep: zonePrepByPlayer,
     twoPointAnchor: twoPointAnchorByPlayer,
     volumePenalty,
+    interactionPass: options.interactionPass === true,
+    spacingBonusByShooter: options.interactionPass === true ? gravityBonuses(players) : null,
+    selfVolumePenalty: volumePenalty,
+    assistedVolumePenalty: new Map(
+      [...volumePenalty.entries()].map(([key, penalty]) => [
+        key,
+        penalty * (options.interactionPass === true ? ENGINE_CONSTANTS.interaction.assistedVolumePenaltyShare : 1),
+      ]),
+    ),
     positionModifiers: positionModifiersByPlayer,
     defenderBase: defenderBase(effectiveTeam, positionModifiersByPlayer, keyOf, (index) => responsibilitySlots[index] ?? index),
     freeThrowP,

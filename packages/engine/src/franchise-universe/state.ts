@@ -9,6 +9,7 @@ import {
   type UniverseDraftAsset,
   type UniverseHeader,
   type UniverseHealthSettings,
+  type UniverseSettings,
   type HotSeatMandate,
   type UniversePlayer,
   type HotSeatScenarioId,
@@ -55,6 +56,8 @@ export interface CreateUniverseBaseStateInput {
   readonly players: readonly UniversePlayer[];
   readonly ownerMandate?: HotSeatMandate;
   readonly healthSettings?: UniverseHealthSettings;
+  /** Resolved Universe Settings, materialized on the new save when supplied by a variant builder. */
+  readonly universeSettings?: UniverseSettings;
   /**
    * Persisted mood/chemistry + demand pipeline. Defaults on for new runs;
    * pass false to reproduce legacy derived-only behavior (headless lab
@@ -429,6 +432,7 @@ export function createUniverseBaseState(input: CreateUniverseBaseStateInput): Un
     leagueStories: [],
     injuryEvents: [],
     healthSettings: input.healthSettings ?? { ...UNIVERSE_DEFAULT_HEALTH_SETTINGS },
+    ...(input.universeSettings === undefined ? {} : { universeSettings: { ...input.universeSettings } }),
     automation: { ...UNIVERSE_DEFAULT_AUTOMATION_SETTINGS },
     buyouts: [],
     freeAgentPlayers: [],

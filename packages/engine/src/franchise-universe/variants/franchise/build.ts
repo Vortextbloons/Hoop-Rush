@@ -4,7 +4,8 @@ import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-sea
 import type { UniverseHistoricalCatalog, UniverseHistoricalTeam } from '../../variants/hot-seat/scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
 import { buildCareerArcIndex } from '../../career-destiny.ts';
-import { createUniverseBaseState, universeHealthSettingsForSetup, type UniverseInitialTeam } from '../../state.ts';
+import { createUniverseBaseState, type UniverseInitialTeam } from '../../state.ts';
+import { resolveUniverseSettingsForSetup } from '../../universe-settings.ts';
 
 /**
  * The header clock is dormant for Franchise (the run is endless and ungraded);
@@ -48,12 +49,13 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     abbreviation: team.abbreviation,
     conference: team.conference,
   }));
+  const settings = resolveUniverseSettingsForSetup(setup);
   const players = buildHistoricalSeasonPlayers({
     season,
     runSeed: input.runSeed,
     label: `franchise ${setup.seasonKey}`,
     careerArcs: buildCareerArcIndex(input.catalog),
-    ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+    historyDrift: settings.historyDrift,
   });
   return createUniverseBaseState({
     runId: input.runId,
@@ -65,7 +67,8 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): UniverseSt
     variant: 'franchise',
     teams,
     players,
-    healthSettings: universeHealthSettingsForSetup(setup.injuryFrequency),
+    healthSettings: { injuryFrequency: settings.injuryFrequency, trainingStaffQuality: 'standard' },
+    universeSettings: settings,
   });
 }
 

@@ -9,6 +9,22 @@ import type { _MarketCandidate } from './ai-gm-market.ts';
 import { _findProposalForCandidate } from './ai-gm-search.ts';
 import { _createRumor, _dealSummary, _maybeCreateIncomingOffer } from './ai-gm-rumors.ts';
 import { toTradeLeagueIndex } from './projections.ts';
+import { interpolateUniverseSlider, resolveUniverseSettings } from './universe-settings.ts';
+import { clamp } from './util.ts';
+
+/** Attempt multiplier for the incoming-offers slider (0× / 1× / 4× stops). */
+export function universeIncomingOfferMultiplier(value: number): number {
+  return interpolateUniverseSlider(value, 0, 1, 4);
+}
+
+/** One market check's chance to try finding a legal incoming offer, capped at 100%. */
+export function universeIncomingOfferChance(baseChance: number, value: number): number {
+  return clamp(baseChance * universeIncomingOfferMultiplier(value), 0, 1);
+}
+
+function incomingOfferChanceFor(state: UniverseState, baseChance: number): number {
+  return universeIncomingOfferChance(baseChance, resolveUniverseSettings(state).values.incomingTradeOffers);
+}
 
 /**
  * Lazily built league index shared by every search in one market pass.
@@ -91,7 +107,7 @@ export function runProactiveAiTrades(
   const indexSource = tradeIndexSource(state);
 
   if (options.onlyOffers === true) {
-    const onlyOfferChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
+    const onlyOfferChance = incomingOfferChanceFor(state, window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05);
     if (
       options.skipIncomingOffers !== true &&
       offerRng.chance(onlyOfferChance) &&
@@ -268,7 +284,7 @@ export function runProactiveAiTrades(
     }
   }
 
-  const offerChance = window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05;
+  const offerChance = incomingOfferChanceFor(state, window === 'deadline-week' ? 0.2 : window === 'ramp-up' ? 0.09 : 0.05);
   if (
     options.skipIncomingOffers !== true &&
     offerRng.chance(offerChance) &&
@@ -336,7 +352,7 @@ export function runUniverseOffseasonAiTrades(state: UniverseState): {
       }
     }
   }
-  if (rng.chance(0.55)) {
+  if (rng.chance(incomingOfferChanceFor(state, 0.55))) {
     if (_maybeCreateIncomingOffer(state, null, 'offseason', rng, indexSource.get())) offersCreated += 1;
   }
   return { tradesExecuted, rumorsCreated, offersCreated };

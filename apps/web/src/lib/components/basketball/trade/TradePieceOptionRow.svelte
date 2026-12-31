@@ -251,10 +251,7 @@
   }
 
   .trade-piece-value {
-    padding: 0.1rem 0.36rem;
-    border: 1px solid rgb(243 241 235 / 0.14);
-    border-radius: 0.25rem;
-    background: rgb(243 241 235 / 0.05);
+    padding: 0.1rem 0.15rem;
     color: var(--hs-muted, #a8b0be);
     font-family: var(--hs-font-mono, ui-monospace, monospace);
     font-size: 0.6rem;

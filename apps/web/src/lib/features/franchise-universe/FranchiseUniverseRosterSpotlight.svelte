@@ -299,10 +299,7 @@
     display: grid;
     gap: 0.12rem;
     min-width: 0;
-    padding: 0.42rem 0.58rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.26rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 50%, transparent);
+    padding: 0.1rem 0.25rem;
   }
   .hs-spot-facts dt {
     color: var(--ui-muted, #a8b0be);
@@ -339,10 +336,6 @@
     display: inline-flex;
     align-items: baseline;
     gap: 0.3rem;
-    padding: 0.12rem 0.5rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 999px;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 55%, transparent);
     color: var(--ui-muted, #a8b0be);
     font-family: var(--ui-font-mono, var(--font-mono));
     font-size: 0.6875rem;
@@ -350,11 +343,10 @@
     white-space: nowrap;
   }
   .hs-spot-chip[data-current='true'] {
-    border-color: var(--ui-accent);
     color: var(--ui-ink, #f3f1eb);
+    font-weight: 800;
   }
   .hs-spot-chip[data-raise='true'] {
-    border-style: dashed;
     color: var(--ui-accent-text, var(--ui-accent));
   }
   .hs-spot-chip-year {

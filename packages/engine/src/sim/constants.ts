@@ -10,7 +10,7 @@ export interface PositionResponsibilityModifiers {
   rimProtection: number;
 }
 
-export const ENGINE_VERSION = 'm3-engine-v31';
+export const ENGINE_VERSION = 'm3-engine-v32';
 
 export const ENGINE_CONSTANTS = {
   version: ENGINE_VERSION,
@@ -136,6 +136,35 @@ export const ENGINE_CONSTANTS = {
     PF: { initiation: 1.01, pnrHandler: 1.02, rollMan: 1, postUp: 1.04, rebounding: 1.02, rimProtection: 1.04 },
     C: { initiation: 0.96, pnrHandler: 0.92, rollMan: 1.08, postUp: 1.08, rebounding: 1.05, rimProtection: 1.1 },
   } as const satisfies Record<Position, PositionResponsibilityModifiers>,
+  // Basketball interaction pass (league-scoped): possession advantage,
+  // off-ball gravity, action-specific turnovers, rim deterrence, baseline
+  // block compensation, rebound/pace matchup terms, defensive adaptation.
+  // Enabled per-prep via TeamPrepOptions.interactionPass; battle modes omit
+  // it and receive neutral (zero) interaction tables.
+  interaction: {
+    passedCreationScale: 0.085,
+    selfCreationScale: 0.05,
+    passedCreationMax: 0.055,
+    selfCreationMax: 0.035,
+    creationFloor: -0.03,
+    pressureNeutral: 0.68,
+    pressureWeight: 0.7,
+    actionRiskShare: 0.35,
+    rimDeterrenceMax: 0.42,
+    rimDeterrencePivot: 76,
+    rimDeterrenceRange: 40,
+    reboundExtraScale: 0.048,
+    assistedVolumePenaltyShare: 0.7,
+    // League-mean recalibration: interaction effects (deterrence selection,
+    // assisted-shot discount, risk selection) lift raw FG% several points;
+    // this uniform make-probability offset restores the league mean while
+    // preserving differential effects. League-scoped like the rest of the pass.
+    leagueMakeOffset: 0.016,
+    paceFactorMin: 0.93,
+    paceFactorMax: 1.09,
+    adaptationStrength: 1,
+  },
+
   positionResponsibilityBound: 0.12,
   positionMatchBonus: 1.35,
   perimeterMatchBonus: 2.5,

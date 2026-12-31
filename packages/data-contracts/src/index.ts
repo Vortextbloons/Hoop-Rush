@@ -104,6 +104,7 @@ export * from './universe-commands.ts';
 export * from './universe-gameplay.ts';
 export * from './universe-health.ts';
 export * from './universe-living-ai.ts';
+export * from './universe-settings.ts';
 export * from './universe-systems.ts';
 export * from './universe-worker.ts';
 export * from './universe.ts';

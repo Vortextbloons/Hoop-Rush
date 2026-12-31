@@ -394,11 +394,8 @@
   .cap-apron-note {
     display: flex;
     gap: 0.5rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid rgb(240 168 58 / 0.45);
+    padding: 0.2rem 0.1rem 0.2rem 0.65rem;
     border-left: 3px solid var(--hs-warn);
-    border-radius: 0.3rem;
-    background: rgb(240 168 58 / 0.1);
     color: var(--hs-warn);
     font-size: 0.74rem;
     line-height: 1.35;
@@ -495,20 +492,16 @@
 
   .cap-schedule-chip {
     gap: 0.28rem;
-    border: 1px solid var(--hs-line-soft);
-    background: rgb(243 241 235 / 0.04);
-    padding: 0.14rem 0.55rem;
+    padding: 0.14rem 0.2rem;
     font-family: var(--hs-font-body);
   }
 
   .cap-schedule-chip[data-current='true'] {
-    border-color: var(--hs-rim-border);
-    background: var(--hs-rim-soft);
+    font-weight: 800;
     color: var(--hs-ink);
   }
 
   .cap-schedule-chip[data-raise='true'] {
-    border-style: dashed;
     color: var(--hs-rim-text);
   }
 

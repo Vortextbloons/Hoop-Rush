@@ -10,6 +10,7 @@ import { assignProgressionTrajectory, careerPotentialOverall, resolveCareerTraje
 import { createRng } from '../sim/rng.ts';
 import type { HistoricalCareerFacts } from './prospect-identity.ts';
 import { universeProgressionCareerSeed } from './seeds.ts';
+import { interpolateUniverseSlider } from './universe-settings.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
 
 /**
@@ -150,7 +151,10 @@ export interface PlayerDestinyInput {
   /** Season being built; locates the player inside his arc. */
   readonly seasonYear?: number;
   readonly arc?: CareerArc;
-  readonly destiny: UniverseDestinyMode;
+  /** Legacy destiny dial; `historyDrift` wins when both are supplied. */
+  readonly destiny?: UniverseDestinyMode;
+  /** History-drift slider position (0–100); the three exact stops reproduce the legacy modes. */
+  readonly historyDrift?: number;
 }
 
 export interface PlayerDestiny {
@@ -162,15 +166,53 @@ export interface PlayerDestiny {
   readonly leap: boolean;
 }
 
-function destinyWeightFor(mode: UniverseDestinyMode): number {
-  return mode === 'true-history' ? 0.9 : mode === 'alternate-timeline' ? 0.55 : 0;
+export interface HistoryDriftCoefficients {
+  readonly drift: number;
+  /** Chance to use a classified historical path, before multiplying by confidence. */
+  readonly anchorChance: number;
+  /** Share of the remaining real peak headroom kept for anchored players. */
+  readonly anchoredHeadroomShare: number;
+  /** Share of formula headroom kept for unanchored players. */
+  readonly formulaHeadroomShare: number;
+  /** Extra leap chance for eligible young players. */
+  readonly leapChance: number;
+  /** At 100 the resolver takes the legacy Wild Card early return. */
+  readonly wildCard: boolean;
 }
 
 /**
- * Resolve one real player's seeded trajectory + ceiling. Wild-card (and
- * arc-less players) reproduce the legacy streams exactly. Anchored players
- * use their real peak as the ceiling (no headroom once the build season is
- * past their real peak year), with a small alternate-timeline wiggle.
+ * History-drift coefficients. The exact stops reproduce the legacy modes
+ * (0 = True History, 50 = Alternate Timeline, 100 = Wild Card); between
+ * stops each row interpolates linearly within its half of the slider, so
+ * more drift always reduces historical influence. The middle stop
+ * deliberately tempers potential (0.55 formula / 0.70 anchored shares) and
+ * offers the rare leap — preserved to keep existing results.
+ */
+export function historyDriftCoefficients(driftInput: number): HistoryDriftCoefficients {
+  const drift = Math.min(100, Math.max(0, Math.round(driftInput)));
+  return {
+    drift,
+    anchorChance: interpolateUniverseSlider(drift, 0.9, 0.55, 0),
+    anchoredHeadroomShare: interpolateUniverseSlider(drift, 1, 0.7, 0.7),
+    formulaHeadroomShare: interpolateUniverseSlider(drift, 1, 0.55, 1),
+    leapChance: interpolateUniverseSlider(drift, 0, 1 / 15, 0),
+    wildCard: drift === 100,
+  };
+}
+
+function historyDriftForInput(input: PlayerDestinyInput): number {
+  if (input.historyDrift !== undefined) return input.historyDrift;
+  const destiny = input.destiny ?? 'wild-card';
+  return destiny === 'true-history' ? 0 : destiny === 'alternate-timeline' ? 50 : 100;
+}
+
+/**
+ * Resolve one real player's seeded trajectory + ceiling. Wild-card drift
+ * (and arc-less players) reproduce the legacy streams exactly. Anchored
+ * players use their real peak as the ceiling (no headroom once the build
+ * season is past their real peak year), with a small wiggle. Seeded draw
+ * order is unchanged at every drift value: the destiny RNG is only created
+ * past the Wild Card return, and the leap draws last.
  */
 export function resolvePlayerDestiny(input: PlayerDestinyInput): PlayerDestiny {
   const careerSeed = universeProgressionCareerSeed(input.runSeed, input.playerId);
@@ -191,19 +233,21 @@ export function resolvePlayerDestiny(input: PlayerDestinyInput): PlayerDestiny {
     destinyWeight: 0,
     leap: false,
   };
-  if (input.destiny === 'wild-card') return legacy;
+  const coefficients = historyDriftCoefficients(historyDriftForInput(input));
+  if (coefficients.wildCard) return legacy;
 
-  // Alternate Timeline compresses every ceiling toward the player's actual
-  // current overall: destiny biases outcomes instead of guaranteeing the
-  // generous legacy formula headroom at 19.
+  // Drift compresses every ceiling toward the player's actual current
+  // overall in the middle of the slider: destiny biases outcomes instead
+  // of guaranteeing the generous legacy formula headroom at 19. At drift 0
+  // the share is 1, which reproduces the legacy True History potential.
   const temper = (potential: number): number =>
-    input.destiny === 'alternate-timeline'
-      ? Math.min(99, Math.max(input.overall, Math.round(input.overall + (potential - input.overall) * 0.55)))
-      : potential;
+    coefficients.formulaHeadroomShare === 1
+      ? potential
+      : Math.min(99, Math.max(input.overall, Math.round(input.overall + (potential - input.overall) * coefficients.formulaHeadroomShare)));
 
   const rng = createRng(`${careerSeed}:destiny:${input.playerId}`);
   const classified = input.arc === undefined || input.arc.seasons.length === 0 ? null : classifyCareerArc(input.arc);
-  const weight = classified === null ? 0 : destinyWeightFor(input.destiny) * classified.confidence;
+  const weight = classified === null ? 0 : coefficients.anchorChance * classified.confidence;
 
   let result: PlayerDestiny;
   if (classified !== null && weight > 0 && rng.next() < weight) {
@@ -221,7 +265,9 @@ export function resolvePlayerDestiny(input: PlayerDestinyInput): PlayerDestiny {
     }
     const destinyCeiling = currentIndex >= classified.peakIndex ? input.overall : classified.peakOvr;
     const anchoredCeiling =
-      input.destiny === 'alternate-timeline' ? Math.round(input.overall + (destinyCeiling - input.overall) * 0.7) : destinyCeiling;
+      coefficients.anchoredHeadroomShare === 1
+        ? destinyCeiling
+        : Math.round(input.overall + (destinyCeiling - input.overall) * coefficients.anchoredHeadroomShare);
     const wiggle = Math.round((rng.next() + rng.next() - 1) * 2 * (1 - weight) * 3);
     const potentialOverall = Math.min(99, Math.max(input.overall, anchoredCeiling + wiggle));
     result = { trajectory, potentialOverall, boomOrBustOutcome, hiddenArc: classified.hiddenArc, destinyWeight: weight, leap: false };
@@ -229,10 +275,12 @@ export function resolvePlayerDestiny(input: PlayerDestinyInput): PlayerDestiny {
     result = { ...legacy, potentialOverall: temper(formulaPotential) };
   }
 
-  // Hidden leap: rare alternate-timeline eruption for a young player whose
-  // destiny otherwise reads ordinary — the #44 pick who becomes a star.
-  if (input.destiny === 'alternate-timeline' && input.age <= 22 && result.potentialOverall < input.overall + 13) {
-    if (rng.next() < 1 / 15) {
+  // Hidden leap: rare eruption for a young player whose destiny otherwise
+  // reads ordinary — the #44 pick who becomes a star. The chance peaks at
+  // the Alternate Timeline stop and tapers to zero at both extremes; with
+  // no chance there is no draw, matching the legacy stops exactly.
+  if (coefficients.leapChance > 0 && input.age <= 22 && result.potentialOverall < input.overall + 13) {
+    if (rng.next() < coefficients.leapChance) {
       result = { ...result, potentialOverall: Math.min(99, input.overall + 14 + rng.nextInt(0, 4)), leap: true };
     }
   }

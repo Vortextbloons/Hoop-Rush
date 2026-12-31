@@ -76,6 +76,8 @@ export class UniverseController {
   wireOpen = $state(false);
   /** Staff & trade policy dialog visibility (per session, not persisted). */
   settingsOpen = $state(false);
+  /** Universe Settings rules dialog visibility (per session, not persisted). */
+  universeSettingsOpen = $state(false);
   /** Wire ledger/patience total already seen for the active run (see setWireOpen). */
   wireSeenCount = $state(0);
   /** Monotonic request for the Trade Room to preselect a partner team (team-sheet deep link). */
@@ -181,6 +183,7 @@ export class UniverseController {
     if (this.isDisposed()) return;
     this.error = null;
     this.settingsOpen = false;
+    this.universeSettingsOpen = false;
     try {
       const [snapshot, records] = await measurePerf('fu:initial-load', () =>
         Promise.all([this.browserSession.session.loadActive(), this.browserSession.session.listScenarioRecords()]),
@@ -271,6 +274,7 @@ export class UniverseController {
     this.clearCaches();
     this.run = state;
     this.settingsOpen = false;
+    this.universeSettingsOpen = false;
     this.syncWireSeenForRun(state.runId);
     if (scenarioId === undefined) this.adoptScenarioSelection(state);
     else this.selectedScenarioId = scenarioId;
@@ -437,6 +441,7 @@ export class UniverseController {
     this.viewMode = 'shelf';
     this.wireOpen = false;
     this.settingsOpen = false;
+    this.universeSettingsOpen = false;
     this.error = null;
     void this.refreshRecords();
     void this.refreshSlots();
@@ -627,24 +632,20 @@ export class UniverseController {
     return target;
   }
 
-  async advanceRegularGames(count: number): Promise<boolean> {
+  async advanceRegularGame(): Promise<boolean> {
     if (this.isDisposed() || this.busy || this.batchActive || this.run === null) return false;
     if (this.run.phase !== 'regular-season') return false;
     const pacing = regularSeasonPacingOf(this.run);
     const maxAllowed = pacing.beforeDeadline ? pacing.gamesLeftToLastChance : pacing.afterDeadline ? pacing.gamesLeftToSeasonEnd : 0;
-    const step = Math.max(0, Math.min(10, Math.floor(count), maxAllowed));
-    if (step <= 0) return false;
+    if (maxAllowed <= 0) return false;
     if (this.simPreference === 'quick') {
-      return this.runRegularBatch(pacing.gamesPlayed + step, {
+      return this.runRegularBatch(pacing.gamesPlayed + 1, {
         quick: true,
         pauseForNewOffers: true,
-        labelFor: (remaining) => (remaining === 1 ? 'Quick simming 1 game…' : `Quick simming ${String(remaining)} games…`),
+        labelFor: () => 'Quick simming 1 game…',
       });
     }
-    if (step === 1) {
-      return this.dispatch({ type: 'advance-hot-seat-regular', slots: 1, record: true }, { busyLabel: 'Simming game…', primary: true });
-    }
-    return this.runRegularBatch(pacing.gamesPlayed + step, { quick: false });
+    return this.dispatch({ type: 'advance-hot-seat-regular', slots: 1, record: true }, { busyLabel: 'Simming game…', primary: true });
   }
 
   closePlayback(): void {
@@ -756,15 +757,24 @@ export class UniverseController {
     else void this.loadVisibleQueries();
   }
 
-  async simRegularToSlot(targetSlot: number): Promise<boolean> {
+  /**
+   * Shared target-slot sim for the schedule jumps (deadline, season end,
+   * inspector pick-a-game): quick mode batches in chunks, stepped mode
+   * ticks one game at a time; Pause stops either between dispatches and
+   * the batch never crosses the trade deadline.
+   */
+  private async simRegularTo(targetSlot: number, quickLabelFor: (remaining: number, effectiveTarget: number) => string): Promise<boolean> {
     if (this.simPreference === 'quick') {
-      return this.runRegularBatch(targetSlot, {
-        quick: true,
-        pauseForNewOffers: true,
-        labelFor: (remaining, effectiveTarget) => `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
-      });
+      return this.runRegularBatch(targetSlot, { quick: true, pauseForNewOffers: true, labelFor: quickLabelFor });
     }
     return this.runRegularBatch(targetSlot, { quick: false });
+  }
+
+  async simRegularToSlot(targetSlot: number): Promise<boolean> {
+    return this.simRegularTo(
+      targetSlot,
+      (remaining, effectiveTarget) => `Quick simming to G${String(effectiveTarget)} (${String(remaining)} left)…`,
+    );
   }
 
   async simToDeadline(): Promise<boolean> {
@@ -772,14 +782,7 @@ export class UniverseController {
     if (state === null) return false;
     const pacing = regularSeasonPacingOf(state);
     if (pacing.gamesLeftToLastChance <= 0) return false;
-    if (this.simPreference === 'quick') {
-      return this.runRegularBatch(pacing.lastOpenTradeGame, {
-        quick: true,
-        pauseForNewOffers: true,
-        labelFor: (remaining) => `Quick simming to deadline (${String(remaining)} left)…`,
-      });
-    }
-    return this.runRegularBatch(pacing.lastOpenTradeGame, { quick: false });
+    return this.simRegularTo(pacing.lastOpenTradeGame, (remaining) => `Quick simming to deadline (${String(remaining)} left)…`);
   }
 
   async closeDeadlineAndSim(): Promise<boolean> {
@@ -797,11 +800,7 @@ export class UniverseController {
   }
 
   async finishRegularSeason(): Promise<void> {
-    if (this.simPreference === 'quick') {
-      await this.runRegularBatch(82, { quick: true, labelFor: (remaining) => `Quick finishing season (${String(remaining)} left)…` });
-      return;
-    }
-    await this.runRegularBatch(82, { quick: false });
+    await this.simRegularTo(82, (remaining) => `Quick finishing season (${String(remaining)} left)…`);
   }
 
   async simPlayoffGame(): Promise<boolean> {
@@ -889,6 +888,10 @@ export class UniverseController {
 
   setSettingsOpen(open: boolean): void {
     this.settingsOpen = open;
+  }
+
+  setUniverseSettingsOpen(open: boolean): void {
+    this.universeSettingsOpen = open;
   }
 
   clearError(): void {

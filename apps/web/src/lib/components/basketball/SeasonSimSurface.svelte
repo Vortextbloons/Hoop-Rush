@@ -169,7 +169,7 @@
     --sim-lime: var(--color-primary, var(--bcast-accent, var(--rw-lime, #ff7a29)));
     --sim-bad: var(--color-negative, var(--bcast-bad, var(--rw-bad, #ef4444)));
     display: grid;
-    gap: 0.65rem;
+    gap: 0.5rem;
     color: var(--sim-ink);
   }
 
@@ -178,8 +178,8 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.6rem 1rem;
-    padding: 0.7rem 0.85rem;
+    gap: 0.5rem 0.8rem;
+    padding: 0.55rem 0.7rem;
     border: 1px solid var(--sim-line);
     border-radius: 0.25rem;
     background: var(--sim-bg-elev);

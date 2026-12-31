@@ -15,23 +15,12 @@ export function primaryActionFor(controller: UniverseController, run: UniverseSt
       if (pacing.atLastChance) {
         return { label: 'Close deadline', run: () => void controller.closeDeadlineAndSim() };
       }
-      if (pacing.afterDeadline && pacing.gamesLeftToSeasonEnd > 10) {
+      if (pacing.afterDeadline) {
         return { label: 'Finish regular season', run: () => void controller.finishRegularSeason() };
       }
-      const step = Math.max(1, pacing.simTenStep);
-      const quick = controller.simPreference === 'quick';
       return {
-        label:
-          pacing.gamesLeftToSeasonEnd <= 1
-            ? quick
-              ? 'Quick finale'
-              : 'Sim finale'
-            : quick
-              ? `Quick sim ${String(step)}`
-              : step === 1
-                ? 'Play next game'
-                : `Sim ${String(step)}`,
-        run: () => void controller.advanceRegularGames(step),
+        label: controller.simPreference === 'quick' ? 'Quick sim next game' : 'Play next game',
+        run: () => void controller.advanceRegularGame(),
       };
     }
     case 'playoffs':

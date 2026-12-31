@@ -51,8 +51,10 @@ import {
   recordUniverseInjuryEvent,
   recordUniverseRecentLoad,
   sampleUniverseInjury,
+  universeFatigueStrainScale,
   updateUniverseTrainingLoadAfterGame,
 } from '../health.ts';
+import { resolveUniverseSettings } from '../universe-settings.ts';
 import { universeGameInjurySeed, universeGameSeed, universeScheduleSeed } from '../seeds.ts';
 
 import { clamp, compareIds, round1, round2 } from '../util.ts';
@@ -670,6 +672,7 @@ function applyPostGameHealth(
     const trainingIntensity = experiment?.trainingIntensityFor?.(side.teamId) ?? undefined;
     const injuryRiskScale = experiment?.injuryRiskScaleFor?.(side.teamId) ?? undefined;
     const training = universeTrainingProfileOf(state, teamControlled, trainingIntensity);
+    const fatigueScale = universeFatigueStrainScale(resolveUniverseSettings(state).values.fatigueAccumulation);
     for (const player of roster) {
       const health = teamHealthPlayers[player.playerId];
       if (health === undefined) continue;
@@ -678,7 +681,9 @@ function applyPostGameHealth(
       const wasInjured = side.injuredAtStart.has(player.playerId);
       const wasResting = side.restingAtStart.has(player.playerId);
       if (minutes > 0) {
-        const gain = leagueGameStrain(player, minutes) * training.strainScale;
+        // Universe fatigue rule scales game strain after training, before
+        // clamping; rest recovery and existing fatigue are untouched.
+        const gain = leagueGameStrain(player, minutes) * training.strainScale * fatigueScale;
         health.fatigue = round2(clamp(health.fatigue + gain, 0, 100));
         health.gamesPlayed += 1;
         health.totalMinutes = round2(health.totalMinutes + minutes);

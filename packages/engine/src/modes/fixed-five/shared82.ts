@@ -83,7 +83,7 @@ export function simulateRecordedShared82H2HGame(
   context: EngineContext,
 ): RecordedShared82H2HGame {
   const simulationInput = shared82H2HGameInput(input, gameNumber);
-  const { result, tape } = simulateRecordedGame(simulationInput, context);
+  const { result, tape } = simulateRecordedGame(simulationInput, context, { interactionPass: false });
   const failures = checkGameResult(result);
   if (failures.length > 0) throw new Error(`H2H game ${String(gameNumber)} failed invariants: ${failures.join('; ')}`);
   return { gameNumber, seed: simulationInput.seed, homeParticipantId: 'p1', awayParticipantId: 'p2', result, tape };
@@ -97,7 +97,7 @@ export function* shared82GameEvents(
   const weakest = findWeakestOpponent(input.bracket);
   const h2hNumbers = h2hGameNumbersFor(input.bracket, weakest.opponentId);
   const h2hSet = new Set(h2hNumbers);
-  const simulate = createGameBatchSimulator(context);
+  const simulate = createGameBatchSimulator(context, { interactionPass: false });
   for (let gameNumber = startGameNumber; gameNumber <= 82; gameNumber += 1) {
     const entry = input.bracket.schedule[gameNumber - 1];
     if (!entry) throw new Error(`schedule missing game ${String(gameNumber)}`);

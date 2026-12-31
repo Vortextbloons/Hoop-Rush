@@ -1,10 +1,17 @@
-import type { UniverseCommand, UniverseState } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_SETTING_DEFINITIONS,
+  universeSettingDefinitionFor,
+  type UniverseCommand,
+  type UniverseSettingKey,
+  type UniverseState,
+} from '@hoop-rush/data-contracts';
 import { scheduleForState } from '../phases/game-sim.ts';
 import { emptyUniversePlayerHealth, universeHealthSettingsOf } from '../health.ts';
 import { convertRosterSlot, rosterMovePhaseError, signFreeAgentToTeam, waivePlayerFromTeam } from '../roster.ts';
 import { syncUniverseCoaching } from '../state.ts';
 import { prepLabel } from '../systems/coaching.ts';
 import { SCHEME_DEFINITIONS } from '../systems/schemes.ts';
+import { resolveUniverseSettings } from '../universe-settings.ts';
 import { counted, guard, moneyLabel, ok, reject, type CommandContext, type CommandHandlerResult } from './command-support.ts';
 
 export function nextUserGameDayOffset(state: UniverseState): number | null {
@@ -121,6 +128,51 @@ export function handleSetCoaching(ctx: CommandContext<Extract<UniverseCommand, {
   ]);
 }
 
+const SETTINGS_TIMING_NOTES: Readonly<Record<string, string>> = {
+  'next-game': 'applies from your next game',
+  'next-new-injury': 'applies to the next new injury',
+  'next-market-check': 'applies at the next eligible market check',
+  'creation-only': 'set at creation',
+};
+
+export function handleSetUniverseSettings(
+  ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-universe-settings' }>>,
+): CommandHandlerResult {
+  const { next, command } = ctx;
+  const lockedKeys = UNIVERSE_SETTING_DEFINITIONS.filter(
+    (definition) => definition.editPolicy === 'creation-only' && command.settings[definition.key] !== undefined,
+  ).map((definition) => definition.key);
+  if (lockedKeys.length > 0) {
+    const labels = lockedKeys.map((key) => universeSettingDefinitionFor(key).label).join(', ');
+    return reject(
+      'settings-locked',
+      `${labels} ${lockedKeys.length === 1 ? 'is' : 'are'} set at creation and cannot be changed in this save.`,
+    );
+  }
+  const current = resolveUniverseSettings(next).values;
+  const changedKeys = UNIVERSE_SETTING_DEFINITIONS.map((definition) => definition.key).filter(
+    (key: UniverseSettingKey) => command.settings[key] !== undefined && command.settings[key] !== current[key],
+  );
+  const updated = { ...current };
+  for (const key of changedKeys) {
+    const value = command.settings[key];
+    if (value !== undefined) updated[key] = value;
+  }
+  next.universeSettings = updated;
+  // healthSettings.injuryFrequency is a legacy mirror only — keep it in sync
+  // with the owning run settings so no second independent value exists.
+  next.healthSettings = { ...universeHealthSettingsOf(next), injuryFrequency: updated.injuryFrequency };
+  const labelList = changedKeys.map((key) => universeSettingDefinitionFor(key).label).join(', ');
+  const timingNotes = changedKeys.map(
+    (key) =>
+      `${universeSettingDefinitionFor(key).label} ${SETTINGS_TIMING_NOTES[universeSettingDefinitionFor(key).effectiveTiming] ?? ''}.`,
+  );
+  return ok(
+    changedKeys.length === 0 ? 'Universe settings unchanged.' : `Universe settings updated (${labelList}).`,
+    timingNotes.length > 0 ? timingNotes : ['No values changed — the save already holds these rules.'],
+  );
+}
+
 export function handleSetHealthSettings(
   ctx: CommandContext<Extract<UniverseCommand, { type: 'set-hot-seat-health-settings' }>>,
 ): CommandHandlerResult {
@@ -132,6 +184,10 @@ export function handleSetHealthSettings(
     trainingStaffQuality: staffControlled ? current.trainingStaffQuality : (command.trainingStaffQuality ?? current.trainingStaffQuality),
   };
   next.healthSettings = updated;
+  if (command.injuryFrequency !== undefined) {
+    // Retained legacy command: frequency follows the same single owner.
+    next.universeSettings = { ...resolveUniverseSettings(next).values, injuryFrequency: updated.injuryFrequency };
+  }
   return ok(
     `Health settings updated (injury frequency ${String(updated.injuryFrequency)}%, ${staffQualityLabel(updated.trainingStaffQuality)} staff).`,
     [

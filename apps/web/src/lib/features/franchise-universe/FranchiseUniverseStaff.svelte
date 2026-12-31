@@ -338,10 +338,7 @@
     align-content: start;
     gap: 0.15rem;
     min-width: 0;
-    padding: 0.65rem 0.75rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.4rem;
-    background: rgb(10 12 17 / 0.55);
+    padding: 0.15rem 0.25rem;
   }
   .hs-staff-stat-label {
     letter-spacing: 0.06em;
@@ -385,9 +382,7 @@
   }
   .hs-staff-attr {
     gap: 0.32rem;
-    padding: 0.16rem 0.55rem;
-    border: 1px solid var(--hs-line-soft);
-    background: rgb(243 241 235 / 0.04);
+    padding: 0.1rem 0.2rem;
   }
   .hs-staff-attr strong {
     color: var(--hs-ink);
@@ -415,9 +410,7 @@
   }
   .hs-staff-era-chip {
     gap: 0.45rem;
-    padding: 0.35rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    background: rgb(243 241 235 / 0.04);
+    padding: 0.15rem 0.25rem;
   }
   @media (max-width: 760px) {
     .hs-staff-stats-4,

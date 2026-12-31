@@ -3,7 +3,7 @@
   import type { UniversePlayer, UniverseState, UniverseTrainingStaffQuality } from '@hoop-rush/data-contracts';
   import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_TRAINING_STAFF_QUALITIES } from '@hoop-rush/data-contracts';
   import { universeHealthSettingsOf, universeStaffQualityForTeam, universeTrainingProfileOf } from '@hoop-rush/engine';
-  import { HeartPulse, RotateCcw, Save, ShieldCheck } from '@lucide/svelte';
+  import { HeartPulse, RotateCcw, Save, ShieldCheck, SlidersHorizontal } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
   import Badge from '#lib/components/ui/Badge.svelte';
   import Button from '#lib/components/ui/Button.svelte';
@@ -48,6 +48,16 @@
   );
 
   let frequency = $state<number>(untrack(() => universeHealthSettingsOf(run).injuryFrequency));
+  // The dial is a shortcut onto the saved Universe Settings value: when that
+  // value changes elsewhere (the settings dialog), the dial follows it.
+  let syncedFrequency = untrack(() => savedSettings.injuryFrequency);
+  $effect(() => {
+    const saved = savedSettings.injuryFrequency;
+    if (saved !== syncedFrequency) {
+      syncedFrequency = saved;
+      frequency = saved;
+    }
+  });
   let staffQuality = $state<UniverseTrainingStaffQuality>(untrack(() => universeHealthSettingsOf(run).trainingStaffQuality));
   const effectiveStaffQuality = $derived<UniverseTrainingStaffQuality>(
     staffControlled ? (universeStaffQualityForTeam(run, run.userTeamId) ?? 'standard') : staffQuality,
@@ -118,10 +128,23 @@
   async function saveHealthPlan(): Promise<void> {
     if (controller.busy || !dirty) return;
     clearFeedback();
-    const ok = await controller.dispatch(
-      { type: 'set-hot-seat-health-settings', injuryFrequency: frequency, trainingStaffQuality: effectiveStaffQuality },
-      { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
-    );
+    // Frequency saves through the Universe Settings command (the single
+    // owner of the value); staff quality keeps the team health command.
+    const frequencyChanged = frequency !== savedSettings.injuryFrequency;
+    const staffChanged = !staffControlled && staffQuality !== savedSettings.trainingStaffQuality;
+    let ok = true;
+    if (frequencyChanged) {
+      ok = await controller.dispatch(
+        { type: 'set-hot-seat-universe-settings', settings: { injuryFrequency: frequency } },
+        { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
+      );
+    }
+    if (ok && staffChanged) {
+      ok = await controller.dispatch(
+        { type: 'set-hot-seat-health-settings', trainingStaffQuality: effectiveStaffQuality },
+        { busyLabel: 'Saving health settings…', successPrefix: 'Health settings saved.' },
+      );
+    }
     if (ok) {
       planNotice = 'Health settings saved. They apply from your next game.';
       announcement = planNotice;
@@ -216,7 +239,7 @@
             type="range"
             min="0"
             max="150"
-            step="5"
+            step="1"
             value={frequency}
             style={`--ui-range-progress: ${String(frequencyProgress)}%;`}
             disabled={controller.busy}
@@ -233,6 +256,17 @@
         <p class="hs-health-note m-0 text-[var(--hs-muted)] hs-type-ui">
           {frequencyHint(frequency)}
         </p>
+        <div>
+          <Button
+            size="sm"
+            tone="ghost"
+            disabled={controller.busy}
+            aria-label="Open all Universe Settings: severity, duration, fatigue, careers, draft, and trade offers"
+            onclick={() => controller.setUniverseSettingsOpen(true)}
+          >
+            <SlidersHorizontal size={14} aria-hidden="true" /> All universe settings
+          </Button>
+        </div>
 
         <StatGrid columns={4} mobile={2} gap="sm" class="hs-health-effect-strip">
           <StatTile label="Injury rate" value={riskScaleLabel(previewProfile.injuryRiskScale)} size="sm" />
@@ -593,10 +627,8 @@
   .hs-health-staff {
     display: grid;
     gap: 0.5rem;
-    padding: 0.65rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.15rem 0.2rem;
+    min-width: 0;
   }
   .hs-health-dial-readout {
     display: flex;
@@ -782,9 +814,7 @@
   }
   .hs-health-summary-chip {
     gap: 0.35rem;
-    padding: 0.24rem 0.55rem;
-    border: 1px solid var(--hs-line);
-    background: rgb(8 10 14 / 0.5);
+    padding: 0.1rem 0.2rem;
     line-height: 1.25;
   }
   .hs-health-summary-chip i {

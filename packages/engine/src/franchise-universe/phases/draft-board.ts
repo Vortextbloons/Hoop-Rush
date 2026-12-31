@@ -13,9 +13,11 @@ import { universeProspectProfileSeed, universeScoutingSeed } from '../seeds.ts';
 import {
   createUniverseProspect,
   createUniverseUdfaProspects,
+  draftClassQualityOffsetFor,
   universeProspectCount,
   newProspectClassBuildState,
 } from '../player-factory.ts';
+import { resolveUniverseSettings } from '../universe-settings.ts';
 import { normalizeNameKey } from '../../prospect-gen/names.ts';
 import { buildProspectIdentity, scoutReportFor } from '../prospect-identity.ts';
 import { universeVeteranMinimumDollarsForSeason } from '../roster.ts';
@@ -110,6 +112,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     ...state.players.filter((player) => !signedProspectIds.has(player.playerId)).map((player) => player.displayName),
     ...generateUniverseProspects(state, draft.draftYear, draft.classSeed, historicalCatalog).map((prospect) => prospect.displayName),
   ]);
+  const qualityOffset = draftClassQualityOffsetFor(resolveUniverseSettings(state).values.draftClassQuality);
   const pool = createUniverseUdfaProspects({
     draftYear: draft.draftYear,
     classSeed: draft.classSeed,
@@ -117,6 +120,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
     count: UNIVERSE_UDFA_POOL_SIZE,
     profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
     takenNames,
+    ...(qualityOffset === 0 ? {} : { qualityOffset }),
   });
   // Belt-and-braces: the factory already avoids taken names, but a
   // bloodline-forced surname can still collide. Retry by nameAttempt only
@@ -137,6 +141,7 @@ function buildUniverseUdfaPool(state: UniverseState, historicalCatalog?: Univers
         profileSeed: universeProspectProfileSeed(state.runSeed, draft.draftYear, String(index)),
         buildState: guardState,
         nameAttempt: guard,
+        ...(qualityOffset === 0 ? {} : { qualityOffset }),
       });
     }
     if (takenNames.has(candidate.displayName)) {

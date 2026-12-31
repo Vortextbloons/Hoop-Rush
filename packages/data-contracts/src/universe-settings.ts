@@ -1,0 +1,256 @@
+import { z } from 'zod';
+import { UNIVERSE_INJURY_FREQUENCY_DEFAULT, UNIVERSE_INJURY_FREQUENCY_MAX } from './universe-health.ts';
+
+/**
+ * The seven Universe run rules. One typed registry owns presentation metadata
+ * (labels, ranges, defaults, edit policy, effective timing); the engine owns
+ * every probability/RNG calculation that consumes these values. Keys are the
+ * stable saved identifiers — display copy may change without touching saves.
+ */
+export const UNIVERSE_SETTING_KEYS = [
+  'historyDrift',
+  'injuryFrequency',
+  'injurySeverity',
+  'injuryDuration',
+  'fatigueAccumulation',
+  'incomingTradeOffers',
+  'draftClassQuality',
+] as const;
+export type UniverseSettingKey = (typeof UNIVERSE_SETTING_KEYS)[number];
+
+export const UNIVERSE_SETTING_CATEGORIES = [
+  { id: 'careers-draft', label: 'Careers & Draft' },
+  { id: 'health', label: 'Health' },
+  { id: 'trade-offers', label: 'Trade Offers' },
+] as const;
+export type UniverseSettingCategoryId = (typeof UNIVERSE_SETTING_CATEGORIES)[number]['id'];
+
+export type UniverseSettingEditPolicy = 'creation-only' | 'editable';
+export type UniverseSettingEffectiveTiming = 'creation-only' | 'next-game' | 'next-new-injury' | 'next-market-check';
+
+export interface UniverseSettingNamedStop {
+  readonly value: number;
+  readonly label: string;
+}
+
+export interface UniverseSettingDefinition {
+  readonly key: UniverseSettingKey;
+  readonly category: UniverseSettingCategoryId;
+  readonly label: string;
+  readonly help: string;
+  readonly minLabel: string;
+  readonly maxLabel: string;
+  readonly unit?: string;
+  readonly control: 'slider';
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly default: number;
+  readonly editPolicy: UniverseSettingEditPolicy;
+  readonly effectiveTiming: UniverseSettingEffectiveTiming;
+  readonly namedStops?: readonly UniverseSettingNamedStop[];
+}
+
+export const UNIVERSE_SETTING_DEFINITIONS: readonly UniverseSettingDefinition[] = [
+  {
+    key: 'historyDrift',
+    category: 'careers-draft',
+    label: 'History drift',
+    help: 'How far real players’ careers can stray from history. This seeds their career paths and potential at creation — it does not replay real standings, trades or injuries. True History still has uncertainty.',
+    minLabel: 'True History',
+    maxLabel: 'Wild Card',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'creation-only',
+    effectiveTiming: 'creation-only',
+    namedStops: [
+      { value: 0, label: 'True History' },
+      { value: 50, label: 'Alternate Timeline' },
+      { value: 100, label: 'Wild Card' },
+    ],
+  },
+  {
+    key: 'injuryFrequency',
+    category: 'health',
+    label: 'Injury frequency',
+    help: 'How often players get hurt across the whole league. The default 55% scales baseline risk — it is not a 55% chance of injury.',
+    minLabel: '0% · Off',
+    maxLabel: '150% · High',
+    unit: '%',
+    control: 'slider',
+    min: 0,
+    max: UNIVERSE_INJURY_FREQUENCY_MAX,
+    step: 1,
+    default: UNIVERSE_INJURY_FREQUENCY_DEFAULT,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-game',
+    namedStops: [
+      { value: 0, label: 'Off' },
+      { value: UNIVERSE_INJURY_FREQUENCY_DEFAULT, label: 'League default' },
+      { value: UNIVERSE_INJURY_FREQUENCY_MAX, label: 'High' },
+    ],
+  },
+  {
+    key: 'injurySeverity',
+    category: 'health',
+    label: 'Injury severity',
+    help: 'How likely an injury is to be serious once a player gets hurt. Severe injuries can have lasting consequences.',
+    minLabel: 'Mostly minor',
+    maxLabel: 'Frequent major injuries',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-new-injury',
+    namedStops: [
+      { value: 0, label: 'Mostly minor' },
+      { value: 50, label: 'Current mix' },
+      { value: 100, label: 'Frequent major injuries' },
+    ],
+  },
+  {
+    key: 'injuryDuration',
+    category: 'health',
+    label: 'Injury duration',
+    help: 'How many games a player misses for an injury of the same type. Season-ending injuries are never shortened.',
+    minLabel: 'Shortest within type',
+    maxLabel: 'Longest within type',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-new-injury',
+    namedStops: [
+      { value: 0, label: 'Shortest within type' },
+      { value: 50, label: 'Current recovery' },
+      { value: 100, label: 'Longest within type' },
+    ],
+  },
+  {
+    key: 'fatigueAccumulation',
+    category: 'health',
+    label: 'Fatigue accumulation',
+    help: 'How much fatigue players gain from game minutes. Higher settings put more pressure on rotation and rest.',
+    minLabel: 'No game strain',
+    maxLabel: 'Double strain',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-game',
+    namedStops: [
+      { value: 0, label: 'No game strain' },
+      { value: 50, label: 'Normal' },
+      { value: 100, label: 'Double strain' },
+    ],
+  },
+  {
+    key: 'incomingTradeOffers',
+    category: 'trade-offers',
+    label: 'Incoming trade offers',
+    help: 'How often rival teams approach you with a trade. These are chances to try finding a legal offer — a quiet inbox can still happen.',
+    minLabel: 'No unsolicited offers',
+    maxLabel: 'Up to 4× attempts',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'editable',
+    effectiveTiming: 'next-market-check',
+    namedStops: [
+      { value: 0, label: 'No unsolicited offers' },
+      { value: 50, label: 'Normal' },
+      { value: 100, label: 'Up to 4× attempts' },
+    ],
+  },
+  {
+    key: 'draftClassQuality',
+    category: 'careers-draft',
+    label: 'Draft class quality',
+    help: 'How strong generated rookies are when they enter the league. Historical classes — including their filler — are unchanged, so a historical start may delay this effect until generated classes arrive.',
+    minLabel: '−6 target OVR',
+    maxLabel: '+6 target OVR',
+    control: 'slider',
+    min: 0,
+    max: 100,
+    step: 1,
+    default: 50,
+    editPolicy: 'creation-only',
+    effectiveTiming: 'creation-only',
+    namedStops: [
+      { value: 0, label: '−6 target OVR' },
+      { value: 50, label: 'Normal' },
+      { value: 100, label: '+6 target OVR' },
+    ],
+  },
+];
+
+const DEFINITION_BY_KEY: ReadonlyMap<UniverseSettingKey, UniverseSettingDefinition> = new Map(
+  UNIVERSE_SETTING_DEFINITIONS.map((definition) => [definition.key, definition]),
+);
+
+export function universeSettingDefinitionFor(key: UniverseSettingKey): UniverseSettingDefinition {
+  const definition = DEFINITION_BY_KEY.get(key);
+  if (definition === undefined) throw new Error(`universe settings: missing definition for ${key}`);
+  return definition;
+}
+
+/** Player-facing name for an exact slider stop (0/50/100, or 0/55/150 for injuries). */
+export function labelForUniverseSettingValue(definition: UniverseSettingDefinition, value: number): string | null {
+  return definition.namedStops?.find((stop) => stop.value === value)?.label ?? null;
+}
+
+const sliderValueSchema = (min: number, max: number) => z.number().int().min(min).max(max);
+
+/** Fully resolved run rules for a new save. Strict: unknown keys are rejected. */
+export const universeSettingsSchema = z
+  .object({
+    historyDrift: sliderValueSchema(0, 100),
+    injuryFrequency: sliderValueSchema(0, UNIVERSE_INJURY_FREQUENCY_MAX),
+    injurySeverity: sliderValueSchema(0, 100),
+    injuryDuration: sliderValueSchema(0, 100),
+    fatigueAccumulation: sliderValueSchema(0, 100),
+    incomingTradeOffers: sliderValueSchema(0, 100),
+    draftClassQuality: sliderValueSchema(0, 100),
+  })
+  .strict();
+export type UniverseSettings = z.infer<typeof universeSettingsSchema>;
+
+/** Changed-values-only patch for live edits. Strict, and at least one key. */
+export const universeSettingsPatchSchema = z
+  .object({
+    historyDrift: sliderValueSchema(0, 100).optional(),
+    injuryFrequency: sliderValueSchema(0, UNIVERSE_INJURY_FREQUENCY_MAX).optional(),
+    injurySeverity: sliderValueSchema(0, 100).optional(),
+    injuryDuration: sliderValueSchema(0, 100).optional(),
+    fatigueAccumulation: sliderValueSchema(0, 100).optional(),
+    incomingTradeOffers: sliderValueSchema(0, 100).optional(),
+    draftClassQuality: sliderValueSchema(0, 100).optional(),
+  })
+  .strict()
+  .superRefine((patch, ctx) => {
+    if (UNIVERSE_SETTING_KEYS.every((key) => patch[key] === undefined)) {
+      ctx.addIssue({ code: 'custom', path: [], message: 'settings patch needs at least one value to change' });
+    }
+  });
+export type UniverseSettingsPatch = z.infer<typeof universeSettingsPatchSchema>;
+
+export const UNIVERSE_DEFAULT_SETTINGS: UniverseSettings = {
+  historyDrift: 50,
+  injuryFrequency: UNIVERSE_INJURY_FREQUENCY_DEFAULT,
+  injurySeverity: 50,
+  injuryDuration: 50,
+  fatigueAccumulation: 50,
+  incomingTradeOffers: 50,
+  draftClassQuality: 50,
+};

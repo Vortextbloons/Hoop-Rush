@@ -116,6 +116,12 @@ export interface BuildHistoricalDraftClassInput {
   readonly runSeed: Seed;
   readonly excludePlayerIds?: ReadonlySet<string>;
   readonly classSize?: number;
+  /**
+   * Draft-quality shift for generated prospects. Applied only when the
+   * year has no real class members at all (a fully generated class):
+   * historical classes keep their real prospects and their filler exactly.
+   */
+  readonly qualityOffset?: number;
 }
 
 const LATE_DEBUT_OVERRIDES: Readonly<Record<string, { readonly draftYear: number; readonly draftPick: number }>> = {
@@ -322,10 +328,18 @@ export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput)
     classSurnames: new Map(state.classSurnames),
     usedNicknames: new Set(state.usedNicknames),
   });
+  const fillerQualityOffset = realCount === 0 ? (input.qualityOffset ?? 0) : 0;
   for (let index = realCount; index < classSize; index += 1) {
     const profileSeed = universeProspectProfileSeed(input.runSeed, input.draftYear, String(index));
     let attemptState = cloneBuildState(buildState);
-    let candidate = createUniverseProspect({ draftYear: input.draftYear, index, classSeed, profileSeed, buildState: attemptState });
+    let candidate = createUniverseProspect({
+      draftYear: input.draftYear,
+      index,
+      classSeed,
+      profileSeed,
+      buildState: attemptState,
+      ...(fillerQualityOffset === 0 ? {} : { qualityOffset: fillerQualityOffset }),
+    });
     let guard = 0;
     while ((usedNames.has(candidate.displayName) || buildState.usedNameKeys.has(normalizeNameKey(candidate.displayName))) && guard < 32) {
       guard += 1;
@@ -337,6 +351,7 @@ export function buildHistoricalDraftClass(input: BuildHistoricalDraftClassInput)
         profileSeed,
         buildState: attemptState,
         nameAttempt: guard,
+        ...(fillerQualityOffset === 0 ? {} : { qualityOffset: fillerQualityOffset }),
       });
     }
     if (usedNames.has(candidate.displayName)) {

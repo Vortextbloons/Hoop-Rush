@@ -100,7 +100,7 @@
     display: grid;
     width: 100%;
     min-width: 0;
-    gap: 0.9rem;
+    gap: 0.6rem;
   }
 
   .hs-overview-grid {
@@ -108,13 +108,13 @@
     min-width: 0;
     grid-template-columns: minmax(0, 1fr);
     align-items: start;
-    gap: 0.9rem;
+    gap: 0.6rem;
   }
 
   .hs-overview-main {
     display: grid;
     min-width: 0;
-    gap: 0.9rem;
+    gap: 0.6rem;
   }
 
   .hs-overview-playoffs {
@@ -153,7 +153,7 @@
   @media (min-width: 1100px) {
     .hs-overview-grid {
       grid-template-columns: minmax(0, 1fr) minmax(23rem, 27rem);
-      gap: 1.1rem;
+      gap: 0.75rem;
     }
   }
 
@@ -190,13 +190,13 @@
      and bigger player wells. Mobile keeps the compact sizes above. */
   @media (min-width: 1024px) {
     .hs-overview {
-      gap: 1.098rem;
+      gap: 0.732rem;
     }
     .hs-overview-grid {
-      gap: 1.098rem;
+      gap: 0.732rem;
     }
     .hs-overview-main {
-      gap: 1.098rem;
+      gap: 0.732rem;
     }
     .hs-seat-log {
       gap: 0.915rem;

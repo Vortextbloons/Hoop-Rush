@@ -9,7 +9,13 @@ import type {
 } from '@hoop-rush/data-contracts';
 import { createRng } from '../../sim/rng.ts';
 import { universeDraftClassSeed, universeProspectProfileSeed } from '../seeds.ts';
-import { createUniverseProspectClass, universeProspectCount, newProspectClassBuildState } from '../player-factory.ts';
+import {
+  createUniverseProspectClass,
+  draftClassQualityOffsetFor,
+  universeProspectCount,
+  newProspectClassBuildState,
+} from '../player-factory.ts';
+import { resolveUniverseSettings } from '../universe-settings.ts';
 import { createMockPortraitDeckManifest } from '../../prospect-gen/mock-deck.ts';
 import { dealClassPortraits, lotteryPickCountFor, retirePortraitDealsBeforeYear } from '../../prospect-gen/portrait-deck.ts';
 import type { PortraitDealCandidate } from '../../prospect-gen/portrait-deck.ts';
@@ -173,6 +179,10 @@ export function generateUniverseProspects(
   classSeed = universeDraftClassSeed(state.runSeed, draftYear),
   historicalCatalog?: UniverseHistoricalCatalog,
 ): UniverseProspect[] {
+  // Draft quality is locked at creation (boards regenerate from seeds, so
+  // a live edit could never safely reroll a scouted class). Historical
+  // classes ignore it inside the adapter; fully generated classes shift.
+  const qualityOffset = draftClassQualityOffsetFor(resolveUniverseSettings(state).values.draftClassQuality);
   if (historicalCatalog !== undefined) {
     const excluded = new Set<string>(state.players.map((player) => player.playerId as string));
     const historical = buildHistoricalDraftClass({
@@ -180,6 +190,7 @@ export function generateUniverseProspects(
       draftYear,
       runSeed: state.runSeed,
       excludePlayerIds: excluded,
+      ...(qualityOffset === 0 ? {} : { qualityOffset }),
     });
     const identityByName = historicalIdentityByProspectName(historicalCatalog, draftYear, excluded);
     const consumed = new Map<string, number>();
@@ -210,6 +221,7 @@ export function generateUniverseProspects(
       profileSeedFor: (index) => universeProspectProfileSeed(state.runSeed, draftYear, String(index)),
       count: universeProspectCount(),
       buildState: newProspectClassBuildState(takenLeagueNames),
+      ...(qualityOffset === 0 ? {} : { qualityOffset }),
     }),
   );
 }

@@ -127,7 +127,7 @@
   as="section"
   width="full"
   padding="none"
-  class="hs-mode-page px-1.5 pt-1.5 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-3 sm:pt-3 md:px-4 md:pt-3.5 md:pb-10"
+  class="hs-mode-page px-1.5 pt-1.5 pb-[calc(var(--bottom-chrome-height,0px)+1.25rem)] sm:px-2.5 sm:pt-2 md:px-3 md:pt-2.5 md:pb-10"
 >
   <div class="hs-root hs-shell" data-scenario={activeScenarioId} style={themeVarsForScenario(activeScenarioId)}>
     <FranchiseUniverseArenaBackdrop mode={backdropMode} />

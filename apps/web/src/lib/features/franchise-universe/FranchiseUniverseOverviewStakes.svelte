@@ -328,10 +328,7 @@
   .hs-stakes-progress {
     display: grid;
     gap: 0.42rem;
-    padding: 0.62rem 0.68rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.34rem;
-    background: rgb(8 10 14 / 0.48);
+    padding: 0.15rem 0.1rem;
   }
 
   .hs-stakes-progress-head {
@@ -350,10 +347,8 @@
     display: flex;
     align-items: flex-start;
     gap: 0.5rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid rgb(240 168 58 / 0.45);
-    border-radius: 0.32rem;
-    background: rgb(240 168 58 / 0.1);
+    padding: 0.2rem 0.1rem 0.2rem 0.65rem;
+    border-left: 3px solid var(--hs-warn);
     color: var(--hs-warn);
     font-size: 0.74rem;
     line-height: 1.35;
@@ -410,11 +405,8 @@
     min-width: 0;
     align-items: center;
     gap: 0.65rem;
-    padding: 0.48rem 0.6rem;
-    border: 1px solid var(--hs-line-soft);
-    border-left-width: 3px;
-    border-radius: 0.32rem;
-    background: rgb(8 10 14 / 0.5);
+    padding: 0.2rem 0.1rem 0.2rem 0.4rem;
+    border-left: 3px solid var(--hs-line-soft);
   }
 
   .hs-stakes-core-card.is-on-team {

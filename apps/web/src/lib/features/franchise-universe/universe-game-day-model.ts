@@ -78,12 +78,6 @@ export interface UniverseGameDayModel {
   readonly nextOpponent: FranchiseUniverseTeam | null;
   readonly nextAwayTeam: FranchiseUniverseTeam | null;
   readonly nextHomeTeam: FranchiseUniverseTeam | null;
-  readonly nextMonthKey: string | null;
-  readonly nextMonth: ReturnType<typeof buildUniverseCalendar>['months'][number] | null;
-  readonly rawLastSlotInNextMonth: number;
-  readonly monthTargetSlot: number;
-  readonly monthCappedByDeadline: boolean;
-  readonly simMonthRemaining: number;
   readonly selectedOpponent: FranchiseUniverseTeam | null;
   readonly selectedUserResult: UniverseSelectedUserResult | null;
   readonly simLatest: SeasonSimLatestResult | null;
@@ -243,14 +237,6 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
   const nextAwayTeam = nextGame === null || nextOpponent === null ? null : nextGame.isHome ? nextOpponent : userTeam;
   const nextHomeTeam = nextGame === null || nextOpponent === null ? null : nextGame.isHome ? userTeam : nextOpponent;
 
-  const nextMonthKey = nextGame?.monthKey ?? null;
-  const nextMonth = calendar.months.find((month) => month.key === nextMonthKey) ?? null;
-  const rawLastSlotInNextMonth =
-    nextMonthKey === null ? 0 : (calendar.games.filter((entry) => entry.monthKey === nextMonthKey).at(-1)?.slot ?? 0);
-  const monthTargetSlot = pacing.beforeDeadline ? Math.min(rawLastSlotInNextMonth, pacing.lastOpenTradeGame) : rawLastSlotInNextMonth;
-  const monthCappedByDeadline = pacing.beforeDeadline && rawLastSlotInNextMonth > pacing.lastOpenTradeGame;
-  const simMonthRemaining = nextMonthKey === null || pacing.atLastChance ? 0 : Math.max(0, monthTargetSlot - pacing.gamesPlayed);
-
   const selectedOpponent = selectedEntry === null ? null : teamForId(selectedEntry.opponentTeamId);
   const selectedUserResult: UniverseSelectedUserResult | null = (() => {
     const game = selectedSummary;
@@ -322,12 +308,6 @@ export function buildUniverseGameDayModel(input: UniverseGameDayModelInput): Uni
     nextOpponent,
     nextAwayTeam,
     nextHomeTeam,
-    nextMonthKey,
-    nextMonth,
-    rawLastSlotInNextMonth,
-    monthTargetSlot,
-    monthCappedByDeadline,
-    simMonthRemaining,
     selectedOpponent,
     selectedUserResult,
     simLatest,

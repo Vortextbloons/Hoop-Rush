@@ -44,9 +44,9 @@
 <style>
   .hs-schedule {
     display: grid;
-    gap: 0.75rem;
+    gap: 0.55rem;
     min-width: 0;
-    padding: 1rem;
+    padding: 0.7rem 0.85rem;
   }
   .hs-schedule-head {
     display: flex;

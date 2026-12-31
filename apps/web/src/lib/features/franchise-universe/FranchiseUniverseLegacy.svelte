@@ -701,10 +701,8 @@
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0.5rem;
-    padding: 0.55rem 0.65rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.5rem 0.15rem 0.15rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
 
   .hs-legacy-leader {
@@ -772,10 +770,7 @@
 
   .hs-legacy-chip {
     gap: 0.35rem;
-    padding: 0.25rem 0.5rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: var(--hs-surface-well);
+    padding: 0.12rem 0.2rem;
   }
 
   .hs-legacy-chip strong {

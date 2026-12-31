@@ -653,19 +653,63 @@
       </div>
 
       <div class="warroom-tabs">
-        <Tabs
-          label="Trade war room views"
-          value={view}
-          options={tabOptions}
-          onchange={(next) => setView(next)}
-          variant="underline"
-          idPrefix="hs-trade-inline"
-        />
+        <div class="warroom-tabs-scroll">
+          <Tabs
+            label="Trade war room views"
+            value={view}
+            options={tabOptions}
+            onchange={(next) => setView(next)}
+            variant="underline"
+            idPrefix="hs-trade-inline"
+          />
+        </div>
+        {#if view === 'builder'}
+          <div class="builder-tools">
+            <div class="third-team-control">
+              <span class="third-team-copy">
+                <strong>
+                  <Users size={13} aria-hidden="true" class="third-team-icon" />
+                  3rd team
+                </strong>
+                <span>
+                  {#if thirdEnabled && thirdTeam !== null}
+                    {thirdTeam.abbreviation} joins the deal
+                  {:else}
+                    Add a third office
+                  {/if}
+                </span>
+              </span>
+              <Button
+                variant="surface"
+                role="switch"
+                class="third-team-switch"
+                aria-checked={thirdEnabled}
+                aria-label={`3rd team: ${thirdEnabled ? 'on' : 'off'}`}
+                title={thirdEnabled ? 'Remove the third team' : 'Add a third team'}
+                onclick={toggleThirdTeam}
+              >
+                <span class="third-team-switch-knob" aria-hidden="true"></span>
+              </Button>
+            </div>
+            <span class="builder-tools-divider" aria-hidden="true"></span>
+            <Button
+              size="sm"
+              tone="secondary"
+              loading={evalBusy}
+              disabled={!hasCompleteSides || controller.busy}
+              title={hasCompleteSides ? 'Re-run the legality and value check' : 'Pick pieces on both sides to re-check the deal'}
+              onclick={() => void runEvaluate(true)}
+            >
+              <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
+              Re-check
+            </Button>
+          </div>
+        {/if}
       </div>
     </section>
   {/if}
 
-  {#if incomingOfferTotal > 0 || view === 'builder'}
+  {#if incomingOfferTotal > 0}
     <section class="trade-toolbar" aria-label="Trade desk tools">
       {#if incomingOfferTotal > 0}
         <div class="incoming-pill">
@@ -690,49 +734,6 @@
             onclick={() => controller.openIncomingOffers()}
           >
             Review offers <ArrowRight size={13} aria-hidden="true" />
-          </Button>
-        </div>
-      {/if}
-
-      {#if view === 'builder'}
-        <div class="builder-tools">
-          <div class="third-team-control">
-            <span class="third-team-copy">
-              <strong>
-                <Users size={13} aria-hidden="true" class="third-team-icon" />
-                3rd team
-              </strong>
-              <span>
-                {#if thirdEnabled && thirdTeam !== null}
-                  {thirdTeam.abbreviation} joins the deal
-                {:else}
-                  Add a third office
-                {/if}
-              </span>
-            </span>
-            <Button
-              variant="surface"
-              role="switch"
-              class="third-team-switch"
-              aria-checked={thirdEnabled}
-              aria-label={`3rd team: ${thirdEnabled ? 'on' : 'off'}`}
-              title={thirdEnabled ? 'Remove the third team' : 'Add a third team'}
-              onclick={toggleThirdTeam}
-            >
-              <span class="third-team-switch-knob" aria-hidden="true"></span>
-            </Button>
-          </div>
-          <span class="builder-tools-divider" aria-hidden="true"></span>
-          <Button
-            size="sm"
-            tone="secondary"
-            loading={evalBusy}
-            disabled={!hasCompleteSides || controller.busy}
-            title={hasCompleteSides ? 'Re-run the legality and value check' : 'Pick pieces on both sides to re-check the deal'}
-            onclick={() => void runEvaluate(true)}
-          >
-            <RefreshCw size={13} aria-hidden="true" class={evalBusy ? 'animate-spin' : undefined} />
-            Re-check
           </Button>
         </div>
       {/if}
@@ -1283,9 +1284,16 @@
   }
 
   .warroom-tabs {
+    display: flex;
+    align-items: center;
+    gap: 0.7rem;
     border-top: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
     margin-inline: -1.25rem;
     padding-inline: 1.25rem;
+  }
+  .warroom-tabs-scroll {
+    flex: 1 1 auto;
+    min-width: 0;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -1454,9 +1462,8 @@
     }
   }
 
-  /* Trade toolbar — incoming offers and the builder tools share one
-     compact row above the board, sized to their content instead of two
-     full-width bars stretched edge to edge. */
+  /* Trade toolbar — only rendered while incoming offers exist; the
+     builder tools ride the war-room tabs row instead of taking a row. */
   .trade-toolbar {
     display: flex;
     flex-wrap: wrap;
@@ -1467,13 +1474,11 @@
 
   .builder-tools {
     display: inline-flex;
+    flex: none;
     align-items: center;
     gap: 0.55rem;
     margin-left: auto;
-    padding: 0.35rem 0.45rem 0.35rem 0.75rem;
-    border: 1px solid var(--hs-line, rgb(243 241 235 / 0.14));
-    border-radius: 0.55rem;
-    background: rgb(10 13 18 / 0.72);
+    padding: 0.15rem 0;
   }
 
   .third-team-control {
@@ -1566,6 +1571,9 @@
   }
 
   @media (max-width: 680px) {
+    .warroom-tabs {
+      flex-wrap: wrap;
+    }
     .builder-tools {
       margin-left: 0;
     }

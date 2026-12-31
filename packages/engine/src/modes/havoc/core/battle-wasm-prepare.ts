@@ -15,6 +15,7 @@ import { encodeStruckTables, encodeTeamActionAndShotTables, encodeTeamPickTables
 import { createRng } from '../../../sim/rng.ts';
 import type { WeightedPickTable } from '../../../sim/rng.ts';
 import { contestPenalty } from '../../../sim/shooting.ts';
+import { neutralInteractionBlock } from '../../../sim/interactions.ts';
 import { SHOT_ZONES } from '../../../domain/zones.ts';
 import { buildAssistVariants, buildBlockVariants, buildShotVariants } from '../../../sim/possession-wasm.ts';
 import { possessionProfileFields, shootingFoulRatesForPair } from '../../../sim/wasm-host.ts';
@@ -440,6 +441,7 @@ export function _buildBattleTeamBlock(
   append(assistVariants[1] ?? assistVariants[0] ?? []);
   for (let index = 0; index < team.players.length * 2; index += 1) data.push(0);
   data.push(0);
+  append(neutralInteractionBlock(team.players.length));
   if (adjusted === undefined) {
     data.push(0);
     data.push(0);

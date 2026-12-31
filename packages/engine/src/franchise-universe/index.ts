@@ -116,11 +116,21 @@ export {
   createUniverseProspect,
   createUniverseProspectClass,
   createSyntheticUniversePlayer,
+  draftClassQualityOffsetFor,
   newProspectClassBuildState,
   syntheticNameForSeed,
   type ProspectClassBuildState,
   type SyntheticPlayerInput,
 } from './player-factory.ts';
+export {
+  interpolateUniverseSlider,
+  resolveUniverseSettings,
+  resolveUniverseSettingsForSetup,
+  universeHistoryDriftOf,
+  universeSettingsOf,
+  type ResolvedUniverseSettings,
+  type UniverseSetupSettingsInput,
+} from './universe-settings.ts';
 export { createUniverseRuntimeDriver, type UniverseRuntimeDriver } from './universe-runtime.ts';
 export {
   DEFAULT_UNIVERSE_LIVING_AI_FLAGS,
@@ -253,6 +263,8 @@ export {
 } from './trade-tools.ts';
 export {
   findUniverseThreeTeamProposal,
+  universeIncomingOfferChance,
+  universeIncomingOfferMultiplier,
   universeTradeWindowForSlot,
   runUniverseOffseasonAiTrades,
   runProactiveAiTrades,
@@ -341,8 +353,11 @@ export {
   createUniverseInjuryEvent,
   emptyUniversePlayerHealth,
   universeDurabilityProfile,
+  universeFatigueStrainScale,
   universeHealthSettingsOf,
+  universeInjuryGamesForDurationSetting,
   universeInjuryProbabilityFor,
+  universeInjurySeverityMultiplier,
   universeInjurySeverityFromGames,
   universeInjurySeverityOf,
   universeLoadProfileFor,
@@ -395,10 +410,12 @@ export {
   buildCareerArcIndex,
   careerFactsFromArc,
   classifyCareerArc,
+  historyDriftCoefficients,
   resolvePlayerDestiny,
   type ArcDestiny,
   type CareerArc,
   type CareerArcSeason,
+  type HistoryDriftCoefficients,
   type PlayerDestiny,
   type PlayerDestinyInput,
 } from './career-destiny.ts';

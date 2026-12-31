@@ -18,6 +18,7 @@ import { fullCourtGameResultSchema, fullCourtTapeEventSchema } from './full-cour
 import { addIssue } from './validation-issue.ts';
 import { franchisePrepIdSchema, franchiseSchemeIdSchema } from './universe-systems.ts';
 import { universeAutomationSettingsSchema } from './universe-automation.ts';
+import { universeSettingsPatchSchema } from './universe-settings.ts';
 
 export const UNIVERSE_COMMAND_SCHEMA_VERSION = 1 as const;
 
@@ -288,6 +289,17 @@ export const setUniverseHealthSettingsCommandSchema = z
     }
   });
 
+/**
+ * Live Universe Settings edit: changed values only. Creation-only rules
+ * (history drift, draft class quality) are rejected by the engine handler;
+ * unknown keys, fractional and out-of-range values fail schema validation.
+ */
+export const setUniverseSettingsCommandSchema = z.object({
+  ...runCommandIdentityShape,
+  type: z.literal('set-hot-seat-universe-settings'),
+  settings: universeSettingsPatchSchema,
+});
+
 export const setUniverseRestCommandSchema = z.object({
   ...runCommandIdentityShape,
   type: z.literal('set-hot-seat-rest'),
@@ -309,6 +321,7 @@ export const universeCommandSchema = z.discriminatedUnion('type', [
   setUniverseRotationCommandSchema,
   setUniverseCoachingCommandSchema,
   setUniverseHealthSettingsCommandSchema,
+  setUniverseSettingsCommandSchema,
   setUniverseRestCommandSchema,
   waiveUniversePlayerCommandSchema,
   signUniverseFreeAgentCommandSchema,

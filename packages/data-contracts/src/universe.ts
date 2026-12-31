@@ -4,6 +4,7 @@ import { franchiseIdSchema, idSchema, seedSchema, seasonKeySchema } from './ids.
 import { starPatienceEventSchema } from './offseason.ts';
 import { UNIVERSE_MAX_HISTORY_SEASONS, UNIVERSE_STATE_SCHEMA_VERSION } from './universe-versions.ts';
 import { universeHealthSettingsSchema } from './universe-health.ts';
+import { universeSettingsSchema } from './universe-settings.ts';
 import { universeAutomationSettingsSchema } from './universe-automation.ts';
 import {
   _idString,
@@ -94,8 +95,14 @@ export const universeStateSchema = z
     /** Persisted living-league beats (pivots, shutdowns, signings, callups) for the wire. */
     leagueStories: z.array(universeLeagueStorySchema).max(240).default([]),
     injuryEvents: z.array(universeInjuryEventSchema).max(300).default([]),
-    /** Health controls (injury frequency slider + training staff quality). */
+    /** Health controls (legacy injury-frequency mirror + training staff quality). */
     healthSettings: universeHealthSettingsSchema.optional(),
+    /**
+     * The seven Universe run rules, materialized for new saves. Absent on
+     * legacy saves: readers resolve defaults (injury frequency from the old
+     * healthSettings mirror) and history drift stays unknown/locked.
+     */
+    universeSettings: universeSettingsSchema.optional(),
     /** Run-level staff delegation and trade-desk policy; absent on older saves. */
     automation: universeAutomationSettingsSchema.optional(),
     /** Waive/buyout dead money recorded this run (old saves default to none). */

@@ -521,10 +521,7 @@
     display: grid;
     min-width: 0;
     gap: 0.14rem;
-    padding: 0.42rem 0.52rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.26rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 50%, transparent);
+    padding: 0.1rem 0.2rem;
   }
 
   .spotlight-status-cell span {
@@ -646,13 +643,7 @@
     display: grid;
     gap: 0.12rem;
     min-width: 0;
-    padding: 0.5rem 0.58rem 0.45rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-top: 2px solid color-mix(in oklab, var(--ui-accent) 78%, #ffffff);
-    border-radius: 0.3rem;
-    background:
-      radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, var(--ui-accent) 16%, transparent) 0%, transparent 62%),
-      color-mix(in oklab, var(--ui-surface-well, #080a0e) 58%, transparent);
+    padding: 0.15rem 0.25rem 0.1rem;
   }
 
   .spotlight-feature strong {
@@ -677,6 +668,8 @@
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 0.35rem;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
   }
 
   .spotlight-secondary > div {
@@ -685,10 +678,7 @@
     justify-content: space-between;
     gap: 0.3rem;
     min-width: 0;
-    padding: 0.32rem 0.42rem;
-    border: 1px solid var(--ui-line-soft, rgb(243 241 235 / 0.065));
-    border-radius: 0.26rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 40%, transparent);
+    padding: 0.1rem 0.2rem;
   }
 
   .spotlight-secondary span {
@@ -759,10 +749,7 @@
   .spotlight-detail-empty {
     display: grid;
     gap: 0.18rem;
-    padding: 0.75rem 0.85rem;
-    border: 1px dashed var(--ui-line-strong, rgb(243 241 235 / 0.22));
-    border-radius: 0.3rem;
-    background: color-mix(in oklab, var(--ui-surface-well, #080a0e) 35%, transparent);
+    padding: 0.3rem 0.2rem;
   }
 
   .spotlight-detail-empty strong {
@@ -858,7 +845,7 @@
     }
     .spotlight-status-cell {
       gap: 0.1708rem;
-      padding: 0.5124rem 0.6344rem;
+      padding: 0.112rem 0.224rem;
     }
     .spotlight-status-cell span {
       font-size: 0.7937rem;
@@ -891,7 +878,7 @@
     }
     .spotlight-feature {
       gap: 0.1464rem;
-      padding: 0.61rem 0.7076rem 0.549rem;
+      padding: 0.168rem 0.28rem 0.112rem;
     }
     .spotlight-feature span {
       font-size: 0.7425rem;
@@ -901,7 +888,7 @@
     }
     .spotlight-secondary > div {
       gap: 0.366rem;
-      padding: 0.3904rem 0.5124rem;
+      padding: 0.112rem 0.224rem;
     }
     .spotlight-secondary span {
       font-size: 0.66rem;
@@ -924,7 +911,7 @@
     }
     .spotlight-detail-empty {
       gap: 0.2196rem;
-      padding: 0.915rem 1.037rem;
+      padding: 0.336rem 0.224rem;
     }
     .spotlight-detail-empty strong {
       font-size: 1.2096rem;

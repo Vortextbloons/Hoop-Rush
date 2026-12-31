@@ -1,4 +1,12 @@
-import { franchiseAbbreviation, type UniverseDestinyMode, type UniverseSetup } from '@hoop-rush/data-contracts';
+import {
+  UNIVERSE_DEFAULT_SETTINGS,
+  UNIVERSE_SETTING_DEFINITIONS,
+  franchiseAbbreviation,
+  labelForUniverseSettingValue,
+  universeSettingDefinitionFor,
+  type UniverseSettings,
+  type UniverseSetup,
+} from '@hoop-rush/data-contracts';
 import { scenarioMetaForId } from '../universe-presentation.js';
 import type { UniverseKind, UniverseSetupTeam, UniverseStartingSeason } from './universe-types.js';
 
@@ -47,8 +55,18 @@ export interface UniverseSeasonSelection {
   readonly userTeamId: string;
 }
 
-export function injuryFrequencyFromPreset(preset: string): number | undefined {
-  return preset === '' ? undefined : Number(preset);
+/** How many of the seven Universe Settings differ from today's defaults. */
+export function universeSettingsChangedCount(settings: UniverseSettings): number {
+  return UNIVERSE_SETTING_DEFINITIONS.filter((definition) => settings[definition.key] !== definition.default).length;
+}
+
+/** Named history stop (True History / Alternate Timeline / Wild Card) or a custom-position label. */
+export function historyDriftLabelFor(value: number): string {
+  return labelForUniverseSettingValue(universeSettingDefinitionFor('historyDrift'), value) ?? `Custom drift · ${String(value)}`;
+}
+
+export function defaultUniverseSettings(): UniverseSettings {
+  return { ...UNIVERSE_DEFAULT_SETTINGS };
 }
 
 export type UniversePickerTeam = UniverseStartingSeason['teams'][number];
@@ -125,16 +143,14 @@ export function teamNameHintForSetup(setup: UniverseSetup, variantTeams: Univers
   return setup.kind === 'fantasy-draft' ? variantTeams['fantasy-draft']?.name : undefined;
 }
 
-export function withInjuryFrequencyForSetup(rawSetup: unknown, injuryFrequency: number | undefined): unknown {
-  return injuryFrequency === undefined || typeof rawSetup !== 'object' || rawSetup === null
-    ? rawSetup
-    : { ...(rawSetup as Record<string, unknown>), injuryFrequency };
-}
-
-export function withDestinyForSetup(rawSetup: unknown, destiny: UniverseDestinyMode | undefined): unknown {
-  return destiny === undefined || typeof rawSetup !== 'object' || rawSetup === null
-    ? rawSetup
-    : { ...(rawSetup as Record<string, unknown>), destiny };
+export function withUniverseSettingsForSetup(rawSetup: unknown, settings: UniverseSettings): unknown {
+  if (typeof rawSetup !== 'object' || rawSetup === null) return rawSetup;
+  // The pending Universe Settings are the single source for a new save:
+  // legacy destiny/injury fields on the raw setup are dropped, never merged.
+  const rest: Record<string, unknown> = { ...(rawSetup as Record<string, unknown>) };
+  delete rest.destiny;
+  delete rest.injuryFrequency;
+  return { ...rest, settings: { ...settings } };
 }
 
 export function defaultSeasonSelectionFor(seasons: readonly UniverseStartingSeason[]): UniverseSeasonSelection {

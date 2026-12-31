@@ -440,11 +440,18 @@ export function newProspectClassBuildState(initialNames?: Iterable<string>): Pro
   };
 }
 
+/** Target-OVR shift for ordinary generated prospects from a draft-quality slider position. */
+export function draftClassQualityOffsetFor(value: number): number {
+  return (value - 50) * 0.12;
+}
+
 export function createUniverseProspect(input: {
   readonly draftYear: number;
   readonly index: number;
   readonly classSeed: Seed;
   readonly profileSeed: Seed;
+  /** Ordinary-slot target shift (see draftClassQualityOffsetFor); unicorns ignore it. */
+  readonly qualityOffset?: number;
   /** Threaded class-level name/nickname uniqueness state (see createUniverseProspectClass). */
   readonly buildState?: ProspectClassBuildState;
   /** Name-only retry counter: same player, next name candidate. */
@@ -507,7 +514,11 @@ export function createUniverseProspect(input: {
           ? -rng.nextInt(4, 7)
           : 0;
   const slotTarget = Math.round(
-    clamp(baseBySlot + classStrengthOffsetFor(input.classSeed, input.draftYear) + (rng.next() * 4 - 2) + surprise, 52, 86),
+    clamp(
+      baseBySlot + classStrengthOffsetFor(input.classSeed, input.draftYear) + (rng.next() * 4 - 2) + surprise + (input.qualityOffset ?? 0),
+      52,
+      86,
+    ),
   );
   const targetOverall = isUnicorn
     ? clamp(
@@ -720,6 +731,7 @@ export function createUniverseProspectClass(input: {
   readonly count?: number;
   readonly startIndex?: number;
   readonly buildState?: ProspectClassBuildState;
+  readonly qualityOffset?: number;
 }): UniverseProspect[] {
   const count = input.count ?? universeProspectCount();
   const startIndex = input.startIndex ?? 0;
@@ -732,6 +744,7 @@ export function createUniverseProspectClass(input: {
       classSeed: input.classSeed,
       profileSeed: input.profileSeedFor(index),
       buildState,
+      ...(input.qualityOffset === undefined ? {} : { qualityOffset: input.qualityOffset }),
     });
   });
 }
@@ -751,6 +764,7 @@ export function createUniverseUdfaProspects(input: {
   readonly count?: number;
   readonly profileSeedFor: (index: number) => Seed;
   readonly takenNames?: ReadonlySet<string>;
+  readonly qualityOffset?: number;
 }): UniverseProspect[] {
   const count = input.count ?? 15;
   return createUniverseProspectClass({
@@ -760,5 +774,6 @@ export function createUniverseUdfaProspects(input: {
     count,
     startIndex: universeProspectCount(),
     buildState: newProspectClassBuildState(input.takenNames),
+    ...(input.qualityOffset === undefined ? {} : { qualityOffset: input.qualityOffset }),
   });
 }

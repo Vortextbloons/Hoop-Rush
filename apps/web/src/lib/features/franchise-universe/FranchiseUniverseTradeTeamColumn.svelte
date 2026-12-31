@@ -598,10 +598,7 @@
   .trade-team-cap {
     display: grid;
     gap: 0.45rem;
-    padding: 0.6rem 0.7rem;
-    border: 1px solid var(--hs-line-soft, rgb(243 241 235 / 0.08));
-    border-radius: 0.4rem;
-    background: rgb(6 8 12 / 0.56);
+    padding: 0.15rem 0.2rem;
   }
 
   .trade-team-capbar {

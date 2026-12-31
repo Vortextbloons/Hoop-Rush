@@ -10,7 +10,6 @@
   import { formatMillions } from '#lib/format.js';
   import { FRANCHISE_UNIVERSE_NAME } from '#lib/branding.js';
   import Button from '#lib/components/ui/Button.svelte';
-  import StepIndicator from '#lib/components/ui/StepIndicator.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import HotSeatSeatGauge from './variants/hot-seat/HotSeatSeatGauge.svelte';
   import { useUniverseController } from './universe-context.js';
@@ -29,7 +28,6 @@
     isDarkLogoTeam,
     phaseLabel,
     regularSeasonPacingOf,
-    seasonLoopSteps,
     shellTabForControllerTab,
     showsChallengeReport,
     showsOwnerPressure,
@@ -76,7 +74,6 @@
   const outlook = $derived(controller.seatOutlook);
   const darkLogo = $derived(isDarkLogoTeam(team.teamId));
   const titles = $derived(titlesWonByUser(run));
-  const steps = $derived(seasonLoopSteps(run.phase));
   const wireBadgeCount = $derived(controller.wireUnreadCount);
   const injuredCount = $derived(
     Object.values(run.season.health[run.userTeamId]?.players ?? {}).filter((player) => player.injuryGamesRemaining > 0).length,
@@ -324,9 +321,6 @@
         idPrefix="hs-hub"
       />
     </div>
-    <div class="hs-phase-rail hidden w-full min-w-0 lg:block">
-      <StepIndicator {steps} variant="chips" ariaLabel="Season phase" />
-    </div>
   </div>
 </header>
 
@@ -338,7 +332,7 @@
     width: 100%;
     min-width: 0;
     max-width: 100%;
-    padding: 0.95rem 1rem 0.65rem;
+    padding: 0.7rem 0.85rem 0.5rem;
     overflow: hidden;
     border: 1px solid var(--hs-line);
     border-radius: 0.5rem;
@@ -369,7 +363,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 0.55rem 0.75rem;
+    gap: 0.45rem 0.65rem;
     min-width: 0;
   }
   .hs-shell-identity {
@@ -590,21 +584,6 @@
     .hs-hub-tabs-wrap {
       flex: 1 1 auto;
       width: auto;
-    }
-    .hs-phase-rail {
-      flex: none;
-      width: auto;
-    }
-    .hs-phase-rail :global(.ui-step-label) {
-      display: none;
-    }
-    .hs-phase-rail :global(.ui-step) {
-      padding-inline: 0.45rem;
-    }
-  }
-  @media (min-width: 1280px) {
-    .hs-phase-rail :global(.ui-step-label) {
-      display: inline;
     }
   }
   .hs-shell-nav :global(.ui-tabs[data-variant='underline']) {

@@ -3,9 +3,7 @@
   import type { UniversePlayer, UniverseState } from '@hoop-rush/data-contracts';
   import { UNIVERSE_MAX_ROSTER_SIZE, UNIVERSE_MIN_ROSTER_SIZE } from '@hoop-rush/data-contracts';
   import { universeRotationProjection, rosterCountsForTeam } from '@hoop-rush/engine';
-  import { ArrowLeftRight, ClipboardList } from '@lucide/svelte';
   import Alert from '#lib/components/ui/Alert.svelte';
-  import Button from '#lib/components/ui/Button.svelte';
   import Panel from '#lib/components/ui/Panel.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
   import { useUniverseController } from './universe-context.js';
@@ -133,28 +131,10 @@
         <div role="tabpanel" id="hs-roster-view-panel-roster" aria-labelledby="hs-roster-view-tab-roster" class="hs-tab-panel min-w-0">
           <Panel as="section" padding="sm" class="hs-glass grid gap-3">
             <h2 class="sr-only">{team.displayName} roster</h2>
-            <div class="flex flex-wrap items-center justify-end gap-3 px-1 pt-1">
-              <Button
-                size="sm"
-                tone="secondary"
-                onclick={() => controller.openTeam('rotation')}
-                title="Set lineup and minutes"
-                aria-label="Set lineup and minutes"
-              >
-                <ClipboardList size={14} aria-hidden="true" />
-              </Button>
-            </div>
 
             {#if selectedPlayer !== null}
               <div class="hs-roster-workspace">
                 <div class="grid min-w-0 content-start gap-2">
-                  <div class="flex flex-wrap items-center justify-between gap-2 px-0.5">
-                    <span
-                      class="ml-auto inline-flex items-center gap-1 font-mono hs-type-micro font-bold tracking-[0.06em] text-[var(--hs-muted)] uppercase"
-                    >
-                      <ArrowLeftRight size={11} aria-hidden="true" /> Shop from any row
-                    </span>
-                  </div>
                   <FranchiseUniverseRosterList
                     players={roster}
                     {flavorByPlayerId}

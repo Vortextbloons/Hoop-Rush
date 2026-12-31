@@ -876,6 +876,7 @@ interface TeamTotals {
   oppTov: number;
   oppFgm: number;
   oppFga: number;
+  oppFta: number;
   oppTpm: number;
   rimMade: number;
   rimAtt: number;
@@ -908,6 +909,7 @@ function emptyTotals(): TeamTotals {
     oppTov: 0,
     oppFgm: 0,
     oppFga: 0,
+    oppFta: 0,
     oppTpm: 0,
     rimMade: 0,
     rimAtt: 0,
@@ -944,6 +946,7 @@ function addGame(totals: TeamTotals, result: GameResult, venue: 'home' | 'away')
   totals.oppTov += obox.turnovers;
   totals.oppFgm += obox.fieldGoals.made;
   totals.oppFga += obox.fieldGoals.attempted;
+  totals.oppFta += obox.freeThrows.attempted;
   totals.oppTpm += obox.threes.made;
   const rim = side.shotZones.find((zone) => zone.zone === 'rim');
   const oppRim = opp.shotZones.find((zone) => zone.zone === 'rim');
@@ -965,8 +968,13 @@ function teamRates(totals: TeamTotals) {
   const g = Math.max(1, totals.games);
   const marginMean = totals.margins.reduce((sum, value) => sum + value, 0) / g;
   const marginSd = Math.sqrt(totals.margins.reduce((sum, value) => sum + (value - marginMean) ** 2, 0) / Math.max(1, totals.games - 1));
-  const ortg = (totals.pts / poss) * 100;
-  const drtg = (totals.oppPts / oppPoss) * 100;
+  // Kernel counts trips; BBRef possessions = trips / 0.93 (the engine's
+  // estimateToTripsFactor). Pace/ratings use the BBRef definition so they
+  // are comparable to real league benchmarks.
+  const bbrefPoss = poss / 0.93;
+  const oppBbrefPoss = oppPoss / 0.93;
+  const ortg = (totals.pts / bbrefPoss) * 100;
+  const drtg = (totals.oppPts / oppBbrefPoss) * 100;
   return {
     games: totals.games,
     wins: totals.wins,
@@ -980,7 +988,7 @@ function teamRates(totals: TeamTotals) {
     ortg: round2(ortg),
     drtg: round2(drtg),
     netRtg: round2(ortg - drtg),
-    pace: round2(totals.poss / g),
+    pace: round2(bbrefPoss / g),
     fgPct: round4(pct(totals.fgm, totals.fga)),
     efgPct: round4(pct(totals.fgm + 0.5 * totals.tpm, totals.fga)),
     tsPct: round4(totals.pts / Math.max(1, 2 * (totals.fga + 0.44 * totals.fta))),
@@ -996,7 +1004,7 @@ function teamRates(totals: TeamTotals) {
     rimRate: round4(pct(totals.rimAtt, totals.fga)),
     oppRimPct: round4(pct(totals.oppRimMade, totals.oppRimAtt)),
     oppOrbPct: round4(pct(totals.oppOrb, totals.oppOrb + totals.drb)),
-    oppTovPct: round4(pct(totals.oppTov, totals.oppFga + totals.oppTov)),
+    oppTovPct: round4(pct(totals.oppTov, totals.oppFga + 0.44 * totals.oppFta + totals.oppTov)),
     oppEfgPct: round4(pct(totals.oppFgm + 0.5 * totals.oppTpm, totals.oppFga)),
   };
 }

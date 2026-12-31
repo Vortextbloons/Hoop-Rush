@@ -1096,9 +1096,6 @@
     display: inline-flex;
     align-items: center;
     padding: 0.24rem 0.6rem;
-    border: 1px solid var(--hs-line);
-    border-radius: 0.18rem;
-    background: rgb(9 11 15 / 0.55);
     color: var(--hs-muted);
     font-size: 0.78rem;
     font-weight: 700;
@@ -1347,10 +1344,8 @@
     display: grid;
     gap: 0.65rem;
     min-width: 0;
-    padding: 0.85rem 0.95rem 0.9rem;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: var(--hs-radius-sm);
-    background: rgb(8 10 14 / 0.35);
+    padding: 0.65rem 0.1rem 0.1rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-profile-dev-factors-head {
     display: flex;
@@ -1462,11 +1457,8 @@
     display: grid;
     gap: 0.85rem;
     min-width: 0;
-    padding: 0.95rem 1rem 1rem;
-    border: 1px solid var(--hs-line);
-    border-radius: var(--hs-radius);
-    background: linear-gradient(180deg, rgb(16 20 27 / 0.9) 0%, rgb(8 10 14 / 0.86) 100%);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
+    padding: 0.7rem 0.1rem 0.1rem;
+    border-top: 1px solid var(--hs-line-soft);
   }
   .hs-profile-dev-detail-copy {
     max-width: 72ch;
@@ -2133,16 +2125,13 @@
   }
   .hs-profile-schedule-chip {
     gap: 0.3rem;
-    padding: 0.12rem 0.5rem;
-    border: 1px solid var(--hs-line-soft);
-    background: color-mix(in oklab, var(--hs-surface-well) 70%, transparent);
+    padding: 0.12rem 0.2rem;
   }
   .hs-profile-schedule-chip[data-current='true'] {
-    border-color: var(--hs-rim-border, var(--hs-line-strong));
+    font-weight: 800;
     color: var(--hs-ink);
   }
   .hs-profile-schedule-chip[data-raise='true'] {
-    border-style: dashed;
     color: var(--hs-rim-text, var(--hs-muted));
   }
   .hs-profile-schedule-year {

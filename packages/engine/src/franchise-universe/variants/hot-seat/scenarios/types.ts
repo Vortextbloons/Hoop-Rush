@@ -6,6 +6,7 @@ import type {
   SeasonDraftCandidate,
   SeasonKey,
   UniverseDestinyMode,
+  UniverseSettings,
 } from '@hoop-rush/data-contracts';
 
 /**
@@ -130,4 +131,6 @@ export interface CreateHotSeatScenarioStateInput {
   readonly nowIso: string;
   readonly injuryFrequency?: number;
   readonly destiny?: UniverseDestinyMode;
+  /** Resolved Universe Settings; wins over the legacy fields above. */
+  readonly settings?: UniverseSettings;
 }

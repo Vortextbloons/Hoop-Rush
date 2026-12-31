@@ -3,6 +3,7 @@ import { buildFantasyDraftState } from './variants/fantasy-draft/build.ts';
 import { buildFranchiseState } from './variants/franchise/build.ts';
 import { createHotSeatScenarioState } from './variants/hot-seat/scenarios/initialize.ts';
 import type { UniverseHistoricalCatalog } from './variants/hot-seat/scenarios/types.ts';
+import { resolveUniverseSettingsForSetup } from './universe-settings.ts';
 
 export interface CreateUniverseStateInput {
   readonly setup: UniverseSetup;
@@ -27,8 +28,7 @@ export function createUniverseState(input: CreateUniverseStateInput): UniverseSt
         catalog: input.catalog,
         runSeed: input.runSeed,
         nowIso: input.nowIso,
-        ...(setup.injuryFrequency === undefined ? {} : { injuryFrequency: setup.injuryFrequency }),
-        ...(setup.destiny === undefined ? {} : { destiny: setup.destiny }),
+        settings: resolveUniverseSettingsForSetup(setup),
       });
       return universeStateSchema.parse({ ...state, variant: 'hot-seat' });
     }

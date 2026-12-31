@@ -6,6 +6,7 @@ import type { TeamPrep } from './prepare.ts';
 import type { SideIndex } from './recorder.ts';
 import type { WeightedPickTable } from './rng.ts';
 import { eraPossEstimatePerTrip, turnoverProbability } from './security.ts';
+import { buildInteractionBlock, creationBurdenExtrPressure, neutralInteractionBlock, pressureVsSlots } from './interactions.ts';
 import { contestPenalty } from './shooting.ts';
 import { apronPlayerKeyOf } from './apron-runtime.ts';
 import type { TripContext } from './possession.ts';
@@ -115,6 +116,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
     const defensePrep = preps[other];
     const shooters = counts[other];
     const keyOf = (player: SimulationPlayer): string => prep.keyOf(player);
+    let interactionBlock: readonly number[] = neutralInteractionBlock(team.players.length);
 
     if (ctx.havoc === undefined) {
       const cached = _buildCachedTeamTables(team, prep, profile, ctx.passingAnchorFactor);
@@ -127,6 +129,10 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       const teamPlayers = team.players;
       const teamCount = teamPlayers.length;
       const turnoverStart = length;
+      const interactionOn = prep.interactionPass;
+      const matchupPressure = interactionOn ? pressureVsSlots(teamPlayers, teams[other].players, defensePrep) : null;
+      const burden = interactionOn ? creationBurdenExtrPressure(teamPlayers, prep.offense.creatorShares) : null;
+      const turnoverBase: number[] = [];
       for (let i = 0; i < teamCount; i += 1) {
         const player = teamPlayers[i];
         if (player === undefined) continue;
@@ -134,9 +140,36 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
           ctx.effects !== undefined
             ? ctx.effects.turnoverAdjustment({ handlerVersion: _playerVersion(player), offenseSide: side }) / 1000000
             : 0;
-        const prob = turnoverProbability(player, defensePrep.pressure, eraPoss, profile, 0, effectsAdjustment);
-        buffer[turnoverStart + i] = prob;
-        buffer[turnoverStart + teamCount + i] = prob;
+        const prob = turnoverProbability(
+          player,
+          matchupPressure?.[i] ?? defensePrep.pressure,
+          eraPoss,
+          profile,
+          burden?.[i] ?? 0,
+          effectsAdjustment,
+        );
+        turnoverBase[i] = prob;
+      }
+      if (interactionOn) {
+        const built = buildInteractionBlock({
+          offense: teamPlayers,
+          offensePrep: prep,
+          defense: teams[other].players,
+          defensePrep,
+          turnoverBase,
+        });
+        interactionBlock = built.block;
+        for (let i = 0; i < teamCount; i += 1) {
+          const prob = Math.max(0.01, (turnoverBase[i] ?? 0) * (built.tables.securityScale[i] ?? 1));
+          buffer[turnoverStart + i] = prob;
+          buffer[turnoverStart + teamCount + i] = prob;
+        }
+      } else {
+        for (let i = 0; i < teamCount; i += 1) {
+          const prob = turnoverBase[i] ?? 0;
+          buffer[turnoverStart + i] = prob;
+          buffer[turnoverStart + teamCount + i] = prob;
+        }
       }
       length = turnoverStart + teamCount * 2;
       if (!internalRng) {
@@ -215,6 +248,7 @@ export function _buildStatic(ctx: TripContext, directToWasm: boolean): _StaticLa
       }
     }
     data.push(ctx.effects !== undefined ? ctx.effects.assistAdjustment({ offenseSide: side }) / 1000000 : 0);
+    append(interactionBlock);
     data.push(struckKeys[side] === null ? 0 : 1);
     const adjusted = adjustedPreps[side];
     if (adjusted === null) {
