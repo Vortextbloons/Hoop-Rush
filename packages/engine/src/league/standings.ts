@@ -227,11 +227,6 @@ export function teamRecordOfGames(
   return { wins, losses, gamesPlayed: wins + losses, pointDifferential };
 }
 
-[],
-): string[] {
-  return rows.filter((row) => row.qualified).map((row) => row.teamId);
-}
-
 type StandingTeamTotals = TeamTotals<CapRushConference, CapRushDivision>;
 type StandingRow = LeagueStanding<CapRushConference, CapRushDivision>;
 

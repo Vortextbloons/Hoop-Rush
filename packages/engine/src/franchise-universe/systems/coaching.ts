@@ -996,16 +996,3 @@ export function createCoachingGameExperiment(
   };
   return labGame;
 }
-
- {
-  return {
-    prepPicks: stats.prepPicks,
-    prepHits: stats.prepHits,
-    prepHitRate: stats.prepPicks === 0 ? 0 : round1((stats.prepHits / stats.prepPicks) * 100),
-    timeoutsCalled: stats.timeoutsCalled,
-    challengesAttempted: stats.challengesAttempted,
-    challengesWon: stats.challengesWon,
-    closingSwitches: stats.closingSwitches,
-    schemeAssignments: stats.schemeAssignments,
-  };
-}

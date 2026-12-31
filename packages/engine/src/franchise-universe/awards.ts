@@ -12,6 +12,7 @@ import type {
 import { computeHotSeatStandings } from './projections.ts';
 import { formatStatLine } from './phases/game-sim.ts';
 import { compareIds } from './util.ts';
+import { createRng } from '../sim/rng.ts';
 
 export const HOT_SEAT_ALL_STAR_SLOT = 41;
 
@@ -133,6 +134,29 @@ function gameScorePg(row: HotSeatPlayerSeasonStats): number {
 function trueShooting(row: HotSeatPlayerSeasonStats): number {
   const denominator = 2 * (row.fga + 0.44 * row.fta);
   return denominator > 0 ? row.points / denominator : 0.54;
+}
+
+/**
+ * Seeded voter-panel jitter: real ballots are cast by humans with blind spots,
+ * so near-tied award races break differently from run to run instead of always
+ * crowning the formula's exact argmax. The ±1.5% band only flips near-ties —
+ * a clear statistical winner still wins every time. The jitter is a pure
+ * function of (runSeed, seasonYear, awardKey, playerId), so a locked/frozen
+ * awards snapshot stays stable across rebuilds of the same save.
+ */
+function voterJitter(key: string, seasonYear: number, runSeed: string, playerId: string): number {
+  return createRng(`awards-voters:${runSeed}:${String(seasonYear)}:${key}:${playerId}`).next();
+}
+
+function jitteredScore(
+  key: string,
+  seasonYear: number,
+  runSeed: string,
+  candidate: AwardRow,
+  score: number,
+): number {
+  const jitter = voterJitter(key, seasonYear, runSeed, candidate.playerId);
+  return score * (1 + (jitter - 0.5) * 0.03);
 }
 
 function mvpScore(candidate: AwardRow): number {
@@ -262,14 +286,20 @@ const REGULAR_TEAM_SPECS: readonly RegularTeamSpec[] = [
   { id: 'all-rookie-second', title: 'All-Rookie Second Team', group: 'all-rookie', score: 'mvp' },
 ];
 
-function buildRegularTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
+function buildRegularTeams(
+  state: HotSeatState,
+  qualified: readonly AwardRow[],
+): HotSeatHonorTeam[] {
   const pools: Record<RegularTeamSpec['group'], AwardRow[]> = {
     'all-nba': [...qualified],
     'all-defense': [...qualified],
     'all-rookie': qualified.filter((candidate) => candidate.isRookie),
   };
   return REGULAR_TEAM_SPECS.map((spec) => {
-    const scoreOf = spec.score === 'defense' ? defensiveScore : mvpScore;
+    const scoreOf = (candidate: AwardRow) =>
+      spec.score === 'defense'
+        ? jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate))
+        : jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
     const picks = pickPositional(pools[spec.group], POSITIONAL_SLOTS, scoreOf);
     return {
       id: spec.id,
@@ -306,25 +336,24 @@ const ALL_STAR_TEAM_SPECS = [
   },
 ] as const;
 
-function buildAllStarTeams(qualified: readonly AwardRow[]): HotSeatHonorTeam[] {
+function buildAllStarTeams(
+  state: HotSeatState,
+  qualified: readonly AwardRow[],
+): HotSeatHonorTeam[] {
+  const mvpOf = (candidate: AwardRow) =>
+    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
   const used = new Set<string>();
   const picksByTeam = new Map<string, { starters: AwardRow[]; reserves: AwardRow[] }>();
   for (const conference of ['east', 'west'] as const) {
     const pool = qualified
       .filter((candidate) => candidate.conference === conference && !used.has(candidate.playerId))
-      .sort(
-        (left, right) =>
-          mvpScore(right) - mvpScore(left) || compareIds(left.playerId, right.playerId),
-      );
+      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId));
     const remaining = [...pool];
-    const starters = pickPositional(remaining, POSITIONAL_SLOTS, mvpScore);
+    const starters = pickPositional(remaining, POSITIONAL_SLOTS, mvpOf);
     for (const pick of starters) used.add(pick.playerId);
     const reserves = [...remaining]
       .filter((candidate) => !used.has(candidate.playerId))
-      .sort(
-        (left, right) =>
-          mvpScore(right) - mvpScore(left) || compareIds(left.playerId, right.playerId),
-      )
+      .sort((left, right) => mvpOf(right) - mvpOf(left) || compareIds(left.playerId, right.playerId))
       .slice(0, 7);
     for (const pick of reserves) used.add(pick.playerId);
     picksByTeam.set(conference, { starters, reserves });
@@ -400,12 +429,13 @@ function buildMipRace(state: HotSeatState, qualified: readonly AwardRow[]): HotS
     if (rawGap <= 0 || minuteAdjustedGap <= 0) continue;
     const reboundsGap = currentRpg - baseline.reboundsPerGame;
     const assistsGap = currentApg - baseline.assistsPerGame;
-    const score =
+    const rawScore =
       0.5 * rawGap +
       0.5 * minuteAdjustedGap +
       0.15 * reboundsGap +
       0.15 * assistsGap +
       (candidate.winPct - 0.5) * 6;
+    const score = jitteredScore('mip', state.seasonYear, state.runSeed, candidate, rawScore);
     scored.push({ candidate, score });
   }
   scored.sort(
@@ -478,18 +508,24 @@ function computeAwardsProjection(
   statsRows: readonly HotSeatPlayerSeasonStats[],
 ): AwardProjection {
   const { qualified } = awardContext(state, statsRows);
+  const mvpOf = (candidate: AwardRow) =>
+    jitteredScore('mvp', state.seasonYear, state.runSeed, candidate, mvpScore(candidate));
+  const defenseOf = (candidate: AwardRow) =>
+    jitteredScore('defense', state.seasonYear, state.runSeed, candidate, defensiveScore(candidate));
+  const sixthOf = (candidate: AwardRow) =>
+    jitteredScore('sixth', state.seasonYear, state.runSeed, candidate, sixthManScore(candidate));
   const mvpRace = buildRace({
     awardId: 'mvp',
     title: AWARD_TITLES.mvp,
     pool: qualified,
-    scoreOf: mvpScore,
+    scoreOf: mvpOf,
     emptyReason: 'No qualified players yet.',
   });
   const dpoyRace = buildRace({
     awardId: 'dpoy',
     title: AWARD_TITLES.dpoy,
     pool: qualified,
-    scoreOf: defensiveScore,
+    scoreOf: defenseOf,
     emptyReason: 'No qualified defenders yet.',
   });
   const rookies = qualified.filter((candidate) => candidate.isRookie);
@@ -497,7 +533,7 @@ function computeAwardsProjection(
     awardId: 'rookie-of-the-year',
     title: AWARD_TITLES.rookie,
     pool: rookies,
-    scoreOf: mvpScore,
+    scoreOf: mvpOf,
     emptyReason: 'No qualified rookies yet.',
   });
   const mipRace = buildMipRace(state, qualified);
@@ -508,7 +544,7 @@ function computeAwardsProjection(
     awardId: 'sixth-man',
     title: AWARD_TITLES.sixth,
     pool: sixthPool,
-    scoreOf: sixthManScore,
+    scoreOf: sixthOf,
     emptyReason: 'No qualified bench players yet.',
   });
   const races = [mvpRace, dpoyRace, rookieRace, mipRace, sixthRace];
@@ -518,8 +554,8 @@ function computeAwardsProjection(
   return {
     races,
     winners,
-    regularTeams: buildRegularTeams(qualified),
-    allStarTeams: buildAllStarTeams(qualified),
+    regularTeams: buildRegularTeams(state, qualified),
+    allStarTeams: buildAllStarTeams(state, qualified),
   };
 }
 
@@ -621,9 +657,13 @@ function computeFinalsMvp(
 ): HotSeatAwardWinner | null {
   const pool = rows.filter((row) => row.teamId === championTeamId && row.gamesPlayed > 0);
   if (pool.length === 0) return null;
+  const finalsOf = (row: HotSeatPlayerSeasonStats) => {
+    const jitter = voterJitter('finals-mvp', state.seasonYear, state.runSeed, row.playerId);
+    return finalsMvpScore(row) * (1 + (jitter - 0.5) * 0.03);
+  };
   const sorted = [...pool].sort(
     (left, right) =>
-      finalsMvpScore(right) - finalsMvpScore(left) || compareIds(left.playerId, right.playerId),
+      finalsOf(right) - finalsOf(left) || compareIds(left.playerId, right.playerId),
   );
   const winner = sorted[0];
   if (winner === undefined) return null;

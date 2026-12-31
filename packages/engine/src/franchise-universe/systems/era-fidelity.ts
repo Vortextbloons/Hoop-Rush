@@ -602,29 +602,3 @@ export function repriceContractsForEra(input: {
   });
   return summary;
 }
-
-): {
-  snapshots: FranchiseEraSnapshot[];
-  current: FranchiseEraSnapshot;
-  repricedPlayers: number;
-  payrollDeltaDollars: number;
-} {
-  const current = eraEconomicSnapshot({
-    seasonYear: input.state.seasonYear,
-    baseSeasonYear: input.state.header.startedSeasonYear,
-    eraEvolution: input.config.eraEvolution,
-  });
-  const recorded = input.snapshots ?? [];
-  return {
-    snapshots:
-      recorded.length > 0
-        ? recorded.filter(
-            (snapshot, index, all) =>
-              all.findIndex((entry) => entry.seasonYear === snapshot.seasonYear) === index,
-          )
-        : [current],
-    current,
-    repricedPlayers: input.reprice?.repricedPlayers ?? 0,
-    payrollDeltaDollars: input.reprice?.totalPayrollDeltaDollars ?? 0,
-  };
-}

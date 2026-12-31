@@ -46,6 +46,7 @@ import {
   historicalContractFor,
   hotSeatTradeVerdict,
   parseHotSeatHistoricalCatalog,
+  startingTeamPreviewOf,
   toTradeLeagueIndex,
   type EngineContext,
   type HotSeatHistoricalCatalog,
@@ -774,6 +775,7 @@ export class HotSeatWorkerCore {
         teams: season.teams.map((team) => ({
           teamId: team.teamId,
           name: team.displayName,
+          ...startingTeamPreviewOf(team),
         })),
       }));
   }

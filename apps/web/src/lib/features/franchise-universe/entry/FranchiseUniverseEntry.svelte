@@ -11,6 +11,7 @@
     Layers3,
     Search,
     ShieldCheck,
+    Star,
     Trophy,
     Users,
   } from '@lucide/svelte';
@@ -557,7 +558,9 @@
                             />
                           </DraftTeamPlate>
                         {/snippet}
-                        {#snippet meta()}{abbreviation}{/snippet}
+                        {#snippet meta()}{abbreviation}{team.topOverall != null
+                            ? ` · ${String(team.topOverall)}`
+                            : ''}{/snippet}
                         {#snippet trailing()}
                           {#if selected}
                             <span class="fu-team-check" aria-hidden="true">
@@ -615,6 +618,24 @@
                       <dt><Clock3 size={14} aria-hidden="true" /> Clock</dt>
                       <dd>Run every season</dd>
                     </div>
+                    {#if selectedTeam.starPlayerName}
+                      <div>
+                        <dt><Star size={14} aria-hidden="true" /> Star</dt>
+                        <dd>
+                          {selectedTeam.starPlayerName}{selectedTeam.topOverall != null
+                            ? ` · ${String(selectedTeam.topOverall)} OVR`
+                            : ''}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt><Users size={14} aria-hidden="true" /> Core</dt>
+                        <dd>
+                          Top-5 avg {selectedTeam.coreOverall != null
+                            ? String(selectedTeam.coreOverall)
+                            : '—'} OVR
+                        </dd>
+                      </div>
+                    {/if}
                     <div>
                       <dt><Archive size={14} aria-hidden="true" /> Saves</dt>
                       <dd>Fresh slot per run</dd>

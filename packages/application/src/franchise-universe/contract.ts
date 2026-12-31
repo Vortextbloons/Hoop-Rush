@@ -105,7 +105,14 @@ export interface MyNbaSaveSummary {
 /** One season choice (with its teams) in the MyNBA franchise/fantasy picker. */
 export interface MyNbaStartingSeason {
   readonly seasonKey: SeasonKey;
-  readonly teams: readonly { readonly teamId: FranchiseId; readonly name: string }[];
+  readonly teams: readonly {
+    readonly teamId: FranchiseId;
+    readonly name: string;
+    /** Catalog star preview for an informed pick; absent from older workers. */
+    readonly starPlayerName?: string | null;
+    readonly topOverall?: number | null;
+    readonly coreOverall?: number | null;
+  }[];
 }
 
 /** One fantasy-draft pool row, served from the worker's historical catalog. */

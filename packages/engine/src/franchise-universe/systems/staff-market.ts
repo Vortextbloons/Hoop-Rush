@@ -443,18 +443,6 @@ export function staffDevelopmentMultiplier(staffState: StaffMarketState, teamId:
   return 1 + ((headPart + devPart) / 100) * 0.16;
 }
 
- {
-  const assistant = staffMemberFor(staffState, teamId, 'assistant-coach');
-  const scout = staffMemberFor(staffState, teamId, 'scout');
-  return {
-    prepSkillDelta: Math.round(
-      ((assistant?.attributes.tactics ?? 50) - 55) * 0.16 +
-        ((scout?.attributes.scouting ?? 50) - 55) * 0.08,
-    ),
-    leverIqDelta: Math.round(((assistant?.attributes.tactics ?? 50) - 55) * 0.08),
-  };
-}
-
 export function applyStaffQualityToHealthSettings(
   state: HotSeatState,
   staffState: StaffMarketState,

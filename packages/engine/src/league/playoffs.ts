@@ -213,25 +213,6 @@ export type PlayoffUserOutcome<FinalsRound extends number = number> =
   | { readonly status: 'eliminated'; readonly round: number }
   | { readonly status: 'champion'; readonly round: FinalsRound };
 
-): PlayoffUserOutcome<FinalsRound> {
-  const { series, finalsRound, userTeamId } = input;
-  if (input.qualified === false) return { status: 'not-qualified', round: null };
-  if (playoffChampion(series, finalsRound) === userTeamId) {
-    return { status: 'champion', round: finalsRound };
-  }
-  const userSeries = playoffSeriesForTeam(series, userTeamId);
-  if (userSeries === undefined) {
-    return input.qualified === true
-      ? { status: 'pending', round: null }
-      : { status: 'not-qualified', round: null };
-  }
-  const winner = capRushSeriesWinner(userSeries);
-  if (winner !== null && winner !== userTeamId) {
-    return { status: 'eliminated', round: userSeries.round };
-  }
-  return { status: 'pending', round: null };
-}
-
 export interface PlayoffRoundTeam {
   readonly teamId: string;
   readonly seed: number;

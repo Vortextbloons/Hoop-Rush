@@ -248,6 +248,24 @@ describe('hot seat awards engine', () => {
     expect(mipRace?.reason).toContain('baseline');
   });
 
+  test('voter jitter flips near-tied MVP races across seeds, deterministically per seed', () => {
+    const winners = new Set<string>();
+    for (let index = 0; index < 24; index += 1) {
+      const state = buildLeague();
+      state.runSeed = testSeed(`voter-jitter:${String(index)}`);
+      fillsDefaultStats(state);
+      const alpha = playerOf(state, 'player-team-00-0');
+      const beta = playerOf(state, 'player-team-01-0');
+      setPlayerStats(state, alpha, { ppg: 28, rpg: 7, apg: 6, spg: 1.2, bpg: 0.8 });
+      setPlayerStats(state, beta, { ppg: 28.3, rpg: 7, apg: 6, spg: 1.2, bpg: 0.8 });
+      const first = buildHotSeatAwardsView(state).races.find((race) => race.awardId === 'mvp');
+      const second = buildHotSeatAwardsView(state).races.find((race) => race.awardId === 'mvp');
+      expect(second?.candidates[0]?.playerId).toBe(first?.candidates[0]?.playerId);
+      winners.add(first?.candidates[0]?.playerId ?? '');
+    }
+    expect(winners.size).toBeGreaterThan(1);
+  });
+
   test('locks All-Star starters and reserves around midseason and freezes the snapshot', () => {
     const state = buildLeague();
     fillsDefaultStats(state);

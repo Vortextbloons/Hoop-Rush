@@ -362,6 +362,10 @@ export type HotSeatStandingRowView = z.infer<typeof hotSeatStandingRowViewSchema
 export const hotSeatStartingSeasonTeamSchema = z.object({
   teamId: franchiseIdSchema,
   name: z.string().min(1).max(96),
+  /** Catalog star preview so the picker choice is informed; optional for older producers. */
+  starPlayerName: z.string().min(1).max(96).nullable().optional(),
+  topOverall: z.number().min(0).max(100).nullable().optional(),
+  coreOverall: z.number().min(0).max(100).nullable().optional(),
 });
 export type HotSeatStartingSeasonTeam = z.infer<typeof hotSeatStartingSeasonTeamSchema>;
 

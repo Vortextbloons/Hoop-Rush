@@ -451,8 +451,10 @@ export {
   FRANCHISE_CLOCK_YEARS,
   buildFranchiseState,
   listMyNbaStartingSeasons,
+  startingTeamPreviewOf,
   type BuildFranchiseStateInput,
   type MyNbaStartingSeasonSummary,
+  type MyNbaStartingTeamSummary,
 } from './variants/franchise/build.ts';
 export { createMyNbaState, type CreateMyNbaStateInput } from './create-universe-state.ts';
 export { isUngradedMyNbaRun, myNbaRunVariantOf } from './run-variant.ts';

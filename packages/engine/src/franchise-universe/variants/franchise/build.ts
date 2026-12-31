@@ -6,7 +6,10 @@ import {
 } from '@hoop-rush/data-contracts';
 import { compareIds } from '../../util.ts';
 import { historicalSeasonKeys, historicalSeasonOf } from '../../variants/hot-seat/scenarios/catalog.ts';
-import type { HotSeatHistoricalCatalog } from '../../variants/hot-seat/scenarios/types.ts';
+import type {
+  HotSeatHistoricalCatalog,
+  HotSeatHistoricalTeam,
+} from '../../variants/hot-seat/scenarios/types.ts';
 import { buildHistoricalSeasonPlayers } from '../../variants/hot-seat/scenarios/players.ts';
 import {
   createHotSeatState,
@@ -77,9 +80,46 @@ export function buildFranchiseState(input: BuildFranchiseStateInput): HotSeatSta
   });
 }
 
+export interface MyNbaStartingTeamSummary {
+  readonly teamId: string;
+  readonly name: string;
+  /** Highest-overall catalog player on the roster (the face of the pick). */
+  readonly starPlayerName: string | null;
+  readonly topOverall: number | null;
+  /** Mean overall of the five highest-rated catalog players (core strength). */
+  readonly coreOverall: number | null;
+}
+
 export interface MyNbaStartingSeasonSummary {
   readonly seasonKey: string;
-  readonly teams: readonly { readonly teamId: string; readonly name: string }[];
+  readonly teams: readonly MyNbaStartingTeamSummary[];
+}
+
+/**
+ * One-line scouting preview for a picker row so choosing a franchise is an
+ * informed decision (who leads this team, how strong is the core) instead of
+ * a logo-only guess. Pure function of the catalog roster.
+ */
+export function startingTeamPreviewOf(team: HotSeatHistoricalTeam): {
+  readonly starPlayerName: string | null;
+  readonly topOverall: number | null;
+  readonly coreOverall: number | null;
+} {
+  const ranked = [...team.roster].sort(
+    (left, right) =>
+      right.summaryRatings.overallRating - left.summaryRatings.overallRating ||
+      compareIds(left.playerId, right.playerId),
+  );
+  const star = ranked[0];
+  if (star === undefined) return { starPlayerName: null, topOverall: null, coreOverall: null };
+  const core = ranked.slice(0, 5);
+  const coreMean =
+    core.reduce((sum, player) => sum + player.summaryRatings.overallRating, 0) / core.length;
+  return {
+    starPlayerName: star.displayName,
+    topOverall: Math.round(star.summaryRatings.overallRating),
+    coreOverall: Math.round(coreMean * 10) / 10,
+  };
 }
 
 /** Season/team rows for the MyNBA setup picker, straight from the catalog. */
@@ -99,6 +139,10 @@ export function listMyNbaStartingSeasons(
             left.displayName.localeCompare(right.displayName) ||
             compareIds(left.teamId, right.teamId),
         )
-        .map((team) => ({ teamId: team.teamId, name: team.displayName })),
+        .map((team) => ({
+          teamId: team.teamId,
+          name: team.displayName,
+          ...startingTeamPreviewOf(team),
+        })),
     }));
 }

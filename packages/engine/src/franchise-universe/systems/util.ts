@@ -50,21 +50,3 @@ export function teamGamesPlayed(
   return { wins, losses };
 }
 
- {
-  const games = state.season.games
-    .filter(
-      (game) =>
-        game.phase === 'regular' && (game.homeTeamId === teamId || game.awayTeamId === teamId),
-    )
-    .slice(-lastGames);
-  let wins = 0;
-  let losses = 0;
-  for (const game of games) {
-    const home = game.homeTeamId === teamId;
-    const won = home ? game.homePoints > game.awayPoints : game.awayPoints > game.homePoints;
-    if (won) wins += 1;
-    else losses += 1;
-  }
-  return { wins, losses };
-}
-

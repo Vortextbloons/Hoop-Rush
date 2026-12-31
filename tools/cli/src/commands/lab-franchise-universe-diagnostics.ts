@@ -829,12 +829,3 @@ export function createHotSeatDiagnosticsCollector(
     },
   };
 }
-
- = {},
-): HotSeatDiagnostics {
-  const collector = createHotSeatDiagnosticsCollector({
-    corePlayerNames: options.corePlayerNames ?? [],
-  });
-  collector.record(state, 'season-end');
-  return collector.build(state, reportCard, { goalLabel: options.goalLabel ?? null });
-}
