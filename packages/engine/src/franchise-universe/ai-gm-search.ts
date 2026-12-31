@@ -166,7 +166,7 @@ export function _findProposalForCandidate(
     }
   }
   if (options.allowThreeTeam && candidate.playerId !== null) {
-    const threeTeam = findUniverseThreeTeamProposal(state, candidate.sellerTeamId, candidate.playerId, includeUserTeamAsAi, rng);
+    const threeTeam = findUniverseThreeTeamProposal(state, candidate.sellerTeamId, candidate.playerId, includeUserTeamAsAi, rng, index);
     if (threeTeam !== null) {
       const partner = threeTeam.sides[1];
       if (partner !== undefined) {
@@ -189,8 +189,8 @@ export function findUniverseThreeTeamProposal(
   playerId: PlayerId,
   includeUserTeamAsAi = false,
   rng?: Rng,
+  index: ReturnType<typeof toTradeLeagueIndex> = toTradeLeagueIndex(state),
 ): TradeProposal | null {
-  const index = toTradeLeagueIndex(state);
   const target = index.playerById.get(playerId);
   if (target === undefined || target.teamId !== sellerTeamId) return null;
   type Item = { readonly playerIds: readonly PlayerId[]; readonly assetIds: readonly TradeSide['assetIds'][number][] };
@@ -246,4 +246,11 @@ export function findUniverseThreeTeamProposal(
             const effectiveMin = Math.min(bounds.min, baseline.get(teamId) ?? bounds.min);
             if (count < effectiveMin || count > bounds.max) withinBounds = false;
           }
-          if (!w
+          if (!withinBounds) continue;
+          return proposal;
+        }
+      }
+    }
+  }
+  return null;
+}
