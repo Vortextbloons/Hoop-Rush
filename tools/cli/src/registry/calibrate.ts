@@ -57,6 +57,28 @@ export const calibrateCommands: CommandSpec[] = [
     },
   },
   {
+    name: 'calibrate league',
+    options: { teams: 'string', seeds: 'string', slots: 'string', seed: 'string', manifest: 'string' },
+    help: `  calibrate league       Universe league calibration sample: actual rosters, CPU rotations
+                         and in-game fatigue over repeated seeds. Reports per-game rows,
+                         trips vs box-estimated possessions, pace under each definition,
+                         shooting zones, blowouts/overtimes, and a venue-adjusted margin
+                         variance decomposition (matchup noise corrected).
+                          --teams N (default 30, even 6..30)  --seeds N (default 3)
+                          --slots N (default 82, 1..82)  --seed <label>
+                          --manifest <path>`,
+    run: async (args) => {
+      const { calibrateLeague } = await import('../commands/calibrate-league.ts');
+      return calibrateLeague({
+        teams: s(args, 'teams'),
+        seeds: s(args, 'seeds'),
+        slots: s(args, 'slots'),
+        seed: s(args, 'seed'),
+        manifest: s(args, 'manifest'),
+      });
+    },
+  },
+  {
     name: 'calibrate ratings',
     options: { player: 'string', report: 'string', samples: 'string', workers: 'string', output: 'string', manifest: 'string' },
     help: `  calibrate ratings      Generate the deterministic paired-simulation Ratings v3 artifact.

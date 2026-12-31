@@ -1,5 +1,11 @@
 <script lang="ts">
-  import { clampRating, overallRingColor } from '#lib/components/basketball/player-hero.ts';
+  import {
+    clampRating,
+    isFrozenOverall,
+    isOverdriveOverall,
+    isPerfectOverall,
+    overallTierFor,
+  } from '#lib/components/basketball/player-hero.ts';
 
   let {
     overall,
@@ -16,16 +22,30 @@
 
   const value = $derived(clampRating(overall));
   const pct = $derived(Math.min(100, Math.max(12, value)));
-  const color = $derived(overallRingColor(value));
+  // Rush Heat tier (see player-hero.ts): the arc is a heat trail — dim tail
+  // at the top warming to a bright leading tip — instead of a flat color.
+  const tier = $derived(overallTierFor(value));
+  const color = $derived(tier.solid);
+  // Overdrive (99+): slow molten rotation + breathing glow. A perfect 100
+  // runs both faster/brighter. Rare by design — see player-hero.ts.
+  const overdrive = $derived(isOverdriveOverall(value));
+  const perfect = $derived(isPerfectOverall(value));
+  // Deep Freeze (≤50): Overdrive's cold mirror — slow reverse creep plus a
+  // dimming pulse toward slate. See player-hero.ts.
+  const frozen = $derived(isFrozenOverall(value));
   const showLabel = $derived(label && size !== 'xs');
 </script>
 
 <span
   class={['ui-rating-ring', className]}
   data-size={size}
-  style={`--ui-ring-color:${color};--ui-ring-pct:${pct}%`}
+  data-tier={tier.label}
+  data-overdrive={overdrive ? 'true' : undefined}
+  data-perfect={perfect ? 'true' : undefined}
+  data-frozen={frozen ? 'true' : undefined}
+  style={`--ui-ring-color:${color};--ui-ring-from:${tier.from};--ui-ring-to:${tier.to};--ui-ring-tip:${tier.tip};--ui-ring-pct:${pct}%;--ui-ring-spin:0deg`}
   role="img"
-  aria-label={`Overall rating ${value}`}
+  aria-label={`Overall rating ${value} (${tier.label})`}
 >
   <span class="ui-rating-ring-inner">
     {#if showLabel}<span class="ui-rating-ring-caption">OVR</span>{/if}
@@ -42,15 +62,96 @@
     height: 2.5rem;
     padding: 0.22rem;
     border-radius: 999px;
-    background: conic-gradient(var(--ui-ring-color) 0 var(--ui-ring-pct), #2a2d3a var(--ui-ring-pct) 100%);
+    /* Heat trail: tail color at the top warming along the sweep to the hot
+       leading edge, capped by a short near-white tip segment. */
+    background: conic-gradient(
+      from var(--ui-ring-spin, 0deg),
+      var(--ui-ring-from) 0%,
+      var(--ui-ring-to) calc(var(--ui-ring-pct) - 3.5%),
+      var(--ui-ring-tip) var(--ui-ring-pct),
+      #232634 var(--ui-ring-pct) 100%
+    );
     box-shadow:
       0 6px 16px -10px rgb(0 0 0 / 0.85),
       inset 0 0 0 1px rgb(255 255 255 / 0.08);
-    /* Sweep + recolor smoothly when the rating changes (--ui-ring-pct and
-       --ui-ring-color are registered properties, see foundations-motion.css). */
+    /* Sweep + recolor smoothly when the rating changes (--ui-ring-pct,
+       --ui-ring-from/to/tip and --ui-ring-color are registered properties,
+       see foundations-motion.css). */
     transition:
       --ui-ring-pct 320ms cubic-bezier(0.22, 1, 0.36, 1),
-      --ui-ring-color 320ms ease;
+      --ui-ring-color 320ms ease,
+      --ui-ring-from 320ms ease,
+      --ui-ring-to 320ms ease,
+      --ui-ring-tip 320ms ease;
+  }
+
+  /* Larger rings carry a soft heat glow in their tier color; xs/sm stay flat
+     so dense rows don't bloom. */
+  .ui-rating-ring[data-size='md'] {
+    box-shadow:
+      0 6px 16px -10px rgb(0 0 0 / 0.85),
+      0 0 1.1rem -0.4rem var(--ui-ring-to),
+      inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  }
+
+  .ui-rating-ring[data-size='lg'] {
+    box-shadow:
+      0 10px 24px -12px rgb(0 0 0 / 0.9),
+      0 0 1.6rem -0.45rem var(--ui-ring-to),
+      inset 0 0 0 1px rgb(255 255 255 / 0.1);
+  }
+
+  /* Overdrive (99–100): the whole heat trail slowly rotates like molten
+     metal cooling around the ring, while the glow breathes. The tip segment
+     rotates rigidly with the arc, so the leading edge stays white-hot.
+     Rotation animates the registered --ui-ring-spin angle; browsers without
+     @property keep the static (already white-hot) arc. */
+  @keyframes ui-ring-overdrive-spin {
+    to {
+      --ui-ring-spin: 360deg;
+    }
+  }
+
+  @keyframes ui-ring-overdrive-pulse {
+    from {
+      filter: brightness(1.07) saturate(1.12);
+    }
+    to {
+      filter: brightness(1.28) saturate(1.35);
+    }
+  }
+
+  .ui-rating-ring[data-overdrive='true'] {
+    animation:
+      ui-ring-overdrive-spin 7s linear infinite,
+      ui-ring-overdrive-pulse 1.6s ease-in-out infinite alternate;
+  }
+
+  /* A perfect 100: noticeably faster churn, hotter pulse. */
+  .ui-rating-ring[data-perfect='true'] {
+    animation:
+      ui-ring-overdrive-spin 3.2s linear infinite,
+      ui-ring-overdrive-pulse 0.9s ease-in-out infinite alternate;
+  }
+
+  /* Deep Freeze (≤50): the cold mirror — the trail creeps backward at half
+     a frozen pace (14s, reverse) while the ring slowly dims and drains
+     toward slate, as if the heat is leaking out. Deliberately gentle: these
+     rings are common enough (every end-of-bench row) that anything flickery
+     would read as a rendering bug. */
+  @keyframes ui-ring-freeze-pulse {
+    from {
+      filter: brightness(0.92) saturate(0.75);
+    }
+    to {
+      filter: brightness(0.68) saturate(0.45);
+    }
+  }
+
+  .ui-rating-ring[data-frozen='true'] {
+    animation:
+      ui-ring-overdrive-spin 14s linear infinite reverse,
+      ui-ring-freeze-pulse 2.8s ease-in-out infinite alternate;
   }
 
   .ui-rating-ring[data-size='xs'] {
@@ -79,7 +180,9 @@
     place-items: center;
     align-content: center;
     border-radius: 999px;
-    background: #12131a;
+    /* Faint tier wash from the top so the well itself warms/cools with the
+       arc instead of reading as a flat black disc. */
+    background: radial-gradient(circle at 50% 36%, color-mix(in oklab, var(--ui-ring-to) 15%, #12131a) 0%, #12131a 68%);
     line-height: 1;
   }
 
@@ -118,6 +221,18 @@
 
   .ui-rating-ring[data-size='lg'] .ui-rating-ring-caption {
     font-size: 0.5625rem;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ui-rating-ring {
+      transition: none;
+    }
+
+    .ui-rating-ring[data-overdrive='true'],
+    .ui-rating-ring[data-perfect='true'],
+    .ui-rating-ring[data-frozen='true'] {
+      animation: none;
+    }
   }
 
   /* hs-desktop-scale: desktop scale-up (>=1024px) — larger type, airier rows,

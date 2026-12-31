@@ -11,16 +11,24 @@ import type { UniversePlayer, UniverseRetirementRecord, UniverseState } from '@h
 
 type ProgressionRunView = Pick<UniverseState, 'players' | 'teams' | 'season' | 'userTeamId' | 'phase' | 'progression'>;
 
+export type ProgressionWatchKind = 'retire' | 'breakout' | 'decline' | 'veteran';
+
 export interface ProgressionWatchEntry {
   readonly playerId: string;
   readonly displayName: string;
   readonly teamId: string;
   readonly teamAbbreviation: string;
+  readonly position: string;
   readonly age: number;
   readonly overall: number;
   readonly reason: string;
   readonly userTeam: boolean;
   readonly careerEnding: boolean;
+  readonly kind: ProgressionWatchKind;
+  /** Projected ceiling for breakout candidates; null for other kinds. */
+  readonly potentialOverall: number | null;
+  /** Injury label for career-ending entries; null for other kinds. */
+  readonly injuryLabel: string | null;
 }
 
 const DECLINE_AGE = 33;
@@ -34,17 +42,27 @@ function abbreviationOf(run: ProgressionRunView, teamId: string): string {
   return run.teams.find((team) => team.teamId === teamId)?.abbreviation ?? teamId.toUpperCase();
 }
 
-function entryOf(run: ProgressionRunView, player: UniversePlayer, reason: string, careerEnding: boolean): ProgressionWatchEntry {
+function entryOf(
+  run: ProgressionRunView,
+  player: UniversePlayer,
+  kind: ProgressionWatchKind,
+  reason: string,
+  options: { readonly careerEnding?: boolean; readonly potentialOverall?: number; readonly injuryLabel?: string } = {},
+): ProgressionWatchEntry {
   return {
     playerId: player.playerId,
     displayName: player.displayName,
     teamId: player.teamId,
     teamAbbreviation: abbreviationOf(run, player.teamId),
+    position: player.positions.playable[0] ?? '',
     age: player.age,
     overall: Math.round(player.summaryRatings.overallRating),
     reason,
     userTeam: player.teamId === run.userTeamId,
-    careerEnding,
+    careerEnding: options.careerEnding ?? false,
+    kind,
+    potentialOverall: options.potentialOverall ?? null,
+    injuryLabel: options.injuryLabel ?? null,
   };
 }
 
@@ -69,24 +87,30 @@ export function progressionWatchlistOf(run: ProgressionRunView): readonly Progre
     const isUser = player.teamId === run.userTeamId;
     if (health?.careerEnding === true) {
       const label = health.injuryLabel ?? 'injury';
-      (isUser ? userEntries : leagueEntries).push(entryOf(run, player, `Career-ending ${label} — retires at progression`, true));
+      (isUser ? userEntries : leagueEntries).push(
+        entryOf(run, player, 'retire', `Career-ending ${label} — retires at progression`, {
+          careerEnding: true,
+          injuryLabel: label,
+        }),
+      );
       continue;
     }
     if (isUser) {
       if (player.age >= DECLINE_AGE) {
-        userEntries.push(entryOf(run, player, `Age ${String(player.age)} — decline risk`, false));
+        userEntries.push(entryOf(run, player, 'decline', `Age ${String(player.age)} — decline risk`));
       } else if (player.age <= 23 && Math.round(player.potentialOverall) - overall >= BREAKOUT_GAP) {
         userEntries.push(
           entryOf(
             run,
             player,
+            'breakout',
             `Breakout candidate — ${String(overall)} OVR, ${String(Math.round(player.potentialOverall))} potential`,
-            false,
+            { potentialOverall: Math.round(player.potentialOverall) },
           ),
         );
       }
     } else if (player.age >= LEAGUE_STAR_AGE && overall >= LEAGUE_STAR_OVERALL) {
-      leagueEntries.push(entryOf(run, player, `Age ${String(player.age)} — veteran star`, false));
+      leagueEntries.push(entryOf(run, player, 'veteran', `Age ${String(player.age)} — veteran star`));
     }
   }
 
@@ -119,6 +143,10 @@ export interface ProgressionRecap {
   readonly leagueMovers: readonly ProgressionRecapRow[];
   readonly userRetirements: readonly UniverseRetirementRecord[];
   readonly leagueRetirements: readonly UniverseRetirementRecord[];
+  /** Full counts before the per-tile caps, so headers can say "top 5 of N". */
+  readonly gainerTotal: number;
+  readonly loserTotal: number;
+  readonly leagueMoverTotal: number;
 }
 
 const RECAP_SIDE_LIMIT = 5;
@@ -155,24 +183,24 @@ export function progressionRecapOf(run: ProgressionRunView): ProgressionRecap {
   const retirements = run.progression?.retirements ?? [];
   const rows = run.players.map((player) => recapRowOf(run, player)).filter((row): row is ProgressionRecapRow => row !== null);
   const byName = (left: ProgressionRecapRow, right: ProgressionRecapRow): number => left.displayName.localeCompare(right.displayName);
-  const gainers = rows
+  const gainerRows = rows
     .filter((row) => row.userTeam && row.delta > 0)
-    .sort((left, right) => right.delta - left.delta || right.overall - left.overall || byName(left, right))
-    .slice(0, RECAP_SIDE_LIMIT);
-  const losers = rows
+    .sort((left, right) => right.delta - left.delta || right.overall - left.overall || byName(left, right));
+  const loserRows = rows
     .filter((row) => row.userTeam && row.delta < 0)
-    .sort((left, right) => left.delta - right.delta || left.overall - right.overall || byName(left, right))
-    .slice(0, RECAP_SIDE_LIMIT);
-  const leagueMovers = rows
+    .sort((left, right) => left.delta - right.delta || left.overall - right.overall || byName(left, right));
+  const leagueMoverRows = rows
     .filter((row) => !row.userTeam && Math.abs(row.delta) >= LEAGUE_MOVER_THRESHOLD)
-    .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || right.overall - left.overall || byName(left, right))
-    .slice(0, LEAGUE_MOVER_LIMIT);
+    .sort((left, right) => Math.abs(right.delta) - Math.abs(left.delta) || right.overall - left.overall || byName(left, right));
   return {
     completed: run.progression?.completed === true,
-    gainers,
-    losers,
-    leagueMovers,
+    gainers: gainerRows.slice(0, RECAP_SIDE_LIMIT),
+    losers: loserRows.slice(0, RECAP_SIDE_LIMIT),
+    leagueMovers: leagueMoverRows.slice(0, LEAGUE_MOVER_LIMIT),
     userRetirements: retirements.filter((record) => record.teamId === run.userTeamId),
     leagueRetirements: retirements.filter((record) => record.teamId !== run.userTeamId),
+    gainerTotal: gainerRows.length,
+    loserTotal: loserRows.length,
+    leagueMoverTotal: leagueMoverRows.length,
   };
 }

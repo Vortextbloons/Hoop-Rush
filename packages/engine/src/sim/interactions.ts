@@ -24,7 +24,10 @@ export const INTERACTION_CELLS = INTERACTION_ACTION_COUNT * INTERACTION_ZONE_COU
 /** possessionStart index order mirrored in Rust: neutral, made, dead, liveTov, defReb, offReb. */
 export const INTERACTION_START_FACTORS: readonly number[] = [1, 1.01, 1.03, 0.88, 0.97, 0.97];
 
-export function interactionBlockOffsets(count: number, defenders = count): {
+export function interactionBlockOffsets(
+  count: number,
+  defenders = count,
+): {
   readonly pace: number;
   readonly startFactors: number;
   readonly adaptation: number;
@@ -80,9 +83,21 @@ export interface InteractionTables {
   readonly foulScale: number[];
   /** Explicit interaction/accounting activation flag (replaces block heuristics). */
   readonly interactionActive: boolean;
+  /** Share of the opposing rim protector's help availability this matchup. */
+  readonly rimAvailability: number;
 }
 
 const RIM_FOUL_ZONE_WEIGHTS: readonly number[] = [1, 0.32, 0.06, 0, 0];
+const POSITION_RANK: Readonly<Record<string, number>> = { PG: 1, SG: 2, SF: 3, PF: 4, C: 5 };
+
+function positionRankOf(player: SimulationPlayer): number {
+  let rank = 3;
+  for (const position of player.positions) {
+    const value = POSITION_RANK[position];
+    if (value !== undefined && value > rank) rank = value;
+  }
+  return rank;
+}
 
 const ACTION_CREATION_SCALE: Record<ActionType, number> = {
   isolation: 0.9,
@@ -326,12 +341,49 @@ export function buildInteractionBlock(input: {
     });
   });
 
-  // Rim deterrence from the actual defensive lineup's rim protection.
+  // Rim deterrence from the actual defensive lineup's rim protection. The
+  // primary protector carries two-thirds of the strength and the rest of the
+  // lineup shares the remaining third, so overlapping interior defenders
+  // add less and less rather than stacking linearly.
   const rimRatings = defense.map((d) => d.ratings.block * 0.45 + d.ratings.interiorDefense * 0.35 + d.ratings.defensiveIq * 0.2);
   const defenderRim = rimRatings.map((rating) => clamp((rating - tuner.defenderRimPivot) / tuner.defenderRimRange, 0, 1));
   const rimSorted = [...rimRatings].sort((a, b) => b - a);
-  const rimStrength = ((rimSorted[0] ?? 70) + mean(rimSorted.slice(0, 3))) / 2;
-  const deterrenceBase = clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax;
+  const rimTop = rimSorted[0] ?? 70;
+  const rimRest = rimSorted.slice(1);
+  const rimStrength = rimRest.length === 0 ? rimTop : (2 * rimTop) / 3 + mean(rimRest) / 3;
+
+  // Rim-protector availability: if the best interior defender is matched up
+  // with a credible perimeter shooter (especially a stretch five), he is
+  // pulled away from the rim and provides less help. Mobile protectors can
+  // recover more often than rim-bound anchors.
+  let protectorIndex = 0;
+  for (let index = 1; index < rimRatings.length; index += 1) {
+    if ((rimRatings[index] ?? 0) > (rimRatings[protectorIndex] ?? 0)) protectorIndex = index;
+  }
+  const protector = defense[protectorIndex];
+  const availabilityPull = ((): number => {
+    if (protector === undefined) return 1;
+    const protectorRank = positionRankOf(protector);
+    let matchup: SimulationPlayer | undefined;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let bestHeight = -1;
+    for (const player of offense) {
+      const distance = Math.abs(positionRankOf(player) - protectorRank);
+      const height = player.heightInches ?? 0;
+      if (distance < bestDistance || (distance === bestDistance && height > bestHeight)) {
+        matchup = player;
+        bestDistance = distance;
+        bestHeight = height;
+      }
+    }
+    const threat = matchup === undefined ? 0 : shootingThreat(matchup);
+    const pull = clamp((threat - tuner.stretchPullThreshold) / tuner.stretchPullRange, 0, 1);
+    const mobility = clamp((protector.ratings.perimeterDefense - 50) / 40, 0, 1);
+    return pull * (1 - tuner.stretchMobilityRecovery * mobility);
+  })();
+  const rimAvailability = clamp(1 - (1 - tuner.rimAvailabilityMin) * availabilityPull, tuner.rimAvailabilityMin, 1);
+  const deterrenceBase =
+    clamp((rimStrength - tuner.rimDeterrencePivot) / tuner.rimDeterrenceRange, 0, 1) * tuner.rimDeterrenceMax * rimAvailability;
   const rimDeterrence = new Array<number>(count * INTERACTION_ACTION_COUNT).fill(0);
   offense.forEach((player, i) => {
     const driveFactor = clamp(0.65 + player.tendencies.driveRate / 60, 0.65, 1.3);
@@ -351,10 +403,7 @@ export function buildInteractionBlock(input: {
     defense.forEach((defender, defenderIndex) => {
       const rimInvolvement = defenderRim[defenderIndex] ?? 0;
       const closeout =
-        rimInvolvement *
-        shooterThreat *
-        clamp((78 - defender.ratings.perimeterDefense) / 22, 0, 1) *
-        tuner.closeoutFoulScale;
+        rimInvolvement * shooterThreat * clamp((78 - defender.ratings.perimeterDefense) / 22, 0, 1) * tuner.closeoutFoulScale;
       ACTION_TYPES.forEach((action, actionIndex) => {
         const drive = ACTION_DRIVE[action];
         const closeoutAction = clamp(1 - 0.25 * drive, 0.55, 1);
@@ -417,6 +466,7 @@ export function buildInteractionBlock(input: {
     defenderRim,
     foulScale,
     interactionActive: true,
+    rimAvailability,
   };
   return { block, tables };
 }

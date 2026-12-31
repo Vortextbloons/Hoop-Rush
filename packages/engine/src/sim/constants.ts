@@ -153,6 +153,12 @@ export const ENGINE_CONSTANTS = {
     rimDeterrenceMax: 0.22,
     rimDeterrencePivot: 79,
     rimDeterrenceRange: 40,
+    // Rim-protector availability: a rim-bound defender occupied by a stretch
+    // shooter is pulled away from help; mobile defenders recover more.
+    stretchPullThreshold: 0.2,
+    stretchPullRange: 0.65,
+    stretchMobilityRecovery: 0.45,
+    rimAvailabilityMin: 0.55,
     // Per-defender rim involvement for rebounding commitment and fouls.
     // Relative to the same rating scale as rim deterrence, pivoted near an
     // average defender so only genuine rim protectors pay the tradeoff.

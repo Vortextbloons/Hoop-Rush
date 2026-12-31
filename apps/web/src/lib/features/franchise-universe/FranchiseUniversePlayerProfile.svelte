@@ -7,7 +7,7 @@
   import DialogShell from '#lib/components/DialogShell.svelte';
   import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import Tabs from '#lib/components/ui/Tabs.svelte';
-  import { ratingBarColor } from '#lib/components/basketball/player-hero.ts';
+  import { ratingBarGradient } from '#lib/components/basketball/player-hero.ts';
   import { formatPositions } from '#lib/player-positions.js';
   import RatingRing from '#lib/components/basketball/RatingRing.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
@@ -775,7 +775,7 @@
                   </span>
                   <span class="hs-profile-dev-ovr">
                     <span class="hs-profile-dev-track" aria-hidden="true">
-                      <i style:width={`${row.overall}%`} style:background={ratingBarColor(row.overall)}></i>
+                      <i style:width={`${row.overall}%`} style:background={ratingBarGradient(row.overall)}></i>
                     </span>
                     <strong>{row.overall}</strong>
                     <span class="hs-profile-dev-ovr-label text-[var(--hs-dim)] hs-type-label font-bold">OVR</span>
@@ -884,7 +884,7 @@
                       <li class="hs-profile-rating-row">
                         <span class="text-[var(--hs-muted)] hs-type-label truncate">{row.label}</span>
                         <span class="hs-profile-rating-track" role="img" aria-label={`${row.label} ${row.value} out of 100`}>
-                          <i style:width={`${row.value}%`} style:background={ratingBarColor(row.value)}></i>
+                          <i style:width={`${row.value}%`} style:background={ratingBarGradient(row.value)}></i>
                         </span>
                         <strong class="hs-profile-rating-value text-[var(--hs-ink)] font-mono hs-type-label tabular-nums"
                           >{row.value}</strong

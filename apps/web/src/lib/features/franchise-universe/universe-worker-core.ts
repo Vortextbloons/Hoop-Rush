@@ -593,6 +593,7 @@ export class UniverseWorkerCore {
         return {
           scouted,
           ...(historicalPlayerId === undefined ? {} : { historicalPlayerId }),
+          ...(prospect === undefined ? {} : { heightInches: prospect.heightInches, weightLbs: prospect.weightLbs }),
           ...(portrait === undefined ? {} : { portrait }),
           ...(prospect?.nickname === undefined ? {} : { nickname: prospect.nickname }),
           ...(prospect?.hometown === undefined ? {} : { hometown: prospect.hometown }),

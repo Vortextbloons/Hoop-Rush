@@ -54,7 +54,7 @@ bun tools/cli/src/index.ts <command> ...    # direct entrypoint, see JSON note b
 | `sim` | `sim game`, `sim batch`, `sim season`, `sim challenge` | Single games, seed-range distributions, shooting-variance gates, full 82-game bracket runs |
 | `replay` | `replay --input <game-input.json> --expected <game-result.json>` | Reproduce a saved game and diff the result |
 | audits | `bracket audit`, `classic audit`, `sandbox audit`, `rewrite audit` | Integrity/accounting checks over packaged data and modes |
-| `calibrate` | `calibrate run`, `calibrate sensitivity`, `calibrate ratings`, `calibrate overall` | Era-profile target gates, single-dimension sensitivity A/Bs, ratings artifacts |
+| `calibrate` | `calibrate run`, `calibrate sensitivity`, `calibrate ratings`, `calibrate league`, `calibrate overall` | Era-profile target gates, single-dimension sensitivity A/Bs, ratings artifacts, full-court Universe league calibration samples (rotations/fatigue, possession conventions, shooting zones, venue-adjusted margin variance) |
 | `perf` | `perf report`, `perf engine`, `perf cap-rush`, `perf projection`, `perf latency`, `perf harness`, `perf universe` | Phase timings and baselines (prefer these over the older `benchmark` / `cap-rush benchmark`) |
 | `projection` | `projection base`, `projection build`, `projection calibrate-base`, `projection validate`, `projection benchmark` | The projection model's scoring, artifact build, and validation |
 | `data` | `data validate`, `data coverage`, `data lineage-audit`, `data derive` | Packaged-data integrity, coverage, lineage, per-player derivation traces |

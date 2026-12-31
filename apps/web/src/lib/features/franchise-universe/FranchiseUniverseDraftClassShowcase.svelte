@@ -7,6 +7,7 @@
   import Card from '#lib/components/ui/Card.svelte';
   import CardGrid from '#lib/components/ui/CardGrid.svelte';
   import { topDraftProspects } from './universe-draft-flow.js';
+  import { formatHeightInches, formatWeightLbs } from './universe-draft-presenter.ts';
   import { gradeToneOf, upsideLabelOf } from './universe-presentation-teams.ts';
   import { ownerAbbrOf } from './universe-presentation-teams.ts';
 
@@ -51,17 +52,21 @@
     return entry.report?.archetypeDetail ?? entry.scouted.compArchetype;
   }
 
-  function originOf(entry: UniverseDraftBoardEntry): string {
-    const s = entry.scouted;
-    return [s.primaryPosition, `Age ${String(s.age)}`, archetypeOf(entry)].join(' · ');
-  }
-
   function hometownOf(entry: UniverseDraftBoardEntry): string {
     return [entry.hometown, entry.country].filter((part) => part !== undefined && part !== '').join(' · ');
   }
 
   function blurbOf(entry: UniverseDraftBoardEntry): string {
     return entry.scoutingBio ?? entry.scouted.blurb;
+  }
+
+  function frameLabelOf(entry: UniverseDraftBoardEntry): string {
+    const height = formatHeightInches(entry.heightInches);
+    const weight = formatWeightLbs(entry.weightLbs);
+    if (height === '—' && weight === '—') return '';
+    if (height === '—') return weight;
+    if (weight === '—') return height;
+    return `${height} · ${weight}`;
   }
 
   function rankLabel(rank: number): string {
@@ -105,6 +110,7 @@
       {#each firstRoundProspects as entry, index (entry.scouted.prospectId)}
         {@const s = entry.scouted}
         {@const pick = pickOf(entry)}
+        {@const frame = frameLabelOf(entry)}
         <Card
           as="article"
           padding="none"
@@ -113,26 +119,23 @@
         >
           {#snippet header()}
             <div class="hs-class-card-top">
-              <span class="hs-class-card-rank font-display font-extrabold">{rankLabel(index + 1)}</span>
-              <div class="hs-class-card-top-right">
-                <div class="hs-class-badges">
-                  {#if pick !== null}
-                    <span class="hs-class-drafted inline-flex items-center gap-1 rounded-full hs-type-micro font-bold whitespace-nowrap">
-                      <Check size={11} strokeWidth={3} aria-hidden="true" />
-                      #{pick.pickNumber} ·
-                      {ownerAbbrOf(pick.teamId, teamById.get(pick.teamId))}
-                    </span>
-                  {:else if index === 0}
-                    <span class="hs-class-leader-badge inline-flex items-center hs-type-label font-extrabold uppercase whitespace-nowrap">
-                      <Star size={12} aria-hidden="true" />
-                      No. 1 on the big board
-                    </span>
-                  {:else if entry.hypeTag}
-                    <span class="hs-class-hype">{entry.hypeTag}</span>
-                  {/if}
-                </div>
-                <RatingRing overall={s.scoutedOverall} size={index === 0 ? 'md' : 'sm'} />
+              <div class="hs-class-card-top-left">
+                <span class="hs-class-card-rank">{rankLabel(index + 1)}</span>
+                {#if pick !== null}
+                  <span class="hs-class-card-status" data-tone="good">
+                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                    #{pick.pickNumber} · {ownerAbbrOf(pick.teamId, teamById.get(pick.teamId))}
+                  </span>
+                {:else if index === 0}
+                  <span class="hs-class-card-status" data-tone="gold">
+                    <Star size={13} aria-hidden="true" />
+                    No. 1 on the big board
+                  </span>
+                {:else if entry.hypeTag}
+                  <span class="hs-class-card-status">{entry.hypeTag}</span>
+                {/if}
               </div>
+              <RatingRing overall={s.scoutedOverall} size="md" />
             </div>
           {/snippet}
 
@@ -149,25 +152,25 @@
             </div>
 
             <div class="hs-class-card-info">
-              <p class="hs-class-card-meta m-0 hs-type-micro font-bold uppercase truncate">
+              <p class="hs-class-card-meta" title={`${s.primaryPosition} · Age ${s.age}${entry.report?.originLabel ? ` · ${entry.report.originLabel}` : ''}`}>
                 {s.primaryPosition} · Age {s.age}
                 {#if entry.report?.originLabel}
                   · {entry.report.originLabel}
                 {/if}
               </p>
-              <h3 class="hs-class-card-name m-0 text-[var(--hs-ink)] font-display font-extrabold uppercase">
+              <h3 class="hs-class-card-name">
                 {s.displayName}
                 {#if entry.nickname}
                   <span>“{entry.nickname}”</span>
                 {/if}
               </h3>
-              <p class="hs-class-card-archetype text-[var(--hs-muted)] hs-type-label font-semibold truncate">
+              <p class="hs-class-card-archetype">
                 {archetypeOf(entry)}{#if hometownOf(entry) !== ''}
                   · {hometownOf(entry)}{/if}
               </p>
               <p class="hs-class-card-blurb">{blurbOf(entry)}</p>
               {#if entry.greenFlag || entry.redFlag}
-                <p class="hs-class-flags flex flex-wrap m-0 hs-type-label font-semibold">
+                <p class="hs-class-flags">
                   {#if entry.greenFlag}
                     <span data-kind="strength">+ {entry.greenFlag}</span>
                   {/if}
@@ -181,16 +184,17 @@
 
           {#snippet footer()}
             <div class="hs-class-card-foot">
-              <div
-                class="hs-class-card-upside flex items-baseline justify-between gap-2 text-[var(--hs-muted)] hs-type-micro font-semibold"
-              >
-                <span>Potential</span>
-                <strong>{upsideLabelOf(s)}</strong>
+              <div class="hs-class-card-upside">
+                <span class="hs-class-card-pot-label">Potential</span>
+                <strong class="hs-class-card-pot-value">{upsideLabelOf(s)}</strong>
+                {#if frame !== ''}
+                  <span class="hs-class-card-frame">{frame}</span>
+                {/if}
               </div>
-              <div class="hs-class-card-skills grid text-[var(--hs-muted)] font-mono hs-type-micro text-center" aria-label="Skill grades">
+              <div class="hs-class-card-skills" aria-label="Skill grades">
                 {#each SKILL_ROWS as [label, key] (label)}
                   <span title={`${label} ${s.skillTiers[key]}`}>
-                    {label}
+                    <em>{label}</em>
                     <strong style:color={gradeToneOf(s.skillTiers[key])}>
                       {s.skillTiers[key]}
                     </strong>
@@ -254,66 +258,25 @@
     animation: hs-class-enter 580ms var(--hs-ease-out) var(--enter-delay, 0ms) both;
   }
 
-  .hs-class-leader-badge {
-    gap: 0.34rem;
-    padding: 0.25rem 0.58rem;
-    border: 1px solid color-mix(in oklab, var(--hs-gold) 74%, transparent);
-    border-radius: 0.22rem;
-    background: color-mix(in oklab, var(--hs-gold) 22%, rgb(8 10 15 / 0.8));
-    color: var(--hs-gold-bright);
-    letter-spacing: 0.04em;
-    line-height: 1.2;
-  }
-
-  .hs-class-badges {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 0.32rem;
-  }
-
-  .hs-class-hype,
-  .hs-class-drafted {
-    padding: 0.2rem 0.48rem;
-    border: 1px solid rgb(255 255 255 / 0.18);
-    background: rgb(8 10 15 / 0.55);
-    color: #eef1f7;
-    line-height: 1.2;
-  }
-
-  .hs-class-drafted {
-    border-color: rgb(46 201 113 / 0.45);
-    background: rgb(46 201 113 / 0.12);
-    color: #86efac;
-  }
-
-  .hs-class-flags {
-    gap: 0.25rem 0.7rem;
-  }
-
-  .hs-class-flags span[data-kind='strength'] {
-    color: #86efac;
-  }
-
-  .hs-class-flags span[data-kind='weakness'] {
-    color: #fca5a5;
-  }
-
+  /* Cards: bigger type on the same 3-across footprint, no boxes inside the
+     card (borderless portrait glow, plain-text status, hairline footer), and
+     semantic grade colors (green = A/B, amber = C, red = D/F). */
   :global(.hs-class-card) {
     --ui-card-line: var(--hs-line);
     --ui-card-radius: 0.56rem;
     --ui-card-bg:
       radial-gradient(72% 72% at 100% 0%, color-mix(in oklab, var(--hs-rim) 14%, transparent) 0%, transparent 64%),
       linear-gradient(168deg, #151a23 0%, #0b0e14 100%);
-    --ui-card-shadow: inset 0 1px 0 rgb(255 255 255 / 0.055), 0 18px 38px -30px rgb(0 0 0 / 0.94);
-    --ui-card-header-gap: 0.2rem;
-    --ui-card-body-gap: 0;
+    --ui-card-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.055),
+      0 18px 38px -30px rgb(0 0 0 / 0.94);
+    --ui-card-header-gap: 0.4rem;
+    --ui-card-body-gap: 0.45rem;
     --ui-card-footer-line: var(--hs-line-soft);
-    --ui-card-footer-pad-top: 0.5rem;
+    --ui-card-footer-pad-top: 0.55rem;
     --ui-card-footer-gap: 0;
     position: relative;
-    padding: 0.75rem 0.8rem 0.75rem;
+    padding: 0.78rem 0.9rem 0.82rem;
     overflow: hidden;
     transition:
       border-color 160ms ease,
@@ -322,6 +285,7 @@
 
   :global(.hs-class-card:hover) {
     border-color: color-mix(in oklab, var(--hs-gold) 42%, var(--hs-line));
+    transform: translateY(-2px);
   }
 
   :global(.hs-class-card-featured) {
@@ -335,29 +299,53 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 0.45rem;
+    gap: 0.5rem;
     min-width: 0;
   }
 
-  .hs-class-card-top-right {
+  .hs-class-card-top-left {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.45rem;
+    gap: 0.25rem 0.55rem;
     min-width: 0;
   }
 
   .hs-class-card-rank {
     color: var(--hs-gold-bright);
-    font-size: 1.45rem;
+    font-family: var(--hs-font-display);
+    font-size: 1.5rem;
+    font-weight: 800;
     letter-spacing: 0.01em;
     line-height: 0.9;
   }
 
+  .hs-class-card-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.28rem;
+    color: var(--hs-muted);
+    font-family: var(--hs-font-body);
+    font-size: 0.78rem;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .hs-class-card-status[data-tone='gold'] {
+    color: var(--hs-gold-bright);
+  }
+
+  .hs-class-card-status[data-tone='good'] {
+    color: var(--hs-good);
+  }
+
   .hs-class-card-body {
     display: grid;
-    grid-template-columns: 7rem minmax(0, 1fr);
+    grid-template-columns: clamp(5.9rem, 24%, 8.6rem) minmax(0, 1fr);
     align-items: stretch;
-    gap: 0.68rem;
+    gap: 0.85rem;
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -367,11 +355,12 @@
     display: flex;
     align-items: flex-end;
     justify-content: center;
-    min-height: 8.2rem;
+    min-height: 9.4rem;
     overflow: hidden;
-    border: 1px solid var(--hs-line-soft);
-    border-radius: 0.34rem;
-    background: radial-gradient(84% 74% at 50% 100%, color-mix(in oklab, var(--hs-rim) 30%, #131923) 0%, transparent 78%), #0c1017;
+    border-radius: 0.4rem;
+    background:
+      radial-gradient(88% 76% at 50% 100%, color-mix(in oklab, var(--hs-rim) 34%, #131923) 0%, transparent 78%),
+      #0b0f16;
   }
 
   .hs-class-card-portrait :global(.hs-portrait) {
@@ -382,18 +371,29 @@
   .hs-class-card-info {
     display: grid;
     align-content: start;
-    gap: 0.14rem;
+    gap: 0.2rem;
     min-width: 0;
   }
 
   .hs-class-card-meta {
+    margin: 0;
+    overflow: hidden;
     color: var(--hs-gold-bright);
-    letter-spacing: 0.035em;
+    font-size: 0.8rem;
+    font-weight: 700;
+    letter-spacing: 0.03em;
     line-height: 1.3;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
   }
 
   .hs-class-card-name {
-    font-size: clamp(1.5rem, 2.1vw, 1.95rem);
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.65rem, 2.1vw, 2.15rem);
+    font-weight: 800;
     letter-spacing: -0.01em;
     line-height: 0.9;
     text-wrap: balance;
@@ -408,56 +408,112 @@
   }
 
   .hs-class-card-archetype {
-    margin: 0.06rem 0 0;
+    margin: 0.05rem 0 0;
+    overflow: hidden;
+    color: var(--hs-muted);
+    font-size: 0.86rem;
+    font-weight: 600;
     line-height: 1.3;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .hs-class-card-blurb {
     display: -webkit-box;
-    margin: 0.18rem 0 0;
+    margin: 0.12rem 0 0;
     overflow: hidden;
-    color: color-mix(in oklab, var(--hs-ink) 82%, var(--hs-muted));
-    font-size: 0.74rem;
+    color: color-mix(in oklab, var(--hs-ink) 84%, var(--hs-muted));
+    font-size: 0.9rem;
     line-height: 1.42;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     line-clamp: 2;
   }
 
+  .hs-class-flags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.2rem 0.8rem;
+    margin: 0.1rem 0 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+  }
+
+  .hs-class-flags span[data-kind='strength'] {
+    color: var(--hs-good);
+  }
+
+  .hs-class-flags span[data-kind='weakness'] {
+    color: var(--hs-bad);
+  }
+
   .hs-class-card-foot {
     display: grid;
-    gap: 0.35rem;
+    gap: 0.4rem;
     width: 100%;
   }
 
-  .hs-class-card-upside strong {
+  .hs-class-card-upside {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.1rem 0.45rem;
+    min-width: 0;
+  }
+
+  .hs-class-card-pot-label {
+    color: var(--hs-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+
+  .hs-class-card-pot-value {
     color: var(--hs-gold-bright);
     font-family: var(--hs-font-display);
-    font-size: 1.15rem;
+    font-size: 1.3rem;
     font-weight: 800;
     line-height: 1;
     text-transform: uppercase;
   }
 
+  .hs-class-card-frame {
+    margin-left: auto;
+    color: var(--hs-muted);
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
   .hs-class-card-skills {
-    grid-column: 1 / -1;
+    display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    margin-top: 0.15rem;
     padding-top: 0.45rem;
     border-top: 1px solid var(--hs-line-soft);
-    line-height: 1.3;
+    text-align: center;
   }
 
   .hs-class-card-skills span {
     display: grid;
     justify-items: center;
     gap: 0.08rem;
+    min-width: 0;
+  }
+
+  .hs-class-card-skills em {
+    color: var(--hs-dim);
+    font-size: 0.72rem;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
   }
 
   .hs-class-card-skills strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.15rem;
+    font-size: 1.4rem;
     font-weight: 800;
     line-height: 1;
   }
@@ -508,16 +564,23 @@
 
   @media (max-width: 460px) {
     .hs-class-card-body {
-      grid-template-columns: 6rem minmax(0, 1fr);
-      gap: 0.58rem;
+      grid-template-columns: 5.75rem minmax(0, 1fr);
+      gap: 0.7rem;
     }
+
     .hs-class-card-portrait {
-      min-height: 9.5rem;
+      min-height: 9.8rem;
     }
+
+    .hs-class-card-name {
+      font-size: 1.55rem;
+    }
+
     .hs-class-card-blurb {
       -webkit-line-clamp: 2;
       line-clamp: 2;
     }
+
     .hs-class-bar-actions :global(button) {
       flex: 1 1 auto;
     }
@@ -527,8 +590,11 @@
     :global(.hs-class-enter) {
       animation: none;
     }
-    :global(.hs-class-card) {
+
+    :global(.hs-class-card),
+    :global(.hs-class-card:hover) {
       transition: none;
+      transform: none;
     }
   }
 </style>

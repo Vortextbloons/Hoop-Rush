@@ -13,6 +13,33 @@
   initial-value: transparent;
 }
 
+@property --ui-ring-from {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@property --ui-ring-to {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+@property --ui-ring-tip {
+  syntax: '<color>';
+  inherits: false;
+  initial-value: transparent;
+}
+
+/* Overdrive spin angle for 99–100 rings (see RatingRing). Registered as an
+ * <angle> so keyframes can sweep the conic gradient's `from` smoothly;
+ * browsers without @property simply keep the static arc. */
+@property --ui-ring-spin {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+
 @keyframes ui-enter {
   from {
     opacity: 0;

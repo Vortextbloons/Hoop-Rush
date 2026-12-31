@@ -1,13 +1,15 @@
 <script lang="ts">
   import type { UniverseRetirementRecord, UniverseState, FranchiseUniverseTeam } from '@hoop-rush/data-contracts';
-  import { AlertTriangle, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
+  import { AlertTriangle, ArrowUpDown, Flag, TrendingDown, TrendingUp, Trophy } from '@lucide/svelte';
   import TeamLogo from '#lib/components/TeamLogo.svelte';
-  import Badge from '#lib/components/ui/Badge.svelte';
-  import Disclosure from '#lib/components/ui/Disclosure.svelte';
   import PlayerPortrait from '#lib/components/basketball/PlayerPortrait.svelte';
   import { identityForTeam } from './universe-presentation-teams.js';
-
-  import { progressionRecapOf, progressionWatchlistOf, type ProgressionRecapRow } from './universe-progression.js';
+  import {
+    progressionRecapOf,
+    progressionWatchlistOf,
+    type ProgressionRecapRow,
+    type ProgressionWatchEntry,
+  } from './universe-progression.js';
 
   /**
    * The progression desk's two faces: the pre-run watchlist (who may
@@ -17,415 +19,678 @@
    */
   let { run }: { run: UniverseState } = $props();
 
-  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((t) => [t.teamId, t])));
-
+  const teamById = $derived(new Map<string, FranchiseUniverseTeam>(run.teams.map((team) => [team.teamId, team])));
   const watchlist = $derived(progressionWatchlistOf(run));
   const recap = $derived(progressionRecapOf(run));
   const showWatchlist = $derived(run.phase === 'progression-and-retirements' && !recap.completed);
   const showRecap = $derived(recap.completed && run.phase === 'next-season-setup');
-  const retiredCount = $derived(recap.userRetirements.length + recap.leagueRetirements.length);
-  // Big-news cut for the recap's front face: star retirements (85+ OVR)
-  // and the largest league swings. Everything else waits in the details.
-  const starRetirements = $derived(
-    [...recap.leagueRetirements]
-      .filter((record) => record.overall >= 85)
-      .sort((left, right) => right.overall - left.overall)
-      .slice(0, 2),
-  );
-  const topMovers = $derived(recap.leagueMovers.slice(0, 2));
-  const hasBigNews = $derived(starRetirements.length > 0 || topMovers.length > 0);
-  const leagueDetailsMeta = $derived(`${String(recap.leagueRetirements.length)} retirements · ${String(recap.leagueMovers.length)} movers`);
+
+  // Watchlist splits into three clean queues so a player's category lives in
+  // the heading once, never repeated in every row.
+  const riskEntries = $derived(watchlist.filter((entry) => entry.kind === 'retire' || entry.kind === 'decline'));
+  const breakoutEntries = $derived(watchlist.filter((entry) => entry.kind === 'breakout'));
+  const veteranEntries = $derived(watchlist.filter((entry) => entry.kind === 'veteran'));
+
+  // One retirement list (your exits first, then league exits by overall) so
+  // every retiree appears exactly once across the recap.
+  const allRetirements = $derived.by(() => {
+    const league = [...recap.leagueRetirements].sort(
+      (left, right) => right.overall - left.overall || left.displayName.localeCompare(right.displayName),
+    );
+    return [...recap.userRetirements, ...league];
+  });
 
   function deltaLabel(delta: number): string {
     return delta > 0 ? `+${String(delta)}` : String(delta);
   }
 
-  type WatchKind = 'retire' | 'breakout' | 'veteran' | 'decline';
-
-  function watchKindOf(entry: { readonly reason: string; readonly careerEnding: boolean }): WatchKind {
-    if (entry.careerEnding) return 'retire';
-    if (entry.reason.startsWith('Breakout')) return 'breakout';
-    if (entry.reason.includes('veteran star')) return 'veteran';
-    return 'decline';
+  function countLabel(shown: number, total: number): string {
+    return total > shown ? `Top ${String(shown)} of ${String(total)}` : String(total);
   }
 </script>
 
-{#snippet retiredRow(record: UniverseRetirementRecord, isUser: boolean)}
-  <li class="hs-retired-row" data-user={isUser ? 'true' : undefined}>
-    <span class="hs-prog-face hs-prog-face-retired" aria-hidden="true">
-      <PlayerPortrait playerId={record.playerId} displayName={record.displayName} variant="circle" />
+{#snippet teamTag(teamId: string, abbr: string)}
+  <span class="hs-prog-team">
+    <TeamLogo team={identityForTeam(teamId, teamById.get(teamId))} seasonKey={run.seasonKey} size="xs" />
+    <span>{abbr}</span>
+  </span>
+{/snippet}
+
+{#snippet watchRow(entry: ProgressionWatchEntry)}
+  <li class="hs-prog-player" data-kind={entry.kind} data-user={entry.userTeam ? 'true' : undefined}>
+    <span class="hs-prog-face" aria-hidden="true">
+      <PlayerPortrait playerId={entry.playerId} displayName={entry.displayName} variant="circle" />
     </span>
-    <span class="min-w-0 flex-1">
-      <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
-        {record.displayName}
-        {#if record.teamId !== null}
-          <TeamLogo team={identityForTeam(record.teamId, teamById.get(record.teamId))} seasonKey={run.seasonKey} size="xs" />
+    <span class="hs-prog-player-copy">
+      <span class="hs-prog-player-name">
+        <strong>{entry.displayName}</strong>
+        {#if entry.userTeam === false}
+          {@render teamTag(entry.teamId, entry.teamAbbreviation)}
         {/if}
-      </strong>
-      <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
-        Age {record.age} · {record.overall} OVR{#if record.reason !== undefined}
-          · {record.reason}
+      </span>
+      <span class="hs-prog-player-sub">
+        {#if entry.kind === 'retire'}
+          Career-ending {entry.injuryLabel ?? 'injury'} · Age {entry.age}
+        {:else if entry.position !== ''}
+          Age {entry.age} · {entry.position}
+        {:else}
+          Age {entry.age}
         {/if}
       </span>
     </span>
-    <Flag size={14} class="hs-retired-flag" aria-hidden="true" />
+    {#if entry.kind === 'breakout' && entry.potentialOverall !== null}
+      <span class="hs-prog-proj" aria-label={`${entry.overall} overall now, ${entry.potentialOverall} potential`}>
+        <span class="hs-prog-proj-now">
+          <strong>{entry.overall}</strong>
+          <em>OVR</em>
+        </span>
+        <span class="hs-prog-proj-arrow" aria-hidden="true">→</span>
+        <span class="hs-prog-proj-pot">
+          <strong>{entry.potentialOverall}</strong>
+          <em>POT</em>
+        </span>
+      </span>
+    {:else}
+      <span class="hs-prog-rating">
+        <strong>{entry.overall}</strong>
+        <em>OVR</em>
+      </span>
+    {/if}
   </li>
 {/snippet}
 
-{#snippet moverRow(row: ProgressionRecapRow)}
-  <li class="hs-prog-row">
+{#snippet moverRow(row: ProgressionRecapRow, showTeam: boolean)}
+  <li class="hs-prog-player" data-user={showTeam ? undefined : 'true'}>
     <span class="hs-prog-face" aria-hidden="true">
       <PlayerPortrait playerId={row.playerId} displayName={row.displayName} variant="circle" />
     </span>
-    <span class="min-w-0 flex-1">
-      <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
-        {row.displayName}
-        {#if row.userTeam === false}
-          <TeamLogo team={identityForTeam(row.teamId, teamById.get(row.teamId))} seasonKey={run.seasonKey} size="xs" />
-          <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
-            · {row.teamAbbreviation}
-          </span>
+    <span class="hs-prog-player-copy">
+      <span class="hs-prog-player-name">
+        <strong>{row.displayName}</strong>
+        {#if showTeam}
+          {@render teamTag(row.teamId, row.teamAbbreviation)}
         {/if}
-      </strong>
-      <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">
+      </span>
+      <span class="hs-prog-player-sub">
         {row.overall} OVR · OFF {deltaLabel(row.offenseDelta)} · DEF {deltaLabel(row.defenseDelta)}
       </span>
     </span>
     <span
-      class="hs-prog-delta flex-none rounded-full text-center font-mono hs-type-body font-extrabold text-[var(--hs-muted)]"
-      data-tone={row.delta > 0 ? 'positive' : row.delta < 0 ? 'negative' : undefined}
+      class="hs-prog-delta"
+      data-tone={row.delta > 0 ? 'good' : row.delta < 0 ? 'bad' : undefined}
+      aria-label={`${deltaLabel(row.delta)} overall`}
     >
       {deltaLabel(row.delta)}
     </span>
   </li>
 {/snippet}
 
+{#snippet retiredRow(record: UniverseRetirementRecord)}
+  {@const isUser = record.teamId === run.userTeamId}
+  <li class="hs-prog-player" data-user={isUser ? 'true' : undefined}>
+    <span class="hs-prog-face hs-prog-face-retired" aria-hidden="true">
+      <PlayerPortrait playerId={record.playerId} displayName={record.displayName} variant="circle" />
+    </span>
+    <span class="hs-prog-player-copy">
+      <span class="hs-prog-player-name">
+        <strong>{record.displayName}</strong>
+        {#if record.teamId !== null}
+          {@render teamTag(record.teamId, teamById.get(record.teamId)?.abbreviation ?? record.teamId)}
+        {/if}
+      </span>
+      <span class="hs-prog-player-sub">
+        Age {record.age} · {record.overall} OVR{#if record.reason !== undefined}
+          · {record.reason}
+        {/if}
+      </span>
+    </span>
+    <Flag size={15} class="hs-prog-retired-flag" aria-hidden="true" />
+  </li>
+{/snippet}
+
 {#if showWatchlist}
   <section class="hs-prog-panel" aria-label="Progression watchlist">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <p class="hs-kicker">Before you run it</p>
-        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Progression watchlist</h3>
+    <header class="hs-prog-head">
+      <div class="hs-prog-head-copy">
+        <p class="hs-prog-kicker">Before you run it</p>
+        <h3 class="hs-prog-title">Progression watchlist</h3>
       </div>
-      <Badge tone={watchlist.length > 0 ? 'accent' : 'neutral'}>
-        {watchlist.length} flagged
-      </Badge>
-    </div>
+      <p class="hs-prog-lede">Who's trending up, who's at risk, and which veterans are nearing the end.</p>
+    </header>
+
     {#if watchlist.length === 0}
-      <p class="m-0 text-sm text-[var(--hs-muted)]">
+      <p class="hs-prog-empty">
         No obvious risks — no career-ending injuries, aging veterans, or breakout candidates with real headroom.
       </p>
     {:else}
-      <ul class="hs-prog-watch-grid grid m-0 p-0 list-none" aria-label="Players at risk of decline or retirement, and breakout candidates">
-        {#each watchlist as entry (entry.playerId)}
-          {@const kind = watchKindOf(entry)}
-          <li class="hs-prog-row" data-user={entry.userTeam ? 'true' : undefined} data-kind={kind}>
-            <span class="hs-prog-face" aria-hidden="true">
-              <PlayerPortrait playerId={entry.playerId} displayName={entry.displayName} variant="circle" />
-            </span>
-            <span class="min-w-0 flex-1">
-              <strong class="hs-prog-name text-[var(--hs-ink)] hs-type-subhead font-bold truncate">
-                {entry.displayName}
-                {#if entry.userTeam === false}
-                  <TeamLogo team={identityForTeam(entry.teamId, teamById.get(entry.teamId))} seasonKey={run.seasonKey} size="xs" />
-                  <span class="hs-mono-num font-semibold text-[var(--hs-muted)]">
-                    · {entry.teamAbbreviation}
-                  </span>
-                {/if}
-              </strong>
-              <span class="hs-prog-sub text-[var(--hs-muted)] font-mono hs-type-ui tabular-nums">{entry.reason}</span>
-            </span>
-            <span
-              class="hs-prog-kind inline-grid flex-none place-items-center rounded-full text-[var(--hs-muted)]"
-              data-kind={kind}
-              aria-hidden="true"
-            >
-              {#if kind === 'breakout'}
-                <TrendingUp size={15} />
-              {:else if kind === 'retire'}
-                <AlertTriangle size={15} />
-              {:else if kind === 'veteran'}
-                <Trophy size={15} />
-              {:else}
-                <TrendingDown size={15} />
-              {/if}
-            </span>
-            <span class="hs-prog-ovr">
-              <strong>{entry.overall} OVR</strong>
-              <span>Age {entry.age}</span>
-            </span>
-          </li>
-        {/each}
-      </ul>
+      <div class="hs-prog-watch-cols" data-cols={Number(riskEntries.length > 0) + Number(breakoutEntries.length > 0) + Number(veteranEntries.length > 0)}>
+        {#if riskEntries.length > 0}
+          <section class="hs-prog-group" data-tone="bad" aria-label="Decline and retirement risk">
+            <header class="hs-prog-group-head">
+              <AlertTriangle size={15} aria-hidden="true" />
+              <h4>Decline &amp; retirement</h4>
+              <span class="hs-prog-count">{riskEntries.length}</span>
+            </header>
+            <ul class="hs-prog-list">
+              {#each riskEntries as entry (entry.playerId)}
+                {@render watchRow(entry)}
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        {#if breakoutEntries.length > 0}
+          <section class="hs-prog-group" data-tone="good" aria-label="Breakout watch">
+            <header class="hs-prog-group-head">
+              <TrendingUp size={15} aria-hidden="true" />
+              <h4>Breakout watch</h4>
+              <span class="hs-prog-count">{breakoutEntries.length}</span>
+            </header>
+            <ul class="hs-prog-list">
+              {#each breakoutEntries as entry (entry.playerId)}
+                {@render watchRow(entry)}
+              {/each}
+            </ul>
+          </section>
+        {/if}
+
+        {#if veteranEntries.length > 0}
+          <section class="hs-prog-group" data-tone="gold" aria-label="League veterans">
+            <header class="hs-prog-group-head">
+              <Trophy size={15} aria-hidden="true" />
+              <h4>League veterans</h4>
+              <span class="hs-prog-count">{veteranEntries.length}</span>
+            </header>
+            <ul class="hs-prog-list">
+              {#each veteranEntries as entry (entry.playerId)}
+                {@render watchRow(entry)}
+              {/each}
+            </ul>
+          </section>
+        {/if}
+      </div>
     {/if}
   </section>
 {:else if showRecap}
   <section class="hs-prog-panel" aria-label="Progression recap">
-    <div class="flex flex-wrap items-start justify-between gap-2">
-      <div>
-        <p class="hs-kicker">What just happened</p>
-        <h3 class="m-0 font-display text-2xl leading-none font-extrabold uppercase">Progression recap</h3>
+    <header class="hs-prog-head">
+      <div class="hs-prog-head-copy">
+        <p class="hs-prog-kicker">What just happened</p>
+        <h3 class="hs-prog-title">Progression recap</h3>
       </div>
-      <Badge tone={retiredCount > 0 ? 'accent' : 'neutral'}>
-        {retiredCount} retirement{retiredCount === 1 ? '' : 's'}
-      </Badge>
-    </div>
+      <p class="hs-prog-lede">Every rating swing and retirement from this offseason, listed once.</p>
+    </header>
 
-    {#if recap.userRetirements.length > 0}
-      <div class="grid gap-2" aria-label="Your retirements">
-        <p class="hs-kicker">Your retirements</p>
-        <ul class="hs-retired-grid grid m-0 p-0 list-none">
-          {#each recap.userRetirements as record (record.playerId)}
-            {@render retiredRow(record, true)}
-          {/each}
-        </ul>
-      </div>
-    {/if}
-
-    <div class="hs-prog-cols" data-single={recap.gainers.length === 0 || recap.losers.length === 0 ? 'true' : undefined}>
-      <div class="grid content-start gap-1.5">
-        <p class="hs-kicker">Your risers</p>
+    <div class="hs-prog-tiles">
+      <section class="hs-prog-tile" data-tone="good" aria-label="Your risers">
+        <header class="hs-prog-group-head">
+          <TrendingUp size={15} aria-hidden="true" />
+          <h4>Your risers</h4>
+          <span class="hs-prog-count">{countLabel(recap.gainers.length, recap.gainerTotal)}</span>
+        </header>
         {#if recap.gainers.length === 0}
-          <p class="m-0 text-sm text-[var(--hs-muted)]">No gains on your roster this offseason.</p>
+          <p class="hs-prog-empty">No gains on your roster this offseason.</p>
         {:else}
-          <ul class="m-0 grid list-none gap-0 p-0" aria-label="Your players who gained overall">
+          <ul class="hs-prog-list">
             {#each recap.gainers as row (row.playerId)}
-              {@render moverRow(row)}
+              {@render moverRow(row, false)}
             {/each}
           </ul>
         {/if}
-      </div>
-      <div class="grid content-start gap-1.5">
-        <p class="hs-kicker">Your fallers</p>
+      </section>
+
+      <section class="hs-prog-tile" data-tone="bad" aria-label="Your fallers">
+        <header class="hs-prog-group-head">
+          <TrendingDown size={15} aria-hidden="true" />
+          <h4>Your fallers</h4>
+          <span class="hs-prog-count">{countLabel(recap.losers.length, recap.loserTotal)}</span>
+        </header>
         {#if recap.losers.length === 0}
-          <p class="m-0 text-sm text-[var(--hs-muted)]">Nobody on your roster lost overall.</p>
+          <p class="hs-prog-empty">Nobody on your roster lost overall.</p>
         {:else}
-          <ul class="m-0 grid list-none gap-0 p-0" aria-label="Your players who lost overall">
+          <ul class="hs-prog-list">
             {#each recap.losers as row (row.playerId)}
-              {@render moverRow(row)}
+              {@render moverRow(row, false)}
             {/each}
           </ul>
         {/if}
-      </div>
+      </section>
+
+      <section class="hs-prog-tile" data-tone="muted" aria-label="League movers">
+        <header class="hs-prog-group-head">
+          <ArrowUpDown size={15} aria-hidden="true" />
+          <h4>League movers</h4>
+          <span class="hs-prog-count">{countLabel(recap.leagueMovers.length, recap.leagueMoverTotal)}</span>
+        </header>
+        {#if recap.leagueMovers.length === 0}
+          <p class="hs-prog-empty">No league-wide swings of 4+ rating points.</p>
+        {:else}
+          <ul class="hs-prog-list">
+            {#each recap.leagueMovers as row (row.playerId)}
+              {@render moverRow(row, true)}
+            {/each}
+          </ul>
+        {/if}
+      </section>
+
+      <section class="hs-prog-tile" data-tone="neutral" aria-label="Retirements">
+        <header class="hs-prog-group-head">
+          <Flag size={15} aria-hidden="true" />
+          <h4>Retirements</h4>
+          <span class="hs-prog-count">{allRetirements.length}</span>
+        </header>
+        {#if allRetirements.length === 0}
+          <p class="hs-prog-empty">Nobody retired this offseason.</p>
+        {:else}
+          <ul class="hs-prog-list hs-prog-retired-list">
+            {#each allRetirements as record (record.playerId)}
+              {@render retiredRow(record)}
+            {/each}
+          </ul>
+        {/if}
+      </section>
     </div>
-
-    {#if hasBigNews}
-      <div class="grid gap-2" aria-label="Big league news">
-        <p class="hs-kicker">Big news</p>
-        {#if starRetirements.length > 0}
-          <ul class="hs-retired-grid grid m-0 p-0 list-none">
-            {#each starRetirements as record (record.playerId)}
-              {@render retiredRow(record, false)}
-            {/each}
-          </ul>
-        {/if}
-        {#if topMovers.length > 0}
-          <ul class="hs-prog-movers m-0 grid list-none gap-0 p-0" aria-label="Biggest league-wide rating swings">
-            {#each topMovers as row (row.playerId)}
-              {@render moverRow(row)}
-            {/each}
-          </ul>
-        {/if}
-      </div>
-    {/if}
-
-    {#if recap.leagueRetirements.length > 0 || recap.leagueMovers.length > 0}
-      <Disclosure summary="League-wide details" meta={leagueDetailsMeta} class="hs-prog-details">
-        <div class="grid gap-3">
-          {#if recap.leagueRetirements.length > 0}
-            <div class="grid gap-2">
-              <p class="hs-kicker">All retirements</p>
-              <ul class="hs-retired-grid grid m-0 p-0 list-none">
-                {#each recap.leagueRetirements as record (record.playerId)}
-                  {@render retiredRow(record, false)}
-                {/each}
-              </ul>
-            </div>
-          {/if}
-          {#if recap.leagueMovers.length > 0}
-            <div class="grid gap-2">
-              <p class="hs-kicker">All league movers</p>
-              <ul class="hs-prog-movers m-0 grid list-none gap-0 p-0" aria-label="All notable league-wide rating swings">
-                {#each recap.leagueMovers as row (row.playerId)}
-                  {@render moverRow(row)}
-                {/each}
-              </ul>
-            </div>
-          {/if}
-        </div>
-      </Disclosure>
-    {/if}
   </section>
 {/if}
 
 <style>
-  /* Borderless block — rows inside carry their own hairlines. */
   .hs-prog-panel {
-    position: relative;
     display: grid;
-    gap: 0.85rem;
+    gap: 0.75rem;
     min-width: 0;
-    padding: 0.2rem 0.1rem;
   }
-  /* Watchlist rows pair up on wide screens so a short list doesn't strand
-     a void between the name and the OVR block. */
-  @media (min-width: 900px) {
-    .hs-prog-watch-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 1.75rem;
+
+  .hs-prog-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 0.3rem 1rem;
+    min-width: 0;
+  }
+
+  .hs-prog-head-copy {
+    display: grid;
+    gap: 0.1rem;
+    min-width: 0;
+  }
+
+  .hs-prog-kicker {
+    margin: 0;
+    color: var(--hs-rim-text);
+    font-family: var(--hs-font-body);
+    font-size: var(--hs-text-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    line-height: 1.3;
+    text-transform: uppercase;
+  }
+
+  .hs-prog-title {
+    margin: 0;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: clamp(1.45rem, 2vw, 1.75rem);
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  .hs-prog-lede {
+    margin: 0;
+    max-width: 54ch;
+    color: var(--hs-muted);
+    font-size: var(--hs-text-ui);
+    line-height: 1.45;
+  }
+
+  .hs-prog-empty {
+    margin: 0;
+    padding: 0.55rem 0.15rem;
+    color: var(--hs-muted);
+    font-size: var(--hs-text-ui);
+    line-height: 1.45;
+  }
+
+  /* Watchlist: three flat columns (one per queue) so category, age, rating,
+     and ceiling each appear once per player. */
+  .hs-prog-watch-cols {
+    display: grid;
+    gap: 0.85rem 1.15rem;
+    align-items: start;
+    min-width: 0;
+  }
+
+  @media (min-width: 960px) {
+    .hs-prog-watch-cols {
+      grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr));
     }
   }
-  /* Borderless rows divided by hairlines (no boxed wells). */
-  .hs-prog-row {
+
+  .hs-prog-group {
+    display: grid;
+    align-content: start;
+    min-width: 0;
+  }
+
+  .hs-prog-group-head {
     display: flex;
     align-items: center;
-    gap: 0.85rem;
+    gap: 0.45rem;
     min-width: 0;
-    padding: 0.75rem 0.2rem;
+    padding: 0.1rem 0.15rem 0.5rem;
+    border-bottom: 1px solid var(--hs-line);
+  }
+
+  .hs-prog-group-head > :global(svg) {
+    flex: none;
+    color: var(--hs-muted);
+  }
+
+  .hs-prog-group[data-tone='bad'] .hs-prog-group-head > :global(svg),
+  .hs-prog-tile[data-tone='bad'] .hs-prog-group-head > :global(svg) {
+    color: var(--hs-bad);
+  }
+
+  .hs-prog-group[data-tone='good'] .hs-prog-group-head > :global(svg),
+  .hs-prog-tile[data-tone='good'] .hs-prog-group-head > :global(svg) {
+    color: var(--hs-good);
+  }
+
+  .hs-prog-group[data-tone='gold'] .hs-prog-group-head > :global(svg) {
+    color: var(--hs-gold);
+  }
+
+  .hs-prog-tile[data-tone='muted'] .hs-prog-group-head > :global(svg),
+  .hs-prog-tile[data-tone='neutral'] .hs-prog-group-head > :global(svg) {
+    color: var(--hs-muted);
+  }
+
+  .hs-prog-group-head h4 {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin: 0;
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-family: var(--hs-font-display);
+    font-size: 1.02rem;
+    font-weight: 800;
+    letter-spacing: 0.045em;
+    line-height: 1.1;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .hs-prog-count {
+    flex: none;
+    color: var(--hs-muted);
+    font-size: var(--hs-text-label);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .hs-prog-list {
+    display: grid;
+    gap: 0;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .hs-prog-player {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 0.65rem;
+    min-width: 0;
+    padding: 0.55rem 0.15rem;
     border-bottom: 1px solid var(--hs-line-soft);
   }
-  .hs-prog-row[data-user='true'] {
+
+  .hs-prog-player:last-child {
+    border-bottom: 0;
+  }
+
+  .hs-prog-player[data-user='true'] {
+    padding-left: 0.55rem;
     box-shadow: inset 3px 0 0 var(--hs-rim);
   }
+
   .hs-prog-face {
-    display: inline-grid;
+    display: grid;
     flex: none;
     place-items: center;
-    width: 3.6rem;
-    height: 3.6rem;
+    width: 2.9rem;
+    height: 2.9rem;
     overflow: hidden;
     border-radius: 999px;
     background: rgb(18 21 30 / 0.9);
   }
-  .hs-prog-name {
-    display: block;
+
+  .hs-prog-face :global(.hs-portrait) {
+    width: 100%;
+    height: 100%;
   }
-  .hs-prog-sub {
-    display: block;
+
+  .hs-prog-face-retired {
+    filter: grayscale(0.7);
+    opacity: 0.72;
   }
-  .hs-prog-kind {
-    width: 2.3rem;
-    height: 2.3rem;
-    border: 1px solid var(--hs-line);
-    background: rgb(243 241 235 / 0.05);
+
+  .hs-prog-player-copy {
+    display: grid;
+    gap: 0.12rem;
+    min-width: 0;
   }
-  .hs-prog-kind[data-kind='breakout'] {
-    border-color: rgb(46 201 113 / 0.45);
-    background: rgb(46 201 113 / 0.12);
-    color: #7ee2a8;
+
+  .hs-prog-player-name {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.2rem 0.4rem;
+    min-width: 0;
   }
-  .hs-prog-kind[data-kind='decline'],
-  .hs-prog-kind[data-kind='retire'] {
-    border-color: rgb(239 77 77 / 0.45);
-    background: rgb(239 77 77 / 0.12);
-    color: #fca5a5;
+
+  .hs-prog-player-name strong {
+    max-width: 100%;
+    overflow: hidden;
+    color: var(--hs-ink);
+    font-size: 1.05rem;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  .hs-prog-kind[data-kind='veteran'] {
-    border-color: color-mix(in oklab, var(--hs-gold) 50%, transparent);
-    background: color-mix(in oklab, var(--hs-gold) 12%, transparent);
-    color: var(--hs-gold-bright);
+
+  .hs-prog-team {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--hs-muted);
+    font-size: var(--hs-text-label);
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
   }
-  .hs-prog-ovr {
+
+  .hs-prog-player-sub {
+    color: var(--hs-muted);
+    font-size: 0.8rem;
+    line-height: 1.35;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-prog-rating,
+  .hs-prog-proj-now,
+  .hs-prog-proj-pot {
     display: grid;
     flex: none;
     justify-items: end;
-    gap: 0.05rem;
     line-height: 1;
   }
-  .hs-prog-ovr strong {
+
+  .hs-prog-rating strong,
+  .hs-prog-proj strong {
     color: var(--hs-ink);
     font-family: var(--hs-font-display);
-    font-size: 1.5rem;
+    font-size: 1.55rem;
     font-weight: 800;
+    line-height: 0.9;
     font-variant-numeric: tabular-nums;
-    white-space: nowrap;
   }
-  .hs-prog-ovr span {
-    color: var(--hs-muted);
-    font-family: var(--hs-font-mono);
-    font-size: 0.68rem;
-    white-space: nowrap;
+
+  .hs-prog-rating em,
+  .hs-prog-proj em {
+    margin-top: 0.12rem;
+    color: var(--hs-dim);
+    font-family: var(--hs-font-body);
+    font-size: 0.62rem;
+    font-style: normal;
+    font-weight: 700;
+    letter-spacing: 0.05em;
   }
-  @media (max-width: 480px) {
-    .hs-prog-kind {
-      display: none;
-    }
-    .hs-prog-face {
-      width: 2.5rem;
-      height: 2.5rem;
-    }
-  }
-  .hs-prog-delta {
-    min-width: 2.8rem;
-    padding: 0.25rem 0.6rem;
-    border: 1px solid var(--hs-line);
-  }
-  .hs-prog-delta[data-tone='positive'] {
-    border-color: rgb(46 201 113 / 0.45);
-    background: rgb(46 201 113 / 0.12);
-    color: #7ee2a8;
-  }
-  .hs-prog-delta[data-tone='negative'] {
-    border-color: rgb(239 77 77 / 0.5);
-    background: rgb(239 77 77 / 0.12);
-    color: #fca5a5;
-  }
-  .hs-prog-cols {
-    display: grid;
-    gap: 0.9rem;
-    min-width: 0;
-  }
-  @media (min-width: 720px) {
-    .hs-prog-cols {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-    .hs-prog-cols[data-single='true'] {
-      grid-template-columns: minmax(0, 1fr);
-    }
-  }
-  /* Retirements — portrait rows in a responsive grid (no text walls),
-     league movers pair up on wide screens. */
-  .hs-retired-row {
-    display: flex;
+
+  .hs-prog-proj {
+    display: inline-flex;
+    flex: none;
     align-items: center;
-    gap: 0.7rem;
-    min-width: 0;
-    padding: 0.55rem 0.2rem;
-    border-bottom: 1px solid var(--hs-line-soft);
+    gap: 0.35rem;
   }
-  .hs-retired-row[data-user='true'] {
-    box-shadow: inset 3px 0 0 var(--hs-rim);
+
+  .hs-prog-proj-now {
+    justify-items: center;
   }
-  .hs-prog-face-retired {
-    filter: grayscale(0.65);
-    opacity: 0.75;
+
+  .hs-prog-proj-pot {
+    justify-items: center;
   }
-  :global(.hs-retired-flag) {
+
+  .hs-prog-proj-now strong {
+    color: var(--hs-muted);
+    font-size: 1.25rem;
+  }
+
+  .hs-prog-proj-arrow {
+    color: var(--hs-dim);
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+
+  .hs-prog-proj-pot strong,
+  .hs-prog-proj-pot em {
+    color: var(--hs-good);
+  }
+
+  .hs-prog-delta {
+    display: grid;
+    flex: none;
+    place-items: center;
+    min-width: 3rem;
+    padding: 0.3rem 0.6rem;
+    border: 1px solid var(--hs-line);
+    border-radius: 0.4rem;
+    font-family: var(--hs-font-display);
+    font-size: 1.15rem;
+    font-weight: 800;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hs-prog-delta[data-tone='good'] {
+    border-color: color-mix(in oklab, var(--hs-good) 45%, transparent);
+    background: color-mix(in oklab, var(--hs-good) 12%, transparent);
+    color: var(--hs-good);
+  }
+
+  .hs-prog-delta[data-tone='bad'] {
+    border-color: color-mix(in oklab, var(--hs-bad) 45%, transparent);
+    background: color-mix(in oklab, var(--hs-bad) 12%, transparent);
+    color: var(--hs-bad);
+  }
+
+  :global(.hs-prog-retired-flag) {
     flex: none;
     color: var(--hs-dim);
   }
-  @media (min-width: 720px) {
-    .hs-retired-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 1.5rem;
-    }
-  }
-  @media (min-width: 900px) {
-    .hs-prog-movers {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      column-gap: 1.5rem;
-    }
-  }
-  /* League-wide details disclosure — flattened into the panel flow:
-     hairline top border only, no boxed well. */
-  :global(.hs-prog-details.ui-disclosure) {
-    padding: 0.65rem 0.1rem 0;
-    border: 0;
+
+  /* Recap: a 2×2 grid of flat, square-ish data tiles separated by hairlines
+     (no boxes nested inside boxes) so the same space carries bigger type. */
+  .hs-prog-tiles {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    min-width: 0;
     border-top: 1px solid var(--hs-line-soft);
-    border-radius: 0;
-    background: transparent;
+    border-bottom: 1px solid var(--hs-line-soft);
   }
-  :global(.hs-prog-details .ui-disclosure-body) {
-    padding: 0.7rem 0.1rem 0;
+
+  .hs-prog-tile {
+    display: grid;
+    align-content: start;
+    gap: 0.15rem;
+    min-width: 0;
+    padding: 0.7rem 0.15rem 0.8rem;
+  }
+
+  .hs-prog-tile + .hs-prog-tile {
+    border-top: 1px solid var(--hs-line-soft);
+  }
+
+  @media (min-width: 760px) {
+    .hs-prog-tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .hs-prog-tile {
+      padding: 0.8rem 1.15rem 0.9rem;
+    }
+
+    .hs-prog-tile:nth-child(odd) {
+      padding-left: 0.15rem;
+    }
+
+    .hs-prog-tile:nth-child(even) {
+      padding-right: 0.15rem;
+      border-left: 1px solid var(--hs-line-soft);
+    }
+
+    .hs-prog-tile + .hs-prog-tile {
+      border-top: 0;
+    }
+
+    .hs-prog-tile:nth-child(n + 3) {
+      border-top: 1px solid var(--hs-line-soft);
+    }
+  }
+
+  .hs-prog-retired-list {
+    max-height: 19.5rem;
+    overflow-y: auto;
+    padding-right: 0.25rem;
+    scrollbar-width: thin;
+  }
+
+  @media (max-width: 759px) {
+    .hs-prog-retired-list {
+      max-height: 16rem;
+    }
+  }
+
+  @media (max-width: 400px) {
+    .hs-prog-face {
+      width: 2.45rem;
+      height: 2.45rem;
+    }
+
+    .hs-prog-player-name strong {
+      font-size: 0.98rem;
+    }
+
+    .hs-prog-proj {
+      gap: 0.2rem;
+    }
   }
 </style>

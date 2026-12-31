@@ -74,6 +74,16 @@ export function formatCombineValue(value: number | null | undefined, suffix = ''
   return `${value}${suffix}`;
 }
 
+/** 77 → 6'5"; null/undefined → em dash for unknown physicals. */
+export function formatHeightInches(value: number | null | undefined): string {
+  if (value === null || value === undefined) return '—';
+  return `${String(Math.floor(value / 12))}'${String(value % 12)}"`;
+}
+
+export function formatWeightLbs(value: number | null | undefined): string {
+  return value === null || value === undefined ? '—' : `${String(value)} lbs`;
+}
+
 export function scoreLabel(score: number | null | undefined): string {
   if (score === null || score === undefined) return 'Needs workout';
   return String(score);

@@ -85,9 +85,7 @@ export function upsideLabelOf(prospect: { readonly floorOverall: number; readonl
 }
 
 export function gradeToneOf(grade: string): string {
-  if (grade.startsWith('A')) return '#34d399';
-  if (grade.startsWith('B')) return '#a3e635';
-  if (grade.startsWith('C')) return '#fbbf24';
-  if (grade.startsWith('D')) return '#fb923c';
-  return '#f87171';
+  if (grade.startsWith('A') || grade.startsWith('B')) return 'var(--hs-good, #2ec971)';
+  if (grade.startsWith('C')) return 'var(--hs-warn, #f0a83a)';
+  return 'var(--hs-bad, #ef4d4d)';
 }

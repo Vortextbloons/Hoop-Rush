@@ -173,6 +173,9 @@ export const universeDraftBoardEntrySchema = z.object({
   historicalPlayerId: z.string().min(1).max(80).optional(),
   drafted: z.boolean(),
   draftedPickNumber: z.number().int().min(1).max(60).nullable(),
+  /** Prospect frame for the physicals profile; optional on older save streams. */
+  heightInches: z.number().int().min(59).max(96).nullable().optional(),
+  weightLbs: z.number().int().min(120).max(400).nullable().optional(),
   /** Fogged identity report (strengths, character, health, combine). */
   report: universeScoutReportSchema.optional(),
   /** True once this prospect is in the post-draft UDFA pool. */

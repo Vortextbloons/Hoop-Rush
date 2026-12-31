@@ -74,6 +74,7 @@ replay
 calibrate run
 calibrate sensitivity
 calibrate ratings
+calibrate league
 projection base
 projection build
 projection calibrate-base

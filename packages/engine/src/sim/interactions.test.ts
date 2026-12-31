@@ -179,6 +179,84 @@ describe('interaction block', () => {
     expect(vsWeak.rimDeterrence[isolationCell]).toBeLessThan(0.02);
   });
 
+  it('pulls the rim protector away from help against a stretch five', () => {
+    const gobertLineup = [
+      player({ playerId: 'g', positions: ['C'], ratings: { ...SIMULATION_RATINGS, block: 98, interiorDefense: 96, defensiveIq: 92 } }),
+      player({ playerId: 'g1', positions: ['PG'] }),
+      player({ playerId: 'g2', positions: ['SG'] }),
+      player({ playerId: 'g3', positions: ['SF'] }),
+      player({ playerId: 'g4', positions: ['PF'] }),
+    ];
+    const defensePrep = prepareTeam({ teamId: 'g', displayName: 'G', players: gobertLineup }, profile, { interactionPass: true });
+    const makeOffense = (center: SimulationPlayer) => {
+      const lineup = [
+        player({ playerId: 'o1', positions: ['PG'] }),
+        player({ playerId: 'o2', positions: ['SG'] }),
+        player({ playerId: 'o3', positions: ['SF'] }),
+        player({ playerId: 'o4', positions: ['PF'] }),
+        center,
+      ];
+      const prep = prepareTeam({ teamId: 'o', displayName: 'O', players: lineup }, profile, { interactionPass: true });
+      return buildInteractionBlock({
+        offense: lineup,
+        offensePrep: prep,
+        defense: gobertLineup,
+        defensePrep,
+        turnoverBase: lineup.map(() => 0.13),
+      }).tables;
+    };
+    const traditional = makeOffense(
+      player({
+        playerId: 'trad-c',
+        positions: ['C'],
+        ratings: { ...SIMULATION_RATINGS, threePoint: 55 },
+        tendencies: { ...SIMULATION_TENDENCIES, threePointRate: 2, spotUpRate: 8 },
+      }),
+    );
+    const stretch = makeOffense(
+      player({
+        playerId: 'stretch-c',
+        positions: ['C'],
+        ratings: { ...SIMULATION_RATINGS, threePoint: 90 },
+        tendencies: { ...SIMULATION_TENDENCIES, threePointRate: 42, spotUpRate: 38 },
+      }),
+    );
+    expect(traditional.rimAvailability).toBeGreaterThan(0.95);
+    expect(stretch.rimAvailability).toBeLessThan(traditional.rimAvailability - 0.15);
+    expect(stretch.rimDeterrence[0]).toBeLessThan(traditional.rimDeterrence[0]!);
+  });
+
+  it('gives overlapping rim protectors diminishing returns', () => {
+    const base = [
+      player({ playerId: 'b1', positions: ['PG'] }),
+      player({ playerId: 'b2', positions: ['SG'] }),
+      player({ playerId: 'b3', positions: ['SF'] }),
+      player({ playerId: 'b4', positions: ['PF'] }),
+      player({ playerId: 'b5', positions: ['C'] }),
+    ];
+    const offensePrep = prepareTeam({ teamId: 'o', displayName: 'O', players: base }, profile, { interactionPass: true });
+    const buildAgainst = (defense: SimulationPlayer[]) =>
+      buildInteractionBlock({
+        offense: base,
+        offensePrep,
+        defense,
+        defensePrep: prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true }),
+        turnoverBase: base.map(() => 0.13),
+      }).tables.rimDeterrence[0]!;
+    const regular = (playerId: string) =>
+      player({ playerId, positions: ['C'], ratings: { ...SIMULATION_RATINGS, block: 80, interiorDefense: 82, defensiveIq: 80 } });
+    const star = (playerId: string) =>
+      player({ playerId, positions: ['C'], ratings: { ...SIMULATION_RATINGS, block: 98, interiorDefense: 96, defensiveIq: 92 } });
+    const noStar = buildAgainst(base.map((_, i) => regular(`d${String(i)}`)));
+    const oneStar = buildAgainst(base.map((_, i) => (i === 0 ? star('d0') : regular(`d${String(i)}`))));
+    const twoStars = buildAgainst(base.map((_, i) => (i < 2 ? star(`d${String(i)}`) : regular(`d${String(i)}`))));
+    const firstGain = oneStar - noStar;
+    const secondGain = twoStars - oneStar;
+    expect(firstGain).toBeGreaterThan(0);
+    expect(secondGain).toBeGreaterThan(0);
+    expect(secondGain).toBeLessThan(firstGain * 0.2);
+  });
+
   it('neutral block has the exact wire size with unit pace factors', () => {
     const block = neutralInteractionBlock(5);
     expect(block).toHaveLength(interactionBlockSize(5));
@@ -217,7 +295,11 @@ describe('interaction block', () => {
 
   it('applies rim-protection foul adjustments only to involved interior contests', () => {
     const offense = [
-      player({ playerId: 'poor-shooter', ratings: { ...SIMULATION_RATINGS, threePoint: 55 }, tendencies: { ...SIMULATION_TENDENCIES, threePointRate: 5 } }),
+      player({
+        playerId: 'poor-shooter',
+        ratings: { ...SIMULATION_RATINGS, threePoint: 55 },
+        tendencies: { ...SIMULATION_TENDENCIES, threePointRate: 5 },
+      }),
       shooter('stretch-five', 88, 35),
       rimRunner('r1'),
       rimRunner('r2'),
@@ -228,13 +310,7 @@ describe('interaction block', () => {
     const defense = [guard, player({ playerId: 'd2' }), player({ playerId: 'd3' }), player({ playerId: 'd4' }), gobert];
     const offensePrep = prepareTeam({ teamId: 'o', displayName: 'O', players: offense }, profile, { interactionPass: true });
     const defensePrep = prepareTeam({ teamId: 'd', displayName: 'D', players: defense }, profile, { interactionPass: true });
-    const { tables } = buildInteractionBlock({
-      offense,
-      offensePrep,
-      defense,
-      defensePrep,
-      turnoverBase: offense.map(() => 0.13),
-    });
+    const { tables } = buildInteractionBlock({ offense, offensePrep, defense, defensePrep, turnoverBase: offense.map(() => 0.13) });
     const scale = (shooterIndex: number, defenderIndex: number, action: number, zone: number): number =>
       tables.foulScale[((shooterIndex * defense.length + defenderIndex) * 7 + action) * 5 + zone] ?? 1;
     const isolation = 0;
@@ -256,28 +332,38 @@ describe('interaction block', () => {
 
 describe('possession correctness regressions', () => {
   it('decays adaptation heat for players sitting on the bench', () => {
-    const teams = [
-      {
-        teamId: 'h',
-        displayName: 'H',
-        players: [player({ playerId: 'h0' }), player({ playerId: 'h1' }), player({ playerId: 'h2' }), player({ playerId: 'h3' }), player({ playerId: 'h4' })],
-      },
-      {
-        teamId: 'a',
-        displayName: 'A',
-        players: [player({ playerId: 'a0' }), player({ playerId: 'a1' }), player({ playerId: 'a2' }), player({ playerId: 'a3' }), player({ playerId: 'a4' })],
-      },
-    ] as const;
-    const preps = teams.map((team) => prepareTeam(team, profile, { interactionPass: true })) as [
-      ReturnType<typeof prepareTeam>,
-      ReturnType<typeof prepareTeam>,
+    const home = {
+      teamId: 'h',
+      displayName: 'H',
+      players: [
+        player({ playerId: 'h0' }),
+        player({ playerId: 'h1' }),
+        player({ playerId: 'h2' }),
+        player({ playerId: 'h3' }),
+        player({ playerId: 'h4' }),
+      ],
+    };
+    const away = {
+      teamId: 'a',
+      displayName: 'A',
+      players: [
+        player({ playerId: 'a0' }),
+        player({ playerId: 'a1' }),
+        player({ playerId: 'a2' }),
+        player({ playerId: 'a3' }),
+        player({ playerId: 'a4' }),
+      ],
+    };
+    const preps: [ReturnType<typeof prepareTeam>, ReturnType<typeof prepareTeam>] = [
+      prepareTeam(home, profile, { interactionPass: true }),
+      prepareTeam(away, profile, { interactionPass: true }),
     ];
     const recorder = new GameRecorder();
     const state = createGameState();
     state.secondsRemaining = 600;
-    const ctx = createTripContext(createRng(seedFromString('bench-heat-decay')), recorder, state, profile, [teams[0], teams[1]], undefined, preps);
+    const ctx = createTripContext(createRng(seedFromString('bench-heat-decay')), recorder, state, profile, [home, away], undefined, preps);
     ctx.adaptationHeat!.set('bench-player-key', 4);
-    ctx.adaptationHeat!.set(preps[0].keyOf(teams[0].players[0]!), 2);
+    ctx.adaptationHeat!.set(preps[0].keyOf(home.players[0]!), 2);
     resolveTrip(ctx, 0);
     expect(ctx.adaptationHeat!.get('bench-player-key')!).toBeCloseTo(4 * 0.96, 6);
   });
