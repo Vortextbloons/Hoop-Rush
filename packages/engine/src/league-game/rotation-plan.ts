@@ -3,7 +3,7 @@ import { FULL_COURT_UNIT_MINUTE_BUDGET, LINEUP_STRUCTURE } from '@hoop-rush/data
 import { clamp } from '../domain/math.ts';
 import { canPlay } from '../domain/positions.ts';
 import { slotRequirement } from '../domain/lineup.ts';
-import { FULL_COURT_CLOSING_MARGIN, FULL_COURT_CLOSING_MIN_ENERGY, FULL_COURT_CLOSING_WINDOW_SECONDS, FULL_COURT_FATIGUE_SWAP_GAIN, FULL_COURT_FOUL_LIMIT, FULL_COURT_GARBAGE_TIME_MARGIN, FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS, FULL_COURT_HALFTIME_RECOVERY, FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_MIN_STINT_SECONDS, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_PACE_MIN_RESERVE_ENERGY, FULL_COURT_PACE_REPLACEMENT_SECONDS, FULL_COURT_PERIOD_BREAK_RECOVERY, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, NEUTRAL_MINUTES_PER_GAME, WORKLOAD_REFERENCE_MINUTES, drainedEnergy, legacyUnitsOf, playerValue, recoveredEnergy, staminaProfileOf, workloadOf, type FullCourtAvailabilityEntry, type FullCourtPlanNote, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationUnit, type FullCourtStaggeringInput } from './rotation-core.ts';
+import { FULL_COURT_CLOSING_MARGIN, FULL_COURT_CLOSING_MIN_ENERGY, FULL_COURT_CLOSING_WINDOW_SECONDS, FULL_COURT_FATIGUE_SWAP_GAIN, FULL_COURT_FOUL_LIMIT, FULL_COURT_GARBAGE_TIME_EARLY_MARGIN, FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS, FULL_COURT_GARBAGE_TIME_LATE_MARGIN, FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS, FULL_COURT_GARBAGE_TIME_MARGIN, FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS, FULL_COURT_HALFTIME_RECOVERY, FULL_COURT_MAX_PLAYER_MINUTES, FULL_COURT_MAX_PLAYER_SECONDS, FULL_COURT_MAX_ROSTER, FULL_COURT_MIN_ROSTER, FULL_COURT_MIN_STINT_SECONDS, FULL_COURT_OVERTIME_PLAYER_SECONDS, FULL_COURT_PACE_DEVIATION_SECONDS, FULL_COURT_PACE_MIN_RESERVE_ENERGY, FULL_COURT_PACE_REPLACEMENT_SECONDS, FULL_COURT_PERIOD_BREAK_RECOVERY, FULL_COURT_REGULATION_SECONDS, FULL_COURT_REGULATION_TEAM_SECONDS, FULL_COURT_SEVERE_FATIGUE_ENERGY, FULL_COURT_TIRED_ENERGY, FullCourtSetupError, NEUTRAL_MINUTES_PER_GAME, WORKLOAD_REFERENCE_MINUTES, drainedEnergy, legacyUnitsOf, playerValue, recoveredEnergy, staminaProfileOf, workloadOf, type FullCourtAvailabilityEntry, type FullCourtPlanNote, type FullCourtRotationPlan, type FullCourtRotationPlanInput, type FullCourtRotationUnit, type FullCourtStaggeringInput } from './rotation-core.ts';
 
 export function allocateSeconds(weights: readonly number[], total: number, cap: number): number[] {
   const result: number[] = weights.map(() => 0);
@@ -558,10 +558,15 @@ export type FullCourtSubstitutionDecision =
   | { readonly kind: 'emergency'; readonly playerIndex: number };
 
 export function isGarbageTimeWindow(context: FullCourtRotationContext): boolean {
+  if (context.period !== 3) return false;
+  const { scoreMargin, periodSecondsRemaining } = context;
   return (
-    context.period === 3 &&
-    context.scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN &&
-    context.periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_EARLY_MARGIN &&
+      periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_EARLY_WINDOW_SECONDS) ||
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_MARGIN &&
+      periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_WINDOW_SECONDS) ||
+    (scoreMargin >= FULL_COURT_GARBAGE_TIME_LATE_MARGIN &&
+      periodSecondsRemaining <= FULL_COURT_GARBAGE_TIME_LATE_WINDOW_SECONDS)
   );
 }
 

@@ -659,8 +659,12 @@ describe('substitution decisions', () => {
       scoreMargin: 24,
     };
     expect(isGarbageTimeWindow(garbage)).toBe(true);
-    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 19 })).toBe(false);
-    expect(isGarbageTimeWindow({ ...garbage, periodSecondsRemaining: 361 })).toBe(false);
+    // Tiered by clock: 25+ from 12:00 out, 20+ from 9:00 out, 15+ in the final 6:00.
+    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 14 })).toBe(false);
+    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 19, periodSecondsRemaining: 500 })).toBe(false);
+    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 26, periodSecondsRemaining: 700 })).toBe(true);
+    expect(isGarbageTimeWindow({ ...garbage, scoreMargin: 24, periodSecondsRemaining: 700 })).toBe(false);
+    expect(isGarbageTimeWindow({ ...garbage, periodSecondsRemaining: 361 })).toBe(true);
     expect(isGarbageTimeWindow({ ...garbage, period: 2 })).toBe(false);
 
     const plan = resolveRotationPlan(fullCourtTestRoster('garbage-time', 8));
@@ -672,9 +676,9 @@ describe('substitution decisions', () => {
       expect(plan.startingSlots).not.toContain(decision.inIndex);
     }
 
-    // Same margin earlier in the quarter is not garbage time yet.
+    // Same margin too early in the quarter is not garbage time yet.
     expect(
-      planSubstitution(snapshotOfPlan(plan), { ...garbage, periodSecondsRemaining: 400 }).kind,
+      planSubstitution(snapshotOfPlan(plan), { ...garbage, periodSecondsRemaining: 600 }).kind,
     ).toBe('none');
   });
 
